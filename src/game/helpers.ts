@@ -175,9 +175,21 @@ export function equippedCount(player: PlayerState, itemId: string): number {
   return isItemEquipped(player, itemId) ? 1 : 0;
 }
 
+export function berserkerCannotUseShield(player: PlayerState, item?: ItemDef | null): boolean {
+  if (player.branch !== "berserker") return false;
+  if (!item) return Boolean(player.equipment.shield);
+  return item.kind === "shield" || slotForItem(item) === "shield";
+}
+
+export function unequipBerserkerShield(player: PlayerState): PlayerState {
+  if (player.branch !== "berserker" || !player.equipment.shield) return player;
+  return applyUnequip(player, "shield");
+}
+
 export function applyEquip(player: PlayerState, item: ItemDef): PlayerState {
   const slot = slotForItem(item);
   if (!slot) return player;
+  if (berserkerCannotUseShield(player, item)) return player;
   if (slot === "ring") {
     return { ...player, equippedRing: item };
   }
@@ -263,7 +275,10 @@ export function createInitialState(
       facing: "east",
       equippedWeapon: weapon,
       equippedRing: null,
-      equipment: createStarterEquipment(voc, weapon),
+      equipment:
+        branch === "berserker"
+          ? { ...createStarterEquipment(voc, weapon), shield: null }
+          : createStarterEquipment(voc, weapon),
       shieldTurns: 0,
       dead: false,
       inventory: createStarterInventory(voc, weapon, branch),

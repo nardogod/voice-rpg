@@ -3,6 +3,7 @@ import {
   addInventoryItem,
   applyEquip,
   applyUnequip,
+  unequipBerserkerShield,
   createStarterEquipment,
   getZoneAt,
   inventoryQty,
@@ -278,10 +279,10 @@ export function applyClassLoadout(player: PlayerState, vocation: VocationId, bra
     shieldTurns: 0,
   };
   next = applyEquip(next, weapon);
-  if (!gear.shield) {
+  if (!gear.shield || branch === "berserker") {
     next = applyUnequip(next, "shield");
   }
-  return next;
+  return unequipBerserkerShield(next);
 }
 
 export function switchClass(
@@ -322,10 +323,17 @@ export function switchClass(
           : "RULE BLOCKED: Switch class only in Safe Village.",
     };
   }
+  const hadShield = Boolean(state.player.equipment.shield);
   const player = applyClassLoadout(state.player, vocation, branch);
   const vocName = lang === "pt" ? voc.namePt : voc.name;
   const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
   const weaponName = lang === "pt" ? branchDef.starterWeapon.namePt : branchDef.starterWeapon.name;
+  const shieldNote =
+    branch === "berserker" && hadShield
+      ? lang === "pt"
+        ? " Berserker não pode usar escudo! O escudo voltou para a mochila."
+        : " Berserker cannot use a shield! The shield returned to the backpack."
+      : "";
   return {
     ok: true,
     state: {
@@ -334,9 +342,9 @@ export function switchClass(
       effects: EMPTY_EFFECTS,
     },
     message:
-      lang === "pt"
+      (lang === "pt"
         ? `Você agora é ${vocName} · ${branchName}, com ${weaponName} equipado.`
-        : `You are now a ${vocName} · ${branchName}, wielding ${weaponName}.`,
+        : `You are now a ${vocName} · ${branchName}, wielding ${weaponName}.`) + shieldNote,
   };
 }
 
