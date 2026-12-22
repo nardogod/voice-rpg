@@ -409,13 +409,19 @@ input {
   padding: 8px 10px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px 10px;
 }
 
 .combat-bar strong {
   color: var(--danger);
   font-size: 13px;
+}
+
+.combat-actions {
+  color: var(--warning) !important;
+  font-size: 12px !important;
 }
 
 .panel {
@@ -605,6 +611,12 @@ input {
 .inv-name {
   font-size: 13px;
   font-weight: 600;
+}
+
+.inv-row .btn-row {
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
 }
 
 .equipped {

@@ -2602,10 +2602,11 @@ export default function App() {
           <span className="muted">
             HP {activeMonster.hp}/{activeMonster.maxHp} · ATK {activeMonsterTpl.minAtk}–
             {activeMonsterTpl.maxAtk}
-            {" · "}
-            {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
-            {game.combatTurn?.autoAttack ? (lang === "pt" ? " · AUTO" : " · AUTO") : ""}
           </span>
+          <strong className="combat-actions">
+            {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
+            {game.combatTurn?.autoAttack ? " · AUTO" : ""}
+          </strong>
         </div>
       )}
 
