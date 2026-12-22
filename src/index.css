@@ -528,6 +528,26 @@ input {
   line-height: 1.1;
 }
 
+.cap-low,
+.cap-low .tibia-mini-v {
+  color: #f0b429;
+}
+
+.cap-full,
+.cap-full .tibia-mini-v {
+  color: #ef5350;
+}
+
+.death-report {
+  background: #2a1515;
+  border: 1px solid #8a3030;
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  color: #f6d0d0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .tibia-pack {
   display: flex;
   flex-direction: column;

@@ -27,7 +27,9 @@ import {
   stepMonsterToward,
   chebyshev,
 } from "./game/combat";
-import { addGoldValue, goldFromStacks, spendGoldValue } from "./game/coins";
+import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capacity";
+import { goldFromStacks, spendGoldValue } from "./game/coins";
+import { applyDeathPenalty, formatDeathReport } from "./game/death";
 import {
   depositAllToDepot,
   depositCoinsToDepot,
@@ -339,16 +341,13 @@ export default function App() {
     pushFlash(player.x, player.y, "#dc2626");
 
     if (dead) {
-      const carriedGold = goldFromStacks(player.inventory);
-      const lostGold = Math.floor(carriedGold / 2);
-      const afterLoss = spendGoldValue(player, lostGold) ?? player;
       const deathText =
         curLang === "pt"
-          ? `${mName} acertou ${rawDmg} de dano! Você morreu e perdeu ${lostGold} de ouro. Respawne na Fonte da Vila.`
-          : `${mName} hit you for ${rawDmg}! You died and lost ${lostGold} gold. Respawn at the Village Fountain.`;
+          ? `${mName} acertou ${rawDmg} de dano! Você morreu. Respawne na Fonte da Vila.`
+          : `${mName} hit you for ${rawDmg}! You died. Respawn at the Village Fountain.`;
       return {
         player: {
-          ...afterLoss,
+          ...player,
           hp: 0,
           shieldTurns: 0,
           dead: true,
@@ -397,7 +396,7 @@ export default function App() {
     let nextMaxMana = player.maxMana;
     let nextHp = player.hp;
     let nextMana = player.mana;
-    let nextGold = goldFromStacks(player.inventory) + goldGain;
+    let nextGoldGain = goldGain;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
 
@@ -411,9 +410,13 @@ export default function App() {
     for (const drop of tpl.drops) {
       if (Math.random() <= drop.chance) {
         const item = ITEMS[drop.itemId];
-        nextInv = addInventoryItem(nextInv, item);
+        const loot = tryAddItem({ ...player, inventory: nextInv }, item, 1, curLang);
+        nextInv = loot.player.inventory;
         const iName = curLang === "pt" ? item.namePt : item.name;
-        lootLines.push(curLang === "pt" ? `Loot obtido: ${iName}!` : `Loot drop: ${iName}!`);
+        if (loot.taken > 0) {
+          lootLines.push(curLang === "pt" ? `Loot obtido: ${iName}!` : `Loot drop: ${iName}!`);
+        }
+        if (loot.note) lootLines.push(loot.note);
       }
     }
 
@@ -421,7 +424,7 @@ export default function App() {
       if (q.completed || !q.targetIds.includes(tpl.id)) return q;
       const np = q.progress + 1;
       if (np >= q.required) {
-        nextGold += q.rewardGold;
+        nextGoldGain += q.rewardGold;
         nextXp += q.rewardXp;
         lootLines.push(
           curLang === "pt"
@@ -465,7 +468,9 @@ export default function App() {
       scheduleMonsterRespawn(origSpawn);
     }
 
-    const paidPlayer = addGoldValue({ ...player, inventory: nextInv }, nextGold - goldFromStacks(player.inventory));
+    const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);
+    if (goldLoot.note) lootLines.push(goldLoot.note);
+    const paidPlayer = goldLoot.player;
 
     return {
       player: {
@@ -635,16 +640,30 @@ export default function App() {
               return next;
             }
             const counter = resolveMonsterCounterattack(working.player, chased, curLang);
-            counterVoice = [...ticked.notes, counter.text].join(" ");
-            const entry: LogEntry = { id: nextLogId++, kind: "combat", text: counter.text };
-            const next: GameState = {
+            let deadState: GameState = {
               ...working,
               player: counter.player,
+              monsters: chasedMonsters,
+            };
+            let deathNote = "";
+            if (counter.player.dead) {
+              const penalty = applyDeathPenalty(deadState);
+              deadState = penalty.state;
+              deathNote = formatDeathReport(penalty.report, curLang);
+            }
+            counterVoice = [...ticked.notes, counter.text, deathNote].filter(Boolean).join(" ");
+            const entry: LogEntry = { id: nextLogId++, kind: "combat", text: counter.text };
+            const deathEntry: LogEntry | null = deathNote
+              ? { id: nextLogId++, kind: "narrator", text: deathNote }
+              : null;
+            const next: GameState = {
+              ...deadState,
+              player: deadState.player,
               monsters: chasedMonsters,
               activeMonsterUid: counter.player.dead ? null : working.activeMonsterUid,
               combatTurn: counter.player.dead ? null : startCombatTurn(autoAttack),
               effects: counter.player.dead ? EMPTY_EFFECTS : nextEffects,
-              logs: [entry, ...nextLogs].slice(0, 30),
+              logs: [...(deathEntry ? [deathEntry] : []), entry, ...nextLogs].slice(0, 30),
               nextLogId,
             };
             gameRef.current = next;
@@ -740,10 +759,11 @@ export default function App() {
             dead: false,
             shieldTurns: 0,
           };
+          const reportText = prev.deathReport ? ` ${formatDeathReport(prev.deathReport, curLang)}` : "";
           const msg =
-            curLang === "pt"
+            (curLang === "pt"
               ? "Você renasceu na Fonte da Vila Segura com vida e mana cheias."
-              : "You respawned at the Safe Village Fountain with full HP and Mana.";
+              : "You respawned at the Safe Village Fountain with full HP and Mana.") + reportText;
           spokenSummary = msg;
           pushFx(4, 8, "RESPAWN", "#2ecc71");
           queueSfx(playHealSfx);
@@ -1177,6 +1197,16 @@ export default function App() {
               curLang === "pt"
                 ? `REGRA BLOQUEADA: Ouro insuficiente (${carriedGold}g). ${item.namePt} custa ${item.value}g.`
                 : `RULE BLOCKED: Not enough gold (${carriedGold}g). ${item.name} costs ${item.value}g.`;
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          if (!canCarry(paid, item, 1)) {
+            const msg = overweightMessage(item, 1, paid, curLang);
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return {
@@ -2734,6 +2764,12 @@ export default function App() {
             {lang === "pt" ? "Testar: Espada Vorpal" : "Test: Vorpal Sword"}
           </button>
 
+          {game.deathReport && (
+            <div className="death-report">
+              <strong>{lang === "pt" ? "Relatório de morte" : "Death report"}</strong>
+              <div>{formatDeathReport(game.deathReport, lang)}</div>
+            </div>
+          )}
           {game.player.dead && (
             <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "respawn" })}>
               {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}

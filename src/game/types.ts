@@ -148,7 +148,7 @@ export interface ItemDef {
   defense?: number;
   element?: DamageElement;
   range?: number;
-  weight?: number;
+  weight: number;
   weaponFamily?: WeaponFamily;
   visual: ItemVisual;
   value: number;
@@ -268,6 +268,21 @@ export interface PlayerState {
   inventory: InventoryEntry[];
 }
 
+export interface DeathDrop {
+  itemId: string;
+  name: string;
+  namePt: string;
+  qty: number;
+}
+
+export interface DeathReport {
+  xpLost: number;
+  previousLevel: number;
+  nextLevel: number;
+  drops: DeathDrop[];
+  depotSafe: boolean;
+}
+
 export interface GameState {
   started: boolean;
   player: PlayerState;
@@ -277,6 +292,7 @@ export interface GameState {
   depot: InventoryEntry[];
   combatTurn: CombatTurnState | null;
   effects: CombatEffects;
+  deathReport: DeathReport | null;
   logs: LogEntry[];
   nextLogId: number;
 }
