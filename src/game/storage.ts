@@ -8,6 +8,7 @@ import type {
 } from "./types";
 
 export const SAVE_KEY = "voice-rpg-save-v1";
+export const HUD_PREF_KEY = "voice-rpg-hud-minimized";
 
 interface SavedStack {
   id: string;
@@ -97,6 +98,24 @@ function deserializeEquipment(
     },
     ring: itemById(saved.ring),
   };
+}
+
+export function loadHudMinimized(): boolean {
+  if (!storageAvailable()) return false;
+  try {
+    return localStorage.getItem(HUD_PREF_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveHudMinimized(minimized: boolean): void {
+  if (!storageAvailable()) return;
+  try {
+    localStorage.setItem(HUD_PREF_KEY, minimized ? "1" : "0");
+  } catch {
+    // Safari private mode can throw; the panel still toggles for this session.
+  }
 }
 
 export function loadSaveData(): SaveData {

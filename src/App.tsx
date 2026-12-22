@@ -49,7 +49,7 @@ import {
 } from "./game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
-import { applyPersistedProgress, saveGameProgress } from "./game/storage";
+import { applyPersistedProgress, loadHudMinimized, saveGameProgress, saveHudMinimized } from "./game/storage";
 import { renderWorld } from "./game/render";
 import {
   playAttackSfx,
@@ -124,6 +124,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
   const [showMap, setShowMap] = useState<boolean>(false);
   const [bagOpen, setBagOpen] = useState<boolean>(true);
+  const [hudMinimized, setHudMinimized] = useState<boolean>(() => loadHudMinimized());
   const [hudContainer, setHudContainer] = useState<HudContainer>("bag");
   const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
 
@@ -143,6 +144,7 @@ export default function App() {
   const fxIdRef = useRef<number>(1);
   const showMapRef = useRef<boolean>(false);
   const bagOpenRef = useRef<boolean>(true);
+  const hudMinimizedRef = useRef<boolean>(loadHudMinimized());
   const speechCursorRef = useRef(createContinuousSpeechCursor());
   const latestFullTranscriptRef = useRef("");
   const latestTailRef = useRef("");
@@ -218,6 +220,11 @@ export default function App() {
   useEffect(() => {
     bagOpenRef.current = bagOpen;
   }, [bagOpen]);
+
+  useEffect(() => {
+    hudMinimizedRef.current = hudMinimized;
+    saveHudMinimized(hudMinimized);
+  }, [hudMinimized]);
 
   useEffect(() => {
     saveGameProgress(game);
@@ -1674,6 +1681,7 @@ export default function App() {
         inCombat: Boolean(state.activeMonsterUid),
         mapOpen: showMapRef.current,
         bagOpen: bagOpenRef.current,
+        hudMinimized: hudMinimizedRef.current,
         nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
         nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
         inVillage: getZoneAt(state.player.x, state.player.y) === "village",
@@ -1733,23 +1741,34 @@ export default function App() {
         speak(msg);
         return msg;
       }
-      if (parsed.type === "bag_close") {
-        bagOpenRef.current = false;
-        setBagOpen(false);
-        setHudContainer("bag");
-        const msg = curLang === "pt" ? "Bolsa fechada." : "Bag closed.";
+      if (parsed.type === "hud_minimize" || parsed.type === "bag_close") {
+        hudMinimizedRef.current = true;
+        setHudMinimized(true);
+        const msg = curLang === "pt" ? "Painel de itens minimizado." : "Item panel minimized.";
         speak(msg);
         return msg;
       }
-      if (parsed.type === "bag_open") {
+      if (parsed.type === "hud_expand" || parsed.type === "bag_open") {
+        hudMinimizedRef.current = false;
+        setHudMinimized(false);
         bagOpenRef.current = true;
         setBagOpen(true);
         setHudContainer("bag");
-        const msg = curLang === "pt" ? "Bolsa aberta." : "Bag opened.";
+        const msg = curLang === "pt" ? "Painel de itens expandido." : "Item panel expanded.";
         speak(msg);
         return msg;
       }
       if (parsed.type === "bag_toggle") {
+        if (hudMinimizedRef.current) {
+          hudMinimizedRef.current = false;
+          setHudMinimized(false);
+          bagOpenRef.current = true;
+          setBagOpen(true);
+          setHudContainer("bag");
+          const msg = curLang === "pt" ? "Painel de itens expandido." : "Item panel expanded.";
+          speak(msg);
+          return msg;
+        }
         const nextOpen = !bagOpenRef.current;
         bagOpenRef.current = nextOpen;
         setBagOpen(nextOpen);
@@ -1775,6 +1794,8 @@ export default function App() {
           });
           return blocked;
         }
+        hudMinimizedRef.current = false;
+        setHudMinimized(false);
         setHudContainer("depot");
         setBagOpen(true);
         bagOpenRef.current = true;
@@ -1808,6 +1829,7 @@ export default function App() {
       inCombat: Boolean(state.activeMonsterUid),
       mapOpen: showMapRef.current,
       bagOpen: bagOpenRef.current,
+      hudMinimized: hudMinimizedRef.current,
       nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
       nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
       inVillage: getZoneAt(state.player.x, state.player.y) === "village",
@@ -1829,6 +1851,8 @@ export default function App() {
       parsed.type === "bag_open" ||
       parsed.type === "bag_close" ||
       parsed.type === "bag_toggle" ||
+      parsed.type === "hud_minimize" ||
+      parsed.type === "hud_expand" ||
       parsed.type === "depot_open" ||
       parsed.type === "kaitar" ||
       parsed.type === "auto_attack" ||
@@ -2357,6 +2381,7 @@ export default function App() {
           player={game.player}
           depot={game.depot}
           bagOpen={bagOpen}
+          minimized={hudMinimized}
           container={hudContainer}
           inVillage={inVillage}
           selection={hudSelection}
@@ -2370,6 +2395,14 @@ export default function App() {
           onOpenBag={() => {
             bagOpenRef.current = true;
             setBagOpen(true);
+          }}
+          onMinimize={() => {
+            hudMinimizedRef.current = true;
+            setHudMinimized(true);
+          }}
+          onExpand={() => {
+            hudMinimizedRef.current = false;
+            setHudMinimized(false);
           }}
           onShowBag={() => {
             setHudContainer("bag");
@@ -2583,6 +2616,7 @@ export default function App() {
               nearMerchant: isNearTile(game.player.x, game.player.y, "merchant"),
               inVillage,
               bagOpen,
+              hudMinimized,
             }).map((option) => (
               <button
                 key={option.n}

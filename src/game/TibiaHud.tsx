@@ -104,12 +104,15 @@ interface TibiaHudProps {
   player: PlayerState;
   depot: InventoryEntry[];
   bagOpen: boolean;
+  minimized: boolean;
   container: HudContainer;
   inVillage: boolean;
   selection: HudSelection | null;
   onSelect: (selection: HudSelection | null) => void;
   onToggleBag: () => void;
   onOpenBag: () => void;
+  onMinimize: () => void;
+  onExpand: () => void;
   onShowBag: () => void;
   onShowDepot: () => void;
   onEquip: (item: ItemDef) => void;
@@ -124,12 +127,15 @@ export function TibiaHud({
   player,
   depot,
   bagOpen,
+  minimized,
   container,
   inVillage,
   selection,
   onSelect,
   onToggleBag,
   onOpenBag,
+  onMinimize,
+  onExpand,
   onShowBag,
   onShowDepot,
   onEquip,
@@ -156,8 +162,33 @@ export function TibiaHud({
         ? slotFromItem(selectedItem)
         : null;
 
+  if (minimized) {
+    const weapon = player.equipment.weapon;
+    return (
+      <div className="tibia-hud tibia-hud-min">
+        <div className="tibia-min-bar">
+          <span className="tibia-min-title">{pt ? "Itens & Bolsa" : "Items & Bag"}</span>
+          <span className="tibia-min-weapon">
+            {weapon ? <ItemIcon item={weapon} size={18} /> : null}
+            <span>{weapon ? itemName(weapon, lang) : pt ? "Mãos" : "Fists"}</span>
+          </span>
+          <span className="tibia-min-stat">{player.gold}g</span>
+          <span className="tibia-min-stat">Cap {weight}</span>
+          <button type="button" className="tibia-min-toggle" onClick={onExpand}>
+            {pt ? "▸ Expandir" : "▸ Expand"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="tibia-hud">
+      <div className="tibia-hud-toolbar">
+        <button type="button" className="tibia-min-toggle" onClick={onMinimize}>
+          {pt ? "▾ Minimizar" : "▾ Minimize"}
+        </button>
+      </div>
       <div className="tibia-hud-grid">
         <section className="tibia-frame tibia-equip" aria-label={pt ? "Equipamento" : "Equipment"}>
           <div className="tibia-slot-grid tibia-equip-grid">

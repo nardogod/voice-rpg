@@ -262,5 +262,7 @@ export type ParsedCommand =
   | { type: "bag_open" }
   | { type: "bag_close" }
   | { type: "bag_toggle" }
+  | { type: "hud_minimize" }
+  | { type: "hud_expand" }
   | { type: "depot_open" }
   | GameAction;
