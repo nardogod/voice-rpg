@@ -22,6 +22,7 @@ export interface ParseContext {
   nearFountain?: boolean;
   nearMerchant?: boolean;
   inVillage?: boolean;
+  bagOpen?: boolean;
 }
 
 const WORD_NUMS: Record<string, number> = {
@@ -114,6 +115,11 @@ const OPTION_LABEL_WORDS = new Set([
   "potion",
   "hp",
   "mp",
+  "bolsa",
+  "bag",
+  "mochila",
+  "depot",
+  "deposito",
 ]);
 
 function parseBareNumber(token: string): number | null {
@@ -236,19 +242,19 @@ function resolveNumberedOption(
 
   switch (numbered.option) {
     case 1:
-      return moveCommand("north", numbered.steps);
-    case 2:
-      return moveCommand("south", numbered.steps);
-    case 3:
-      return moveCommand("east", numbered.steps);
-    case 4:
-      return moveCommand("west", numbered.steps);
-    case 5:
       return ctx.mapOpen ? { type: "map_close" } : { type: "map_open" };
-    default:
+    case 2:
+      return ctx.bagOpen ? { type: "bag_close" } : { type: "bag_open" };
+    case 3:
+      return { type: "use_item", itemQuery: "health potion" };
+    case 4:
+      return { type: "use_item", itemQuery: "mana potion" };
+    case 5:
       if (ctx.nearFountain) return { type: "rest" };
       if (ctx.nearMerchant || ctx.inVillage) return { type: "buy", itemId: "health_potion" };
-      return { type: "use_item", itemQuery: "health potion" };
+      return { type: "attack" };
+    default:
+      return { type: "depot_open" };
   }
 }
 
@@ -271,6 +277,57 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     norm === "map"
   ) {
     return { type: "map_open" };
+  }
+
+  if (/\b(fechar (?:a )?(?:bag|bolsa|mochila)|close (?:the )?(?:bag|backpack))\b/.test(norm)) {
+    return { type: "bag_close" };
+  }
+  if (/\b(abrir (?:a )?(?:bag|bolsa|mochila)|open (?:the )?(?:bag|backpack))\b/.test(norm)) {
+    return { type: "bag_open" };
+  }
+  if (norm === "bag" || norm === "bolsa" || norm === "mochila" || norm === "backpack") {
+    return { type: "bag_toggle" };
+  }
+
+  if (/\b(abrir (?:o )?(?:depot|deposito)|open (?:the )?depot)\b/.test(norm) || norm === "depot" || norm === "deposito") {
+    return { type: "depot_open" };
+  }
+
+  const depositMatch =
+    cleaned.match(/(?:deposit|store)\s+(.+)/i) ??
+    cleaned.match(/(?:depositar|guardar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+  if (depositMatch?.[1]) {
+    return { type: "depot_deposit", itemQuery: depositMatch[1].trim(), qty: 1 };
+  }
+
+  const withdrawMatch =
+    cleaned.match(/(?:withdraw|retrieve)\s+(.+)/i) ??
+    cleaned.match(/(?:retirar|sacar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+  if (withdrawMatch?.[1]) {
+    return { type: "depot_withdraw", itemQuery: withdrawMatch[1].trim(), qty: 1 };
+  }
+
+  const unequipMatch =
+    cleaned.match(/(?:unequip|remove)\s+(.+)/i) ??
+    cleaned.match(/(?:desequipar|tirar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+  if (unequipMatch?.[1]) {
+    const target = unequipMatch[1].trim();
+    const q = normalizeText(target);
+    if (/\b(capacete|helmet|chapeu|hat|elmo|head|cabeca)\b/.test(q)) return { type: "unequip_item", slot: "head" };
+    if (/\b(armadura|armor|tunica|robe|peitoral|body)\b/.test(q)) return { type: "unequip_item", slot: "armor" };
+    if (/\b(calcas|legs|pernas)\b/.test(q)) return { type: "unequip_item", slot: "legs" };
+    if (/\b(botas|boots)\b/.test(q)) return { type: "unequip_item", slot: "boots" };
+    if (/\b(escudo|shield|broquel|buckler)\b/.test(q)) return { type: "unequip_item", slot: "shield" };
+    if (/\b(anel|ring)\b/.test(q)) return { type: "unequip_item", slot: "ring" };
+    if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe)\b/.test(q)) {
+      return {
+        type: "blocked",
+        reason:
+          curLang === "pt"
+            ? "REGRA BLOQUEADA: Equipe outra arma para trocar a arma atual."
+            : "RULE BLOCKED: Equip another weapon to replace the current one.",
+      };
+    }
   }
 
   if (/\b(respawn|reviver|renascer)\b/.test(norm)) {
@@ -388,7 +445,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     type: "blocked",
     reason:
       curLang === "pt"
-        ? `Comando não reconhecido: "${cleaned}". Tente: norte, sul, leste, oeste, atacar, bola de fogo, poção, fugir.`
-        : `Unrecognized command: "${cleaned}". Try: north, south, east, west, attack, fireball, potion, flee.`,
+        ? `Comando não reconhecido: "${cleaned}". Tente: norte, sul, leste, oeste, bolsa, atacar, bola de fogo, poção, fugir.`
+        : `Unrecognized command: "${cleaned}". Try: north, south, east, west, bag, attack, fireball, potion, flee.`,
   };
 }

@@ -1,0 +1,157 @@
+import { ITEMS } from "./data";
+import type {
+  EquipmentState,
+  GameState,
+  InventoryEntry,
+  ItemDef,
+  VocationId,
+} from "./types";
+
+export const SAVE_KEY = "voice-rpg-save-v1";
+
+interface SavedStack {
+  id: string;
+  qty: number;
+}
+
+interface SavedEquipment {
+  head: string | null;
+  armor: string | null;
+  legs: string | null;
+  boots: string | null;
+  weapon: string;
+  shield: string | null;
+  ring: string | null;
+}
+
+interface SavedCharacter {
+  inventory: SavedStack[];
+  equipment: SavedEquipment;
+}
+
+interface SaveData {
+  depot: SavedStack[];
+  characters: Partial<Record<VocationId, SavedCharacter>>;
+}
+
+function storageAvailable(): boolean {
+  try {
+    return typeof localStorage !== "undefined";
+  } catch {
+    return false;
+  }
+}
+
+function itemById(id: string | null | undefined): ItemDef | null {
+  if (!id) return null;
+  return ITEMS[id] ?? null;
+}
+
+function serializeInv(inv: InventoryEntry[]): SavedStack[] {
+  return inv
+    .filter((entry) => entry.qty > 0 && ITEMS[entry.item.id])
+    .map((entry) => ({ id: entry.item.id, qty: entry.qty }));
+}
+
+function deserializeInv(rows: SavedStack[] | undefined): InventoryEntry[] {
+  if (!Array.isArray(rows)) return [];
+  const out: InventoryEntry[] = [];
+  for (const row of rows) {
+    const item = itemById(row?.id);
+    const qty = Math.max(0, Math.floor(Number(row?.qty) || 0));
+    if (!item || qty <= 0) continue;
+    const existing = out.find((entry) => entry.item.id === item.id);
+    if (existing) existing.qty += qty;
+    else out.push({ item, qty });
+  }
+  return out;
+}
+
+function serializeEquipment(state: GameState): SavedEquipment {
+  const eq = state.player.equipment;
+  return {
+    head: eq.head?.id ?? null,
+    armor: eq.armor?.id ?? null,
+    legs: eq.legs?.id ?? null,
+    boots: eq.boots?.id ?? null,
+    weapon: eq.weapon.id,
+    shield: eq.shield?.id ?? null,
+    ring: state.player.equippedRing?.id ?? null,
+  };
+}
+
+function deserializeEquipment(
+  saved: SavedEquipment | undefined,
+  fallback: EquipmentState,
+): { equipment: EquipmentState; ring: ItemDef | null } {
+  if (!saved) return { equipment: fallback, ring: null };
+  const weapon = itemById(saved.weapon) ?? fallback.weapon;
+  return {
+    equipment: {
+      head: itemById(saved.head),
+      armor: itemById(saved.armor),
+      legs: itemById(saved.legs),
+      boots: itemById(saved.boots),
+      weapon: weapon.kind === "weapon" ? weapon : fallback.weapon,
+      shield: itemById(saved.shield),
+    },
+    ring: itemById(saved.ring),
+  };
+}
+
+export function loadSaveData(): SaveData {
+  if (!storageAvailable()) return { depot: [], characters: {} };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return { depot: [], characters: {} };
+    const parsed = JSON.parse(raw) as SaveData;
+    return {
+      depot: Array.isArray(parsed.depot) ? parsed.depot : [],
+      characters: parsed.characters && typeof parsed.characters === "object" ? parsed.characters : {},
+    };
+  } catch {
+    return { depot: [], characters: {} };
+  }
+}
+
+export function saveGameProgress(state: GameState): void {
+  if (!storageAvailable() || !state.started) return;
+  try {
+    const current = loadSaveData();
+    const next: SaveData = {
+      depot: serializeInv(state.depot),
+      characters: {
+        ...current.characters,
+        [state.player.vocation]: {
+          inventory: serializeInv(state.player.inventory),
+          equipment: serializeEquipment(state),
+        },
+      },
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+  } catch {
+    // Safari private mode can throw; gameplay continues without persistence.
+  }
+}
+
+export function applyPersistedProgress(state: GameState): GameState {
+  const saved = loadSaveData();
+  const depot = deserializeInv(saved.depot);
+  const character = saved.characters[state.player.vocation];
+  if (!character) {
+    return { ...state, depot };
+  }
+  const inventory = deserializeInv(character.inventory);
+  const restored = deserializeEquipment(character.equipment, state.player.equipment);
+  return {
+    ...state,
+    depot,
+    player: {
+      ...state.player,
+      inventory: inventory.length > 0 ? inventory : state.player.inventory,
+      equipment: restored.equipment,
+      equippedWeapon: restored.equipment.weapon,
+      equippedRing: restored.ring,
+    },
+  };
+}

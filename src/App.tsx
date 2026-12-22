@@ -17,20 +17,28 @@ import {
   TILE_PX,
   VOCATIONS,
 } from "./game/data";
+import { depositToDepot, withdrawFromDepot } from "./game/depot";
 import {
   addInventoryItem,
+  applyEquip,
+  applyUnequip,
   createInitialState,
+  equipmentAttackBonus,
+  equipmentDefense,
   findOwnedItemByQuery,
   getZoneAt,
   getZoneName,
+  isItemEquipped,
   isNearTile,
   isWalkable,
   normalizeText,
   randInt,
   removeInventoryItem,
+  slotForItem,
 } from "./game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
+import { applyPersistedProgress, saveGameProgress } from "./game/storage";
 import { renderWorld } from "./game/render";
 import {
   playAttackSfx,
@@ -46,10 +54,12 @@ import {
   unlockAudio,
 } from "./game/sfx";
 import type {
+  EquipSlot,
   FloatingFx,
   GameAction,
   GameState,
   InventoryEntry,
+  ItemDef,
   Lang,
   LogEntry,
   MapMonster,
@@ -68,6 +78,19 @@ import {
 } from "./speech";
 import { VoiceDiagnostic } from "./VoiceDiagnostic";
 
+function itemBonusLabel(item: ItemDef): string {
+  if (item.kind === "weapon") {
+    return `${item.minDmg}–${item.maxDmg} dmg${item.spellBonus ? `, +${item.spellBonus} spell` : ""}`;
+  }
+  if (item.kind === "ring") {
+    return `+${item.atkBonus ?? 0} ATK / +${item.defBonus ?? 0} DEF`;
+  }
+  if (item.kind === "consumable") {
+    return item.healHp ? `+${item.healHp} HP` : `+${item.healMana} MP`;
+  }
+  return `+${item.defBonus ?? 0} DEF`;
+}
+
 export default function App() {
   const [lang, setLang] = useState<Lang>("pt");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(false);
@@ -83,6 +106,8 @@ export default function App() {
   const [voiceStatus, setVoiceStatus] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
   const [showMap, setShowMap] = useState<boolean>(false);
+  const [bagOpen, setBagOpen] = useState<boolean>(false);
+  const [depotOpen, setDepotOpen] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -95,6 +120,7 @@ export default function App() {
   const flashRef = useRef<SpellFlash[]>([]);
   const fxIdRef = useRef<number>(1);
   const showMapRef = useRef<boolean>(false);
+  const bagOpenRef = useRef<boolean>(false);
   const speechCursorRef = useRef(createContinuousSpeechCursor());
   const latestFullTranscriptRef = useRef("");
   const latestTailRef = useRef("");
@@ -160,6 +186,14 @@ export default function App() {
   useEffect(() => {
     showMapRef.current = showMap;
   }, [showMap]);
+
+  useEffect(() => {
+    bagOpenRef.current = bagOpen;
+  }, [bagOpen]);
+
+  useEffect(() => {
+    saveGameProgress(game);
+  }, [game]);
 
   useEffect(() => {
     setSfxEnabled(sfxEnabled);
@@ -234,8 +268,7 @@ export default function App() {
   ): { player: PlayerState; text: string; dmg: number } => {
     const tpl = MONSTERS[monster.templateId];
     let rawDmg = randInt(tpl.minAtk, tpl.maxAtk);
-    const ringDef = player.equippedRing?.defBonus ?? 0;
-    rawDmg = Math.max(1, rawDmg - ringDef);
+    rawDmg = Math.max(1, rawDmg - equipmentDefense(player));
     let nextShield = player.shieldTurns;
     if (nextShield > 0) {
       rawDmg = Math.max(1, Math.floor(rawDmg * 0.5));
@@ -779,43 +812,96 @@ export default function App() {
               nextLogId: logId,
             };
           }
-          if (found.item.kind === "weapon") {
-            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+          const slot = slotForItem(found.item);
+          if (!slot) {
             const msg =
               curLang === "pt"
-                ? `Equipou ${iName} (${found.item.minDmg}–${found.item.maxDmg} dano).`
-                : `Equipped ${iName} (${found.item.minDmg}–${found.item.maxDmg} dmg).`;
+                ? "Esse item é consumível, não equipável."
+                : "That item is a consumable, not equippable.";
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
-              player: { ...prev.player, equippedWeapon: found.item },
-              logs: addLog(prev.logs, "system", msg),
+              logs: addLog(prev.logs, "blocked", msg),
               nextLogId: logId,
             };
           }
-          if (found.item.kind === "ring") {
-            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
-            const msg =
+          const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+          const bonusBits: string[] = [];
+          if (found.item.minDmg !== undefined && found.item.maxDmg !== undefined) {
+            bonusBits.push(
               curLang === "pt"
-                ? `Equipou ${iName} (+2 ATK, +2 DEF).`
-                : `Equipped ${iName} (+2 ATK, +2 DEF).`;
-            spokenSummary = msg;
-            return {
-              ...prev,
-              player: { ...prev.player, equippedRing: found.item },
-              logs: addLog(prev.logs, "system", msg),
-              nextLogId: logId,
-            };
+                ? `${found.item.minDmg}–${found.item.maxDmg} dano`
+                : `${found.item.minDmg}–${found.item.maxDmg} dmg`,
+            );
           }
+          if (found.item.atkBonus) bonusBits.push(`+${found.item.atkBonus} ATK`);
+          if (found.item.defBonus) bonusBits.push(`+${found.item.defBonus} DEF`);
+          if (found.item.spellBonus) bonusBits.push(`+${found.item.spellBonus} spell`);
+          const bonusText = bonusBits.length > 0 ? ` (${bonusBits.join(", ")})` : "";
           const msg =
-            curLang === "pt"
-              ? "Esse item é consumível, não equipável."
-              : "That item is a consumable, not equippable.";
+            curLang === "pt" ? `Equipou ${iName}${bonusText}.` : `Equipped ${iName}${bonusText}.`;
           spokenSummary = msg;
-          queueSfx(playBlockedSfx);
           return {
             ...prev,
-            logs: addLog(prev.logs, "blocked", msg),
+            player: applyEquip(prev.player, found.item),
+            logs: addLog(prev.logs, "system", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "unequip_item") {
+          if (action.slot === "weapon") {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Equipe outra arma para trocar a arma atual."
+                : "RULE BLOCKED: Equip another weapon to replace the current one.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          const current =
+            action.slot === "ring"
+              ? prev.player.equippedRing
+              : prev.player.equipment[action.slot];
+          if (!current) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Esse espaço já está vazio."
+                : "RULE BLOCKED: That slot is already empty.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          const iName = curLang === "pt" ? current.namePt : current.name;
+          const msg = curLang === "pt" ? `Desequipou ${iName}.` : `Unequipped ${iName}.`;
+          spokenSummary = msg;
+          return {
+            ...prev,
+            player: applyUnequip(prev.player, action.slot),
+            logs: addLog(prev.logs, "system", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "depot_deposit" || action.type === "depot_withdraw") {
+          const result =
+            action.type === "depot_deposit"
+              ? depositToDepot(prev, action.itemQuery, action.qty ?? 1, curLang)
+              : withdrawFromDepot(prev, action.itemQuery, action.qty ?? 1, curLang);
+          spokenSummary = result.message;
+          if (!result.ok) queueSfx(playBlockedSfx);
+          return {
+            ...result.state,
+            logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
             nextLogId: logId,
           };
         }
@@ -948,8 +1034,8 @@ export default function App() {
 
           const weapon = prev.player.equippedWeapon;
           const levelBonus = prev.player.level - 1;
-          const ringAtk = prev.player.equippedRing?.atkBonus ?? 0;
-          const dmg = randInt(weapon.minDmg ?? 3, weapon.maxDmg ?? 6) + levelBonus + ringAtk;
+          const gearAtk = equipmentAttackBonus(prev.player);
+          const dmg = randInt(weapon.minDmg ?? 3, weapon.maxDmg ?? 6) + levelBonus + gearAtk;
           const nextMhp = Math.max(0, activeMonster.hp - dmg);
           const tpl = MONSTERS[activeMonster.templateId];
           const mName = curLang === "pt" ? tpl.namePt : tpl.name;
@@ -1181,6 +1267,7 @@ export default function App() {
         inventory: state.player.inventory,
         inCombat: Boolean(state.activeMonsterUid),
         mapOpen: showMapRef.current,
+        bagOpen: bagOpenRef.current,
         nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
         nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
         inVillage: getZoneAt(state.player.x, state.player.y) === "village",
@@ -1200,6 +1287,52 @@ export default function App() {
         showMapRef.current = true;
         setShowMap(true);
         const msg = curLang === "pt" ? "Mapa do mundo aberto." : "World map opened.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "bag_close") {
+        bagOpenRef.current = false;
+        setBagOpen(false);
+        const msg = curLang === "pt" ? "Bolsa fechada." : "Bag closed.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "bag_open") {
+        bagOpenRef.current = true;
+        setBagOpen(true);
+        const msg = curLang === "pt" ? "Bolsa aberta." : "Bag opened.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "bag_toggle") {
+        const nextOpen = !bagOpenRef.current;
+        bagOpenRef.current = nextOpen;
+        setBagOpen(nextOpen);
+        const msg = nextOpen
+          ? curLang === "pt"
+            ? "Bolsa aberta."
+            : "Bag opened."
+          : curLang === "pt"
+            ? "Bolsa fechada."
+            : "Bag closed.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "depot_open") {
+        if (getZoneAt(state.player.x, state.player.y) !== "village") {
+          const blocked = runAction({
+            type: "blocked",
+            reason:
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
+                : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
+          });
+          return blocked;
+        }
+        setDepotOpen(true);
+        setBagOpen(true);
+        bagOpenRef.current = true;
+        const msg = curLang === "pt" ? "Depot da cidade aberto." : "City Depot opened.";
         speak(msg);
         return msg;
       }
@@ -1228,6 +1361,7 @@ export default function App() {
       inventory: state.player.inventory,
       inCombat: Boolean(state.activeMonsterUid),
       mapOpen: showMapRef.current,
+      bagOpen: bagOpenRef.current,
       nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
       nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
       inVillage: getZoneAt(state.player.x, state.player.y) === "village",
@@ -1245,7 +1379,11 @@ export default function App() {
       parsed.type === "flee" ||
       parsed.type === "use_item" ||
       parsed.type === "map_open" ||
-      parsed.type === "map_close"
+      parsed.type === "map_close" ||
+      parsed.type === "bag_open" ||
+      parsed.type === "bag_close" ||
+      parsed.type === "bag_toggle" ||
+      parsed.type === "depot_open"
     ) {
       return 350;
     }
@@ -1632,7 +1770,7 @@ export default function App() {
                 className="btn btn-primary btn-play"
                 onClick={() => {
                   unlockAudio();
-                  const fresh = createInitialState(v.id, true, lang);
+                  const fresh = applyPersistedProgress(createInitialState(v.id, true, lang));
                   clearCombatTimers();
                   for (const timerId of respawnTimersRef.current) {
                     window.clearTimeout(timerId);
@@ -1732,12 +1870,236 @@ export default function App() {
       </div>
 
       <div className="canvas-wrap">
-        <canvas
-          ref={canvasRef}
-          className="world-canvas"
-          width={MAP_W * TILE_PX}
-          height={MAP_H * TILE_PX}
-        />
+        <div className="dir-label dir-n">Norte</div>
+        <div className="dir-row">
+          <div className="dir-label dir-w">Oeste</div>
+          <canvas
+            ref={canvasRef}
+            className="world-canvas"
+            width={MAP_W * TILE_PX}
+            height={MAP_H * TILE_PX}
+          />
+          <div className="dir-label dir-e">Leste</div>
+        </div>
+        <div className="dir-label dir-s">Sul</div>
+      </div>
+
+      <div className="panel gear-panel">
+        <div className="gear-head">
+          <div className="log-title">{lang === "pt" ? "EQUIPADOS" : "EQUIPPED"}</div>
+          <div className="muted">
+            DEF {equipmentDefense(game.player)}
+            {equipmentAttackBonus(game.player) > 0 ? ` · ATK +${equipmentAttackBonus(game.player)}` : ""}
+          </div>
+        </div>
+        <div className="equip-grid">
+          {(
+            [
+              ["head", lang === "pt" ? "Capacete" : "Helmet", game.player.equipment.head],
+              ["armor", lang === "pt" ? "Armadura" : "Armor", game.player.equipment.armor],
+              ["legs", lang === "pt" ? "Calças" : "Legs", game.player.equipment.legs],
+              ["boots", lang === "pt" ? "Botas" : "Boots", game.player.equipment.boots],
+              ["weapon", lang === "pt" ? "Arma" : "Weapon", game.player.equipment.weapon],
+              ["shield", lang === "pt" ? "Escudo" : "Shield", game.player.equipment.shield],
+            ] as Array<[EquipSlot, string, ItemDef | null]>
+          ).map(([slot, slotLabel, item]) => (
+            <div key={slot} className="equip-slot">
+              <div className="faint">{slotLabel}</div>
+              <div className="inv-name">
+                {item ? (lang === "pt" ? item.namePt : item.name) : lang === "pt" ? "Vazio" : "Empty"}
+              </div>
+              <div className="faint">
+                {item
+                  ? item.kind === "weapon"
+                    ? `${item.minDmg}–${item.maxDmg} dmg`
+                    : `+${item.defBonus ?? 0} DEF`
+                  : "—"}
+              </div>
+              {item && slot !== "weapon" ? (
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  onClick={() => runAction({ type: "unequip_item", slot })}
+                >
+                  {lang === "pt" ? "Tirar" : "Unequip"}
+                </button>
+              ) : null}
+            </div>
+          ))}
+          <div className="equip-slot">
+            <div className="faint">{lang === "pt" ? "Anel" : "Ring"}</div>
+            <div className="inv-name">
+              {game.player.equippedRing
+                ? lang === "pt"
+                  ? game.player.equippedRing.namePt
+                  : game.player.equippedRing.name
+                : lang === "pt"
+                  ? "Vazio"
+                  : "Empty"}
+            </div>
+            <div className="faint">
+              {game.player.equippedRing
+                ? `+${game.player.equippedRing.atkBonus ?? 0} ATK / +${game.player.equippedRing.defBonus ?? 0} DEF`
+                : "—"}
+            </div>
+            {game.player.equippedRing ? (
+              <button
+                type="button"
+                className="btn btn-compact"
+                onClick={() => runAction({ type: "unequip_item", slot: "ring" })}
+              >
+                {lang === "pt" ? "Tirar" : "Unequip"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="gear-head">
+          <div className="log-title">{lang === "pt" ? "BOLSA" : "BACKPACK"}</div>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => {
+              const nextOpen = !bagOpen;
+              bagOpenRef.current = nextOpen;
+              setBagOpen(nextOpen);
+            }}
+          >
+            {bagOpen
+              ? lang === "pt"
+                ? "Fechar Bolsa"
+                : "Close Bag"
+              : lang === "pt"
+                ? "Abrir Bolsa"
+                : "Open Bag"}
+          </button>
+        </div>
+        {!bagOpen ? (
+          <div className="faint">
+            {lang === "pt"
+              ? 'Diga "bag" ou "bolsa" para abrir. Os itens equipados ficam visíveis acima.'
+              : 'Say "bag" or "bolsa" to open. Equipped items stay visible above.'}
+          </div>
+        ) : (
+          <div className="inv-list">
+            {game.player.inventory.length === 0 ? (
+              <div className="faint">{lang === "pt" ? "Bolsa vazia." : "Backpack is empty."}</div>
+            ) : (
+              game.player.inventory.map((entry: InventoryEntry) => {
+                const isEquipped = isItemEquipped(game.player, entry.item.id);
+                const label = lang === "pt" ? entry.item.namePt : entry.item.name;
+                return (
+                  <div key={entry.item.id} className="inv-row">
+                    <div>
+                      <span className="inv-name">
+                        {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
+                      </span>
+                      <span className="faint" style={{ marginLeft: 6 }}>
+                        {itemBonusLabel(entry.item)}
+                      </span>
+                    </div>
+                    <div className="btn-row">
+                      {entry.item.kind === "consumable" ? (
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() => runAction({ type: "use_item", itemQuery: entry.item.name })}
+                        >
+                          {lang === "pt" ? "Usar" : "Use"}
+                        </button>
+                      ) : isEquipped ? (
+                        <span className="equipped">{lang === "pt" ? "Equipado" : "Equipped"}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() => runAction({ type: "equip_item", itemQuery: entry.item.name })}
+                        >
+                          {lang === "pt" ? "Equipar" : "Equip"}
+                        </button>
+                      )}
+                      {inVillage ? (
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() =>
+                            runAction({ type: "depot_deposit", itemQuery: entry.item.name, qty: 1 })
+                          }
+                        >
+                          {lang === "pt" ? "Depositar" : "Deposit"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {inVillage ? (
+          <div className="depot-block">
+            <div className="gear-head">
+              <div className="log-title">{lang === "pt" ? "DEPOT DA CIDADE" : "CITY DEPOT"}</div>
+              <button
+                type="button"
+                className="btn btn-compact"
+                onClick={() => setDepotOpen((open) => !open)}
+              >
+                {depotOpen
+                  ? lang === "pt"
+                    ? "Fechar Depot"
+                    : "Close Depot"
+                  : lang === "pt"
+                    ? "Abrir Depot"
+                    : "Open Depot"}
+              </button>
+            </div>
+            <div className="faint">
+              {lang === "pt"
+                ? "Compartilhado entre cidades e salvo no aparelho. Só funciona na vila."
+                : "Shared across cities and saved on this device. City-only."}
+            </div>
+            {depotOpen ? (
+              game.depot.length === 0 ? (
+                <div className="faint">{lang === "pt" ? "Depot vazio." : "Depot is empty."}</div>
+              ) : (
+                <div className="inv-list">
+                  {game.depot.map((entry: InventoryEntry) => {
+                    const label = lang === "pt" ? entry.item.namePt : entry.item.name;
+                    return (
+                      <div key={entry.item.id} className="inv-row">
+                        <div>
+                          <span className="inv-name">
+                            {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
+                          </span>
+                          <span className="faint" style={{ marginLeft: 6 }}>
+                            {itemBonusLabel(entry.item)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() =>
+                            runAction({ type: "depot_withdraw", itemQuery: entry.item.name, qty: 1 })
+                          }
+                        >
+                          {lang === "pt" ? "Retirar" : "Withdraw"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : null}
+          </div>
+        ) : (
+          <div className="faint">
+            {lang === "pt"
+              ? "Depot disponível apenas dentro da Vila Segura."
+              : "Depot is available only inside Safe Village."}
+          </div>
+        )}
       </div>
 
       <div className="bars">
@@ -1918,6 +2280,7 @@ export default function App() {
               nearFountain: isNearTile(game.player.x, game.player.y, "fountain"),
               nearMerchant: isNearTile(game.player.x, game.player.y, "merchant"),
               inVillage,
+              bagOpen,
             }).map((option) => (
               <button
                 key={option.n}
@@ -2088,7 +2451,7 @@ export default function App() {
             className={activeTab === "inventory" ? "btn btn-primary" : "btn"}
             onClick={() => setActiveTab("inventory")}
           >
-            {lang === "pt" ? "Inventário" : "Inventory"} ({game.player.inventory.length})
+            {lang === "pt" ? "Bolsa" : "Bag"} ({game.player.inventory.length})
           </button>
           <button
             type="button"
@@ -2103,9 +2466,7 @@ export default function App() {
         {activeTab === "inventory" ? (
           <div className="inv-list">
             {game.player.inventory.map((entry: InventoryEntry) => {
-              const isEquipped =
-                game.player.equippedWeapon.id === entry.item.id ||
-                game.player.equippedRing?.id === entry.item.id;
+              const isEquipped = isItemEquipped(game.player, entry.item.id);
               const label = lang === "pt" ? entry.item.namePt : entry.item.name;
               return (
                 <div key={entry.item.id} className="inv-row">
@@ -2114,13 +2475,7 @@ export default function App() {
                       {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
                     </span>
                     <span className="faint" style={{ marginLeft: 6 }}>
-                      {entry.item.kind === "weapon"
-                        ? `${entry.item.minDmg}–${entry.item.maxDmg} dmg${entry.item.spellBonus ? `, +${entry.item.spellBonus} spell` : ""}`
-                        : entry.item.kind === "ring"
-                          ? "+2 ATK / +2 DEF"
-                          : entry.item.healHp
-                            ? `+${entry.item.healHp} HP`
-                            : `+${entry.item.healMana} MP`}
+                      {itemBonusLabel(entry.item)}
                     </span>
                   </div>
                   {entry.item.kind === "consumable" ? (
