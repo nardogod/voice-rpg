@@ -13,6 +13,7 @@ import {
   applyUnequip,
   createInitialState,
   equipmentDefense,
+  findOwnedItemByQuery,
 } from "../src/game/helpers.ts";
 import {
   applyPersistedProgress,
@@ -78,6 +79,10 @@ assert(start.player.equipment.weapon?.id === "club", "knight starts with Club");
 assert(equipmentDefense(start.player) === 14, "starter knight defense includes Club Def 7", equipmentDefense(start.player));
 assert(start.depot.some((entry) => entry.item.id === "wand_of_decay"), "starter depot seeds Wand of Decay");
 assert(start.player.inventory.some((entry) => entry.item.id === "hand_axe"), "knight backpack seeds Hand Axe");
+assert(
+  findOwnedItemByQuery(start.player.inventory, "machado")?.item.id === "hand_axe",
+  "machado matches the starter Hand Axe",
+);
 
 const outside = villageState();
 outside.player.x = 12;
