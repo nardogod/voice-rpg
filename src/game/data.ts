@@ -96,7 +96,7 @@ export const ITEMS: Record<string, ItemDef> = {
     weaponFamily: "axe",
     visual: { shape: "axe", palette: { primary: "#90a4ae", secondary: "#6d4c41", accent: "#cfd8dc" } },
     value: 12,
-    aliases: ["hand axe", "machadinha", "handaxe"],
+    aliases: ["hand axe", "machadinha", "handaxe", "machado"],
   },
   axe: {
     id: "axe",

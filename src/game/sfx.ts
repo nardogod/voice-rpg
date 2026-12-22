@@ -247,3 +247,10 @@ export function playStepSfx() {
     tone(ctx, dest, "triangle", 180, now, 0.03, 0.05, 140);
   });
 }
+
+export function playUiSfx() {
+  withAudio((ctx, dest, now) => {
+    tone(ctx, dest, "triangle", 660, now, 0.05, 0.1, 880);
+    tone(ctx, dest, "sine", 990, now + 0.04, 0.06, 0.08);
+  });
+}

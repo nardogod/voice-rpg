@@ -249,6 +249,9 @@ export type GameAction =
   | { type: "unequip_item"; slot: EquipSlot | "ring" }
   | { type: "depot_deposit"; itemQuery: string; qty?: number }
   | { type: "depot_withdraw"; itemQuery: string; qty?: number }
+  | { type: "depot_deposit_coins" }
+  | { type: "depot_withdraw_coins" }
+  | { type: "depot_deposit_all" }
   | { type: "flee" }
   | { type: "kaitar" }
   | { type: "auto_attack" }

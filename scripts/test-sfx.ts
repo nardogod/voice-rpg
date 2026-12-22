@@ -8,6 +8,7 @@ import {
   playHealSfx,
   playSpellSfx,
   playStepSfx,
+  playUiSfx,
   playVictorySfx,
   setSfxEnabled,
   unlockAudio,
@@ -35,6 +36,7 @@ const exportsOk =
   typeof playHealSfx === "function" &&
   typeof playBlockedSfx === "function" &&
   typeof playStepSfx === "function" &&
+  typeof playUiSfx === "function" &&
   typeof setSfxEnabled === "function" &&
   typeof isSfxEnabled === "function";
 
@@ -56,6 +58,7 @@ try {
   playHealSfx();
   playBlockedSfx();
   playStepSfx();
+  playUiSfx();
   setSfxEnabled(false);
   playAttackSfx();
   setSfxEnabled(true);

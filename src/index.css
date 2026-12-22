@@ -800,6 +800,12 @@ input {
   line-height: 1.4;
 }
 
+.voice-hint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .mic-rearm {
   width: 100%;
 }
