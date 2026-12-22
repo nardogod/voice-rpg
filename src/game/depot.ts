@@ -1,3 +1,4 @@
+import { canCarry, freeCap, inventoryWeight, overweightMessage } from "./capacity";
 import { convertCoinStacks, goldFromStacks, isCoinItem } from "./coins";
 import {
   addInventoryItem,
@@ -120,6 +121,10 @@ export function withdrawFromDepot(
     return { ok: false, state, message };
   }
 
+  if (!canCarry(state.player, found.item, movable)) {
+    return { ok: false, state, message: overweightMessage(found.item, movable, state.player, lang) };
+  }
+
   const nextDepot = convertCoinStacks(removeInventoryItem(state.depot, found.item.id, movable));
   const nextInv = convertCoinStacks(addInventoryItem(state.player.inventory, found.item, movable));
   const iName = lang === "pt" ? found.item.namePt : found.item.name;
@@ -221,6 +226,14 @@ export function withdrawCoinsFromDepot(state: GameState, lang: Lang): DepotResul
       lang === "pt"
         ? "REGRA BLOQUEADA: O Depot não tem moedas."
         : "RULE BLOCKED: The Depot has no coins.";
+    return { ok: false, state, message };
+  }
+  const coinWeight = inventoryWeight(coins);
+  if (coinWeight > freeCap(state.player) + 1e-9) {
+    const message =
+      lang === "pt"
+        ? `REGRA BLOQUEADA: Sem Cap! As moedas do Depot pesam ${coinWeight} oz, você só tem ${freeCap(state.player)} oz livres.`
+        : `RULE BLOCKED: Not enough Cap! Depot coins weigh ${coinWeight} oz, you only have ${freeCap(state.player)} oz free.`;
     return { ok: false, state, message };
   }
   let depot = state.depot;

@@ -274,6 +274,7 @@ export function createInitialState(
     depot: createStarterDepot(),
     combatTurn: null,
     effects: EMPTY_EFFECTS,
+    deathReport: null,
     logs: [{ id: 1, kind: "narrator", text: intro }],
     nextLogId: 2,
   };

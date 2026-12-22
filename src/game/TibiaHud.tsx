@@ -1,3 +1,4 @@
+import { capTone, carriedWeight, freeCap, maxCap } from "./capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "./coins";
 import { ItemIcon } from "./icons";
 import { isItemEquipped } from "./helpers";
@@ -72,9 +73,7 @@ function SlotSilhouette({ kind }: { kind: Silhouette }) {
   );
 }
 
-export function carriedWeight(player: PlayerState): number {
-  return Math.round(player.inventory.reduce((sum, entry) => sum + (entry.item.weight ?? 0) * entry.qty, 0));
-}
+export { carriedWeight };
 
 export function conciseItemStats(item: ItemDef): string {
   if (item.kind === "weapon") {
@@ -151,7 +150,8 @@ export function TibiaHud({
   const pt = lang === "pt";
   const showingDepot = inVillage && container === "depot";
   const containerItems = splitCoinDisplayStacks(showingDepot ? depot : player.inventory);
-  const weight = carriedWeight(player);
+  const weight = freeCap(player);
+  const capClass = capTone(player);
 
   const selectedItem = resolveSelectedItem(player, depot, selection);
   const selectedEquipSlot =
@@ -177,7 +177,7 @@ export function TibiaHud({
             <span>{weapon ? itemName(weapon, lang) : pt ? "Mãos" : "Fists"}</span>
           </span>
           <span className="tibia-min-stat">{goldFromStacks(player.inventory)}g</span>
-          <span className="tibia-min-stat">Cap {weight}</span>
+          <span className={`tibia-min-stat cap-${capClass}`}>Cap {weight}</span>
           <button type="button" className="tibia-min-toggle" onClick={onExpand}>
             {pt ? "▸ Expandir" : "▸ Expand"}
           </button>
@@ -279,8 +279,8 @@ export function TibiaHud({
             />
             <button
               type="button"
-              className={`tibia-slot tibia-mini${selection?.kind === "equip" && selection.slot === "cap" ? " is-selected" : ""}`}
-              aria-label={pt ? `Capacidade ${weight}` : `Capacity ${weight}`}
+              className={`tibia-slot tibia-mini cap-${capClass}${selection?.kind === "equip" && selection.slot === "cap" ? " is-selected" : ""}`}
+              aria-label={pt ? `Capacidade livre ${weight}` : `Free capacity ${weight}`}
               onClick={() => onSelect({ kind: "equip", slot: "cap" })}
             >
               <span className="tibia-mini-k">Cap</span>
@@ -487,7 +487,11 @@ function renderActionBar({
     return (
       <div className="tibia-action-copy">
         <strong>Cap {weight}</strong>
-        <span>{pt ? "Peso carregado na bolsa." : "Weight carried in the backpack."}</span>
+        <span>
+          {pt
+            ? `Capacidade livre. Máx ${maxCap(player)} oz · carregado ${carriedWeight(player)} oz.`
+            : `Free capacity. Max ${maxCap(player)} oz · carried ${carriedWeight(player)} oz.`}
+        </span>
       </div>
     );
   }
