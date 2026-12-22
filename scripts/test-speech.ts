@@ -128,9 +128,22 @@ if (rewriteFirst === "Três" && rewriteTail === "dois") {
   console.error("      got:", JSON.stringify({ rewriteFirst, rewriteTail }));
 }
 
+const resetCursor = createContinuousSpeechCursor();
+resetCursor.observe("três três atacar");
+resetCursor.consume("três três atacar");
+const resetTail = resetCursor.observe("3");
+const resetAgain = resetCursor.observe("3");
+if (resetTail === "3" && resetAgain === "3") {
+  console.log("PASS  continuous cursor recovers from a shorter iOS transcript reset");
+} else {
+  failed += 1;
+  console.error("FAIL  continuous cursor recovers from a shorter iOS transcript reset");
+  console.error("      got:", JSON.stringify({ resetTail, resetAgain }));
+}
+
 if (failed > 0) {
   console.error(`\n${failed} speech diagnostic test(s) failed`);
   process.exit(1);
 }
 
-console.log(`\nAll ${cases.length + 6} speech diagnostic tests passed`);
+console.log(`\nAll ${cases.length + 7} speech diagnostic tests passed`);
