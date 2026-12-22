@@ -147,6 +147,11 @@ input {
   width: 100%;
 }
 
+.branch-play .faint {
+  color: #e8f1ff;
+  opacity: 0.92;
+}
+
 .effect-badges {
   display: flex;
   flex-wrap: wrap;

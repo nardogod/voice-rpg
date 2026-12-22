@@ -2929,16 +2929,16 @@ export default function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "spell", spell: voc.spells[0] })}
+            onClick={() => runAction({ type: "spell", spell: branch.spells[0] })}
           >
-            {lang === "pt" ? voc.spells[0].namePt : voc.spells[0].name} ({voc.spells[0].manaCost} MP)
+            {lang === "pt" ? branch.spells[0].namePt : branch.spells[0].name} ({branch.spells[0].manaCost} MP)
           </button>
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "spell", spell: voc.spells[1] })}
+            onClick={() => runAction({ type: "spell", spell: branch.spells[1] })}
           >
-            {lang === "pt" ? voc.spells[1].namePt : voc.spells[1].name} ({voc.spells[1].manaCost} MP)
+            {lang === "pt" ? branch.spells[1].namePt : branch.spells[1].name} ({branch.spells[1].manaCost} MP)
           </button>
           <button
             type="button"
