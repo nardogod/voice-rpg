@@ -1,3 +1,4 @@
+import { convertCoinStacks, goldFromStacks } from "./coins";
 import {
   addInventoryItem,
   equippedCount,
@@ -71,8 +72,8 @@ export function depositToDepot(
     return { ok: false, state, message };
   }
 
-  const nextInv = removeInventoryItem(state.player.inventory, found.item.id, movable);
-  const nextDepot = addInventoryItem(state.depot, found.item, movable);
+  const nextInv = convertCoinStacks(removeInventoryItem(state.player.inventory, found.item.id, movable));
+  const nextDepot = convertCoinStacks(addInventoryItem(state.depot, found.item, movable));
   const message =
     lang === "pt"
       ? `Depositou ${iName}${movable > 1 ? ` x${movable}` : ""} no Depot.`
@@ -82,7 +83,7 @@ export function depositToDepot(
     ok: true,
     state: {
       ...state,
-      player: { ...state.player, inventory: nextInv },
+      player: { ...state.player, inventory: nextInv, gold: goldFromStacks(nextInv) },
       depot: nextDepot,
     },
     message,
@@ -118,8 +119,8 @@ export function withdrawFromDepot(
     return { ok: false, state, message };
   }
 
-  const nextDepot = removeInventoryItem(state.depot, found.item.id, movable);
-  const nextInv = addInventoryItem(state.player.inventory, found.item, movable);
+  const nextDepot = convertCoinStacks(removeInventoryItem(state.depot, found.item.id, movable));
+  const nextInv = convertCoinStacks(addInventoryItem(state.player.inventory, found.item, movable));
   const iName = lang === "pt" ? found.item.namePt : found.item.name;
   const message =
     lang === "pt"
@@ -130,7 +131,7 @@ export function withdrawFromDepot(
     ok: true,
     state: {
       ...state,
-      player: { ...state.player, inventory: nextInv },
+      player: { ...state.player, inventory: nextInv, gold: goldFromStacks(nextInv) },
       depot: nextDepot,
     },
     message,

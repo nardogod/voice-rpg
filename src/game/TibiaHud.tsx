@@ -1,3 +1,4 @@
+import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "./coins";
 import { ItemIcon } from "./icons";
 import { isItemEquipped } from "./helpers";
 import type { EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState } from "./types";
@@ -72,7 +73,7 @@ function SlotSilhouette({ kind }: { kind: Silhouette }) {
 }
 
 export function carriedWeight(player: PlayerState): number {
-  return player.inventory.reduce((sum, entry) => sum + (entry.item.weight ?? 0) * entry.qty, 0);
+  return Math.round(player.inventory.reduce((sum, entry) => sum + (entry.item.weight ?? 0) * entry.qty, 0));
 }
 
 export function conciseItemStats(item: ItemDef): string {
@@ -86,6 +87,9 @@ export function conciseItemStats(item: ItemDef): string {
   }
   if (item.kind === "consumable") {
     return item.healHp ? `+${item.healHp} HP` : `+${item.healMana ?? 0} MP`;
+  }
+  if (item.kind === "coin") {
+    return `${item.value} gp`;
   }
   return `Def ${item.defBonus ?? 0}`;
 }
@@ -146,7 +150,7 @@ export function TibiaHud({
 }: TibiaHudProps) {
   const pt = lang === "pt";
   const showingDepot = inVillage && container === "depot";
-  const containerItems = showingDepot ? depot : player.inventory;
+  const containerItems = splitCoinDisplayStacks(showingDepot ? depot : player.inventory);
   const weight = carriedWeight(player);
 
   const selectedItem = resolveSelectedItem(player, depot, selection);
@@ -172,7 +176,7 @@ export function TibiaHud({
             {weapon ? <ItemIcon item={weapon} size={18} /> : null}
             <span>{weapon ? itemName(weapon, lang) : pt ? "Mãos" : "Fists"}</span>
           </span>
-          <span className="tibia-min-stat">{player.gold}g</span>
+          <span className="tibia-min-stat">{goldFromStacks(player.inventory)}g</span>
           <span className="tibia-min-stat">Cap {weight}</span>
           <button type="button" className="tibia-min-toggle" onClick={onExpand}>
             {pt ? "▸ Expandir" : "▸ Expand"}
@@ -328,7 +332,7 @@ export function TibiaHud({
                   (selection?.kind === "depot" && showingDepot && selection.itemId === entry.item.id);
                 return (
                   <button
-                    key={entry.item.id}
+                    key={`${entry.item.id}-${index}`}
                     type="button"
                     className={`tibia-slot${equipped ? " is-equipped" : ""}${selected ? " is-selected" : ""}`}
                     aria-label={itemName(entry.item, lang)}
@@ -340,7 +344,7 @@ export function TibiaHud({
                     }
                   >
                     <ItemIcon item={entry.item} size={28} />
-                    {entry.qty > 1 ? <span className="tibia-qty">{entry.qty}</span> : null}
+                    {entry.qty > 1 || isCoinItem(entry.item) ? <span className="tibia-qty">{entry.qty}</span> : null}
                   </button>
                 );
               })}
@@ -526,7 +530,7 @@ function renderActionBar({
           </button>
         ) : (
           <>
-            {selectedItem.kind === "consumable" ? (
+            {selectedItem.kind === "coin" ? null : selectedItem.kind === "consumable" ? (
               <button type="button" className="btn btn-compact" onClick={() => onUse(selectedItem)}>
                 {pt ? "Usar" : "Use"}
               </button>

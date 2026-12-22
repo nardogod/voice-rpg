@@ -1,3 +1,4 @@
+import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS } from "./data";
 import type {
   EquipmentState,
@@ -28,6 +29,7 @@ interface SavedEquipment {
 interface SavedCharacter {
   inventory: SavedStack[];
   equipment: SavedEquipment;
+  gold?: number;
 }
 
 interface SaveData {
@@ -144,6 +146,7 @@ export function saveGameProgress(state: GameState): void {
         [state.player.vocation]: {
           inventory: serializeInv(state.player.inventory),
           equipment: serializeEquipment(state),
+          gold: goldFromStacks(state.player.inventory),
         },
       },
     };
@@ -156,19 +159,29 @@ export function saveGameProgress(state: GameState): void {
 export function applyPersistedProgress(state: GameState): GameState {
   const saved = loadSaveData();
   const savedDepot = deserializeInv(saved.depot);
-  const depot = savedDepot.length > 0 || saved.characters[state.player.vocation] ? savedDepot : state.depot;
+  const depotSource = savedDepot.length > 0 || saved.characters[state.player.vocation] ? savedDepot : state.depot;
+  const depot = convertCoinStacks(depotSource);
   const character = saved.characters[state.player.vocation];
   if (!character) {
-    return { ...state, depot };
+    const inventory = ensureBackpackCoins(state.player.inventory, state.player.gold);
+    return {
+      ...state,
+      depot,
+      player: { ...state.player, inventory, gold: goldFromStacks(inventory) },
+    };
   }
-  const inventory = deserializeInv(character.inventory);
+  const savedInventory = deserializeInv(character.inventory);
+  const baseInventory = savedInventory.length > 0 ? savedInventory : state.player.inventory;
+  const fallbackGold = typeof character.gold === "number" ? character.gold : state.player.gold;
+  const inventory = ensureBackpackCoins(baseInventory, fallbackGold);
   const restored = deserializeEquipment(character.equipment, state.player.equipment);
   return {
     ...state,
     depot,
     player: {
       ...state.player,
-      inventory: inventory.length > 0 ? inventory : state.player.inventory,
+      inventory,
+      gold: goldFromStacks(inventory),
       equipment: restored.equipment,
       equippedWeapon: restored.equipment.weapon,
       equippedRing: restored.ring,

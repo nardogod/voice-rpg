@@ -26,6 +26,7 @@ import {
   stepMonsterToward,
   chebyshev,
 } from "./game/combat";
+import { addGoldValue, goldFromStacks, spendGoldValue } from "./game/coins";
 import { depositToDepot, withdrawFromDepot } from "./game/depot";
 import { ItemIcon } from "./game/icons";
 import { TibiaHud, type HudContainer, type HudSelection } from "./game/TibiaHud";
@@ -316,16 +317,17 @@ export default function App() {
     pushFlash(player.x, player.y, "#dc2626");
 
     if (dead) {
-      const lostGold = Math.floor(player.gold / 2);
+      const carriedGold = goldFromStacks(player.inventory);
+      const lostGold = Math.floor(carriedGold / 2);
+      const afterLoss = spendGoldValue(player, lostGold) ?? player;
       const deathText =
         curLang === "pt"
           ? `${mName} acertou ${rawDmg} de dano! Você morreu e perdeu ${lostGold} de ouro. Respawne na Fonte da Vila.`
           : `${mName} hit you for ${rawDmg}! You died and lost ${lostGold} gold. Respawn at the Village Fountain.`;
       return {
         player: {
-          ...player,
+          ...afterLoss,
           hp: 0,
-          gold: player.gold - lostGold,
           shieldTurns: 0,
           dead: true,
         },
@@ -373,7 +375,7 @@ export default function App() {
     let nextMaxMana = player.maxMana;
     let nextHp = player.hp;
     let nextMana = player.mana;
-    let nextGold = player.gold + goldGain;
+    let nextGold = goldFromStacks(player.inventory) + goldGain;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
 
@@ -441,9 +443,11 @@ export default function App() {
       scheduleMonsterRespawn(origSpawn);
     }
 
+    const paidPlayer = addGoldValue({ ...player, inventory: nextInv }, nextGold - goldFromStacks(player.inventory));
+
     return {
       player: {
-        ...player,
+        ...paidPlayer,
         level: nextLevel,
         xp: nextXp,
         nextXp: nextXpCap,
@@ -451,8 +455,6 @@ export default function App() {
         maxHp: nextMaxHp,
         mana: nextMana,
         maxMana: nextMaxMana,
-        gold: nextGold,
-        inventory: nextInv,
       },
       monsters: nextMonsters,
       quests: nextQuests,
@@ -1050,11 +1052,12 @@ export default function App() {
             };
           }
           const item = ITEMS[action.itemId];
-          if (prev.player.gold < item.value) {
+          const carriedGold = goldFromStacks(prev.player.inventory);
+          if (carriedGold < item.value) {
             const msg =
               curLang === "pt"
-                ? `REGRA BLOQUEADA: Ouro insuficiente (${prev.player.gold}g). ${item.namePt} custa ${item.value}g.`
-                : `RULE BLOCKED: Not enough gold (${prev.player.gold}g). ${item.name} costs ${item.value}g.`;
+                ? `REGRA BLOQUEADA: Ouro insuficiente (${carriedGold}g). ${item.namePt} custa ${item.value}g.`
+                : `RULE BLOCKED: Not enough gold (${carriedGold}g). ${item.name} costs ${item.value}g.`;
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return {
@@ -1063,18 +1066,31 @@ export default function App() {
               nextLogId: logId,
             };
           }
-          const nextInv = addInventoryItem(prev.player.inventory, item);
+          const paid = spendGoldValue(prev.player, item.value);
+          if (!paid) {
+            const msg =
+              curLang === "pt"
+                ? `REGRA BLOQUEADA: Ouro insuficiente (${carriedGold}g). ${item.namePt} custa ${item.value}g.`
+                : `RULE BLOCKED: Not enough gold (${carriedGold}g). ${item.name} costs ${item.value}g.`;
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          const nextInv = addInventoryItem(paid.inventory, item);
           const iName = curLang === "pt" ? item.namePt : item.name;
           const msg =
             curLang === "pt"
-              ? `Comprou ${iName} por ${item.value}g (restam ${prev.player.gold - item.value}g).`
-              : `Bought ${iName} for ${item.value}g (${prev.player.gold - item.value}g left).`;
+              ? `Comprou ${iName} por ${item.value}g (restam ${paid.gold}g).`
+              : `Bought ${iName} for ${item.value}g (${paid.gold}g left).`;
           spokenSummary = msg;
           return {
             ...prev,
             player: {
-              ...prev.player,
-              gold: prev.player.gold - item.value,
+              ...paid,
               inventory: nextInv,
             },
             logs: addLog(prev.logs, "loot", msg),
@@ -2301,7 +2317,7 @@ export default function App() {
               ? ` · ${lang === "pt" ? game.player.equippedRing.namePt : game.player.equippedRing.name}`
               : ""}
             {" · "}
-            {game.player.gold}g
+            {goldFromStacks(game.player.inventory)}g
           </div>
         </div>
 
@@ -2427,8 +2443,20 @@ export default function App() {
           onEquip={(item) => runAction({ type: "equip_item", itemQuery: item.name })}
           onUnequip={(slot) => runAction({ type: "unequip_item", slot })}
           onUse={(item) => runAction({ type: "use_item", itemQuery: item.name })}
-          onDeposit={(item) => runAction({ type: "depot_deposit", itemQuery: item.name, qty: 1 })}
-          onWithdraw={(item) => runAction({ type: "depot_withdraw", itemQuery: item.name, qty: 1 })}
+          onDeposit={(item) =>
+            runAction({
+              type: "depot_deposit",
+              itemQuery: item.name,
+              qty: item.kind === "coin" ? game.player.inventory.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
+            })
+          }
+          onWithdraw={(item) =>
+            runAction({
+              type: "depot_withdraw",
+              itemQuery: item.name,
+              qty: item.kind === "coin" ? game.depot.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
+            })
+          }
         />
       </div>
 

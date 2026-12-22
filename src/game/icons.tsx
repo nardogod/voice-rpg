@@ -36,6 +36,11 @@ function shapePath(shape: ItemShape): string {
       return "M10 3h4v3h2l1 4v9H7v-9l1-4h2V3z";
     case "ring":
       return "M12 6a6 6 0 110 12 6 6 0 010-12zm0 3a3 3 0 100 6 3 3 0 000-6z";
+    case "gold_coin":
+    case "platinum_coin":
+      return "M12 4a8 8 0 110 16 8 8 0 010-16zm0 3a5 5 0 100 10 5 5 0 000-10z";
+    case "crystal_coin":
+      return "M12 3l7 5v8l-7 5-7-5V8l7-5zm0 3.2L8 8.4v7.2l4 2.8 4-2.8V8.4L12 6.2z";
   }
 }
 

@@ -11,7 +11,8 @@ export type ItemKind =
   | "armor"
   | "legs"
   | "boots"
-  | "shield";
+  | "shield"
+  | "coin";
 export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear";
 export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
 export type ItemShape =
@@ -31,7 +32,10 @@ export type ItemShape =
   | "sword"
   | "spear"
   | "potion"
-  | "ring";
+  | "ring"
+  | "gold_coin"
+  | "platinum_coin"
+  | "crystal_coin";
 export type TileType =
   | "grass"
   | "dark_grass"
