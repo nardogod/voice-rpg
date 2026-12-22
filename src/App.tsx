@@ -28,6 +28,7 @@ import {
 } from "./game/combat";
 import { depositToDepot, withdrawFromDepot } from "./game/depot";
 import { ItemIcon } from "./game/icons";
+import { TibiaHud, type HudContainer, type HudSelection } from "./game/TibiaHud";
 import {
   addInventoryItem,
   applyEquip,
@@ -65,7 +66,6 @@ import {
 } from "./game/sfx";
 import type {
   Direction,
-  EquipSlot,
   FloatingFx,
   GameAction,
   GameState,
@@ -123,8 +123,9 @@ export default function App() {
   const [voiceStatus, setVoiceStatus] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
   const [showMap, setShowMap] = useState<boolean>(false);
-  const [bagOpen, setBagOpen] = useState<boolean>(false);
-  const [depotOpen, setDepotOpen] = useState<boolean>(false);
+  const [bagOpen, setBagOpen] = useState<boolean>(true);
+  const [hudContainer, setHudContainer] = useState<HudContainer>("bag");
+  const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -141,7 +142,7 @@ export default function App() {
   const flashRef = useRef<SpellFlash[]>([]);
   const fxIdRef = useRef<number>(1);
   const showMapRef = useRef<boolean>(false);
-  const bagOpenRef = useRef<boolean>(false);
+  const bagOpenRef = useRef<boolean>(true);
   const speechCursorRef = useRef(createContinuousSpeechCursor());
   const latestFullTranscriptRef = useRef("");
   const latestTailRef = useRef("");
@@ -1735,6 +1736,7 @@ export default function App() {
       if (parsed.type === "bag_close") {
         bagOpenRef.current = false;
         setBagOpen(false);
+        setHudContainer("bag");
         const msg = curLang === "pt" ? "Bolsa fechada." : "Bag closed.";
         speak(msg);
         return msg;
@@ -1742,6 +1744,7 @@ export default function App() {
       if (parsed.type === "bag_open") {
         bagOpenRef.current = true;
         setBagOpen(true);
+        setHudContainer("bag");
         const msg = curLang === "pt" ? "Bolsa aberta." : "Bag opened.";
         speak(msg);
         return msg;
@@ -1750,6 +1753,7 @@ export default function App() {
         const nextOpen = !bagOpenRef.current;
         bagOpenRef.current = nextOpen;
         setBagOpen(nextOpen);
+        if (nextOpen) setHudContainer("bag");
         const msg = nextOpen
           ? curLang === "pt"
             ? "Bolsa aberta."
@@ -1771,7 +1775,7 @@ export default function App() {
           });
           return blocked;
         }
-        setDepotOpen(true);
+        setHudContainer("depot");
         setBagOpen(true);
         bagOpenRef.current = true;
         const msg = curLang === "pt" ? "Depot da cidade aberto." : "City Depot opened.";
@@ -2160,6 +2164,12 @@ export default function App() {
   const currentZone = getZoneAt(game.player.x, game.player.y);
   const inVillage = currentZone === "village";
 
+  useEffect(() => {
+    if (!inVillage && hudContainer === "depot") {
+      setHudContainer("bag");
+    }
+  }, [inVillage, hudContainer]);
+
   if (!game.started) {
     const vocList: VocationDef[] = [
       VOCATIONS.knight,
@@ -2226,6 +2236,10 @@ export default function App() {
                   exploreStepsRef.current = 0;
                   gameRef.current = fresh;
                   setGame(fresh);
+                  setBagOpen(true);
+                  bagOpenRef.current = true;
+                  setHudContainer("bag");
+                  setHudSelection(null);
                   speak(fresh.logs[0].text);
                 }}
               >
@@ -2338,224 +2352,53 @@ export default function App() {
       </div>
 
       <div className="panel gear-panel">
-        <div className="gear-head">
-          <div className="log-title">{lang === "pt" ? "EQUIPADOS" : "EQUIPPED"}</div>
-          <div className="muted">
-            DEF {equipmentDefense(game.player)}
-            {equipmentAttackBonus(game.player) > 0 ? ` · ATK +${equipmentAttackBonus(game.player)}` : ""}
-          </div>
-        </div>
-        <div className="equip-grid">
-          {(
-            [
-              ["head", lang === "pt" ? "Capacete" : "Helmet", game.player.equipment.head],
-              ["armor", lang === "pt" ? "Armadura" : "Armor", game.player.equipment.armor],
-              ["legs", lang === "pt" ? "Calças" : "Legs", game.player.equipment.legs],
-              ["boots", lang === "pt" ? "Botas" : "Boots", game.player.equipment.boots],
-              ["weapon", lang === "pt" ? "Arma" : "Weapon", game.player.equipment.weapon],
-              ["shield", lang === "pt" ? "Escudo" : "Shield", game.player.equipment.shield],
-            ] as Array<[EquipSlot, string, ItemDef | null]>
-          ).map(([slot, slotLabel, item]) => (
-            <div key={slot} className="equip-slot">
-              <div className="equip-slot-head">
-                {item ? <ItemIcon item={item} /> : <span className="item-icon-empty" />}
-                <div className="faint">{slotLabel}</div>
-              </div>
-              <div className="inv-name">
-                {item ? (lang === "pt" ? item.namePt : item.name) : lang === "pt" ? "Vazio" : "Empty"}
-              </div>
-              <div className="faint">{item ? itemBonusLabel(item) : "—"}</div>
-              {item ? (
-                <button
-                  type="button"
-                  className="btn btn-compact"
-                  onClick={() => runAction({ type: "unequip_item", slot })}
-                >
-                  {lang === "pt" ? "Tirar" : "Unequip"}
-                </button>
-              ) : null}
-            </div>
-          ))}
-          <div className="equip-slot">
-            <div className="equip-slot-head">
-              {game.player.equippedRing ? <ItemIcon item={game.player.equippedRing} /> : <span className="item-icon-empty" />}
-              <div className="faint">{lang === "pt" ? "Anel" : "Ring"}</div>
-            </div>
-            <div className="inv-name">
-              {game.player.equippedRing
-                ? lang === "pt"
-                  ? game.player.equippedRing.namePt
-                  : game.player.equippedRing.name
-                : lang === "pt"
-                  ? "Vazio"
-                  : "Empty"}
-            </div>
-            <div className="faint">
-              {game.player.equippedRing
-                ? `+${game.player.equippedRing.atkBonus ?? 0} ATK / +${game.player.equippedRing.defBonus ?? 0} DEF`
-                : "—"}
-            </div>
-            {game.player.equippedRing ? (
-              <button
-                type="button"
-                className="btn btn-compact"
-                onClick={() => runAction({ type: "unequip_item", slot: "ring" })}
-              >
-                {lang === "pt" ? "Tirar" : "Unequip"}
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="gear-head">
-          <div className="log-title">{lang === "pt" ? "BOLSA" : "BACKPACK"}</div>
-          <button
-            type="button"
-            className="btn btn-compact"
-            onClick={() => {
-              const nextOpen = !bagOpen;
-              bagOpenRef.current = nextOpen;
-              setBagOpen(nextOpen);
-            }}
-          >
-            {bagOpen
-              ? lang === "pt"
-                ? "Fechar Bolsa"
-                : "Close Bag"
-              : lang === "pt"
-                ? "Abrir Bolsa"
-                : "Open Bag"}
-          </button>
-        </div>
-        {!bagOpen ? (
-          <div className="faint">
-            {lang === "pt"
-              ? 'Diga "bag" ou "bolsa" para abrir. Os itens equipados ficam visíveis acima.'
-              : 'Say "bag" or "bolsa" to open. Equipped items stay visible above.'}
-          </div>
-        ) : (
-          <div className="inv-list">
-            {game.player.inventory.length === 0 ? (
-              <div className="faint">{lang === "pt" ? "Bolsa vazia." : "Backpack is empty."}</div>
-            ) : (
-              game.player.inventory.map((entry: InventoryEntry) => {
-                const isEquipped = isItemEquipped(game.player, entry.item.id);
-                const label = lang === "pt" ? entry.item.namePt : entry.item.name;
-                return (
-                  <div key={entry.item.id} className="inv-row">
-                    <div className="inv-main">
-                      <ItemIcon item={entry.item} />
-                      <span className="inv-name">
-                        {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
-                      </span>
-                      <span className="faint" style={{ marginLeft: 6 }}>
-                        {itemBonusLabel(entry.item)}
-                      </span>
-                    </div>
-                    <div className="btn-row">
-                      {entry.item.kind === "consumable" ? (
-                        <button
-                          type="button"
-                          className="btn btn-compact"
-                          onClick={() => runAction({ type: "use_item", itemQuery: entry.item.name })}
-                        >
-                          {lang === "pt" ? "Usar" : "Use"}
-                        </button>
-                      ) : isEquipped ? (
-                        <span className="equipped">{lang === "pt" ? "Equipado" : "Equipped"}</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-compact"
-                          onClick={() => runAction({ type: "equip_item", itemQuery: entry.item.name })}
-                        >
-                          {lang === "pt" ? "Equipar" : "Equip"}
-                        </button>
-                      )}
-                      {inVillage ? (
-                        <button
-                          type="button"
-                          className="btn btn-compact"
-                          onClick={() =>
-                            runAction({ type: "depot_deposit", itemQuery: entry.item.name, qty: 1 })
-                          }
-                        >
-                          {lang === "pt" ? "Depositar" : "Deposit"}
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
-
-        {inVillage ? (
-          <div className="depot-block">
-            <div className="gear-head">
-              <div className="log-title">{lang === "pt" ? "DEPOT DA CIDADE" : "CITY DEPOT"}</div>
-              <button
-                type="button"
-                className="btn btn-compact"
-                onClick={() => setDepotOpen((open) => !open)}
-              >
-                {depotOpen
-                  ? lang === "pt"
-                    ? "Fechar Depot"
-                    : "Close Depot"
-                  : lang === "pt"
-                    ? "Abrir Depot"
-                    : "Open Depot"}
-              </button>
-            </div>
-            <div className="faint">
-              {lang === "pt"
-                ? "Compartilhado entre cidades e salvo no aparelho. Só funciona na vila."
-                : "Shared across cities and saved on this device. City-only."}
-            </div>
-            {depotOpen ? (
-              game.depot.length === 0 ? (
-                <div className="faint">{lang === "pt" ? "Depot vazio." : "Depot is empty."}</div>
-              ) : (
-                <div className="inv-list">
-                  {game.depot.map((entry: InventoryEntry) => {
-                    const label = lang === "pt" ? entry.item.namePt : entry.item.name;
-                    return (
-                      <div key={entry.item.id} className="inv-row">
-                        <div className="inv-main">
-                          <ItemIcon item={entry.item} />
-                          <span className="inv-name">
-                            {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
-                          </span>
-                          <span className="faint" style={{ marginLeft: 6 }}>
-                            {itemBonusLabel(entry.item)}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-compact"
-                          onClick={() =>
-                            runAction({ type: "depot_withdraw", itemQuery: entry.item.name, qty: 1 })
-                          }
-                        >
-                          {lang === "pt" ? "Retirar" : "Withdraw"}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )
-            ) : null}
-          </div>
-        ) : (
-          <div className="faint">
-            {lang === "pt"
-              ? "Depot disponível apenas dentro da Vila Segura."
-              : "Depot is available only inside Safe Village."}
-          </div>
-        )}
+        <TibiaHud
+          lang={lang}
+          player={game.player}
+          depot={game.depot}
+          bagOpen={bagOpen}
+          container={hudContainer}
+          inVillage={inVillage}
+          selection={hudSelection}
+          onSelect={setHudSelection}
+          onToggleBag={() => {
+            const nextOpen = !bagOpenRef.current;
+            bagOpenRef.current = nextOpen;
+            setBagOpen(nextOpen);
+            if (!nextOpen) setHudContainer("bag");
+          }}
+          onOpenBag={() => {
+            bagOpenRef.current = true;
+            setBagOpen(true);
+          }}
+          onShowBag={() => {
+            setHudContainer("bag");
+            bagOpenRef.current = true;
+            setBagOpen(true);
+          }}
+          onShowDepot={() => {
+            if (!inVillage) {
+              runAction({
+                type: "blocked",
+                reason:
+                  lang === "pt"
+                    ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
+                    : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
+              });
+              return;
+            }
+            setHudContainer("depot");
+            bagOpenRef.current = true;
+            setBagOpen(true);
+          }}
+          onEquip={(item) => runAction({ type: "equip_item", itemQuery: item.name })}
+          onUnequip={(slot) => runAction({ type: "unequip_item", slot })}
+          onUse={(item) => runAction({ type: "use_item", itemQuery: item.name })}
+          onDeposit={(item) => runAction({ type: "depot_deposit", itemQuery: item.name, qty: 1 })}
+          onWithdraw={(item) => runAction({ type: "depot_withdraw", itemQuery: item.name, qty: 1 })}
+        />
       </div>
+
 
       <div className="bars">
         <div>
