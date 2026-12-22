@@ -21,6 +21,8 @@ Tap **Testar Voz** / **Test Voice** to run a diagnostic: it speaks a TTS confirm
 
 Examples: `leste`, `sul`, `10 passos à esquerda`, `10 passos ao sul`, `abrir mapa`, `fechar mapa`, `bola de fogo`, `atacar com Espada Vorpal`.
 
+The game also shows numbered options. In exploration, `1`–`4` move north/south/east/west, `5` toggles the map, and `6` uses a contextual village action or an HP potion. When combat starts, the same numbers switch to attack, spells, potions, and flee. Say the digit, the number word, or `opção 3`.
+
 ## GitHub Pages
 
 Pushes to `main` build with Vite (`base: "/voice-rpg/"`) and deploy through `.github/workflows/deploy-pages.yml`. In the repository settings, set Pages source to **GitHub Actions**.

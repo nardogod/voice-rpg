@@ -1,0 +1,62 @@
+import { VOCATIONS } from "./data";
+import type { Lang, VocationId } from "./types";
+
+export interface VoiceOptionView {
+  n: number;
+  label: string;
+  say: string;
+}
+
+export interface OptionUiContext {
+  lang: Lang;
+  vocation: VocationId;
+  inCombat: boolean;
+  mapOpen: boolean;
+  nearFountain: boolean;
+  nearMerchant: boolean;
+  inVillage: boolean;
+}
+
+export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
+  const voc = VOCATIONS[ctx.vocation];
+  const pt = ctx.lang === "pt";
+
+  if (ctx.inCombat) {
+    const spell1 = pt ? voc.spells[0].namePt : voc.spells[0].name;
+    const spell2 = pt ? voc.spells[1].namePt : voc.spells[1].name;
+    return [
+      { n: 1, label: pt ? "Atacar" : "Attack", say: "1" },
+      { n: 2, label: `${spell1} (${voc.spells[0].manaCost} MP)`, say: "2" },
+      { n: 3, label: `${spell2} (${voc.spells[1].manaCost} MP)`, say: "3" },
+      { n: 4, label: pt ? "Poção HP" : "HP Potion", say: "4" },
+      { n: 5, label: pt ? "Poção MP" : "MP Potion", say: "5" },
+      { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },
+    ];
+  }
+
+  let option6 = pt ? "Poção HP" : "HP Potion";
+  if (ctx.nearFountain) option6 = pt ? "Curar na Fonte" : "Heal at Fountain";
+  else if (ctx.nearMerchant || ctx.inVillage) option6 = pt ? "Comprar Poção" : "Buy Potion";
+
+  return [
+    { n: 1, label: pt ? "Norte" : "North", say: "1" },
+    { n: 2, label: pt ? "Sul" : "South", say: "2" },
+    { n: 3, label: pt ? "Leste" : "East", say: "3" },
+    { n: 4, label: pt ? "Oeste" : "West", say: "4" },
+    {
+      n: 5,
+      label: ctx.mapOpen ? (pt ? "Fechar Mapa" : "Close Map") : pt ? "Abrir Mapa" : "Open Map",
+      say: "5",
+    },
+    { n: 6, label: option6, say: "6" },
+  ];
+}
+
+export function describeParsedOutcome(
+  raw: string,
+  outcome: string,
+  lang: Lang,
+): string {
+  const heard = raw.trim();
+  return lang === "pt" ? `Ouvi: "${heard}" → ${outcome}` : `Heard: "${heard}" → ${outcome}`;
+}
