@@ -6,6 +6,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   INITIAL_SPAWNS,
   ITEMS,
@@ -27,6 +28,7 @@ import {
   randInt,
   removeInventoryItem,
 } from "./game/helpers";
+import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand } from "./game/parser";
 import { renderWorld } from "./game/render";
 import type {
@@ -45,6 +47,7 @@ import type {
 } from "./game/types";
 import {
   collectTranscript,
+  createSpeechTurn,
   getSpeechRecognitionCtor,
   speechErrorMessage,
   type SpeechRecognitionLike,
@@ -60,6 +63,7 @@ export default function App() {
   const [micNote, setMicNote] = useState<string>("");
   const [lastHeard, setLastHeard] = useState<string>("");
   const [interimHeard, setInterimHeard] = useState<string>("");
+  const [voiceStatus, setVoiceStatus] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
   const [showMap, setShowMap] = useState<boolean>(false);
 
@@ -71,8 +75,9 @@ export default function App() {
   const fxRef = useRef<FloatingFx[]>([]);
   const flashRef = useRef<SpellFlash[]>([]);
   const fxIdRef = useRef<number>(1);
-  const heardThisTurnRef = useRef<string>("");
-  const executedVoiceRef = useRef<boolean>(false);
+  const showMapRef = useRef<boolean>(false);
+  const speechTurnRef = useRef(createSpeechTurn());
+  const parseAndExecuteCommandRef = useRef<(rawInput: string) => string>(() => "");
 
   useEffect(() => {
     return () => {
@@ -91,6 +96,10 @@ export default function App() {
     langRef.current = lang;
     setMicNote("");
   }, [lang]);
+
+  useEffect(() => {
+    showMapRef.current = showMap;
+  }, [showMap]);
 
   const speak = useCallback(
     (text: string) => {
@@ -331,10 +340,11 @@ export default function App() {
   );
 
   const runAction = useCallback(
-    (action: GameAction) => {
+    (action: GameAction): string => {
       const curLang = langRef.current;
       let spokenSummary = "";
 
+      flushSync(() => {
       setGame((prev: GameState) => {
         let logId = prev.nextLogId;
         const addLog = (logs: LogEntry[], kind: LogEntry["kind"], text: string): LogEntry[] =>
@@ -951,39 +961,60 @@ export default function App() {
           }
         }
 
-        return prev;
+        const next = prev;
+        gameRef.current = next;
+        return next;
+      });
       });
 
       if (spokenSummary) {
         speak(spokenSummary);
       }
+      return spokenSummary;
     },
     [pushFx, pushFlash, scheduleCounterattack, speak],
   );
 
   const parseAndExecuteCommand = useCallback(
-    (rawInput: string) => {
+    (rawInput: string): string => {
+      const state = gameRef.current;
       const parsed = parseCommand(rawInput, {
         lang: langRef.current,
-        vocation: gameRef.current.player.vocation,
-        inventory: gameRef.current.player.inventory,
+        vocation: state.player.vocation,
+        inventory: state.player.inventory,
+        inCombat: Boolean(state.activeMonsterUid),
+        mapOpen: showMapRef.current,
+        nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
+        nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
+        inVillage: getZoneAt(state.player.x, state.player.y) === "village",
       });
-      if (!parsed) return;
+      if (!parsed) {
+        return langRef.current === "pt" ? "Comando vazio" : "Empty command";
+      }
       const curLang = langRef.current;
       if (parsed.type === "map_close") {
+        showMapRef.current = false;
         setShowMap(false);
-        speak(curLang === "pt" ? "Mapa fechado." : "Map closed.");
-        return;
+        const msg = curLang === "pt" ? "Mapa fechado." : "Map closed.";
+        speak(msg);
+        return msg;
       }
       if (parsed.type === "map_open") {
+        showMapRef.current = true;
         setShowMap(true);
-        speak(curLang === "pt" ? "Mapa do mundo aberto." : "World map opened.");
-        return;
+        const msg = curLang === "pt" ? "Mapa do mundo aberto." : "World map opened.";
+        speak(msg);
+        return msg;
       }
-      runAction(parsed);
+      const outcome = runAction(parsed);
+      if (outcome) return outcome;
+      if (parsed.type === "blocked") return parsed.reason;
+      return curLang === "pt" ? "Comando não reconhecido" : "Unrecognized command";
     },
     [runAction, speak],
   );
+
+  parseAndExecuteCommandRef.current = parseAndExecuteCommand;
 
   const stopListening = useCallback(() => {
     try {
@@ -994,8 +1025,16 @@ export default function App() {
     setListening(false);
   }, []);
 
+  const dispatchHeardCommand = useCallback((heard: string) => {
+    const outcome = parseAndExecuteCommandRef.current(heard);
+    setLastHeard(heard);
+    setVoiceStatus(describeParsedOutcome(heard, outcome, langRef.current));
+  }, []);
+
   // iOS Safari: start webkitSpeechRecognition synchronously inside the tap handler.
   // Do not await getUserMedia first — that loses the user-gesture and can contend for the mic.
+  // Execute the latest transcript once onend fires. iOS often never marks a result isFinal,
+  // and a premature isFinal can otherwise lock out the real command.
   const toggleMic = useCallback(() => {
     if (listening && recognitionRef.current) {
       stopListening();
@@ -1013,13 +1052,17 @@ export default function App() {
     }
 
     try {
-      const rec = recognitionRef.current ?? new Ctor();
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // Previous session may already be idle
+      }
+      const rec = new Ctor();
       rec.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
       rec.interimResults = true;
       rec.continuous = false;
       rec.maxAlternatives = 1;
-      heardThisTurnRef.current = "";
-      executedVoiceRef.current = false;
+      speechTurnRef.current.reset();
 
       rec.onstart = () => {
         setListening(true);
@@ -1030,41 +1073,38 @@ export default function App() {
         const { interim, finalText } = collectTranscript(e);
         const live = finalText || interim;
         if (live) {
-          heardThisTurnRef.current = live;
+          speechTurnRef.current.note(live);
           setInterimHeard(live);
           setLastHeard(live);
-        }
-        if (finalText && !executedVoiceRef.current) {
-          executedVoiceRef.current = true;
-          setInterimHeard("");
-          setMicNote("");
-          parseAndExecuteCommand(finalText);
         }
       };
 
       rec.onerror = (e) => {
         setListening(false);
         setInterimHeard("");
+        const leftover = speechTurnRef.current.peek();
+        if (leftover && e.error !== "aborted") {
+          const heard = speechTurnRef.current.take();
+          if (heard) dispatchHeardCommand(heard);
+          return;
+        }
         const message = speechErrorMessage(e.error, langRef.current);
         if (message) setMicNote(message);
       };
 
       rec.onend = () => {
         setListening(false);
-        const leftover = heardThisTurnRef.current.trim();
-        if (leftover && !executedVoiceRef.current) {
-          executedVoiceRef.current = true;
-          setLastHeard(leftover);
-          setInterimHeard("");
-          parseAndExecuteCommand(leftover);
-        } else {
-          setInterimHeard("");
+        setInterimHeard("");
+        const heard = speechTurnRef.current.take();
+        if (heard) {
+          dispatchHeardCommand(heard);
         }
       };
 
       recognitionRef.current = rec;
       setMicNote("");
       setInterimHeard("");
+      setVoiceStatus("");
       setListening(true);
       rec.start();
     } catch (err) {
@@ -1083,7 +1123,7 @@ export default function App() {
           : "Could not start the microphone. Tap Speak Command again.",
       );
     }
-  }, [listening, parseAndExecuteCommand, stopListening]);
+  }, [dispatchHeardCommand, listening, stopListening]);
 
   useEffect(() => {
     if (!game.started) return;
@@ -1360,7 +1400,9 @@ export default function App() {
             onChange={(e: ChangeEvent<HTMLInputElement>) => setCmdText(e.target.value)}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
               if (e.key === "Enter" && cmdText.trim()) {
-                parseAndExecuteCommand(cmdText);
+                const heard = cmdText.trim();
+                const outcome = parseAndExecuteCommand(heard);
+                setVoiceStatus(describeParsedOutcome(heard, outcome, lang));
                 setCmdText("");
               }
             }}
@@ -1375,7 +1417,9 @@ export default function App() {
             className="btn"
             onClick={() => {
               if (cmdText.trim()) {
-                parseAndExecuteCommand(cmdText);
+                const heard = cmdText.trim();
+                const outcome = parseAndExecuteCommand(heard);
+                setVoiceStatus(describeParsedOutcome(heard, outcome, lang));
                 setCmdText("");
               }
             }}
@@ -1389,16 +1433,55 @@ export default function App() {
             {interimHeard
               ? `${lang === "pt" ? "Ouvindo:" : "Listening:"} "${interimHeard}"`
               : lang === "pt"
-                ? "Ouvindo... fale um comando."
-                : "Listening... speak a command."}
+                ? "Ouvindo... fale um comando ou um número."
+                : "Listening... speak a command or a number."}
           </div>
         )}
-        {!listening && lastHeard && (
+        {voiceStatus && <div className="heard">{voiceStatus}</div>}
+        {!voiceStatus && !listening && lastHeard && (
           <div className="heard">
             {lang === "pt" ? "Voz reconhecida:" : "Heard:"} "{lastHeard}"
           </div>
         )}
         {micNote && <div className="mic-note">{micNote}</div>}
+
+        <div className="voice-options">
+          <div className="log-title">
+            {activeMonster
+              ? lang === "pt"
+                ? "OPÇÕES DE COMBATE — DIGA O NÚMERO"
+                : "COMBAT OPTIONS — SAY THE NUMBER"
+              : lang === "pt"
+                ? "OPÇÕES — DIGA O NÚMERO OU A DIREÇÃO"
+                : "OPTIONS — SAY THE NUMBER OR DIRECTION"}
+          </div>
+          <div className="voice-option-grid">
+            {getVoiceOptions({
+              lang,
+              vocation: game.player.vocation,
+              inCombat: Boolean(activeMonster),
+              mapOpen: showMap,
+              nearFountain: isNearTile(game.player.x, game.player.y, "fountain"),
+              nearMerchant: isNearTile(game.player.x, game.player.y, "merchant"),
+              inVillage,
+            }).map((option) => (
+              <button
+                key={option.n}
+                type="button"
+                className="btn voice-option"
+                onClick={() => {
+                  const outcome = parseAndExecuteCommand(option.say);
+                  setVoiceStatus(
+                    describeParsedOutcome(option.say, outcome, lang),
+                  );
+                }}
+              >
+                <span className="voice-option-n">{option.n}</span>
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="controls">

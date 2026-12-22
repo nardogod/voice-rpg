@@ -1,17 +1,29 @@
 import { createInitialState } from "../src/game/helpers.ts";
 import { parseCommand, type ParseContext } from "../src/game/parser.ts";
+import { createSpeechTurn } from "../src/speech.ts";
 import type { ParsedCommand } from "../src/game/types.ts";
 
 const sorcerer = createInitialState("sorcerer", true, "pt");
 
-const ctx: ParseContext = {
+const exploreCtx: ParseContext = {
   lang: "pt",
   vocation: "sorcerer",
   inventory: sorcerer.player.inventory,
+  inCombat: false,
+  mapOpen: false,
+  nearFountain: false,
+  nearMerchant: false,
+  inVillage: false,
+};
+
+const combatCtx: ParseContext = {
+  ...exploreCtx,
+  inCombat: true,
 };
 
 interface Case {
   input: string;
+  ctx?: ParseContext;
   expect: (cmd: ParsedCommand | null) => boolean;
   describe: string;
 }
@@ -21,16 +33,8 @@ function isMove(cmd: ParsedCommand | null, dir: string, steps: number): boolean 
 }
 
 const cases: Case[] = [
-  {
-    input: "leste",
-    describe: 'move east 1',
-    expect: (cmd) => isMove(cmd, "east", 1),
-  },
-  {
-    input: "sul",
-    describe: "move south 1",
-    expect: (cmd) => isMove(cmd, "south", 1),
-  },
+  { input: "leste", describe: "move east 1", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "sul", describe: "move south 1", expect: (cmd) => isMove(cmd, "south", 1) },
   {
     input: "10 passos à esquerda",
     describe: "move west 10",
@@ -41,21 +45,9 @@ const cases: Case[] = [
     describe: "move south 10",
     expect: (cmd) => isMove(cmd, "south", 10),
   },
-  {
-    input: "5 steps east",
-    describe: "move east 5",
-    expect: (cmd) => isMove(cmd, "east", 5),
-  },
-  {
-    input: "abrir mapa",
-    describe: "open world map",
-    expect: (cmd) => cmd?.type === "map_open",
-  },
-  {
-    input: "fechar mapa",
-    describe: "close world map",
-    expect: (cmd) => cmd?.type === "map_close",
-  },
+  { input: "5 steps east", describe: "move east 5", expect: (cmd) => isMove(cmd, "east", 5) },
+  { input: "abrir mapa", describe: "open world map", expect: (cmd) => cmd?.type === "map_open" },
+  { input: "fechar mapa", describe: "close world map", expect: (cmd) => cmd?.type === "map_close" },
   {
     input: "bola de fogo",
     describe: "cast fireball",
@@ -69,11 +61,78 @@ const cases: Case[] = [
       typeof cmd.namedItem === "string" &&
       /espada vorpal/i.test(cmd.namedItem),
   },
+  { input: "Leste.", describe: "east with trailing punctuation", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "3.", describe: "exploration option 3 east", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "1", describe: "exploration option 1 north", expect: (cmd) => isMove(cmd, "north", 1) },
+  { input: "três", describe: "PT word tres east", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "tres", describe: "PT word tres without accent", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "three", describe: "EN word three east", expect: (cmd) => isMove(cmd, "east", 1) },
+  {
+    input: "opção 3, 5 passos",
+    describe: "prefixed option 3 with 5 steps east",
+    expect: (cmd) => isMove(cmd, "east", 5),
+  },
+  {
+    input: "número 2",
+    describe: "prefixed option 2 south",
+    expect: (cmd) => isMove(cmd, "south", 1),
+  },
+  {
+    input: "option 4",
+    describe: "EN prefixed option 4 west",
+    expect: (cmd) => isMove(cmd, "west", 1),
+  },
+  {
+    input: "5",
+    describe: "exploration option 5 opens map",
+    expect: (cmd) => cmd?.type === "map_open",
+  },
+  {
+    input: "6",
+    describe: "exploration option 6 uses HP potion away from village",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "health potion",
+  },
+  {
+    input: "1",
+    ctx: combatCtx,
+    describe: "combat option 1 attack",
+    expect: (cmd) => cmd?.type === "attack" && !cmd.namedItem,
+  },
+  {
+    input: "dois",
+    ctx: combatCtx,
+    describe: "combat option 2 fireball",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "fireball",
+  },
+  {
+    input: "3.",
+    ctx: combatCtx,
+    describe: "combat option 3 energy beam",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "energy_beam",
+  },
+  {
+    input: "four",
+    ctx: combatCtx,
+    describe: "combat option 4 HP potion",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "health potion",
+  },
+  {
+    input: "cinco",
+    ctx: combatCtx,
+    describe: "combat option 5 MP potion",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "mana potion",
+  },
+  {
+    input: "6",
+    ctx: combatCtx,
+    describe: "combat option 6 flee",
+    expect: (cmd) => cmd?.type === "flee",
+  },
 ];
 
 let failed = 0;
 for (const testCase of cases) {
-  const result = parseCommand(testCase.input, ctx);
+  const result = parseCommand(testCase.input, testCase.ctx ?? exploreCtx);
   const ok = testCase.expect(result);
   if (ok) {
     console.log(`PASS  "${testCase.input}" -> ${testCase.describe}`);
@@ -84,9 +143,33 @@ for (const testCase of cases) {
   }
 }
 
+const turn = createSpeechTurn();
+turn.note("Leste");
+const first = turn.take();
+const second = turn.take();
+if (first === "Leste" && second === null) {
+  console.log('PASS  iOS onend interim fallback dispatches once');
+} else {
+  failed += 1;
+  console.error("FAIL  iOS onend interim fallback dispatches once");
+  console.error("      got:", JSON.stringify({ first, second }));
+}
+
+turn.reset();
+turn.note("3");
+turn.note("3.");
+const latest = turn.take();
+if (latest === "3.") {
+  console.log("PASS  speech turn keeps the latest interim transcript");
+} else {
+  failed += 1;
+  console.error("FAIL  speech turn keeps the latest interim transcript");
+  console.error("      got:", JSON.stringify(latest));
+}
+
 if (failed > 0) {
   console.error(`\n${failed} parser test(s) failed`);
   process.exit(1);
 }
 
-console.log(`\nAll ${cases.length} parser tests passed`);
+console.log(`\nAll ${cases.length + 2} parser/voice tests passed`);

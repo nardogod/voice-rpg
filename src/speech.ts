@@ -100,11 +100,43 @@ export function collectTranscript(event: SpeechRecognitionEventLike): {
   let finalText = "";
   for (let i = 0; i < event.results.length; i++) {
     const result = event.results[i];
-    const piece = result[0]?.transcript ?? "";
-    if (result.isFinal) finalText += piece;
+    const piece = result?.[0]?.transcript ?? "";
+    if (result?.isFinal) finalText += piece;
     else interim += piece;
   }
   return { interim: interim.trim(), finalText: finalText.trim() };
+}
+
+export interface SpeechTurn {
+  note: (text: string) => void;
+  take: () => string | null;
+  peek: () => string;
+  reset: () => void;
+}
+
+export function createSpeechTurn(): SpeechTurn {
+  let heard = "";
+  let dispatched = false;
+  return {
+    note(text: string) {
+      const next = text.trim();
+      if (next) heard = next;
+    },
+    take() {
+      if (dispatched) return null;
+      const text = heard.trim();
+      if (!text) return null;
+      dispatched = true;
+      return text;
+    },
+    peek() {
+      return heard.trim();
+    },
+    reset() {
+      heard = "";
+      dispatched = false;
+    },
+  };
 }
 
 export function speechErrorDiagnostic(

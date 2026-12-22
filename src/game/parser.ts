@@ -17,6 +17,11 @@ export interface ParseContext {
   lang: Lang;
   vocation: VocationId;
   inventory: InventoryEntry[];
+  inCombat?: boolean;
+  mapOpen?: boolean;
+  nearFountain?: boolean;
+  nearMerchant?: boolean;
+  inVillage?: boolean;
 }
 
 const WORD_NUMS: Record<string, number> = {
@@ -66,6 +71,94 @@ function parseSteps(norm: string): number {
 
 function moveCommand(dir: Direction, steps: number): ParsedCommand {
   return { type: "move", dir, steps };
+}
+
+const OPTION_PREFIX = /^(?:opcao|numero|option|number)\s+/;
+const STEP_WORD = /\b(passos?|steps?)\b/;
+const DIRECTION_WORD = /\b(norte|sul|leste|oeste|north|south|east|west|esquerda|direita|left|right|cima|baixo|up|down)\b/;
+
+function parseBareNumber(token: string): number | null {
+  if (/^\d{1,2}$/.test(token)) return parseInt(token, 10);
+  if (WORD_NUMS[token] !== undefined) return WORD_NUMS[token];
+  return null;
+}
+
+function stepsFromTokens(tokens: string[]): number {
+  const rest = tokens.join(" ");
+  const digitMatch = rest.match(/\b(\d{1,2})\b/);
+  if (digitMatch) return Math.max(1, Math.min(parseInt(digitMatch[1], 10), 18));
+  for (const token of tokens) {
+    if (WORD_NUMS[token] !== undefined) {
+      return Math.max(1, Math.min(WORD_NUMS[token], 18));
+    }
+  }
+  return 1;
+}
+
+export function parseNumberedOption(
+  norm: string,
+): { option: number; steps: number } | null {
+  const prefixed = OPTION_PREFIX.test(norm);
+  const body = prefixed ? norm.replace(OPTION_PREFIX, "").trim() : norm;
+  const tokens = body.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+
+  const option = parseBareNumber(tokens[0]);
+  if (option === null || option < 1 || option > 6) return null;
+
+  const restTokens = tokens.slice(1);
+  const rest = restTokens.join(" ");
+  if (restTokens.length === 0) {
+    return { option, steps: 1 };
+  }
+
+  if (!prefixed) {
+    if (DIRECTION_WORD.test(rest) || !STEP_WORD.test(rest)) return null;
+  } else if (DIRECTION_WORD.test(rest) && !STEP_WORD.test(rest)) {
+    return null;
+  }
+
+  return { option, steps: stepsFromTokens(restTokens) };
+}
+
+function resolveNumberedOption(
+  numbered: { option: number; steps: number },
+  ctx: ParseContext,
+): ParsedCommand {
+  const voc = VOCATIONS[ctx.vocation];
+  if (ctx.inCombat) {
+    switch (numbered.option) {
+      case 1:
+        return { type: "attack" };
+      case 2:
+        return { type: "spell", spell: voc.spells[0] };
+      case 3:
+        return { type: "spell", spell: voc.spells[1] };
+      case 4:
+        return { type: "use_item", itemQuery: "health potion" };
+      case 5:
+        return { type: "use_item", itemQuery: "mana potion" };
+      default:
+        return { type: "flee" };
+    }
+  }
+
+  switch (numbered.option) {
+    case 1:
+      return moveCommand("north", numbered.steps);
+    case 2:
+      return moveCommand("south", numbered.steps);
+    case 3:
+      return moveCommand("east", numbered.steps);
+    case 4:
+      return moveCommand("west", numbered.steps);
+    case 5:
+      return ctx.mapOpen ? { type: "map_close" } : { type: "map_open" };
+    default:
+      if (ctx.nearFountain) return { type: "rest" };
+      if (ctx.nearMerchant || ctx.inVillage) return { type: "buy", itemId: "health_potion" };
+      return { type: "use_item", itemQuery: "health potion" };
+  }
 }
 
 export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand | null {
@@ -175,6 +268,11 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
 
   if (/\b(atacar|attack|bater|hit|lutar|fight)\b/.test(norm)) {
     return { type: "attack" };
+  }
+
+  const numbered = parseNumberedOption(norm);
+  if (numbered) {
+    return resolveNumberedOption(numbered, ctx);
   }
 
   const steps = parseSteps(norm);
