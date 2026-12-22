@@ -16,9 +16,14 @@ type MicState = "idle" | "listening" | "ok" | "error" | "unsupported";
 interface VoiceDiagnosticProps {
   lang: Lang;
   onBeforeMicTest?: () => void;
+  onCloseAndStartMic?: (micAuthorized: boolean) => void;
 }
 
-export function VoiceDiagnostic({ lang, onBeforeMicTest }: VoiceDiagnosticProps) {
+export function VoiceDiagnostic({
+  lang,
+  onBeforeMicTest,
+  onCloseAndStartMic,
+}: VoiceDiagnosticProps) {
   const [open, setOpen] = useState(false);
   const [ttsOk, setTtsOk] = useState<boolean | null>(null);
   const [ttsVoice, setTtsVoice] = useState("");
@@ -32,6 +37,7 @@ export function VoiceDiagnostic({ lang, onBeforeMicTest }: VoiceDiagnosticProps)
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const heardRef = useRef("");
   const langRef = useRef(lang);
+  const micAuthorizedRef = useRef(false);
 
   useEffect(() => {
     langRef.current = lang;
@@ -58,6 +64,7 @@ export function VoiceDiagnostic({ lang, onBeforeMicTest }: VoiceDiagnosticProps)
   }, []);
 
   const closeCard = useCallback(() => {
+    const micAuthorized = micAuthorizedRef.current;
     stopMic();
     try {
       recognitionRef.current?.abort();
@@ -69,7 +76,9 @@ export function VoiceDiagnostic({ lang, onBeforeMicTest }: VoiceDiagnosticProps)
     }
     setOpen(false);
     setInterim("");
-  }, [stopMic]);
+    // iOS Safari: this close tap is a fresh user gesture, so the game mic can start here.
+    onCloseAndStartMic?.(micAuthorized);
+  }, [onCloseAndStartMic, stopMic]);
 
   const runTtsTest = useCallback(() => {
     const curLang = langRef.current;
@@ -106,6 +115,7 @@ export function VoiceDiagnostic({ lang, onBeforeMicTest }: VoiceDiagnosticProps)
     setErrorReason("");
     setMicState("idle");
     setApiName(getSpeechRecognitionApiName());
+    micAuthorizedRef.current = false;
     runTtsTest();
   }, [onBeforeMicTest, runTtsTest, stopMic]);
 
@@ -139,6 +149,7 @@ export function VoiceDiagnostic({ lang, onBeforeMicTest }: VoiceDiagnosticProps)
       heardRef.current = "";
 
       rec.onstart = () => {
+        micAuthorizedRef.current = true;
         setMicState("listening");
         setErrorCode("");
         setErrorReason("");

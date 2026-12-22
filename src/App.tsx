@@ -60,6 +60,8 @@ export default function App() {
   const [game, setGame] = useState<GameState>(() => createInitialState("sorcerer", false, "pt"));
   const [cmdText, setCmdText] = useState<string>("");
   const [listening, setListening] = useState<boolean>(false);
+  const [handsFree, setHandsFree] = useState<boolean>(false);
+  const [needsMicTap, setNeedsMicTap] = useState<boolean>(false);
   const [micNote, setMicNote] = useState<string>("");
   const [lastHeard, setLastHeard] = useState<string>("");
   const [interimHeard, setInterimHeard] = useState<string>("");
@@ -78,11 +80,46 @@ export default function App() {
   const showMapRef = useRef<boolean>(false);
   const speechTurnRef = useRef(createSpeechTurn());
   const parseAndExecuteCommandRef = useRef<(rawInput: string) => string>(() => "");
+  const silenceTimerRef = useRef<number | null>(null);
+  const restartTimerRef = useRef<number | null>(null);
+  const ttsFallbackRef = useRef<number | null>(null);
+  const handsFreeRef = useRef(false);
+  const speakingRef = useRef(false);
+  const pausedForSpeechRef = useRef(false);
+  const diagnosticOpenRef = useRef(false);
+  const userStoppedMicRef = useRef(false);
+  const startGameMicRef = useRef<(fromUserGesture?: boolean) => void>(() => {});
+  const isActionableCommandRef = useRef<(rawInput: string) => boolean>(() => false);
+  const speakGenRef = useRef(0);
+  const needsMicTapRef = useRef(false);
+
+  const clearSilenceTimer = useCallback(() => {
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+  }, []);
+
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
       if (counterTimerRef.current !== null) {
         window.clearTimeout(counterTimerRef.current);
+      }
+      if (silenceTimerRef.current !== null) {
+        window.clearTimeout(silenceTimerRef.current);
+      }
+      if (restartTimerRef.current !== null) {
+        window.clearTimeout(restartTimerRef.current);
+      }
+      if (ttsFallbackRef.current !== null) {
+        window.clearTimeout(ttsFallbackRef.current);
       }
       recognitionRef.current?.abort();
     };
@@ -101,21 +138,84 @@ export default function App() {
     showMapRef.current = showMap;
   }, [showMap]);
 
+  const scheduleHandsFreeRestart = useCallback(
+    (delayMs = 600) => {
+      if (
+        !handsFreeRef.current ||
+        needsMicTapRef.current ||
+        userStoppedMicRef.current ||
+        diagnosticOpenRef.current
+      ) {
+        return;
+      }
+      clearRestartTimer();
+      restartTimerRef.current = window.setTimeout(() => {
+        restartTimerRef.current = null;
+        if (
+          !handsFreeRef.current ||
+          needsMicTapRef.current ||
+          userStoppedMicRef.current ||
+          diagnosticOpenRef.current ||
+          speakingRef.current
+        ) {
+          return;
+        }
+        startGameMicRef.current(false);
+      }, delayMs);
+    },
+    [clearRestartTimer],
+  );
+
   const speak = useCallback(
     (text: string) => {
       if (!ttsEnabled) return;
       if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
       try {
+        const speakGen = ++speakGenRef.current;
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
         utter.rate = 1.06;
+
+        const finishSpeech = () => {
+          if (speakGen !== speakGenRef.current) return;
+          if (ttsFallbackRef.current !== null) {
+            window.clearTimeout(ttsFallbackRef.current);
+            ttsFallbackRef.current = null;
+          }
+          speakingRef.current = false;
+          pausedForSpeechRef.current = false;
+          scheduleHandsFreeRestart(600);
+        };
+
+        if (handsFreeRef.current) {
+          pausedForSpeechRef.current = true;
+          speakingRef.current = true;
+          clearSilenceTimer();
+          try {
+            recognitionRef.current?.stop();
+          } catch {
+            // Recognition may already be idle
+          }
+        }
+
+        utter.onstart = () => {
+          speakingRef.current = true;
+        };
+        utter.onend = finishSpeech;
+        utter.onerror = finishSpeech;
+        ttsFallbackRef.current = window.setTimeout(
+          finishSpeech,
+          Math.max(1400, text.length * 90),
+        );
         window.speechSynthesis.speak(utter);
       } catch {
-        // Ignore TTS errors in restricted environments
+        speakingRef.current = false;
+        pausedForSpeechRef.current = false;
+        scheduleHandsFreeRestart(600);
       }
     },
-    [ttsEnabled],
+    [clearSilenceTimer, scheduleHandsFreeRestart, ttsEnabled],
   );
 
   const pushFx = useCallback((x: number, y: number, text: string, color: string) => {
@@ -346,6 +446,7 @@ export default function App() {
 
       flushSync(() => {
       setGame((prev: GameState) => {
+        const next = ((prev: GameState): GameState => {
         let logId = prev.nextLogId;
         const addLog = (logs: LogEntry[], kind: LogEntry["kind"], text: string): LogEntry[] =>
           [{ id: logId++, kind, text }, ...logs].slice(0, 30);
@@ -961,7 +1062,8 @@ export default function App() {
           }
         }
 
-        const next = prev;
+        return prev;
+        })(prev);
         gameRef.current = next;
         return next;
       });
@@ -1015,115 +1117,275 @@ export default function App() {
   );
 
   parseAndExecuteCommandRef.current = parseAndExecuteCommand;
+  isActionableCommandRef.current = (rawInput: string) => {
+    const state = gameRef.current;
+    const parsed = parseCommand(rawInput, {
+      lang: langRef.current,
+      vocation: state.player.vocation,
+      inventory: state.player.inventory,
+      inCombat: Boolean(state.activeMonsterUid),
+      mapOpen: showMapRef.current,
+      nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
+      nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
+      inVillage: getZoneAt(state.player.x, state.player.y) === "village",
+    });
+    return Boolean(parsed && parsed.type !== "blocked");
+  };
+
+  const dispatchHeardCommand = useCallback(
+    (heard: string) => {
+      const outcome = parseAndExecuteCommandRef.current(heard);
+      setLastHeard(heard);
+      setVoiceStatus(describeParsedOutcome(heard, outcome, langRef.current));
+      if (!speakingRef.current) {
+        scheduleHandsFreeRestart(600);
+      }
+    },
+    [scheduleHandsFreeRestart],
+  );
+
+  const dispatchPendingSpeech = useCallback(() => {
+    const heard = speechTurnRef.current.take();
+    if (heard) dispatchHeardCommand(heard);
+    return heard;
+  }, [dispatchHeardCommand]);
 
   const stopListening = useCallback(() => {
+    clearSilenceTimer();
+    dispatchPendingSpeech();
     try {
       recognitionRef.current?.stop();
     } catch {
       // Recognition may already be idle
     }
     setListening(false);
-  }, []);
+    setInterimHeard("");
+  }, [clearSilenceTimer, dispatchPendingSpeech]);
 
-  const dispatchHeardCommand = useCallback((heard: string) => {
-    const outcome = parseAndExecuteCommandRef.current(heard);
-    setLastHeard(heard);
-    setVoiceStatus(describeParsedOutcome(heard, outcome, langRef.current));
-  }, []);
+  const stopHandsFree = useCallback(() => {
+    userStoppedMicRef.current = true;
+    handsFreeRef.current = false;
+    setHandsFree(false);
+    needsMicTapRef.current = false;
+    setNeedsMicTap(false);
+    clearRestartTimer();
+    stopListening();
+  }, [clearRestartTimer, stopListening]);
+
+  const pauseGameMicForDiagnostic = useCallback(() => {
+    diagnosticOpenRef.current = true;
+    clearSilenceTimer();
+    clearRestartTimer();
+    try {
+      recognitionRef.current?.abort();
+    } catch {
+      // Recognition may already be idle
+    }
+    setListening(false);
+    setInterimHeard("");
+  }, [clearRestartTimer, clearSilenceTimer]);
 
   // iOS Safari: start webkitSpeechRecognition synchronously inside the tap handler.
   // Do not await getUserMedia first — that loses the user-gesture and can contend for the mic.
-  // Execute the latest transcript once onend fires. iOS often never marks a result isFinal,
-  // and a premature isFinal can otherwise lock out the real command.
-  const toggleMic = useCallback(() => {
-    if (listening && recognitionRef.current) {
-      stopListening();
-      return;
-    }
+  const startGameMic = useCallback(
+    (fromUserGesture = false) => {
+      if (!gameRef.current.started) return;
+      if (diagnosticOpenRef.current || speakingRef.current) return;
 
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setMicNote(
-        langRef.current === "pt"
-          ? "Este navegador não suporta reconhecimento de voz. Use o campo de comando ou o ditado do teclado."
-          : "This browser does not support speech recognition. Use the command box or keyboard dictation.",
-      );
-      return;
-    }
-
-    try {
-      try {
-        recognitionRef.current?.abort();
-      } catch {
-        // Previous session may already be idle
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        setMicNote(
+          langRef.current === "pt"
+            ? "Este navegador não suporta reconhecimento de voz. Use o campo de comando ou o ditado do teclado."
+            : "This browser does not support speech recognition. Use the command box or keyboard dictation.",
+        );
+        return;
       }
-      const rec = new Ctor();
-      rec.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
-      rec.interimResults = true;
-      rec.continuous = false;
-      rec.maxAlternatives = 1;
-      speechTurnRef.current.reset();
 
-      rec.onstart = () => {
-        setListening(true);
-        setMicNote("");
-      };
+      userStoppedMicRef.current = false;
+      handsFreeRef.current = true;
+      setHandsFree(true);
+      needsMicTapRef.current = false;
+      setNeedsMicTap(false);
+      pausedForSpeechRef.current = false;
 
-      rec.onresult = (e) => {
-        const { interim, finalText } = collectTranscript(e);
-        const live = finalText || interim;
-        if (live) {
+      try {
+        try {
+          recognitionRef.current?.abort();
+        } catch {
+          // Previous session may already be idle
+        }
+        const rec = new Ctor();
+        rec.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+        speechTurnRef.current.reset();
+        clearSilenceTimer();
+
+        const stopRecognition = () => {
+          try {
+            rec.stop();
+          } catch {
+            // Recognition may already be idle
+          }
+        };
+
+        const dispatchAndStop = () => {
+          clearSilenceTimer();
+          dispatchPendingSpeech();
+          stopRecognition();
+        };
+
+        rec.onstart = () => {
+          setListening(true);
+          setMicNote("");
+          setNeedsMicTap(false);
+        };
+
+        rec.onresult = (e) => {
+          const { interim, finalText } = collectTranscript(e);
+          const live = finalText || interim;
+          if (!live) return;
           speechTurnRef.current.note(live);
           setInterimHeard(live);
           setLastHeard(live);
-        }
-      };
 
-      rec.onerror = (e) => {
-        setListening(false);
+          if (finalText) {
+            dispatchAndStop();
+            return;
+          }
+
+          clearSilenceTimer();
+          const delay = isActionableCommandRef.current(live) ? 450 : 900;
+          silenceTimerRef.current = window.setTimeout(() => {
+            silenceTimerRef.current = null;
+            dispatchAndStop();
+          }, delay);
+        };
+
+        rec.onerror = (e) => {
+          clearSilenceTimer();
+          setListening(false);
+          setInterimHeard("");
+          const permissionBlocked =
+            e.error === "not-allowed" ||
+            e.error === "service-not-allowed" ||
+            e.error === "NotAllowedError";
+          if (permissionBlocked || e.error === "audio-capture") {
+            clearRestartTimer();
+            const message = speechErrorMessage(e.error, langRef.current);
+            if (!fromUserGesture && handsFreeRef.current) {
+              needsMicTapRef.current = true;
+              setNeedsMicTap(true);
+              setMicNote(
+                langRef.current === "pt"
+                  ? `${message} Toque para religar o microfone.`
+                  : `${message} Tap to turn the microphone back on.`,
+              );
+              return;
+            }
+            handsFreeRef.current = false;
+            setHandsFree(false);
+            needsMicTapRef.current = false;
+            setNeedsMicTap(false);
+            if (message) setMicNote(message);
+            return;
+          }
+          const leftover = speechTurnRef.current.peek();
+          if (leftover && e.error !== "aborted") {
+            dispatchPendingSpeech();
+            return;
+          }
+          const message = speechErrorMessage(e.error, langRef.current);
+          if (message) setMicNote(message);
+          if (e.error === "no-speech" && handsFreeRef.current && !needsMicTapRef.current) {
+            scheduleHandsFreeRestart(600);
+          }
+        };
+
+        rec.onend = () => {
+          clearSilenceTimer();
+          setListening(false);
+          setInterimHeard("");
+          dispatchPendingSpeech();
+          if (
+            handsFreeRef.current &&
+            !needsMicTapRef.current &&
+            !userStoppedMicRef.current &&
+            !pausedForSpeechRef.current &&
+            !diagnosticOpenRef.current &&
+            !speakingRef.current
+          ) {
+            scheduleHandsFreeRestart(600);
+          }
+        };
+
+        recognitionRef.current = rec;
+        setMicNote("");
         setInterimHeard("");
-        const leftover = speechTurnRef.current.peek();
-        if (leftover && e.error !== "aborted") {
-          const heard = speechTurnRef.current.take();
-          if (heard) dispatchHeardCommand(heard);
+        setListening(true);
+        rec.start();
+      } catch (err) {
+        setListening(false);
+        const name = err instanceof Error ? err.name : "";
+        if (name === "InvalidStateError" && recognitionRef.current) {
+          try {
+            recognitionRef.current.stop();
+          } catch {
+            // ignore
+          }
+        }
+        if (!fromUserGesture && handsFreeRef.current) {
+          needsMicTapRef.current = true;
+          setNeedsMicTap(true);
+          setMicNote(
+            langRef.current === "pt"
+              ? "Toque para religar o microfone"
+              : "Tap to turn the microphone back on",
+          );
           return;
         }
-        const message = speechErrorMessage(e.error, langRef.current);
-        if (message) setMicNote(message);
-      };
-
-      rec.onend = () => {
-        setListening(false);
-        setInterimHeard("");
-        const heard = speechTurnRef.current.take();
-        if (heard) {
-          dispatchHeardCommand(heard);
-        }
-      };
-
-      recognitionRef.current = rec;
-      setMicNote("");
-      setInterimHeard("");
-      setVoiceStatus("");
-      setListening(true);
-      rec.start();
-    } catch (err) {
-      setListening(false);
-      const name = err instanceof Error ? err.name : "";
-      if (name === "InvalidStateError" && recognitionRef.current) {
-        try {
-          recognitionRef.current.stop();
-        } catch {
-          // ignore
-        }
+        handsFreeRef.current = false;
+        setHandsFree(false);
+        setMicNote(
+          langRef.current === "pt"
+            ? "Não foi possível iniciar o microfone. Toque em Falar Comando de novo."
+            : "Could not start the microphone. Tap Speak Command again.",
+        );
       }
-      setMicNote(
-        langRef.current === "pt"
-          ? "Não foi possível iniciar o microfone. Toque em Falar Comando de novo."
-          : "Could not start the microphone. Tap Speak Command again.",
-      );
+    },
+    [clearSilenceTimer, dispatchPendingSpeech, scheduleHandsFreeRestart],
+  );
+
+  startGameMicRef.current = startGameMic;
+
+  const resumeMicFromDiagnostic = useCallback(
+    (micAuthorized: boolean) => {
+      diagnosticOpenRef.current = false;
+      if ((micAuthorized || handsFreeRef.current) && !needsMicTapRef.current) {
+        startGameMic(true);
+      }
+    },
+    [startGameMic],
+  );
+
+  const toggleMic = useCallback(() => {
+    if (needsMicTap) {
+      startGameMic(true);
+      return;
     }
-  }, [dispatchHeardCommand, listening, stopListening]);
+    if (listening && speechTurnRef.current.peek()) {
+      stopListening();
+      if (handsFreeRef.current) scheduleHandsFreeRestart(600);
+      return;
+    }
+    if (handsFreeRef.current || listening) {
+      stopHandsFree();
+      return;
+    }
+    startGameMic(true);
+  }, [listening, needsMicTap, scheduleHandsFreeRestart, startGameMic, stopHandsFree, stopListening]);
 
   useEffect(() => {
     if (!game.started) return;
@@ -1205,7 +1467,11 @@ export default function App() {
           </p>
         </div>
         <div className="row-end picker-tools">
-          <VoiceDiagnostic lang={lang} />
+          <VoiceDiagnostic
+            lang={lang}
+            onBeforeMicTest={pauseGameMicForDiagnostic}
+            onCloseAndStartMic={resumeMicFromDiagnostic}
+          />
           <button
             type="button"
             className="btn btn-compact"
@@ -1364,14 +1630,22 @@ export default function App() {
           >
             {listening
               ? lang === "pt"
-                ? "Parar"
-                : "Stop"
-              : lang === "pt"
-                ? "Falar Comando"
-                : "Speak Command"}
+                ? "Ouvindo... (toque para enviar)"
+                : "Listening... (tap to send)"
+              : handsFree
+                ? lang === "pt"
+                  ? "Microfone Ligado (Mãos Livres)"
+                  : "Mic On (Hands-Free)"
+                : lang === "pt"
+                  ? "Falar Comando"
+                  : "Speak Command"}
           </button>
 
-          <VoiceDiagnostic lang={lang} onBeforeMicTest={stopListening} />
+          <VoiceDiagnostic
+            lang={lang}
+            onBeforeMicTest={pauseGameMicForDiagnostic}
+            onCloseAndStartMic={resumeMicFromDiagnostic}
+          />
 
           <button
             type="button"
@@ -1442,6 +1716,11 @@ export default function App() {
           <div className="heard">
             {lang === "pt" ? "Voz reconhecida:" : "Heard:"} "{lastHeard}"
           </div>
+        )}
+        {needsMicTap && (
+          <button type="button" className="btn btn-primary mic-rearm" onClick={() => startGameMic(true)}>
+            {lang === "pt" ? "Toque para religar o microfone" : "Tap to turn the microphone back on"}
+          </button>
         )}
         {micNote && <div className="mic-note">{micNote}</div>}
 

@@ -96,15 +96,19 @@ export function collectTranscript(event: SpeechRecognitionEventLike): {
   interim: string;
   finalText: string;
 } {
-  let interim = "";
-  let finalText = "";
+  const interimPieces: string[] = [];
+  const finalPieces: string[] = [];
   for (let i = 0; i < event.results.length; i++) {
     const result = event.results[i];
-    const piece = result?.[0]?.transcript ?? "";
-    if (result?.isFinal) finalText += piece;
-    else interim += piece;
+    const piece = (result?.[0]?.transcript ?? "").trim();
+    if (!piece) continue;
+    if (result?.isFinal) finalPieces.push(piece);
+    else interimPieces.push(piece);
   }
-  return { interim: interim.trim(), finalText: finalText.trim() };
+  return {
+    interim: interimPieces.join(" ").replace(/\s+/g, " ").trim(),
+    finalText: finalPieces.join(" ").replace(/\s+/g, " ").trim(),
+  };
 }
 
 export interface SpeechTurn {

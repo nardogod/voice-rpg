@@ -1,4 +1,4 @@
-import { speechErrorDiagnostic } from "../src/speech.ts";
+import { collectTranscript, createSpeechTurn, speechErrorDiagnostic } from "../src/speech.ts";
 
 const cases: { error: string; lang: "pt" | "en"; code: string; includes: string }[] = [
   { error: "not-allowed", lang: "pt", code: "not-allowed", includes: "Permissão do microfone negada" },
@@ -20,9 +20,52 @@ for (const testCase of cases) {
   }
 }
 
+const iosInterim = collectTranscript({
+  resultIndex: 0,
+  results: {
+    length: 1,
+    0: { isFinal: false, length: 1, 0: { transcript: "Leste." } },
+  },
+});
+if (iosInterim.interim === "Leste." && iosInterim.finalText === "") {
+  console.log("PASS  collectTranscript keeps iOS interim-only result");
+} else {
+  failed += 1;
+  console.error("FAIL  collectTranscript keeps iOS interim-only result");
+  console.error("      got:", JSON.stringify(iosInterim));
+}
+
+const joinedPieces = collectTranscript({
+  resultIndex: 0,
+  results: {
+    length: 2,
+    0: { isFinal: true, length: 1, 0: { transcript: "opção" } },
+    1: { isFinal: true, length: 1, 0: { transcript: "três" } },
+  },
+});
+if (joinedPieces.finalText === "opção três") {
+  console.log("PASS  collectTranscript joins multiple pieces with spaces");
+} else {
+  failed += 1;
+  console.error("FAIL  collectTranscript joins multiple pieces with spaces");
+  console.error("      got:", JSON.stringify(joinedPieces));
+}
+
+const turn = createSpeechTurn();
+turn.note("três");
+const first = turn.take();
+const second = turn.take();
+if (first === "três" && second === null) {
+  console.log("PASS  createSpeechTurn dispatch from onresult does not double-fire on onend");
+} else {
+  failed += 1;
+  console.error("FAIL  createSpeechTurn dispatch from onresult does not double-fire on onend");
+  console.error("      got:", JSON.stringify({ first, second }));
+}
+
 if (failed > 0) {
   console.error(`\n${failed} speech diagnostic test(s) failed`);
   process.exit(1);
 }
 
-console.log(`\nAll ${cases.length} speech diagnostic tests passed`);
+console.log(`\nAll ${cases.length + 3} speech diagnostic tests passed`);

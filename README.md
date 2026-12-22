@@ -15,13 +15,13 @@ npm run build
 
 ## Voice commands
 
-On iPhone Safari, tap **Falar Comando**. Recognition starts in the tap handler (`webkitSpeechRecognition`, `interimResults`, `lang` `pt-BR` or `en-US`). If the microphone is blocked, the command box and **Enviar** still work.
+On iPhone Safari, tap **Falar Comando**. Recognition starts in the tap handler (`webkitSpeechRecognition`, `interimResults`, `lang` `pt-BR` or `en-US`). After the first successful start, the microphone stays in hands-free mode so you can keep saying `3`, `atacar`, or `leste` without tapping again. If the microphone is blocked, the command box and **Enviar** still work.
 
-Tap **Testar Voz** / **Test Voice** to run a diagnostic: it speaks a TTS confirmation, then **Testar Mic** starts recognition in that tap without moving the character. The card shows API support, live interim text, and the exact error code if the microphone is blocked.
+Tap **Testar Voz** / **Test Voice** to run a diagnostic: it speaks a TTS confirmation, then **Testar Mic** starts recognition in that tap without moving the character. The card shows API support, live interim text, and the exact error code if the microphone is blocked. Closing the card after a successful mic check starts the game microphone in the same tap so play can continue hands-free.
 
 Examples: `leste`, `sul`, `10 passos à esquerda`, `10 passos ao sul`, `abrir mapa`, `fechar mapa`, `bola de fogo`, `atacar com Espada Vorpal`.
 
-The game also shows numbered options. In exploration, `1`–`4` move north/south/east/west, `5` toggles the map, and `6` uses a contextual village action or an HP potion. When combat starts, the same numbers switch to attack, spells, potions, and flee. Say the digit, the number word, or `opção 3`.
+The game also shows numbered options. In exploration, `1`–`4` move north/south/east/west, `5` toggles the map, and `6` uses a contextual village action or an HP potion. When combat starts, the same numbers switch to attack, spells, potions, and flee. Say the digit, the number word, `opção 3`, `número três`, or `3 leste`.
 
 ## GitHub Pages
 
