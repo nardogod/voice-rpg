@@ -622,6 +622,9 @@ input {
 .equipped {
   color: var(--success);
   font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
 }
 
 .quest-done {

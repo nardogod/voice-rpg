@@ -53,7 +53,11 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
     { n: 3, label: pt ? "Poção HP" : "HP Potion", say: "3" },
     { n: 4, label: pt ? "Poção MP" : "MP Potion", say: "4" },
     { n: 5, label: option5, say: "5" },
-    { n: 6, label: pt ? "Depot" : "Depot", say: "6" },
+    {
+      n: 6,
+      label: ctx.inVillage ? "Depot" : pt ? "Depot (vila)" : "Depot (city)",
+      say: "6",
+    },
   ];
 }
 
