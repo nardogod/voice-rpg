@@ -239,6 +239,38 @@ export interface SpellFlash {
   durationMs: number;
 }
 
+export type CombatFxKind =
+  | "energy_bolt"
+  | "fire_bolt"
+  | "death_bolt"
+  | "earth_bolt"
+  | "ice_bolt"
+  | "slash"
+  | "blunt"
+  | "bleed_slash"
+  | "arrow"
+  | "crit_arrow"
+  | "snare_arrow"
+  | "fire_burst"
+  | "lightning"
+  | "frost"
+  | "poison_bubbles"
+  | "sigil"
+  | "shield_wave"
+  | "heal_sparkles"
+  | "regen_sparkles";
+
+export interface CombatFx {
+  id: number;
+  kind: CombatFxKind;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  bornAt: number;
+  durationMs: number;
+}
+
 export interface CombatEffects {
   poisonTicks: number;
   bleedTicks: number;

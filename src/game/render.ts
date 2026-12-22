@@ -1,5 +1,7 @@
 import { MAP_H, MAP_W, MONSTERS, TILE_GRID, TILE_PX } from "./data";
+import { drawCombatFx } from "./fx";
 import type {
+  CombatFx,
   FloatingFx,
   GameState,
   ItemDef,
@@ -384,7 +386,8 @@ export function renderWorld(
   now: number,
   flashes: SpellFlash[],
   fxList: FloatingFx[],
-): { flashes: SpellFlash[]; fxList: FloatingFx[] } {
+  combatFx: CombatFx[] = [],
+): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
   ctx.clearRect(0, 0, MAP_W * TILE_PX, MAP_H * TILE_PX);
 
   for (let y = 0; y < MAP_H; y++) {
@@ -407,6 +410,10 @@ export function renderWorld(
   drawPlayer(ctx, state.player, now);
 
   const nowMs = Date.now();
+  const nextCombatFx = combatFx.filter((fx) => nowMs - fx.bornAt < fx.durationMs);
+  for (const fx of nextCombatFx) {
+    drawCombatFx(ctx, fx, nowMs, TILE_PX);
+  }
   const nextFlashes = flashes.filter((fl: SpellFlash) => nowMs - fl.bornAt < fl.durationMs);
   for (const fl of nextFlashes) {
     const p = Math.max(0, Math.min(1, (nowMs - fl.bornAt) / fl.durationMs));
@@ -481,5 +488,5 @@ export function renderWorld(
     ctx.textAlign = "left";
   }
 
-  return { flashes: nextFlashes, fxList: nextFx };
+  return { flashes: nextFlashes, fxList: nextFx, combatFx: nextCombatFx };
 }

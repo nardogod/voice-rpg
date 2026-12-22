@@ -39,6 +39,21 @@ export function dirDelta(dir: Direction): { dx: number; dy: number } {
   return { dx: 0, dy: -1 };
 }
 
+function tileOpenness(x: number, y: number, monsters: MapMonster[]): number {
+  const dirs: Direction[] = ["north", "south", "east", "west"];
+  let open = 0;
+  for (const dir of dirs) {
+    const { dx, dy } = dirDelta(dir);
+    const nx = x + dx;
+    const ny = y + dy;
+    if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) continue;
+    if (!isWalkable(TILE_GRID[ny][nx])) continue;
+    if (monsters.some((entry) => entry.x === nx && entry.y === ny)) continue;
+    open += 1;
+  }
+  return open;
+}
+
 export function findKiteStep(
   player: PlayerState,
   monster: MapMonster,
@@ -46,7 +61,7 @@ export function findKiteStep(
 ): { x: number; y: number; dir: Direction } | null {
   const dirs: Direction[] = ["north", "south", "east", "west"];
   const current = chebyshev(player.x, player.y, monster.x, monster.y);
-  let best: { x: number; y: number; dir: Direction; dist: number } | null = null;
+  let best: { x: number; y: number; dir: Direction; score: number } | null = null;
   for (const dir of dirs) {
     const { dx, dy } = dirDelta(dir);
     const nx = player.x + dx;
@@ -55,8 +70,11 @@ export function findKiteStep(
     if (!isWalkable(TILE_GRID[ny][nx])) continue;
     if (monsters.some((entry) => entry.x === nx && entry.y === ny)) continue;
     const dist = chebyshev(nx, ny, monster.x, monster.y);
-    if (dist <= current) continue;
-    if (!best || dist > best.dist) best = { x: nx, y: ny, dir, dist };
+    const openness = tileOpenness(nx, ny, monsters);
+    const awayBonus = dist > current ? 40 : dist === current ? 16 : 0;
+    const cornerPenalty = openness <= 1 ? 18 : 0;
+    const score = dist * 50 + openness * 8 + awayBonus - cornerPenalty;
+    if (!best || score > best.score) best = { x: nx, y: ny, dir, score };
   }
   return best ? { x: best.x, y: best.y, dir: best.dir } : null;
 }

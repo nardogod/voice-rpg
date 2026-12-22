@@ -1,7 +1,7 @@
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS, VOCATIONS } from "./data";
 import { statsForLevel } from "./death";
-import { createInitialState, createStarterDepot } from "./helpers";
+import { createInitialState, createStarterDepot, unequipBerserkerShield } from "./helpers";
 import { migrateBranchId, migrateVocationId } from "./vocations";
 import type {
   AfkHunt,
@@ -404,7 +404,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     depot: depot.length > 0 ? depot : fresh.depot,
     hunt: profile.hunt,
     huntReport: profile.huntReport,
-    player: {
+    player: unequipBerserkerShield({
       ...fresh.player,
       vocation: profile.vocation,
       branch: profile.branch,
@@ -423,7 +423,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
       dead: false,
       x: 5,
       y: 8,
-    },
+    }),
   };
 }
 

@@ -28,6 +28,7 @@ import {
   chebyshev,
 } from "./game/combat";
 import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capacity";
+import { COMBAT_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
 import { goldFromStacks, spendGoldValue } from "./game/coins";
 import { applyDeathPenalty, formatDeathReport } from "./game/death";
 import {
@@ -120,6 +121,8 @@ import type {
   SpellFlash,
   TileType,
   BranchId,
+  CombatFx,
+  CombatFxKind,
   HuntDurationId,
   HuntZoneId,
   VocationDef,
@@ -196,6 +199,7 @@ export default function App() {
   const langRef = useRef<Lang>(lang);
   const fxRef = useRef<FloatingFx[]>([]);
   const flashRef = useRef<SpellFlash[]>([]);
+  const combatFxRef = useRef<CombatFx[]>([]);
   const fxIdRef = useRef<number>(1);
   const showMapRef = useRef<boolean>(false);
   const bagOpenRef = useRef<boolean>(true);
@@ -356,6 +360,22 @@ export default function App() {
       durationMs: 360,
     });
   }, []);
+
+  const pushCombatFx = useCallback(
+    (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number) => {
+      combatFxRef.current.push({
+        id: fxIdRef.current++,
+        kind,
+        fromX,
+        fromY,
+        toX,
+        toY,
+        bornAt: Date.now(),
+        durationMs: COMBAT_FX_MS,
+      });
+    },
+    [],
+  );
 
   const resolveMonsterCounterattack = (
     player: PlayerState,
@@ -588,6 +608,22 @@ export default function App() {
               return prev;
             }
             const ticked = tickCombatEffects(prev, curLang);
+            if (ticked.state.player.hp > prev.player.hp) {
+              pushCombatFx(
+                "regen_sparkles",
+                ticked.state.player.x,
+                ticked.state.player.y,
+                ticked.state.player.x,
+                ticked.state.player.y,
+              );
+            }
+            const tickingMonster = prev.monsters.find((m: MapMonster) => m.uid === monsterUid);
+            if (tickingMonster && prev.effects.poisonTicks > 0) {
+              pushCombatFx("poison_bubbles", tickingMonster.x, tickingMonster.y, tickingMonster.x, tickingMonster.y);
+            }
+            if (tickingMonster && prev.effects.bleedTicks > 0) {
+              pushCombatFx("bleed_slash", prev.player.x, prev.player.y, tickingMonster.x, tickingMonster.y);
+            }
             let working = ticked.state;
             let nextLogId = working.nextLogId;
             let nextLogs: LogEntry[] = working.logs;
@@ -737,7 +773,7 @@ export default function App() {
         }
       }, 1300);
     },
-    [speak],
+    [pushCombatFx, speak],
   );
 
   const runAction = useCallback(
@@ -960,6 +996,13 @@ export default function App() {
                 ? `Kaitou e atacou com ${wName} causando ${dmg} de dano.`
                 : `Kited and hit with ${wName} for ${dmg} damage.`;
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
+            pushCombatFx(
+              weaponFxKind(movedPlayer.equippedWeapon, movedPlayer.branch),
+              movedPlayer.x,
+              movedPlayer.y,
+              activeMonster.x,
+              activeMonster.y,
+            );
             queueSfx(playAttackSfx);
           } else if (useSpell && spell) {
             nextMana -= spell.manaCost;
@@ -975,6 +1018,7 @@ export default function App() {
                 ? `Kaitou e lançou ${spell.namePt} causando ${dmg} de dano.`
                 : `Kited and cast ${spell.name} for ${dmg} damage.`;
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, spell.fxColor);
+            pushCombatFx(spellFxKind(spell), movedPlayer.x, movedPlayer.y, activeMonster.x, activeMonster.y);
             queueSfx(() => playSpellSfx(spell.kind));
           } else {
             hitText =
@@ -1298,6 +1342,17 @@ export default function App() {
               nextLogId: logId,
             };
           }
+          if (found.item.kind === "shield" && prev.player.branch === "berserker") {
+            const msg =
+              curLang === "pt" ? "Berserker não pode usar escudo!" : "Berserker cannot use a shield!";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
           const slot = slotForItem(found.item);
           if (!slot) {
             const msg =
@@ -1441,7 +1496,10 @@ export default function App() {
             inventory: nextInv,
           };
           const iName = curLang === "pt" ? found.item.namePt : found.item.name;
-          if (found.item.healHp) pushFx(prev.player.x, prev.player.y, `+${found.item.healHp}`, "#16a34a");
+          if (found.item.healHp) {
+            pushFx(prev.player.x, prev.player.y, `+${found.item.healHp}`, "#16a34a");
+            pushCombatFx("heal_sparkles", prev.player.x, prev.player.y, prev.player.x, prev.player.y);
+          }
           if (found.item.healMana) {
             pushFx(prev.player.x, prev.player.y, `+${found.item.healMana} MP`, "#0284c7");
           }
@@ -1593,6 +1651,13 @@ export default function App() {
 
           pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
           pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
+          pushCombatFx(
+            weaponFxKind(weapon, prev.player.branch),
+            prev.player.x,
+            prev.player.y,
+            activeMonster.x,
+            activeMonster.y,
+          );
           queueSfx(playAttackSfx);
 
           let logs = addLog(
@@ -1692,6 +1757,7 @@ export default function App() {
             nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + healAmt);
             pushFx(nextPlayer.x, nextPlayer.y, `+${healAmt}`, "#16a34a");
             pushFlash(nextPlayer.x, nextPlayer.y, "#16a34a");
+            pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
             const healMsg =
               curLang === "pt"
                 ? `Você lançou ${spName} (-${sp.manaCost} MP) e curou ${healAmt} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).`
@@ -1721,6 +1787,7 @@ export default function App() {
             nextPlayer.shieldTurns = 2;
             pushFx(nextPlayer.x, nextPlayer.y, "SHIELD", "#0284c7");
             pushFlash(nextPlayer.x, nextPlayer.y, "#0284c7");
+            pushCombatFx("shield_wave", nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
             const shMsg =
               curLang === "pt"
                 ? `Você ativou ${spName} (-${sp.manaCost} MP): -50% dano recebido por 2 turnos.`
@@ -1773,6 +1840,7 @@ export default function App() {
 
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, splatColor);
             pushFlash(activeMonster.x, activeMonster.y, splatColor);
+            pushCombatFx(spellFxKind(sp), prev.player.x, prev.player.y, activeMonster.x, activeMonster.y);
 
             logs = addLog(
               logs,
@@ -1866,7 +1934,7 @@ export default function App() {
       }
       return spokenSummary;
     },
-    [pushFx, pushFlash, scheduleCounterattack, speak],
+    [pushFx, pushFlash, pushCombatFx, scheduleCounterattack, speak],
   );
 
   runActionRef.current = runAction;
@@ -2449,9 +2517,11 @@ export default function App() {
             now,
             flashRef.current,
             fxRef.current,
+            combatFxRef.current,
           );
           flashRef.current = next.flashes;
           fxRef.current = next.fxList;
+          combatFxRef.current = next.combatFx;
         }
       }
       rafId = requestAnimationFrame(render);
