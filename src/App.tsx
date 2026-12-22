@@ -32,6 +32,19 @@ import {
 import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
 import { renderWorld } from "./game/render";
+import {
+  playAttackSfx,
+  playBattleStartSfx,
+  playBlockedSfx,
+  playDeathSfx,
+  playEnemyHitSfx,
+  playHealSfx,
+  playSpellSfx,
+  playStepSfx,
+  playVictorySfx,
+  setSfxEnabled,
+  unlockAudio,
+} from "./game/sfx";
 import type {
   FloatingFx,
   GameAction,
@@ -58,6 +71,7 @@ import { VoiceDiagnostic } from "./VoiceDiagnostic";
 export default function App() {
   const [lang, setLang] = useState<Lang>("pt");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(false);
+  const [sfxEnabled, setSfxEnabledState] = useState<boolean>(true);
   const [game, setGame] = useState<GameState>(() => createInitialState("sorcerer", false, "pt"));
   const [cmdText, setCmdText] = useState<string>("");
   const [listening, setListening] = useState<boolean>(false);
@@ -146,6 +160,10 @@ export default function App() {
   useEffect(() => {
     showMapRef.current = showMap;
   }, [showMap]);
+
+  useEffect(() => {
+    setSfxEnabled(sfxEnabled);
+  }, [sfxEnabled]);
 
   const speak = useCallback(
     (text: string) => {
@@ -275,9 +293,11 @@ export default function App() {
     monsters: MapMonster[];
     quests: QuestState[];
     lootLines: string[];
+    leveledUp: boolean;
   } => {
     const tpl = MONSTERS[monster.templateId];
     const goldGain = randInt(tpl.minGold, tpl.maxGold);
+    const startLevel = player.level;
     let nextXp = player.xp + tpl.xp;
     let nextLevel = player.level;
     let nextXpCap = player.nextXp;
@@ -369,6 +389,7 @@ export default function App() {
       monsters: nextMonsters,
       quests: nextQuests,
       lootLines,
+      leveledUp: nextLevel > startLevel,
     };
   };
 
@@ -427,31 +448,37 @@ export default function App() {
       counterTimerRef.current = window.setTimeout(() => {
         counterTimerRef.current = null;
         let counterVoice = "";
-        setGame((prev: GameState) => {
-          if (prev.player.dead || prev.activeMonsterUid !== monsterUid) {
-            gameRef.current = prev;
-            return prev;
-          }
-          const monster = prev.monsters.find((m: MapMonster) => m.uid === monsterUid);
-          if (!monster || monster.hp <= 0) {
-            gameRef.current = prev;
-            return prev;
-          }
-          const counter = resolveMonsterCounterattack(prev.player, monster, curLang);
-          counterVoice = counter.text;
-          const entry: LogEntry = { id: prev.nextLogId, kind: "combat", text: counter.text };
-          const nextLogs: LogEntry[] = [entry, ...prev.logs].slice(0, 30);
-          const next: GameState = {
-            ...prev,
-            player: counter.player,
-            activeMonsterUid: counter.player.dead ? null : prev.activeMonsterUid,
-            logs: nextLogs,
-            nextLogId: prev.nextLogId + 1,
-          };
-          gameRef.current = next;
-          return next;
+        flushSync(() => {
+          setGame((prev: GameState) => {
+            if (prev.player.dead || prev.activeMonsterUid !== monsterUid) {
+              gameRef.current = prev;
+              return prev;
+            }
+            const monster = prev.monsters.find((m: MapMonster) => m.uid === monsterUid);
+            if (!monster || monster.hp <= 0) {
+              gameRef.current = prev;
+              return prev;
+            }
+            const counter = resolveMonsterCounterattack(prev.player, monster, curLang);
+            counterVoice = counter.text;
+            const entry: LogEntry = { id: prev.nextLogId, kind: "combat", text: counter.text };
+            const nextLogs: LogEntry[] = [entry, ...prev.logs].slice(0, 30);
+            const next: GameState = {
+              ...prev,
+              player: counter.player,
+              activeMonsterUid: counter.player.dead ? null : prev.activeMonsterUid,
+              logs: nextLogs,
+              nextLogId: prev.nextLogId + 1,
+            };
+            gameRef.current = next;
+            return next;
+          });
         });
         if (counterVoice) {
+          playEnemyHitSfx();
+          if (gameRef.current.player.dead) {
+            playDeathSfx();
+          }
           speak(counterVoice);
         }
       }, 1300);
@@ -463,9 +490,15 @@ export default function App() {
     (action: GameAction): string => {
       const curLang = langRef.current;
       let spokenSummary = "";
+      const prevMonsterUid = gameRef.current.activeMonsterUid;
+      const sfxQueue: Array<() => void> = [];
+      const queueSfx = (fn: () => void) => {
+        sfxQueue.push(fn);
+      };
 
       flushSync(() => {
       setGame((prev: GameState) => {
+        sfxQueue.length = 0;
         const next = ((prev: GameState): GameState => {
         let logId = prev.nextLogId;
         const addLog = (logs: LogEntry[], kind: LogEntry["kind"], text: string): LogEntry[] =>
@@ -474,6 +507,7 @@ export default function App() {
         if (action.type === "blocked") {
           pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "BLOQ" : "0", "#475569");
           spokenSummary = action.reason;
+          queueSfx(playBlockedSfx);
           return {
             ...prev,
             logs: addLog(prev.logs, "blocked", action.reason),
@@ -502,6 +536,7 @@ export default function App() {
               : "You respawned at the Safe Village Fountain with full HP and Mana.";
           spokenSummary = msg;
           pushFx(4, 8, "RESPAWN", "#2ecc71");
+          queueSfx(playHealSfx);
           return {
             ...prev,
             player: respawned,
@@ -517,6 +552,7 @@ export default function App() {
               ? 'REGRA BLOQUEADA: Você está morto. Clique ou diga "reviver" para voltar à Fonte da Vila.'
               : 'RULE BLOCKED: You are dead. Tap or say "respawn" to return to the Village Fountain.';
           spokenSummary = msg;
+          queueSfx(playBlockedSfx);
           return {
             ...prev,
             logs: addLog(prev.logs, "blocked", msg),
@@ -537,6 +573,7 @@ export default function App() {
                 ? `REGRA BLOQUEADA: Você está em combate com ${mName}! Ataque, lance magia ou diga "fugir".`
                 : `RULE BLOCKED: You are locked in combat with ${mName}! Attack, cast a spell, or say "flee".`;
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -583,10 +620,14 @@ export default function App() {
             facing: action.dir,
           };
 
+          if (moved > 0) {
+            queueSfx(playStepSfx);
+          }
           if (TILE_GRID[cy][cx] === "fountain") {
             nextPlayer.hp = nextPlayer.maxHp;
             nextPlayer.mana = nextPlayer.maxMana;
             pushFx(cx, cy, "FULL HP/MP", "#2ecc71");
+            queueSfx(playHealSfx);
           } else if (moved > 0) {
             exploreStepsRef.current += moved;
             while (exploreStepsRef.current >= 3) {
@@ -651,6 +692,7 @@ export default function App() {
                 ? "REGRA BLOQUEADA: Você precisa estar perto da Fonte da Vila Segura para descansar."
                 : "RULE BLOCKED: You must be next to the Safe Village Fountain to rest.";
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -663,6 +705,7 @@ export default function App() {
               ? "A água da Fonte restaurou 100% da sua Vida e Mana!"
               : "The Village Fountain restored your HP and Mana to full!";
           spokenSummary = msg;
+          queueSfx(playHealSfx);
           return {
             ...prev,
             player: { ...prev.player, hp: prev.player.maxHp, mana: prev.player.maxMana },
@@ -681,6 +724,7 @@ export default function App() {
                 ? "REGRA BLOQUEADA: Volte para a Vila Segura para comprar do Mercador."
                 : "RULE BLOCKED: Return to Safe Village to buy from the Merchant.";
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -694,6 +738,7 @@ export default function App() {
                 ? `REGRA BLOQUEADA: Ouro insuficiente (${prev.player.gold}g). ${item.namePt} custa ${item.value}g.`
                 : `RULE BLOCKED: Not enough gold (${prev.player.gold}g). ${item.name} costs ${item.value}g.`;
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -727,6 +772,7 @@ export default function App() {
                 ? `REGRA BLOQUEADA: Você não possui "${action.itemQuery}" no inventário.`
                 : `RULE BLOCKED: You don't own "${action.itemQuery}" in your inventory.`;
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -766,6 +812,7 @@ export default function App() {
               ? "Esse item é consumível, não equipável."
               : "That item is a consumable, not equippable.";
           spokenSummary = msg;
+          queueSfx(playBlockedSfx);
           return {
             ...prev,
             logs: addLog(prev.logs, "blocked", msg),
@@ -781,6 +828,7 @@ export default function App() {
                 ? `REGRA BLOQUEADA: Você não possui "${action.itemQuery}" no inventário. Nenhuma ação executada.`
                 : `RULE BLOCKED: You don't own "${action.itemQuery}" in your inventory. No action taken.`;
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -822,6 +870,7 @@ export default function App() {
               : `Used ${iName} (HP ${nextHp}/${prev.player.maxHp}, MP ${nextMana}/${prev.player.maxMana}).`,
           );
           spokenSummary = logs[0].text;
+          queueSfx(playHealSfx);
           if (activeMonster) {
             scheduleCounterattack(activeMonster.uid, curLang);
           }
@@ -837,6 +886,7 @@ export default function App() {
           if (!activeMonster) {
             const msg = curLang === "pt" ? "Você não está em combate." : "You are not in combat.";
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
           const escaped = Math.random() < 0.7;
@@ -877,6 +927,7 @@ export default function App() {
                   ? `REGRA BLOQUEADA: Você não possui "${action.namedItem}". Arma equipada: ${eqName}. 0 de dano causado.`
                   : `RULE BLOCKED: You don't own "${action.namedItem}". Equipped: ${eqName}. 0 damage dealt.`;
               spokenSummary = msg;
+              queueSfx(playBlockedSfx);
               return {
                 ...prev,
                 logs: addLog(prev.logs, "blocked", msg),
@@ -891,6 +942,7 @@ export default function App() {
                 ? "Nenhum inimigo em combate. Ande até um monstro para lutar."
                 : "No enemy in combat. Move next to a monster to fight.";
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
 
@@ -905,6 +957,7 @@ export default function App() {
 
           pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
           pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
+          queueSfx(playAttackSfx);
 
           let logs = addLog(
             prev.logs,
@@ -927,6 +980,7 @@ export default function App() {
             }
             spokenSummary = victory.lootLines.join(" ");
             clearCombatTimers();
+            queueSfx(() => playVictorySfx(victory.leveledUp));
             return {
               ...prev,
               player: victory.player,
@@ -964,6 +1018,7 @@ export default function App() {
                 ? `SEM MANA! ${spName} precisa de ${sp.manaCost} MP, você tem ${prev.player.mana} MP.`
                 : `NO MANA! ${spName} needs ${sp.manaCost} MP, you have ${prev.player.mana} MP.`;
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
               logs: addLog(prev.logs, "blocked", msg),
@@ -978,6 +1033,7 @@ export default function App() {
                 ? `SEM ALVO! Nenhum alvo para ${spName}. Encontre um monstro primeiro.`
                 : `NO TARGET! No target for ${spName}. Engage a monster first.`;
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
 
@@ -986,6 +1042,7 @@ export default function App() {
             mana: prev.player.mana - sp.manaCost,
           };
           let logs = prev.logs;
+          queueSfx(() => playSpellSfx(sp.kind));
 
           if (sp.kind === "heal") {
             const healAmt = randInt(sp.minVal, sp.maxVal) + (prev.player.level - 1);
@@ -1064,6 +1121,7 @@ export default function App() {
               }
               spokenSummary = victory.lootLines.join(" ");
               clearCombatTimers();
+              queueSfx(() => playVictorySfx(victory.leveledUp));
               return {
                 ...prev,
                 player: victory.player,
@@ -1098,6 +1156,13 @@ export default function App() {
         return next;
       });
       });
+
+      for (const play of sfxQueue) {
+        play();
+      }
+      if (!prevMonsterUid && gameRef.current.activeMonsterUid) {
+        playBattleStartSfx();
+      }
 
       if (spokenSummary) {
         speak(spokenSummary);
@@ -1141,6 +1206,7 @@ export default function App() {
       const outcome = runAction(parsed);
       if (outcome) return outcome;
       if (parsed.type === "blocked") return parsed.reason;
+      playBlockedSfx();
       return curLang === "pt" ? "Comando não reconhecido" : "Unrecognized command";
     },
     [runAction, speak],
@@ -1438,6 +1504,7 @@ export default function App() {
   );
 
   const toggleMic = useCallback(() => {
+    unlockAudio();
     if (needsMicTap) {
       startGameMic(true);
       return;
@@ -1564,6 +1631,7 @@ export default function App() {
                 type="button"
                 className="btn btn-primary btn-play"
                 onClick={() => {
+                  unlockAudio();
                   const fresh = createInitialState(v.id, true, lang);
                   clearCombatTimers();
                   for (const timerId of respawnTimersRef.current) {
@@ -1627,6 +1695,20 @@ export default function App() {
               : lang === "pt"
                 ? "Narrador: OFF"
                 : "Narrator: OFF"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => {
+              unlockAudio();
+              setSfxEnabledState((v) => {
+                const next = !v;
+                setSfxEnabled(next);
+                return next;
+              });
+            }}
+          >
+            {sfxEnabled ? "🔊 SFX: ON" : "🔇 SFX: OFF"}
           </button>
           <button
             type="button"
@@ -1756,6 +1838,7 @@ export default function App() {
             onChange={(e: ChangeEvent<HTMLInputElement>) => setCmdText(e.target.value)}
             onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
               if (e.key === "Enter" && cmdText.trim()) {
+                unlockAudio();
                 const heard = cmdText.trim();
                 const outcome = parseAndExecuteCommand(heard);
                 setVoiceStatus(describeParsedOutcome(heard, outcome, lang));
@@ -1773,6 +1856,7 @@ export default function App() {
             className="btn"
             onClick={() => {
               if (cmdText.trim()) {
+                unlockAudio();
                 const heard = cmdText.trim();
                 const outcome = parseAndExecuteCommand(heard);
                 setVoiceStatus(describeParsedOutcome(heard, outcome, lang));
@@ -1840,6 +1924,7 @@ export default function App() {
                 type="button"
                 className="btn voice-option"
                 onClick={() => {
+                  unlockAudio();
                   const outcome = parseAndExecuteCommand(option.say);
                   setVoiceStatus(
                     describeParsedOutcome(option.say, outcome, lang),
@@ -1860,7 +1945,10 @@ export default function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "move", dir: "north", steps: 1 })}
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "north", steps: 1 });
+            }}
             aria-label="North"
           >
             N
@@ -1869,7 +1957,10 @@ export default function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "move", dir: "west", steps: 1 })}
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "west", steps: 1 });
+            }}
             aria-label="West"
           >
             W
@@ -1880,7 +1971,10 @@ export default function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "move", dir: "east", steps: 1 })}
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "east", steps: 1 });
+            }}
             aria-label="East"
           >
             E
@@ -1889,7 +1983,10 @@ export default function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "move", dir: "south", steps: 1 })}
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "south", steps: 1 });
+            }}
             aria-label="South"
           >
             S
@@ -1898,7 +1995,14 @@ export default function App() {
         </div>
 
         <div className="quick-actions">
-          <button type="button" className="btn" onClick={() => runAction({ type: "attack" })}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "attack" });
+            }}
+          >
             {lang === "pt" ? "Atacar" : "Attack"}
           </button>
           <button
