@@ -1,5 +1,5 @@
-import { VOCATIONS } from "./data";
-import type { Lang, VocationId } from "./types";
+import { BRANCHES, VOCATIONS } from "./data";
+import type { BranchId, Lang, VocationId } from "./types";
 
 export interface VoiceOptionView {
   n: number;
@@ -10,6 +10,7 @@ export interface VoiceOptionView {
 export interface OptionUiContext {
   lang: Lang;
   vocation: VocationId;
+  branch?: BranchId;
   inCombat: boolean;
   mapOpen: boolean;
   nearFountain: boolean;
@@ -21,15 +22,16 @@ export interface OptionUiContext {
 
 export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
   const voc = VOCATIONS[ctx.vocation];
+  const spells = ctx.branch && BRANCHES[ctx.branch] ? BRANCHES[ctx.branch].spells : voc.spells;
   const pt = ctx.lang === "pt";
 
   if (ctx.inCombat) {
-    const spell1 = pt ? voc.spells[0].namePt : voc.spells[0].name;
-    const spell2 = pt ? voc.spells[1].namePt : voc.spells[1].name;
+    const spell1 = pt ? spells[0].namePt : spells[0].name;
+    const spell2 = pt ? spells[1].namePt : spells[1].name;
     return [
       { n: 1, label: pt ? "Atacar" : "Attack", say: "1" },
-      { n: 2, label: `${spell1} (${voc.spells[0].manaCost} MP)`, say: "2" },
-      { n: 3, label: `${spell2} (${voc.spells[1].manaCost} MP)`, say: "3" },
+      { n: 2, label: `${spell1} (${spells[0].manaCost} MP)`, say: "2" },
+      { n: 3, label: `${spell2} (${spells[1].manaCost} MP)`, say: "3" },
       { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
       { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },
       { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },

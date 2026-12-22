@@ -1,5 +1,22 @@
 export type Lang = "pt" | "en";
-export type VocationId = "knight" | "paladin" | "sorcerer" | "druid";
+export type VocationId = "knight" | "mage" | "healer" | "archer";
+export type BranchId =
+  | "guardian"
+  | "berserker"
+  | "elemental"
+  | "curse"
+  | "classic"
+  | "naturalist"
+  | "sniper"
+  | "hunter";
+export type SpellEffect =
+  | "shield_slam"
+  | "bleed"
+  | "poison"
+  | "blind"
+  | "precision"
+  | "double_shot"
+  | "snare";
 export type Direction = "north" | "south" | "east" | "west";
 export type ZoneId = "village" | "meadows" | "caves" | "havoc";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
@@ -13,7 +30,7 @@ export type ItemKind =
   | "boots"
   | "shield"
   | "coin";
-export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear";
+export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow";
 export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
 export type ItemShape =
   | "helmet"
@@ -31,6 +48,7 @@ export type ItemShape =
   | "mace"
   | "sword"
   | "spear"
+  | "bow"
   | "potion"
   | "ring"
   | "gold_coin"
@@ -63,6 +81,18 @@ export interface SpellDef {
   maxVal: number;
   fxColor: string;
   aliases: string[];
+  effect?: SpellEffect;
+}
+
+export interface BranchDef {
+  id: BranchId;
+  vocation: VocationId;
+  name: string;
+  namePt: string;
+  summary: string;
+  summaryPt: string;
+  starterWeapon: ItemDef;
+  spells: [SpellDef, SpellDef];
 }
 
 export interface VocationDef {
@@ -76,6 +106,8 @@ export interface VocationDef {
   spriteColor: string;
   accentColor: string;
   spells: [SpellDef, SpellDef];
+  branches: [BranchId, BranchId];
+  defaultBranch: BranchId;
   summary: string;
   summaryPt: string;
 }
@@ -207,8 +239,16 @@ export interface SpellFlash {
   durationMs: number;
 }
 
+export interface CombatEffects {
+  poisonTicks: number;
+  bleedTicks: number;
+  blindTicks: number;
+  snareTicks: number;
+}
+
 export interface PlayerState {
   vocation: VocationId;
+  branch: BranchId;
   level: number;
   xp: number;
   nextXp: number;
@@ -236,6 +276,7 @@ export interface GameState {
   quests: QuestState[];
   depot: InventoryEntry[];
   combatTurn: CombatTurnState | null;
+  effects: CombatEffects;
   logs: LogEntry[];
   nextLogId: number;
 }
@@ -261,7 +302,8 @@ export type GameAction =
   | { type: "rest" }
   | { type: "buy"; itemId: "health_potion" | "mana_potion" }
   | { type: "respawn" }
-  | { type: "blocked"; reason: string };
+  | { type: "blocked"; reason: string }
+  | { type: "class_switch"; vocation: VocationId; branch: BranchId };
 
 export type ParsedCommand =
   | { type: "map_open" }
