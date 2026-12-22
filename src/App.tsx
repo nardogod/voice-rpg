@@ -31,6 +31,24 @@ import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capa
 import { goldFromStacks, spendGoldValue } from "./game/coins";
 import { applyDeathPenalty, formatDeathReport } from "./game/death";
 import {
+  claimAfkHunt,
+  finishAfkHuntNow,
+  formatHuntClock,
+  formatHuntReport,
+  HUNT_DURATIONS,
+  HUNT_ZONES,
+  huntIsReady,
+  huntRemainingMs,
+  startAfkHunt,
+} from "./game/hunt";
+import {
+  createCharacterProfile,
+  listProfiles,
+  renameAccount,
+  renameProfile,
+  switchCharacterProfile,
+} from "./game/profiles";
+import {
   depositAllToDepot,
   depositCoinsToDepot,
   depositToDepot,
@@ -102,6 +120,8 @@ import type {
   SpellFlash,
   TileType,
   BranchId,
+  HuntDurationId,
+  HuntZoneId,
   VocationDef,
   VocationId,
 } from "./game/types";
@@ -152,6 +172,16 @@ export default function App() {
   const [hudMinimized, setHudMinimized] = useState<boolean>(() => loadHudMinimized());
   const [hudContainer, setHudContainer] = useState<HudContainer>("bag");
   const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
+  const [showAccount, setShowAccount] = useState<boolean>(false);
+  const [showHunt, setShowHunt] = useState<boolean>(false);
+  const [accountDraft, setAccountDraft] = useState<string>("");
+  const [profileDraft, setProfileDraft] = useState<string>("");
+  const [newProfileName, setNewProfileName] = useState<string>("");
+  const [newProfileVoc, setNewProfileVoc] = useState<VocationId>("knight");
+  const [newProfileBranch, setNewProfileBranch] = useState<BranchId>("guardian");
+  const [huntZone, setHuntZone] = useState<HuntZoneId>("meadows");
+  const [huntDuration, setHuntDuration] = useState<HuntDurationId>("1m");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -254,6 +284,12 @@ export default function App() {
   useEffect(() => {
     saveGameProgress(game);
   }, [game]);
+
+  useEffect(() => {
+    if (!game.hunt) return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, [game.hunt]);
 
   useEffect(() => {
     setSfxEnabled(sfxEnabled);
@@ -783,6 +819,20 @@ export default function App() {
             curLang === "pt"
               ? 'REGRA BLOQUEADA: Você está morto. Clique ou diga "reviver" para voltar à Fonte da Vila.'
               : 'RULE BLOCKED: You are dead. Tap or say "respawn" to return to the Village Fountain.';
+          spokenSummary = msg;
+          queueSfx(playBlockedSfx);
+          return {
+            ...prev,
+            logs: addLog(prev.logs, "blocked", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (prev.hunt) {
+          const msg =
+            curLang === "pt"
+              ? "REGRA BLOQUEADA: Caça AFK em andamento. Resgate o relatório quando terminar."
+              : "RULE BLOCKED: AFK hunt in progress. Claim the report when it finishes.";
           spokenSummary = msg;
           queueSfx(playBlockedSfx);
           return {
@@ -1927,6 +1977,28 @@ export default function App() {
         speak(msg);
         return msg;
       }
+      if (parsed.type === "account_open") {
+        setShowAccount(true);
+        setAccountDraft(gameRef.current.accountName);
+        setProfileDraft(gameRef.current.profileName);
+        const msg = curLang === "pt" ? "Conta e personagens abertos." : "Account and characters opened.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "hunt_open") {
+        setShowHunt(true);
+        const msg = curLang === "pt" ? "Painel de caça AFK aberto." : "AFK hunt panel opened.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "hunt_claim") {
+        const claimed = claimAfkHunt(gameRef.current, curLang);
+        gameRef.current = claimed.state;
+        setGame(claimed.state);
+        setShowHunt(true);
+        speak(claimed.message);
+        return claimed.message;
+      }
       if (parsed.type === "hud_minimize" || parsed.type === "bag_close") {
         hudMinimizedRef.current = true;
         setHudMinimized(true);
@@ -2508,7 +2580,7 @@ export default function App() {
       <div className="header-bar">
         <div>
           <div className="header-title">
-            {lang === "pt" ? voc.namePt : voc.name} · {lang === "pt" ? branch.namePt : branch.name} Lv.
+            {game.profileName} · {lang === "pt" ? voc.namePt : voc.name} · {lang === "pt" ? branch.namePt : branch.name} Lv.
             {game.player.level} · {getZoneName(currentZone, lang)}
           </div>
           <div className="muted">
@@ -2529,6 +2601,20 @@ export default function App() {
         </div>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => {
+              setAccountDraft(game.accountName);
+              setProfileDraft(game.profileName);
+              setShowAccount(true);
+            }}
+          >
+            {lang === "pt" ? "Conta" : "Account"}
+          </button>
+          <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
+            {lang === "pt" ? "Caçar AFK" : "AFK Hunt"}
+          </button>
           <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
             {lang === "pt" ? "Mapa" : "Map"}
           </button>
@@ -2764,6 +2850,36 @@ export default function App() {
             {lang === "pt" ? "Testar: Espada Vorpal" : "Test: Vorpal Sword"}
           </button>
 
+          {game.hunt && (
+            <div className="hunt-banner">
+              <strong>{lang === "pt" ? "Caça AFK" : "AFK Hunt"}</strong>
+              <div>
+                {getZoneName(game.hunt.zone, lang)} ·{" "}
+                {huntIsReady(game.hunt, nowMs)
+                  ? lang === "pt"
+                    ? "pronta para resgatar"
+                    : "ready to claim"
+                  : formatHuntClock(huntRemainingMs(game.hunt, nowMs))}
+              </div>
+              <div className="hunt-bar">
+                <div
+                  className="hunt-bar-fill"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      ((nowMs - game.hunt.startedAt) / Math.max(1, game.hunt.endsAt - game.hunt.startedAt)) * 100,
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {game.huntReport && (
+            <div className="hunt-report">
+              <strong>{lang === "pt" ? "Relatório de Caça" : "Hunt Report"}</strong>
+              <div>{formatHuntReport(game.huntReport, lang)}</div>
+            </div>
+          )}
           {game.deathReport && (
             <div className="death-report">
               <strong>{lang === "pt" ? "Relatório de morte" : "Death report"}</strong>
@@ -3194,6 +3310,248 @@ export default function App() {
               {lang === "pt" ? "Fonte" : "Fountain"} · M = {lang === "pt" ? "Mercador" : "Merchant"} · Q ={" "}
               {lang === "pt" ? "Missões" : "Quests"}
             </div>
+          </div>
+        </div>
+      )}
+
+      {showAccount && (
+        <div className="map-overlay">
+          <div className="map-modal account-modal">
+            <div className="map-head">
+              <strong>{lang === "pt" ? "Conta / Personagens" : "Account / Characters"}</strong>
+              <button type="button" className="btn btn-compact" onClick={() => setShowAccount(false)}>
+                {lang === "pt" ? "Fechar" : "Close"}
+              </button>
+            </div>
+            <label className="account-field">
+              {lang === "pt" ? "Nome da conta" : "Account name"}
+              <input
+                className="cmd-input"
+                value={accountDraft}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setAccountDraft(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const next = renameAccount(gameRef.current, accountDraft);
+                gameRef.current = next;
+                setGame(next);
+              }}
+            >
+              {lang === "pt" ? "Salvar conta" : "Save account"}
+            </button>
+            <label className="account-field">
+              {lang === "pt" ? "Nome do personagem ativo" : "Active character name"}
+              <input
+                className="cmd-input"
+                value={profileDraft}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setProfileDraft(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                const next = renameProfile(gameRef.current, profileDraft);
+                gameRef.current = next;
+                setGame(next);
+              }}
+            >
+              {lang === "pt" ? "Salvar personagem" : "Save character"}
+            </button>
+            <div className="profile-list">
+              {listProfiles().map((profile) => (
+                <button
+                  key={profile.id}
+                  type="button"
+                  className={`btn profile-card${profile.active ? " is-active" : ""}`}
+                  onClick={() => {
+                    const result = switchCharacterProfile(gameRef.current, profile.id, lang);
+                    gameRef.current = result.state;
+                    setGame(result.state);
+                    setProfileDraft(result.state.profileName);
+                    speak(result.message);
+                  }}
+                >
+                  <span>
+                    {profile.name} · Nv.{profile.level}
+                  </span>
+                  <span className="faint">
+                    {lang === "pt" ? VOCATIONS[profile.vocation].namePt : VOCATIONS[profile.vocation].name} ·{" "}
+                    {lang === "pt" ? BRANCHES[profile.branch].namePt : BRANCHES[profile.branch].name}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="account-create">
+              <strong>{lang === "pt" ? "Novo personagem" : "New character"}</strong>
+              <input
+                className="cmd-input"
+                placeholder={lang === "pt" ? "Nome" : "Name"}
+                value={newProfileName}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setNewProfileName(e.target.value)}
+              />
+              <div className="account-picks">
+                {(["knight", "mage", "healer", "archer"] as VocationId[]).map((vocation) => (
+                  <button
+                    key={vocation}
+                    type="button"
+                    className={`btn btn-compact${newProfileVoc === vocation ? " is-active" : ""}`}
+                    onClick={() => {
+                      setNewProfileVoc(vocation);
+                      setNewProfileBranch(VOCATIONS[vocation].defaultBranch);
+                    }}
+                  >
+                    {lang === "pt" ? VOCATIONS[vocation].namePt : VOCATIONS[vocation].name}
+                  </button>
+                ))}
+              </div>
+              <div className="account-picks">
+                {VOCATIONS[newProfileVoc].branches.map((branchId) => (
+                  <button
+                    key={branchId}
+                    type="button"
+                    className={`btn btn-compact${newProfileBranch === branchId ? " is-active" : ""}`}
+                    onClick={() => setNewProfileBranch(branchId)}
+                  >
+                    {lang === "pt" ? BRANCHES[branchId].namePt : BRANCHES[branchId].name}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const result = createCharacterProfile(gameRef.current, {
+                    name: newProfileName,
+                    vocation: newProfileVoc,
+                    branch: newProfileBranch,
+                    lang,
+                  });
+                  gameRef.current = result.state;
+                  setGame(result.state);
+                  setProfileDraft(result.state.profileName);
+                  setNewProfileName("");
+                  speak(result.message);
+                }}
+              >
+                {lang === "pt" ? "Criar personagem" : "Create character"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showHunt && (
+        <div className="map-overlay">
+          <div className="map-modal hunt-modal">
+            <div className="map-head">
+              <strong>{lang === "pt" ? "Caçar AFK" : "AFK Hunt"}</strong>
+              <button type="button" className="btn btn-compact" onClick={() => setShowHunt(false)}>
+                {lang === "pt" ? "Fechar" : "Close"}
+              </button>
+            </div>
+            {!game.hunt && (
+              <>
+                <div className="account-picks">
+                  {(Object.keys(HUNT_ZONES) as HuntZoneId[]).map((zone) => (
+                    <button
+                      key={zone}
+                      type="button"
+                      className={`btn${huntZone === zone ? " is-active" : ""}`}
+                      onClick={() => setHuntZone(zone)}
+                    >
+                      {getZoneName(zone, lang)} · {lang === "pt" ? HUNT_ZONES[zone].difficultyPt : HUNT_ZONES[zone].difficultyEn}
+                    </button>
+                  ))}
+                </div>
+                <div className="account-picks">
+                  {(Object.keys(HUNT_DURATIONS) as HuntDurationId[]).map((durationId) => (
+                    <button
+                      key={durationId}
+                      type="button"
+                      className={`btn btn-compact${huntDuration === durationId ? " is-active" : ""}`}
+                      onClick={() => setHuntDuration(durationId)}
+                    >
+                      {lang === "pt" ? HUNT_DURATIONS[durationId].labelPt : HUNT_DURATIONS[durationId].labelEn}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const started = startAfkHunt(gameRef.current, huntZone, huntDuration, lang);
+                    gameRef.current = started.state;
+                    setGame(started.state);
+                    setNowMs(Date.now());
+                    speak(started.message);
+                  }}
+                >
+                  {lang === "pt" ? "Iniciar caça" : "Start hunt"}
+                </button>
+              </>
+            )}
+            {game.hunt && (
+              <>
+                <div>
+                  {getZoneName(game.hunt.zone, lang)} ·{" "}
+                  {lang === "pt" ? HUNT_DURATIONS[game.hunt.durationId].labelPt : HUNT_DURATIONS[game.hunt.durationId].labelEn}
+                </div>
+                <div className="hunt-bar">
+                  <div
+                    className="hunt-bar-fill"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        ((nowMs - game.hunt.startedAt) / Math.max(1, game.hunt.endsAt - game.hunt.startedAt)) * 100,
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <div>
+                  {huntIsReady(game.hunt, nowMs)
+                    ? lang === "pt"
+                      ? "Caça concluída."
+                      : "Hunt finished."
+                    : `${lang === "pt" ? "Tempo restante" : "Time left"}: ${formatHuntClock(huntRemainingMs(game.hunt, nowMs))}`}
+                </div>
+                {!huntIsReady(game.hunt, nowMs) && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const next = finishAfkHuntNow(gameRef.current);
+                      gameRef.current = next;
+                      setGame(next);
+                      setNowMs(Date.now());
+                    }}
+                  >
+                    {lang === "pt" ? "Concluir agora (teste)" : "Finish now (test)"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const claimed = claimAfkHunt(gameRef.current, lang);
+                    gameRef.current = claimed.state;
+                    setGame(claimed.state);
+                    speak(claimed.message);
+                  }}
+                >
+                  {lang === "pt" ? "Resgatar caça" : "Claim hunt"}
+                </button>
+              </>
+            )}
+            {game.huntReport && (
+              <div className="hunt-report">
+                <strong>{lang === "pt" ? "Relatório de Caça" : "Hunt Report"}</strong>
+                <div>{formatHuntReport(game.huntReport, lang)}</div>
+              </div>
+            )}
           </div>
         </div>
       )}
