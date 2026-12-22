@@ -89,6 +89,26 @@ input {
   justify-content: flex-end;
 }
 
+.picker-tools {
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.picker-tools .voice-diag {
+  display: contents;
+}
+
+.picker-tools .btn-voice-test {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.picker-tools .diag-card {
+  flex: 1 1 100%;
+  order: 3;
+}
+
 .voc-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -169,6 +189,47 @@ input {
 .btn-vorpal {
   color: var(--danger);
   border-color: var(--border-strong);
+}
+
+.btn-voice-test {
+  border-color: var(--border-strong);
+}
+
+.voice-diag {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diag-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diag-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.diag-row {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.diag-ok {
+  color: var(--success);
+}
+
+.diag-err {
+  color: var(--danger);
 }
 
 .header-bar {
@@ -272,6 +333,14 @@ input {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.btn-row .voice-diag {
+  display: contents;
+}
+
+.btn-row .diag-card {
+  flex: 1 1 100%;
 }
 
 .cmd-row {

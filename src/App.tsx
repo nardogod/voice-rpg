@@ -49,6 +49,7 @@ import {
   speechErrorMessage,
   type SpeechRecognitionLike,
 } from "./speech";
+import { VoiceDiagnostic } from "./VoiceDiagnostic";
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("pt");
@@ -1163,7 +1164,8 @@ export default function App() {
               : "Pick your vocation. 2D tile map, mana costs, inventory, loot drops, and death are enforced in code — fake items like a Vorpal Sword are blocked."}
           </p>
         </div>
-        <div className="row-end">
+        <div className="row-end picker-tools">
+          <VoiceDiagnostic lang={lang} />
           <button
             type="button"
             className="btn btn-compact"
@@ -1328,6 +1330,8 @@ export default function App() {
                 ? "Falar Comando"
                 : "Speak Command"}
           </button>
+
+          <VoiceDiagnostic lang={lang} onBeforeMicTest={stopListening} />
 
           <button
             type="button"
