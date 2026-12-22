@@ -1,4 +1,5 @@
 import {
+  BRANCHES,
   ITEMS,
   MAP_H,
   MAP_W,
@@ -9,6 +10,8 @@ import {
   createInitialQuests,
 } from "./data";
 import type {
+  BranchId,
+  CombatEffects,
   EquipSlot,
   EquipmentState,
   GameState,
@@ -22,6 +25,13 @@ import type {
   VocationId,
   ZoneId,
 } from "./types";
+
+const EMPTY_EFFECTS: CombatEffects = {
+  poisonTicks: 0,
+  bleedTicks: 0,
+  blindTicks: 0,
+  snareTicks: 0,
+};
 
 export function isWalkable(tile: TileType): boolean {
   return (
@@ -72,22 +82,24 @@ export function slotForItem(item: ItemDef): EquipSlot | "ring" | null {
   }
 }
 
-export function createStarterEquipment(voc: VocationDef): EquipmentState {
+export function createStarterEquipment(voc: VocationDef, weapon: ItemDef = voc.starterWeapon): EquipmentState {
   return {
     head: voc.starterGear.head,
     armor: voc.starterGear.armor,
     legs: voc.starterGear.legs,
     boots: voc.starterGear.boots,
-    weapon: voc.starterWeapon,
+    weapon,
     shield: voc.starterGear.shield,
   };
 }
 
-export function starterBackpackExtras(vocId: VocationId): ItemDef[] {
-  if (vocId === "knight") return [ITEMS.hand_axe, ITEMS.wooden_club];
-  if (vocId === "paladin") return [ITEMS.hand_axe, ITEMS.club];
-  if (vocId === "sorcerer") return [ITEMS.wand_of_dragonbreath, ITEMS.apprentice_wand];
-  return [ITEMS.moonlight_rod];
+export function starterBackpackExtras(vocId: VocationId, branchId?: BranchId): ItemDef[] {
+  if (vocId === "knight") {
+    return branchId === "berserker" ? [ITEMS.club, ITEMS.wooden_club] : [ITEMS.hand_axe, ITEMS.wooden_club];
+  }
+  if (vocId === "mage") return [ITEMS.wand_of_dragonbreath];
+  if (vocId === "healer") return [ITEMS.moonlight_rod];
+  return [ITEMS.hunter_bow, ITEMS.training_bow];
 }
 
 export function createStarterDepot(): InventoryEntry[] {
@@ -103,13 +115,14 @@ export function createStarterDepot(): InventoryEntry[] {
   ];
 }
 
-export function createStarterInventory(voc: VocationDef): InventoryEntry[] {
+export function createStarterInventory(voc: VocationDef, weapon: ItemDef = voc.starterWeapon, branchId?: BranchId): InventoryEntry[] {
   const entries: InventoryEntry[] = [
     { item: ITEMS.gold_coin, qty: 20 },
-    { item: voc.starterWeapon, qty: 1 },
+    { item: weapon, qty: 1 },
     { item: ITEMS.health_potion, qty: 1 },
   ];
-  for (const extra of starterBackpackExtras(voc.id)) {
+  for (const extra of starterBackpackExtras(voc.id, branchId)) {
+    if (extra.id === weapon.id) continue;
     entries.push({ item: extra, qty: 1 });
   }
   for (const piece of [
@@ -133,12 +146,17 @@ export function equipmentDefense(player: PlayerState): number {
     (eq.boots?.defBonus ?? 0) +
     (eq.shield?.defBonus ?? 0) +
     (eq.weapon?.defBonus ?? eq.weapon?.defense ?? 0) +
-    (player.equippedRing?.defBonus ?? 0)
+    (player.equippedRing?.defBonus ?? 0) +
+    (player.branch === "guardian" ? 3 : 0)
   );
 }
 
 export function equipmentAttackBonus(player: PlayerState): number {
-  return (player.equippedRing?.atkBonus ?? 0) + (player.equipment.shield?.atkBonus ?? 0);
+  return (
+    (player.equippedRing?.atkBonus ?? 0) +
+    (player.equipment.shield?.atkBonus ?? 0) +
+    (player.branch === "berserker" ? 2 : 0)
+  );
 }
 
 export function isItemEquipped(player: PlayerState, itemId: string): boolean {
@@ -212,16 +230,26 @@ export function randInt(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
-export function createInitialState(vocId: VocationId, started: boolean, lang: Lang): GameState {
+export function createInitialState(
+  vocId: VocationId,
+  started: boolean,
+  lang: Lang,
+  branchId?: BranchId,
+): GameState {
   const voc = VOCATIONS[vocId];
+  const branch = branchId && BRANCHES[branchId]?.vocation === vocId ? branchId : voc.defaultBranch;
+  const branchDef = BRANCHES[branch];
+  const weapon = branchDef.starterWeapon;
+  const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
   const intro =
     lang === "pt"
-      ? `Você começou como ${voc.namePt} na Vila Segura (HP ${voc.maxHp}, Mana ${voc.maxMana}). Diga "leste 5" para sair para os Campos Verdes ou teste "atacar com Espada Vorpal".`
-      : `You spawned as a ${voc.name} in Safe Village (HP ${voc.maxHp}, Mana ${voc.maxMana}). Say "east 5" to head to Green Meadows, or try "attack with Vorpal Sword".`;
+      ? `Você começou como ${voc.namePt} · ${branchName} na Vila Segura (HP ${voc.maxHp}, Mana ${voc.maxMana}). Diga "leste 5" para sair para os Campos Verdes ou teste "atacar com Espada Vorpal".`
+      : `You spawned as a ${voc.name} · ${branchName} in Safe Village (HP ${voc.maxHp}, Mana ${voc.maxMana}). Say "east 5" to head to Green Meadows, or try "attack with Vorpal Sword".`;
   return {
     started,
     player: {
       vocation: vocId,
+      branch,
       level: 1,
       xp: 0,
       nextXp: 50,
@@ -233,18 +261,19 @@ export function createInitialState(vocId: VocationId, started: boolean, lang: La
       x: 5,
       y: 8,
       facing: "east",
-      equippedWeapon: voc.starterWeapon,
+      equippedWeapon: weapon,
       equippedRing: null,
-      equipment: createStarterEquipment(voc),
+      equipment: createStarterEquipment(voc, weapon),
       shieldTurns: 0,
       dead: false,
-      inventory: createStarterInventory(voc),
+      inventory: createStarterInventory(voc, weapon, branch),
     },
     monsters: createInitialMonsters(),
     activeMonsterUid: null,
     quests: createInitialQuests(),
     depot: createStarterDepot(),
     combatTurn: null,
+    effects: EMPTY_EFFECTS,
     logs: [{ id: 1, kind: "narrator", text: intro }],
     nextLogId: 2,
   };
@@ -295,15 +324,20 @@ export function findOwnedItemByQuery(
   return null;
 }
 
-export function findVocationSpell(voc: VocationDef, rawQuery: string): SpellDef | null {
+export function findSpellInList(spells: SpellDef[], rawQuery: string): SpellDef | null {
   const q = normalizeText(rawQuery);
-  for (const sp of voc.spells) {
+  for (const sp of spells) {
     const names = [sp.name, sp.namePt, ...sp.aliases].map(normalizeText);
     if (names.some((n: string) => q.includes(n))) {
       return sp;
     }
   }
   return null;
+}
+
+export function findVocationSpell(voc: VocationDef, rawQuery: string, branchId?: BranchId): SpellDef | null {
+  const spells = branchId && BRANCHES[branchId] ? BRANCHES[branchId].spells : voc.spells;
+  return findSpellInList(spells, rawQuery);
 }
 
 export function findAnyKnownSpell(rawQuery: string): SpellDef | null {

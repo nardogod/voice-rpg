@@ -1,0 +1,254 @@
+import { BRANCHES, ITEMS, VOCATIONS } from "../src/game/data.ts";
+import { createInitialState, equipmentAttackBonus, equipmentDefense } from "../src/game/helpers.ts";
+import { parseCommand } from "../src/game/parser.ts";
+import { applyPersistedProgress, loadSaveData, SAVE_KEY, saveGameProgress } from "../src/game/storage.ts";
+import {
+  BLEED_DAMAGE,
+  BLEED_TICKS,
+  BLIND_TURNS,
+  EMPTY_EFFECTS,
+  NATURALIST_REGEN,
+  POISON_DAMAGE,
+  POISON_TICKS,
+  applySpellEffects,
+  basicAttackDamage,
+  combatEffectBadges,
+  decayControlEffects,
+  migrateVocationId,
+  monsterIsSnared,
+  monsterMissesFromControl,
+  parseClassSwitch,
+  spellHitDamage,
+  switchClass,
+  tickCombatEffects,
+} from "../src/game/vocations.ts";
+import type { BranchId, GameState, MapMonster, VocationId } from "../src/game/types.ts";
+
+let failed = 0;
+
+function assert(ok: boolean, describe: string, detail?: unknown) {
+  if (ok) {
+    console.log(`PASS  ${describe}`);
+    return;
+  }
+  failed += 1;
+  console.error(`FAIL  ${describe}`);
+  if (detail !== undefined) console.error("      got:", JSON.stringify(detail));
+}
+
+function withMonster(state: GameState, hp = 40): GameState {
+  const monster: MapMonster = {
+    uid: "fx1",
+    templateId: "rat",
+    x: state.player.x + 1,
+    y: state.player.y,
+    hp,
+    maxHp: hp,
+  };
+  return {
+    ...state,
+    monsters: [monster],
+    activeMonsterUid: monster.uid,
+    effects: { ...EMPTY_EFFECTS },
+  };
+}
+
+const vocations: VocationId[] = ["knight", "mage", "healer", "archer"];
+const branches: BranchId[] = [
+  "guardian",
+  "berserker",
+  "elemental",
+  "curse",
+  "classic",
+  "naturalist",
+  "sniper",
+  "hunter",
+];
+
+assert(Object.keys(VOCATIONS).length === 4, "there are 4 base vocations");
+assert(Object.keys(BRANCHES).length === 8, "there are 8 specialization branches");
+assert(!("paladin" in VOCATIONS) && !("sorcerer" in VOCATIONS) && !("druid" in VOCATIONS), "old vocation ids are gone");
+assert(VOCATIONS.archer.namePt === "Arqueiro", "Archer replaced the old Paladin label");
+
+for (const vocation of vocations) {
+  const voc = VOCATIONS[vocation];
+  assert(voc.branches.length === 2, `${vocation} has 2 branches`);
+  for (const branch of voc.branches) {
+    const state = createInitialState(vocation, true, "pt", branch);
+    assert(state.player.vocation === vocation, `${vocation}/${branch} keeps vocation`);
+    assert(state.player.branch === branch, `${vocation}/${branch} keeps branch`);
+    assert(
+      state.player.equippedWeapon?.id === BRANCHES[branch].starterWeapon.id,
+      `${vocation}/${branch} equips the branch starter weapon`,
+      state.player.equippedWeapon?.id,
+    );
+    assert(BRANCHES[branch].spells.length === 2, `${branch} has 2 signature spells`);
+  }
+}
+
+assert(createInitialState("mage", true, "pt").player.equippedWeapon?.id === "apprentice_wand", "mage starter is the low-damage wand");
+assert((ITEMS.apprentice_wand.maxDmg ?? 0) < (ITEMS.wand_of_vortex.maxDmg ?? 0), "apprentice wand hits softer than Vortex");
+assert(createInitialState("healer", true, "pt").player.equippedWeapon?.weaponFamily === "rod", "healer starts with a rod");
+assert(createInitialState("archer", true, "pt", "sniper").player.equippedWeapon?.weaponFamily === "bow", "sniper starts with a bow");
+assert(createInitialState("archer", true, "pt", "hunter").player.equippedWeapon?.id === "hunter_bow", "hunter starts with Hunter Bow");
+assert(createInitialState("knight", true, "pt", "berserker").player.equippedWeapon?.id === "hand_axe", "berserker starts with Hand Axe");
+
+const guardian = createInitialState("knight", true, "pt", "guardian");
+const berserker = createInitialState("knight", true, "pt", "berserker");
+assert(equipmentDefense(guardian.player) === equipmentDefense({ ...guardian.player, branch: "berserker" }) + 3, "guardian adds 3 defense");
+assert(equipmentAttackBonus(berserker.player) === 2, "berserker adds 2 attack");
+assert(BRANCHES.guardian.spells.some((spell) => spell.id === "shield_slam"), "guardian has Shield Slam");
+assert(BRANCHES.guardian.spells.some((spell) => spell.kind === "shield"), "guardian has Guard");
+assert(BRANCHES.berserker.spells.some((spell) => spell.effect === "bleed"), "berserker has Bleed");
+assert(BRANCHES.elemental.spells.every((spell) => !spell.effect), "elemental bursts have no debuffs");
+assert(BRANCHES.curse.spells.some((spell) => spell.effect === "poison"), "curse has Poison");
+assert(BRANCHES.curse.spells.some((spell) => spell.effect === "blind"), "curse has Blind/Mute");
+assert(BRANCHES.classic.spells.every((spell) => spell.kind === "heal"), "classic healer has direct heals");
+assert(BRANCHES.naturalist.spells.some((spell) => spell.kind === "damage"), "naturalist has nature damage");
+assert(BRANCHES.sniper.spells.some((spell) => spell.effect === "precision"), "sniper has Precision Shot");
+assert(BRANCHES.hunter.spells.some((spell) => spell.effect === "snare"), "hunter has Snare");
+assert(BRANCHES.hunter.spells.some((spell) => spell.effect === "double_shot"), "hunter has Double Shot");
+
+const precision = BRANCHES.sniper.spells[0];
+assert(spellHitDamage(precision, 1, 0) === precision.maxVal * 2, "precision shot always crits for double max");
+assert(spellHitDamage(BRANCHES.hunter.spells[0], 6, 0) === 12, "double shot deals two hits");
+assert(
+  basicAttackDamage(createInitialState("archer", true, "pt", "sniper").player, 1, 0, 0) ===
+    (ITEMS.sniper_bow.maxDmg ?? 0),
+  "sniper basic shots use max weapon damage",
+);
+
+let poisonState = withMonster(createInitialState("mage", true, "pt", "curse"));
+poisonState = { ...poisonState, effects: applySpellEffects(poisonState.effects, BRANCHES.curse.spells[0]) };
+assert(poisonState.effects.poisonTicks === POISON_TICKS, "poison starts with 3 ticks");
+let poisonTotal = 0;
+for (let i = 0; i < POISON_TICKS; i++) {
+  const before = poisonState.monsters[0].hp;
+  const ticked = tickCombatEffects(poisonState, "pt");
+  poisonTotal += before - ticked.state.monsters[0].hp;
+  poisonState = ticked.state;
+}
+assert(poisonTotal === POISON_DAMAGE * POISON_TICKS, "poison ticks 3 damage three times", poisonTotal);
+assert(poisonState.effects.poisonTicks === 0, "poison expires after 3 ticks");
+
+let bleedState = withMonster(createInitialState("knight", true, "pt", "berserker"));
+bleedState = { ...bleedState, effects: applySpellEffects(bleedState.effects, BRANCHES.berserker.spells[1]) };
+assert(bleedState.effects.bleedTicks === BLEED_TICKS, "bleed starts with 3 ticks");
+let bleedTotal = 0;
+for (let i = 0; i < BLEED_TICKS; i++) {
+  const before = bleedState.monsters[0].hp;
+  const ticked = tickCombatEffects(bleedState, "en");
+  bleedTotal += before - ticked.state.monsters[0].hp;
+  bleedState = ticked.state;
+}
+assert(bleedTotal === BLEED_DAMAGE * BLEED_TICKS, "bleed ticks 4 damage three times", bleedTotal);
+
+let blindState = withMonster(createInitialState("mage", true, "pt", "curse"));
+blindState = { ...blindState, effects: applySpellEffects(blindState.effects, BRANCHES.curse.spells[1]) };
+assert(blindState.effects.blindTicks === BLIND_TURNS, "blind lasts 2 turns");
+assert(monsterMissesFromControl(blindState.effects), "blinded monster misses the first counterattack");
+blindState = { ...blindState, effects: decayControlEffects(blindState.effects) };
+assert(monsterMissesFromControl(blindState.effects), "blinded monster misses the second counterattack");
+blindState = { ...blindState, effects: decayControlEffects(blindState.effects) };
+assert(!monsterMissesFromControl(blindState.effects), "blind expires after 2 turns");
+
+let snareState = withMonster(createInitialState("archer", true, "pt", "hunter"));
+snareState = { ...snareState, effects: applySpellEffects(snareState.effects, BRANCHES.hunter.spells[1]) };
+assert(monsterIsSnared(snareState.effects), "snare holds the monster");
+
+let regenState = withMonster(createInitialState("healer", true, "pt", "naturalist"));
+regenState = { ...regenState, player: { ...regenState.player, hp: 10 } };
+const regenTick = tickCombatEffects(regenState, "pt");
+assert(regenTick.state.player.hp === 10 + NATURALIST_REGEN, "naturalist regenerates 2 HP each combat tick");
+assert(
+  combatEffectBadges(regenTick.state, "pt").some((badge) => badge.includes("Regen")),
+  "naturalist regen is shown on the combat HUD",
+);
+assert(
+  combatEffectBadges(poisonState.effects.poisonTicks ? poisonState : { ...poisonState, effects: { ...EMPTY_EFFECTS, poisonTicks: 2 } }, "pt").some((badge) =>
+    badge.includes("Veneno"),
+  ),
+  "poison badge is shown on the combat HUD",
+);
+
+assert(parseClassSwitch("mudar para mago")?.vocation === "mage", "parse mudar para mago");
+assert(parseClassSwitch("virar naturalista")?.branch === "naturalist", "parse virar naturalista");
+assert(parseClassSwitch("escolher berserker")?.branch === "berserker", "parse escolher berserker");
+assert(parseClassSwitch("escolher maldição")?.branch === "curse", "parse escolher maldição");
+assert(parseClassSwitch("escolher arqueiro")?.vocation === "archer", "parse escolher arqueiro");
+assert(
+  parseCommand("escolher cacador", {
+    lang: "pt",
+    vocation: "archer",
+    branch: "sniper",
+    inventory: createInitialState("archer", true, "pt").player.inventory,
+    inVillage: true,
+  })?.type === "class_switch",
+  "parser accepts escolher cacador",
+);
+
+const villageKnight = createInitialState("knight", true, "pt", "guardian");
+const toMage = switchClass(villageKnight, "mage", "curse", "pt");
+assert(toMage.ok, "village class switch succeeds");
+assert(toMage.state.player.vocation === "mage" && toMage.state.player.branch === "curse", "switch lands on mage curse");
+assert(toMage.state.player.equippedWeapon?.id === "apprentice_wand", "curse switch equips the apprentice wand");
+
+const meadow = {
+  ...villageKnight,
+  player: { ...villageKnight.player, x: 12, y: 8 },
+};
+assert(!switchClass(meadow, "archer", "hunter", "pt").ok, "class switch is blocked outside the village");
+
+const fighting = withMonster(villageKnight);
+assert(!switchClass(fighting, "healer", "classic", "pt").ok, "class switch is blocked in combat");
+
+assert(migrateVocationId("paladin") === "archer", "legacy paladin migrates to archer");
+assert(migrateVocationId("sorcerer") === "mage", "legacy sorcerer migrates to mage");
+assert(migrateVocationId("druid") === "healer", "legacy druid migrates to healer");
+
+const memory = new Map<string, string>();
+const fakeStorage = {
+  getItem: (key: string) => memory.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    memory.set(key, value);
+  },
+};
+Object.defineProperty(globalThis, "localStorage", { value: fakeStorage, configurable: true });
+
+const saved = switchClass(createInitialState("knight", true, "pt"), "archer", "hunter", "en").state;
+saveGameProgress(saved);
+const loaded = loadSaveData();
+assert(loaded.selectedVocation === "archer", "selected vocation persists");
+assert(loaded.selectedBranch === "hunter", "selected branch persists");
+assert(loaded.characters.archer?.branch === "hunter", "character save stores the hunter branch");
+
+memory.set(
+  SAVE_KEY,
+  JSON.stringify({
+    depot: [],
+    characters: {
+      paladin: {
+        inventory: [{ id: "gold_coin", qty: 20 }],
+        equipment: {
+          head: null,
+          armor: null,
+          legs: null,
+          boots: null,
+          weapon: "training_spear",
+          shield: null,
+          ring: null,
+        },
+      },
+    },
+  }),
+);
+const migrated = applyPersistedProgress(createInitialState("archer", true, "en"));
+assert(migrated.player.vocation === "archer", "legacy paladin save loads as archer");
+assert(migrated.player.inventory.some((entry) => entry.item.id === "gold_coin"), "legacy paladin inventory migrates");
+
+if (failed > 0) {
+  console.error(`\n${failed} vocation test(s) failed`);
+  process.exit(1);
+}
+
+console.log("\nAll vocation tests passed");

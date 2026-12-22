@@ -32,6 +32,8 @@ function shapePath(shape: ItemShape): string {
       return "M11 3h2v13h3v2h-3v3h-2v-3H8v-2h3V3z";
     case "spear":
       return "M11 8h2v13h-2V8zm1-5l3 5H9l3-5z";
+    case "bow":
+      return "M7 4c6 3 6 13 0 16M7 4c8 4 8 12 0 16M7 12h11";
     case "potion":
       return "M10 3h4v3h2l1 4v9H7v-9l1-4h2V3z";
     case "ring":

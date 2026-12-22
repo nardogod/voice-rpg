@@ -3,13 +3,14 @@ import { parseCommand, type ParseContext } from "../src/game/parser.ts";
 import { createSpeechTurn } from "../src/speech.ts";
 import type { ParsedCommand } from "../src/game/types.ts";
 
-const sorcerer = createInitialState("sorcerer", true, "pt");
+const mage = createInitialState("mage", true, "pt");
 const knight = createInitialState("knight", true, "pt");
 
 const exploreCtx: ParseContext = {
   lang: "pt",
-  vocation: "sorcerer",
-  inventory: sorcerer.player.inventory,
+  vocation: "mage",
+  branch: "elemental",
+  inventory: mage.player.inventory,
   inCombat: false,
   mapOpen: false,
   nearFountain: false,
@@ -25,6 +26,7 @@ const combatCtx: ParseContext = {
 const knightCombatCtx: ParseContext = {
   lang: "pt",
   vocation: "knight",
+  branch: "guardian",
   inventory: knight.player.inventory,
   inCombat: true,
   mapOpen: false,
@@ -305,22 +307,46 @@ const cases: Case[] = [
     expect: (cmd) => cmd?.type === "auto_walk" && cmd.dir === "east" && cmd.steps === null,
   },
   {
-    input: "redemoinho",
+    input: "golpe de escudo",
     ctx: knightCombatCtx,
-    describe: "knight whirlwind from redemoinho",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
+    describe: "guardian shield slam from golpe de escudo",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "shield_slam",
   },
   {
-    input: "rede moinho",
+    input: "guarda",
     ctx: knightCombatCtx,
-    describe: "knight whirlwind from split iOS transcription",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
+    describe: "guardian guard from guarda",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "guard",
   },
   {
-    input: "redemoinhos",
-    ctx: knightCombatCtx,
-    describe: "knight whirlwind from plural transcription",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
+    input: "mudar para mago",
+    ctx: { ...exploreCtx, vocation: "knight", branch: "guardian", inVillage: true },
+    describe: "mudar para mago switches to mage",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "mage" && cmd.branch === "elemental",
+  },
+  {
+    input: "virar naturalista",
+    ctx: { ...exploreCtx, inVillage: true },
+    describe: "virar naturalista switches to naturalist",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "healer" && cmd.branch === "naturalist",
+  },
+  {
+    input: "escolher berserker",
+    ctx: { ...exploreCtx, vocation: "knight", branch: "guardian", inVillage: true },
+    describe: "escolher berserker switches to berserker",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "knight" && cmd.branch === "berserker",
+  },
+  {
+    input: "escolher maldição",
+    ctx: { ...exploreCtx, inVillage: true },
+    describe: "escolher maldição switches to curse",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "mage" && cmd.branch === "curse",
+  },
+  {
+    input: "escolher arqueiro",
+    ctx: { ...exploreCtx, inVillage: true },
+    describe: "escolher arqueiro switches to archer",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "sniper",
   },
   { input: "abrir depot", describe: "abrir depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
   { input: "depot", describe: "depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
@@ -411,7 +437,7 @@ const cases: Case[] = [
   },
   {
     input: "equipar wand of vortex",
-    describe: "equipar wand of vortex equips the sorcerer wand",
+    describe: "equipar wand of vortex equips the mage wand",
     expect: (cmd) => cmd?.type === "equip_item" && /vortex/i.test(cmd.itemQuery),
   },
   {

@@ -1,6 +1,6 @@
 import { isCoinItem } from "./coins";
 import { isDepositAllQuery, isAllCoinsQuery } from "./depot";
-import { VOCATIONS } from "./data";
+import { BRANCHES, VOCATIONS } from "./data";
 import {
   findAnyKnownSpell,
   findOwnedItemByQuery,
@@ -8,7 +8,9 @@ import {
   normalizeText,
   slotForItem,
 } from "./helpers";
+import { parseClassSwitch } from "./vocations";
 import type {
+  BranchId,
   Direction,
   InventoryEntry,
   Lang,
@@ -19,6 +21,7 @@ import type {
 export interface ParseContext {
   lang: Lang;
   vocation: VocationId;
+  branch?: BranchId;
   inventory: InventoryEntry[];
   inCombat?: boolean;
   mapOpen?: boolean;
@@ -272,14 +275,15 @@ function resolveNumberedOption(
   ctx: ParseContext,
 ): ParsedCommand {
   const voc = VOCATIONS[ctx.vocation];
+  const branchSpells = ctx.branch && BRANCHES[ctx.branch] ? BRANCHES[ctx.branch].spells : voc.spells;
   if (ctx.inCombat) {
     switch (numbered.option) {
       case 1:
         return { type: "attack" };
       case 2:
-        return { type: "spell", spell: voc.spells[0] };
+        return { type: "spell", spell: branchSpells[0] };
       case 3:
-        return { type: "spell", spell: voc.spells[1] };
+        return { type: "spell", spell: branchSpells[1] };
       case 4:
         return { type: "kaitar" };
       case 5:
@@ -316,6 +320,10 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   }
   const curLang = ctx.lang;
   const curVoc = VOCATIONS[ctx.vocation];
+  const classSwitch = parseClassSwitch(cleaned);
+  if (classSwitch) {
+    return { type: "class_switch", vocation: classSwitch.vocation, branch: classSwitch.branch };
+  }
 
   if (/\b(fechar mapa|close map|sair do mapa|hide map)\b/.test(norm)) {
     return { type: "map_close" };
@@ -387,7 +395,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     if (/\b(botas|boots)\b/.test(q)) return { type: "unequip_item", slot: "boots" };
     if (/\b(escudo|shield|broquel|buckler)\b/.test(q)) return { type: "unequip_item", slot: "shield" };
     if (/\b(anel|ring)\b/.test(q)) return { type: "unequip_item", slot: "ring" };
-    if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe|maca|mace)\b/.test(q)) {
+    if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe|maca|mace|arco|bow)\b/.test(q)) {
       return { type: "unequip_item", slot: "weapon" };
     }
     const owned = findOwnedItemByQuery(ctx.inventory, target);
@@ -459,7 +467,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     cleaned.match(/(?:usar|beber|tomar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
   if (useMatch?.[1]) {
     const target = useMatch[1].trim();
-    const maybeSpell = findVocationSpell(curVoc, target);
+    const maybeSpell = findVocationSpell(curVoc, target, ctx.branch);
     if (maybeSpell) {
       return { type: "spell", spell: maybeSpell };
     }
@@ -477,7 +485,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "use_item", itemQuery: target };
   }
 
-  const vocSpell = findVocationSpell(curVoc, norm);
+  const vocSpell = findVocationSpell(curVoc, norm, ctx.branch);
   if (vocSpell) {
     return { type: "spell", spell: vocSpell };
   }

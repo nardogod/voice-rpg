@@ -313,6 +313,11 @@ function drawWeaponLayer(
     ctx.fillRect(hx + 1, py + 4, 2, 16);
     ctx.fillStyle = accent;
     ctx.fillRect(hx, py + 3, 4, 3);
+  } else if (family === "bow") {
+    ctx.fillRect(hx, py + 6, 2, 14);
+    ctx.fillStyle = accent;
+    ctx.fillRect(facingWest ? hx - 3 : hx + 2, py + 8, 4, 1);
+    ctx.fillRect(facingWest ? hx - 3 : hx + 2, py + 17, 4, 1);
   } else {
     ctx.fillRect(hx + 1, py + 5, 2, 12);
     ctx.fillStyle = accent;

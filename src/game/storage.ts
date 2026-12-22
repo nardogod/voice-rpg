@@ -1,6 +1,12 @@
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS } from "./data";
+import {
+  isBranchId,
+  migrateBranchId,
+  migrateVocationId,
+} from "./vocations";
 import type {
+  BranchId,
   EquipmentState,
   GameState,
   InventoryEntry,
@@ -30,11 +36,14 @@ interface SavedCharacter {
   inventory: SavedStack[];
   equipment: SavedEquipment;
   gold?: number;
+  branch?: BranchId;
 }
 
 interface SaveData {
   depot: SavedStack[];
   characters: Partial<Record<VocationId, SavedCharacter>>;
+  selectedVocation?: VocationId;
+  selectedBranch?: BranchId;
 }
 
 function storageAvailable(): boolean {
@@ -120,19 +129,54 @@ export function saveHudMinimized(minimized: boolean): void {
   }
 }
 
+function migrateCharacters(
+  raw: Record<string, SavedCharacter> | undefined,
+): Partial<Record<VocationId, SavedCharacter>> {
+  const out: Partial<Record<VocationId, SavedCharacter>> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [key, character] of Object.entries(raw)) {
+    const vocation = migrateVocationId(key);
+    if (!vocation || !character) continue;
+    const branch = migrateBranchId(vocation, character.branch);
+    if (!out[vocation]) {
+      out[vocation] = { ...character, branch };
+    }
+  }
+  return out;
+}
+
 export function loadSaveData(): SaveData {
   if (!storageAvailable()) return { depot: [], characters: {} };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return { depot: [], characters: {} };
-    const parsed = JSON.parse(raw) as SaveData;
+    const parsed = JSON.parse(raw) as SaveData & { characters?: Record<string, SavedCharacter> };
+    const characters = migrateCharacters(parsed.characters);
+    const selectedVocation = migrateVocationId(parsed.selectedVocation) ?? undefined;
+    const selectedBranch =
+      selectedVocation && isBranchId(parsed.selectedBranch)
+        ? migrateBranchId(selectedVocation, parsed.selectedBranch)
+        : selectedVocation
+          ? migrateBranchId(selectedVocation, characters[selectedVocation]?.branch)
+          : undefined;
     return {
       depot: Array.isArray(parsed.depot) ? parsed.depot : [],
-      characters: parsed.characters && typeof parsed.characters === "object" ? parsed.characters : {},
+      characters,
+      selectedVocation,
+      selectedBranch,
     };
   } catch {
     return { depot: [], characters: {} };
   }
+}
+
+export function loadSelectedClass(): { vocation: VocationId; branch: BranchId } | null {
+  const saved = loadSaveData();
+  if (!saved.selectedVocation) return null;
+  return {
+    vocation: saved.selectedVocation,
+    branch: migrateBranchId(saved.selectedVocation, saved.selectedBranch),
+  };
 }
 
 export function saveGameProgress(state: GameState): void {
@@ -141,12 +185,15 @@ export function saveGameProgress(state: GameState): void {
     const current = loadSaveData();
     const next: SaveData = {
       depot: serializeInv(state.depot),
+      selectedVocation: state.player.vocation,
+      selectedBranch: state.player.branch,
       characters: {
         ...current.characters,
         [state.player.vocation]: {
           inventory: serializeInv(state.player.inventory),
           equipment: serializeEquipment(state),
           gold: goldFromStacks(state.player.inventory),
+          branch: state.player.branch,
         },
       },
     };
@@ -175,11 +222,13 @@ export function applyPersistedProgress(state: GameState): GameState {
   const fallbackGold = typeof character.gold === "number" ? character.gold : state.player.gold;
   const inventory = ensureBackpackCoins(baseInventory, fallbackGold);
   const restored = deserializeEquipment(character.equipment, state.player.equipment);
+  const branch = migrateBranchId(state.player.vocation, character.branch ?? saved.selectedBranch);
   return {
     ...state,
     depot,
     player: {
       ...state.player,
+      branch,
       inventory,
       gold: goldFromStacks(inventory),
       equipment: restored.equipment,
