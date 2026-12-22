@@ -548,6 +548,57 @@ input {
   line-height: 1.4;
 }
 
+.hunt-banner,
+.hunt-report {
+  background: #15241c;
+  border: 1px solid #2f6b4a;
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  color: #d7f5e4;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.hunt-bar {
+  margin-top: 6px;
+  height: 8px;
+  border-radius: 999px;
+  background: #1a2430;
+  overflow: hidden;
+}
+
+.hunt-bar-fill {
+  height: 100%;
+  background: #34d399;
+}
+
+.account-field,
+.account-create,
+.profile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.account-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile-card,
+.account-picks .btn.is-active,
+.btn.is-active {
+  border-color: #3b82f6;
+}
+
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
 .tibia-pack {
   display: flex;
   flex-direction: column;

@@ -325,6 +325,25 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "class_switch", vocation: classSwitch.vocation, branch: classSwitch.branch };
   }
 
+  if (
+    /\b(abrir conta|open account|personagens|characters|meus personagens|my characters)\b/.test(norm) ||
+    norm === "conta" ||
+    norm === "account"
+  ) {
+    return { type: "account_open" };
+  }
+  if (/\b(resgatar caca|resgatar caça|claim hunt|claim afk)\b/.test(norm) || norm === "resgatar caca") {
+    return { type: "hunt_claim" };
+  }
+  if (
+    /\b(cacar afk|caçar afk|iniciar caca|iniciar caça|abrir caca|abrir caça|afk hunt|start hunt|hunt afk)\b/.test(norm) ||
+    norm === "afk" ||
+    norm === "caca afk" ||
+    norm === "caça afk"
+  ) {
+    return { type: "hunt_open" };
+  }
+
   if (/\b(fechar mapa|close map|sair do mapa|hide map)\b/.test(norm)) {
     return { type: "map_close" };
   }

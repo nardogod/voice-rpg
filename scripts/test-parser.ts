@@ -61,6 +61,11 @@ const cases: Case[] = [
   },
   { input: "5 steps east", describe: "move east 5", expect: (cmd) => isMove(cmd, "east", 5) },
   { input: "abrir mapa", describe: "open world map", expect: (cmd) => cmd?.type === "map_open" },
+  { input: "abrir conta", describe: "open account panel", expect: (cmd) => cmd?.type === "account_open" },
+  { input: "personagens", describe: "open character profiles", expect: (cmd) => cmd?.type === "account_open" },
+  { input: "caçar afk", describe: "open AFK hunt panel", expect: (cmd) => cmd?.type === "hunt_open" },
+  { input: "iniciar caça", describe: "start hunt opens AFK panel", expect: (cmd) => cmd?.type === "hunt_open" },
+  { input: "resgatar caça", describe: "claim AFK hunt", expect: (cmd) => cmd?.type === "hunt_claim" },
   { input: "fechar mapa", describe: "close world map", expect: (cmd) => cmd?.type === "map_close" },
   {
     input: "bola de fogo",

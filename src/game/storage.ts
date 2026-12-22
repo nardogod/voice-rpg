@@ -1,28 +1,31 @@
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
-import { ITEMS } from "./data";
-import {
-  isBranchId,
-  migrateBranchId,
-  migrateVocationId,
-} from "./vocations";
+import { ITEMS, VOCATIONS } from "./data";
+import { statsForLevel } from "./death";
+import { createInitialState, createStarterDepot } from "./helpers";
+import { migrateBranchId, migrateVocationId } from "./vocations";
 import type {
+  AfkHunt,
   BranchId,
   EquipmentState,
   GameState,
+  HuntDurationId,
+  HuntReport,
+  HuntZoneId,
   InventoryEntry,
   ItemDef,
+  PlayerState,
   VocationId,
 } from "./types";
 
 export const SAVE_KEY = "voice-rpg-save-v1";
 export const HUD_PREF_KEY = "voice-rpg-hud-minimized";
 
-interface SavedStack {
+export interface SavedStack {
   id: string;
   qty: number;
 }
 
-interface SavedEquipment {
+export interface SavedEquipment {
   head: string | null;
   armor: string | null;
   legs: string | null;
@@ -39,7 +42,42 @@ interface SavedCharacter {
   branch?: BranchId;
 }
 
-interface SaveData {
+export interface SavedProfile {
+  id: string;
+  name: string;
+  vocation: VocationId;
+  branch: BranchId;
+  level: number;
+  xp: number;
+  hp: number;
+  mana: number;
+  inventory: SavedStack[];
+  equipment: SavedEquipment;
+  gold: number;
+  depot: SavedStack[];
+  hunt: AfkHunt | null;
+  huntReport: HuntReport | null;
+}
+
+export interface AccountSave {
+  version: 2;
+  accountName: string;
+  activeProfileId: string;
+  profiles: SavedProfile[];
+}
+
+interface LegacySaveData {
+  depot?: SavedStack[];
+  characters?: Record<string, SavedCharacter>;
+  selectedVocation?: string;
+  selectedBranch?: string;
+}
+
+export interface SaveData {
+  version: 2;
+  accountName: string;
+  activeProfileId: string;
+  profiles: SavedProfile[];
   depot: SavedStack[];
   characters: Partial<Record<VocationId, SavedCharacter>>;
   selectedVocation?: VocationId;
@@ -59,13 +97,13 @@ function itemById(id: string | null | undefined): ItemDef | null {
   return ITEMS[id] ?? null;
 }
 
-function serializeInv(inv: InventoryEntry[]): SavedStack[] {
+export function serializeInv(inv: InventoryEntry[]): SavedStack[] {
   return inv
     .filter((entry) => entry.qty > 0 && ITEMS[entry.item.id])
     .map((entry) => ({ id: entry.item.id, qty: entry.qty }));
 }
 
-function deserializeInv(rows: SavedStack[] | undefined): InventoryEntry[] {
+export function deserializeInv(rows: SavedStack[] | undefined): InventoryEntry[] {
   if (!Array.isArray(rows)) return [];
   const out: InventoryEntry[] = [];
   for (const row of rows) {
@@ -79,8 +117,8 @@ function deserializeInv(rows: SavedStack[] | undefined): InventoryEntry[] {
   return out;
 }
 
-function serializeEquipment(state: GameState): SavedEquipment {
-  const eq = state.player.equipment;
+export function serializeEquipment(player: PlayerState): SavedEquipment {
+  const eq = player.equipment;
   return {
     head: eq.head?.id ?? null,
     armor: eq.armor?.id ?? null,
@@ -88,11 +126,11 @@ function serializeEquipment(state: GameState): SavedEquipment {
     boots: eq.boots?.id ?? null,
     weapon: eq.weapon?.id ?? "",
     shield: eq.shield?.id ?? null,
-    ring: state.player.equippedRing?.id ?? null,
+    ring: player.equippedRing?.id ?? null,
   };
 }
 
-function deserializeEquipment(
+export function deserializeEquipment(
   saved: SavedEquipment | undefined,
   fallback: EquipmentState,
 ): { equipment: EquipmentState; ring: ItemDef | null } {
@@ -109,6 +147,213 @@ function deserializeEquipment(
     },
     ring: itemById(saved.ring),
   };
+}
+
+function emptyAccount(): AccountSave {
+  return {
+    version: 2,
+    accountName: "Conta Local",
+    activeProfileId: "",
+    profiles: [],
+  };
+}
+
+function isHuntZone(value: unknown): value is HuntZoneId {
+  return value === "meadows" || value === "caves" || value === "havoc";
+}
+
+function isHuntDuration(value: unknown): value is HuntDurationId {
+  return value === "1m" || value === "15m" || value === "30m" || value === "1h";
+}
+
+function sanitizeHunt(raw: AfkHunt | null | undefined): AfkHunt | null {
+  if (!raw || typeof raw !== "object") return null;
+  if (!isHuntZone(raw.zone) || !isHuntDuration(raw.durationId)) return null;
+  const startedAt = Number(raw.startedAt);
+  const endsAt = Number(raw.endsAt);
+  if (!Number.isFinite(startedAt) || !Number.isFinite(endsAt)) return null;
+  return {
+    id: String(raw.id || `hunt-${startedAt}`),
+    zone: raw.zone,
+    durationId: raw.durationId,
+    startedAt,
+    endsAt,
+    seed: Number(raw.seed) >>> 0,
+  };
+}
+
+function defaultProfileName(vocation: VocationId, lang: "pt" | "en" = "pt"): string {
+  const voc = VOCATIONS[vocation];
+  return lang === "pt" ? voc.namePt : voc.name;
+}
+
+function profileFromLegacyCharacter(
+  vocation: VocationId,
+  character: SavedCharacter,
+  depot: SavedStack[],
+  id: string,
+): SavedProfile {
+  const branch = migrateBranchId(vocation, character.branch);
+  return {
+    id,
+    name: defaultProfileName(vocation),
+    vocation,
+    branch,
+    level: 1,
+    xp: 0,
+    hp: VOCATIONS[vocation].maxHp,
+    mana: VOCATIONS[vocation].maxMana,
+    inventory: Array.isArray(character.inventory) ? character.inventory : [],
+    equipment: character.equipment ?? {
+      head: null,
+      armor: null,
+      legs: null,
+      boots: null,
+      weapon: "",
+      shield: null,
+      ring: null,
+    },
+    gold: typeof character.gold === "number" ? character.gold : 20,
+    depot,
+    hunt: null,
+    huntReport: null,
+  };
+}
+
+function migrateLegacySave(raw: LegacySaveData): AccountSave {
+  const depot = Array.isArray(raw.depot) ? raw.depot : serializeInv(createStarterDepot());
+  const selected = migrateVocationId(raw.selectedVocation) ?? undefined;
+  const profiles: SavedProfile[] = [];
+  const characters = raw.characters && typeof raw.characters === "object" ? raw.characters : {};
+  for (const [key, character] of Object.entries(characters)) {
+    const vocation = migrateVocationId(key);
+    if (!vocation || !character) continue;
+    if (profiles.some((profile) => profile.vocation === vocation)) continue;
+    profiles.push(profileFromLegacyCharacter(vocation, character, depot, `migrated-${vocation}`));
+  }
+  if (profiles.length === 0 && selected) {
+    const fresh = createInitialState(selected, true, "pt", migrateBranchId(selected, raw.selectedBranch));
+    profiles.push(profileFromState(fresh, "default", defaultProfileName(selected)));
+  }
+  const active =
+    profiles.find((profile) => profile.vocation === selected) ??
+    profiles[0] ??
+    null;
+  return {
+    version: 2,
+    accountName: "Conta Local",
+    activeProfileId: active?.id ?? "",
+    profiles,
+  };
+}
+
+function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
+  if (!raw) return null;
+  const vocation = migrateVocationId(raw.vocation);
+  if (!vocation) return null;
+  const branch = migrateBranchId(vocation, raw.branch);
+  const level = Math.max(1, Math.floor(Number(raw.level) || 1));
+  const stats = statsForLevel(createInitialState(vocation, true, "pt", branch).player, level);
+  return {
+    id: String(raw.id || `profile-${vocation}`),
+    name: String(raw.name || defaultProfileName(vocation)).slice(0, 24),
+    vocation,
+    branch,
+    level,
+    xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
+    hp: Math.max(0, Math.floor(Number(raw.hp) || stats.maxHp)),
+    mana: Math.max(0, Math.floor(Number(raw.mana) || stats.maxMana)),
+    inventory: Array.isArray(raw.inventory) ? raw.inventory : [],
+    equipment: raw.equipment ?? {
+      head: null,
+      armor: null,
+      legs: null,
+      boots: null,
+      weapon: "",
+      shield: null,
+      ring: null,
+    },
+    gold: Math.max(0, Math.floor(Number(raw.gold) || 0)),
+    depot: Array.isArray(raw.depot) ? raw.depot : serializeInv(createStarterDepot()),
+    hunt: sanitizeHunt(raw.hunt),
+    huntReport: raw.huntReport ?? null,
+  };
+}
+
+export function profileFromState(state: GameState, id = state.profileId, name = state.profileName): SavedProfile {
+  return {
+    id,
+    name: name.slice(0, 24) || defaultProfileName(state.player.vocation),
+    vocation: state.player.vocation,
+    branch: state.player.branch,
+    level: state.player.level,
+    xp: state.player.xp,
+    hp: state.player.hp,
+    mana: state.player.mana,
+    inventory: serializeInv(state.player.inventory),
+    equipment: serializeEquipment(state.player),
+    gold: goldFromStacks(state.player.inventory),
+    depot: serializeInv(state.depot),
+    hunt: state.hunt,
+    huntReport: state.huntReport,
+  };
+}
+
+function toCompat(account: AccountSave): SaveData {
+  const active = account.profiles.find((profile) => profile.id === account.activeProfileId) ?? account.profiles[0];
+  const characters: Partial<Record<VocationId, SavedCharacter>> = {};
+  for (const profile of account.profiles) {
+    characters[profile.vocation] = {
+      inventory: profile.inventory,
+      equipment: profile.equipment,
+      gold: profile.gold,
+      branch: profile.branch,
+    };
+  }
+  return {
+    version: 2,
+    accountName: account.accountName,
+    activeProfileId: account.activeProfileId,
+    profiles: account.profiles,
+    depot: active?.depot ?? [],
+    characters,
+    selectedVocation: active?.vocation,
+    selectedBranch: active?.branch,
+  };
+}
+
+export function loadAccount(): AccountSave {
+  if (!storageAvailable()) return emptyAccount();
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return emptyAccount();
+    const parsed = JSON.parse(raw) as Partial<AccountSave> & LegacySaveData;
+    if (parsed.version === 2 && Array.isArray(parsed.profiles)) {
+      const profiles = parsed.profiles.map((profile) => sanitizeProfile(profile)).filter((profile): profile is SavedProfile => Boolean(profile));
+      const activeProfileId =
+        profiles.some((profile) => profile.id === parsed.activeProfileId)
+          ? String(parsed.activeProfileId)
+          : (profiles[0]?.id ?? "");
+      return {
+        version: 2,
+        accountName: String(parsed.accountName || "Conta Local").slice(0, 24),
+        activeProfileId,
+        profiles,
+      };
+    }
+    return migrateLegacySave(parsed);
+  } catch {
+    return emptyAccount();
+  }
+}
+
+export function saveAccount(account: AccountSave): void {
+  if (!storageAvailable()) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(account));
+  } catch {
+    // Safari private mode can throw; gameplay continues without persistence.
+  }
 }
 
 export function loadHudMinimized(): boolean {
@@ -129,45 +374,8 @@ export function saveHudMinimized(minimized: boolean): void {
   }
 }
 
-function migrateCharacters(
-  raw: Record<string, SavedCharacter> | undefined,
-): Partial<Record<VocationId, SavedCharacter>> {
-  const out: Partial<Record<VocationId, SavedCharacter>> = {};
-  if (!raw || typeof raw !== "object") return out;
-  for (const [key, character] of Object.entries(raw)) {
-    const vocation = migrateVocationId(key);
-    if (!vocation || !character) continue;
-    const branch = migrateBranchId(vocation, character.branch);
-    if (!out[vocation]) {
-      out[vocation] = { ...character, branch };
-    }
-  }
-  return out;
-}
-
 export function loadSaveData(): SaveData {
-  if (!storageAvailable()) return { depot: [], characters: {} };
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return { depot: [], characters: {} };
-    const parsed = JSON.parse(raw) as SaveData & { characters?: Record<string, SavedCharacter> };
-    const characters = migrateCharacters(parsed.characters);
-    const selectedVocation = migrateVocationId(parsed.selectedVocation) ?? undefined;
-    const selectedBranch =
-      selectedVocation && isBranchId(parsed.selectedBranch)
-        ? migrateBranchId(selectedVocation, parsed.selectedBranch)
-        : selectedVocation
-          ? migrateBranchId(selectedVocation, characters[selectedVocation]?.branch)
-          : undefined;
-    return {
-      depot: Array.isArray(parsed.depot) ? parsed.depot : [],
-      characters,
-      selectedVocation,
-      selectedBranch,
-    };
-  } catch {
-    return { depot: [], characters: {} };
-  }
+  return toCompat(loadAccount());
 }
 
 export function loadSelectedClass(): { vocation: VocationId; branch: BranchId } | null {
@@ -179,61 +387,94 @@ export function loadSelectedClass(): { vocation: VocationId; branch: BranchId } 
   };
 }
 
+function applyProfileToState(state: GameState, profile: SavedProfile, account: AccountSave): GameState {
+  const fresh = createInitialState(profile.vocation, state.started, "pt", profile.branch);
+  const savedInventory = deserializeInv(profile.inventory);
+  const fallbackGold = profile.gold;
+  const inventory = ensureBackpackCoins(savedInventory.length > 0 ? savedInventory : fresh.player.inventory, fallbackGold);
+  const restored = deserializeEquipment(profile.equipment, fresh.player.equipment);
+  const stats = statsForLevel({ ...fresh.player, vocation: profile.vocation }, profile.level);
+  const depot = convertCoinStacks(deserializeInv(profile.depot));
+  return {
+    ...fresh,
+    started: state.started,
+    accountName: account.accountName,
+    profileId: profile.id,
+    profileName: profile.name,
+    depot: depot.length > 0 ? depot : fresh.depot,
+    hunt: profile.hunt,
+    huntReport: profile.huntReport,
+    player: {
+      ...fresh.player,
+      vocation: profile.vocation,
+      branch: profile.branch,
+      level: profile.level,
+      xp: profile.xp,
+      nextXp: stats.nextXp,
+      maxHp: stats.maxHp,
+      maxMana: stats.maxMana,
+      hp: Math.min(stats.maxHp, Math.max(profile.hp, 0) || stats.maxHp),
+      mana: Math.min(stats.maxMana, Math.max(profile.mana, 0)),
+      inventory,
+      gold: goldFromStacks(inventory),
+      equipment: restored.equipment,
+      equippedWeapon: restored.equipment.weapon,
+      equippedRing: restored.ring,
+      dead: false,
+      x: 5,
+      y: 8,
+    },
+  };
+}
+
 export function saveGameProgress(state: GameState): void {
   if (!storageAvailable() || !state.started) return;
   try {
-    const current = loadSaveData();
-    const next: SaveData = {
-      depot: serializeInv(state.depot),
-      selectedVocation: state.player.vocation,
-      selectedBranch: state.player.branch,
-      characters: {
-        ...current.characters,
-        [state.player.vocation]: {
-          inventory: serializeInv(state.player.inventory),
-          equipment: serializeEquipment(state),
-          gold: goldFromStacks(state.player.inventory),
-          branch: state.player.branch,
-        },
-      },
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(next));
+    const account = loadAccount();
+    const profile = profileFromState(state);
+    const profiles = account.profiles.some((entry) => entry.id === profile.id)
+      ? account.profiles.map((entry) => (entry.id === profile.id ? profile : entry))
+      : [...account.profiles, profile];
+    saveAccount({
+      version: 2,
+      accountName: state.accountName || account.accountName || "Conta Local",
+      activeProfileId: profile.id,
+      profiles,
+    });
   } catch {
     // Safari private mode can throw; gameplay continues without persistence.
   }
 }
 
 export function applyPersistedProgress(state: GameState): GameState {
-  const saved = loadSaveData();
-  const savedDepot = deserializeInv(saved.depot);
-  const depotSource = savedDepot.length > 0 || saved.characters[state.player.vocation] ? savedDepot : state.depot;
-  const depot = convertCoinStacks(depotSource);
-  const character = saved.characters[state.player.vocation];
-  if (!character) {
+  const account = loadAccount();
+  if (account.profiles.length === 0) {
     const inventory = ensureBackpackCoins(state.player.inventory, state.player.gold);
     return {
       ...state,
-      depot,
       player: { ...state.player, inventory, gold: goldFromStacks(inventory) },
     };
   }
-  const savedInventory = deserializeInv(character.inventory);
-  const baseInventory = savedInventory.length > 0 ? savedInventory : state.player.inventory;
-  const fallbackGold = typeof character.gold === "number" ? character.gold : state.player.gold;
-  const inventory = ensureBackpackCoins(baseInventory, fallbackGold);
-  const restored = deserializeEquipment(character.equipment, state.player.equipment);
-  const branch = migrateBranchId(state.player.vocation, character.branch ?? saved.selectedBranch);
-  return {
-    ...state,
-    depot,
-    player: {
-      ...state.player,
-      branch,
-      inventory,
-      gold: goldFromStacks(inventory),
-      equipment: restored.equipment,
-      equippedWeapon: restored.equipment.weapon,
-      equippedRing: restored.ring,
-    },
-  };
+  const match =
+    account.profiles.find(
+      (profile) => profile.vocation === state.player.vocation && profile.branch === state.player.branch,
+    ) ?? account.profiles.find((profile) => profile.vocation === state.player.vocation);
+  if (!match) {
+    const inventory = ensureBackpackCoins(state.player.inventory, state.player.gold);
+    return {
+      ...state,
+      accountName: account.accountName,
+      player: { ...state.player, inventory, gold: goldFromStacks(inventory) },
+    };
+  }
+  return applyProfileToState(state, match, account);
 }
+
+export function applyProfileById(state: GameState, profileId: string): GameState | null {
+  const account = loadAccount();
+  const profile = account.profiles.find((entry) => entry.id === profileId);
+  if (!profile) return null;
+  return applyProfileToState({ ...state, started: true }, profile, account);
+}
+
+export { applyProfileToState };

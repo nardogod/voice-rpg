@@ -283,8 +283,45 @@ export interface DeathReport {
   depotSafe: boolean;
 }
 
+export type HuntZoneId = "meadows" | "caves" | "havoc";
+export type HuntDurationId = "1m" | "15m" | "30m" | "1h";
+
+export interface HuntLootLine {
+  itemId: string;
+  name: string;
+  namePt: string;
+  qty: number;
+}
+
+export interface AfkHunt {
+  id: string;
+  zone: HuntZoneId;
+  durationId: HuntDurationId;
+  startedAt: number;
+  endsAt: number;
+  seed: number;
+}
+
+export interface HuntReport {
+  zone: HuntZoneId;
+  durationId: HuntDurationId;
+  durationMs: number;
+  monstersDefeated: number;
+  xpGained: number;
+  died: boolean;
+  deathReport: DeathReport | null;
+  coinsCollected: number;
+  itemsCollected: HuntLootLine[];
+  leftBehind: HuntLootLine[];
+  coinsLeftBehind: number;
+  depotSafe: boolean;
+}
+
 export interface GameState {
   started: boolean;
+  accountName: string;
+  profileId: string;
+  profileName: string;
   player: PlayerState;
   monsters: MapMonster[];
   activeMonsterUid: string | null;
@@ -293,6 +330,8 @@ export interface GameState {
   combatTurn: CombatTurnState | null;
   effects: CombatEffects;
   deathReport: DeathReport | null;
+  hunt: AfkHunt | null;
+  huntReport: HuntReport | null;
   logs: LogEntry[];
   nextLogId: number;
 }
@@ -330,4 +369,7 @@ export type ParsedCommand =
   | { type: "hud_minimize" }
   | { type: "hud_expand" }
   | { type: "depot_open" }
+  | { type: "account_open" }
+  | { type: "hunt_open" }
+  | { type: "hunt_claim" }
   | GameAction;

@@ -275,6 +275,11 @@ export function createInitialState(
     combatTurn: null,
     effects: EMPTY_EFFECTS,
     deathReport: null,
+    hunt: null,
+    huntReport: null,
+    accountName: "Conta Local",
+    profileId: "default",
+    profileName: lang === "pt" ? "Aventureiro" : "Adventurer",
     logs: [{ id: 1, kind: "narrator", text: intro }],
     nextLogId: 2,
   };
