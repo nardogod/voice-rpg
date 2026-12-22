@@ -1,0 +1,1691 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
+import {
+  INITIAL_SPAWNS,
+  ITEMS,
+  MAP_H,
+  MAP_W,
+  MONSTERS,
+  TILE_GRID,
+  TILE_PX,
+  VOCATIONS,
+} from "./game/data";
+import {
+  addInventoryItem,
+  createInitialState,
+  findOwnedItemByQuery,
+  getZoneAt,
+  getZoneName,
+  isNearTile,
+  isWalkable,
+  randInt,
+  removeInventoryItem,
+} from "./game/helpers";
+import { parseCommand } from "./game/parser";
+import { renderWorld } from "./game/render";
+import type {
+  FloatingFx,
+  GameAction,
+  GameState,
+  InventoryEntry,
+  Lang,
+  LogEntry,
+  MapMonster,
+  PlayerState,
+  QuestState,
+  SpellFlash,
+  TileType,
+  VocationDef,
+} from "./game/types";
+import {
+  collectTranscript,
+  getSpeechRecognitionCtor,
+  speechErrorMessage,
+  type SpeechRecognitionLike,
+} from "./speech";
+
+export default function App() {
+  const [lang, setLang] = useState<Lang>("pt");
+  const [ttsEnabled, setTtsEnabled] = useState<boolean>(true);
+  const [game, setGame] = useState<GameState>(() => createInitialState("sorcerer", false, "pt"));
+  const [cmdText, setCmdText] = useState<string>("");
+  const [listening, setListening] = useState<boolean>(false);
+  const [micNote, setMicNote] = useState<string>("");
+  const [lastHeard, setLastHeard] = useState<string>("");
+  const [interimHeard, setInterimHeard] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
+  const [showMap, setShowMap] = useState<boolean>(false);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const counterTimerRef = useRef<number | null>(null);
+  const gameRef = useRef<GameState>(game);
+  const langRef = useRef<Lang>(lang);
+  const fxRef = useRef<FloatingFx[]>([]);
+  const flashRef = useRef<SpellFlash[]>([]);
+  const fxIdRef = useRef<number>(1);
+  const heardThisTurnRef = useRef<string>("");
+  const executedVoiceRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    return () => {
+      if (counterTimerRef.current !== null) {
+        window.clearTimeout(counterTimerRef.current);
+      }
+      recognitionRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
+
+  useEffect(() => {
+    langRef.current = lang;
+    setMicNote("");
+  }, [lang]);
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!ttsEnabled) return;
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
+        utter.rate = 1.06;
+        window.speechSynthesis.speak(utter);
+      } catch {
+        // Ignore TTS errors in restricted environments
+      }
+    },
+    [ttsEnabled],
+  );
+
+  const pushFx = useCallback((x: number, y: number, text: string, color: string) => {
+    fxRef.current.push({
+      id: fxIdRef.current++,
+      x,
+      y,
+      text,
+      color,
+      bornAt: Date.now(),
+      durationMs: 1150,
+    });
+  }, []);
+
+  const pushFlash = useCallback((x: number, y: number, color: string) => {
+    flashRef.current.push({
+      id: fxIdRef.current++,
+      x,
+      y,
+      color,
+      bornAt: Date.now(),
+      durationMs: 360,
+    });
+  }, []);
+
+  const resolveMonsterCounterattack = (
+    player: PlayerState,
+    monster: MapMonster,
+    curLang: Lang,
+  ): { player: PlayerState; text: string; dmg: number } => {
+    const tpl = MONSTERS[monster.templateId];
+    let rawDmg = randInt(tpl.minAtk, tpl.maxAtk);
+    const ringDef = player.equippedRing?.defBonus ?? 0;
+    rawDmg = Math.max(1, rawDmg - ringDef);
+    let nextShield = player.shieldTurns;
+    if (nextShield > 0) {
+      rawDmg = Math.max(1, Math.floor(rawDmg * 0.5));
+      nextShield -= 1;
+    }
+    const nextHp = Math.max(0, player.hp - rawDmg);
+    const dead = nextHp === 0;
+    const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+    pushFx(player.x, player.y, `-${rawDmg}`, "#dc2626");
+    pushFlash(player.x, player.y, "#dc2626");
+
+    if (dead) {
+      const lostGold = Math.floor(player.gold / 2);
+      const deathText =
+        curLang === "pt"
+          ? `${mName} acertou ${rawDmg} de dano! Você morreu e perdeu ${lostGold} de ouro. Respawne na Fonte da Vila.`
+          : `${mName} hit you for ${rawDmg}! You died and lost ${lostGold} gold. Respawn at the Village Fountain.`;
+      return {
+        player: {
+          ...player,
+          hp: 0,
+          gold: player.gold - lostGold,
+          shieldTurns: 0,
+          dead: true,
+        },
+        text: deathText,
+        dmg: rawDmg,
+      };
+    }
+
+    const hitText =
+      curLang === "pt"
+        ? `${mName} revidou com ${rawDmg} de dano (HP ${nextHp}/${player.maxHp}).`
+        : `${mName} struck back for ${rawDmg} (HP ${nextHp}/${player.maxHp}).`;
+
+    return {
+      player: {
+        ...player,
+        hp: nextHp,
+        shieldTurns: nextShield,
+      },
+      text: hitText,
+      dmg: rawDmg,
+    };
+  };
+
+  const handleVictory = (
+    player: PlayerState,
+    monster: MapMonster,
+    monsters: MapMonster[],
+    quests: QuestState[],
+    curLang: Lang,
+  ): {
+    player: PlayerState;
+    monsters: MapMonster[];
+    quests: QuestState[];
+    lootLines: string[];
+  } => {
+    const tpl = MONSTERS[monster.templateId];
+    const goldGain = randInt(tpl.minGold, tpl.maxGold);
+    let nextXp = player.xp + tpl.xp;
+    let nextLevel = player.level;
+    let nextXpCap = player.nextXp;
+    let nextMaxHp = player.maxHp;
+    let nextMaxMana = player.maxMana;
+    let nextHp = player.hp;
+    let nextMana = player.mana;
+    let nextGold = player.gold + goldGain;
+    let nextInv = [...player.inventory];
+    const lootLines: string[] = [];
+
+    const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+    lootLines.push(
+      curLang === "pt"
+        ? `${mName} derrotado! +${tpl.xp} XP, +${goldGain} ouro.`
+        : `${mName} defeated! +${tpl.xp} XP, +${goldGain} gold.`,
+    );
+
+    for (const drop of tpl.drops) {
+      if (Math.random() <= drop.chance) {
+        const item = ITEMS[drop.itemId];
+        nextInv = addInventoryItem(nextInv, item);
+        const iName = curLang === "pt" ? item.namePt : item.name;
+        lootLines.push(curLang === "pt" ? `Loot obtido: ${iName}!` : `Loot drop: ${iName}!`);
+      }
+    }
+
+    const nextQuests = quests.map((q: QuestState) => {
+      if (q.completed || !q.targetIds.includes(tpl.id)) return q;
+      const np = q.progress + 1;
+      if (np >= q.required) {
+        nextGold += q.rewardGold;
+        nextXp += q.rewardXp;
+        lootLines.push(
+          curLang === "pt"
+            ? `Missão concluída: ${q.titlePt} (+${q.rewardGold}g, +${q.rewardXp} XP)!`
+            : `Quest complete: ${q.title} (+${q.rewardGold}g, +${q.rewardXp} XP)!`,
+        );
+        return { ...q, progress: np, completed: true };
+      }
+      return { ...q, progress: np };
+    });
+
+    while (nextXp >= nextXpCap) {
+      nextXp -= nextXpCap;
+      nextLevel += 1;
+      nextXpCap = nextLevel * 50;
+      nextMaxHp += 5;
+      nextMaxMana += 4;
+      nextHp = Math.min(nextMaxHp, nextHp + Math.ceil(nextMaxHp * 0.5));
+      nextMana = Math.min(nextMaxMana, nextMana + Math.ceil(nextMaxMana * 0.5));
+      lootLines.push(
+        curLang === "pt"
+          ? `LEVEL UP! Nível ${nextLevel} (HP máx ${nextMaxHp}, Mana máx ${nextMaxMana}).`
+          : `LEVEL UP! Level ${nextLevel} (Max HP ${nextMaxHp}, Max Mana ${nextMaxMana}).`,
+      );
+    }
+
+    const origSpawn = INITIAL_SPAWNS.find((s) => s.uid === monster.uid);
+    const nextMonsters = monsters.filter((m: MapMonster) => m.uid !== monster.uid);
+    if (origSpawn) {
+      const rx =
+        origSpawn.x === player.x && origSpawn.y === player.y
+          ? Math.min(MAP_W - 2, origSpawn.x + 1)
+          : origSpawn.x;
+      const ry = origSpawn.y;
+      if (isWalkable(TILE_GRID[ry][rx])) {
+        nextMonsters.push({
+          uid: `${monster.uid}_${Date.now()}`,
+          templateId: origSpawn.templateId,
+          x: rx,
+          y: ry,
+          hp: tpl.maxHp,
+          maxHp: tpl.maxHp,
+        });
+      }
+    }
+
+    return {
+      player: {
+        ...player,
+        level: nextLevel,
+        xp: nextXp,
+        nextXp: nextXpCap,
+        hp: nextHp,
+        maxHp: nextMaxHp,
+        mana: nextMana,
+        maxMana: nextMaxMana,
+        gold: nextGold,
+        inventory: nextInv,
+      },
+      monsters: nextMonsters,
+      quests: nextQuests,
+      lootLines,
+    };
+  };
+
+  const scheduleCounterattack = useCallback(
+    (monsterUid: string, curLang: Lang) => {
+      if (counterTimerRef.current !== null) {
+        window.clearTimeout(counterTimerRef.current);
+      }
+      counterTimerRef.current = window.setTimeout(() => {
+        counterTimerRef.current = null;
+        let counterVoice = "";
+        setGame((prev: GameState) => {
+          if (prev.player.dead || prev.activeMonsterUid !== monsterUid) return prev;
+          const monster = prev.monsters.find((m: MapMonster) => m.uid === monsterUid);
+          if (!monster || monster.hp <= 0) return prev;
+          const counter = resolveMonsterCounterattack(prev.player, monster, curLang);
+          counterVoice = counter.text;
+          const entry: LogEntry = { id: prev.nextLogId, kind: "combat", text: counter.text };
+          const nextLogs: LogEntry[] = [entry, ...prev.logs].slice(0, 30);
+          return {
+            ...prev,
+            player: counter.player,
+            activeMonsterUid: counter.player.dead ? null : prev.activeMonsterUid,
+            logs: nextLogs,
+            nextLogId: prev.nextLogId + 1,
+          };
+        });
+        if (counterVoice) {
+          speak(counterVoice);
+        }
+      }, 380);
+    },
+    [speak],
+  );
+
+  const runAction = useCallback(
+    (action: GameAction) => {
+      const curLang = langRef.current;
+      let spokenSummary = "";
+
+      setGame((prev: GameState) => {
+        let logId = prev.nextLogId;
+        const addLog = (logs: LogEntry[], kind: LogEntry["kind"], text: string): LogEntry[] =>
+          [{ id: logId++, kind, text }, ...logs].slice(0, 30);
+
+        if (action.type === "blocked") {
+          pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "BLOQ" : "0", "#475569");
+          spokenSummary = action.reason;
+          return {
+            ...prev,
+            logs: addLog(prev.logs, "blocked", action.reason),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "respawn") {
+          if (counterTimerRef.current !== null) {
+            window.clearTimeout(counterTimerRef.current);
+            counterTimerRef.current = null;
+          }
+          const respawned: PlayerState = {
+            ...prev.player,
+            hp: prev.player.maxHp,
+            mana: prev.player.maxMana,
+            x: 4,
+            y: 8,
+            facing: "east",
+            dead: false,
+            shieldTurns: 0,
+          };
+          const msg =
+            curLang === "pt"
+              ? "Você renasceu na Fonte da Vila Segura com vida e mana cheias."
+              : "You respawned at the Safe Village Fountain with full HP and Mana.";
+          spokenSummary = msg;
+          pushFx(4, 8, "RESPAWN", "#2ecc71");
+          return {
+            ...prev,
+            player: respawned,
+            activeMonsterUid: null,
+            logs: addLog(prev.logs, "narrator", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (prev.player.dead) {
+          const msg =
+            curLang === "pt"
+              ? 'REGRA BLOQUEADA: Você está morto. Clique ou diga "reviver" para voltar à Fonte da Vila.'
+              : 'RULE BLOCKED: You are dead. Tap or say "respawn" to return to the Village Fountain.';
+          spokenSummary = msg;
+          return {
+            ...prev,
+            logs: addLog(prev.logs, "blocked", msg),
+            nextLogId: logId,
+          };
+        }
+
+        const activeMonster = prev.activeMonsterUid
+          ? (prev.monsters.find((m: MapMonster) => m.uid === prev.activeMonsterUid) ?? null)
+          : null;
+
+        if (action.type === "move") {
+          if (activeMonster) {
+            const tpl = MONSTERS[activeMonster.templateId];
+            const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+            const msg =
+              curLang === "pt"
+                ? `REGRA BLOQUEADA: Você está em combate com ${mName}! Ataque, lance magia ou diga "fugir".`
+                : `RULE BLOCKED: You are locked in combat with ${mName}! Attack, cast a spell, or say "flee".`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+
+          let cx = prev.player.x;
+          let cy = prev.player.y;
+          let moved = 0;
+          let engaged: MapMonster | null = null;
+          let hitWall = false;
+          const dx = action.dir === "east" ? 1 : action.dir === "west" ? -1 : 0;
+          const dy = action.dir === "south" ? 1 : action.dir === "north" ? -1 : 0;
+
+          for (let i = 0; i < Math.min(action.steps, 18); i++) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H || !isWalkable(TILE_GRID[ny][nx])) {
+              hitWall = true;
+              break;
+            }
+            const mon = prev.monsters.find((m: MapMonster) => m.x === nx && m.y === ny);
+            if (mon) {
+              engaged = mon;
+              break;
+            }
+            cx = nx;
+            cy = ny;
+            moved++;
+            const adj = prev.monsters.find(
+              (m: MapMonster) => Math.abs(m.x - cx) + Math.abs(m.y - cy) === 1,
+            );
+            if (adj) {
+              engaged = adj;
+              break;
+            }
+          }
+
+          const nextPlayer: PlayerState = {
+            ...prev.player,
+            x: cx,
+            y: cy,
+            facing: action.dir,
+          };
+
+          if (TILE_GRID[cy][cx] === "fountain") {
+            nextPlayer.hp = nextPlayer.maxHp;
+            nextPlayer.mana = nextPlayer.maxMana;
+            pushFx(cx, cy, "FULL HP/MP", "#2ecc71");
+          }
+
+          const zone = getZoneAt(cx, cy);
+          const zName = getZoneName(zone, curLang);
+          let msg = "";
+
+          if (engaged) {
+            const tpl = MONSTERS[engaged.templateId];
+            const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+            const stepNotePt = moved > 0 ? `Após ${moved} passo(s), você ` : "Você ";
+            const stepNoteEn = moved > 0 ? `After ${moved} step(s), a ` : "Encounter! A ";
+            msg =
+              curLang === "pt"
+                ? `${stepNotePt}entrou em combate com ${mName} (HP ${engaged.hp}/${engaged.maxHp}) em ${zName}!`
+                : `${stepNoteEn}${mName} (HP ${engaged.hp}/${engaged.maxHp}) blocks your path in ${zName}!`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              player: nextPlayer,
+              activeMonsterUid: engaged.uid,
+              logs: addLog(prev.logs, "combat", msg),
+              nextLogId: logId,
+            };
+          }
+
+          if (moved === 0 && hitWall) {
+            msg =
+              curLang === "pt"
+                ? "Caminho bloqueado por uma parede ou obstáculo."
+                : "Blocked by a wall or obstacle.";
+          } else if (hitWall) {
+            msg =
+              curLang === "pt"
+                ? `Você andou ${moved} passo(s) para ${action.dir === "north" ? "o norte" : action.dir === "south" ? "o sul" : action.dir === "east" ? "o leste" : "o oeste"} (${zName}) e parou em um obstáculo.`
+                : `Moved ${moved} step(s) ${action.dir} in ${zName} and stopped at an obstacle.`;
+          } else {
+            msg =
+              curLang === "pt"
+                ? `Você andou ${moved} passo(s) para ${action.dir === "north" ? "o norte" : action.dir === "south" ? "o sul" : action.dir === "east" ? "o leste" : "o oeste"} (${zName}).`
+                : `Moved ${moved} step(s) ${action.dir} in ${zName}.`;
+          }
+          spokenSummary = msg;
+          return {
+            ...prev,
+            player: nextPlayer,
+            logs: addLog(prev.logs, "narrator", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "rest") {
+          if (!isNearTile(prev.player.x, prev.player.y, "fountain")) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Você precisa estar perto da Fonte da Vila Segura para descansar."
+                : "RULE BLOCKED: You must be next to the Safe Village Fountain to rest.";
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          pushFx(prev.player.x, prev.player.y, "FULL REST", "#2ecc71");
+          const msg =
+            curLang === "pt"
+              ? "A água da Fonte restaurou 100% da sua Vida e Mana!"
+              : "The Village Fountain restored your HP and Mana to full!";
+          spokenSummary = msg;
+          return {
+            ...prev,
+            player: { ...prev.player, hp: prev.player.maxHp, mana: prev.player.maxMana },
+            logs: addLog(prev.logs, "loot", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "buy") {
+          if (
+            !isNearTile(prev.player.x, prev.player.y, "merchant") &&
+            getZoneAt(prev.player.x, prev.player.y) !== "village"
+          ) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Volte para a Vila Segura para comprar do Mercador."
+                : "RULE BLOCKED: Return to Safe Village to buy from the Merchant.";
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          const item = ITEMS[action.itemId];
+          if (prev.player.gold < item.value) {
+            const msg =
+              curLang === "pt"
+                ? `REGRA BLOQUEADA: Ouro insuficiente (${prev.player.gold}g). ${item.namePt} custa ${item.value}g.`
+                : `RULE BLOCKED: Not enough gold (${prev.player.gold}g). ${item.name} costs ${item.value}g.`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          const nextInv = addInventoryItem(prev.player.inventory, item);
+          const iName = curLang === "pt" ? item.namePt : item.name;
+          const msg =
+            curLang === "pt"
+              ? `Comprou ${iName} por ${item.value}g (restam ${prev.player.gold - item.value}g).`
+              : `Bought ${iName} for ${item.value}g (${prev.player.gold - item.value}g left).`;
+          spokenSummary = msg;
+          return {
+            ...prev,
+            player: {
+              ...prev.player,
+              gold: prev.player.gold - item.value,
+              inventory: nextInv,
+            },
+            logs: addLog(prev.logs, "loot", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "equip_item") {
+          const found = findOwnedItemByQuery(prev.player.inventory, action.itemQuery);
+          if (!found) {
+            const msg =
+              curLang === "pt"
+                ? `REGRA BLOQUEADA: Você não possui "${action.itemQuery}" no inventário.`
+                : `RULE BLOCKED: You don't own "${action.itemQuery}" in your inventory.`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          if (found.item.kind === "weapon") {
+            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+            const msg =
+              curLang === "pt"
+                ? `Equipou ${iName} (${found.item.minDmg}–${found.item.maxDmg} dano).`
+                : `Equipped ${iName} (${found.item.minDmg}–${found.item.maxDmg} dmg).`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              player: { ...prev.player, equippedWeapon: found.item },
+              logs: addLog(prev.logs, "system", msg),
+              nextLogId: logId,
+            };
+          }
+          if (found.item.kind === "ring") {
+            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+            const msg =
+              curLang === "pt"
+                ? `Equipou ${iName} (+2 ATK, +2 DEF).`
+                : `Equipped ${iName} (+2 ATK, +2 DEF).`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              player: { ...prev.player, equippedRing: found.item },
+              logs: addLog(prev.logs, "system", msg),
+              nextLogId: logId,
+            };
+          }
+          const msg =
+            curLang === "pt"
+              ? "Esse item é consumível, não equipável."
+              : "That item is a consumable, not equippable.";
+          spokenSummary = msg;
+          return {
+            ...prev,
+            logs: addLog(prev.logs, "blocked", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "use_item") {
+          const found = findOwnedItemByQuery(prev.player.inventory, action.itemQuery);
+          if (!found) {
+            const msg =
+              curLang === "pt"
+                ? `REGRA BLOQUEADA: Você não possui "${action.itemQuery}" no inventário. Nenhuma ação executada.`
+                : `RULE BLOCKED: You don't own "${action.itemQuery}" in your inventory. No action taken.`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          if (found.item.kind !== "consumable") {
+            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+            const msg =
+              curLang === "pt"
+                ? `${iName} é um equipamento. Diga "equipar ${iName}" para usar.`
+                : `${iName} is equipment. Say "equip ${iName}" to wear it.`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "system", msg),
+              nextLogId: logId,
+            };
+          }
+          const nextInv = removeInventoryItem(prev.player.inventory, found.item.id);
+          const nextHp = Math.min(prev.player.maxHp, prev.player.hp + (found.item.healHp ?? 0));
+          const nextMana = Math.min(prev.player.maxMana, prev.player.mana + (found.item.healMana ?? 0));
+          const nextPlayer: PlayerState = {
+            ...prev.player,
+            hp: nextHp,
+            mana: nextMana,
+            inventory: nextInv,
+          };
+          const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+          if (found.item.healHp) pushFx(prev.player.x, prev.player.y, `+${found.item.healHp}`, "#16a34a");
+          if (found.item.healMana) {
+            pushFx(prev.player.x, prev.player.y, `+${found.item.healMana} MP`, "#0284c7");
+          }
+          const logs = addLog(
+            prev.logs,
+            "loot",
+            curLang === "pt"
+              ? `Usou ${iName} (HP ${nextHp}/${prev.player.maxHp}, MP ${nextMana}/${prev.player.maxMana}).`
+              : `Used ${iName} (HP ${nextHp}/${prev.player.maxHp}, MP ${nextMana}/${prev.player.maxMana}).`,
+          );
+          spokenSummary = logs[0].text;
+          if (activeMonster) {
+            scheduleCounterattack(activeMonster.uid, curLang);
+          }
+          return {
+            ...prev,
+            player: nextPlayer,
+            logs,
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "flee") {
+          if (!activeMonster) {
+            const msg = curLang === "pt" ? "Você não está em combate." : "You are not in combat.";
+            spokenSummary = msg;
+            return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
+          }
+          const escaped = Math.random() < 0.7;
+          if (escaped) {
+            const msg =
+              curLang === "pt"
+                ? "Você escapou do combate com sucesso!"
+                : "You successfully fled from combat!";
+            spokenSummary = msg;
+            return {
+              ...prev,
+              activeMonsterUid: null,
+              logs: addLog(prev.logs, "narrator", msg),
+              nextLogId: logId,
+            };
+          }
+          const msg = curLang === "pt" ? "Fuga falhou!" : "Flee failed!";
+          spokenSummary = msg;
+          scheduleCounterattack(activeMonster.uid, curLang);
+          return {
+            ...prev,
+            logs: addLog(prev.logs, "combat", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "attack") {
+          if (action.namedItem) {
+            const owned = findOwnedItemByQuery(prev.player.inventory, action.namedItem);
+            if (!owned || owned.item.kind !== "weapon") {
+              const eqName =
+                curLang === "pt" ? prev.player.equippedWeapon.namePt : prev.player.equippedWeapon.name;
+              const targetX = activeMonster ? activeMonster.x : prev.player.x;
+              const targetY = activeMonster ? activeMonster.y : prev.player.y;
+              pushFx(targetX, targetY, curLang === "pt" ? "BLOQ" : "0", "#475569");
+              const msg =
+                curLang === "pt"
+                  ? `REGRA BLOQUEADA: Você não possui "${action.namedItem}". Arma equipada: ${eqName}. 0 de dano causado.`
+                  : `RULE BLOCKED: You don't own "${action.namedItem}". Equipped: ${eqName}. 0 damage dealt.`;
+              spokenSummary = msg;
+              return {
+                ...prev,
+                logs: addLog(prev.logs, "blocked", msg),
+                nextLogId: logId,
+              };
+            }
+          }
+
+          if (!activeMonster) {
+            const msg =
+              curLang === "pt"
+                ? "Nenhum inimigo em combate. Ande até um monstro para lutar."
+                : "No enemy in combat. Move next to a monster to fight.";
+            spokenSummary = msg;
+            return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
+          }
+
+          const weapon = prev.player.equippedWeapon;
+          const levelBonus = prev.player.level - 1;
+          const ringAtk = prev.player.equippedRing?.atkBonus ?? 0;
+          const dmg = randInt(weapon.minDmg ?? 3, weapon.maxDmg ?? 6) + levelBonus + ringAtk;
+          const nextMhp = Math.max(0, activeMonster.hp - dmg);
+          const tpl = MONSTERS[activeMonster.templateId];
+          const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+          const wName = curLang === "pt" ? weapon.namePt : weapon.name;
+
+          pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
+          pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
+
+          let logs = addLog(
+            prev.logs,
+            "combat",
+            curLang === "pt"
+              ? `Você atacou ${mName} com ${wName} causando ${dmg} de dano (HP ${nextMhp}/${activeMonster.maxHp}).`
+              : `You hit ${mName} with ${wName} for ${dmg} damage (HP ${nextMhp}/${activeMonster.maxHp}).`,
+          );
+
+          if (nextMhp === 0) {
+            const victory = handleVictory(
+              prev.player,
+              activeMonster,
+              prev.monsters,
+              prev.quests,
+              curLang,
+            );
+            for (const line of victory.lootLines) {
+              logs = addLog(logs, "loot", line);
+            }
+            spokenSummary = victory.lootLines.join(" ");
+            return {
+              ...prev,
+              player: victory.player,
+              monsters: victory.monsters,
+              quests: victory.quests,
+              activeMonsterUid: null,
+              logs,
+              nextLogId: logId,
+            };
+          }
+
+          const updatedMonsters = prev.monsters.map((m: MapMonster) =>
+            m.uid === activeMonster.uid ? { ...m, hp: nextMhp } : m,
+          );
+          spokenSummary =
+            curLang === "pt" ? `${dmg} de dano em ${mName}.` : `${dmg} damage to ${mName}.`;
+          scheduleCounterattack(activeMonster.uid, curLang);
+
+          return {
+            ...prev,
+            monsters: updatedMonsters,
+            logs,
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "spell") {
+          const sp = action.spell;
+          const spName = curLang === "pt" ? sp.namePt : sp.name;
+
+          if (prev.player.mana < sp.manaCost) {
+            pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "BLOQ" : "0", "#475569");
+            const msg =
+              curLang === "pt"
+                ? `REGRA BLOQUEADA: Mana insuficiente para ${spName} (precisa ${sp.manaCost} MP, você tem ${prev.player.mana} MP).`
+                : `RULE BLOCKED: Not enough Mana for ${spName} (needs ${sp.manaCost} MP, you have ${prev.player.mana} MP).`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+
+          if (sp.kind === "damage" && !activeMonster) {
+            const msg =
+              curLang === "pt"
+                ? `Nenhum alvo para ${spName}. Encontre um monstro primeiro.`
+                : `No target for ${spName}. Engage a monster first.`;
+            spokenSummary = msg;
+            return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
+          }
+
+          const nextPlayer: PlayerState = {
+            ...prev.player,
+            mana: prev.player.mana - sp.manaCost,
+          };
+          let logs = prev.logs;
+
+          if (sp.kind === "heal") {
+            const healAmt = randInt(sp.minVal, sp.maxVal) + (prev.player.level - 1);
+            nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + healAmt);
+            pushFx(nextPlayer.x, nextPlayer.y, `+${healAmt}`, "#16a34a");
+            pushFlash(nextPlayer.x, nextPlayer.y, "#16a34a");
+            const healMsg =
+              curLang === "pt"
+                ? `Você lançou ${spName} (-${sp.manaCost} MP) e curou ${healAmt} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).`
+                : `Cast ${spName} (-${sp.manaCost} MP) and healed ${healAmt} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).`;
+            logs = addLog(logs, "loot", healMsg);
+            spokenSummary = healMsg;
+            if (activeMonster) {
+              scheduleCounterattack(activeMonster.uid, curLang);
+            }
+            return {
+              ...prev,
+              player: nextPlayer,
+              logs,
+              nextLogId: logId,
+            };
+          }
+
+          if (sp.kind === "shield") {
+            nextPlayer.shieldTurns = 2;
+            pushFx(nextPlayer.x, nextPlayer.y, "SHIELD", "#0284c7");
+            pushFlash(nextPlayer.x, nextPlayer.y, "#0284c7");
+            const shMsg =
+              curLang === "pt"
+                ? `Você ativou ${spName} (-${sp.manaCost} MP): -50% dano recebido por 2 turnos.`
+                : `Activated ${spName} (-${sp.manaCost} MP): -50% incoming damage for 2 turns.`;
+            logs = addLog(logs, "system", shMsg);
+            spokenSummary = shMsg;
+            if (activeMonster) {
+              scheduleCounterattack(activeMonster.uid, curLang);
+            }
+            return {
+              ...prev,
+              player: nextPlayer,
+              logs,
+              nextLogId: logId,
+            };
+          }
+
+          if (activeMonster) {
+            const spellBonus =
+              (prev.player.equippedWeapon.spellBonus ?? 0) + (prev.player.level - 1);
+            const dmg = randInt(sp.minVal, sp.maxVal) + spellBonus;
+            const nextMhp = Math.max(0, activeMonster.hp - dmg);
+            const tpl = MONSTERS[activeMonster.templateId];
+            const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+            const splatColor =
+              sp.id === "energy_beam" || sp.id === "ice_strike" ? "#0284c7" : "#ea580c";
+
+            pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, splatColor);
+            pushFlash(activeMonster.x, activeMonster.y, splatColor);
+
+            logs = addLog(
+              logs,
+              "combat",
+              curLang === "pt"
+                ? `${spName} (-${sp.manaCost} MP) acertou ${mName} com ${dmg} de dano (HP ${nextMhp}/${activeMonster.maxHp})!`
+                : `${spName} (-${sp.manaCost} MP) hit ${mName} for ${dmg} damage (HP ${nextMhp}/${activeMonster.maxHp})!`,
+            );
+
+            if (nextMhp === 0) {
+              const victory = handleVictory(
+                nextPlayer,
+                activeMonster,
+                prev.monsters,
+                prev.quests,
+                curLang,
+              );
+              for (const line of victory.lootLines) {
+                logs = addLog(logs, "loot", line);
+              }
+              spokenSummary = victory.lootLines.join(" ");
+              return {
+                ...prev,
+                player: victory.player,
+                monsters: victory.monsters,
+                quests: victory.quests,
+                activeMonsterUid: null,
+                logs,
+                nextLogId: logId,
+              };
+            }
+
+            const updatedMonsters = prev.monsters.map((m: MapMonster) =>
+              m.uid === activeMonster.uid ? { ...m, hp: nextMhp } : m,
+            );
+            spokenSummary =
+              curLang === "pt" ? `${spName} causou ${dmg} em ${mName}.` : `${spName} dealt ${dmg} to ${mName}.`;
+            scheduleCounterattack(activeMonster.uid, curLang);
+
+            return {
+              ...prev,
+              player: nextPlayer,
+              monsters: updatedMonsters,
+              logs,
+              nextLogId: logId,
+            };
+          }
+        }
+
+        return prev;
+      });
+
+      if (spokenSummary) {
+        speak(spokenSummary);
+      }
+    },
+    [pushFx, pushFlash, scheduleCounterattack, speak],
+  );
+
+  const parseAndExecuteCommand = useCallback(
+    (rawInput: string) => {
+      const parsed = parseCommand(rawInput, {
+        lang: langRef.current,
+        vocation: gameRef.current.player.vocation,
+        inventory: gameRef.current.player.inventory,
+      });
+      if (!parsed) return;
+      const curLang = langRef.current;
+      if (parsed.type === "map_close") {
+        setShowMap(false);
+        speak(curLang === "pt" ? "Mapa fechado." : "Map closed.");
+        return;
+      }
+      if (parsed.type === "map_open") {
+        setShowMap(true);
+        speak(curLang === "pt" ? "Mapa do mundo aberto." : "World map opened.");
+        return;
+      }
+      runAction(parsed);
+    },
+    [runAction, speak],
+  );
+
+  const stopListening = useCallback(() => {
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // Recognition may already be idle
+    }
+    setListening(false);
+  }, []);
+
+  // iOS Safari: start webkitSpeechRecognition synchronously inside the tap handler.
+  // Do not await getUserMedia first — that loses the user-gesture and can contend for the mic.
+  const toggleMic = useCallback(() => {
+    if (listening && recognitionRef.current) {
+      stopListening();
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      setMicNote(
+        langRef.current === "pt"
+          ? "Este navegador não suporta reconhecimento de voz. Use o campo de comando ou o ditado do teclado."
+          : "This browser does not support speech recognition. Use the command box or keyboard dictation.",
+      );
+      return;
+    }
+
+    try {
+      const rec = recognitionRef.current ?? new Ctor();
+      rec.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.maxAlternatives = 1;
+      heardThisTurnRef.current = "";
+      executedVoiceRef.current = false;
+
+      rec.onstart = () => {
+        setListening(true);
+        setMicNote("");
+      };
+
+      rec.onresult = (e) => {
+        const { interim, finalText } = collectTranscript(e);
+        const live = finalText || interim;
+        if (live) {
+          heardThisTurnRef.current = live;
+          setInterimHeard(live);
+          setLastHeard(live);
+        }
+        if (finalText && !executedVoiceRef.current) {
+          executedVoiceRef.current = true;
+          setInterimHeard("");
+          setMicNote("");
+          parseAndExecuteCommand(finalText);
+        }
+      };
+
+      rec.onerror = (e) => {
+        setListening(false);
+        setInterimHeard("");
+        const message = speechErrorMessage(e.error, langRef.current);
+        if (message) setMicNote(message);
+      };
+
+      rec.onend = () => {
+        setListening(false);
+        const leftover = heardThisTurnRef.current.trim();
+        if (leftover && !executedVoiceRef.current) {
+          executedVoiceRef.current = true;
+          setLastHeard(leftover);
+          setInterimHeard("");
+          parseAndExecuteCommand(leftover);
+        } else {
+          setInterimHeard("");
+        }
+      };
+
+      recognitionRef.current = rec;
+      setMicNote("");
+      setInterimHeard("");
+      setListening(true);
+      rec.start();
+    } catch (err) {
+      setListening(false);
+      const name = err instanceof Error ? err.name : "";
+      if (name === "InvalidStateError" && recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      setMicNote(
+        langRef.current === "pt"
+          ? "Não foi possível iniciar o microfone. Toque em Falar Comando de novo."
+          : "Could not start the microphone. Tap Speak Command again.",
+      );
+    }
+  }, [listening, parseAndExecuteCommand, stopListening]);
+
+  useEffect(() => {
+    if (!game.started) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+        e.preventDefault();
+        runAction({ type: "move", dir: "north", steps: 1 });
+      } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        runAction({ type: "move", dir: "south", steps: 1 });
+      } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        e.preventDefault();
+        runAction({ type: "move", dir: "west", steps: 1 });
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        runAction({ type: "move", dir: "east", steps: 1 });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [game.started, runAction]);
+
+  useEffect(() => {
+    if (!game.started) return;
+    let rafId = 0;
+
+    const render = (now: number) => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          const next = renderWorld(
+            ctx,
+            gameRef.current,
+            langRef.current,
+            now,
+            flashRef.current,
+            fxRef.current,
+          );
+          flashRef.current = next.flashes;
+          fxRef.current = next.fxList;
+        }
+      }
+      rafId = requestAnimationFrame(render);
+    };
+
+    rafId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(rafId);
+  }, [game.started]);
+
+  const voc = VOCATIONS[game.player.vocation];
+  const activeMonster = game.activeMonsterUid
+    ? (game.monsters.find((m: MapMonster) => m.uid === game.activeMonsterUid) ?? null)
+    : null;
+  const activeMonsterTpl = activeMonster ? MONSTERS[activeMonster.templateId] : null;
+  const currentZone = getZoneAt(game.player.x, game.player.y);
+  const inVillage = currentZone === "village";
+
+  if (!game.started) {
+    const vocList: VocationDef[] = [
+      VOCATIONS.knight,
+      VOCATIONS.paladin,
+      VOCATIONS.sorcerer,
+      VOCATIONS.druid,
+    ];
+
+    return (
+      <div className="app-shell">
+        <div>
+          <h1 className="title">
+            {lang === "pt" ? "RPG 2D por Voz (Estilo Tibia)" : "Tibia-Style 2D Voice RPG"}
+          </h1>
+          <p className="caption">
+            {lang === "pt"
+              ? "Escolha sua vocação. Mapa 2D, mana, inventário, loot e morte são controlados por código — itens falsos como a Espada Vorpal são bloqueados."
+              : "Pick your vocation. 2D tile map, mana costs, inventory, loot drops, and death are enforced in code — fake items like a Vorpal Sword are blocked."}
+          </p>
+        </div>
+        <div className="row-end">
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => setLang((l: Lang) => (l === "pt" ? "en" : "pt"))}
+          >
+            {lang === "pt" ? "Idioma: PT-BR" : "Language: EN"}
+          </button>
+        </div>
+
+        <div className="voc-grid">
+          {vocList.map((v: VocationDef) => (
+            <div key={v.id} className="voc-card">
+              <div>
+                <div className="voc-name">{lang === "pt" ? v.namePt : v.name}</div>
+                <div className="muted">
+                  HP {v.maxHp} · MP {v.maxMana}
+                </div>
+                <div className="faint">{lang === "pt" ? v.starterWeapon.namePt : v.starterWeapon.name}</div>
+                <div className="faint">
+                  {v.spells
+                    .map(
+                      (s) => `${lang === "pt" ? s.namePt : s.name} (${s.manaCost})`,
+                    )
+                    .join(" · ")}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-play"
+                onClick={() => {
+                  const fresh = createInitialState(v.id, true, lang);
+                  setGame(fresh);
+                  speak(fresh.logs[0].text);
+                }}
+              >
+                {lang === "pt" ? "Jogar" : "Play"}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const hpPct = Math.round((game.player.hp / game.player.maxHp) * 100);
+  const mpPct = Math.round((game.player.mana / game.player.maxMana) * 100);
+  const xpPct = Math.round((game.player.xp / game.player.nextXp) * 100);
+
+  return (
+    <div className="app-shell">
+      <div className="header-bar">
+        <div>
+          <div className="header-title">
+            {lang === "pt" ? voc.namePt : voc.name} Lv.{game.player.level} ·{" "}
+            {getZoneName(currentZone, lang)}
+          </div>
+          <div className="muted">
+            {lang === "pt" ? "Arma:" : "Weapon:"}{" "}
+            {lang === "pt" ? game.player.equippedWeapon.namePt : game.player.equippedWeapon.name}
+            {game.player.equippedRing
+              ? ` · ${lang === "pt" ? game.player.equippedRing.namePt : game.player.equippedRing.name}`
+              : ""}
+            {" · "}
+            {game.player.gold}g
+          </div>
+        </div>
+
+        <div className="header-actions">
+          <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
+            {lang === "pt" ? "Mapa" : "Map"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => setLang((l: Lang) => (l === "pt" ? "en" : "pt"))}
+          >
+            {lang === "pt" ? "PT-BR" : "EN"}
+          </button>
+          <button type="button" className="btn btn-compact" onClick={() => setTtsEnabled((v) => !v)}>
+            {ttsEnabled ? (lang === "pt" ? "Voz: ON" : "TTS: ON") : lang === "pt" ? "Voz: OFF" : "TTS: OFF"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => setGame((g: GameState) => ({ ...g, started: false }))}
+          >
+            {lang === "pt" ? "Classe" : "Class"}
+          </button>
+        </div>
+      </div>
+
+      <div className="canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          className="world-canvas"
+          width={MAP_W * TILE_PX}
+          height={MAP_H * TILE_PX}
+        />
+      </div>
+
+      <div className="bars">
+        <div>
+          <div className="bar-label">
+            <span>HP</span>
+            <span>
+              {game.player.hp}/{game.player.maxHp}
+            </span>
+          </div>
+          <div className="bar-track">
+            <div className="bar-fill bar-hp" style={{ width: `${hpPct}%` }} />
+          </div>
+        </div>
+        <div>
+          <div className="bar-label">
+            <span>MP</span>
+            <span>
+              {game.player.mana}/{game.player.maxMana}
+            </span>
+          </div>
+          <div className="bar-track">
+            <div className="bar-fill bar-mp" style={{ width: `${mpPct}%` }} />
+          </div>
+        </div>
+        <div>
+          <div className="bar-label">
+            <span>XP</span>
+            <span>
+              {game.player.xp}/{game.player.nextXp}
+            </span>
+          </div>
+          <div className="bar-track">
+            <div className="bar-fill bar-xp" style={{ width: `${xpPct}%` }} />
+          </div>
+        </div>
+      </div>
+
+      {activeMonster && activeMonsterTpl && (
+        <div className="combat-bar">
+          <strong>
+            {lang === "pt" ? "COMBATE:" : "COMBAT:"}{" "}
+            {lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}
+          </strong>
+          <span className="muted">
+            HP {activeMonster.hp}/{activeMonster.maxHp} · ATK {activeMonsterTpl.minAtk}–
+            {activeMonsterTpl.maxAtk}
+          </span>
+        </div>
+      )}
+
+      <div className="panel">
+        <div className="btn-row">
+          <button
+            type="button"
+            className={`btn btn-primary btn-listen${listening ? " is-listening" : ""}`}
+            onClick={toggleMic}
+          >
+            {listening
+              ? lang === "pt"
+                ? "Parar"
+                : "Stop"
+              : lang === "pt"
+                ? "Falar Comando"
+                : "Speak Command"}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-vorpal"
+            onClick={() =>
+              parseAndExecuteCommand(
+                lang === "pt" ? "atacar com Espada Vorpal" : "attack with Vorpal Sword",
+              )
+            }
+          >
+            {lang === "pt" ? "Testar: Espada Vorpal" : "Test: Vorpal Sword"}
+          </button>
+
+          {game.player.dead && (
+            <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "respawn" })}>
+              {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}
+            </button>
+          )}
+        </div>
+
+        <div className="cmd-row">
+          <input
+            className="cmd-input"
+            type="text"
+            value={cmdText}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setCmdText(e.target.value)}
+            onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+              if (e.key === "Enter" && cmdText.trim()) {
+                parseAndExecuteCommand(cmdText);
+                setCmdText("");
+              }
+            }}
+            placeholder={
+              lang === "pt"
+                ? 'Ex: "leste 3", "bola de fogo", "atacar com Espada Vorpal"'
+                : 'e.g. "east 3", "fireball", "attack with Vorpal Sword"'
+            }
+          />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              if (cmdText.trim()) {
+                parseAndExecuteCommand(cmdText);
+                setCmdText("");
+              }
+            }}
+          >
+            {lang === "pt" ? "Enviar" : "Run"}
+          </button>
+        </div>
+
+        {listening && (
+          <div className="interim">
+            {interimHeard
+              ? `${lang === "pt" ? "Ouvindo:" : "Listening:"} "${interimHeard}"`
+              : lang === "pt"
+                ? "Ouvindo... fale um comando."
+                : "Listening... speak a command."}
+          </div>
+        )}
+        {!listening && lastHeard && (
+          <div className="heard">
+            {lang === "pt" ? "Voz reconhecida:" : "Heard:"} "{lastHeard}"
+          </div>
+        )}
+        {micNote && <div className="mic-note">{micNote}</div>}
+      </div>
+
+      <div className="controls">
+        <div className="dpad">
+          <div />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "move", dir: "north", steps: 1 })}
+            aria-label="North"
+          >
+            N
+          </button>
+          <div />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "move", dir: "west", steps: 1 })}
+            aria-label="West"
+          >
+            W
+          </button>
+          <div className="dpad-pos">
+            {game.player.x},{game.player.y}
+          </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "move", dir: "east", steps: 1 })}
+            aria-label="East"
+          >
+            E
+          </button>
+          <div />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "move", dir: "south", steps: 1 })}
+            aria-label="South"
+          >
+            S
+          </button>
+          <div />
+        </div>
+
+        <div className="quick-actions">
+          <button type="button" className="btn" onClick={() => runAction({ type: "attack" })}>
+            {lang === "pt" ? "Atacar" : "Attack"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "spell", spell: voc.spells[0] })}
+          >
+            {lang === "pt" ? voc.spells[0].namePt : voc.spells[0].name} ({voc.spells[0].manaCost} MP)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "spell", spell: voc.spells[1] })}
+          >
+            {lang === "pt" ? voc.spells[1].namePt : voc.spells[1].name} ({voc.spells[1].manaCost} MP)
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "use_item", itemQuery: "health potion" })}
+          >
+            {lang === "pt" ? "Poção HP" : "HP Potion"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "use_item", itemQuery: "mana potion" })}
+          >
+            {lang === "pt" ? "Poção MP" : "MP Potion"}
+          </button>
+          <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
+            {lang === "pt" ? "Fugir" : "Flee"}
+          </button>
+          {inVillage && (
+            <>
+              <button type="button" className="btn" onClick={() => runAction({ type: "rest" })}>
+                {lang === "pt" ? "Fonte (Curar)" : "Fountain (Rest)"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => runAction({ type: "buy", itemId: "health_potion" })}
+              >
+                {lang === "pt" ? "Comprar HP (15g)" : "Buy HP (15g)"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => runAction({ type: "buy", itemId: "mana_potion" })}
+              >
+                {lang === "pt" ? "Comprar MP (15g)" : "Buy MP (15g)"}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="log-title">
+          {lang === "pt" ? "NARRADOR & MOTOR DE REGRAS" : "NARRATOR & RULE ENGINE LOG"}
+        </div>
+        {game.logs.slice(0, 6).map((entry: LogEntry) => {
+          const cls =
+            entry.kind === "blocked"
+              ? "log-line log-blocked"
+              : entry.kind === "loot"
+                ? "log-line log-loot"
+                : entry.kind === "combat"
+                  ? "log-line log-combat"
+                  : "log-line log-other";
+          return (
+            <div key={entry.id} className={cls}>
+              {entry.text}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="panel">
+        <div className="tabs">
+          <button
+            type="button"
+            className={activeTab === "inventory" ? "btn btn-primary" : "btn"}
+            onClick={() => setActiveTab("inventory")}
+          >
+            {lang === "pt" ? "Inventário" : "Inventory"} ({game.player.inventory.length})
+          </button>
+          <button
+            type="button"
+            className={activeTab === "quests" ? "btn btn-primary" : "btn"}
+            onClick={() => setActiveTab("quests")}
+          >
+            {lang === "pt" ? "Missões" : "Quests"} (
+            {game.quests.filter((q: QuestState) => q.completed).length}/{game.quests.length})
+          </button>
+        </div>
+
+        {activeTab === "inventory" ? (
+          <div className="inv-list">
+            {game.player.inventory.map((entry: InventoryEntry) => {
+              const isEquipped =
+                game.player.equippedWeapon.id === entry.item.id ||
+                game.player.equippedRing?.id === entry.item.id;
+              const label = lang === "pt" ? entry.item.namePt : entry.item.name;
+              return (
+                <div key={entry.item.id} className="inv-row">
+                  <div>
+                    <span className="inv-name">
+                      {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
+                    </span>
+                    <span className="faint" style={{ marginLeft: 6 }}>
+                      {entry.item.kind === "weapon"
+                        ? `${entry.item.minDmg}–${entry.item.maxDmg} dmg${entry.item.spellBonus ? `, +${entry.item.spellBonus} spell` : ""}`
+                        : entry.item.kind === "ring"
+                          ? "+2 ATK / +2 DEF"
+                          : entry.item.healHp
+                            ? `+${entry.item.healHp} HP`
+                            : `+${entry.item.healMana} MP`}
+                    </span>
+                  </div>
+                  {entry.item.kind === "consumable" ? (
+                    <button
+                      type="button"
+                      className="btn btn-compact"
+                      onClick={() => runAction({ type: "use_item", itemQuery: entry.item.name })}
+                    >
+                      {lang === "pt" ? "Usar" : "Use"}
+                    </button>
+                  ) : isEquipped ? (
+                    <span className="equipped">{lang === "pt" ? "Equipado" : "Equipped"}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-compact"
+                      onClick={() => runAction({ type: "equip_item", itemQuery: entry.item.name })}
+                    >
+                      {lang === "pt" ? "Equipar" : "Equip"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="quest-list">
+            {game.quests.map((q: QuestState) => (
+              <div key={q.id} className="quest-row">
+                <span className={q.completed ? "quest-done" : undefined}>
+                  {lang === "pt" ? q.titlePt : q.title}
+                </span>
+                <span className="muted">
+                  {q.completed
+                    ? lang === "pt"
+                      ? "Concluída"
+                      : "Done"
+                    : `${q.progress}/${q.required} (+${q.rewardGold}g)`}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showMap && (
+        <div className="map-overlay">
+          <div className="map-modal">
+            <div className="map-head">
+              <strong>{lang === "pt" ? "Mapa do Mundo (18×12)" : "World Map (18×12)"}</strong>
+              <button
+                type="button"
+                className="btn btn-primary btn-compact"
+                onClick={() => setShowMap(false)}
+              >
+                {lang === "pt" ? "Fechar Mapa" : "Close Map"}
+              </button>
+            </div>
+
+            <div className="map-grid">
+              {TILE_GRID.flatMap((row: TileType[], y: number) =>
+                row.map((tile: TileType, x: number) => {
+                  const isPlayer = game.player.x === x && game.player.y === y;
+                  const hasMonster = game.monsters.some((m: MapMonster) => m.x === x && m.y === y);
+                  let bg = "#4f8f3b";
+                  if (tile === "cave_wall" || tile === "wall" || tile === "house") bg = "#262626";
+                  else if (tile === "cave_floor" || tile === "torch") bg = "#574b49";
+                  else if (tile === "cobble") bg = "#95a5a6";
+                  else if (tile === "dirt") bg = "#9c7a4c";
+                  else if (tile === "dark_grass" || tile === "dead_tree") bg = "#3c3b2e";
+                  else if (tile === "fountain") bg = "#0284c7";
+                  else if (tile === "merchant") bg = "#d97706";
+                  else if (tile === "board") bg = "#854d0e";
+
+                  let marker = "";
+                  if (isPlayer) {
+                    bg = "#16a34a";
+                    marker = "P";
+                  } else if (hasMonster) {
+                    bg = "#dc2626";
+                    marker = "!";
+                  } else if (tile === "fountain") {
+                    marker = "F";
+                  } else if (tile === "merchant") {
+                    marker = "M";
+                  } else if (tile === "board") {
+                    marker = "Q";
+                  }
+
+                  return (
+                    <div key={`${x}-${y}`} className="map-cell" style={{ backgroundColor: bg }}>
+                      {marker}
+                    </div>
+                  );
+                }),
+              )}
+            </div>
+
+            <div className="map-legend">
+              <div>
+                NW: {getZoneName("caves", lang)} (
+                {game.monsters.filter((m: MapMonster) => MONSTERS[m.templateId].zone === "caves").length})
+              </div>
+              <div>
+                E: {getZoneName("havoc", lang)} (
+                {game.monsters.filter((m: MapMonster) => MONSTERS[m.templateId].zone === "havoc").length})
+              </div>
+              <div>SW: {getZoneName("village", lang)} (F/M/Q)</div>
+              <div>
+                C: {getZoneName("meadows", lang)} (
+                {
+                  game.monsters.filter((m: MapMonster) => MONSTERS[m.templateId].zone === "meadows")
+                    .length
+                }
+                )
+              </div>
+            </div>
+
+            <div className="faint">
+              P = {lang === "pt" ? "Você" : "You"} · ! = {lang === "pt" ? "Monstro" : "Monster"} · F ={" "}
+              {lang === "pt" ? "Fonte" : "Fountain"} · M = {lang === "pt" ? "Mercador" : "Merchant"} · Q ={" "}
+              {lang === "pt" ? "Missões" : "Quests"}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

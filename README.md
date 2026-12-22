@@ -1,2 +1,24 @@
-# voice-rpg
-Tibia-style 2D voice-controlled RPG demo
+# Voice RPG
+
+Tibia-style 2D voice-controlled RPG. Mobile-first web app with PT-BR / EN commands, a deterministic rules engine, and iPhone Safari speech input.
+
+Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-rpg/)
+
+## Local development
+
+```bash
+npm ci
+npm run dev
+npm test
+npm run build
+```
+
+## Voice commands
+
+On iPhone Safari, tap **Falar Comando**. Recognition starts in the tap handler (`webkitSpeechRecognition`, `interimResults`, `lang` `pt-BR` or `en-US`). If the microphone is blocked, the command box and **Enviar** still work.
+
+Examples: `leste`, `sul`, `10 passos à esquerda`, `10 passos ao sul`, `abrir mapa`, `fechar mapa`, `bola de fogo`, `atacar com Espada Vorpal`.
+
+## GitHub Pages
+
+Pushes to `main` build with Vite (`base: "/voice-rpg/"`) and deploy through `.github/workflows/deploy-pages.yml`. In the repository settings, set Pages source to **GitHub Actions**.
