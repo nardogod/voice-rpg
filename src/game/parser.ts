@@ -23,6 +23,7 @@ export interface ParseContext {
   nearMerchant?: boolean;
   inVillage?: boolean;
   bagOpen?: boolean;
+  hudMinimized?: boolean;
 }
 
 const WORD_NUMS: Record<string, number> = {
@@ -289,7 +290,7 @@ function resolveNumberedOption(
     case 1:
       return ctx.mapOpen ? { type: "map_close" } : { type: "map_open" };
     case 2:
-      return ctx.bagOpen ? { type: "bag_close" } : { type: "bag_open" };
+      return ctx.hudMinimized ? { type: "hud_expand" } : { type: "hud_minimize" };
     case 3:
       return { type: "use_item", itemQuery: "health potion" };
     case 4:
@@ -324,14 +325,22 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "map_open" };
   }
 
-  if (/\b(fechar (?:a )?(?:bag|bolsa|mochila)|close (?:the )?(?:bag|backpack))\b/.test(norm)) {
-    return { type: "bag_close" };
+  if (
+    /\b(minimizar(?: (?:os |a |o )?(?:itens|bag|bolsa|mochila))?|esconder (?:os |a |o )?(?:itens|bolsa|bag|mochila)|fechar (?:os |a |o )?(?:itens|bag|bolsa|mochila)|minimize(?: (?:the )?(?:items|bag|backpack))?|hide (?:the )?(?:items|bag|backpack)|close (?:the )?(?:bag|backpack|items))\b/.test(
+      norm,
+    )
+  ) {
+    return { type: "hud_minimize" };
   }
-  if (/\b(abrir (?:a )?(?:bag|bolsa|mochila)|open (?:the )?(?:bag|backpack))\b/.test(norm)) {
-    return { type: "bag_open" };
+  if (
+    /\b(expandir|mostrar (?:os |a |o )?(?:itens|bolsa|bag|mochila)|abrir (?:os |a |o )?(?:itens|bag|bolsa|mochila)|expand|show (?:the )?(?:items|bag|backpack)|open (?:the )?(?:bag|backpack|items))\b/.test(
+      norm,
+    )
+  ) {
+    return { type: "hud_expand" };
   }
   if (norm === "bag" || norm === "bolsa" || norm === "mochila" || norm === "backpack") {
-    return { type: "bag_toggle" };
+    return ctx.hudMinimized ? { type: "hud_expand" } : { type: "bag_toggle" };
   }
 
   if (/\b(abrir (?:o )?(?:depot|deposito)|open (?:the )?depot)\b/.test(norm) || norm === "depot" || norm === "deposito") {

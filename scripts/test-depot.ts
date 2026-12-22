@@ -6,7 +6,14 @@ import {
   createInitialState,
   equipmentDefense,
 } from "../src/game/helpers.ts";
-import { applyPersistedProgress, saveGameProgress, SAVE_KEY } from "../src/game/storage.ts";
+import {
+  applyPersistedProgress,
+  HUD_PREF_KEY,
+  loadHudMinimized,
+  saveGameProgress,
+  saveHudMinimized,
+  SAVE_KEY,
+} from "../src/game/storage.ts";
 import type { GameState } from "../src/game/types.ts";
 
 let failed = 0;
@@ -126,6 +133,12 @@ assert(
   reloaded.player.equipment,
 );
 assert(localStorage.getItem(SAVE_KEY) !== null, "save payload is written to localStorage");
+assert(loadHudMinimized() === false, "HUD starts expanded when no preference is saved");
+saveHudMinimized(true);
+assert(loadHudMinimized() === true, "minimized HUD preference survives reload");
+assert(localStorage.getItem(HUD_PREF_KEY) === "1", "minimized HUD preference is written to localStorage");
+saveHudMinimized(false);
+assert(loadHudMinimized() === false, "expanded HUD preference survives reload");
 
 if (failed > 0) {
   console.error(`\n${failed} depot/equipment test(s) failed`);

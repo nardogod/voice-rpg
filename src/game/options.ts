@@ -16,6 +16,7 @@ export interface OptionUiContext {
   nearMerchant: boolean;
   inVillage: boolean;
   bagOpen?: boolean;
+  hudMinimized?: boolean;
 }
 
 export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
@@ -47,7 +48,7 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
     },
     {
       n: 2,
-      label: ctx.bagOpen ? (pt ? "Fechar Bolsa" : "Close Bag") : pt ? "Abrir Bolsa" : "Open Bag",
+      label: ctx.hudMinimized ? (pt ? "Expandir" : "Expand") : pt ? "Minimizar" : "Minimize",
       say: "2",
     },
     { n: 3, label: pt ? "Poção HP" : "HP Potion", say: "3" },
