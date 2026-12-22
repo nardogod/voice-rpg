@@ -52,8 +52,23 @@ const WORD_NUMS: Record<string, number> = {
   eleven: 11,
   doze: 12,
   twelve: 12,
+  treze: 13,
+  thirteen: 13,
+  quatorze: 14,
+  catorze: 14,
+  fourteen: 14,
   quinze: 15,
   fifteen: 15,
+  dezesseis: 16,
+  sixteen: 16,
+  dezessete: 17,
+  seventeen: 17,
+  dezoito: 18,
+  eighteen: 18,
+  dezenove: 19,
+  nineteen: 19,
+  vinte: 20,
+  twenty: 20,
 };
 
 function parseSteps(norm: string): number {
@@ -121,6 +136,36 @@ const OPTION_LABEL_WORDS = new Set([
   "depot",
   "deposito",
 ]);
+
+function parseAutoWalk(norm: string): ParsedCommand | null {
+  const match = norm.match(
+    /^(?:corre|correr|run)\s+(?:para\s+(?:o\s+|a\s+)?)?(norte|sul|leste|oeste|last|north|south|east|west|cima|baixo|direita|esquerda|up|down|left|right)(?:\s+(\d{1,2}|um|uma|dois|duas|tres|three|quatro|four|cinco|five|seis|six|sete|seven|oito|eight|nove|nine|dez|ten|onze|eleven|doze|twelve|treze|thirteen|quatorze|catorze|fourteen|quinze|fifteen|dezesseis|sixteen|dezessete|seventeen|dezoito|eighteen|dezenove|nineteen|vinte|twenty))?$/,
+  );
+  if (!match) return null;
+  const dirToken = match[1];
+  let dir: Direction = "north";
+  if (dirToken === "sul" || dirToken === "south" || dirToken === "baixo" || dirToken === "down") dir = "south";
+  else if (
+    dirToken === "leste" ||
+    dirToken === "east" ||
+    dirToken === "direita" ||
+    dirToken === "right" ||
+    dirToken === "last"
+  ) {
+    dir = "east";
+  } else if (
+    dirToken === "oeste" ||
+    dirToken === "west" ||
+    dirToken === "esquerda" ||
+    dirToken === "left"
+  ) {
+    dir = "west";
+  }
+  if (!match[2]) return { type: "auto_walk", dir, steps: null };
+  const raw = match[2];
+  const steps = /^\d{1,2}$/.test(raw) ? parseInt(raw, 10) : WORD_NUMS[raw] ?? 1;
+  return { type: "auto_walk", dir, steps: Math.max(1, Math.min(steps, 20)) };
+}
 
 function parseBareNumber(token: string): number | null {
   if (/^\d{1,2}$/.test(token)) return parseInt(token, 10);
@@ -232,9 +277,9 @@ function resolveNumberedOption(
       case 3:
         return { type: "spell", spell: voc.spells[1] };
       case 4:
-        return { type: "use_item", itemQuery: "health potion" };
+        return { type: "kaitar" };
       case 5:
-        return { type: "use_item", itemQuery: "mana potion" };
+        return { type: "auto_attack" };
       default:
         return { type: "flee" };
     }
@@ -319,16 +364,36 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     if (/\b(botas|boots)\b/.test(q)) return { type: "unequip_item", slot: "boots" };
     if (/\b(escudo|shield|broquel|buckler)\b/.test(q)) return { type: "unequip_item", slot: "shield" };
     if (/\b(anel|ring)\b/.test(q)) return { type: "unequip_item", slot: "ring" };
-    if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe)\b/.test(q)) {
-      return {
-        type: "blocked",
-        reason:
-          curLang === "pt"
-            ? "REGRA BLOQUEADA: Equipe outra arma para trocar a arma atual."
-            : "RULE BLOCKED: Equip another weapon to replace the current one.",
-      };
+    if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe|maca|mace)\b/.test(q)) {
+      return { type: "unequip_item", slot: "weapon" };
     }
   }
+
+  if (norm === "para" || norm === "parar" || norm === "chega" || norm === "stop") {
+    return { type: "stop_auto" };
+  }
+
+  if (
+    /\b(kaitar|kaita|kite|kiting)\b/.test(norm) ||
+    norm === "kaita"
+  ) {
+    return { type: "kaitar" };
+  }
+
+  if (
+    /\b(atacar ate o monstro morrer|atacar ate morrer|auto atacar|auto attack|attack until dead|attack until the monster dies)\b/.test(
+      norm,
+    )
+  ) {
+    return { type: "auto_attack" };
+  }
+
+  if (/\b(passar|fim de turno|end turn|passar turno)\b/.test(norm)) {
+    return { type: "end_turn" };
+  }
+
+  const autoWalk = parseAutoWalk(norm);
+  if (autoWalk) return autoWalk;
 
   if (/\b(respawn|reviver|renascer)\b/.test(norm)) {
     return { type: "respawn" };

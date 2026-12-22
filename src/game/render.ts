@@ -1,7 +1,8 @@
-import { MAP_H, MAP_W, MONSTERS, TILE_GRID, TILE_PX, VOCATIONS } from "./data";
+import { MAP_H, MAP_W, MONSTERS, TILE_GRID, TILE_PX } from "./data";
 import type {
   FloatingFx,
   GameState,
+  ItemDef,
   Lang,
   MapMonster,
   PlayerState,
@@ -192,11 +193,139 @@ export function drawMonster(
   ctx.fillRect(px + 5, m.y * TILE_PX + 3, Math.round(22 * ratio), 2);
 }
 
+function drawBootsLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
+  const { primary, secondary } = item.visual.palette;
+  ctx.fillStyle = primary;
+  ctx.fillRect(px + 9, py + 24, 5, 4);
+  ctx.fillRect(px + 18, py + 24, 5, 4);
+  ctx.fillStyle = secondary;
+  ctx.fillRect(px + 9, py + 27, 6, 2);
+  ctx.fillRect(px + 18, py + 27, 6, 2);
+}
+
+function drawLegsLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
+  const { primary, secondary } = item.visual.palette;
+  ctx.fillStyle = primary;
+  ctx.fillRect(px + 10, py + 20, 5, 6);
+  ctx.fillRect(px + 17, py + 20, 5, 6);
+  ctx.fillStyle = secondary;
+  ctx.fillRect(px + 10, py + 20, 5, 1);
+  ctx.fillRect(px + 17, py + 20, 5, 1);
+}
+
+function drawArmorLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
+  const { primary, secondary, accent } = item.visual.palette;
+  ctx.fillStyle = primary;
+  if (item.visual.shape === "robe") {
+    ctx.fillRect(px + 8, py + 13, 16, 12);
+    ctx.fillRect(px + 7, py + 22, 18, 3);
+  } else {
+    ctx.fillRect(px + 8, py + 13, 16, 10);
+  }
+  ctx.fillStyle = secondary;
+  ctx.fillRect(px + 8, py + 13, 16, 2);
+  ctx.fillStyle = accent;
+  ctx.fillRect(px + 15, py + 16, 2, 5);
+}
+
+function drawHelmetLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
+  const { primary, secondary, accent } = item.visual.palette;
+  ctx.fillStyle = primary;
+  if (item.visual.shape === "hat") {
+    ctx.fillRect(px + 11, py + 1, 10, 5);
+    ctx.fillRect(px + 7, py + 5, 18, 3);
+    ctx.fillStyle = accent;
+    ctx.fillRect(px + 14, py + 2, 4, 2);
+  } else {
+    ctx.fillRect(px + 9, py + 2, 14, 6);
+    ctx.fillStyle = secondary;
+    ctx.fillRect(px + 9, py + 6, 14, 2);
+    ctx.fillStyle = accent;
+    ctx.fillRect(px + 14, py + 3, 4, 2);
+  }
+}
+
+function drawShieldLayer(
+  ctx: CanvasRenderingContext2D,
+  item: ItemDef,
+  px: number,
+  py: number,
+  facingWest: boolean,
+) {
+  const { primary, secondary, accent } = item.visual.palette;
+  const sx = facingWest ? px + 23 : px + 3;
+  ctx.fillStyle = primary;
+  if (item.visual.shape === "buckler") {
+    ctx.fillRect(sx, py + 15, 6, 6);
+    ctx.fillStyle = accent;
+    ctx.fillRect(sx + 2, py + 17, 2, 2);
+  } else {
+    ctx.fillRect(sx, py + 13, 6, 10);
+    ctx.fillStyle = secondary;
+    ctx.fillRect(sx + 1, py + 14, 4, 8);
+    ctx.fillStyle = accent;
+    ctx.fillRect(sx + 2, py + 16, 2, 3);
+  }
+}
+
+function drawWeaponLayer(
+  ctx: CanvasRenderingContext2D,
+  item: ItemDef,
+  px: number,
+  py: number,
+  facingWest: boolean,
+) {
+  const { primary, secondary, accent, glow } = item.visual.palette;
+  const hx = facingWest ? px + 2 : px + 25;
+  const family = item.weaponFamily;
+  if (glow) {
+    ctx.fillStyle = glow;
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(hx - 1, py + 6, 6, 6);
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = secondary;
+  ctx.fillRect(hx + 1, py + 12, 2, 10);
+  ctx.fillStyle = primary;
+  if (family === "wand") {
+    ctx.fillRect(hx, py + 8, 4, 4);
+    ctx.fillStyle = accent;
+    ctx.fillRect(hx + 1, py + 9, 2, 2);
+  } else if (family === "rod") {
+    ctx.fillRect(hx, py + 7, 5, 5);
+    ctx.fillStyle = accent;
+    ctx.fillRect(hx + 1, py + 8, 3, 3);
+  } else if (family === "axe") {
+    ctx.fillRect(facingWest ? hx - 2 : hx, py + 9, 6, 5);
+    ctx.fillStyle = accent;
+    ctx.fillRect(facingWest ? hx - 2 : hx + 4, py + 10, 2, 3);
+  } else if (family === "club") {
+    if (item.visual.shape === "mace") {
+      ctx.fillRect(hx - 1, py + 8, 6, 6);
+      ctx.fillStyle = accent;
+      ctx.fillRect(hx, py + 9, 4, 2);
+    } else {
+      ctx.fillRect(hx, py + 8, 4, 6);
+      ctx.fillStyle = accent;
+      ctx.fillRect(hx + 1, py + 9, 2, 2);
+    }
+  } else if (family === "spear") {
+    ctx.fillRect(hx + 1, py + 4, 2, 16);
+    ctx.fillStyle = accent;
+    ctx.fillRect(hx, py + 3, 4, 3);
+  } else {
+    ctx.fillRect(hx + 1, py + 5, 2, 12);
+    ctx.fillStyle = accent;
+    ctx.fillRect(hx, py + 4, 4, 3);
+  }
+}
+
 export function drawPlayer(ctx: CanvasRenderingContext2D, player: PlayerState, now: number) {
-  const voc = VOCATIONS[player.vocation];
   const bob = Math.sin(now / 220) * 1.2;
   const px = player.x * TILE_PX;
   const py = player.y * TILE_PX + bob;
+  const facingWest = player.facing === "west";
+  const eq = player.equipment;
 
   ctx.fillStyle = "rgba(0,0,0,0.4)";
   ctx.fillRect(px + 6, player.y * TILE_PX + 26, 20, 4);
@@ -209,14 +338,25 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: PlayerState, n
     ctx.stroke();
   }
 
-  ctx.fillStyle = voc.spriteColor;
-  ctx.fillRect(px + 8, py + 13, 16, 13);
-
+  // Fixed base body. Gear never replaces this silhouette wholesale.
+  ctx.fillStyle = "#c8b39a";
+  ctx.fillRect(px + 10, py + 21, 5, 6);
+  ctx.fillRect(px + 17, py + 21, 5, 6);
+  ctx.fillRect(px + 9, py + 26, 6, 2);
+  ctx.fillRect(px + 17, py + 26, 6, 2);
+  ctx.fillStyle = "#9aa3ad";
+  ctx.fillRect(px + 9, py + 13, 14, 9);
   ctx.fillStyle = "#f5cba7";
   ctx.fillRect(px + 10, py + 5, 12, 9);
+  ctx.fillRect(px + 6, py + 14, 3, 8);
+  ctx.fillRect(px + 23, py + 14, 3, 8);
+  ctx.fillStyle = "#6d4c41";
+  ctx.fillRect(px + 10, py + 4, 12, 3);
 
-  ctx.fillStyle = voc.accentColor;
-  ctx.fillRect(px + 9, py + 3, 14, 4);
+  if (eq.boots) drawBootsLayer(ctx, eq.boots, px, py);
+  if (eq.legs) drawLegsLayer(ctx, eq.legs, px, py);
+  if (eq.armor) drawArmorLayer(ctx, eq.armor, px, py);
+  if (eq.head) drawHelmetLayer(ctx, eq.head, px, py);
 
   ctx.fillStyle = "#111";
   if (player.facing === "east") {
@@ -228,12 +368,8 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, player: PlayerState, n
     ctx.fillRect(px + 18, py + 9, 2, 2);
   }
 
-  ctx.fillStyle = "#ecf0f1";
-  if (player.facing === "west") {
-    ctx.fillRect(px + 4, py + 14, 4, 9);
-  } else {
-    ctx.fillRect(px + 24, py + 14, 4, 9);
-  }
+  if (eq.shield) drawShieldLayer(ctx, eq.shield, px, py, facingWest);
+  if (eq.weapon) drawWeaponLayer(ctx, eq.weapon, px, py, facingWest);
 }
 
 export function renderWorld(

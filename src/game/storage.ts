@@ -19,7 +19,7 @@ interface SavedEquipment {
   armor: string | null;
   legs: string | null;
   boots: string | null;
-  weapon: string;
+  weapon: string | null;
   shield: string | null;
   ring: string | null;
 }
@@ -74,7 +74,7 @@ function serializeEquipment(state: GameState): SavedEquipment {
     armor: eq.armor?.id ?? null,
     legs: eq.legs?.id ?? null,
     boots: eq.boots?.id ?? null,
-    weapon: eq.weapon.id,
+    weapon: eq.weapon?.id ?? "",
     shield: eq.shield?.id ?? null,
     ring: state.player.equippedRing?.id ?? null,
   };
@@ -85,14 +85,14 @@ function deserializeEquipment(
   fallback: EquipmentState,
 ): { equipment: EquipmentState; ring: ItemDef | null } {
   if (!saved) return { equipment: fallback, ring: null };
-  const weapon = itemById(saved.weapon) ?? fallback.weapon;
+  const weapon = saved.weapon ? itemById(saved.weapon) : null;
   return {
     equipment: {
       head: itemById(saved.head),
       armor: itemById(saved.armor),
       legs: itemById(saved.legs),
       boots: itemById(saved.boots),
-      weapon: weapon.kind === "weapon" ? weapon : fallback.weapon,
+      weapon: weapon && weapon.kind === "weapon" ? weapon : saved.weapon ? fallback.weapon : null,
       shield: itemById(saved.shield),
     },
     ring: itemById(saved.ring),
@@ -136,7 +136,8 @@ export function saveGameProgress(state: GameState): void {
 
 export function applyPersistedProgress(state: GameState): GameState {
   const saved = loadSaveData();
-  const depot = deserializeInv(saved.depot);
+  const savedDepot = deserializeInv(saved.depot);
+  const depot = savedDepot.length > 0 || saved.characters[state.player.vocation] ? savedDepot : state.depot;
   const character = saved.characters[state.player.vocation];
   if (!character) {
     return { ...state, depot };

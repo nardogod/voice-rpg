@@ -83,11 +83,34 @@ export function createStarterEquipment(voc: VocationDef): EquipmentState {
   };
 }
 
+export function starterBackpackExtras(vocId: VocationId): ItemDef[] {
+  if (vocId === "knight") return [ITEMS.hand_axe, ITEMS.wooden_club];
+  if (vocId === "paladin") return [ITEMS.hand_axe, ITEMS.club];
+  if (vocId === "sorcerer") return [ITEMS.wand_of_dragonbreath, ITEMS.apprentice_wand];
+  return [ITEMS.moonlight_rod];
+}
+
+export function createStarterDepot(): InventoryEntry[] {
+  return [
+    { item: ITEMS.wand_of_decay, qty: 1 },
+    { item: ITEMS.necrotic_rod, qty: 1 },
+    { item: ITEMS.axe, qty: 1 },
+    { item: ITEMS.hatchet, qty: 1 },
+    { item: ITEMS.studded_club, qty: 1 },
+    { item: ITEMS.mace, qty: 1 },
+    { item: ITEMS.chain_armor, qty: 1 },
+    { item: ITEMS.brass_shield, qty: 1 },
+  ];
+}
+
 export function createStarterInventory(voc: VocationDef): InventoryEntry[] {
   const entries: InventoryEntry[] = [
     { item: voc.starterWeapon, qty: 1 },
     { item: ITEMS.health_potion, qty: 1 },
   ];
+  for (const extra of starterBackpackExtras(voc.id)) {
+    entries.push({ item: extra, qty: 1 });
+  }
   for (const piece of [
     voc.starterGear.head,
     voc.starterGear.armor,
@@ -108,6 +131,7 @@ export function equipmentDefense(player: PlayerState): number {
     (eq.legs?.defBonus ?? 0) +
     (eq.boots?.defBonus ?? 0) +
     (eq.shield?.defBonus ?? 0) +
+    (eq.weapon?.defBonus ?? eq.weapon?.defense ?? 0) +
     (player.equippedRing?.defBonus ?? 0)
   );
 }
@@ -118,7 +142,7 @@ export function equipmentAttackBonus(player: PlayerState): number {
 
 export function isItemEquipped(player: PlayerState, itemId: string): boolean {
   return (
-    player.equipment.weapon.id === itemId ||
+    player.equipment.weapon?.id === itemId ||
     player.equipment.head?.id === itemId ||
     player.equipment.armor?.id === itemId ||
     player.equipment.legs?.id === itemId ||
@@ -147,13 +171,14 @@ export function applyEquip(player: PlayerState, item: ItemDef): PlayerState {
 }
 
 export function applyUnequip(player: PlayerState, slot: EquipSlot | "ring"): PlayerState {
-  if (slot === "weapon") return player;
   if (slot === "ring") {
     return { ...player, equippedRing: null };
   }
+  const equipment: EquipmentState = { ...player.equipment, [slot]: null };
   return {
     ...player,
-    equipment: { ...player.equipment, [slot]: null },
+    equipment,
+    equippedWeapon: equipment.weapon,
   };
 }
 
@@ -217,7 +242,8 @@ export function createInitialState(vocId: VocationId, started: boolean, lang: La
     monsters: createInitialMonsters(),
     activeMonsterUid: null,
     quests: createInitialQuests(),
-    depot: [],
+    depot: createStarterDepot(),
+    combatTurn: null,
     logs: [{ id: 1, kind: "narrator", text: intro }],
     nextLogId: 2,
   };

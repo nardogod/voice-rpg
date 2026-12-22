@@ -337,6 +337,27 @@ input {
   min-width: 0;
 }
 
+.equip-slot-head,
+.inv-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.item-icon {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.item-icon-empty {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px dashed var(--border);
+  flex-shrink: 0;
+}
+
 .depot-block {
   display: flex;
   flex-direction: column;

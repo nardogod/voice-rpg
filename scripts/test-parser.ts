@@ -141,14 +141,14 @@ const cases: Case[] = [
   {
     input: "four",
     ctx: combatCtx,
-    describe: "combat option 4 HP potion",
-    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "health potion",
+    describe: "combat option 4 kaitar",
+    expect: (cmd) => cmd?.type === "kaitar",
   },
   {
     input: "cinco",
     ctx: combatCtx,
-    describe: "combat option 5 MP potion",
-    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "mana potion",
+    describe: "combat option 5 auto attack",
+    expect: (cmd) => cmd?.type === "auto_attack",
   },
   {
     input: "6",
@@ -238,6 +238,48 @@ const cases: Case[] = [
     input: "leste",
     describe: "spoken leste still moves east",
     expect: (cmd) => isMove(cmd, "east", 1),
+  },
+  { input: "kaitar", describe: "kaitar kite command", expect: (cmd) => cmd?.type === "kaitar" },
+  { input: "kaitá", describe: "kaita kite command", expect: (cmd) => cmd?.type === "kaitar" },
+  { input: "kite", describe: "kite command", expect: (cmd) => cmd?.type === "kaitar" },
+  {
+    input: "atacar até o monstro morrer",
+    describe: "auto attack until monster dies",
+    expect: (cmd) => cmd?.type === "auto_attack",
+  },
+  {
+    input: "atacar até morrer",
+    describe: "auto attack until dies",
+    expect: (cmd) => cmd?.type === "auto_attack",
+  },
+  { input: "auto atacar", describe: "auto atacar", expect: (cmd) => cmd?.type === "auto_attack" },
+  { input: "para", describe: "para stops auto actions", expect: (cmd) => cmd?.type === "stop_auto" },
+  { input: "parar", describe: "parar stops auto actions", expect: (cmd) => cmd?.type === "stop_auto" },
+  { input: "chega", describe: "chega stops auto actions", expect: (cmd) => cmd?.type === "stop_auto" },
+  {
+    input: "corre leste",
+    describe: "corre leste starts continuous east walk",
+    expect: (cmd) => cmd?.type === "auto_walk" && cmd.dir === "east" && cmd.steps === null,
+  },
+  {
+    input: "correr norte",
+    describe: "correr norte starts continuous north walk",
+    expect: (cmd) => cmd?.type === "auto_walk" && cmd.dir === "north" && cmd.steps === null,
+  },
+  {
+    input: "corre leste dez",
+    describe: "corre leste dez walks 10 east",
+    expect: (cmd) => cmd?.type === "auto_walk" && cmd.dir === "east" && cmd.steps === 10,
+  },
+  {
+    input: "corre norte 5",
+    describe: "corre norte 5 walks 5 north",
+    expect: (cmd) => cmd?.type === "auto_walk" && cmd.dir === "north" && cmd.steps === 5,
+  },
+  {
+    input: "corre direita",
+    describe: "corre direita walks east",
+    expect: (cmd) => cmd?.type === "auto_walk" && cmd.dir === "east" && cmd.steps === null,
   },
   {
     input: "redemoinho",

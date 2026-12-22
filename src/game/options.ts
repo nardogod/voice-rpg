@@ -29,8 +29,8 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
       { n: 1, label: pt ? "Atacar" : "Attack", say: "1" },
       { n: 2, label: `${spell1} (${voc.spells[0].manaCost} MP)`, say: "2" },
       { n: 3, label: `${spell2} (${voc.spells[1].manaCost} MP)`, say: "3" },
-      { n: 4, label: pt ? "Poção HP" : "HP Potion", say: "4" },
-      { n: 5, label: pt ? "Poção MP" : "MP Potion", say: "5" },
+      { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
+      { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },
       { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },
     ];
   }

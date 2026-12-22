@@ -27,6 +27,10 @@ The game also shows numbered options. In exploration, `1` toggles the map, `2` o
 
 Say `bag`, `bolsa`, `mochila`, `abrir bag`, `abrir bolsa`, `fechar bag`, or `fechar bolsa` to toggle the backpack without stopping hands-free recognition. Equipped body items (helmet, armor, legs, boots, weapon, shield) sit in the panel directly below the map. The global Depot is shared across cities, saved in `localStorage`, and usable only inside Safe Village.
 
+Each item has its own icon. The map sprite is a paper doll: a fixed base body plus independent boots, legs, armor, helmet, shield, and weapon layers driven only by the equipped item in that slot.
+
+In combat you get 2 actions per turn, then the monster counterattacks after 1.3s. `kaitar` / `kite` steps 1 SQM away and attacks. `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends. `corre leste` / `corre norte 5` walks tile by tile. Say `para`, `parar`, or `chega` to stop auto-walk or auto-attack.
+
 ## GitHub Pages
 
 Pushes to `main` build with Vite (`base: "/voice-rpg/"`) and deploy through `.github/workflows/deploy-pages.yml`. In the repository settings, set Pages source to **GitHub Actions**.

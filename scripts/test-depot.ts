@@ -59,8 +59,10 @@ const start = createInitialState("knight", true, "pt");
 assert(start.player.x === 5 && start.player.y === 8, "starts in Safe Village");
 assert(start.player.equipment.head?.id === "leather_helmet", "knight starts with leather helmet");
 assert(start.player.equipment.armor?.id === "leather_armor", "knight starts with leather armor");
-assert(start.player.equipment.weapon.id === "wooden_club", "knight starts with wooden club");
-assert(equipmentDefense(start.player) === 7, "starter knight defense is 7", equipmentDefense(start.player));
+assert(start.player.equipment.weapon?.id === "club", "knight starts with Club");
+assert(equipmentDefense(start.player) === 14, "starter knight defense includes Club Def 7", equipmentDefense(start.player));
+assert(start.depot.some((entry) => entry.item.id === "wand_of_decay"), "starter depot seeds Wand of Decay");
+assert(start.player.inventory.some((entry) => entry.item.id === "hand_axe"), "knight backpack seeds Hand Axe");
 
 const outside = villageState();
 outside.player.x = 12;
@@ -80,7 +82,7 @@ assert(
 const missing = depositToDepot(deposited.state, "dwarven axe", 1, "pt");
 assert(!missing.ok, "cannot deposit an unowned item", missing.message);
 
-const worn = depositToDepot(city, "wooden club", 1, "pt");
+const worn = depositToDepot(city, "club", 1, "pt");
 assert(!worn.ok, "cannot deposit equipped unique gear", worn.message);
 
 const unequipped = {

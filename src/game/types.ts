@@ -12,6 +12,26 @@ export type ItemKind =
   | "legs"
   | "boots"
   | "shield";
+export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear";
+export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
+export type ItemShape =
+  | "helmet"
+  | "hat"
+  | "armor"
+  | "robe"
+  | "legs"
+  | "boots"
+  | "shield"
+  | "buckler"
+  | "wand"
+  | "rod"
+  | "axe"
+  | "club"
+  | "mace"
+  | "sword"
+  | "spear"
+  | "potion"
+  | "ring";
 export type TileType =
   | "grass"
   | "dark_grass"
@@ -64,6 +84,18 @@ export interface StarterGear {
   shield: ItemDef | null;
 }
 
+export interface ItemPalette {
+  primary: string;
+  secondary: string;
+  accent: string;
+  glow?: string;
+}
+
+export interface ItemVisual {
+  shape: ItemShape;
+  palette: ItemPalette;
+}
+
 export interface ItemDef {
   id: string;
   name: string;
@@ -76,6 +108,13 @@ export interface ItemDef {
   healMana?: number;
   atkBonus?: number;
   defBonus?: number;
+  attack?: number;
+  defense?: number;
+  element?: DamageElement;
+  range?: number;
+  weight?: number;
+  weaponFamily?: WeaponFamily;
+  visual: ItemVisual;
   value: number;
   aliases: string[];
 }
@@ -85,8 +124,16 @@ export interface EquipmentState {
   armor: ItemDef | null;
   legs: ItemDef | null;
   boots: ItemDef | null;
-  weapon: ItemDef;
+  weapon: ItemDef | null;
   shield: ItemDef | null;
+}
+
+export interface CombatTurnState {
+  actionsLeft: number;
+  walked: boolean;
+  spelled: boolean;
+  autoAttack: boolean;
+  waitingCounter: boolean;
 }
 
 export interface InventoryEntry {
@@ -169,7 +216,7 @@ export interface PlayerState {
   x: number;
   y: number;
   facing: Direction;
-  equippedWeapon: ItemDef;
+  equippedWeapon: ItemDef | null;
   equippedRing: ItemDef | null;
   equipment: EquipmentState;
   shieldTurns: number;
@@ -184,6 +231,7 @@ export interface GameState {
   activeMonsterUid: string | null;
   quests: QuestState[];
   depot: InventoryEntry[];
+  combatTurn: CombatTurnState | null;
   logs: LogEntry[];
   nextLogId: number;
 }
@@ -198,6 +246,11 @@ export type GameAction =
   | { type: "depot_deposit"; itemQuery: string; qty?: number }
   | { type: "depot_withdraw"; itemQuery: string; qty?: number }
   | { type: "flee" }
+  | { type: "kaitar" }
+  | { type: "auto_attack" }
+  | { type: "stop_auto" }
+  | { type: "end_turn" }
+  | { type: "auto_walk"; dir: Direction; steps: number | null }
   | { type: "rest" }
   | { type: "buy"; itemId: "health_potion" | "mana_potion" }
   | { type: "respawn" }
