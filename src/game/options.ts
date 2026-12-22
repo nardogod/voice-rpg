@@ -15,6 +15,7 @@ export interface OptionUiContext {
   nearFountain: boolean;
   nearMerchant: boolean;
   inVillage: boolean;
+  bagOpen?: boolean;
 }
 
 export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
@@ -28,27 +29,35 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
       { n: 1, label: pt ? "Atacar" : "Attack", say: "1" },
       { n: 2, label: `${spell1} (${voc.spells[0].manaCost} MP)`, say: "2" },
       { n: 3, label: `${spell2} (${voc.spells[1].manaCost} MP)`, say: "3" },
-      { n: 4, label: pt ? "Poção HP" : "HP Potion", say: "4" },
-      { n: 5, label: pt ? "Poção MP" : "MP Potion", say: "5" },
+      { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
+      { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },
       { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },
     ];
   }
 
-  let option6 = pt ? "Poção HP" : "HP Potion";
-  if (ctx.nearFountain) option6 = pt ? "Curar na Fonte" : "Heal at Fountain";
-  else if (ctx.nearMerchant || ctx.inVillage) option6 = pt ? "Comprar Poção" : "Buy Potion";
+  let option5 = pt ? "Atacar" : "Attack";
+  if (ctx.nearFountain) option5 = pt ? "Curar na Fonte" : "Heal at Fountain";
+  else if (ctx.nearMerchant || ctx.inVillage) option5 = pt ? "Comprar Poção" : "Buy Potion";
 
   return [
-    { n: 1, label: pt ? "Norte" : "North", say: "1" },
-    { n: 2, label: pt ? "Sul" : "South", say: "2" },
-    { n: 3, label: pt ? "Leste" : "East", say: "3" },
-    { n: 4, label: pt ? "Oeste" : "West", say: "4" },
     {
-      n: 5,
+      n: 1,
       label: ctx.mapOpen ? (pt ? "Fechar Mapa" : "Close Map") : pt ? "Abrir Mapa" : "Open Map",
-      say: "5",
+      say: "1",
     },
-    { n: 6, label: option6, say: "6" },
+    {
+      n: 2,
+      label: ctx.bagOpen ? (pt ? "Fechar Bolsa" : "Close Bag") : pt ? "Abrir Bolsa" : "Open Bag",
+      say: "2",
+    },
+    { n: 3, label: pt ? "Poção HP" : "HP Potion", say: "3" },
+    { n: 4, label: pt ? "Poção MP" : "MP Potion", say: "4" },
+    { n: 5, label: option5, say: "5" },
+    {
+      n: 6,
+      label: ctx.inVillage ? "Depot" : pt ? "Depot (vila)" : "Depot (city)",
+      say: "6",
+    },
   ];
 }
 

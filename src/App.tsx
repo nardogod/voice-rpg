@@ -18,19 +18,37 @@ import {
   VOCATIONS,
 } from "./game/data";
 import {
+  canReach,
+  canSpendAction,
+  findKiteStep,
+  spendAction,
+  startCombatTurn,
+  stepMonsterToward,
+  chebyshev,
+} from "./game/combat";
+import { depositToDepot, withdrawFromDepot } from "./game/depot";
+import { ItemIcon } from "./game/icons";
+import {
   addInventoryItem,
+  applyEquip,
+  applyUnequip,
   createInitialState,
+  equipmentAttackBonus,
+  equipmentDefense,
   findOwnedItemByQuery,
   getZoneAt,
   getZoneName,
+  isItemEquipped,
   isNearTile,
   isWalkable,
   normalizeText,
   randInt,
   removeInventoryItem,
+  slotForItem,
 } from "./game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
+import { applyPersistedProgress, saveGameProgress } from "./game/storage";
 import { renderWorld } from "./game/render";
 import {
   playAttackSfx,
@@ -46,10 +64,13 @@ import {
   unlockAudio,
 } from "./game/sfx";
 import type {
+  Direction,
+  EquipSlot,
   FloatingFx,
   GameAction,
   GameState,
   InventoryEntry,
+  ItemDef,
   Lang,
   LogEntry,
   MapMonster,
@@ -68,6 +89,25 @@ import {
 } from "./speech";
 import { VoiceDiagnostic } from "./VoiceDiagnostic";
 
+function itemBonusLabel(item: ItemDef): string {
+  if (item.kind === "weapon") {
+    const bits = [`${item.minDmg}–${item.maxDmg} dmg`];
+    if (item.attack) bits.push(`Atk ${item.attack}`);
+    if (item.defense) bits.push(`Def ${item.defense}`);
+    if (item.element && item.element !== "physical") bits.push(item.element);
+    if (item.range) bits.push(`R${item.range}`);
+    if (item.spellBonus) bits.push(`+${item.spellBonus} spell`);
+    return bits.join(" · ");
+  }
+  if (item.kind === "ring") {
+    return `+${item.atkBonus ?? 0} ATK / +${item.defBonus ?? 0} DEF`;
+  }
+  if (item.kind === "consumable") {
+    return item.healHp ? `+${item.healHp} HP` : `+${item.healMana} MP`;
+  }
+  return `+${item.defBonus ?? 0} DEF`;
+}
+
 export default function App() {
   const [lang, setLang] = useState<Lang>("pt");
   const [ttsEnabled, setTtsEnabled] = useState<boolean>(false);
@@ -83,10 +123,16 @@ export default function App() {
   const [voiceStatus, setVoiceStatus] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
   const [showMap, setShowMap] = useState<boolean>(false);
+  const [bagOpen, setBagOpen] = useState<boolean>(false);
+  const [depotOpen, setDepotOpen] = useState<boolean>(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const counterTimerRef = useRef<number | null>(null);
+  const autoWalkTimerRef = useRef<number | null>(null);
+  const autoAttackTimerRef = useRef<number | null>(null);
+  const autoWalkRef = useRef<{ dir: Direction; remaining: number | null } | null>(null);
+  const runActionRef = useRef<(action: GameAction) => string>(() => "");
   const respawnTimersRef = useRef<number[]>([]);
   const exploreStepsRef = useRef(0);
   const gameRef = useRef<GameState>(game);
@@ -95,6 +141,7 @@ export default function App() {
   const flashRef = useRef<SpellFlash[]>([]);
   const fxIdRef = useRef<number>(1);
   const showMapRef = useRef<boolean>(false);
+  const bagOpenRef = useRef<boolean>(false);
   const speechCursorRef = useRef(createContinuousSpeechCursor());
   const latestFullTranscriptRef = useRef("");
   const latestTailRef = useRef("");
@@ -131,6 +178,12 @@ export default function App() {
       if (counterTimerRef.current !== null) {
         window.clearTimeout(counterTimerRef.current);
       }
+      if (autoWalkTimerRef.current !== null) {
+        window.clearTimeout(autoWalkTimerRef.current);
+      }
+      if (autoAttackTimerRef.current !== null) {
+        window.clearTimeout(autoAttackTimerRef.current);
+      }
       for (const timerId of respawnTimersRef.current) {
         window.clearTimeout(timerId);
       }
@@ -160,6 +213,14 @@ export default function App() {
   useEffect(() => {
     showMapRef.current = showMap;
   }, [showMap]);
+
+  useEffect(() => {
+    bagOpenRef.current = bagOpen;
+  }, [bagOpen]);
+
+  useEffect(() => {
+    saveGameProgress(game);
+  }, [game]);
 
   useEffect(() => {
     setSfxEnabled(sfxEnabled);
@@ -234,8 +295,7 @@ export default function App() {
   ): { player: PlayerState; text: string; dmg: number } => {
     const tpl = MONSTERS[monster.templateId];
     let rawDmg = randInt(tpl.minAtk, tpl.maxAtk);
-    const ringDef = player.equippedRing?.defBonus ?? 0;
-    rawDmg = Math.max(1, rawDmg - ringDef);
+    rawDmg = Math.max(1, rawDmg - equipmentDefense(player));
     let nextShield = player.shieldTurns;
     if (nextShield > 0) {
       rawDmg = Math.max(1, Math.floor(rawDmg * 0.5));
@@ -459,14 +519,39 @@ export default function App() {
               gameRef.current = prev;
               return prev;
             }
-            const counter = resolveMonsterCounterattack(prev.player, monster, curLang);
+            const chased = stepMonsterToward(monster, prev.player, prev.monsters);
+            const chasedMonsters = prev.monsters.map((m: MapMonster) =>
+              m.uid === chased.uid ? chased : m,
+            );
+            const inMelee = chebyshev(prev.player.x, prev.player.y, chased.x, chased.y) <= 1;
+            const autoAttack = Boolean(prev.combatTurn?.autoAttack);
+            if (!inMelee) {
+              const missText =
+                curLang === "pt"
+                  ? `${MONSTERS[chased.templateId].namePt} avançou, mas ainda não alcançou você.`
+                  : `${MONSTERS[chased.templateId].name} advanced, but has not reached you yet.`;
+              counterVoice = missText;
+              const entry: LogEntry = { id: prev.nextLogId, kind: "combat", text: missText };
+              const next: GameState = {
+                ...prev,
+                monsters: chasedMonsters,
+                combatTurn: startCombatTurn(autoAttack),
+                logs: [entry, ...prev.logs].slice(0, 30),
+                nextLogId: prev.nextLogId + 1,
+              };
+              gameRef.current = next;
+              return next;
+            }
+            const counter = resolveMonsterCounterattack(prev.player, chased, curLang);
             counterVoice = counter.text;
             const entry: LogEntry = { id: prev.nextLogId, kind: "combat", text: counter.text };
             const nextLogs: LogEntry[] = [entry, ...prev.logs].slice(0, 30);
             const next: GameState = {
               ...prev,
               player: counter.player,
+              monsters: chasedMonsters,
               activeMonsterUid: counter.player.dead ? null : prev.activeMonsterUid,
+              combatTurn: counter.player.dead ? null : startCombatTurn(autoAttack),
               logs: nextLogs,
               nextLogId: prev.nextLogId + 1,
             };
@@ -480,6 +565,28 @@ export default function App() {
             playDeathSfx();
           }
           speak(counterVoice);
+        }
+        const turn = gameRef.current.combatTurn;
+        if (
+          turn?.autoAttack &&
+          gameRef.current.activeMonsterUid &&
+          !gameRef.current.player.dead
+        ) {
+          if (autoAttackTimerRef.current !== null) {
+            window.clearTimeout(autoAttackTimerRef.current);
+          }
+          autoAttackTimerRef.current = window.setTimeout(() => {
+            autoAttackTimerRef.current = null;
+            if (!gameRef.current.combatTurn?.autoAttack || !gameRef.current.activeMonsterUid) return;
+            runActionRef.current({ type: "attack" });
+            if (
+              gameRef.current.combatTurn?.autoAttack &&
+              (gameRef.current.combatTurn.actionsLeft ?? 0) > 0 &&
+              gameRef.current.activeMonsterUid
+            ) {
+              runActionRef.current({ type: "attack" });
+            }
+          }, 80);
         }
       }, 1300);
     },
@@ -541,6 +648,7 @@ export default function App() {
             ...prev,
             player: respawned,
             activeMonsterUid: null,
+            combatTurn: null,
             logs: addLog(prev.logs, "narrator", msg),
             nextLogId: logId,
           };
@@ -564,19 +672,220 @@ export default function App() {
           ? (prev.monsters.find((m: MapMonster) => m.uid === prev.activeMonsterUid) ?? null)
           : null;
 
-        if (action.type === "move") {
-          if (activeMonster) {
-            const tpl = MONSTERS[activeMonster.templateId];
-            const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+        if (action.type === "stop_auto") {
+          const msg =
+            curLang === "pt" ? "Ações automáticas interrompidas." : "Automatic actions stopped.";
+          spokenSummary = msg;
+          return {
+            ...prev,
+            combatTurn: prev.combatTurn ? { ...prev.combatTurn, autoAttack: false } : null,
+            logs: addLog(prev.logs, "system", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "end_turn") {
+          if (!activeMonster) {
+            const msg = curLang === "pt" ? "Você não está em combate." : "You are not in combat.";
+            spokenSummary = msg;
+            return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
+          }
+          const turn = prev.combatTurn ?? startCombatTurn();
+          if (turn.waitingCounter) {
             const msg =
-              curLang === "pt"
-                ? `REGRA BLOQUEADA: Você está em combate com ${mName}! Ataque, lance magia ou diga "fugir".`
-                : `RULE BLOCKED: You are locked in combat with ${mName}! Attack, cast a spell, or say "flee".`;
+              curLang === "pt" ? "Aguarde o contra-ataque do monstro." : "Wait for the monster counterattack.";
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+          scheduleCounterattack(activeMonster.uid, curLang);
+          const msg = curLang === "pt" ? "Você encerrou o turno." : "You ended your turn.";
+          spokenSummary = msg;
+          return {
+            ...prev,
+            combatTurn: { ...turn, actionsLeft: 0, waitingCounter: true },
+            logs: addLog(prev.logs, "combat", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "auto_attack") {
+          if (!activeMonster) {
+            const msg =
+              curLang === "pt"
+                ? "Nenhum inimigo em combate. Ande até um monstro para lutar."
+                : "No enemy in combat. Move next to a monster to fight.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
+          }
+          prev = {
+            ...prev,
+            combatTurn: { ...(prev.combatTurn ?? startCombatTurn()), autoAttack: true },
+          };
+        }
+
+        if (action.type === "kaitar") {
+          if (!activeMonster) {
+            const msg = curLang === "pt" ? "Kaitar só funciona em combate." : "Kite only works in combat.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+          const turn = prev.combatTurn ?? startCombatTurn();
+          if (turn.waitingCounter || turn.actionsLeft < 2 || turn.walked) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Kaitar precisa das 2 ações do turno."
+                : "RULE BLOCKED: Kite needs both actions of the turn.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+          const step = findKiteStep(prev.player, activeMonster, prev.monsters);
+          if (!step) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Não há SQM livre para kaitar."
+                : "RULE BLOCKED: No free tile to kite onto.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+          const movedPlayer: PlayerState = {
+            ...prev.player,
+            x: step.x,
+            y: step.y,
+            facing: step.dir,
+          };
+          queueSfx(playStepSfx);
+          const spell = VOCATIONS[prev.player.vocation].spells.find((sp) => sp.kind === "damage") ?? null;
+          const useSpell = !canReach(movedPlayer, activeMonster) && spell && movedPlayer.mana >= spell.manaCost;
+          let nextMonsterHp = activeMonster.hp;
+          let nextMana = movedPlayer.mana;
+          let hitText = "";
+          if (canReach(movedPlayer, activeMonster)) {
+            const weapon = movedPlayer.equippedWeapon;
+            const dmg =
+              randInt(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3) +
+              (movedPlayer.level - 1) +
+              equipmentAttackBonus(movedPlayer);
+            nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
+            const wName = weapon
+              ? curLang === "pt"
+                ? weapon.namePt
+                : weapon.name
+              : curLang === "pt"
+                ? "mãos"
+                : "fists";
+            hitText =
+              curLang === "pt"
+                ? `Kaitou e atacou com ${wName} causando ${dmg} de dano.`
+                : `Kited and hit with ${wName} for ${dmg} damage.`;
+            pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
+            queueSfx(playAttackSfx);
+          } else if (useSpell && spell) {
+            nextMana -= spell.manaCost;
+            const dmg = randInt(spell.minVal, spell.maxVal) + (movedPlayer.level - 1);
+            nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
+            hitText =
+              curLang === "pt"
+                ? `Kaitou e lançou ${spell.namePt} causando ${dmg} de dano.`
+                : `Kited and cast ${spell.name} for ${dmg} damage.`;
+            pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, spell.fxColor);
+            queueSfx(() => playSpellSfx(spell.kind));
+          } else {
+            hitText =
+              curLang === "pt"
+                ? "Kaitou, mas o ataque não alcançou o monstro."
+                : "Kited, but the attack could not reach the monster.";
+          }
+          spokenSummary = hitText;
+          const nextTurn = spendAction(spendAction(turn, "walk"), useSpell ? "spell" : "attack");
+          if (nextMonsterHp === 0) {
+            const victory = handleVictory(
+              { ...movedPlayer, mana: nextMana },
+              activeMonster,
+              prev.monsters,
+              prev.quests,
+              curLang,
+            );
+            clearCombatTimers();
+            queueSfx(() => playVictorySfx(victory.leveledUp));
             return {
               ...prev,
-              logs: addLog(prev.logs, "blocked", msg),
+              player: victory.player,
+              monsters: victory.monsters,
+              quests: victory.quests,
+              activeMonsterUid: null,
+              combatTurn: null,
+              logs: addLog(addLog(prev.logs, "combat", hitText), "loot", victory.lootLines.join(" ")),
+              nextLogId: logId,
+            };
+          }
+          scheduleCounterattack(activeMonster.uid, curLang);
+          return {
+            ...prev,
+            player: { ...movedPlayer, mana: nextMana },
+            monsters: prev.monsters.map((m: MapMonster) =>
+              m.uid === activeMonster.uid ? { ...m, hp: nextMonsterHp } : m,
+            ),
+            combatTurn: nextTurn,
+            logs: addLog(prev.logs, "combat", hitText),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "move") {
+          if (activeMonster) {
+            const turn = prev.combatTurn ?? startCombatTurn();
+            const gate = canSpendAction(turn, "walk");
+            if (!gate.ok) {
+              const msg =
+                curLang === "pt"
+                  ? gate.reason === "waiting"
+                    ? "Aguarde o contra-ataque do monstro."
+                    : "REGRA BLOQUEADA: Você já andou neste turno."
+                  : gate.reason === "waiting"
+                    ? "Wait for the monster counterattack."
+                    : "RULE BLOCKED: You already walked this turn.";
+              spokenSummary = msg;
+              queueSfx(playBlockedSfx);
+              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+            }
+            const dx = action.dir === "east" ? 1 : action.dir === "west" ? -1 : 0;
+            const dy = action.dir === "south" ? 1 : action.dir === "north" ? -1 : 0;
+            const nx = prev.player.x + dx;
+            const ny = prev.player.y + dy;
+            if (
+              nx < 0 ||
+              nx >= MAP_W ||
+              ny < 0 ||
+              ny >= MAP_H ||
+              !isWalkable(TILE_GRID[ny][nx]) ||
+              prev.monsters.some((m: MapMonster) => m.x === nx && m.y === ny)
+            ) {
+              const msg =
+                curLang === "pt"
+                  ? "Caminho bloqueado por uma parede ou obstáculo."
+                  : "Blocked by a wall or obstacle.";
+              spokenSummary = msg;
+              queueSfx(playBlockedSfx);
+              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+            }
+            const nextTurn = spendAction(turn, "walk");
+            queueSfx(playStepSfx);
+            if (nextTurn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
+            const msg =
+              curLang === "pt"
+                ? `Você andou 1 SQM em combate. Ações restantes: ${nextTurn.actionsLeft}.`
+                : `You walked 1 SQM in combat. Actions left: ${nextTurn.actionsLeft}.`;
+            spokenSummary = msg;
+            return {
+              ...prev,
+              player: { ...prev.player, x: nx, y: ny, facing: action.dir },
+              combatTurn: nextTurn,
+              logs: addLog(prev.logs, "combat", msg),
               nextLogId: logId,
             };
           }
@@ -655,6 +964,7 @@ export default function App() {
               ...prev,
               player: nextPlayer,
               activeMonsterUid: engaged.uid,
+              combatTurn: startCombatTurn(),
               logs: addLog(prev.logs, "combat", msg),
               nextLogId: logId,
             };
@@ -779,43 +1089,83 @@ export default function App() {
               nextLogId: logId,
             };
           }
-          if (found.item.kind === "weapon") {
-            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+          const slot = slotForItem(found.item);
+          if (!slot) {
             const msg =
               curLang === "pt"
-                ? `Equipou ${iName} (${found.item.minDmg}–${found.item.maxDmg} dano).`
-                : `Equipped ${iName} (${found.item.minDmg}–${found.item.maxDmg} dmg).`;
+                ? "Esse item é consumível, não equipável."
+                : "That item is a consumable, not equippable.";
             spokenSummary = msg;
+            queueSfx(playBlockedSfx);
             return {
               ...prev,
-              player: { ...prev.player, equippedWeapon: found.item },
-              logs: addLog(prev.logs, "system", msg),
+              logs: addLog(prev.logs, "blocked", msg),
               nextLogId: logId,
             };
           }
-          if (found.item.kind === "ring") {
-            const iName = curLang === "pt" ? found.item.namePt : found.item.name;
-            const msg =
+          const iName = curLang === "pt" ? found.item.namePt : found.item.name;
+          const bonusBits: string[] = [];
+          if (found.item.minDmg !== undefined && found.item.maxDmg !== undefined) {
+            bonusBits.push(
               curLang === "pt"
-                ? `Equipou ${iName} (+2 ATK, +2 DEF).`
-                : `Equipped ${iName} (+2 ATK, +2 DEF).`;
-            spokenSummary = msg;
-            return {
-              ...prev,
-              player: { ...prev.player, equippedRing: found.item },
-              logs: addLog(prev.logs, "system", msg),
-              nextLogId: logId,
-            };
+                ? `${found.item.minDmg}–${found.item.maxDmg} dano`
+                : `${found.item.minDmg}–${found.item.maxDmg} dmg`,
+            );
           }
+          if (found.item.atkBonus) bonusBits.push(`+${found.item.atkBonus} ATK`);
+          if (found.item.defBonus) bonusBits.push(`+${found.item.defBonus} DEF`);
+          if (found.item.spellBonus) bonusBits.push(`+${found.item.spellBonus} spell`);
+          const bonusText = bonusBits.length > 0 ? ` (${bonusBits.join(", ")})` : "";
           const msg =
-            curLang === "pt"
-              ? "Esse item é consumível, não equipável."
-              : "That item is a consumable, not equippable.";
+            curLang === "pt" ? `Equipou ${iName}${bonusText}.` : `Equipped ${iName}${bonusText}.`;
           spokenSummary = msg;
-          queueSfx(playBlockedSfx);
           return {
             ...prev,
-            logs: addLog(prev.logs, "blocked", msg),
+            player: applyEquip(prev.player, found.item),
+            logs: addLog(prev.logs, "system", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "unequip_item") {
+          const current =
+            action.slot === "ring"
+              ? prev.player.equippedRing
+              : prev.player.equipment[action.slot];
+          if (!current) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: Esse espaço já está vazio."
+                : "RULE BLOCKED: That slot is already empty.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          const iName = curLang === "pt" ? current.namePt : current.name;
+          const msg = curLang === "pt" ? `Desequipou ${iName}.` : `Unequipped ${iName}.`;
+          spokenSummary = msg;
+          return {
+            ...prev,
+            player: applyUnequip(prev.player, action.slot),
+            logs: addLog(prev.logs, "system", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "depot_deposit" || action.type === "depot_withdraw") {
+          const result =
+            action.type === "depot_deposit"
+              ? depositToDepot(prev, action.itemQuery, action.qty ?? 1, curLang)
+              : withdrawFromDepot(prev, action.itemQuery, action.qty ?? 1, curLang);
+          spokenSummary = result.message;
+          if (!result.ok) queueSfx(playBlockedSfx);
+          return {
+            ...result.state,
+            logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
             nextLogId: logId,
           };
         }
@@ -872,7 +1222,15 @@ export default function App() {
           spokenSummary = logs[0].text;
           queueSfx(playHealSfx);
           if (activeMonster) {
-            scheduleCounterattack(activeMonster.uid, curLang);
+            const turn = spendAction(prev.combatTurn ?? startCombatTurn(), "other");
+            if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
+            return {
+              ...prev,
+              player: nextPlayer,
+              combatTurn: { ...turn, autoAttack: false },
+              logs,
+              nextLogId: logId,
+            };
           }
           return {
             ...prev,
@@ -899,6 +1257,7 @@ export default function App() {
             return {
               ...prev,
               activeMonsterUid: null,
+              combatTurn: null,
               logs: addLog(prev.logs, "narrator", msg),
               nextLogId: logId,
             };
@@ -908,17 +1267,28 @@ export default function App() {
           scheduleCounterattack(activeMonster.uid, curLang);
           return {
             ...prev,
+            combatTurn: {
+              ...(prev.combatTurn ?? startCombatTurn()),
+              actionsLeft: 0,
+              waitingCounter: true,
+              autoAttack: false,
+            },
             logs: addLog(prev.logs, "combat", msg),
             nextLogId: logId,
           };
         }
 
-        if (action.type === "attack") {
-          if (action.namedItem) {
+        if (action.type === "attack" || action.type === "auto_attack") {
+          if (action.type === "attack" && action.namedItem) {
             const owned = findOwnedItemByQuery(prev.player.inventory, action.namedItem);
             if (!owned || owned.item.kind !== "weapon") {
-              const eqName =
-                curLang === "pt" ? prev.player.equippedWeapon.namePt : prev.player.equippedWeapon.name;
+              const eqName = prev.player.equippedWeapon
+                ? curLang === "pt"
+                  ? prev.player.equippedWeapon.namePt
+                  : prev.player.equippedWeapon.name
+                : curLang === "pt"
+                  ? "mãos"
+                  : "fists";
               const targetX = activeMonster ? activeMonster.x : prev.player.x;
               const targetY = activeMonster ? activeMonster.y : prev.player.y;
               pushFx(targetX, targetY, curLang === "pt" ? "BLOQ" : "0", "#475569");
@@ -946,14 +1316,41 @@ export default function App() {
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
 
+          const turn = prev.combatTurn ?? startCombatTurn(action.type === "auto_attack");
+          const gate = canSpendAction(turn, "attack");
+          if (!gate.ok) {
+            const msg =
+              curLang === "pt"
+                ? "Aguarde o contra-ataque do monstro."
+                : "Wait for the monster counterattack.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+          if (!canReach(prev.player, activeMonster)) {
+            const msg =
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: O monstro está fora do alcance da arma."
+                : "RULE BLOCKED: The monster is out of weapon range.";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+
           const weapon = prev.player.equippedWeapon;
           const levelBonus = prev.player.level - 1;
-          const ringAtk = prev.player.equippedRing?.atkBonus ?? 0;
-          const dmg = randInt(weapon.minDmg ?? 3, weapon.maxDmg ?? 6) + levelBonus + ringAtk;
+          const gearAtk = equipmentAttackBonus(prev.player);
+          const dmg = randInt(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3) + levelBonus + gearAtk;
           const nextMhp = Math.max(0, activeMonster.hp - dmg);
           const tpl = MONSTERS[activeMonster.templateId];
           const mName = curLang === "pt" ? tpl.namePt : tpl.name;
-          const wName = curLang === "pt" ? weapon.namePt : weapon.name;
+          const wName = weapon
+            ? curLang === "pt"
+              ? weapon.namePt
+              : weapon.name
+            : curLang === "pt"
+              ? "mãos"
+              : "fists";
 
           pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
           pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
@@ -987,6 +1384,7 @@ export default function App() {
               monsters: victory.monsters,
               quests: victory.quests,
               activeMonsterUid: null,
+              combatTurn: null,
               logs,
               nextLogId: logId,
             };
@@ -997,11 +1395,16 @@ export default function App() {
           );
           spokenSummary =
             curLang === "pt" ? `${dmg} de dano em ${mName}.` : `${dmg} damage to ${mName}.`;
-          scheduleCounterattack(activeMonster.uid, curLang);
+          const nextTurn = spendAction(
+            { ...turn, autoAttack: turn.autoAttack || action.type === "auto_attack" },
+            "attack",
+          );
+          if (nextTurn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
 
           return {
             ...prev,
             monsters: updatedMonsters,
+            combatTurn: nextTurn,
             logs,
             nextLogId: logId,
           };
@@ -1056,7 +1459,15 @@ export default function App() {
             logs = addLog(logs, "loot", healMsg);
             spokenSummary = healMsg;
             if (activeMonster) {
-              scheduleCounterattack(activeMonster.uid, curLang);
+              const turn = spendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+              if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
+              return {
+                ...prev,
+                player: nextPlayer,
+                combatTurn: { ...turn, autoAttack: false },
+                logs,
+                nextLogId: logId,
+              };
             }
             return {
               ...prev,
@@ -1077,7 +1488,15 @@ export default function App() {
             logs = addLog(logs, "system", shMsg);
             spokenSummary = shMsg;
             if (activeMonster) {
-              scheduleCounterattack(activeMonster.uid, curLang);
+              const turn = spendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+              if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
+              return {
+                ...prev,
+                player: nextPlayer,
+                combatTurn: { ...turn, autoAttack: false },
+                logs,
+                nextLogId: logId,
+              };
             }
             return {
               ...prev,
@@ -1088,8 +1507,22 @@ export default function App() {
           }
 
           if (activeMonster) {
+            const turnGate = canSpendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+            if (!turnGate.ok) {
+              const msg =
+                curLang === "pt"
+                  ? turnGate.reason === "spelled"
+                    ? "REGRA BLOQUEADA: Você já lançou uma magia neste turno."
+                    : "Aguarde o contra-ataque do monstro."
+                  : turnGate.reason === "spelled"
+                    ? "RULE BLOCKED: You already cast a spell this turn."
+                    : "Wait for the monster counterattack.";
+              spokenSummary = msg;
+              queueSfx(playBlockedSfx);
+              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+            }
             const spellBonus =
-              (prev.player.equippedWeapon.spellBonus ?? 0) + (prev.player.level - 1);
+              (prev.player.equippedWeapon?.spellBonus ?? 0) + (prev.player.level - 1);
             const dmg = randInt(sp.minVal, sp.maxVal) + spellBonus;
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
             const tpl = MONSTERS[activeMonster.templateId];
@@ -1128,6 +1561,7 @@ export default function App() {
                 monsters: victory.monsters,
                 quests: victory.quests,
                 activeMonsterUid: null,
+                combatTurn: null,
                 logs,
                 nextLogId: logId,
               };
@@ -1138,12 +1572,14 @@ export default function App() {
             );
             spokenSummary =
               curLang === "pt" ? `${spName} causou ${dmg} em ${mName}.` : `${spName} dealt ${dmg} to ${mName}.`;
-            scheduleCounterattack(activeMonster.uid, curLang);
+            const nextTurn = spendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+            if (nextTurn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
 
             return {
               ...prev,
               player: nextPlayer,
               monsters: updatedMonsters,
+              combatTurn: { ...nextTurn, autoAttack: false },
               logs,
               nextLogId: logId,
             };
@@ -1167,10 +1603,65 @@ export default function App() {
       if (spokenSummary) {
         speak(spokenSummary);
       }
+      const turn = gameRef.current.combatTurn;
+      if (
+        (action.type === "auto_attack" || action.type === "attack") &&
+        turn?.autoAttack &&
+        turn.actionsLeft > 0 &&
+        !turn.waitingCounter &&
+        gameRef.current.activeMonsterUid
+      ) {
+        if (autoAttackTimerRef.current !== null) {
+          window.clearTimeout(autoAttackTimerRef.current);
+        }
+        autoAttackTimerRef.current = window.setTimeout(() => {
+          autoAttackTimerRef.current = null;
+          if (gameRef.current.combatTurn?.autoAttack && gameRef.current.activeMonsterUid) {
+            runActionRef.current({ type: "attack" });
+          }
+        }, 60);
+      }
       return spokenSummary;
     },
     [pushFx, pushFlash, scheduleCounterattack, speak],
   );
+
+  runActionRef.current = runAction;
+
+  const stopAutoWalk = useCallback(() => {
+    autoWalkRef.current = null;
+    if (autoWalkTimerRef.current !== null) {
+      window.clearTimeout(autoWalkTimerRef.current);
+      autoWalkTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAutoWalkStep = useCallback(() => {
+    if (autoWalkTimerRef.current !== null) {
+      window.clearTimeout(autoWalkTimerRef.current);
+    }
+    autoWalkTimerRef.current = window.setTimeout(() => {
+      autoWalkTimerRef.current = null;
+      const walk = autoWalkRef.current;
+      if (!walk) return;
+      const before = gameRef.current;
+      runActionRef.current({ type: "move", dir: walk.dir, steps: 1 });
+      const after = gameRef.current;
+      const moved = after.player.x !== before.player.x || after.player.y !== before.player.y;
+      if (!moved || after.player.dead || after.activeMonsterUid) {
+        stopAutoWalk();
+        return;
+      }
+      if (walk.remaining !== null) {
+        walk.remaining -= 1;
+        if (walk.remaining <= 0) {
+          stopAutoWalk();
+          return;
+        }
+      }
+      scheduleAutoWalkStep();
+    }, 280);
+  }, [stopAutoWalk]);
 
   const parseAndExecuteCommand = useCallback(
     (rawInput: string): string => {
@@ -1181,6 +1672,7 @@ export default function App() {
         inventory: state.player.inventory,
         inCombat: Boolean(state.activeMonsterUid),
         mapOpen: showMapRef.current,
+        bagOpen: bagOpenRef.current,
         nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
         nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
         inVillage: getZoneAt(state.player.x, state.player.y) === "village",
@@ -1189,6 +1681,43 @@ export default function App() {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
       }
       const curLang = langRef.current;
+      if (parsed.type !== "auto_walk") {
+        stopAutoWalk();
+      }
+      if (parsed.type === "stop_auto") {
+        stopAutoWalk();
+        if (autoAttackTimerRef.current !== null) {
+          window.clearTimeout(autoAttackTimerRef.current);
+          autoAttackTimerRef.current = null;
+        }
+        return runAction({ type: "stop_auto" });
+      }
+      if (parsed.type === "auto_walk") {
+        stopAutoWalk();
+        autoWalkRef.current = { dir: parsed.dir, remaining: parsed.steps };
+        const before = gameRef.current;
+        const outcome = runAction({ type: "move", dir: parsed.dir, steps: 1 });
+        const after = gameRef.current;
+        const moved = after.player.x !== before.player.x || after.player.y !== before.player.y;
+        if (!moved || after.player.dead || after.activeMonsterUid) {
+          stopAutoWalk();
+          return outcome;
+        }
+        if (autoWalkRef.current?.remaining !== null && autoWalkRef.current) {
+          autoWalkRef.current.remaining -= 1;
+          if ((autoWalkRef.current.remaining ?? 0) <= 0) {
+            stopAutoWalk();
+            return outcome;
+          }
+        }
+        scheduleAutoWalkStep();
+        return (
+          outcome ||
+          (curLang === "pt"
+            ? `Correndo para ${parsed.dir === "north" ? "o norte" : parsed.dir === "south" ? "o sul" : parsed.dir === "east" ? "o leste" : "o oeste"}. Diga "para" para parar.`
+            : `Running ${parsed.dir}. Say "stop" to halt.`)
+        );
+      }
       if (parsed.type === "map_close") {
         showMapRef.current = false;
         setShowMap(false);
@@ -1203,13 +1732,59 @@ export default function App() {
         speak(msg);
         return msg;
       }
+      if (parsed.type === "bag_close") {
+        bagOpenRef.current = false;
+        setBagOpen(false);
+        const msg = curLang === "pt" ? "Bolsa fechada." : "Bag closed.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "bag_open") {
+        bagOpenRef.current = true;
+        setBagOpen(true);
+        const msg = curLang === "pt" ? "Bolsa aberta." : "Bag opened.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "bag_toggle") {
+        const nextOpen = !bagOpenRef.current;
+        bagOpenRef.current = nextOpen;
+        setBagOpen(nextOpen);
+        const msg = nextOpen
+          ? curLang === "pt"
+            ? "Bolsa aberta."
+            : "Bag opened."
+          : curLang === "pt"
+            ? "Bolsa fechada."
+            : "Bag closed.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "depot_open") {
+        if (getZoneAt(state.player.x, state.player.y) !== "village") {
+          const blocked = runAction({
+            type: "blocked",
+            reason:
+              curLang === "pt"
+                ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
+                : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
+          });
+          return blocked;
+        }
+        setDepotOpen(true);
+        setBagOpen(true);
+        bagOpenRef.current = true;
+        const msg = curLang === "pt" ? "Depot da cidade aberto." : "City Depot opened.";
+        speak(msg);
+        return msg;
+      }
       const outcome = runAction(parsed);
       if (outcome) return outcome;
       if (parsed.type === "blocked") return parsed.reason;
       playBlockedSfx();
       return curLang === "pt" ? "Comando não reconhecido" : "Unrecognized command";
     },
-    [runAction, speak],
+    [runAction, scheduleAutoWalkStep, speak, stopAutoWalk],
   );
 
   parseAndExecuteCommandRef.current = parseAndExecuteCommand;
@@ -1228,6 +1803,7 @@ export default function App() {
       inventory: state.player.inventory,
       inCombat: Boolean(state.activeMonsterUid),
       mapOpen: showMapRef.current,
+      bagOpen: bagOpenRef.current,
       nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
       nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
       inVillage: getZoneAt(state.player.x, state.player.y) === "village",
@@ -1245,7 +1821,16 @@ export default function App() {
       parsed.type === "flee" ||
       parsed.type === "use_item" ||
       parsed.type === "map_open" ||
-      parsed.type === "map_close"
+      parsed.type === "map_close" ||
+      parsed.type === "bag_open" ||
+      parsed.type === "bag_close" ||
+      parsed.type === "bag_toggle" ||
+      parsed.type === "depot_open" ||
+      parsed.type === "kaitar" ||
+      parsed.type === "auto_attack" ||
+      parsed.type === "stop_auto" ||
+      parsed.type === "auto_walk" ||
+      parsed.type === "end_turn"
     ) {
       return 350;
     }
@@ -1632,7 +2217,7 @@ export default function App() {
                 className="btn btn-primary btn-play"
                 onClick={() => {
                   unlockAudio();
-                  const fresh = createInitialState(v.id, true, lang);
+                  const fresh = applyPersistedProgress(createInitialState(v.id, true, lang));
                   clearCombatTimers();
                   for (const timerId of respawnTimersRef.current) {
                     window.clearTimeout(timerId);
@@ -1667,7 +2252,13 @@ export default function App() {
           </div>
           <div className="muted">
             {lang === "pt" ? "Arma:" : "Weapon:"}{" "}
-            {lang === "pt" ? game.player.equippedWeapon.namePt : game.player.equippedWeapon.name}
+            {game.player.equippedWeapon
+              ? lang === "pt"
+                ? game.player.equippedWeapon.namePt
+                : game.player.equippedWeapon.name
+              : lang === "pt"
+                ? "Mãos"
+                : "Fists"}
             {game.player.equippedRing
               ? ` · ${lang === "pt" ? game.player.equippedRing.namePt : game.player.equippedRing.name}`
               : ""}
@@ -1732,12 +2323,238 @@ export default function App() {
       </div>
 
       <div className="canvas-wrap">
-        <canvas
-          ref={canvasRef}
-          className="world-canvas"
-          width={MAP_W * TILE_PX}
-          height={MAP_H * TILE_PX}
-        />
+        <div className="dir-label dir-n">Norte</div>
+        <div className="dir-row">
+          <div className="dir-label dir-w">Oeste</div>
+          <canvas
+            ref={canvasRef}
+            className="world-canvas"
+            width={MAP_W * TILE_PX}
+            height={MAP_H * TILE_PX}
+          />
+          <div className="dir-label dir-e">Leste</div>
+        </div>
+        <div className="dir-label dir-s">Sul</div>
+      </div>
+
+      <div className="panel gear-panel">
+        <div className="gear-head">
+          <div className="log-title">{lang === "pt" ? "EQUIPADOS" : "EQUIPPED"}</div>
+          <div className="muted">
+            DEF {equipmentDefense(game.player)}
+            {equipmentAttackBonus(game.player) > 0 ? ` · ATK +${equipmentAttackBonus(game.player)}` : ""}
+          </div>
+        </div>
+        <div className="equip-grid">
+          {(
+            [
+              ["head", lang === "pt" ? "Capacete" : "Helmet", game.player.equipment.head],
+              ["armor", lang === "pt" ? "Armadura" : "Armor", game.player.equipment.armor],
+              ["legs", lang === "pt" ? "Calças" : "Legs", game.player.equipment.legs],
+              ["boots", lang === "pt" ? "Botas" : "Boots", game.player.equipment.boots],
+              ["weapon", lang === "pt" ? "Arma" : "Weapon", game.player.equipment.weapon],
+              ["shield", lang === "pt" ? "Escudo" : "Shield", game.player.equipment.shield],
+            ] as Array<[EquipSlot, string, ItemDef | null]>
+          ).map(([slot, slotLabel, item]) => (
+            <div key={slot} className="equip-slot">
+              <div className="equip-slot-head">
+                {item ? <ItemIcon item={item} /> : <span className="item-icon-empty" />}
+                <div className="faint">{slotLabel}</div>
+              </div>
+              <div className="inv-name">
+                {item ? (lang === "pt" ? item.namePt : item.name) : lang === "pt" ? "Vazio" : "Empty"}
+              </div>
+              <div className="faint">{item ? itemBonusLabel(item) : "—"}</div>
+              {item ? (
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  onClick={() => runAction({ type: "unequip_item", slot })}
+                >
+                  {lang === "pt" ? "Tirar" : "Unequip"}
+                </button>
+              ) : null}
+            </div>
+          ))}
+          <div className="equip-slot">
+            <div className="equip-slot-head">
+              {game.player.equippedRing ? <ItemIcon item={game.player.equippedRing} /> : <span className="item-icon-empty" />}
+              <div className="faint">{lang === "pt" ? "Anel" : "Ring"}</div>
+            </div>
+            <div className="inv-name">
+              {game.player.equippedRing
+                ? lang === "pt"
+                  ? game.player.equippedRing.namePt
+                  : game.player.equippedRing.name
+                : lang === "pt"
+                  ? "Vazio"
+                  : "Empty"}
+            </div>
+            <div className="faint">
+              {game.player.equippedRing
+                ? `+${game.player.equippedRing.atkBonus ?? 0} ATK / +${game.player.equippedRing.defBonus ?? 0} DEF`
+                : "—"}
+            </div>
+            {game.player.equippedRing ? (
+              <button
+                type="button"
+                className="btn btn-compact"
+                onClick={() => runAction({ type: "unequip_item", slot: "ring" })}
+              >
+                {lang === "pt" ? "Tirar" : "Unequip"}
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="gear-head">
+          <div className="log-title">{lang === "pt" ? "BOLSA" : "BACKPACK"}</div>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => {
+              const nextOpen = !bagOpen;
+              bagOpenRef.current = nextOpen;
+              setBagOpen(nextOpen);
+            }}
+          >
+            {bagOpen
+              ? lang === "pt"
+                ? "Fechar Bolsa"
+                : "Close Bag"
+              : lang === "pt"
+                ? "Abrir Bolsa"
+                : "Open Bag"}
+          </button>
+        </div>
+        {!bagOpen ? (
+          <div className="faint">
+            {lang === "pt"
+              ? 'Diga "bag" ou "bolsa" para abrir. Os itens equipados ficam visíveis acima.'
+              : 'Say "bag" or "bolsa" to open. Equipped items stay visible above.'}
+          </div>
+        ) : (
+          <div className="inv-list">
+            {game.player.inventory.length === 0 ? (
+              <div className="faint">{lang === "pt" ? "Bolsa vazia." : "Backpack is empty."}</div>
+            ) : (
+              game.player.inventory.map((entry: InventoryEntry) => {
+                const isEquipped = isItemEquipped(game.player, entry.item.id);
+                const label = lang === "pt" ? entry.item.namePt : entry.item.name;
+                return (
+                  <div key={entry.item.id} className="inv-row">
+                    <div className="inv-main">
+                      <ItemIcon item={entry.item} />
+                      <span className="inv-name">
+                        {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
+                      </span>
+                      <span className="faint" style={{ marginLeft: 6 }}>
+                        {itemBonusLabel(entry.item)}
+                      </span>
+                    </div>
+                    <div className="btn-row">
+                      {entry.item.kind === "consumable" ? (
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() => runAction({ type: "use_item", itemQuery: entry.item.name })}
+                        >
+                          {lang === "pt" ? "Usar" : "Use"}
+                        </button>
+                      ) : isEquipped ? (
+                        <span className="equipped">{lang === "pt" ? "Equipado" : "Equipped"}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() => runAction({ type: "equip_item", itemQuery: entry.item.name })}
+                        >
+                          {lang === "pt" ? "Equipar" : "Equip"}
+                        </button>
+                      )}
+                      {inVillage ? (
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() =>
+                            runAction({ type: "depot_deposit", itemQuery: entry.item.name, qty: 1 })
+                          }
+                        >
+                          {lang === "pt" ? "Depositar" : "Deposit"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {inVillage ? (
+          <div className="depot-block">
+            <div className="gear-head">
+              <div className="log-title">{lang === "pt" ? "DEPOT DA CIDADE" : "CITY DEPOT"}</div>
+              <button
+                type="button"
+                className="btn btn-compact"
+                onClick={() => setDepotOpen((open) => !open)}
+              >
+                {depotOpen
+                  ? lang === "pt"
+                    ? "Fechar Depot"
+                    : "Close Depot"
+                  : lang === "pt"
+                    ? "Abrir Depot"
+                    : "Open Depot"}
+              </button>
+            </div>
+            <div className="faint">
+              {lang === "pt"
+                ? "Compartilhado entre cidades e salvo no aparelho. Só funciona na vila."
+                : "Shared across cities and saved on this device. City-only."}
+            </div>
+            {depotOpen ? (
+              game.depot.length === 0 ? (
+                <div className="faint">{lang === "pt" ? "Depot vazio." : "Depot is empty."}</div>
+              ) : (
+                <div className="inv-list">
+                  {game.depot.map((entry: InventoryEntry) => {
+                    const label = lang === "pt" ? entry.item.namePt : entry.item.name;
+                    return (
+                      <div key={entry.item.id} className="inv-row">
+                        <div className="inv-main">
+                          <ItemIcon item={entry.item} />
+                          <span className="inv-name">
+                            {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
+                          </span>
+                          <span className="faint" style={{ marginLeft: 6 }}>
+                            {itemBonusLabel(entry.item)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-compact"
+                          onClick={() =>
+                            runAction({ type: "depot_withdraw", itemQuery: entry.item.name, qty: 1 })
+                          }
+                        >
+                          {lang === "pt" ? "Retirar" : "Withdraw"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : null}
+          </div>
+        ) : (
+          <div className="faint">
+            {lang === "pt"
+              ? "Depot disponível apenas dentro da Vila Segura."
+              : "Depot is available only inside Safe Village."}
+          </div>
+        )}
       </div>
 
       <div className="bars">
@@ -1786,6 +2603,10 @@ export default function App() {
             HP {activeMonster.hp}/{activeMonster.maxHp} · ATK {activeMonsterTpl.minAtk}–
             {activeMonsterTpl.maxAtk}
           </span>
+          <strong className="combat-actions">
+            {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
+            {game.combatTurn?.autoAttack ? " · AUTO" : ""}
+          </strong>
         </div>
       )}
 
@@ -1918,6 +2739,7 @@ export default function App() {
               nearFountain: isNearTile(game.player.x, game.player.y, "fountain"),
               nearMerchant: isNearTile(game.player.x, game.player.y, "merchant"),
               inVillage,
+              bagOpen,
             }).map((option) => (
               <button
                 key={option.n}
@@ -2088,7 +2910,7 @@ export default function App() {
             className={activeTab === "inventory" ? "btn btn-primary" : "btn"}
             onClick={() => setActiveTab("inventory")}
           >
-            {lang === "pt" ? "Inventário" : "Inventory"} ({game.player.inventory.length})
+            {lang === "pt" ? "Bolsa" : "Bag"} ({game.player.inventory.length})
           </button>
           <button
             type="button"
@@ -2103,24 +2925,17 @@ export default function App() {
         {activeTab === "inventory" ? (
           <div className="inv-list">
             {game.player.inventory.map((entry: InventoryEntry) => {
-              const isEquipped =
-                game.player.equippedWeapon.id === entry.item.id ||
-                game.player.equippedRing?.id === entry.item.id;
+              const isEquipped = isItemEquipped(game.player, entry.item.id);
               const label = lang === "pt" ? entry.item.namePt : entry.item.name;
               return (
                 <div key={entry.item.id} className="inv-row">
-                  <div>
+                  <div className="inv-main">
+                    <ItemIcon item={entry.item} />
                     <span className="inv-name">
                       {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
                     </span>
                     <span className="faint" style={{ marginLeft: 6 }}>
-                      {entry.item.kind === "weapon"
-                        ? `${entry.item.minDmg}–${entry.item.maxDmg} dmg${entry.item.spellBonus ? `, +${entry.item.spellBonus} spell` : ""}`
-                        : entry.item.kind === "ring"
-                          ? "+2 ATK / +2 DEF"
-                          : entry.item.healHp
-                            ? `+${entry.item.healHp} HP`
-                            : `+${entry.item.healMana} MP`}
+                      {itemBonusLabel(entry.item)}
                     </span>
                   </div>
                   {entry.item.kind === "consumable" ? (

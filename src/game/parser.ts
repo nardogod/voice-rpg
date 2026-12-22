@@ -22,6 +22,7 @@ export interface ParseContext {
   nearFountain?: boolean;
   nearMerchant?: boolean;
   inVillage?: boolean;
+  bagOpen?: boolean;
 }
 
 const WORD_NUMS: Record<string, number> = {
@@ -51,8 +52,23 @@ const WORD_NUMS: Record<string, number> = {
   eleven: 11,
   doze: 12,
   twelve: 12,
+  treze: 13,
+  thirteen: 13,
+  quatorze: 14,
+  catorze: 14,
+  fourteen: 14,
   quinze: 15,
   fifteen: 15,
+  dezesseis: 16,
+  sixteen: 16,
+  dezessete: 17,
+  seventeen: 17,
+  dezoito: 18,
+  eighteen: 18,
+  dezenove: 19,
+  nineteen: 19,
+  vinte: 20,
+  twenty: 20,
 };
 
 function parseSteps(norm: string): number {
@@ -114,7 +130,42 @@ const OPTION_LABEL_WORDS = new Set([
   "potion",
   "hp",
   "mp",
+  "bolsa",
+  "bag",
+  "mochila",
+  "depot",
+  "deposito",
 ]);
+
+function parseAutoWalk(norm: string): ParsedCommand | null {
+  const match = norm.match(
+    /^(?:corre|correr|run)\s+(?:para\s+(?:o\s+|a\s+)?)?(norte|sul|leste|oeste|last|north|south|east|west|cima|baixo|direita|esquerda|up|down|left|right)(?:\s+(\d{1,2}|um|uma|dois|duas|tres|three|quatro|four|cinco|five|seis|six|sete|seven|oito|eight|nove|nine|dez|ten|onze|eleven|doze|twelve|treze|thirteen|quatorze|catorze|fourteen|quinze|fifteen|dezesseis|sixteen|dezessete|seventeen|dezoito|eighteen|dezenove|nineteen|vinte|twenty))?$/,
+  );
+  if (!match) return null;
+  const dirToken = match[1];
+  let dir: Direction = "north";
+  if (dirToken === "sul" || dirToken === "south" || dirToken === "baixo" || dirToken === "down") dir = "south";
+  else if (
+    dirToken === "leste" ||
+    dirToken === "east" ||
+    dirToken === "direita" ||
+    dirToken === "right" ||
+    dirToken === "last"
+  ) {
+    dir = "east";
+  } else if (
+    dirToken === "oeste" ||
+    dirToken === "west" ||
+    dirToken === "esquerda" ||
+    dirToken === "left"
+  ) {
+    dir = "west";
+  }
+  if (!match[2]) return { type: "auto_walk", dir, steps: null };
+  const raw = match[2];
+  const steps = /^\d{1,2}$/.test(raw) ? parseInt(raw, 10) : WORD_NUMS[raw] ?? 1;
+  return { type: "auto_walk", dir, steps: Math.max(1, Math.min(steps, 20)) };
+}
 
 function parseBareNumber(token: string): number | null {
   if (/^\d{1,2}$/.test(token)) return parseInt(token, 10);
@@ -226,9 +277,9 @@ function resolveNumberedOption(
       case 3:
         return { type: "spell", spell: voc.spells[1] };
       case 4:
-        return { type: "use_item", itemQuery: "health potion" };
+        return { type: "kaitar" };
       case 5:
-        return { type: "use_item", itemQuery: "mana potion" };
+        return { type: "auto_attack" };
       default:
         return { type: "flee" };
     }
@@ -236,19 +287,19 @@ function resolveNumberedOption(
 
   switch (numbered.option) {
     case 1:
-      return moveCommand("north", numbered.steps);
-    case 2:
-      return moveCommand("south", numbered.steps);
-    case 3:
-      return moveCommand("east", numbered.steps);
-    case 4:
-      return moveCommand("west", numbered.steps);
-    case 5:
       return ctx.mapOpen ? { type: "map_close" } : { type: "map_open" };
-    default:
+    case 2:
+      return ctx.bagOpen ? { type: "bag_close" } : { type: "bag_open" };
+    case 3:
+      return { type: "use_item", itemQuery: "health potion" };
+    case 4:
+      return { type: "use_item", itemQuery: "mana potion" };
+    case 5:
       if (ctx.nearFountain) return { type: "rest" };
       if (ctx.nearMerchant || ctx.inVillage) return { type: "buy", itemId: "health_potion" };
-      return { type: "use_item", itemQuery: "health potion" };
+      return { type: "attack" };
+    default:
+      return { type: "depot_open" };
   }
 }
 
@@ -272,6 +323,77 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   ) {
     return { type: "map_open" };
   }
+
+  if (/\b(fechar (?:a )?(?:bag|bolsa|mochila)|close (?:the )?(?:bag|backpack))\b/.test(norm)) {
+    return { type: "bag_close" };
+  }
+  if (/\b(abrir (?:a )?(?:bag|bolsa|mochila)|open (?:the )?(?:bag|backpack))\b/.test(norm)) {
+    return { type: "bag_open" };
+  }
+  if (norm === "bag" || norm === "bolsa" || norm === "mochila" || norm === "backpack") {
+    return { type: "bag_toggle" };
+  }
+
+  if (/\b(abrir (?:o )?(?:depot|deposito)|open (?:the )?depot)\b/.test(norm) || norm === "depot" || norm === "deposito") {
+    return { type: "depot_open" };
+  }
+
+  const depositMatch =
+    cleaned.match(/(?:deposit|store)\s+(.+)/i) ??
+    cleaned.match(/(?:depositar|guardar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+  if (depositMatch?.[1]) {
+    return { type: "depot_deposit", itemQuery: depositMatch[1].trim(), qty: 1 };
+  }
+
+  const withdrawMatch =
+    cleaned.match(/(?:withdraw|retrieve)\s+(.+)/i) ??
+    cleaned.match(/(?:retirar|sacar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+  if (withdrawMatch?.[1]) {
+    return { type: "depot_withdraw", itemQuery: withdrawMatch[1].trim(), qty: 1 };
+  }
+
+  const unequipMatch =
+    cleaned.match(/(?:unequip|remove)\s+(.+)/i) ??
+    cleaned.match(/(?:desequipar|tirar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+  if (unequipMatch?.[1]) {
+    const target = unequipMatch[1].trim();
+    const q = normalizeText(target);
+    if (/\b(capacete|helmet|chapeu|hat|elmo|head|cabeca)\b/.test(q)) return { type: "unequip_item", slot: "head" };
+    if (/\b(armadura|armor|tunica|robe|peitoral|body)\b/.test(q)) return { type: "unequip_item", slot: "armor" };
+    if (/\b(calcas|legs|pernas)\b/.test(q)) return { type: "unequip_item", slot: "legs" };
+    if (/\b(botas|boots)\b/.test(q)) return { type: "unequip_item", slot: "boots" };
+    if (/\b(escudo|shield|broquel|buckler)\b/.test(q)) return { type: "unequip_item", slot: "shield" };
+    if (/\b(anel|ring)\b/.test(q)) return { type: "unequip_item", slot: "ring" };
+    if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe|maca|mace)\b/.test(q)) {
+      return { type: "unequip_item", slot: "weapon" };
+    }
+  }
+
+  if (norm === "para" || norm === "parar" || norm === "chega" || norm === "stop") {
+    return { type: "stop_auto" };
+  }
+
+  if (
+    /\b(kaitar|kaita|kite|kiting)\b/.test(norm) ||
+    norm === "kaita"
+  ) {
+    return { type: "kaitar" };
+  }
+
+  if (
+    /\b(atacar ate o monstro morrer|atacar ate morrer|auto atacar|auto attack|attack until dead|attack until the monster dies)\b/.test(
+      norm,
+    )
+  ) {
+    return { type: "auto_attack" };
+  }
+
+  if (/\b(passar|fim de turno|end turn|passar turno)\b/.test(norm)) {
+    return { type: "end_turn" };
+  }
+
+  const autoWalk = parseAutoWalk(norm);
+  if (autoWalk) return autoWalk;
 
   if (/\b(respawn|reviver|renascer)\b/.test(norm)) {
     return { type: "respawn" };
@@ -388,7 +510,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     type: "blocked",
     reason:
       curLang === "pt"
-        ? `Comando não reconhecido: "${cleaned}". Tente: norte, sul, leste, oeste, atacar, bola de fogo, poção, fugir.`
-        : `Unrecognized command: "${cleaned}". Try: north, south, east, west, attack, fireball, potion, flee.`,
+        ? `Comando não reconhecido: "${cleaned}". Tente: norte, sul, leste, oeste, bolsa, atacar, bola de fogo, poção, fugir.`
+        : `Unrecognized command: "${cleaned}". Try: north, south, east, west, bag, attack, fireball, potion, flee.`,
   };
 }
