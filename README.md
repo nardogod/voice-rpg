@@ -15,7 +15,7 @@ npm run build
 
 ## Voice commands
 
-On iPhone Safari, tap **Falar Comando**. Recognition starts in the tap handler (`webkitSpeechRecognition`, `interimResults`, `lang` `pt-BR` or `en-US`). After the first successful start, the microphone stays in hands-free mode so you can keep saying `3`, `atacar`, or `leste` without tapping again. If the microphone is blocked, the command box and **Enviar** still work.
+On iPhone Safari, tap **Ativar Voz (Mãos Livres)**. Recognition starts in the tap handler (`webkitSpeechRecognition`, `continuous`, `interimResults`, `lang` `pt-BR` or `en-US`) and stays open so you can keep saying `3`, `atacar`, or `leste` without touching the phone again. The narrator stays off while hands-free listening is active, because iOS Safari stops speech recognition when `speechSynthesis` speaks. If the microphone is blocked, the command box and **Enviar** still work.
 
 Tap **Testar Voz** / **Test Voice** to run a diagnostic: it speaks a TTS confirmation, then **Testar Mic** starts recognition in that tap without moving the character. The card shows API support, live interim text, and the exact error code if the microphone is blocked. Closing the card after a successful mic check starts the game microphone in the same tap so play can continue hands-free.
 

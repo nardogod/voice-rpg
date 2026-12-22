@@ -111,6 +111,93 @@ export function collectTranscript(event: SpeechRecognitionEventLike): {
   };
 }
 
+export function normalizeSpeechCursorText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[.,!?;:¡¿"'«»“”‘’ºª°#_()\-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function buildContinuousTranscript(event: SpeechRecognitionEventLike): {
+  full: string;
+  latestIsFinal: boolean;
+} {
+  const pieces: string[] = [];
+  let latestIsFinal = false;
+  for (let i = 0; i < event.results.length; i++) {
+    const result = event.results[i];
+    const piece = (result?.[0]?.transcript ?? "").trim();
+    if (!piece) continue;
+    pieces.push(piece);
+    latestIsFinal = Boolean(result?.isFinal);
+  }
+  return {
+    full: pieces.join(" ").replace(/\s+/g, " ").trim(),
+    latestIsFinal,
+  };
+}
+
+function extractUnconsumedTail(fullTranscript: string, consumedNorm: string): string {
+  const full = fullTranscript.trim();
+  if (!full) return "";
+  if (!consumedNorm) return full;
+
+  const fullNorm = normalizeSpeechCursorText(full);
+  if (!fullNorm || fullNorm === consumedNorm) return "";
+
+  const consumedTokens = consumedNorm.split(" ").filter(Boolean);
+  const rawTokens = full.split(/\s+/).filter(Boolean);
+  const rawNormTokens = rawTokens.map((token) => normalizeSpeechCursorText(token));
+
+  if (
+    consumedTokens.length > 0 &&
+    rawNormTokens.length >= consumedTokens.length &&
+    consumedTokens.every((token, index) => rawNormTokens[index] === token)
+  ) {
+    return rawTokens.slice(consumedTokens.length).join(" ").trim();
+  }
+
+  if (fullNorm.startsWith(`${consumedNorm} `)) {
+    const consumedCount = consumedTokens.length;
+    return rawTokens.slice(consumedCount).join(" ").trim();
+  }
+
+  return "";
+}
+
+export interface ContinuousSpeechCursor {
+  observe: (fullTranscript: string) => string;
+  consume: (fullTranscript: string) => void;
+  peekConsumed: () => string;
+  reset: () => void;
+}
+
+export function createContinuousSpeechCursor(): ContinuousSpeechCursor {
+  let consumedRaw = "";
+  let consumedNorm = "";
+
+  return {
+    observe(fullTranscript: string) {
+      return extractUnconsumedTail(fullTranscript, consumedNorm);
+    },
+    consume(fullTranscript: string) {
+      const next = fullTranscript.trim();
+      consumedRaw = next;
+      consumedNorm = normalizeSpeechCursorText(next);
+    },
+    peekConsumed() {
+      return consumedRaw;
+    },
+    reset() {
+      consumedRaw = "";
+      consumedNorm = "";
+    },
+  };
+}
+
 export interface SpeechTurn {
   note: (text: string) => void;
   take: () => string | null;
@@ -213,13 +300,13 @@ export function speechErrorMessage(error: string, lang: "pt" | "en"): string {
   const diagnostic = speechErrorDiagnostic(error, lang);
   if (error === "not-allowed" || error === "service-not-allowed" || error === "NotAllowedError") {
     return lang === "pt"
-      ? `${diagnostic.reason} Toque em Falar Comando de novo.`
-      : `${diagnostic.reason} Tap Speak Command again.`;
+      ? `${diagnostic.reason} Toque em Ativar Voz de novo.`
+      : `${diagnostic.reason} Tap Start Hands-Free Voice again.`;
   }
   if (error === "no-speech") {
     return lang === "pt"
-      ? "Nenhuma fala detectada. Toque em Falar Comando e tente de novo."
-      : "No speech detected. Tap Speak Command and try again.";
+      ? "Nenhuma fala detectada. Toque em Ativar Voz e tente de novo."
+      : "No speech detected. Tap Start Hands-Free Voice and try again.";
   }
   if (error === "network") {
     return lang === "pt"
