@@ -27,7 +27,13 @@ import {
   chebyshev,
 } from "./game/combat";
 import { addGoldValue, goldFromStacks, spendGoldValue } from "./game/coins";
-import { depositToDepot, withdrawFromDepot } from "./game/depot";
+import {
+  depositAllToDepot,
+  depositCoinsToDepot,
+  depositToDepot,
+  withdrawCoinsFromDepot,
+  withdrawFromDepot,
+} from "./game/depot";
 import { ItemIcon } from "./game/icons";
 import { TibiaHud, type HudContainer, type HudSelection } from "./game/TibiaHud";
 import {
@@ -61,6 +67,7 @@ import {
   playHealSfx,
   playSpellSfx,
   playStepSfx,
+  playUiSfx,
   playVictorySfx,
   setSfxEnabled,
   unlockAudio,
@@ -1143,6 +1150,7 @@ export default function App() {
           const msg =
             curLang === "pt" ? `Equipou ${iName}${bonusText}.` : `Equipped ${iName}${bonusText}.`;
           spokenSummary = msg;
+          queueSfx(playUiSfx);
           return {
             ...prev,
             player: applyEquip(prev.player, found.item),
@@ -1172,6 +1180,7 @@ export default function App() {
           const iName = curLang === "pt" ? current.namePt : current.name;
           const msg = curLang === "pt" ? `Desequipou ${iName}.` : `Unequipped ${iName}.`;
           spokenSummary = msg;
+          queueSfx(playUiSfx);
           return {
             ...prev,
             player: applyUnequip(prev.player, action.slot),
@@ -1180,13 +1189,35 @@ export default function App() {
           };
         }
 
-        if (action.type === "depot_deposit" || action.type === "depot_withdraw") {
+        if (
+          action.type === "depot_deposit" ||
+          action.type === "depot_withdraw" ||
+          action.type === "depot_deposit_coins" ||
+          action.type === "depot_withdraw_coins" ||
+          action.type === "depot_deposit_all"
+        ) {
           const result =
             action.type === "depot_deposit"
-              ? depositToDepot(prev, action.itemQuery, action.qty ?? 1, curLang)
-              : withdrawFromDepot(prev, action.itemQuery, action.qty ?? 1, curLang);
+              ? depositToDepot(
+                  prev,
+                  action.itemQuery,
+                  action.qty ?? findOwnedItemByQuery(prev.player.inventory, action.itemQuery)?.qty ?? 1,
+                  curLang,
+                )
+              : action.type === "depot_withdraw"
+                ? withdrawFromDepot(
+                    prev,
+                    action.itemQuery,
+                    action.qty ?? findOwnedItemByQuery(prev.depot, action.itemQuery)?.qty ?? 1,
+                    curLang,
+                  )
+                : action.type === "depot_deposit_coins"
+                  ? depositCoinsToDepot(prev, curLang)
+                  : action.type === "depot_withdraw_coins"
+                    ? withdrawCoinsFromDepot(prev, curLang)
+                    : depositAllToDepot(prev, curLang);
           spokenSummary = result.message;
-          if (!result.ok) queueSfx(playBlockedSfx);
+          queueSfx(result.ok ? playUiSfx : playBlockedSfx);
           return {
             ...result.state,
             logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
@@ -1799,6 +1830,13 @@ export default function App() {
         speak(msg);
         return msg;
       }
+      const revealDepot = () => {
+        hudMinimizedRef.current = false;
+        setHudMinimized(false);
+        setHudContainer("depot");
+        setBagOpen(true);
+        bagOpenRef.current = true;
+      };
       if (parsed.type === "depot_open") {
         if (getZoneAt(state.player.x, state.player.y) !== "village") {
           const blocked = runAction({
@@ -1810,14 +1848,23 @@ export default function App() {
           });
           return blocked;
         }
-        hudMinimizedRef.current = false;
-        setHudMinimized(false);
-        setHudContainer("depot");
-        setBagOpen(true);
-        bagOpenRef.current = true;
+        revealDepot();
         const msg = curLang === "pt" ? "Depot da cidade aberto." : "City Depot opened.";
         speak(msg);
         return msg;
+      }
+      if (
+        parsed.type === "depot_deposit" ||
+        parsed.type === "depot_withdraw" ||
+        parsed.type === "depot_deposit_coins" ||
+        parsed.type === "depot_withdraw_coins" ||
+        parsed.type === "depot_deposit_all"
+      ) {
+        const outcome = runAction(parsed);
+        if (getZoneAt(gameRef.current.player.x, gameRef.current.player.y) === "village" && !/BLOQUEAD|BLOCKED/i.test(outcome)) {
+          revealDepot();
+        }
+        return outcome;
       }
       const outcome = runAction(parsed);
       if (outcome) return outcome;
@@ -1870,6 +1917,13 @@ export default function App() {
       parsed.type === "hud_minimize" ||
       parsed.type === "hud_expand" ||
       parsed.type === "depot_open" ||
+      parsed.type === "depot_deposit" ||
+      parsed.type === "depot_withdraw" ||
+      parsed.type === "depot_deposit_coins" ||
+      parsed.type === "depot_withdraw_coins" ||
+      parsed.type === "depot_deposit_all" ||
+      parsed.type === "equip_item" ||
+      parsed.type === "unequip_item" ||
       parsed.type === "kaitar" ||
       parsed.type === "auto_attack" ||
       parsed.type === "stop_auto" ||
@@ -2634,6 +2688,13 @@ export default function App() {
                 ? "OPÇÕES — DIGA O NÚMERO OU A DIREÇÃO"
                 : "OPTIONS — SAY THE NUMBER OR DIRECTION"}
           </div>
+          {!activeMonster && inVillage ? (
+            <div className="voice-hint">
+              {lang === "pt"
+                ? 'Vila: "abrir depot", "depositar moedas", "depositar tudo", "retirar machado", "equipar clava", "usar poção".'
+                : 'Village: "open depot", "deposit coins", "deposit all", "withdraw axe", "equip club", "use potion".'}
+            </div>
+          ) : null}
           <div className="voice-option-grid">
             {getVoiceOptions({
               lang,

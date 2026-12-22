@@ -1,9 +1,12 @@
+import { isCoinItem } from "./coins";
+import { isDepositAllQuery, isAllCoinsQuery } from "./depot";
 import { VOCATIONS } from "./data";
 import {
   findAnyKnownSpell,
   findOwnedItemByQuery,
   findVocationSpell,
   normalizeText,
+  slotForItem,
 } from "./helpers";
 import type {
   Direction,
@@ -343,22 +346,33 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return ctx.hudMinimized ? { type: "hud_expand" } : { type: "bag_toggle" };
   }
 
-  if (/\b(abrir (?:o )?(?:depot|deposito)|open (?:the )?depot)\b/.test(norm) || norm === "depot" || norm === "deposito") {
+  if (
+    /\b(abrir (?:o )?(?:depot|deposito)|ver (?:o )?(?:depot|deposito)|open (?:the )?depot|show (?:the )?depot|see (?:the )?depot)\b/.test(
+      norm,
+    ) ||
+    norm === "depot" ||
+    norm === "deposito"
+  ) {
     return { type: "depot_open" };
   }
 
   const depositMatch =
     cleaned.match(/(?:deposit|store)\s+(.+)/i) ??
-    cleaned.match(/(?:depositar|guardar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+    cleaned.match(/(?:depositar|guardar)\s+(?:a\s+|o\s+|as\s+|os\s+|uma\s+|um\s+)?(.+)/i);
   if (depositMatch?.[1]) {
-    return { type: "depot_deposit", itemQuery: depositMatch[1].trim(), qty: 1 };
+    const query = depositMatch[1].trim();
+    if (isDepositAllQuery(query)) return { type: "depot_deposit_all" };
+    if (isAllCoinsQuery(query)) return { type: "depot_deposit_coins" };
+    return { type: "depot_deposit", itemQuery: query };
   }
 
   const withdrawMatch =
-    cleaned.match(/(?:withdraw|retrieve)\s+(.+)/i) ??
-    cleaned.match(/(?:retirar|sacar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);
+    cleaned.match(/(?:withdraw|retrieve|take)\s+(.+)/i) ??
+    cleaned.match(/(?:retirar|sacar|pegar)\s+(?:a\s+|o\s+|as\s+|os\s+|uma\s+|um\s+)?(.+)/i);
   if (withdrawMatch?.[1]) {
-    return { type: "depot_withdraw", itemQuery: withdrawMatch[1].trim(), qty: 1 };
+    const query = withdrawMatch[1].trim();
+    if (isAllCoinsQuery(query)) return { type: "depot_withdraw_coins" };
+    return { type: "depot_withdraw", itemQuery: query };
   }
 
   const unequipMatch =
@@ -376,6 +390,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe|maca|mace)\b/.test(q)) {
       return { type: "unequip_item", slot: "weapon" };
     }
+    const owned = findOwnedItemByQuery(ctx.inventory, target);
+    const ownedSlot = owned ? slotForItem(owned.item) : null;
+    if (ownedSlot) return { type: "unequip_item", slot: ownedSlot };
   }
 
   if (norm === "para" || norm === "parar" || norm === "chega" || norm === "stop") {
@@ -446,9 +463,16 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     if (maybeSpell) {
       return { type: "spell", spell: maybeSpell };
     }
+    const targetNorm = normalizeText(target);
+    if (/\b(pocao|potion)\b/.test(targetNorm)) {
+      return {
+        type: "use_item",
+        itemQuery: /\b(mana|mp)\b/.test(targetNorm) ? "mana potion" : "health potion",
+      };
+    }
     const maybeOwned = findOwnedItemByQuery(ctx.inventory, target);
-    if (maybeOwned && maybeOwned.item.kind === "weapon") {
-      return { type: "attack", namedItem: target };
+    if (maybeOwned && slotForItem(maybeOwned.item) && !isCoinItem(maybeOwned.item)) {
+      return { type: "equip_item", itemQuery: target };
     }
     return { type: "use_item", itemQuery: target };
   }

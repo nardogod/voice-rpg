@@ -1,4 +1,4 @@
-import { convertCoinStacks, goldFromStacks } from "./coins";
+import { convertCoinStacks, goldFromStacks, isCoinItem } from "./coins";
 import {
   addInventoryItem,
   equippedCount,
@@ -6,9 +6,10 @@ import {
   inventoryQty,
   isCityZone,
   isUniqueGear,
+  normalizeText,
   removeInventoryItem,
 } from "./helpers";
-import type { GameState, InventoryEntry, Lang } from "./types";
+import type { GameState, InventoryEntry, ItemDef, Lang } from "./types";
 
 export interface DepotResult {
   ok: boolean;
@@ -140,4 +141,139 @@ export function withdrawFromDepot(
 
 export function depotItemCount(state: GameState, itemId: string): number {
   return inventoryQty(state.depot, itemId);
+}
+
+export function isAllCoinsQuery(query: string): boolean {
+  const q = normalizeText(query);
+  return /^(?:todas as |all )?(?:moedas?|coins?|ouro|gold|dinheiro|gp)$/.test(q);
+}
+
+export function isDepositAllQuery(query: string): boolean {
+  const q = normalizeText(query);
+  return /^(?:tudo|all|everything|tudo da bolsa|all items)$/.test(q);
+}
+
+function movableQty(state: GameState, item: ItemDef, owned: number): number {
+  if (!isUniqueGear(item)) return owned;
+  return Math.max(0, owned - equippedCount(state.player, item.id));
+}
+
+function moveBackpackStacks(
+  state: GameState,
+  stacks: InventoryEntry[],
+): { inventory: InventoryEntry[]; depot: InventoryEntry[] } {
+  let inventory = state.player.inventory;
+  let depot = state.depot;
+  for (const stack of stacks) {
+    inventory = removeInventoryItem(inventory, stack.item.id, stack.qty);
+    depot = addInventoryItem(depot, stack.item, stack.qty);
+  }
+  return {
+    inventory: convertCoinStacks(inventory),
+    depot: convertCoinStacks(depot),
+  };
+}
+
+function coinSummary(stacks: InventoryEntry[], lang: Lang): string {
+  return stacks
+    .map((entry) => {
+      const name = lang === "pt" ? entry.item.namePt : entry.item.name;
+      return entry.qty > 1 ? `${name} x${entry.qty}` : name;
+    })
+    .join(", ");
+}
+
+export function depositCoinsToDepot(state: GameState, lang: Lang): DepotResult {
+  if (!canUseDepot(state)) {
+    return { ok: false, state, message: cityBlocked(lang) };
+  }
+  const coins = state.player.inventory.filter((entry) => isCoinItem(entry.item) && entry.qty > 0);
+  if (coins.length === 0) {
+    const message =
+      lang === "pt"
+        ? "REGRA BLOQUEADA: Você não tem moedas na bolsa."
+        : "RULE BLOCKED: You have no coins in your backpack.";
+    return { ok: false, state, message };
+  }
+  const moved = moveBackpackStacks(state, coins);
+  const message =
+    lang === "pt"
+      ? `Depositou as moedas no Depot: ${coinSummary(coins, lang)}.`
+      : `Deposited coins in the Depot: ${coinSummary(coins, lang)}.`;
+  return {
+    ok: true,
+    state: {
+      ...state,
+      player: { ...state.player, inventory: moved.inventory, gold: goldFromStacks(moved.inventory) },
+      depot: moved.depot,
+    },
+    message,
+  };
+}
+
+export function withdrawCoinsFromDepot(state: GameState, lang: Lang): DepotResult {
+  if (!canUseDepot(state)) {
+    return { ok: false, state, message: cityBlocked(lang) };
+  }
+  const coins = state.depot.filter((entry) => isCoinItem(entry.item) && entry.qty > 0);
+  if (coins.length === 0) {
+    const message =
+      lang === "pt"
+        ? "REGRA BLOQUEADA: O Depot não tem moedas."
+        : "RULE BLOCKED: The Depot has no coins.";
+    return { ok: false, state, message };
+  }
+  let depot = state.depot;
+  let inventory = state.player.inventory;
+  for (const stack of coins) {
+    depot = removeInventoryItem(depot, stack.item.id, stack.qty);
+    inventory = addInventoryItem(inventory, stack.item, stack.qty);
+  }
+  const nextInv = convertCoinStacks(inventory);
+  const nextDepot = convertCoinStacks(depot);
+  const message =
+    lang === "pt"
+      ? `Retirou as moedas do Depot: ${coinSummary(coins, lang)}.`
+      : `Withdrew coins from the Depot: ${coinSummary(coins, lang)}.`;
+  return {
+    ok: true,
+    state: {
+      ...state,
+      player: { ...state.player, inventory: nextInv, gold: goldFromStacks(nextInv) },
+      depot: nextDepot,
+    },
+    message,
+  };
+}
+
+export function depositAllToDepot(state: GameState, lang: Lang): DepotResult {
+  if (!canUseDepot(state)) {
+    return { ok: false, state, message: cityBlocked(lang) };
+  }
+  const stacks: InventoryEntry[] = [];
+  for (const entry of state.player.inventory) {
+    const qty = movableQty(state, entry.item, entry.qty);
+    if (qty > 0) stacks.push({ item: entry.item, qty });
+  }
+  if (stacks.length === 0) {
+    const message =
+      lang === "pt"
+        ? "REGRA BLOQUEADA: Não há itens livres na bolsa para depositar."
+        : "RULE BLOCKED: There are no free backpack items to deposit.";
+    return { ok: false, state, message };
+  }
+  const moved = moveBackpackStacks(state, stacks);
+  const message =
+    lang === "pt"
+      ? `Depositou tudo o que estava livre na bolsa: ${coinSummary(stacks, lang)}.`
+      : `Deposited every free backpack item: ${coinSummary(stacks, lang)}.`;
+  return {
+    ok: true,
+    state: {
+      ...state,
+      player: { ...state.player, inventory: moved.inventory, gold: goldFromStacks(moved.inventory) },
+      depot: moved.depot,
+    },
+    message,
+  };
 }

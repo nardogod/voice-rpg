@@ -322,6 +322,151 @@ const cases: Case[] = [
     describe: "knight whirlwind from plural transcription",
     expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
   },
+  { input: "abrir depot", describe: "abrir depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
+  { input: "depot", describe: "depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
+  { input: "ver depot", describe: "ver depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
+  {
+    input: "depositar moedas",
+    describe: "depositar moedas deposits every coin stack",
+    expect: (cmd) => cmd?.type === "depot_deposit_coins",
+  },
+  {
+    input: "depositar ouro",
+    describe: "depositar ouro deposits every coin stack",
+    expect: (cmd) => cmd?.type === "depot_deposit_coins",
+  },
+  {
+    input: "guardar moedas",
+    describe: "guardar moedas deposits every coin stack",
+    expect: (cmd) => cmd?.type === "depot_deposit_coins",
+  },
+  {
+    input: "depositar tudo",
+    describe: "depositar tudo deposits every free backpack item",
+    expect: (cmd) => cmd?.type === "depot_deposit_all",
+  },
+  {
+    input: "guardar tudo",
+    describe: "guardar tudo deposits every free backpack item",
+    expect: (cmd) => cmd?.type === "depot_deposit_all",
+  },
+  {
+    input: "depositar machado",
+    ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
+    describe: "depositar machado deposits the matching axe",
+    expect: (cmd) => cmd?.type === "depot_deposit" && /machado/i.test(cmd.itemQuery),
+  },
+  {
+    input: "depositar poção",
+    describe: "depositar poção deposits the matching potion",
+    expect: (cmd) => cmd?.type === "depot_deposit" && /poção|pocao/i.test(cmd.itemQuery),
+  },
+  {
+    input: "depositar wand",
+    ctx: exploreCtx,
+    describe: "depositar wand deposits the matching wand",
+    expect: (cmd) => cmd?.type === "depot_deposit" && /wand/i.test(cmd.itemQuery),
+  },
+  {
+    input: "retirar moedas",
+    describe: "retirar moedas withdraws every coin stack",
+    expect: (cmd) => cmd?.type === "depot_withdraw_coins",
+  },
+  {
+    input: "sacar moedas",
+    describe: "sacar moedas withdraws every coin stack",
+    expect: (cmd) => cmd?.type === "depot_withdraw_coins",
+  },
+  {
+    input: "pegar moedas",
+    describe: "pegar moedas withdraws every coin stack",
+    expect: (cmd) => cmd?.type === "depot_withdraw_coins",
+  },
+  {
+    input: "retirar machado",
+    describe: "retirar machado withdraws the matching axe",
+    expect: (cmd) => cmd?.type === "depot_withdraw" && /machado/i.test(cmd.itemQuery),
+  },
+  {
+    input: "sacar poção",
+    describe: "sacar poção withdraws the matching potion",
+    expect: (cmd) => cmd?.type === "depot_withdraw" && /poção|pocao/i.test(cmd.itemQuery),
+  },
+  {
+    input: "pegar wand",
+    describe: "pegar wand withdraws the matching wand",
+    expect: (cmd) => cmd?.type === "depot_withdraw" && /wand/i.test(cmd.itemQuery),
+  },
+  {
+    input: "equipar clava",
+    ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
+    describe: "equipar clava equips the club",
+    expect: (cmd) => cmd?.type === "equip_item" && /clava/i.test(cmd.itemQuery),
+  },
+  {
+    input: "equipar machado",
+    ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
+    describe: "equipar machado equips the matching axe",
+    expect: (cmd) => cmd?.type === "equip_item" && /machado/i.test(cmd.itemQuery),
+  },
+  {
+    input: "equipar wand of vortex",
+    describe: "equipar wand of vortex equips the sorcerer wand",
+    expect: (cmd) => cmd?.type === "equip_item" && /vortex/i.test(cmd.itemQuery),
+  },
+  {
+    input: "equipar elmo",
+    ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
+    describe: "equipar elmo equips the helmet",
+    expect: (cmd) => cmd?.type === "equip_item" && /elmo/i.test(cmd.itemQuery),
+  },
+  {
+    input: "vestir clava",
+    ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
+    describe: "vestir clava equips the club",
+    expect: (cmd) => cmd?.type === "equip_item" && /clava/i.test(cmd.itemQuery),
+  },
+  {
+    input: "usar clava",
+    ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
+    describe: "usar clava equips the club",
+    expect: (cmd) => cmd?.type === "equip_item" && /clava/i.test(cmd.itemQuery),
+  },
+  {
+    input: "desequipar arma",
+    describe: "desequipar arma clears the weapon slot",
+    expect: (cmd) => cmd?.type === "unequip_item" && cmd.slot === "weapon",
+  },
+  {
+    input: "desequipar elmo",
+    describe: "desequipar elmo clears the head slot",
+    expect: (cmd) => cmd?.type === "unequip_item" && cmd.slot === "head",
+  },
+  {
+    input: "tirar escudo",
+    describe: "tirar escudo clears the shield slot",
+    expect: (cmd) => cmd?.type === "unequip_item" && cmd.slot === "shield",
+  },
+  {
+    input: "usar poção",
+    describe: "usar poção drinks a health potion",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "health potion",
+  },
+  {
+    input: "beber poção",
+    describe: "beber poção drinks a health potion",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "health potion",
+  },
+  {
+    input: "poção de vida",
+    describe: "poção de vida drinks a health potion",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "health potion",
+  },
+  {
+    input: "poção de mana",
+    describe: "poção de mana drinks a mana potion",
+    expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "mana potion",
+  },
 ];
 
 let failed = 0;
