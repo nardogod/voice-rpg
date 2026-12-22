@@ -73,6 +73,8 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const counterTimerRef = useRef<number | null>(null);
+  const respawnTimersRef = useRef<number[]>([]);
+  const exploreStepsRef = useRef(0);
   const gameRef = useRef<GameState>(game);
   const langRef = useRef<Lang>(lang);
   const fxRef = useRef<FloatingFx[]>([]);
@@ -115,6 +117,10 @@ export default function App() {
       if (counterTimerRef.current !== null) {
         window.clearTimeout(counterTimerRef.current);
       }
+      for (const timerId of respawnTimersRef.current) {
+        window.clearTimeout(timerId);
+      }
+      respawnTimersRef.current = [];
       if (silenceTimerRef.current !== null) {
         window.clearTimeout(silenceTimerRef.current);
       }
@@ -330,24 +336,21 @@ export default function App() {
       );
     }
 
-    const origSpawn = INITIAL_SPAWNS.find((s) => s.uid === monster.uid);
+    nextHp = Math.min(nextMaxHp, nextHp + 4);
+    nextMana = Math.min(nextMaxMana, nextMana + 4);
+
+    const origSpawn = INITIAL_SPAWNS.find(
+      (s) => monster.uid === s.uid || monster.uid.startsWith(`${s.uid}_`),
+    );
     const nextMonsters = monsters.filter((m: MapMonster) => m.uid !== monster.uid);
+    pushFx(
+      monster.x,
+      monster.y,
+      curLang === "pt" ? `VITÓRIA! +${tpl.xp}XP +${goldGain}G` : `VICTORY! +${tpl.xp}XP +${goldGain}G`,
+      "#fbbf24",
+    );
     if (origSpawn) {
-      const rx =
-        origSpawn.x === player.x && origSpawn.y === player.y
-          ? Math.min(MAP_W - 2, origSpawn.x + 1)
-          : origSpawn.x;
-      const ry = origSpawn.y;
-      if (isWalkable(TILE_GRID[ry][rx])) {
-        nextMonsters.push({
-          uid: `${monster.uid}_${Date.now()}`,
-          templateId: origSpawn.templateId,
-          x: rx,
-          y: ry,
-          hp: tpl.maxHp,
-          maxHp: tpl.maxHp,
-        });
-      }
+      scheduleMonsterRespawn(origSpawn);
     }
 
     return {
@@ -369,6 +372,53 @@ export default function App() {
     };
   };
 
+  const clearCombatTimers = () => {
+    if (counterTimerRef.current !== null) {
+      window.clearTimeout(counterTimerRef.current);
+      counterTimerRef.current = null;
+    }
+  };
+
+  const scheduleMonsterRespawn = (
+    spawn: { uid: string; templateId: string; x: number; y: number },
+    delayMs = 20000,
+  ) => {
+    const timerId = window.setTimeout(() => {
+      respawnTimersRef.current = respawnTimersRef.current.filter((id) => id !== timerId);
+      const state = gameRef.current;
+      const dist = Math.abs(state.player.x - spawn.x) + Math.abs(state.player.y - spawn.y);
+      const occupied = state.monsters.some((monster) => monster.x === spawn.x && monster.y === spawn.y);
+      if (dist < 3 || occupied || !isWalkable(TILE_GRID[spawn.y][spawn.x])) {
+        scheduleMonsterRespawn(spawn, 4000);
+        return;
+      }
+      const tpl = MONSTERS[spawn.templateId];
+      setGame((prev: GameState) => {
+        if (prev.monsters.some((monster) => monster.uid === spawn.uid || (monster.x === spawn.x && monster.y === spawn.y))) {
+          gameRef.current = prev;
+          return prev;
+        }
+        const next: GameState = {
+          ...prev,
+          monsters: [
+            ...prev.monsters,
+            {
+              uid: spawn.uid,
+              templateId: spawn.templateId,
+              x: spawn.x,
+              y: spawn.y,
+              hp: tpl.maxHp,
+              maxHp: tpl.maxHp,
+            },
+          ],
+        };
+        gameRef.current = next;
+        return next;
+      });
+    }, delayMs);
+    respawnTimersRef.current.push(timerId);
+  };
+
   const scheduleCounterattack = useCallback(
     (monsterUid: string, curLang: Lang) => {
       if (counterTimerRef.current !== null) {
@@ -378,25 +428,33 @@ export default function App() {
         counterTimerRef.current = null;
         let counterVoice = "";
         setGame((prev: GameState) => {
-          if (prev.player.dead || prev.activeMonsterUid !== monsterUid) return prev;
+          if (prev.player.dead || prev.activeMonsterUid !== monsterUid) {
+            gameRef.current = prev;
+            return prev;
+          }
           const monster = prev.monsters.find((m: MapMonster) => m.uid === monsterUid);
-          if (!monster || monster.hp <= 0) return prev;
+          if (!monster || monster.hp <= 0) {
+            gameRef.current = prev;
+            return prev;
+          }
           const counter = resolveMonsterCounterattack(prev.player, monster, curLang);
           counterVoice = counter.text;
           const entry: LogEntry = { id: prev.nextLogId, kind: "combat", text: counter.text };
           const nextLogs: LogEntry[] = [entry, ...prev.logs].slice(0, 30);
-          return {
+          const next: GameState = {
             ...prev,
             player: counter.player,
             activeMonsterUid: counter.player.dead ? null : prev.activeMonsterUid,
             logs: nextLogs,
             nextLogId: prev.nextLogId + 1,
           };
+          gameRef.current = next;
+          return next;
         });
         if (counterVoice) {
           speak(counterVoice);
         }
-      }, 380);
+      }, 1300);
     },
     [speak],
   );
@@ -529,6 +587,13 @@ export default function App() {
             nextPlayer.hp = nextPlayer.maxHp;
             nextPlayer.mana = nextPlayer.maxMana;
             pushFx(cx, cy, "FULL HP/MP", "#2ecc71");
+          } else if (moved > 0) {
+            exploreStepsRef.current += moved;
+            while (exploreStepsRef.current >= 3) {
+              exploreStepsRef.current -= 3;
+              nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + 1);
+              nextPlayer.mana = Math.min(nextPlayer.maxMana, nextPlayer.mana + 1);
+            }
           }
 
           const zone = getZoneAt(cx, cy);
@@ -861,6 +926,7 @@ export default function App() {
               logs = addLog(logs, "loot", line);
             }
             spokenSummary = victory.lootLines.join(" ");
+            clearCombatTimers();
             return {
               ...prev,
               player: victory.player,
@@ -892,11 +958,11 @@ export default function App() {
           const spName = curLang === "pt" ? sp.namePt : sp.name;
 
           if (prev.player.mana < sp.manaCost) {
-            pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "BLOQ" : "0", "#475569");
+            pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "SEM MANA!" : "NO MANA!", "#0284c7");
             const msg =
               curLang === "pt"
-                ? `REGRA BLOQUEADA: Mana insuficiente para ${spName} (precisa ${sp.manaCost} MP, você tem ${prev.player.mana} MP).`
-                : `RULE BLOCKED: Not enough Mana for ${spName} (needs ${sp.manaCost} MP, you have ${prev.player.mana} MP).`;
+                ? `SEM MANA! ${spName} precisa de ${sp.manaCost} MP, você tem ${prev.player.mana} MP.`
+                : `NO MANA! ${spName} needs ${sp.manaCost} MP, you have ${prev.player.mana} MP.`;
             spokenSummary = msg;
             return {
               ...prev,
@@ -906,10 +972,11 @@ export default function App() {
           }
 
           if (sp.kind === "damage" && !activeMonster) {
+            pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "SEM ALVO!" : "NO TARGET!", "#0284c7");
             const msg =
               curLang === "pt"
-                ? `Nenhum alvo para ${spName}. Encontre um monstro primeiro.`
-                : `No target for ${spName}. Engage a monster first.`;
+                ? `SEM ALVO! Nenhum alvo para ${spName}. Encontre um monstro primeiro.`
+                : `NO TARGET! No target for ${spName}. Engage a monster first.`;
             spokenSummary = msg;
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
@@ -996,6 +1063,7 @@ export default function App() {
                 logs = addLog(logs, "loot", line);
               }
               spokenSummary = victory.lootLines.join(" ");
+              clearCombatTimers();
               return {
                 ...prev,
                 player: victory.player,
@@ -1275,8 +1343,8 @@ export default function App() {
               setNeedsMicTap(true);
               setMicNote(
                 langRef.current === "pt"
-                  ? "Toque uma vez para religar o mãos livres"
-                  : "Tap once to restart hands-free voice",
+                  ? "Microfone pausado pelo Safari — toque 1 vez para continuar"
+                  : "Safari paused the microphone — tap once to continue",
               );
               return;
             }
@@ -1315,8 +1383,8 @@ export default function App() {
           setNeedsMicTap(true);
           setMicNote(
             langRef.current === "pt"
-              ? "Toque uma vez para religar o mãos livres"
-              : "Tap once to restart hands-free voice",
+              ? "Microfone pausado pelo Safari — toque 1 vez para continuar"
+              : "Safari paused the microphone — tap once to continue",
           );
         };
 
@@ -1340,8 +1408,8 @@ export default function App() {
           setNeedsMicTap(true);
           setMicNote(
             langRef.current === "pt"
-              ? "Toque uma vez para religar o mãos livres"
-              : "Tap once to restart hands-free voice",
+              ? "Microfone pausado pelo Safari — toque 1 vez para continuar"
+              : "Safari paused the microphone — tap once to continue",
           );
           return;
         }
@@ -1497,6 +1565,13 @@ export default function App() {
                 className="btn btn-primary btn-play"
                 onClick={() => {
                   const fresh = createInitialState(v.id, true, lang);
+                  clearCombatTimers();
+                  for (const timerId of respawnTimersRef.current) {
+                    window.clearTimeout(timerId);
+                  }
+                  respawnTimersRef.current = [];
+                  exploreStepsRef.current = 0;
+                  gameRef.current = fresh;
                   setGame(fresh);
                   speak(fresh.logs[0].text);
                 }}
@@ -1556,7 +1631,18 @@ export default function App() {
           <button
             type="button"
             className="btn btn-compact"
-            onClick={() => setGame((g: GameState) => ({ ...g, started: false }))}
+            onClick={() => {
+              clearCombatTimers();
+              for (const timerId of respawnTimersRef.current) {
+                window.clearTimeout(timerId);
+              }
+              respawnTimersRef.current = [];
+              setGame((g: GameState) => {
+                const next = { ...g, started: false };
+                gameRef.current = next;
+                return next;
+              });
+            }}
           >
             {lang === "pt" ? "Classe" : "Class"}
           </button>
@@ -1716,8 +1802,8 @@ export default function App() {
         {needsMicTap && (
           <button type="button" className="btn btn-primary mic-rearm" onClick={() => startGameMic(true)}>
             {lang === "pt"
-              ? "Toque uma vez para religar o mãos livres"
-              : "Tap once to restart hands-free voice"}
+              ? "Microfone pausado pelo Safari — toque 1 vez para continuar"
+              : "Safari paused the microphone — tap once to continue"}
           </button>
         )}
         {(listening || handsFree) && (

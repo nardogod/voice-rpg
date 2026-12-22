@@ -4,6 +4,7 @@ import { createSpeechTurn } from "../src/speech.ts";
 import type { ParsedCommand } from "../src/game/types.ts";
 
 const sorcerer = createInitialState("sorcerer", true, "pt");
+const knight = createInitialState("knight", true, "pt");
 
 const exploreCtx: ParseContext = {
   lang: "pt",
@@ -19,6 +20,17 @@ const exploreCtx: ParseContext = {
 const combatCtx: ParseContext = {
   ...exploreCtx,
   inCombat: true,
+};
+
+const knightCombatCtx: ParseContext = {
+  lang: "pt",
+  vocation: "knight",
+  inventory: knight.player.inventory,
+  inCombat: true,
+  mapOpen: false,
+  nearFountain: false,
+  nearMerchant: false,
+  inVillage: false,
 };
 
 interface Case {
@@ -151,6 +163,29 @@ const cases: Case[] = [
     input: "3 passos ao leste",
     describe: "3 passos ao leste stays a 3-step move",
     expect: (cmd) => isMove(cmd, "east", 3),
+  },
+  {
+    input: "3",
+    describe: "exploration option 3 after combat is east",
+    expect: (cmd) => isMove(cmd, "east", 1),
+  },
+  {
+    input: "redemoinho",
+    ctx: knightCombatCtx,
+    describe: "knight whirlwind from redemoinho",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
+  },
+  {
+    input: "rede moinho",
+    ctx: knightCombatCtx,
+    describe: "knight whirlwind from split iOS transcription",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
+  },
+  {
+    input: "redemoinhos",
+    ctx: knightCombatCtx,
+    describe: "knight whirlwind from plural transcription",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "whirlwind",
   },
 ];
 

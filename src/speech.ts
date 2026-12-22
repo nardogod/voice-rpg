@@ -181,7 +181,23 @@ export function createContinuousSpeechCursor(): ContinuousSpeechCursor {
 
   return {
     observe(fullTranscript: string) {
-      return extractUnconsumedTail(fullTranscript, consumedNorm);
+      const full = fullTranscript.trim();
+      const fullNorm = normalizeSpeechCursorText(full);
+      if (
+        consumedNorm &&
+        fullNorm &&
+        fullNorm !== consumedNorm &&
+        !fullNorm.startsWith(`${consumedNorm} `) &&
+        !fullNorm.startsWith(consumedNorm)
+      ) {
+        // iOS Safari sometimes resets or rewrites the recognition buffer.
+        // If the new transcript no longer starts with what we already consumed,
+        // treat it as a fresh utterance so the cursor cannot get stuck returning "".
+        consumedRaw = "";
+        consumedNorm = "";
+        return full;
+      }
+      return extractUnconsumedTail(full, consumedNorm);
     },
     consume(fullTranscript: string) {
       const next = fullTranscript.trim();
