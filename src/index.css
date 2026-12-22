@@ -412,6 +412,10 @@ input {
   line-height: 1.4;
 }
 
+.mic-rearm {
+  width: 100%;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;

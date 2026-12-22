@@ -128,6 +128,30 @@ const cases: Case[] = [
     describe: "combat option 6 flee",
     expect: (cmd) => cmd?.type === "flee",
   },
+  { input: "três", describe: "spoken tres is option 3", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "3", describe: "digit 3 is option 3", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "3º", describe: "ordinal 3 is option 3", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "opção três", describe: "opcao tres is option 3", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "número três", describe: "numero tres is option 3", expect: (cmd) => isMove(cmd, "east", 1) },
+  {
+    input: "opção número 3",
+    describe: "opcao numero 3 is option 3",
+    expect: (cmd) => isMove(cmd, "east", 1),
+  },
+  { input: "opção 3 leste", describe: "option 3 plus label east", expect: (cmd) => isMove(cmd, "east", 1) },
+  { input: "3 leste", describe: "3 leste is option 3", expect: (cmd) => isMove(cmd, "east", 1) },
+  {
+    input: "três opção três número três",
+    describe: "repeated option speech still resolves to 3",
+    expect: (cmd) => isMove(cmd, "east", 1),
+  },
+  { input: "leste 3", describe: "leste 3 moves east 3 steps", expect: (cmd) => isMove(cmd, "east", 3) },
+  { input: "last 3", describe: "phonetic last 3 moves east 3", expect: (cmd) => isMove(cmd, "east", 3) },
+  {
+    input: "3 passos ao leste",
+    describe: "3 passos ao leste stays a 3-step move",
+    expect: (cmd) => isMove(cmd, "east", 3),
+  },
 ];
 
 let failed = 0;
@@ -167,9 +191,22 @@ if (latest === "3.") {
   console.error("      got:", JSON.stringify(latest));
 }
 
+turn.reset();
+turn.note("três");
+const fromResult = turn.take();
+const fromStop = turn.take();
+const fromEnd = turn.take();
+if (fromResult === "três" && fromStop === null && fromEnd === null) {
+  console.log("PASS  speech turn dispatches once from onresult/stopListening and ignores onend");
+} else {
+  failed += 1;
+  console.error("FAIL  speech turn dispatches once from onresult/stopListening and ignores onend");
+  console.error("      got:", JSON.stringify({ fromResult, fromStop, fromEnd }));
+}
+
 if (failed > 0) {
   console.error(`\n${failed} parser test(s) failed`);
   process.exit(1);
 }
 
-console.log(`\nAll ${cases.length + 2} parser/voice tests passed`);
+console.log(`\nAll ${cases.length + 3} parser/voice tests passed`);

@@ -73,9 +73,48 @@ function moveCommand(dir: Direction, steps: number): ParsedCommand {
   return { type: "move", dir, steps };
 }
 
-const OPTION_PREFIX = /^(?:opcao|numero|option|number)\s+/;
 const STEP_WORD = /\b(passos?|steps?)\b/;
-const DIRECTION_WORD = /\b(norte|sul|leste|oeste|north|south|east|west|esquerda|direita|left|right|cima|baixo|up|down)\b/;
+const DIRECTION_WORD =
+  /\b(norte|sul|leste|oeste|last|north|south|east|west|esquerda|direita|left|right|cima|baixo|up|down)\b/;
+const STARTS_WITH_DIRECTION =
+  /^(norte|sul|leste|oeste|last|north|south|east|west|esquerda|direita|left|right|cima|baixo|up|down)\b/;
+const MULTI_STEP_WITH_DIRECTION =
+  /\b(?:\d{1,2}|um|uma|dois|duas|tres|three|quatro|four|cinco|five|seis|six|sete|seven|oito|eight|nove|nine|dez|ten)\s+(?:passos?|steps?)\b/;
+const OPTION_PREFIX_WORDS = new Set([
+  "opcao",
+  "numero",
+  "option",
+  "number",
+  "op",
+  "no",
+  "n",
+  "escolher",
+  "escolho",
+  "ir",
+  "vai",
+]);
+const OPTION_FILLER_WORDS = new Set(["para", "pra", "pro", "a", "o", "the", "to"]);
+const OPTION_LABEL_WORDS = new Set([
+  "norte",
+  "sul",
+  "leste",
+  "oeste",
+  "last",
+  "north",
+  "south",
+  "east",
+  "west",
+  "mapa",
+  "map",
+  "atacar",
+  "attack",
+  "fugir",
+  "flee",
+  "pocao",
+  "potion",
+  "hp",
+  "mp",
+]);
 
 function parseBareNumber(token: string): number | null {
   if (/^\d{1,2}$/.test(token)) return parseInt(token, 10);
@@ -95,30 +134,82 @@ function stepsFromTokens(tokens: string[]): number {
   return 1;
 }
 
+function isOptionPrefixToken(token: string): boolean {
+  return OPTION_PREFIX_WORDS.has(token);
+}
+
+function stripLeadingOptionPrefixes(norm: string): { body: string; prefixed: boolean } {
+  const tokens = norm.split(/\s+/).filter(Boolean);
+  let index = 0;
+  let prefixed = false;
+  while (index < tokens.length) {
+    const token = tokens[index];
+    if (isOptionPrefixToken(token) || (prefixed && OPTION_FILLER_WORDS.has(token))) {
+      prefixed = true;
+      index += 1;
+      continue;
+    }
+    break;
+  }
+  return { body: tokens.slice(index).join(" "), prefixed };
+}
+
 export function parseNumberedOption(
   norm: string,
 ): { option: number; steps: number } | null {
-  const prefixed = OPTION_PREFIX.test(norm);
-  const body = prefixed ? norm.replace(OPTION_PREFIX, "").trim() : norm;
-  const tokens = body.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return null;
+  if (!norm) return null;
 
-  const option = parseBareNumber(tokens[0]);
-  if (option === null || option < 1 || option > 6) return null;
-
-  const restTokens = tokens.slice(1);
-  const rest = restTokens.join(" ");
-  if (restTokens.length === 0) {
-    return { option, steps: 1 };
-  }
-
-  if (!prefixed) {
-    if (DIRECTION_WORD.test(rest) || !STEP_WORD.test(rest)) return null;
-  } else if (DIRECTION_WORD.test(rest) && !STEP_WORD.test(rest)) {
+  const hasDirection = DIRECTION_WORD.test(norm);
+  const hasStepWord = STEP_WORD.test(norm);
+  if (hasDirection && (MULTI_STEP_WITH_DIRECTION.test(norm) || hasStepWord)) {
     return null;
   }
 
-  return { option, steps: stepsFromTokens(restTokens) };
+  const { body, prefixed } = stripLeadingOptionPrefixes(norm);
+  if (!prefixed && STARTS_WITH_DIRECTION.test(norm)) {
+    return null;
+  }
+
+  const tokens = (body || norm).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+
+  const contentTokens = tokens.filter(
+    (token) => !isOptionPrefixToken(token) && !OPTION_FILLER_WORDS.has(token),
+  );
+  if (contentTokens.length === 0) return null;
+
+  const optionTokens = contentTokens
+    .map((token) => parseBareNumber(token))
+    .filter((value): value is number => value !== null && value >= 1 && value <= 6);
+
+  const firstNumber = parseBareNumber(contentTokens[0]);
+  let option: number | null = null;
+  if (firstNumber !== null && firstNumber >= 1 && firstNumber <= 6) {
+    option = firstNumber;
+  } else if (optionTokens.length > 0) {
+    option = optionTokens[optionTokens.length - 1];
+  }
+  if (option === null) return null;
+
+  const restTokens = contentTokens.slice(firstNumber !== null ? 1 : 0);
+  if (hasStepWord && !hasDirection) {
+    return { option, steps: stepsFromTokens(restTokens.length > 0 ? restTokens : contentTokens) };
+  }
+
+  const leftover = restTokens.filter((token) => {
+    const value = parseBareNumber(token);
+    if (value === option) return false;
+    if (OPTION_LABEL_WORDS.has(token)) return false;
+    return true;
+  });
+  if (leftover.length > 0 && !prefixed && firstNumber === null) {
+    return null;
+  }
+  if (leftover.some((token) => parseBareNumber(token) !== null && parseBareNumber(token) !== option)) {
+    return optionTokens.every((value) => value === option) ? { option, steps: 1 } : null;
+  }
+
+  return { option, steps: 1 };
 }
 
 function resolveNumberedOption(
@@ -164,7 +255,10 @@ function resolveNumberedOption(
 export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand | null {
   const cleaned = rawInput.trim();
   if (!cleaned) return null;
-  const norm = normalizeText(cleaned);
+  let norm = normalizeText(cleaned);
+  if (ctx.lang === "pt") {
+    norm = norm.replace(/\blast\b/g, "leste");
+  }
   const curLang = ctx.lang;
   const curVoc = VOCATIONS[ctx.vocation];
 

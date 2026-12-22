@@ -128,7 +128,7 @@ export function normalizeText(s: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[.,!?;:¡¿"'«»“”‘’]/g, " ")
+    .replace(/[.,!?;:¡¿"'«»“”‘’ºª°#_()\-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
