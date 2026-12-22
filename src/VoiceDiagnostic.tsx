@@ -10,6 +10,7 @@ import {
   speechErrorDiagnostic,
   type SpeechRecognitionLike,
 } from "./speech";
+import { unlockAudio } from "./game/sfx";
 
 type MicState = "idle" | "listening" | "ok" | "error" | "unsupported";
 
@@ -106,6 +107,7 @@ export function VoiceDiagnostic({
   }, []);
 
   const startVoiceTest = useCallback(() => {
+    unlockAudio();
     onBeforeMicTest?.();
     stopMic();
     setOpen(true);
