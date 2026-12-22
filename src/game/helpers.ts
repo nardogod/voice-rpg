@@ -48,7 +48,7 @@ export function isCityZone(x: number, y: number): boolean {
 }
 
 export function isUniqueGear(item: ItemDef): boolean {
-  return item.kind !== "consumable";
+  return item.kind !== "consumable" && item.kind !== "coin";
 }
 
 export function slotForItem(item: ItemDef): EquipSlot | "ring" | null {
@@ -105,6 +105,7 @@ export function createStarterDepot(): InventoryEntry[] {
 
 export function createStarterInventory(voc: VocationDef): InventoryEntry[] {
   const entries: InventoryEntry[] = [
+    { item: ITEMS.gold_coin, qty: 20 },
     { item: voc.starterWeapon, qty: 1 },
     { item: ITEMS.health_potion, qty: 1 },
   ];
