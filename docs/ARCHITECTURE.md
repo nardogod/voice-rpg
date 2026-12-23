@@ -122,7 +122,7 @@ Base vocations: Knight (`Cavaleiro`), Mage (`Mago`), Healer (`Curandeiro`), Arch
 | Classic Healer | Snakebite Rod | Exura Heal, Greater Heal | Strong direct heals. |
 | Naturalist | Snakebite Rod | Thorn Lash, Regrowth | Combat regen. |
 | Assassin | Assassin Dagger | Shadow Strike, Envenom | Melee daggers (family `dagger`, trains Distance), always max weapon damage, frail. |
-| Hunter | Hunter Bow | Double Shot, Snare | Kite + trap. |
+| Hunter | Hunter Bow | Double Shot, Snare | Opens the fight from bow range; three actions a turn (the third only walks or shoots), lighter shots. |
 
 Weapon locks:
 

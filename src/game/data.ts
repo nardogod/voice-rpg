@@ -1092,8 +1092,8 @@ export const BRANCHES: Record<BranchId, BranchDef> = {
     vocation: "archer",
     name: "Hunter",
     namePt: "Caçador",
-    summary: "Kiting, Double Shot, and Snare.",
-    summaryPt: "Kiting, Tiro Duplo e Armadilha.",
+    summary: "Shoots from afar and acts three times a turn, with lighter shots.",
+    summaryPt: "Atira de longe e age três vezes por turno, com tiros mais leves.",
     starterWeapon: ITEMS.hunter_bow,
     spells: [
       {
@@ -1270,7 +1270,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     name: "Wolf",
     namePt: "Lobo",
     level: 2,
-    wits: ["pack"],
+    wits: ["pack", "swift"],
     weak: ["fire"],
     resist: ["ice"],
     zone: "meadows",

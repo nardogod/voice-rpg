@@ -25,7 +25,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     drops: [{ itemId: "health_potion", chance: 0.3 }, { itemId: "studded_club", chance: 0.12 }, { itemId: "leather_legs", chance: 0.12 }],
   },
   bear: {
-    id: "bear", name: "Bear", namePt: "Urso", level: 4, zone: "forest", wits: ["rage"],
+    id: "bear", name: "Bear", namePt: "Urso", level: 4, zone: "forest", wits: ["rage", "swift"],
     maxHp: 90, minAtk: 14, maxAtk: 18, xp: 64, minGold: 8, maxGold: 14,
     weak: ["fire"], resist: ["ice"],
     bodyColor: "#6b4a34", eyeColor: "#2a1a2e",
@@ -54,7 +54,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     drops: [{ itemId: "health_potion", chance: 0.35 }, { itemId: "chain_armor", chance: 0.12 }, { itemId: "hunter_bow", chance: 0.1 }],
   },
   ghoul: {
-    id: "ghoul", name: "Ghoul", namePt: "Carniçal", level: 7, zone: "crypt", wits: ["venom"],
+    id: "ghoul", name: "Ghoul", namePt: "Carniçal", level: 7, zone: "crypt", wits: ["venom", "swift"],
     maxHp: 200, minAtk: 23, maxAtk: 30, xp: 148, minGold: 26, maxGold: 42,
     weak: ["fire", "holy"], resist: ["death"],
     bodyColor: "#7d8a78", eyeColor: "#ffd23f",
@@ -69,14 +69,14 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     drops: [{ itemId: "strong_mana_potion", chance: 0.3 }, { itemId: "wand_of_vortex", chance: 0.15 }, { itemId: "snakebite_rod", chance: 0.15 }],
   },
   minotaur: {
-    id: "minotaur", name: "Minotaur", namePt: "Minotauro", level: 8, zone: "desert", wits: ["charge"],
+    id: "minotaur", name: "Minotaur", namePt: "Minotauro", level: 8, zone: "desert", wits: ["charge", "swift"],
     maxHp: 240, minAtk: 28, maxAtk: 36, xp: 190, minGold: 40, maxGold: 60,
     weak: ["ice"], resist: ["fire"],
     bodyColor: "#8a5a38", eyeColor: "#ff4d3d",
     drops: [{ itemId: "health_potion", chance: 0.45 }, { itemId: "dwarven_axe", chance: 0.2 }, { itemId: "steel_boots", chance: 0.06 }],
   },
   orc_berserker: {
-    id: "orc_berserker", name: "Orc Berserker", namePt: "Orc Berserker", level: 9, zone: "fortress", wits: ["rage", "charge"],
+    id: "orc_berserker", name: "Orc Berserker", namePt: "Orc Berserker", level: 9, zone: "fortress", wits: ["rage", "charge", "swift"],
     maxHp: 268, minAtk: 31, maxAtk: 40, xp: 215, minGold: 44, maxGold: 66,
     weak: ["holy", "ice"],
     bodyColor: "#7a9a34", eyeColor: "#ff4d3d",

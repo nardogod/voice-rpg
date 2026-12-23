@@ -29,9 +29,9 @@ for (const dungeon of DUNGEONS) {
   assert(chance(dungeon.level + 3, "balanced") > 95, `${dungeon.id}: a stronger character masters it`);
   if (dungeon.level > 3) assert(chance(Math.max(1, dungeon.level - 4), "balanced") < 35, `${dungeon.id}: a weak one is gambling`);
 }
-const early = dungeonOdds(at("hunter", 5), "mine", "balanced");
-const later = dungeonOdds(at("hunter", 9), "mine", "balanced");
-assert(later.runMs < early.runMs && dungeonOdds(at("hunter", 9), "mine", "aggressive").runMs < later.runMs, "strength and boldness make more dungeons fit in an hour", [early.runMs, later.runMs]);
+const early = dungeonOdds(at("guardian", 5), "mine", "balanced");
+const later = dungeonOdds(at("guardian", 9), "mine", "balanced");
+assert(later.runMs < early.runMs && dungeonOdds(at("guardian", 9), "mine", "aggressive").runMs < later.runMs, "strength and boldness make more dungeons fit in an hour", [early.runMs, later.runMs]);
 assert(JSON.stringify(dungeonOdds(at("curse", 7), "tomb", "balanced")) === JSON.stringify(dungeonOdds(at("curse", 7), "tomb", "balanced")), "the promised odds do not change by looking again");
 
 const home = (branch: BranchId, level: number, potions = 0): GameState => {

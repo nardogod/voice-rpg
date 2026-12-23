@@ -1,3 +1,4 @@
+import { actionsPerTurn, shootsFromAfar, weaponRange } from "./combat";
 import { BRANCHES, MONSTERS, STARTER_SPELL } from "./data";
 import { simulateMonsterTurn } from "./monsterTurn";
 import { hasLearnedSpell } from "./spells";
@@ -35,27 +36,37 @@ export interface AutoFightResult {
 export function autoFight(start: PlayerState, monsterId: string, plan: AutoFightPlan): AutoFightResult {
   const { random, healBelow, scale = 1, dealt = 1, taken = 1, healthPerPotion = 20, manaPerPotion = 20 } = plan;
   const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
-  let h = start;
+  // The Hunter opens from bow range, on a straight stretch of open ground.
+  const afar = shootsFromAfar(start);
+  let h = afar ? { ...start, x: 2, y: 1 } : start;
+  const actions = actionsPerTurn(h);
   let health = plan.healthPotions;
   let manaLeft = plan.manaPotions ?? 0;
   const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale);
-  let m: MapMonster = { uid: "t", templateId: monsterId, x: h.x + 1, y: h.y, hp: maxHp, maxHp };
+  let m: MapMonster = { uid: "t", templateId: monsterId, x: h.x + (afar ? Math.min(4, weaponRange(start.equippedWeapon)) : 1), y: h.y, hp: maxHp, maxHp };
   let fx: CombatEffects = EMPTY_EFFECTS;
   const known = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => hasLearnedSpell(h, spell.id));
   const thirsty = Math.max(0, ...known.filter((spell) => spell.kind === "damage").map((spell) => spell.manaCost));
   let turns = 0;
-  const end = (won: boolean): AutoFightResult => ({ won, player: h, turns, healthPotions: plan.healthPotions - health, manaPotions: (plan.manaPotions ?? 0) - manaLeft });
+  const end = (won: boolean): AutoFightResult => ({ won, player: { ...h, x: start.x, y: start.y }, turns, healthPotions: plan.healthPotions - health, manaPotions: (plan.manaPotions ?? 0) - manaLeft });
 
   while (turns < 200) {
     turns += 1;
     let spelled = false;
+    // The extra action is a plain shot, whatever the other two were.
+    const shoot = () => {
+      const weapon = h.equippedWeapon;
+      const hit = basicHit(fx, basicAttackDamage(h, roll(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3), 0, basicAttackBonus(h)), weapon?.element, monsterId);
+      m = { ...m, hp: Math.max(0, m.hp - Math.max(1, Math.round(hit * dealt))) };
+    };
     for (const spell of known) {
       const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && fx.rageTicks <= 0;
       if (!wanted || m.hp < m.maxHp * 0.25 || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
       h = { ...h, mana: h.mana - spell.manaCost, shieldTurns: spell.kind === "shield" ? shieldHits(spell) : h.shieldTurns };
       fx = effectsAfterCast(fx, spell);
     }
-    for (let action = 0; action < 2; action += 1) {
+    for (let action = 0; action < actions; action += 1) {
+      if (action === 2) { shoot(); if (m.hp === 0) return end(true); continue; }
       const ready = known.filter((spell) => !spelled && h.mana >= spell.manaCost && cooldownLeft(fx, spell.id) === 0);
       const pay = (spell: (typeof known)[number]) => {
         spelled = true;

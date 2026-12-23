@@ -34,6 +34,8 @@ import {
   findKiteStep,
   spendAction,
   startCombatTurn,
+  actionsPerTurn,
+  targetFromAfar,
 } from "./game/combat";
 import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capacity";
 import { COMBAT_FX_MS, LEVEL_UP_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
@@ -317,6 +319,10 @@ const SPLAT_COLORS: Record<Exclude<DamageElement, "physical">, string> = {
   holy: "#b7791f",
   death: "#9d2f7a",
 };
+
+function extraActionMessage(lang: Lang): string {
+  return lang === "pt" ? "REGRA BLOQUEADA: A terceira ação do Caçador é só para andar ou atacar." : "RULE BLOCKED: The Hunter's third action can only walk or attack.";
+}
 
 function webbedMessage(lang: Lang): string {
   return lang === "pt" ? "Você está preso na teia! Ataque ou use magia neste turno." : "You are caught in a web! Attack or cast this turn.";
@@ -1695,8 +1701,8 @@ export default function App() {
                 combatTurn: result.player.dead
                   ? null
                   : finished
-                    ? startCombatTurn(autoAttack)
-                    : { ...(beatState.combatTurn ?? startCombatTurn(autoAttack)), actionsLeft: 0, waitingCounter: true },
+                    ? startCombatTurn(autoAttack, beatState.player)
+                    : { ...(beatState.combatTurn ?? startCombatTurn(autoAttack, beatState.player)), actionsLeft: 0, waitingCounter: true },
                 effects: result.player.dead ? EMPTY_EFFECTS : nextEffects,
                 logs,
                 nextLogId: logId,
@@ -1799,7 +1805,7 @@ export default function App() {
               const next: GameState = {
                 ...deadState,
                 activeMonsterUid: result.player.dead ? null : prev.activeMonsterUid,
-                combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack)),
+                combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack), prev.player),
                 effects: result.player.dead ? EMPTY_EFFECTS : decayControlEffects(result.effects),
                 logs,
                 nextLogId: logId,
@@ -1939,9 +1945,18 @@ export default function App() {
           };
         }
 
-        const activeMonster = prev.activeMonsterUid
+        let activeMonster = prev.activeMonsterUid
           ? (prev.monsters.find((m: MapMonster) => m.uid === prev.activeMonsterUid) ?? null)
           : null;
+        const opens = action.type === "attack" || action.type === "auto_attack" || (action.type === "spell" && action.spell.kind === "damage" && hasLearnedSpell(prev.player, action.spell.id));
+        const spotted = !activeMonster && opens ? targetFromAfar(prev.player, prev.monsters) : null;
+        if (spotted) {
+          const tpl = MONSTERS[spotted.templateId];
+          const line = curLang === "pt" ? `De longe, você mira em ${tpl.namePt}, nível ${tpl.level}.` : `From afar, you aim at the level ${tpl.level} ${tpl.name}.`;
+          activeMonster = spotted;
+          prev = { ...prev, activeMonsterUid: spotted.uid, combatTurn: startCombatTurn(action.type === "auto_attack", prev.player), effects: effectsAtStart(prev.effects) };
+          prev = { ...prev, logs: addLog(prev.logs, "combat", line), nextLogId: logId };
+        }
 
         if (action.type === "stop_auto") {
           const msg =
@@ -1961,7 +1976,7 @@ export default function App() {
             spokenSummary = msg;
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
-          const turn = prev.combatTurn ?? startCombatTurn();
+          const turn = prev.combatTurn ?? startCombatTurn(false, prev.player);
           if (turn.waitingCounter) {
             const msg =
               curLang === "pt" ? "Aguarde o contra-ataque do monstro." : "Wait for the monster counterattack.";
@@ -1992,7 +2007,7 @@ export default function App() {
           }
           prev = {
             ...prev,
-            combatTurn: { ...(prev.combatTurn ?? startCombatTurn()), autoAttack: true },
+            combatTurn: { ...(prev.combatTurn ?? startCombatTurn(false, prev.player)), autoAttack: true },
           };
         }
 
@@ -2003,7 +2018,7 @@ export default function App() {
             queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
           }
-          const turn = prev.combatTurn ?? startCombatTurn();
+          const turn = prev.combatTurn ?? startCombatTurn(false, prev.player);
           if (prev.effects.webTicks > 0) {
             const msg = webbedMessage(curLang);
             spokenSummary = msg;
@@ -2013,8 +2028,8 @@ export default function App() {
           if (turn.waitingCounter || turn.actionsLeft < 2 || turn.walked) {
             const msg =
               curLang === "pt"
-                ? "REGRA BLOQUEADA: Kaitar precisa das 2 ações do turno."
-                : "RULE BLOCKED: Kite needs both actions of the turn.";
+                ? "REGRA BLOQUEADA: Kaitar precisa de um passo e um ataque livres no turno."
+                : "RULE BLOCKED: Kite needs a step and an attack left in the turn.";
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
@@ -2154,7 +2169,7 @@ export default function App() {
 
         if (action.type === "move") {
           if (activeMonster) {
-            const turn = prev.combatTurn ?? startCombatTurn();
+            const turn = prev.combatTurn ?? startCombatTurn(false, prev.player);
             if (prev.effects.webTicks > 0) {
               const msg = webbedMessage(curLang);
               spokenSummary = msg;
@@ -2299,7 +2314,7 @@ export default function App() {
               ...prev,
               player: nextPlayer,
               activeMonsterUid: engaged.uid,
-              combatTurn: startCombatTurn(),
+              combatTurn: startCombatTurn(false, prev.player),
               effects: effectsAtStart(prev.effects),
               logs: addLog(prev.logs, "combat", msg),
               nextLogId: logId,
@@ -2651,6 +2666,12 @@ export default function App() {
               nextLogId: logId,
             };
           }
+          if (activeMonster && canSpendAction(prev.combatTurn, "other").reason === "basic") {
+            const msg = extraActionMessage(curLang);
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
           if (found.item.kind !== "consumable") {
             const iName = curLang === "pt" ? found.item.namePt : found.item.name;
             const msg =
@@ -2703,7 +2724,7 @@ export default function App() {
           spokenSummary = logs[0].text;
           queueSfx(playHealSfx);
           if (activeMonster) {
-            const turn = spendAction(prev.combatTurn ?? startCombatTurn(), "other");
+            const turn = spendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), "other");
             if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
             return {
               ...prev,
@@ -2756,7 +2777,7 @@ export default function App() {
           return {
             ...prev,
             combatTurn: {
-              ...(prev.combatTurn ?? startCombatTurn()),
+              ...(prev.combatTurn ?? startCombatTurn(false, prev.player)),
               actionsLeft: 0,
               waitingCounter: true,
               autoAttack: false,
@@ -2804,7 +2825,7 @@ export default function App() {
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
 
-          const turn = prev.combatTurn ?? startCombatTurn(action.type === "auto_attack");
+          const turn = prev.combatTurn ?? startCombatTurn(action.type === "auto_attack", prev.player);
           const gate = canSpendAction(turn, "attack");
           if (!gate.ok) {
             const msg =
@@ -2962,7 +2983,7 @@ export default function App() {
           }
 
           if (activeMonster) {
-            const gate = canSpendAction(prev.combatTurn ?? startCombatTurn(), isInstant(sp) ? "other" : "spell");
+            const gate = canSpendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), isInstant(sp) ? "attack" : "spell");
             const wait = cooldownLeft(prev.effects, sp.id);
             if (!gate.ok || wait > 0) {
               const pt = curLang === "pt";
@@ -2970,6 +2991,8 @@ export default function App() {
                 ? pt
                   ? `${spName} ainda não está pronta. Espere ${wait} turno(s).`
                   : `${spName} is not ready. Wait ${wait} turn(s).`
+                : gate.reason === "basic"
+                  ? extraActionMessage(curLang)
                 : gate.reason === "spelled"
                   ? pt
                     ? "REGRA BLOQUEADA: Você já lançou uma magia neste turno."
@@ -3036,7 +3059,7 @@ export default function App() {
             logs = addLog(logs, "loot", healMsg);
             spokenSummary = healMsg;
             if (activeMonster) {
-              const turn = spendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+              const turn = spendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), "spell");
               if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
               return {
                 ...prev,
@@ -3156,7 +3179,7 @@ export default function App() {
             );
             spokenSummary =
               curLang === "pt" ? `${spName} causou ${dmg} em ${mName}.` : `${spName} dealt ${dmg} to ${mName}.`;
-            const nextTurn = spendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+            const nextTurn = spendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), "spell");
             if (nextTurn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
 
             return {
@@ -3414,7 +3437,7 @@ export default function App() {
       if (!hasLearnedSpell(state.player, spellId)) return refuse(unlearnedSpellMessage(def.spell, state.player, curLang));
       const now = Date.now();
       const readyAt = aidReadyAtRef.current[spellId] ?? 0;
-      const turn = state.activeMonsterUid ? (state.combatTurn ?? startCombatTurn()) : null;
+      const turn = state.activeMonsterUid ? (state.combatTurn ?? startCombatTurn(false, state.player)) : null;
       const gate = canSpendAction(turn, "spell");
       if (!gate.ok) {
         return refuse(gate.reason === "spelled"
@@ -5121,7 +5144,7 @@ export default function App() {
               )}
             </span>
             <strong className="combat-actions">
-              {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
+              {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? actionsPerTurn(game.player)}/{actionsPerTurn(game.player)}
               {game.combatTurn?.autoAttack ? " · AUTO" : ""}
             </strong>
           </>

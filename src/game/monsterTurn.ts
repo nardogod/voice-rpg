@@ -178,11 +178,16 @@ export function executeMonsterAction(input: {
       effects = { ...effects, webTicks: 2 };
       return quiet("web", "lança uma teia: você não consegue andar nem fugir no próximo turno.", "shoots a web: you cannot walk or flee next turn.");
     }
-    if (distance() <= THROW_RANGE && has("throw")) return strike("special", tpl.missile?.pt ?? "arremessou uma machadinha e causou", tpl.missile?.en ?? "threw a hatchet for", THROW_SCALE);
+    // It throws and then comes closer, or it would be easier to beat from afar than face to face.
+    if (distance() <= THROW_RANGE && has("throw") && actionIndex === 0) return strike("special", tpl.missile?.pt ?? "arremessou uma machadinha e causou", tpl.missile?.en ?? "threw a hatchet for", THROW_SCALE);
     if (effects.snareTicks > 0) return quiet("blocked", `está preso na armadilha e não avança (ação ${count}).`, `is snared and cannot advance (action ${count}).`);
-    monster = stepMonsterToward(monster, { ...player, ...input.aggro }, monsters);
+    // Swift ones always run. The others charge when the fight opens and again every third turn: nobody flees forever.
+    const runs = has("swift") || effects.foeTurns % 3 === 1;
+    for (let step = 0; step < (runs ? 2 : 1); step += 1) monster = stepMonsterToward(monster, { ...player, ...input.aggro }, monsters);
     monsters = replaceMonster(monsters, monster);
-    if (distance() > 1 || actionIndex === 0) return quiet("step", `avançou 1 SQM (ação ${count}).`, `stepped 1 SQM closer (action ${count}).`);
+    if (distance() > 1 || actionIndex === 0) {
+      return runs ? quiet("step", `correu na sua direção (ação ${count}).`, `ran at you (action ${count}).`) : quiet("step", `avançou 1 SQM (ação ${count}).`, `stepped 1 SQM closer (action ${count}).`);
+    }
   }
   if (effects.snareTicks > 0 && actionIndex > 0) return quiet("blocked", "luta contra a armadilha e perde a ação 2/2.", "struggles in the trap and loses action 2/2.");
 

@@ -246,6 +246,10 @@ export interface EquipmentState {
 
 export interface CombatTurnState {
   actionsLeft: number;
+  /** Steps still allowed this turn, when it is more than one. */
+  walksLeft?: number;
+  /** The Hunter's extra action, still unused: it only walks or shoots. */
+  basicLeft?: boolean;
   walked: boolean;
   spelled: boolean;
   autoAttack: boolean;
@@ -257,7 +261,7 @@ export interface InventoryEntry {
   qty: number;
 }
 
-export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom";
+export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom" | "swift";
 
 export interface MonsterTemplate {
   id: string;

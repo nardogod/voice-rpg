@@ -293,6 +293,10 @@ export function spellHitDamage(spell: SpellDef, rolled: number, spellBonus: numb
   return rolled + spellBonus;
 }
 
+/** Each of the Hunter's shots is lighter, because there is one more of them. Most of the cut is on the arrow: aim and gear still tell. */
+const HUNTER_ARROW = 0.4;
+const HUNTER_AIM = 0.65;
+
 export function basicAttackDamage(
   player: PlayerState,
   rolled: number,
@@ -300,7 +304,7 @@ export function basicAttackDamage(
   gearAtk = 0,
 ): number {
   const precise = player.branch === "assassin" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
-  const raw = (precise + gearAtk) * BASIC_SCALE;
+  const raw = (player.branch === "hunter" ? precise * HUNTER_ARROW + gearAtk * HUNTER_AIM : precise + gearAtk) * BASIC_SCALE;
   return Math.max(1, Math.round(raw));
 }
 
