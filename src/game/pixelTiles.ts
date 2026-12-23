@@ -51,9 +51,9 @@ function bentGround(ax: number, ay: number): Ground | null {
   return bent && !solid(bent) ? bent : own;
 }
 
-const GRASS = ["#3f7f3a", "#4c9140", "#5aa348", "#74b957"];
-const DIRT = ["#8a6540", "#a07a4d", "#b38c5b", "#c9a673"];
-const STONE = ["#838994", "#8b919b", "#949aa2"];
+const GRASS = ["#2f6f3c", "#43903f", "#5cab45", "#8ccc58"];
+const DIRT = ["#7d5638", "#a07647", "#bb9159", "#d9b57c"];
+const STONE = ["#858a9c", "#949aa8", "#a6aab2"];
 
 function grassPixel(ax: number, ay: number): string {
   const n = smoothNoise(ax, ay, 11, 3) * 0.7 + smoothNoise(ax, ay, 4, 4) * 0.3;
@@ -69,8 +69,8 @@ function dirtPixel(ax: number, ay: number): string {
   return smoothNoise(ax, ay, 6, 7) > 0.55 ? DIRT[2] : DIRT[1];
 }
 
-const CAVE = ["#40363f", "#4e424a", "#594c52", "#6d5e62"];
-const ASH = ["#3a352f", "#4a443a", "#575043", "#6f6650"];
+const CAVE = ["#4a3d4c", "#5e4f5b", "#6e5d64", "#8a767a"];
+const ASH = ["#3a302e", "#54483c", "#665745", "#8a7656"];
 
 function cavePixel(ax: number, ay: number): string {
   if (hash(ax, ay, 21) > 0.978) return CAVE[3];
@@ -212,10 +212,74 @@ export function buildGround(col = 0, row = 0): Pix {
       pix.stamp(["w...w", "wwwww", "w...w"], x * ART_TILE + 5 - ox, y * ART_TILE + 9 - oy, { w: "#a89f8a" });
     }
   }
+  decorate(pix, left, top);
   return pix;
 }
 
+/** Tufts, stones and mushrooms, then the soft shadow of everything that stands up. */
+function decorate(pix: Pix, left: number, top: number): void {
+  for (let y = top; y < top + VIEW_H; y += 1) {
+    for (let x = left; x < left + VIEW_W; x += 1) {
+      const tile = TILE_GRID[y][x];
+      const at = (seed: number): [number, number] => [(x - left) * ART_TILE + 2 + Math.floor(hash(x, y, seed) * 10), (y - top) * ART_TILE + 3 + Math.floor(hash(x, y, seed + 1) * 9)];
+      const chance = hash(x, y, 41);
+      if (tile === "grass") {
+        for (let i = 0; i < 2; i += 1) {
+          if (hash(x, y, 42 + i) < 0.42) continue;
+          const [tx, ty] = at(44 + i * 2);
+          if (bentGround(tx + left * ART_TILE, ty + top * ART_TILE) !== "grass") continue;
+          pix.stamp(["l..l.", ".l.ll", "ml.m.", ".mdm."], tx, ty, { l: GRASS[3], m: GRASS[2], d: GRASS[0] });
+        }
+        if (chance > 0.93) {
+          const [tx, ty] = at(50);
+          pix.stamp([".rr.", "rwrr", "RrrR", ".ss.", ".ss."], tx, ty, { r: "#d9483f", R: "#9e2f35", w: "#fff0e0", s: "#efe0c4" });
+        } else if (chance < 0.07) {
+          const [tx, ty] = at(52);
+          pix.stamp([".ggg..", "ggllg.", "glllgg", "dggggd", ".dddd."], tx, ty, { g: "#3c8a42", l: "#66b850", d: "#1f5a36" });
+        }
+      } else if (tile === "dirt" || tile === "dark_grass" || tile === "cave_floor") {
+        if (chance > 0.7) {
+          const [tx, ty] = at(54);
+          const tone = tile === "dirt" ? "#a99a8a" : tile === "cave_floor" ? "#8d7f90" : "#7f7266";
+          pix.stamp(chance > 0.86 ? [".ll..", "lmmm.", "mmmmd", ".ddd."] : [".l.", "mmd"], tx, ty, { l: lighter(tone), m: tone, d: darker(tone) });
+        }
+      } else if (tile === "cobble" && chance > 0.6) {
+        const [tx, ty] = at(56);
+        pix.stamp(["m.m", ".mm", "m.."], tx, ty, { m: "#6f8f62" });
+      }
+    }
+  }
+  const SHADE: Partial<Record<TileType, [rx: number, ry: number]>> = { tree: [13, 6], dead_tree: [8, 3], house: [14, 5], merchant: [11, 4], board: [8, 3], fountain: [11, 4], torch: [4, 2] };
+  for (let y = top; y < top + VIEW_H; y += 1) {
+    for (let x = left; x < left + VIEW_W; x += 1) {
+      const size = SHADE[TILE_GRID[y][x]];
+      if (!size) continue;
+      const cx = (x - left) * ART_TILE + 11;
+      const cy = (y - top) * ART_TILE + 14;
+      for (let j = -size[1]; j <= size[1]; j += 1) {
+        for (let i = -size[0]; i <= size[0]; i += 1) {
+          if ((i / size[0]) ** 2 + (j / size[1]) ** 2 > 1) continue;
+          const color = pix.get(cx + i, cy + j);
+          if (color) pix.set(cx + i, cy + j, darker(color, 0.36));
+        }
+      }
+    }
+  }
+}
+
+/** Glowing crystals grow on some cave walls that face the player. */
+export function isCrystal(x: number, y: number): boolean {
+  return TILE_GRID[y]?.[x] === "cave_wall" && TILE_GRID[y + 1]?.[x] === "cave_floor" && hash(x, y, 61) > (x < VIEW_W ? 0.86 : 0.72);
+}
+
 // ---------------------------------------------------------------- objects
+
+function buildCrystal(seed: number): Pix {
+  const pix = new Pix(14, 14);
+  const rows = ["......w.....", ".....wl.....", ".w...wlm....", "wl...wlm..w.", "wlm..wlm.wl.", "wlm.wllm.wlm", "wlmmwllmdwlm", ".lmdwlmmdlmd", ".dmdlmmddmd.", "..ddddddddd."];
+  pix.stamp(rows, 1, 2, { w: "#eaffff", l: "#8af0ff", m: "#3fb0e0", d: "#2a5f9e" }, seed % 2 === 1);
+  return pix.outline("#1a2348");
+}
 
 function buildDeadTree(seed: number): Pix {
   const pix = new Pix(22, 23);
@@ -257,17 +321,6 @@ function buildTorch(frame: number): Pix {
   return pix;
 }
 
-function buildGlow(): Pix {
-  const pix = new Pix(60, 48);
-  for (let y = 0; y < 48; y += 1) {
-    for (let x = 0; x < 60; x += 1) {
-      const d = Math.hypot((x - 29.5) / 30, (y - 23.5) / 24) + (hash(x, y, 33) - 0.5) * 0.05;
-      if (d < 1) pix.set(x, y, `rgba(255, 158, 62, ${d < 0.4 ? 0.26 : d < 0.7 ? 0.16 : 0.08})`);
-    }
-  }
-  return pix;
-}
-
 function buildGravestone(): Pix {
   const pix = new Pix(16, 16);
   pix.rect(2, 13, 12, 2, "#6b4d35");
@@ -282,62 +335,107 @@ function buildGravestone(): Pix {
   return pix.outline(OUTLINE);
 }
 
+const LEAVES = ["#17452f", "#226339", "#33843f", "#54a746", "#86cb55", "#c2e874"];
+
+/** Shifts the crown sideways, more towards the top, for a slow sway in the wind. */
+function leaning(source: Pix, lean: number): Pix {
+  if (lean === 0) return source;
+  const out = new Pix(source.w, source.h);
+  for (let y = 0; y < source.h; y += 1) {
+    const by = y < source.h * 0.34 ? lean : 0;
+    for (let x = 0; x < source.w; x += 1) out.set(x + by, y, source.get(x, y));
+  }
+  return out;
+}
+
 function buildTree(seed: number): Pix {
-  const pix = new Pix(24, 23);
-  pix.rect(10, 15, 4, 7, "#7b5233");
-  pix.rect(13, 15, 1, 7, "#54351f");
-  pix.set(9, 21, "#7b5233");
-  pix.set(14, 21, "#54351f");
-  const blobs = [
-    [12, 7, 6],
-    [7, 10, 5.4],
-    [17, 10, 5.4],
-    [12, 12, 6],
-  ];
-  for (let y = 0; y < 18; y += 1) {
-    for (let x = 1; x < 23; x += 1) {
+  const pix = new Pix(30, 30);
+  pix.rect(13, 20, 4, 8, "#7d5434");
+  pix.rect(13, 20, 1, 8, "#a87446");
+  pix.rect(16, 20, 1, 8, "#4d311f");
+  pix.stamp(["m..s", "m...s"], 12, 27, { m: "#7d5434", s: "#4d311f" });
+  const wide = seed % 2 === 0;
+  const blobs = wide
+    ? [[15, 8, 6.6], [8, 13, 6.2], [22, 13, 6.2], [15, 15, 7.4], [11, 18, 5], [19, 18, 5]]
+    : [[14, 7, 6], [20, 11, 6.4], [9, 12, 6.6], [16, 16, 7], [8, 18, 4.6], [22, 18, 4.8]];
+  for (let y = 0; y < 25; y += 1) {
+    for (let x = 1; x < 29; x += 1) {
       let light = -9;
       for (const [cx, cy, r] of blobs) {
         const dx = (x + 0.5 - cx) / r;
         const dy = (y + 0.5 - cy) / r;
-        if (dx * dx + dy * dy <= 1) light = Math.max(light, -dx * 0.5 - dy * 0.85);
+        // The nearest clump wins, so each one keeps its own light and rim.
+        if (dx * dx + dy * dy <= 1) light = Math.max(light, -dx * 0.55 - dy * 0.95 - cy * 0.012);
       }
       if (light === -9) continue;
-      const shade = light + (hash(x, y, seed) - 0.5) * 0.55;
-      pix.set(x, y, shade > 0.5 ? "#79bf55" : shade > 0.08 ? "#4b9a45" : shade > -0.38 ? "#2f7a3f" : "#205a38");
+      const tone = light + (smoothNoise(x, y, 2, seed) - 0.5) * 0.85;
+      pix.set(x, y, LEAVES[tone > 0.74 ? 5 : tone > 0.4 ? 4 : tone > 0.02 ? 3 : tone > -0.36 ? 2 : tone > -0.72 ? 1 : 0]);
     }
   }
-  return pix.outline("#142f27");
+  if (seed % 3 === 0) for (const [x, y] of [[9, 12], [19, 9], [22, 16], [13, 18]]) pix.stamp(["r", "R"], x, y, { r: "#ff6a5a", R: "#b02f3a" });
+  return pix.outline("#0f2a24");
 }
 
-function buildHouse(): Pix {
-  const pix = new Pix(20, 24);
-  // Plaster front with timber frame.
-  pix.rect(3, 12, 14, 11, "#e6d3ab");
-  pix.rect(3, 12, 14, 1, "#a98d6b");
-  pix.rect(3, 12, 1, 11, "#7a4f33");
-  pix.rect(16, 12, 1, 11, "#5c3a28");
-  pix.rect(3, 22, 14, 1, "#8b8f98");
-  pix.rect(8, 16, 4, 7, "#7a4f33");
-  pix.rect(9, 17, 1, 6, "#94633f");
-  pix.set(11, 19, "#f2c84b");
-  for (const x of [4, 13]) {
-    pix.rect(x, 15, 3, 4, "#7a4f33");
-    pix.rect(x + (x === 4 ? 1 : 0), 16, 2, 2, "#ffe08a");
-  }
-  // Shingle roof.
-  for (let y = 2; y < 13; y += 1) {
-    const inset = Math.max(1, Math.round(5 - (y - 2) * 0.45));
-    for (let x = inset; x < 20 - inset; x += 1) {
-      const row = Math.floor((y - 2) / 2);
-      const seam = (x + (row % 2) * 2) % 4 === 0;
-      const low = (y - 2) % 2 === 1;
-      pix.set(x, y, low || seam ? "#9e2f35" : x < 8 ? "#d9584c" : "#c4443f");
+function buildPine(seed: number): Pix {
+  const pix = new Pix(24, 31);
+  pix.rect(10, 24, 4, 6, "#6d482e");
+  pix.rect(13, 24, 1, 6, "#46301f");
+  for (let layer = 0; layer < 4; layer += 1) {
+    const top = 1 + layer * 6;
+    for (let j = 0; j < 9; j += 1) {
+      const half = 1.4 + j * (0.62 + layer * 0.15);
+      for (let x = Math.ceil(11.5 - half); x <= 11.5 + half; x += 1) {
+        const side = (x - 11.5) / half;
+        const ragged = j === 8 && hash(x, layer, seed) > 0.5;
+        if (ragged) continue;
+        const tone = -side * 0.7 + (j < 2 ? -0.5 : 0.1) + (hash(x, top + j, seed) - 0.5) * 0.7 + (j === 8 ? -0.5 : 0);
+        pix.set(x, top + j, tone > 0.6 ? "#7cbd6a" : tone > 0.2 ? "#4a9458" : tone > -0.2 ? "#2f7450" : tone > -0.6 ? "#215a47" : "#17443c");
+      }
     }
   }
-  pix.rect(5, 2, 10, 1, "#ee8a6c");
-  pix.rect(13, 1, 3, 4, "#8b8f98");
-  pix.rect(13, 1, 3, 1, "#b4b8bf");
+  return pix.outline("#0d2627");
+}
+
+function buildHouse(seed: number): Pix {
+  const pix = new Pix(28, 32);
+  const [roof, roofLit, roofDark] = seed % 2 === 0 ? ["#c4443f", "#e8705a", "#8e2a36"] : ["#4a6fb0", "#7ba4dc", "#304a80"];
+  // Plaster front, darker under the eaves, with a timber frame.
+  pix.rect(4, 16, 20, 14, "#ecdcb6");
+  pix.rect(4, 16, 20, 2, "#b99c74");
+  for (let y = 18; y < 28; y += 1) for (let x = 4; x < 24; x += 1) if (hash(x, y, 91) > 0.93) pix.set(x, y, "#d9c39a");
+  for (const x of [4, 9, 18, 23]) pix.rect(x, 17, 1, 12, x < 10 ? "#8a5a38" : "#6a4229");
+  pix.rect(4, 22, 20, 1, "#7a4f33");
+  pix.rect(4, 28, 20, 2, "#8b8f98");
+  for (let x = 4; x < 24; x += 3) pix.set(x, 28, "#b4b8bf");
+  // Door.
+  pix.rect(11, 20, 6, 10, "#5c3a28");
+  pix.rect(12, 21, 4, 9, "#94633f");
+  pix.rect(14, 21, 1, 9, "#7a4f33");
+  pix.set(15, 26, "#f2c84b");
+  pix.rect(11, 19, 6, 1, "#b98652");
+  for (const x of [5, 19]) {
+    pix.rect(x, 23, 4, 4, "#5c3a28");
+    pix.rect(x + (x === 5 ? 1 : 0), 23, 3, 3, "#ffe08a");
+    pix.set(x + (x === 5 ? 2 : 1), 23, "#fff6cf");
+    pix.rect(x, 27, 4, 1, "#6fae4a");
+    pix.set(x + 1, 27, "#f06a7a");
+  }
+  // Chimney behind the roof.
+  pix.rect(19, 1, 4, 8, "#8b8f98");
+  pix.rect(19, 1, 1, 8, "#b4b8bf");
+  pix.rect(18, 1, 6, 2, "#6d7380");
+  // Shingle roof with overhanging eaves.
+  for (let y = 4; y < 18; y += 1) {
+    const inset = Math.max(1, Math.round(8 - (y - 4) * 0.54));
+    for (let x = inset; x < 28 - inset; x += 1) {
+      const row = Math.floor((y - 4) / 3);
+      const inRow = (y - 4) % 3;
+      const seam = (x + (row % 2) * 2) % 4 === 0;
+      pix.set(x, y, inRow === 2 || (seam && inRow > 0) ? roofDark : inRow === 0 && hash(x, row, seed) > 0.4 ? roofLit : x < 13 ? mix(roof, roofLit, 0.3) : roof);
+    }
+  }
+  pix.rect(8, 3, 12, 1, roofLit);
+  pix.rect(1, 17, 26, 1, darker(roofDark, 0.3));
   return pix.outline(OUTLINE);
 }
 
@@ -425,6 +523,7 @@ const FOUNTAIN_FRAMES = 3;
 
 
 const objects: Partial<Record<string, HTMLCanvasElement[]>> = {};
+const frames = (key: string, build: () => Pix[]) => (objects[key] ??= build().map((pix) => pix.toCanvas()));
 
 export function groundCanvas(col: number, row: number): HTMLCanvasElement {
   return (objects[`ground${col},${row}`] ??= [buildGround(col, row).toCanvas()])[0];
@@ -434,22 +533,29 @@ export function gravestoneSprite(): HTMLCanvasElement {
   return (objects.grave ??= [buildGravestone().toCanvas()])[0];
 }
 
-export function torchGlow(): HTMLCanvasElement {
-  return (objects.glow ??= [buildGlow().toCanvas()])[0];
-}
+export const pineSprite = () => frames("pine", () => [buildPine(7)])[0];
+export const treeSprite = () => frames("oak", () => [buildTree(20)])[0];
 
 /** The standing object on a tile, or null. Sprites are centred and rest on the tile's bottom edge. */
 export function objectSprite(tile: TileType, x: number, y: number, now: number): HTMLCanvasElement | null {
-  const frames = (key: string, build: () => Pix[]) => (objects[key] ??= build().map((pix) => pix.toCanvas()));
   switch (tile) {
     case "tree":
-      return frames(`tree${(x + y) % 2}`, () => [buildTree(20 + ((x + y) % 2))])[0];
+      {
+        const kind = Math.floor(hash(x, y, 62) * 4);
+        const sway = [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(now / 480 + x * 0.7 + y * 1.3) % 8];
+        return frames(`tree${kind}`, () => {
+          const still = kind === 3 ? buildPine(7) : buildTree(20 + kind);
+          return [leaning(still, -1), still, leaning(still, 1)];
+        })[sway + 1];
+      }
+    case "cave_wall":
+      return isCrystal(x, y) ? frames(`crystal${x % 2}`, () => [buildCrystal(x % 2)])[0] : null;
     case "dead_tree":
       return frames(`dead${(x + y) % 2}`, () => [buildDeadTree((x + y) % 2)])[0];
     case "torch":
       return frames("torch", () => [buildTorch(0), buildTorch(1), buildTorch(2)])[(Math.floor(now / 130) + x) % 3];
     case "house":
-      return frames("house", () => [buildHouse()])[0];
+      return frames(`house${y % 2}`, () => [buildHouse(y % 2)])[0];
     case "merchant":
       return frames("stall", () => [buildStall()])[0];
     case "board":

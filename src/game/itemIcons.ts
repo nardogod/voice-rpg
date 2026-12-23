@@ -274,6 +274,22 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
     if (metal !== "metal") p.texture((x, y) => body(x, y) - 2.6, (x, _y, color) => (x % 5 === 0 ? mix(color, SHADOW, 0.35) : null));
     p.solid(line(16, 8, 16, 24, 3), c.accent, 1.6, "metal").solid(line(10, 13.5, 22, 13.5, 3), c.accent, 1.6, "metal").solid(oval(16, 13.5, 3), c.secondary, 3, "gloss");
   },
+  thorn_shield(p, c) {
+    for (const [x0, y0, x1, y1] of [[7, 8, 1, 3], [25, 8, 31, 3], [6, 16, 0, 16], [26, 16, 32, 16], [9, 23, 3, 29], [23, 23, 29, 29], [16, 27, 16, 32], [16, 5, 16, 0]] as const) {
+      p.solid(line(x0, y0, x1, y1, 5, 0.8), c.accent, 1.8, "gloss");
+    }
+    const body = poly([7, 6], [16, 4], [25, 6], [25.5, 16], [22, 23.5], [16, 28], [10, 23.5], [6.5, 16]);
+    p.solid(body, c.secondary, 2, "metal").solid((x, y) => body(x, y) - 2.4, c.primary, 6, "metal");
+    for (const [x, y] of [[11.4, 11], [20.6, 11], [12.4, 19.6], [19.6, 19.6]] as const) p.solid(poly([x, y - 3.4], [x + 2.2, y + 1.4], [x - 2.2, y + 1.4]), c.accent, 1.4, "gloss");
+    p.solid(oval(16, 15, 3.6), c.accent, 3.6, "gloss").solid(oval(16, 15, 1.6), c.secondary, 1.6);
+  },
+  torch(p, c) {
+    p.solid(line(16, 15, 13, 30, 4, 3), c.secondary, 2)
+      .solid(poly([11.4, 12.5], [21.4, 13.5], [20, 18], [12.4, 17.4]), "#6f7684", 2, "metal")
+      .solid(poly([10.6, 13], [9.4, 7.6], [12.8, 9], [15.4, 1], [19.6, 6.6], [21.6, 5.4], [22.6, 13]), "#e8482f", 4)
+      .solid(poly([12.4, 13], [12.6, 9.6], [16, 4.6], [19.8, 9], [20.6, 13]), c.primary, 3.4)
+      .solid(poly([14, 13], [16.4, 8], [18.8, 13]), c.accent, 2, "gloss");
+  },
   buckler(p, c) {
     p.solid(oval(16, 16, 13), c.secondary, 2.4, "metal")
       .solid(oval(16, 16, 10.6), c.primary, 8)
@@ -377,6 +393,8 @@ const PROPORTION: Partial<Record<keyof typeof DRAW, number>> = {
   robe: 0.94,
   shield: 0.86,
   buckler: 0.78,
+  thorn_shield: 0.84,
+  torch: 0.8,
   amulet: 0.7,
   hide: 0.84,
   ore: 0.76,

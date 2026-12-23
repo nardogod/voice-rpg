@@ -1,6 +1,6 @@
 type AudioContextCtor = typeof AudioContext;
 
-type SpellKind = "damage" | "heal" | "shield" | "buff";
+type SpellKind = "damage" | "heal" | "shield" | "buff" | "light";
 
 const MASTER_GAIN = 0.25;
 

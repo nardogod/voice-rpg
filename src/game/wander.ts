@@ -94,3 +94,15 @@ export function wanderMonsters(
   });
   return next;
 }
+
+/** Share of its health a monster recovers each time free monsters rest. */
+export const MONSTER_REST = 0.04;
+
+/** Monsters nobody is fighting heal little by little, so hitting and running gets nowhere. */
+export function restMonsters(monsters: MapMonster[], held: ReadonlySet<string>): MapMonster[] {
+  const hurt = (monster: MapMonster) => monster.hp > 0 && monster.hp < monster.maxHp && !held.has(monster.uid);
+  if (!monsters.some(hurt)) return monsters;
+  return monsters.map((monster) =>
+    hurt(monster) ? { ...monster, hp: Math.min(monster.maxHp, monster.hp + Math.max(1, Math.round(monster.maxHp * MONSTER_REST))) } : monster,
+  );
+}

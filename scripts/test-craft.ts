@@ -29,13 +29,13 @@ for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const items = recipesFor(player).map((row) => ITEMS[row.itemId]);
   const weapons = items.filter((item) => item.kind === "weapon");
   assert(items.every((item) => equipBlock(player, item, "pt") === null), `${branch} only sees recipes it can use`);
-  assert(weapons.map((item) => item.minLevel).join() === "3,7,11" || (branch === "berserker" && new Set(weapons.map((item) => item.minLevel)).size === 3), `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
+  assert(weapons.map((item) => item.minLevel).join() === "3,7,11", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
 }
 
 // Crafting
 const hunter = rich("hunter", 7, 0);
 const first = craftItem(hunter, "wolf_bow", "pt", 0.99);
-assert(first.ok && first.player.inventory.some((row) => row.item.id === "wolf_bow") && first.player.progress.materials.hide === 94, "crafting takes the materials and gives the item");
+assert(first.ok && first.player.inventory.some((row) => row.item.id === "wolf_bow") && first.player.progress.materials.hide === 87, "crafting takes the materials and gives the item");
 assert(goldFromStacks(first.player.inventory) === goldFromStacks(hunter.inventory) - 40, "crafting takes the gold");
 assert(!craftItem(hunter, "widow_bow", "pt").ok, "better recipes wait for the trade");
 assert(!craftItem({ ...hunter, progress: { ...hunter.progress, materials: {} } }, "wolf_bow", "pt").ok, "no materials, no item");

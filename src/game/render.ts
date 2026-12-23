@@ -1,10 +1,17 @@
 import { VIEW_H, VIEW_W, TILE_GRID, TILE_PX } from "./data";
 import { drawCombatFx } from "./fx";
 import { peerToPlayerState, type RemotePeer } from "./multiplayer";
+import { aurasOf, drawAura } from "./elementFx";
+import { WALK_STEP_MS } from "./heldWalk";
+import { MONSTER_LEVEL, threatColor } from "./progress";
 import { ART_SCALE, Pix } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
-import { CHAR_BASELINE, characterSprite, monsterSprite, type Pose } from "./pixelSprites";
-import { gravestoneSprite, groundCanvas, objectSprite, torchGlow } from "./pixelTiles";
+import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
+import { gravestoneSprite, groundCanvas, objectSprite } from "./pixelTiles";
+import { drawAmbience } from "./ambience";
+import { getZoneAt, getZoneName } from "./helpers";
+import { activeLight } from "./light";
+import { LAMP, drawLighting, drawVignette, isDark, sceneLamps, visibility } from "./lighting";
 import type {
   CombatFx,
   FloatingFx,
@@ -14,16 +21,6 @@ import type {
   PlayerState,
   SpellFlash,
 } from "./types";
-
-/** Label position is in tiles-worth of pixels inside its own screen. */
-const ZONE_LABELS: { col: number; row: number; pt: string; en: string; x: number; y: number }[] = [
-  { col: 0, row: 0, pt: "CAVERNAS", en: "DWARF CAVES", x: 74, y: 10 },
-  { col: 0, row: 0, pt: "PLANÍCIES DO CAOS", en: "PLAINS OF HAVOC", x: 480, y: 10 },
-  { col: 0, row: 0, pt: "VILA SEGURA", en: "SAFE VILLAGE", x: 78, y: 366 },
-  { col: 0, row: 0, pt: "CAMPOS", en: "MEADOWS", x: 352, y: 366 },
-  { col: 1, row: 0, pt: "MINA ABANDONADA", en: "ABANDONED MINE", x: 288, y: 10 },
-  { col: 0, row: 1, pt: "FLORESTA DOS LOBOS", en: "WOLF FOREST", x: 288, y: 366 },
-];
 
 /** Ways to the neighbouring screens, marked with an arrow on the ground. */
 const EXITS: { x: number; y: number; dx: number; dy: number }[] = [
@@ -52,7 +49,6 @@ function drawExit(ctx: CanvasRenderingContext2D, exit: (typeof EXITS)[number], n
 /** Screen on show, as its top-left tile. */
 const view = { x: 0, y: 0 };
 
-const STEP_MS = 230;
 const MAX_WALK_MS = 700;
 /** Longer jumps are respawns or room syncs, not steps. */
 const MAX_WALK_TILES = 6;
@@ -90,7 +86,7 @@ function glide(id: string, x: number, y: number, now: number): { x: number; y: n
       fromX: walk ? from.x : x,
       fromY: walk ? from.y : y,
       startedAt: now,
-      durationMs: walk ? Math.min(MAX_WALK_MS, STEP_MS * tiles) : 0,
+      durationMs: walk ? Math.min(MAX_WALK_MS, WALK_STEP_MS * (tiles < 2 ? 1 : tiles)) : 0,
     };
     motions.set(id, motion);
   }
@@ -106,6 +102,77 @@ function drawSprite(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x:
   ctx.drawImage(sprite, x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
 }
 
+const HIT_MS = 170;
+const LUNGE_MS = 190;
+const PUFF_MS = 620;
+const MELEE = new Set(["slash", "blunt", "bleed_slash", "shield_wave"]);
+const wounds = new Map<string, { hp: number; at: number }>();
+
+/** 1 right after losing health, fading to 0. */
+function sting(id: string, hp: number, now: number): number {
+  const last = wounds.get(id);
+  if (!last || hp > last.hp) wounds.set(id, { hp, at: last?.at ?? -HIT_MS });
+  else if (hp < last.hp) wounds.set(id, { hp, at: now });
+  return Math.max(0, 1 - (now - wounds.get(id)!.at) / HIT_MS);
+}
+
+const silhouettes = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+
+/** The whole sprite in white, for the instant of a hit. */
+function silhouette(sprite: HTMLCanvasElement): HTMLCanvasElement {
+  let white = silhouettes.get(sprite);
+  if (!white) {
+    white = document.createElement("canvas");
+    white.width = sprite.width;
+    white.height = sprite.height;
+    const ctx = white.getContext("2d");
+    if (ctx) {
+      ctx.drawImage(sprite, 0, 0);
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = "#fff4e4";
+      ctx.fillRect(0, 0, white.width, white.height);
+    }
+    silhouettes.set(sprite, white);
+  }
+  return white;
+}
+
+type Shift = { x: number; y: number };
+const STILL: Shift = { x: 0, y: 0 };
+
+/** A quick step towards the target and back. */
+function lunge(from: Shift, to: Shift, age: number): Shift {
+  if (age < 0 || age > LUNGE_MS) return STILL;
+  const reach = Math.sin((age / LUNGE_MS) * Math.PI) * 10;
+  return { x: Math.sign(to.x - from.x) * reach, y: Math.sign(to.y - from.y) * reach };
+}
+
+const seenMonsters = new Map<string, Shift>();
+let puffs: (Shift & { at: number })[] = [];
+
+/** Whoever was on screen a moment ago and is gone now leaves a cloud of dust. */
+function trackFallen(monsters: MapMonster[], now: number): void {
+  for (const [uid, at] of seenMonsters) if (!monsters.some((m) => m.uid === uid)) puffs.push({ ...at, at: now });
+  seenMonsters.clear();
+  for (const m of monsters) seenMonsters.set(m.uid, { x: m.x, y: m.y });
+  puffs = puffs.filter((puff) => now - puff.at < PUFF_MS);
+}
+
+function drawPuffs(ctx: CanvasRenderingContext2D, now: number): void {
+  for (const puff of puffs) {
+    const t = (now - puff.at) / PUFF_MS;
+    for (let i = 0; i < 12; i += 1) {
+      const angle = (i / 12) * Math.PI * 2 + 0.4;
+      const reach = 6 + (1 - (1 - t) ** 3) * (16 + (i % 3) * 6);
+      const size = Math.max(1, Math.round((1 - t) * (i % 2 ? 4 : 3))) * ART_SCALE;
+      ctx.globalAlpha = 1 - t;
+      ctx.fillStyle = ["#fff4d8", "#d8c4e8", "#ffd84a"][i % 3];
+      ctx.fillRect(snap(puff.x * TILE_PX + 16 + Math.cos(angle) * reach), snap(puff.y * TILE_PX + 18 + Math.sin(angle) * reach * 0.7 - t * 14), size, size);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawShadow(ctx: CanvasRenderingContext2D, px: number, py: number, width: number) {
   ctx.fillStyle = "rgba(20, 12, 32, 0.34)";
   ctx.fillRect(px + 16 - width / 2 + 2, py + 26, width - 4, 6);
@@ -119,9 +186,11 @@ function drawMonster(
   isActive: boolean,
   facingWest: boolean,
   now: number,
+  shift: Shift,
 ) {
-  const px = snap(at.x * TILE_PX);
-  const py = snap(at.y * TILE_PX);
+  const hurt = sting(`m:${m.uid}`, m.hp, now);
+  const px = snap(at.x * TILE_PX + shift.x + (hurt > 0 ? Math.sin(now / 14) * 4 * hurt : 0));
+  const py = snap(at.y * TILE_PX + shift.y);
   if (isActive) {
     ctx.fillStyle = "#ff5252";
     for (const [cx, cy, sx, sy] of [
@@ -137,7 +206,24 @@ function drawMonster(
   const frame = Math.floor(now / (at.moving ? 110 : 420) + m.x) % 2;
   const sprite = monsterSprite(m.templateId, frame, facingWest);
   drawShadow(ctx, px, py, 26);
-  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
+  drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
+}
+
+const HEAVY = new Pix(9, 11);
+HEAVY.stamp(["rrr", "rrr", "rrr", "rrr", "rrr", ".r.", "...", "rrr", "rrr"], 3, 1, { r: "#ff5252" });
+const GUARD = new Pix(11, 11);
+GUARD.stamp(["sssssssss", "slllsddds", "slllsddds", "slllsddds", "slllsddds", ".sllsdds.", "..slsds..", "...sss..."], 1, 1, { s: "#e8eef4", l: "#8fb4d9", d: "#5a7ea8" });
+const intents = new Map<Pix, HTMLCanvasElement>();
+
+/** Beside the head: "!" for a heavy blow on its way, a shield for a raised guard. */
+function drawIntent(ctx: CanvasRenderingContext2D, px: number, py: number, heavy: boolean, now: number) {
+  const pix = heavy ? HEAVY : GUARD;
+  let sprite = intents.get(pix);
+  if (!sprite) {
+    sprite = pix.outline("#1b1424").toCanvas();
+    intents.set(pix, sprite);
+  }
+  drawSprite(ctx, sprite, px + 26, py - 6 - (heavy ? (Math.floor(now / 160) % 3) * ART_SCALE : 0));
 }
 
 function drawHealthBar(ctx: CanvasRenderingContext2D, px: number, py: number, ratio: number, colors: [string, string, string]) {
@@ -154,9 +240,11 @@ function drawPlayer(
   player: PlayerState,
   at: { x: number; y: number; moving: boolean },
   now: number,
+  shift: Shift = STILL,
+  hurt = 0,
 ) {
-  const px = snap(at.x * TILE_PX);
-  const py = snap(at.y * TILE_PX);
+  const px = snap(at.x * TILE_PX + shift.x + (hurt > 0 ? Math.sin(now / 14) * 4 * hurt : 0));
+  const py = snap(at.y * TILE_PX + shift.y);
   const beat = Math.floor(now / 115) % 4;
   const pose: Pose = at.moving
     ? (["stepA", "idle", "stepB", "idle"] as const)[beat]
@@ -165,7 +253,7 @@ function drawPlayer(
       : "breathe";
   drawShadow(ctx, px, py, 22);
   const sprite = characterSprite(player.equipment, player.facing, pose);
-  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
+  drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
   if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
 
@@ -312,6 +400,53 @@ function drawSplat(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: 
   ctx.fillText(text, cx, cy);
 }
 
+const FLAMES = [["..r.", ".ro.", "royo", "oywo", ".oy."], [".r..", ".or.", "oyor", "owyo", ".yo."]];
+const carried = new Map<string, HTMLCanvasElement>();
+
+/** The light a character carries: a torch in the free hand, or a small star that floats along. */
+function drawCarriedLight(ctx: CanvasRenderingContext2D, at: Shift, torch: boolean, now: number): void {
+  const frame = Math.floor(now / 120) % 2;
+  const key = `${torch}|${frame}`;
+  let sprite = carried.get(key);
+  if (!sprite) {
+    const pix = new Pix(8, 12);
+    if (torch) {
+      pix.rect(3, 6, 2, 5, "#8a5a36");
+      pix.outline("#1b1424");
+      pix.stamp(FLAMES[frame], 2, 1, { r: "#e8482f", o: "#ff8a2e", y: "#ffd04a", w: "#fff6cf" });
+    } else pix.stamp(frame ? ["...y...", ".y.w.y.", "..www..", "ywwwwwy", "..www..", ".y.w.y.", "...y..."] : [".......", "..ywy..", ".ywwwy.", ".wwwww.", ".ywwwy.", "..ywy..", "......."], 0, 2, { y: "#ffe28a", w: "#ffffff" });
+    sprite = pix.toCanvas();
+    carried.set(key, sprite);
+  }
+  const px = at.x * TILE_PX;
+  const py = at.y * TILE_PX;
+  if (torch) drawSprite(ctx, sprite, snap(px - 6), snap(py + 2));
+  else drawSprite(ctx, sprite, snap(px + 10 + Math.cos(now / 620) * 18), snap(py - 18 + Math.sin(now / 410) * 5));
+}
+
+const BANNER_MS = 2600;
+let banner = { zone: "", since: 0 };
+
+/** Names the place for a moment when somebody walks into it, instead of labels that cover the map. */
+function drawBanner(ctx: CanvasRenderingContext2D, zone: string, name: string, now: number): void {
+  if (banner.zone !== zone) banner = { zone, since: now };
+  const age = now - banner.since;
+  if (age > BANNER_MS) return;
+  const middle = (VIEW_W * TILE_PX) / 2;
+  const open = Math.min(1, age / 260);
+  ctx.globalAlpha = Math.min(1, age / 220, (BANNER_MS - age) / 500);
+  const half = Math.round(open * 190);
+  ctx.fillStyle = "rgba(16, 9, 26, 0.74)";
+  ctx.fillRect(middle - half, 30, half * 2, 42);
+  ctx.fillStyle = "#c9923a";
+  ctx.fillRect(middle - half, 30, half * 2, 2);
+  ctx.fillRect(middle - half, 70, half * 2, 2);
+  ctx.fillStyle = "#ffe28a";
+  for (const side of [-1, 1]) ctx.fillRect(middle + side * half - 4, 47, 8, 8);
+  drawPixelText(ctx, name.toUpperCase(), middle, 41, "#ffd98a", 3);
+  ctx.globalAlpha = 1;
+}
+
 /** Still picture of one screen and its landmarks, for the world map window. */
 export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
   const ctx = canvas.getContext("2d");
@@ -357,47 +492,86 @@ export function renderWorld(
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
   drawSprite(ctx, groundCanvas(col, row), view.x * TILE_PX, view.y * TILE_PX);
-  for (let y = view.y; y < bottom; y++) {
-    for (let x = view.x; x < right; x++) {
-      if (TILE_GRID[y][x] !== "torch") continue;
-      const glow = torchGlow();
-      ctx.globalAlpha = Math.floor(now / 130 + x) % 3 === 0 ? 0.8 : 1;
-      drawSprite(ctx, glow, x * TILE_PX + 16 - glow.width, y * TILE_PX + 8 - glow.height);
-    }
-  }
-  ctx.globalAlpha = 1;
   for (const exit of EXITS) if (onScreen(exit)) drawExit(ctx, exit, now);
 
   const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now);
   const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now) }));
+  const wall = Date.now();
+  const lamps = sceneLamps(col, row, now, combatFx, wall);
+  /** Everybody carries a faint glow, so nobody ever loses sight of their own character. */
+  const carry = (at: Shift, light: PlayerState["light"]) => {
+    lamps.push({ x: at.x + 0.5, y: at.y + 0.5, radius: 1.7, color: "#8f86a8", power: 0.7 });
+    const lit = activeLight({ light }, wall);
+    if (!lit) return;
+    const flicker = lit.kind === "torch" ? Math.sin(now / 90) * 0.1 : Math.sin(now / 800) * 0.08;
+    lamps.push({ x: at.x + 0.5, y: at.y + 0.4, radius: lit.radius + 0.5 + flicker, color: lit.kind === "torch" ? LAMP.torch : lit.radius > 8 ? LAMP.vis : LAMP.spell });
+  };
+  carry(playerAt, state.player.light);
+  trackFallen(state.monsters.filter(onScreen), now);
+  const pain = sting(`me:${state.profileId}`, state.player.hp, now);
+  const strike = combatFx.find((fx) => MELEE.has(fx.kind) && wall - fx.bornAt < LUNGE_MS && fx.fromX === state.player.x && fx.fromY === state.player.y);
+  const playerShift = strike ? lunge({ x: strike.fromX, y: strike.fromY }, { x: strike.toX, y: strike.toY }, wall - strike.bornAt) : STILL;
+  const answer = pain > 0 ? (1 - pain) * HIT_MS : -1;
   const peersAt = remotes.filter(onScreen).map((peer) => ({ peer, at: glide(`p:${peer.id}`, peer.x, peer.y, now) }));
+
+  for (const { peer, at } of peersAt) carry(at, peer.light);
+  const lit = (at: Shift) => !isDark(visibility(at.x, at.y, lamps, wall));
+  /** A tree or a roof turns see-through while it covers somebody. */
+  const covers = (x: number, y: number) =>
+    [playerAt, ...monstersAt.map((entry) => entry.at), ...peersAt.map((entry) => entry.at)].some((at) => Math.abs(at.x - x) < 0.9 && at.y < y && at.y > y - 1.6);
+
+  drawAmbience(ctx, view.x, view.y, now, wall, false);
 
   // Row by row from the north, so whoever stands further south covers what is behind.
   for (let y = view.y; y < bottom; y++) {
     for (let x = view.x; x < right; x++) {
       const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
-      if (sprite) drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+      if (!sprite) continue;
+      ctx.globalAlpha = sprite.height > 24 && covers(x, y) ? 0.5 : 1;
+      drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+      ctx.globalAlpha = 1;
     }
     for (const stone of state.gravestones ?? []) {
       if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawSprite(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
     }
     for (const { m, at } of monstersAt) {
-      if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now);
+      if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
     }
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
-    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.player, playerAt, now);
+    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.player, playerAt, now, playerShift, pain);
   }
 
-  for (const label of ZONE_LABELS) {
-    if (label.col !== col || label.row !== row) continue;
-    drawPixelText(ctx, label[lang], view.x * TILE_PX + label.x, view.y * TILE_PX + label.y, "#e6d3ab");
+  for (const { at, light } of [{ at: playerAt, light: state.player.light }, ...peersAt.map(({ peer, at }) => ({ at, light: peer.light }))]) {
+    const held = activeLight({ light }, wall);
+    if (held) drawCarriedLight(ctx, at, held.kind === "torch", now);
   }
+  drawPuffs(ctx, now);
+  ctx.restore();
+  drawLighting(ctx, col, row, lamps, now, wall);
+  drawVignette(ctx);
+  ctx.save();
+  ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
+  drawAmbience(ctx, view.x, view.y, now, wall, true);
 
   for (const { m, at } of monstersAt) {
-    drawHealthBar(ctx, snap(at.x * TILE_PX), snap(at.y * TILE_PX) - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
+    const px = snap(at.x * TILE_PX);
+    const py = snap(at.y * TILE_PX);
+    const active = m.uid === state.activeMonsterUid;
+    if (!active && !lit(at)) {
+      // In the dark there is only a pair of eyes: bring a light to know what it is.
+      const eyes = monsterEyes(m.templateId, Math.floor(now / 420 + m.x) % 2, state.player.x < m.x);
+      if (Math.floor(now / 180 + m.x * 7) % 19 !== 0) drawSprite(ctx, eyes, px + 16 - eyes.width, py + 32 - eyes.height * ART_SCALE);
+      continue;
+    }
+    for (const aura of aurasOf(m.uid, active, state.effects, state.player.branch, now)) drawAura(ctx, aura, px, py, now);
+    drawHealthBar(ctx, px, py - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
+    const level = MONSTER_LEVEL[m.templateId];
+    drawPixelText(ctx, String(level), px + 16, py - 22, threatColor(level, state.player.level));
+    if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
+  if (state.effects.webTicks > 0 && state.activeMonsterUid) drawAura(ctx, "web", snap(playerAt.x * TILE_PX), snap(playerAt.y * TILE_PX), now);
   const overlayNow = Date.now();
   for (const { peer, at } of peersAt) {
     drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id));
@@ -442,6 +616,13 @@ export function renderWorld(
   ctx.globalAlpha = 1;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
+
+  if (pain > 0) {
+    ctx.fillStyle = `rgba(200, 30, 40, ${0.16 * pain})`;
+    ctx.fillRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
+  }
+  const zone = getZoneAt(state.player.x, state.player.y);
+  if (!state.activeMonsterUid) drawBanner(ctx, zone, getZoneName(zone, lang), now);
 
   if (state.player.dead) {
     ctx.fillStyle = "rgba(18, 8, 8, 0.72)";

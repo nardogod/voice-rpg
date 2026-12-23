@@ -1,7 +1,9 @@
+import { stunChance } from "./vocations";
 import { useEffect } from "react";
 import { ItemIcon, MaterialIcon, PixImage } from "./icons";
 import { goldFromStacks } from "./coins";
 import { ITEMS, MONSTERS } from "./data";
+import { elementTips } from "./elements";
 import { buildMonster } from "./pixelSprites";
 import { PixelText } from "./pixelSvg";
 import { canCraft, hasQuality, qualityOdds, recipesFor, tradeLevel } from "./crafting";
@@ -19,6 +21,8 @@ import {
   forgeCost,
   forgeLevel,
   forgedName,
+  powerName,
+  threatColor,
   sellPrice,
   sellableQty,
   type Goal,
@@ -33,12 +37,17 @@ const TABS: { id: JourneyTab; pt: string; en: string }[] = [
   { id: "bestiary", pt: "Bestiário", en: "Bestiary" },
 ];
 
-const itemStats = (item: ItemDef) =>
+const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
   [
     item.maxDmg ? `${item.minDmg}–${item.maxDmg}` : "",
     item.defBonus ? `DEF +${item.defBonus}` : "",
     item.atkBonus ? `ATK +${item.atkBonus}` : "",
     item.spellBonus ? `MAG +${item.spellBonus}` : "",
+    item.power ? `${powerName(player)} +${item.power}` : "",
+    item.manaRegen ? `+${item.manaRegen} MP/${lang === "pt" ? "turno" : "turn"}` : "",
+    item.stun ? `${lang === "pt" ? "Atordoa" : "Stuns"} ${stunChance(player, item)}%` : "",
+    item.thorns ? `${lang === "pt" ? "Espinhos" : "Thorns"} ${item.thorns}` : "",
+    item.light ? `${lang === "pt" ? "Luz por" : "Light for"} ${item.light.minutes} min` : "",
     item.healHp ? `+${item.healHp} HP` : "",
     item.healMana ? `+${item.healMana} MP` : "",
   ]
@@ -223,7 +232,7 @@ export function JourneyModal({
                   {entry.qty > 1 ? ` x${entry.qty}` : ""}
                 </strong>
                 <span className="journey-reward">
-                  {itemStats(item)}
+                  {itemStats(item, player, lang)}
                   {item.minLevel ? <span className={player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Nível" : "Level"} {item.minLevel}</span> : null}
                 </span>
                 {price(entry)}
@@ -247,7 +256,7 @@ export function JourneyModal({
           );
         })}
         <div className="faint">
-          {pt ? "Cada ★ dá +1 de ataque ou defesa. Crie de novo para tentar uma qualidade maior." : "Each ★ adds +1 attack or defence. Craft again to try for a better one."}
+          {pt ? `Cada ★ dá +1 de ataque ou defesa e, nas armaduras, +2 ${powerName(player)}. Só peças criadas ou forjadas dão ${powerName(player)}.` : `Each ★ adds +1 attack or defence and, on armour, +2 ${powerName(player)}. Only crafted or forged pieces give ${powerName(player)}.`}
         </div>
       </>
     );
@@ -281,7 +290,7 @@ export function JourneyModal({
                   onClick={() => onAction({ type: "forge", itemId: item.id })}
                 >
                   +{level + 1}
-                  <small>{forgeBonusText(item)}</small>
+                  <small>{forgeBonusText(player, item)}</small>
                 </button>
               ) : null}
             </div>
@@ -301,7 +310,7 @@ export function JourneyModal({
             <ItemIcon item={item} />
             <div className="journey-copy">
               <strong>{pt ? item.namePt : item.name}</strong>
-              <span className="journey-reward">{itemStats(item)}</span>
+              <span className="journey-reward">{itemStats(item, player, lang)}</span>
             </div>
             <button
               type="button"
@@ -358,8 +367,9 @@ export function JourneyModal({
                   ? `${kills} derrotados · completo`
                   : `${kills} defeated · complete`}
             </span>
+            {known ? <span className="journey-reward">{elementTips(id, lang)}</span> : null}
           </div>
-          <span className="muted">Lv {MONSTER_LEVEL[id]}</span>
+          <strong style={{ color: threatColor(MONSTER_LEVEL[id], player.level) }}>{pt ? "Nv" : "Lv"} {MONSTER_LEVEL[id]}</strong>
         </div>
       );
     });

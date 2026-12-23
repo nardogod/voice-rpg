@@ -27,27 +27,33 @@ const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   orc_warlord: ["crest", 1],
 };
 
-/** Suggested level per monster, weakest first. */
-export const MONSTER_LEVEL: Record<string, number> = {
-  rat: 1,
-  wolf: 1,
-  dwarf: 2,
-  dwarf_soldier: 3,
-  orc: 4,
-  giant_spider: 6,
-  orc_warlord: 10,
-};
+/** Level of each monster, weakest first: a character of the same level is a fair match. */
+export const MONSTER_LEVEL: Record<string, number> = Object.fromEntries(
+  Object.values(MONSTERS)
+    .sort((a, b) => a.level - b.level)
+    .map((monster) => [monster.id, monster.level]),
+);
+
+/** How a monster of this level compares with the character, as a colour. */
+export function threatColor(monsterLevel: number, playerLevel: number): string {
+  const above = monsterLevel - playerLevel;
+  return above >= 2 ? "#ff5a4a" : above > 0 ? "#ff9f43" : above === 0 ? "#ffd84a" : "#7be08a";
+}
 
 export const MAX_FORGE = 5;
 export const FORGE_DEF = 2;
+/** Forging a weapon adds attack; forging armour also adds strength, aim or magic. */
+export const FORGE_ATK = 3;
+export const FORGE_POWER = 3;
+export const QUALITY_POWER = 2;
 
 /** Each step needs materials from one zone deeper than the last. */
 const FORGE_COSTS: { gold: number; materials: Partial<Record<MaterialId, number>> }[] = [
-  { gold: 20, materials: { hide: 3 } },
-  { gold: 60, materials: { hide: 3, ore: 4 } },
-  { gold: 150, materials: { ore: 6, tusk: 4 } },
-  { gold: 350, materials: { tusk: 6, silk: 4 } },
-  { gold: 800, materials: { silk: 8, crest: 1 } },
+  { gold: 20, materials: { hide: 6 } },
+  { gold: 60, materials: { hide: 10, ore: 6 } },
+  { gold: 150, materials: { ore: 14, tusk: 8 } },
+  { gold: 350, materials: { tusk: 16, silk: 10 } },
+  { gold: 800, materials: { silk: 20, crest: 2 } },
 ];
 
 export const BESTIARY_STAGES = [
@@ -59,6 +65,7 @@ export const BESTIARY_STAGES = [
 export const SHOP_ITEMS = [
   "health_potion",
   "mana_potion",
+  "torch",
   "steel_helmet",
   "steel_armor",
   "steel_legs",
@@ -219,15 +226,28 @@ export function forgeLevel(player: PlayerState, item: ItemDef | null | undefined
 
 /** Points that forging and crafting quality add to the attack or defence of a piece. */
 export function gearBonus(player: PlayerState, item: ItemDef | null | undefined): number {
-  return item ? forgeLevel(player, item) * FORGE_DEF + (player.progress?.quality[item.id] ?? 0) : 0;
+  if (!item) return 0;
+  return forgeLevel(player, item) * (item.kind === "weapon" ? FORGE_ATK : FORGE_DEF) + (player.progress?.quality[item.id] ?? 0);
+}
+
+/** Strength, aim or magic a piece of armour gives: its own, plus what the forge and quality add. */
+export function gearPower(player: PlayerState, item: ItemDef | null | undefined): number {
+  if (!item || item.kind === "weapon") return 0;
+  return (item.power ?? 0) + forgeLevel(player, item) * FORGE_POWER + (player.progress?.quality[item.id] ?? 0) * QUALITY_POWER;
+}
+
+/** Name of the attribute that gear power feeds. */
+export function powerName(player: PlayerState): "ATK" | "ARQ" | "MAG" {
+  return player.vocation === "knight" ? "ATK" : player.vocation === "archer" ? "ARQ" : "MAG";
 }
 
 export function forgeCost(level: number) {
   return FORGE_COSTS[level] ?? null;
 }
 
-export function forgeBonusText(item: ItemDef): string {
-  return item.kind === "weapon" ? "+2 ATK" : `+${FORGE_DEF} DEF`;
+export function forgeBonusText(player: PlayerState, item: ItemDef): string {
+  if (item.kind === "weapon") return `+${FORGE_ATK} ${player.vocation === "mage" || player.vocation === "healer" ? "MAG" : "ATK"}`;
+  return `+${FORGE_DEF} DEF +${FORGE_POWER} ${powerName(player)}`;
 }
 
 export function canAffordForge(player: PlayerState, item: ItemDef): boolean {

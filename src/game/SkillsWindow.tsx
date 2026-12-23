@@ -27,6 +27,7 @@ function effect(player: PlayerState, spell: SpellDef, pt: boolean): string {
     const bonus = healPowerBonus(player);
     return pt ? `Cura ${spell.minVal + bonus}–${spell.maxVal + bonus}` : `Heals ${spell.minVal + bonus}–${spell.maxVal + bonus}`;
   }
+  if (spell.light) return pt ? `Luz por ${spell.light.minutes} minutos` : `Light for ${spell.light.minutes} minutes`;
   if (spell.kind !== "damage" || spell.effect === "blind") return "";
   const bonus = spellPowerBonus(player, player.equipment.weapon);
   const low = spellHitDamage(spell, spell.minVal, bonus);

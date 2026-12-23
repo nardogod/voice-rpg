@@ -1,3 +1,4 @@
+import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS, VOCATIONS, createInitialQuests } from "./data";
@@ -5,7 +6,7 @@ import { statsForLevel } from "./death";
 import { createInitialState, createStarterDepot, unequipBerserkerShield } from "./helpers";
 import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
 import { migrateBranchId, migrateVocationId } from "./vocations";
-import type {
+import type { LightState,
   AfkHunt,
   BranchId,
   EquipmentState,
@@ -85,6 +86,7 @@ export interface SavedProfile {
   learnedSpells: string[];
   quests: SavedQuest[];
   progress: ProgressState;
+  light?: LightState | null;
   /** Worn gear is stored in `equipment` only. Older saves listed it in the bag as well. */
   gearApart: true;
 }
@@ -400,6 +402,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     learnedSpells: sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : raw.learnedSpells),
     quests: serializeQuests(deserializeQuests(raw.quests)),
     progress: sanitizeProgress(raw.progress),
+    light: sanitizeLight(raw.light),
     gearApart: true,
   };
 }
@@ -425,6 +428,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     learnedSpells: sanitizeLearnedSpells(state.player.learnedSpells),
     quests: serializeQuests(state.quests),
     progress: sanitizeProgress(state.player.progress),
+    light: sanitizeLight(state.player.light),
     gearApart: true,
   };
 }
@@ -565,6 +569,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     skills: sanitizeSkills(profile.skills),
     learnedSpells: sanitizeLearnedSpells(profile.learnedSpells),
     progress: sanitizeProgress(profile.progress),
+    light: sanitizeLight(profile.light),
   });
   const cleaned = unequipIllegalWeapon(restoredPlayer, depot.length > 0 ? depot : fresh.depot);
   return {

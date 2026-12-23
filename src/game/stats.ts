@@ -1,6 +1,6 @@
 import { maxCap } from "./capacity";
 import { VOCATIONS } from "./data";
-import { gearBonus } from "./progress";
+import { gearBonus, gearPower, powerName } from "./progress";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, shieldingSkillBonus } from "./skills";
 import type { BranchId, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
@@ -79,11 +79,14 @@ function gearStats(player: PlayerState): CombatStats {
       (sum, item) => sum + gearBonus(player, item),
       0,
     );
+  const { head, armor, legs, boots, shield } = player.equipment;
+  const power = [head, armor, legs, boots, shield].reduce((sum, item) => sum + gearPower(player, item), 0);
+  const feeds = powerName(player);
   return {
-    atk: (melee ? weapon?.attack ?? 0 : 0) + (player.equippedRing?.atkBonus ?? 0),
+    atk: (melee ? weapon?.attack ?? 0 : 0) + (player.equippedRing?.atkBonus ?? 0) + (feeds === "ATK" ? power : 0),
     def: armorDef,
-    mag: magic ? (weapon?.spellBonus ?? 0) + Math.floor((weapon?.attack ?? 0) / 4) : 0,
-    arq: ranged ? weapon?.attack ?? 0 : 0,
+    mag: (magic ? (weapon?.spellBonus ?? 0) + Math.floor((weapon?.attack ?? 0) / 4) : 0) + (feeds === "MAG" ? power : 0),
+    arq: (ranged ? weapon?.attack ?? 0 : 0) + (feeds === "ARQ" ? power : 0),
   };
 }
 

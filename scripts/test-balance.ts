@@ -2,9 +2,10 @@ import { BRANCHES, MONSTERS } from "../src/game/data.ts";
 import { parseCommand } from "../src/game/parser.ts";
 import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import type { BranchId, MapMonster } from "../src/game/types.ts";
-import { hero, outcome } from "./balance-sim.ts";
+import { EMPTY_EFFECTS } from "../src/game/vocations.ts";
+import { type Gear, hero, outcome } from "./balance-sim.ts";
 
-const LADDER: [name: string, monsterId: string, level: number, forge: number, geared: boolean][] = [
+const LADDER: [name: string, monsterId: string, level: number, forge: number, geared: Gear][] = [
   ["rat1", "rat", 1, 0, false],
   ["wolf2", "wolf", 2, 0, false],
   ["dwarf4", "dwarf", 4, 0, false],
@@ -12,7 +13,7 @@ const LADDER: [name: string, monsterId: string, level: number, forge: number, ge
   ["orc7", "orc", 7, 1, true],
   ["spider9", "giant_spider", 9, 2, true],
   ["boss9", "orc_warlord", 9, 3, true],
-  ["boss12", "orc_warlord", 12, 5, true],
+  ["boss12", "orc_warlord", 12, 3, "crafted"],
 ];
 const branches = Object.keys(BRANCHES) as BranchId[];
 const table = (spells: boolean) =>
@@ -58,7 +59,7 @@ for (const branch of branches) {
 
 const boss: MapMonster = { uid: "b", templateId: "orc_warlord", x: 6, y: 5, hp: MONSTERS.orc_warlord.maxHp, maxHp: MONSTERS.orc_warlord.maxHp };
 const target = hero("curse", 9, 4, true);
-const kinds = (monster: MapMonster) => simulateMonsterTurn({ player: target, monster, monsters: [monster], blinded: true }).actions.map((action) => action.kind).join();
+const kinds = (monster: MapMonster) => simulateMonsterTurn({ player: target, monster, monsters: [monster], effects: { ...EMPTY_EFFECTS, blindTicks: 1 } }).actions.map((action) => action.kind).join();
 assert(kinds(boss) === "attack,miss", "blind stops one of the boss's two actions");
 assert(kinds({ ...boss, templateId: "wolf" }) === "miss,miss", "blind stops a common monster completely");
 

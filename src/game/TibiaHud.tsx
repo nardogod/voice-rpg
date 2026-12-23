@@ -55,18 +55,21 @@ export function conciseItemStats(item: ItemDef): string {
   if (item.kind === "weapon") {
     const bits = [`Atk ${item.attack ?? item.maxDmg ?? 0}`, `Def ${item.defense ?? item.defBonus ?? 0}`];
     if (item.range) bits.push(`R${item.range}`);
+    if (item.stun) bits.push(`Stun ${item.stun}%`);
     return bits.join(" · ");
   }
   if (item.kind === "ring") {
     return `Atk ${item.atkBonus ?? 0} · Def ${item.defBonus ?? 0}`;
   }
   if (item.kind === "consumable") {
+    if (item.light) return `Luz/Light ${item.light.minutes} min`;
     return item.healHp ? `+${item.healHp} HP` : `+${item.healMana ?? 0} MP`;
   }
   if (item.kind === "coin") {
     return `${item.value} gp`;
   }
-  return `Def ${item.defBonus ?? 0}`;
+  const extra = [item.power ? `+${item.power} ATK/ARQ/MAG` : "", item.manaRegen ? `+${item.manaRegen} MP` : "", item.thorns ? `Thorns ${item.thorns}` : ""].filter(Boolean);
+  return [`Def ${item.defBonus ?? 0}`, ...extra].join(" · ");
 }
 
 function itemName(item: ItemDef, lang: Lang): string {

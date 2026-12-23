@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  --bg: #17121f;
-  --bg-elevated: #3a3049;
-  --bg-subtle: #262031;
+  --bg: #14101d;
+  --bg-elevated: #3b3150;
+  --bg-subtle: #241d32;
   --bg-input: #120e19;
   --text: #f1e9dc;
   --text-secondary: #c0b5d0;
@@ -24,7 +24,8 @@
   --radius-md: 0;
   --radius-lg: 0;
   --gold: #f2c84b;
-  --bevel: inset 2px 2px 0 rgba(255, 255, 255, 0.14), inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+  --bevel: inset 2px 2px 0 rgba(255, 255, 255, 0.13), inset -2px -2px 0 rgba(0, 0, 0, 0.38);
+  --bronze: #8a5f34;
   --sunken: inset 2px 2px 0 rgba(0, 0, 0, 0.4), inset -2px -2px 0 rgba(255, 255, 255, 0.06);
   --font: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -55,9 +56,13 @@ body {
   -webkit-text-size-adjust: 100%;
   -webkit-overflow-scrolling: touch;
   overflow-x: hidden;
-  background: var(--bg)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M0 7h16v1H0zM0 15h16v1H0zM4 0h1v7H4zM12 8h1v7h-1z' fill='%230f0b16'/%3E%3Cpath d='M0 0h4v1H0zM5 0h11v1H5zM0 8h12v1H0zM13 8h3v1h-3z' fill='%23201929'/%3E%3C/svg%3E")
-    0 0 / 48px 48px;
+  background:
+    radial-gradient(120% 70% at 50% 0, rgba(120, 78, 150, 0.32), transparent 70%),
+    radial-gradient(90% 60% at 50% 100%, rgba(150, 82, 40, 0.16), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpath d='M0 7h16v1H0zM0 15h16v1H0zM4 0h1v7H4zM12 8h1v7h-1z' fill='%23110d19'/%3E%3Cpath d='M0 0h4v1H0zM5 0h11v1H5zM0 8h12v1H0zM13 8h3v1h-3z' fill='%23181321'/%3E%3C/svg%3E")
+      0 0 / 48px 48px,
+    var(--bg);
+  background-attachment: fixed, fixed, scroll, scroll;
   image-rendering: pixelated;
 }
 
@@ -2083,5 +2088,118 @@ input {
 
   .journey-modal {
     max-width: 680px;
+  }
+}
+
+.combat-bar .foe-intent {
+  color: #ffd84a;
+}
+
+.combat-bar .foe-heavy {
+  color: #ff6b5a;
+}
+
+.dpad .btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Two fixed rows on phones: a long warning must not push the arrows down. */
+@media (max-width: 999px) {
+  .situation-bar {
+    height: 48px;
+    box-sizing: border-box;
+  }
+
+  .combat-bar {
+    gap: 0 10px;
+    padding: 2px 8px;
+    line-height: 1.35;
+  }
+
+  .combat-bar > .muted {
+    order: 3;
+    flex: 1 0 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ---------------------------------------------------------------- finish
+   Shared polish on top of the layout rules above: light from the top, bronze trim, glossy bars. */
+.title-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  border: 2px solid var(--border);
+  box-shadow: 0 0 0 2px var(--bronze), 0 0 0 4px var(--border), 0 10px 26px rgba(0, 0, 0, 0.5);
+  margin: 4px 0 12px;
+}
+
+.btn {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.09), rgba(0, 0, 0, 0.16));
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+  transition: filter 0.12s;
+}
+
+.btn-primary {
+  background-color: #a9632c;
+  background-image: linear-gradient(rgba(255, 214, 130, 0.32), rgba(80, 30, 10, 0.24));
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 120, 0.4), var(--bevel);
+}
+
+@media (hover: hover) {
+  .btn:not(:disabled):hover,
+  .goal-card:hover {
+    filter: brightness(1.16);
+  }
+}
+
+.voc-card,
+.roster-card,
+.goal-card,
+.panel {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(196, 146, 82, 0.34), var(--bevel);
+}
+
+.goal-card.is-ready {
+  box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(242, 200, 75, 0.28);
+}
+
+.canvas-wrap {
+  background: linear-gradient(#80522f, #5a3822);
+  box-shadow: inset 2px 2px 0 #b98552, inset -2px -2px 0 #3d2416, 0 0 0 1px var(--bronze), 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+
+.bar-track {
+  background: #0e0a14;
+}
+
+.bar-fill {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.42), inset 0 -4px 0 rgba(0, 0, 0, 0.26);
+  transition: width 0.25s ease-out;
+}
+
+.bar-hp {
+  background: linear-gradient(90deg, #a81f35, #ef4b4b);
+}
+
+.bar-mp {
+  background: linear-gradient(90deg, #2458b0, #4aa6f0);
+}
+
+.bar-xp {
+  background: linear-gradient(90deg, #6a3fc0, #b98af5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .bar-fill {
+    transition: none;
   }
 }

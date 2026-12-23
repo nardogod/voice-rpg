@@ -590,6 +590,10 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "equip_item", itemQuery: equipMatch[1].trim() };
   }
 
+  if (/\b(acender|acenda|ligar|light)\b.*\b(tocha|torch)\b/.test(norm)) {
+    return { type: "use_item", itemQuery: "torch" };
+  }
+
   const useMatch =
     cleaned.match(/(?:use|drink)\s+(.+)/i) ??
     cleaned.match(/(?:usar|beber|tomar)\s+(?:a\s+|o\s+|uma\s+|um\s+)?(.+)/i);

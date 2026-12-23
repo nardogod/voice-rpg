@@ -1,8 +1,9 @@
+import { activeLight, sanitizeLight } from "./light";
 import { createProgress } from "./progress";
 import mqtt, { type MqttClient } from "mqtt";
 import { MAP_H, MAP_W, ITEMS } from "./data";
 import { statsForLevel } from "./death";
-import type {
+import type { LightState,
   BranchId,
   CombatFxKind,
   Direction,
@@ -55,6 +56,7 @@ export interface PresencePacket {
   hp: number;
   maxHp: number;
   equipment: EquipmentIds;
+  light?: LightState | null;
   updatedAt: number;
 }
 
@@ -399,6 +401,7 @@ export function presenceFromPlayer(
     hp: player.hp,
     maxHp: player.maxHp,
     equipment: equipmentIdsFromPlayer(player),
+    light: activeLight(player, now),
     updatedAt: now,
   };
 }
@@ -435,6 +438,7 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
     },
     learnedSpells: ["exura"],
     progress: createProgress(),
+    light: peer.light,
   };
 }
 
@@ -508,7 +512,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), updatedAt };
     }
 
     if (row.type === "chat") {

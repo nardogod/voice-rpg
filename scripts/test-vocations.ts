@@ -107,7 +107,7 @@ assert(equipmentAttackBonus(berserker.player) > equipmentAttackBonus(guardian.pl
 assert(BRANCHES.guardian.spells.some((spell) => spell.id === "shield_slam"), "guardian has Shield Slam");
 assert(BRANCHES.guardian.spells.some((spell) => spell.kind === "shield"), "guardian has Guard");
 assert(BRANCHES.berserker.spells.some((spell) => spell.effect === "bleed"), "berserker has Bleed");
-assert(BRANCHES.elemental.spells.slice(0, 2).every((spell) => !spell.effect), "elemental signature bursts have no debuffs");
+assert(BRANCHES.elemental.spells[0].effect === "burn", "Fireball sets the target on fire");
 assert(BRANCHES.curse.spells.some((spell) => spell.effect === "poison"), "curse has Poison");
 assert(BRANCHES.curse.spells.some((spell) => spell.effect === "blind"), "curse has Blind/Mute");
 assert(BRANCHES.classic.spells.slice(0, 2).every((spell) => spell.kind === "heal"), "classic healer has direct heals");
@@ -291,7 +291,7 @@ for (let turn = 0; turn < 5; turn += 1) resting = decayControlEffects(resting);
 assert(cooldownLeft(resting, "battle_cry") === 0 && resting.rageTicks === 0, "buffs and waits run out");
 const target = createInitialState("knight", true, "pt", "berserker").player;
 const foe = { uid: "t", templateId: "orc", x: target.x + 1, y: target.y, hp: 99, maxHp: 99 };
-const blow = (weakened: boolean) => simulateMonsterTurn({ player: { ...target, hp: 500, maxHp: 500 }, monster: foe, monsters: [foe], weakened }).player.hp;
+const blow = (weakened: boolean) => simulateMonsterTurn({ player: { ...target, hp: 500, maxHp: 500 }, monster: foe, monsters: [foe], effects: { ...EMPTY_EFFECTS, weakTicks: weakened ? 1 : 0 } }).player.hp;
 assert(blow(true) > blow(false), "a weakened monster hits softer");
 
 if (failed > 0) {

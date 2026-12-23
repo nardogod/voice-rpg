@@ -50,6 +50,13 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
 | `src/game/spellArt.ts` | 32x32 picture of every spell (a new spell needs an entry) |
 | `src/game/pixelIcons.ts` | Slot and skill icon grids |
+| `src/game/elements.ts` | Element of each spell, monster weaknesses |
+| `src/game/elementFx.ts` | What an element leaves on a monster's body |
+| `src/game/light.ts` | Rules of day, night, torches and light spells |
+| `src/game/lighting.ts` | Light map, lamps and vignette over the finished picture |
+| `src/game/ambience.ts` | Fireflies, leaves, embers, dust, chimney smoke |
+| `src/game/TitleScene.tsx` | Animated opening picture and logo |
+| `src/game/heldWalk.ts` | Walking while a key or arrow is held |
 | `src/game/crafting.ts` | Recipes, the crafting trade, quality |
 | `src/game/craftItems.ts` | Gear and potions that only crafting makes |
 | `src/game/spellList.ts` | The spells past the two signature ones: level, price, wait, effect |
@@ -135,6 +142,7 @@ Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests i
 - **Contracts:** three rotating offers, one active at a time, taken in the village. They never run out.
 - **Forge:** worn weapon and armour go up to +5. Each level needs materials from a deeper monster. The level belongs to the character and the item id, so it does not move in a trade.
 - **Crafting:** recipes turn materials and gold into gear for levels 3, 7 and 11, armour and strong potions. Each craft trains the trade (`craftXp`, up to 10), which opens recipes and raises the odds of quality ★ to ★★★ (+1 each, kept per item id, never lost). `scripts/test-craft.ts` also checks that nothing can be crafted and sold for a profit.
+- **Gear power:** `power` on crafted armour, plus 3 per forge level and 2 per ★, feeds the main attribute (ATK, ARQ or MAG) through `gearPower`; silk pieces also give mana per turn. Bought armour has none until it is forged. `scripts/test-gear-value.ts` fails when a crafted piece is not worth its materials.
 - **Bestiary:** 5, 25 and 75 kills give +5%, +10% and +20% damage against that monster.
 - **Shop:** steel and arcane gear are the gold sink; items sell for 40% of their price.
 - **Goal card:** `nextGoal` always returns something to do.
@@ -143,6 +151,22 @@ Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests i
 Item icons are drawn at 32x32 by `src/game/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
 
 The Assassin replaced the Sniper: `migrateBranchId` and `sniperSpells` in `storage.ts` turn old saves over, spell for spell, and add a dagger to the bag.
+
+## Monster wits
+
+`chooseWit` in `monsterTurn.ts` picks the second action of a monster from the `wits` of its template: `charge` (a heavy blow announced one turn ahead; a shield softens it and a stun cancels it), `guard` (half damage on the next player turn, energy ignores it), `rage` (under 40% health), `pack` (wolves next to wolves), `throw` and `web` (answers to a player who keeps away) and `venom`. The state lives in `CombatEffects` (`foe*`, `webTicks`, `venomTicks`), so it ends with the fight. `foeIntent` is the text in the situation bar.
+
+Club hits can stun (`dazeAfterHit` in `vocations.ts`): the monster loses one or, in 35% of the stuns, both actions of its next turn, and any heavy blow it was winding up. The chance is `stun` on the weapon (6% to 28%) plus 1 per forge level and star; a boss halves it and loses one action at most.
+
+Thorn shields (`thorns` on the item, craft-only, levels 3, 7 and 11) answer every adjacent attack that lands with earth damage, when the wearer is a Guardian. `thornDamage` adds forge levels and stars. `executeMonsterAction` returns the amount in `thorns`; the monster can die of it, and `settleThorns` in `App.tsx` then collects the victory.
+
+Monsters have a `level`, `weak` (+25%) and `resist` (-20%) elements. Free monsters recover 4% of their health every 2.8 s (`restMonsters`), unless somebody is fighting them. `scripts/test-monster-wits.ts` covers all of this.
+
+## Light
+
+`daylight(Date.now())` gives everybody the same 24-minute day. Caves and the mine are always dark. `lighting.ts` colours a small map (8 px per tile) with the air of each tile, adds the lamps (torches, windows, crystals, spells, what players carry) and multiplies the scene with it; bars, names and damage are drawn afterwards, so they never go dark. Where `visibility` is under `DARK_BELOW`, a monster that is not being fought shows only its eyes. Darkness changes nothing in combat.
+
+Utevo Lux, Utevo Gran Lux and Utevo Vis Lux (`LIGHT_SPELLS` in `data.ts`; the last one for mages and healers) and the torch set `player.light`, which is saved in the profile and sent in the `presence` packet. A weaker light never replaces a stronger one. To see the night while testing, shift `Date.now` in the console. Tests: `scripts/test-light-thorns.ts`.
 
 ## Skills and spell trainer
 

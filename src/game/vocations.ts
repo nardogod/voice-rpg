@@ -1,4 +1,4 @@
-import { BRANCHES, VOCATIONS } from "./data";
+import { BRANCHES, MONSTERS, VOCATIONS } from "./data";
 import {
   addInventoryItem,
   applyEquip,
@@ -9,6 +9,7 @@ import {
   normalizeText,
 } from "./helpers";
 import { TEST_ALLOW_VOCATION_SWITCH } from "./config";
+import { elementFactor, spellElement } from "./elements";
 import type {
   BranchDef,
   BranchId,
@@ -17,8 +18,8 @@ import type {
   Lang,
   PlayerState,
   SpellDef,
-  VocationId,
-} from "./types";
+  VocationId, DamageElement } from "./types";
+import { forgeLevel } from "./progress";
 import { vocationPools } from "./stats";
 import { ensureGuardianClub, stashWorn, unequipIllegalWeapon } from "./weapons";
 
@@ -39,6 +40,9 @@ export const RAGE_BONUS = 1.5;
 export const MARK_BONUS = 1.3;
 /** Below this share of its health, a monster takes double damage from finishing blows. */
 export const EXECUTE_BELOW = 0.4;
+/** Share of a hit that gets past a raised guard. */
+export const GUARDED = 0.5;
+export const VENOM_DAMAGE = 4;
 export const GUARDIAN_DEFENSE = 3;
 export const BERSERKER_ATTACK = 2;
 
@@ -52,6 +56,13 @@ export const EMPTY_EFFECTS: CombatEffects = {
   markTicks: 0,
   rageTicks: 0,
   regenTicks: 0,
+  foeGuard: 0,
+  foeCharge: 0,
+  foeRage: 0,
+  foeTurns: 0,
+  webTicks: 0,
+  dazeActions: 0,
+  venomTicks: 0,
   cooldowns: {},
 };
 
@@ -168,21 +179,54 @@ function perTurn(base: number, level: number): number {
   return base + Math.floor((level - 1) / 2);
 }
 
-/** Final damage of a basic attack once buffs and marks are counted. */
-export function basicHit(effects: CombatEffects, damage: number): number {
-  return Math.round(damage * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1));
+/** Guard and elements decide how much of a hit a monster takes. Energy goes straight through a guard. */
+export function foeFactor(effects: CombatEffects, element: DamageElement, templateId?: string): number {
+  return (effects.foeGuard > 0 && element !== "energy" ? GUARDED : 1) * elementFactor(element, templateId);
+}
+
+/** Final damage of a basic attack once buffs, marks and the monster are counted. */
+export function basicHit(effects: CombatEffects, damage: number, element: DamageElement = "physical", templateId?: string): number {
+  return Math.max(
+    1,
+    Math.round(damage * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, element, templateId)),
+  );
+}
+
+/** Share of the stuns that cost the monster both actions instead of one. */
+export const LONG_DAZE = 0.35;
+
+/** Chance in percent that a hit with this weapon stuns: a better club, forge levels and stars raise it. */
+export function stunChance(player: PlayerState, weapon = player.equippedWeapon): number {
+  if (!weapon?.stun) return 0;
+  return weapon.stun + forgeLevel(player, weapon) + (player.progress?.quality[weapon.id] ?? 0);
+}
+
+/** A club hit may cost the monster one or both of its next actions. A boss resists half of them and never loses both. */
+export function dazeAfterHit(effects: CombatEffects, player: PlayerState, templateId: string, random: () => number = Math.random): CombatEffects {
+  const boss = Boolean(MONSTERS[templateId].boss);
+  if (random() * 100 >= stunChance(player) * (boss ? 0.5 : 1)) return effects;
+  const lost = random() < LONG_DAZE && !boss ? 2 : 1;
+  return lost > effects.dazeActions ? { ...effects, dazeActions: lost } : effects;
+}
+
+/** Poison damage the Guardian's shield returns for each attack that lands: forge levels and stars add to it. */
+export function thornDamage(player: PlayerState, templateId?: string): number {
+  const { shield } = player.equipment;
+  if (!shield?.thorns || player.branch !== "guardian") return 0;
+  const base = shield.thorns + forgeLevel(player, shield) + (player.progress?.quality[shield.id] ?? 0);
+  return Math.max(1, Math.round(base * elementFactor("earth", templateId)));
 }
 
 /** Final damage of a spell and how much of it returns as health. */
 export function spellHit(
   effects: CombatEffects,
   spell: SpellDef,
-  monster: { hp: number; maxHp: number },
+  monster: { hp: number; maxHp: number; templateId?: string },
   rolled: number,
   bonus: number,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1));
+  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId));
 }
 
 export function drainedHealth(spell: SpellDef, damage: number): number {
@@ -236,13 +280,16 @@ export function decayControlEffects(effects: CombatEffects): CombatEffects {
     weakTicks: Math.max(0, effects.weakTicks - 1),
     markTicks: Math.max(0, effects.markTicks - 1),
     rageTicks: Math.max(0, effects.rageTicks - 1),
+    webTicks: Math.max(0, effects.webTicks - 1),
+    dazeActions: 0,
     cooldowns: Object.fromEntries(Object.entries(effects.cooldowns).flatMap(([id, left]) => (left > 1 ? [[id, left - 1]] : []))),
   };
 }
 
 /** Mana that comes back every combat turn. Casters live on it. */
 export function manaPerTurn(player: PlayerState): number {
-  return MANA_PER_TURN[player.vocation] + Math.floor(player.level / 4);
+  const worn = Object.values(player.equipment).reduce((sum: number, item) => sum + (item?.manaRegen ?? 0), 0);
+  return MANA_PER_TURN[player.vocation] + Math.floor(player.level / 4) + worn;
 }
 
 const MANA_PER_TURN: Record<VocationId, number> = { knight: 2, archer: 2, mage: 3, healer: 3 };
@@ -299,6 +346,13 @@ export function tickCombatEffects(
     player = { ...player, hp: healed };
     effects = { ...effects, regenTicks: effects.regenTicks - 1 };
   }
+  if (effects.venomTicks > 0 && player.hp > 1) {
+    // Venom weakens but never kills: a death always has a hit to blame.
+    const sting = Math.min(player.hp - 1, VENOM_DAMAGE + Math.floor(player.level / 3));
+    player = { ...player, hp: player.hp - sting };
+    notes.push(lang === "pt" ? `O veneno arde em você: -${sting} HP.` : `The venom burns you: -${sting} HP.`);
+  }
+  effects = { ...effects, venomTicks: Math.max(0, effects.venomTicks - 1) };
   player = { ...player, mana: Math.min(player.maxMana, player.mana + manaPerTurn(player)) };
   if (player.branch === "naturalist" && player.hp > 0 && !player.dead) {
     const healed = Math.min(player.maxHp, player.hp + NATURALIST_REGEN);

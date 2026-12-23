@@ -6,6 +6,10 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
+import { markElement } from "./game/elementFx";
+import { elementTips, spellElement } from "./game/elements";
+import { createHeldWalk } from "./game/heldWalk";
+import type { DamageElement } from "./game/types";
 import { flushSync } from "react-dom";
 import {
   BRANCHES,
@@ -72,16 +76,20 @@ import {
 } from "./game/depot";
 import { ItemIcon } from "./game/icons";
 import { GoalCard, JourneyModal } from "./game/Journey";
-import { applyJourneyAction, nextGoal, recordKill, withBestiaryBonus } from "./game/progress";
+import { applyJourneyAction, nextGoal, recordKill, threatColor, withBestiaryBonus } from "./game/progress";
 import { buildArrowIcon } from "./game/pixelIcons";
+import { inventoryQty } from "./game/helpers";
+import { TitleScene } from "./game/TitleScene";
+import { activeLight, lightMessage, lightUp, minutesLeft, skyName } from "./game/light";
 import { CharacterPortrait, PixSvg, PixelText } from "./game/pixelSvg";
 import { SkillIcon, SpellIcon } from "./game/spellIcons";
 import { SkillsWindow, type SkillsTab } from "./game/SkillsWindow";
-import { executeMonsterAction, MONSTER_ACTION_GAP_MS } from "./game/monsterTurn";
+import { executeMonsterAction,
+  type MonsterActionResult, foeIntent, MONSTER_ACTION_GAP_MS } from "./game/monsterTurn";
 import { WorldMap } from "./game/WorldMap";
 import { SPELL_KEYS, SpellBar } from "./game/SpellBar";
 import { spellBlurb } from "./game/skillTree";
-import { WANDER_TICK_MS, wanderMonsters } from "./game/wander";
+import { WANDER_TICK_MS, restMonsters, wanderMonsters } from "./game/wander";
 import { TibiaHud, type HudContainer, type HudSelection } from "./game/TibiaHud";
 import {
   addInventoryItem,
@@ -117,13 +125,12 @@ import {
   EMPTY_EFFECTS,
   basicAttackDamage,
   basicHit,
+  dazeAfterHit,
   combatEffectBadges,
   cooldownLeft,
   decayControlEffects,
   drainedHealth,
   effectsAfterCast,
-  monsterIsSnared,
-  monsterMissesFromControl,
   shieldHits,
   spellHit,
   strongestSpell,
@@ -277,6 +284,7 @@ function itemBonusLabel(item: ItemDef): string {
     return `+${item.atkBonus ?? 0} ATK / +${item.defBonus ?? 0} DEF`;
   }
   if (item.kind === "consumable") {
+    if (item.light) return `${item.light.minutes} min`;
     return item.healHp ? `+${item.healHp} HP` : `+${item.healMana} MP`;
   }
   return `+${item.defBonus ?? 0} DEF`;
@@ -285,6 +293,31 @@ function itemBonusLabel(item: ItemDef): string {
 /** Out of combat, health and mana come back every few seconds. */
 const REST_TICKS = 4;
 const ARROW = buildArrowIcon();
+
+const WALK_KEYS: Record<string, Direction> = {
+  arrowup: "north",
+  w: "north",
+  arrowdown: "south",
+  s: "south",
+  arrowleft: "west",
+  a: "west",
+  arrowright: "east",
+  d: "east",
+};
+
+/** Hit splats follow the element, dark enough for the white number. */
+const SPLAT_COLORS: Record<Exclude<DamageElement, "physical">, string> = {
+  fire: "#ea580c",
+  ice: "#0284c7",
+  energy: "#7c3aed",
+  earth: "#4d7c0f",
+  holy: "#b7791f",
+  death: "#9d2f7a",
+};
+
+function webbedMessage(lang: Lang): string {
+  return lang === "pt" ? "Você está preso na teia! Ataque ou use magia neste turno." : "You are caught in a web! Attack or cast this turn.";
+}
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("pt");
@@ -504,7 +537,8 @@ export default function App() {
         const held = new Set(heldMonstersRef.current.keys());
         if (prev.activeMonsterUid) held.add(prev.activeMonsterUid);
         const others = Object.values(peersRef.current);
-        const monsters = wanderMonsters(prev.monsters, { now, player: prev.player, others, held });
+        const rested = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;
+        const monsters = wanderMonsters(rested, { now, player: prev.player, others, held });
         const { player } = prev;
         const resting = ticks % REST_TICKS === 0 && !prev.activeMonsterUid && !player.dead && (player.hp < player.maxHp || player.mana < player.maxMana);
         if (monsters === prev.monsters && !resting) return prev;
@@ -1170,6 +1204,7 @@ export default function App() {
     game.player.vocation,
     game.player.branch,
     game.player.equipment,
+    game.player.light,
     game.profileName,
     publishPresence,
   ]);
@@ -1462,6 +1497,34 @@ export default function App() {
       if (counterTimerRef.current !== null) {
         window.clearTimeout(counterTimerRef.current);
       }
+      /** Shows what a thorn shield gave back and, when it was the last blow, collects the victory. */
+      const settleThorns = (state: GameState, result: MonsterActionResult): { state: GameState; note: string } => {
+        if (!result.thorns) return { state, note: "" };
+        const { monster } = result;
+        pushFx(monster.x, monster.y, `-${result.thorns}`, SPLAT_COLORS.earth);
+        pushCombatFx("poison_bubbles", monster.x, monster.y, monster.x, monster.y);
+        markElement(monster.uid, "earth");
+        if (monster.hp > 0) return { state, note: "" };
+        const victory = handleVictory(state.player, monster, state.monsters, state.quests, curLang);
+        let { logs, nextLogId } = state;
+        for (const text of victory.lootLines) logs = [{ id: nextLogId++, kind: "loot" as const, text }, ...logs].slice(0, 30);
+        playVictorySfx(victory.leveledUp);
+        if (victory.leveledUp) presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
+        return {
+          state: {
+            ...state,
+            player: victory.player,
+            monsters: victory.monsters,
+            quests: victory.quests,
+            activeMonsterUid: null,
+            combatTurn: null,
+            effects: EMPTY_EFFECTS,
+            logs,
+            nextLogId,
+          },
+          note: victory.lootLines.join(" "),
+        };
+      };
       counterTimerRef.current = window.setTimeout(() => {
         counterTimerRef.current = null;
         let counterVoice = "";
@@ -1538,7 +1601,6 @@ export default function App() {
             const runBeat = (actionIndex: number, beatState: GameState, notes: string[]) => {
               const live = beatState.monsters.find((m: MapMonster) => m.uid === monsterUid);
               if (!live) return beatState;
-              const snared = monsterIsSnared(beatState.effects);
               const guardianPeer = tauntsRef.current[0] ? peersRef.current[tauntsRef.current[0].guardianId] : null;
               const aggro = tauntAggroPoint(
                 beatState.player,
@@ -1553,9 +1615,7 @@ export default function App() {
                 monster: live,
                 monsters: beatState.monsters,
                 actionIndex,
-                snared,
-                blinded: monsterMissesFromControl(beatState.effects),
-                weakened: beatState.effects.weakTicks > 0,
+                effects: beatState.effects,
                 skipTaunt,
                 aggro,
                 lang: curLang,
@@ -1584,7 +1644,7 @@ export default function App() {
               let logId = beatState.nextLogId;
               logs = [{ id: logId++, kind: "combat" as const, text: result.text }, ...logs].slice(0, 30);
               if (deathNote) logs = [{ id: logId++, kind: "narrator" as const, text: deathNote }, ...logs].slice(0, 30);
-              const nextEffects = finished ? decayControlEffects(beatState.effects) : beatState.effects;
+              const nextEffects = finished ? decayControlEffects(result.effects) : result.effects;
               const next: GameState = {
                 ...deadState,
                 activeMonsterUid: result.player.dead ? null : beatState.activeMonsterUid,
@@ -1597,8 +1657,9 @@ export default function App() {
                 logs,
                 nextLogId: logId,
               };
-              counterVoice = [...notes, result.text, deathNote].filter(Boolean).join(" ");
-              return next;
+              const settled = settleThorns(next, result);
+              counterVoice = [...notes, result.text, deathNote, settled.note].filter(Boolean).join(" ");
+              return settled.state;
             };
             const afterFirst = runBeat(0, working, ticked.notes);
             gameRef.current = afterFirst;
@@ -1645,6 +1706,7 @@ export default function App() {
         monsterActionTimerRef.current = window.setTimeout(() => {
           monsterActionTimerRef.current = null;
           let secondVoice = "";
+          const beforeSecond = gameRef.current.monsters;
           flushSync(() => {
             setGame((prev: GameState) => {
               if (prev.player.dead || prev.activeMonsterUid !== monsterUid) {
@@ -1656,7 +1718,6 @@ export default function App() {
                 gameRef.current = prev;
                 return prev;
               }
-              const snared = monsterIsSnared(prev.effects);
               const guardianPeer = tauntsRef.current[0] ? peersRef.current[tauntsRef.current[0].guardianId] : null;
               const aggro = tauntAggroPoint(prev.player, playerIdRef.current, live, tauntsRef.current, guardianPeer);
               const skipTaunt = shouldSkipCounterattack(playerIdRef.current, live, tauntsRef.current);
@@ -1665,9 +1726,7 @@ export default function App() {
                 monster: live,
                 monsters: prev.monsters,
                 actionIndex: 1,
-                snared,
-                blinded: monsterMissesFromControl(prev.effects),
-                weakened: prev.effects.weakTicks > 0,
+                effects: prev.effects,
                 skipTaunt,
                 aggro,
                 lang: curLang,
@@ -1697,15 +1756,17 @@ export default function App() {
                 ...deadState,
                 activeMonsterUid: result.player.dead ? null : prev.activeMonsterUid,
                 combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack)),
-                effects: result.player.dead ? EMPTY_EFFECTS : decayControlEffects(prev.effects),
+                effects: result.player.dead ? EMPTY_EFFECTS : decayControlEffects(result.effects),
                 logs,
                 nextLogId: logId,
               };
-              secondVoice = [result.text, deathNote].filter(Boolean).join(" ");
-              gameRef.current = next;
-              return next;
+              const settled = settleThorns(next, result);
+              secondVoice = [result.text, deathNote, settled.note].filter(Boolean).join(" ");
+              gameRef.current = settled.state;
+              return settled.state;
             });
           });
+          publishMonsterChanges(beforeSecond);
           if (secondVoice) {
             playEnemyHitSfx();
             if (gameRef.current.player.dead) playDeathSfx();
@@ -1898,6 +1959,12 @@ export default function App() {
             return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
           }
           const turn = prev.combatTurn ?? startCombatTurn();
+          if (prev.effects.webTicks > 0) {
+            const msg = webbedMessage(curLang);
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
           if (turn.waitingCounter || turn.actionsLeft < 2 || turn.walked) {
             const msg =
               curLang === "pt"
@@ -1940,11 +2007,12 @@ export default function App() {
               randInt(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3),
               movedPlayer.level - 1,
               equipmentAttackBonus(movedPlayer),
-            )));
+            ), weapon?.element, activeMonster.templateId));
             const trained = trainWeaponSkill(movedPlayer, curLang);
             trainedPlayer = trained.player;
             if (trained.advanced) queueSfx(playSkillUpSfx);
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
+            nextEffects = dazeAfterHit(prev.effects, movedPlayer, activeMonster.templateId);
             const wName = weapon
               ? curLang === "pt"
                 ? weapon.namePt
@@ -1965,6 +2033,7 @@ export default function App() {
               activeMonster.x,
               activeMonster.y,
             );
+            markElement(activeMonster.uid, weapon?.element ?? "physical");
             queueSfx(playAttackSfx);
           } else if (useSpell && spell) {
             nextMana -= spell.manaCost;
@@ -1988,6 +2057,7 @@ export default function App() {
               (trained.messages.length > 0 ? ` ${trained.messages.join(" ")}` : "");
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, spell.fxColor);
             pushCombatFx(spellFxKind(spell), movedPlayer.x, movedPlayer.y, activeMonster.x, activeMonster.y);
+            markElement(activeMonster.uid, spellElement(spell));
             queueSfx(() => playSpellSfx(spell.kind));
           } else {
             hitText =
@@ -2039,6 +2109,12 @@ export default function App() {
         if (action.type === "move") {
           if (activeMonster) {
             const turn = prev.combatTurn ?? startCombatTurn();
+            if (prev.effects.webTicks > 0) {
+              const msg = webbedMessage(curLang);
+              spokenSummary = msg;
+              queueSfx(playBlockedSfx);
+              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+            }
             const gate = canSpendAction(turn, "walk");
             if (!gate.ok) {
               const msg =
@@ -2157,8 +2233,8 @@ export default function App() {
             const stepNoteEn = moved > 0 ? `After ${moved} step(s), a ` : "Encounter! A ";
             msg =
               curLang === "pt"
-                ? `${stepNotePt}entrou em combate com ${mName} (HP ${engaged.hp}/${engaged.maxHp}) em ${zName}!`
-                : `${stepNoteEn}${mName} (HP ${engaged.hp}/${engaged.maxHp}) blocks your path in ${zName}!`;
+                ? `${stepNotePt}entrou em combate com ${mName}, nível ${tpl.level} (HP ${engaged.hp}/${engaged.maxHp}) em ${zName}!`
+                : `${stepNoteEn}level ${tpl.level} ${mName} (HP ${engaged.hp}/${engaged.maxHp}) blocks your path in ${zName}!`;
             spokenSummary = msg;
             return {
               ...prev,
@@ -2194,6 +2270,7 @@ export default function App() {
                 ? `Você entrou na ${screen.namePt}. Nível sugerido: ${screen.level}.`
                 : `You entered the ${screen.name}. Suggested level: ${screen.level}.`;
           }
+          if (action.quiet && sameScreen(prev.player.x, prev.player.y, cx, cy)) return { ...prev, player: nextPlayer };
           spokenSummary = msg;
           return {
             ...prev,
@@ -2507,6 +2584,18 @@ export default function App() {
               nextLogId: logId,
             };
           }
+          if (found.item.light) {
+            const lit = lightUp(prev.player, found.item.light, "torch", Date.now());
+            const msg = lightMessage(curLang === "pt" ? found.item.namePt : found.item.name, null, found.item.light.minutes, Boolean(lit), curLang);
+            spokenSummary = msg;
+            queueSfx(lit ? playUiSfx : playBlockedSfx);
+            return {
+              ...prev,
+              player: lit ? { ...lit, inventory: removeInventoryItem(lit.inventory, found.item.id) } : prev.player,
+              logs: addLog(prev.logs, lit ? "system" : "blocked", msg),
+              nextLogId: logId,
+            };
+          }
           const nextInv = removeInventoryItem(prev.player.inventory, found.item.id);
           const nextHp = Math.min(prev.player.maxHp, prev.player.hp + (found.item.healHp ?? 0));
           const nextMana = Math.min(prev.player.maxMana, prev.player.mana + (found.item.healMana ?? 0));
@@ -2558,6 +2647,12 @@ export default function App() {
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
+          }
+          if (prev.effects.webTicks > 0) {
+            const msg = webbedMessage(curLang);
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
           }
           const escaped = Math.random() < 0.7;
           if (escaped) {
@@ -2658,7 +2753,7 @@ export default function App() {
             randInt(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3),
             levelBonus,
             gearAtk,
-          )));
+          ), weapon?.element, activeMonster.templateId));
           const trainedAttack = trainWeaponSkill(prev.player, curLang);
           if (trainedAttack.advanced) queueSfx(playSkillUpSfx);
           const nextMhp = Math.max(0, activeMonster.hp - dmg);
@@ -2674,6 +2769,7 @@ export default function App() {
 
           pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
           pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
+          const effects = dazeAfterHit(prev.effects, prev.player, activeMonster.templateId);
           pushCombatFx(
             weaponFxKind(weapon, prev.player.branch),
             prev.player.x,
@@ -2681,6 +2777,7 @@ export default function App() {
             activeMonster.x,
             activeMonster.y,
           );
+          markElement(activeMonster.uid, weapon?.element ?? "physical");
           queueSfx(playAttackSfx);
 
           let logs = addLog(
@@ -2693,6 +2790,8 @@ export default function App() {
           for (const line of trainedAttack.messages) {
             logs = addLog(logs, "system", line);
           }
+          const dazed = nextMhp > 0 && effects !== prev.effects;
+          if (dazed) logs = addLog(logs, "combat", `${mName}: ${foeIntent(effects, curLang)}.`);
 
           if (nextMhp === 0) {
             const victory = handleVictory(
@@ -2728,7 +2827,8 @@ export default function App() {
             m.uid === activeMonster.uid ? { ...m, hp: nextMhp } : m,
           );
           spokenSummary =
-            curLang === "pt" ? `${dmg} de dano em ${mName}.` : `${dmg} damage to ${mName}.`;
+            (curLang === "pt" ? `${dmg} de dano em ${mName}.` : `${dmg} damage to ${mName}.`) +
+            (dazed ? ` ${foeIntent(effects, curLang)}.` : "");
           const nextTurn = spendAction(
             { ...turn, autoAttack: turn.autoAttack || action.type === "auto_attack" },
             "attack",
@@ -2740,6 +2840,7 @@ export default function App() {
             player: trainedAttack.player,
             monsters: updatedMonsters,
             combatTurn: nextTurn,
+            effects,
             logs,
             nextLogId: logId,
           };
@@ -2808,8 +2909,16 @@ export default function App() {
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
 
+          const lit = sp.light ? lightUp(prev.player, sp.light, "spell", Date.now()) : prev.player;
+          if (!lit) {
+            const msg = lightMessage(spName, sp, 0, false, curLang);
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+
           const spentPlayer: PlayerState = {
-            ...prev.player,
+            ...lit,
             mana: prev.player.mana - sp.manaCost,
           };
           const trainedMagic = trainMagic(spentPlayer, sp.manaCost, curLang);
@@ -2820,6 +2929,13 @@ export default function App() {
             logs = addLog(logs, "system", line);
           }
           queueSfx(() => playSpellSfx(sp.kind));
+
+          if (sp.light) {
+            pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
+            const msg = lightMessage(spName, sp, sp.light.minutes, true, curLang);
+            spokenSummary = msg;
+            return { ...prev, player: nextPlayer, logs: addLog(logs, "system", msg), nextLogId: logId };
+          }
 
           if (sp.kind === "heal") {
             const healAmt = randInt(sp.minVal, sp.maxVal) + healPowerBonus(prev.player);
@@ -2891,11 +3007,13 @@ export default function App() {
             }
             const tpl = MONSTERS[activeMonster.templateId];
             const mName = curLang === "pt" ? tpl.namePt : tpl.name;
-            const splatColor = sp.id === "energy_beam" || sp.fx === "ice_bolt" ? "#0284c7" : "#ea580c";
+            const element = spellElement(sp);
+            const splatColor = element === "physical" ? "#ea580c" : SPLAT_COLORS[element];
 
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, splatColor);
             pushFlash(activeMonster.x, activeMonster.y, splatColor);
             pushCombatFx(spellFxKind(sp), prev.player.x, prev.player.y, activeMonster.x, activeMonster.y);
+            markElement(activeMonster.uid, spellElement(sp));
 
             logs = addLog(
               logs,
@@ -3040,6 +3158,37 @@ export default function App() {
   );
 
   runActionRef.current = runAction;
+
+  const [heldWalk] = useState(() =>
+    createHeldWalk((dir, repeat) => {
+      if (repeat && document.querySelector(".map-overlay")) return false;
+      runActionRef.current({ type: "move", dir, steps: 1, quiet: repeat });
+      // A fight takes over the controls: from there on, one press is one step.
+      return !gameRef.current.activeMonsterUid && !gameRef.current.player.dead;
+    }),
+  );
+  const walkButton = (dir: Direction, pt: string, en: string) => (
+    <button
+      type="button"
+      className="btn"
+      aria-label={lang === "pt" ? pt : en}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        unlockAudio();
+        heldWalk.press(dir);
+      }}
+      onPointerUp={() => heldWalk.release(dir)}
+      onPointerLeave={() => heldWalk.release(dir)}
+      onPointerCancel={() => heldWalk.release(dir)}
+      onContextMenu={(e) => e.preventDefault()}
+      onClick={(e) => {
+        // Pointers already walked; this is the keyboard or a screen reader.
+        if (e.detail === 0) runAction({ type: "move", dir, steps: 1 });
+      }}
+    >
+      <PixSvg pix={ARROW} className={`dpad-arrow is-${dir}`} />
+    </button>
+  );
 
   const drink = useCallback(
     (restores: "healHp" | "healMana") => runAction({ type: "use_item", itemQuery: quickPotion(gameRef.current.player, restores).item.name }),
@@ -4115,18 +4264,10 @@ export default function App() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector(".journey-overlay")) return;
-      if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+      const dir = WALK_KEYS[e.key.toLowerCase()];
+      if (dir) {
         e.preventDefault();
-        runAction({ type: "move", dir: "north", steps: 1 });
-      } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
-        e.preventDefault();
-        runAction({ type: "move", dir: "south", steps: 1 });
-      } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-        e.preventDefault();
-        runAction({ type: "move", dir: "west", steps: 1 });
-      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-        e.preventDefault();
-        runAction({ type: "move", dir: "east", steps: 1 });
+        if (!e.repeat) heldWalk.press(dir);
       } else if (!e.repeat && !document.querySelector(".map-overlay")) {
         const { player } = gameRef.current;
         const spell = BRANCHES[player.branch].spells[SPELL_KEYS.indexOf(e.key.toLowerCase())];
@@ -4140,6 +4281,7 @@ export default function App() {
           "5": () => drink("healHp"),
           "6": () => drink("healMana"),
           "7": () => runAction({ type: "flee" }),
+          "8": () => runAction({ type: "use_item", itemQuery: "torch" }),
           j: () => openJourney("contracts"),
           b: () => openJourney("bestiary"),
           m: () => setShowMap(true),
@@ -4148,9 +4290,20 @@ export default function App() {
         hotkeys[e.key.toLowerCase()]?.();
       }
     };
+    const onKeyUp = (e: globalThis.KeyboardEvent) => {
+      const dir = WALK_KEYS[e.key.toLowerCase()];
+      if (dir) heldWalk.release(dir);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [game.started, openJourney, runAction]);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", heldWalk.stop);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", heldWalk.stop);
+    };
+  }, [game.started, heldWalk, openJourney, runAction]);
+  useEffect(() => heldWalk.stop, [heldWalk]);
 
   useEffect(() => {
     if (!game.started) return;
@@ -4185,6 +4338,7 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [game.started]);
 
+  const intent = foeIntent(game.effects, lang);
   const voc = VOCATIONS[game.player.vocation];
   const branch = BRANCHES[game.player.branch];
   const activeMonster = game.activeMonsterUid
@@ -4193,6 +4347,7 @@ export default function App() {
   const activeMonsterTpl = activeMonster ? MONSTERS[activeMonster.templateId] : null;
   const currentZone = getZoneAt(game.player.x, game.player.y);
   const inVillage = currentZone === "village";
+  const light = activeLight(game.player, Date.now());
 
   useEffect(() => {
     if (!inVillage && hudContainer === "depot") {
@@ -4249,8 +4404,7 @@ export default function App() {
       <div className="app-shell">
         <div>
           <h1 className="title">
-            <PixelText text={lang === "pt" ? "RPG 2D por Voz" : "2D Voice RPG"} scale={3} />
-            <PixelText text={lang === "pt" ? "Estilo Tibia" : "Tibia Style"} color="#b9aeca" />
+            <TitleScene tagline={lang === "pt" ? "Sua voz é a sua arma" : "Your voice is your weapon"} />
           </h1>
           <p className="caption">
             {TEST_ALLOW_VOCATION_SWITCH
@@ -4398,7 +4552,7 @@ export default function App() {
             {game.player.level}
           </div>
           <div className="muted">
-            {getZoneName(currentZone, lang)} ·{" "}
+            {getZoneName(currentZone, lang)} · {skyName(Date.now(), lang)} ·{" "}
             {game.player.equippedWeapon
               ? lang === "pt"
                 ? game.player.equippedWeapon.namePt
@@ -4790,9 +4944,19 @@ export default function App() {
           </button>
         ) : activeMonster && activeMonsterTpl ? (
           <>
-            <strong>{lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}</strong>
+            <strong>
+              {lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}{" "}
+              <span style={{ color: threatColor(activeMonsterTpl.level, game.player.level) }}>
+                {lang === "pt" ? "Nv" : "Lv"} {activeMonsterTpl.level}
+              </span>
+            </strong>
             <span className="muted">
-              HP {activeMonster.hp}/{activeMonster.maxHp} · ATK {activeMonsterTpl.minAtk}–{activeMonsterTpl.maxAtk}
+              HP {activeMonster.hp}/{activeMonster.maxHp} ·{" "}
+              {intent ? (
+                <strong className={game.effects.foeCharge > 0 ? "foe-heavy" : "foe-intent"}>{intent}</strong>
+              ) : (
+                elementTips(activeMonster.templateId, lang)
+              )}
             </span>
             <strong className="combat-actions">
               {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
@@ -4819,55 +4983,15 @@ export default function App() {
       <div className="controls">
         <div className="dpad">
           <div />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "north", steps: 1 });
-            }}
-            aria-label={lang === "pt" ? "Norte" : "North"}
-          >
-            <PixSvg pix={ARROW} className="dpad-arrow is-north" />
-          </button>
+          {walkButton("north", "Norte", "North")}
           <div />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "west", steps: 1 });
-            }}
-            aria-label={lang === "pt" ? "Oeste" : "West"}
-          >
-            <PixSvg pix={ARROW} className="dpad-arrow is-west" />
-          </button>
+          {walkButton("west", "Oeste", "West")}
           <div className="dpad-pos">
             {game.player.x},{game.player.y}
           </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "east", steps: 1 });
-            }}
-            aria-label={lang === "pt" ? "Leste" : "East"}
-          >
-            <PixSvg pix={ARROW} className="dpad-arrow is-east" />
-          </button>
+          {walkButton("east", "Leste", "East")}
           <div />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "south", steps: 1 });
-            }}
-            aria-label={lang === "pt" ? "Sul" : "South"}
-          >
-            <PixSvg pix={ARROW} className="dpad-arrow is-south" />
-          </button>
+          {walkButton("south", "Sul", "South")}
           <div />
         </div>
 
@@ -4926,6 +5050,14 @@ export default function App() {
             <ItemIcon item={ITEMS.leather_boots} size={24} />
             <span>{lang === "pt" ? "Fugir" : "Flee"}</span>
           </button>
+          <button type="button" className="btn" data-testid="light-torch" onClick={() => runAction({ type: "use_item", itemQuery: "torch" })}>
+            <kbd>8</kbd>
+            <ItemIcon item={ITEMS.torch} size={24} />
+            <span>
+              {lang === "pt" ? "Tocha" : "Torch"}
+              <small>{light?.kind === "torch" ? `${minutesLeft(light, Date.now())} min` : `x${inventoryQty(game.player.inventory, "torch")}`}</small>
+            </span>
+          </button>
         </div>
       </div>
 
@@ -4934,8 +5066,8 @@ export default function App() {
         branch={branch}
         lang={lang}
         partySpells={[
-          ...(canCastExuraSio(game.player) ? [{ id: "exura_sio", name: "Exura Sio", manaCost: 10, cast: () => castExuraSio() }] : []),
-          ...(canCastExetaRes(game.player) ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
+          ...(canCastExuraSio(game.player) && hasLearnedSpell(game.player, "exura_sio") ? [{ id: "exura_sio", name: "Exura Sio", manaCost: 10, cast: () => castExuraSio() }] : []),
+          ...(canCastExetaRes(game.player) && hasLearnedSpell(game.player, "exeta_res") ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
         ]}
         onCast={(spell) => {
           unlockAudio();

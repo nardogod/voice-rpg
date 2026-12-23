@@ -1,7 +1,7 @@
 import { createProgress } from "./progress";
 import {
   BRANCHES,
-  ITEMS,
+  ITEMS, LIGHT_SPELLS,
   MAP_H,
   MAP_W,
   TILE_GRID,
@@ -44,6 +44,13 @@ const EMPTY_EFFECTS: CombatEffects = {
   markTicks: 0,
   rageTicks: 0,
   regenTicks: 0,
+  foeGuard: 0,
+  foeCharge: 0,
+  foeRage: 0,
+  foeTurns: 0,
+  webTicks: 0,
+  dazeActions: 0,
+  venomTicks: 0,
   cooldowns: {},
 };
 
@@ -374,7 +381,8 @@ export function findSpellInList(spells: SpellDef[], rawQuery: string): SpellDef 
 }
 
 export function findVocationSpell(voc: VocationDef, rawQuery: string, branchId?: BranchId): SpellDef | null {
-  const spells = [STARTER_SPELL, ...(branchId && BRANCHES[branchId] ? BRANCHES[branchId].spells : voc.spells)];
+  const lights = LIGHT_SPELLS.filter((entry) => entry.vocations.includes(voc.id)).map((entry) => entry.spell);
+  const spells = [STARTER_SPELL, ...lights, ...(branchId && BRANCHES[branchId] ? BRANCHES[branchId].spells : voc.spells)];
   return findSpellInList(spells, rawQuery);
 }
 

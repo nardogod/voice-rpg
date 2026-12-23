@@ -24,18 +24,24 @@ const each = (ids: string[], ...rest: [trade: number, xp: number, gold: number, 
 export const RECIPES: Recipe[] = [
   recipe("health_potion", 1, 10, 12, { hide: 2 }, 2),
   recipe("mana_potion", 1, 10, 12, { hide: 2 }, 2),
-  ...each(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 1, 25, 40, { hide: 5, ore: 2 }),
+  ...each(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 1, 40, 40, { hide: 12, ore: 3 }),
   recipe("strong_health_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
   recipe("strong_mana_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
-  ...each(["orc_mace", "orc_cleaver"], 4, 60, 180, { ore: 8, tusk: 6 }),
-  ...each(["widow_wand", "widow_rod", "widow_bow", "widow_dagger"], 4, 60, 180, { tusk: 4, silk: 4 }),
-  recipe("orc_boots", 3, 45, 90, { hide: 6, tusk: 3 }),
-  recipe("orc_legs", 4, 50, 140, { ore: 6, tusk: 5 }),
-  recipe("orc_shield", 4, 50, 150, { ore: 8, tusk: 4 }),
-  recipe("orc_armor", 5, 70, 240, { ore: 12, tusk: 8 }),
-  recipe("silk_hat", 4, 45, 120, { hide: 4, silk: 3 }),
-  recipe("silk_robe", 5, 70, 240, { hide: 6, silk: 8 }),
-  ...each(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 7, 150, 600, { tusk: 8, silk: 6, crest: 2 }),
+  ...each(["orc_mace", "orc_cleaver"], 4, 100, 180, { ore: 18, tusk: 14 }),
+  ...each(["widow_wand", "widow_rod", "widow_bow", "widow_dagger"], 4, 100, 180, { tusk: 14, silk: 10 }),
+  recipe("orc_boots", 3, 60, 90, { hide: 16, tusk: 8 }),
+  recipe("orc_helmet", 3, 70, 120, { ore: 14, tusk: 10 }),
+  recipe("orc_legs", 4, 80, 140, { ore: 16, tusk: 12 }),
+  recipe("orc_shield", 4, 80, 150, { ore: 20, tusk: 10 }),
+  recipe("briar_shield", 1, 40, 45, { hide: 10, ore: 6 }),
+  recipe("venom_shield", 4, 100, 180, { ore: 20, silk: 10, tusk: 8 }),
+  recipe("lord_shield", 7, 150, 600, { ore: 26, silk: 20, crest: 3 }),
+  recipe("orc_armor", 5, 120, 240, { ore: 28, tusk: 18 }),
+  recipe("silk_boots", 3, 60, 90, { hide: 12, silk: 6 }),
+  recipe("silk_hat", 3, 70, 120, { hide: 10, silk: 8 }),
+  recipe("silk_legs", 4, 80, 140, { hide: 14, silk: 10 }),
+  recipe("silk_robe", 5, 120, 240, { hide: 16, silk: 18 }),
+  ...each(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
 ];
 
 export const MAX_TRADE = 10;
@@ -71,9 +77,12 @@ export function hasQuality(item: ItemDef): boolean {
 export function recipesFor(player: PlayerState): Recipe[] {
   const usable = ({ itemId }: Recipe) => {
     const item = ITEMS[itemId];
-    if (item.kind === "shield") return player.vocation === "knight" && player.branch !== "berserker";
-    if (item.visual.shape === "robe" || item.visual.shape === "hat") return player.vocation === "mage" || player.vocation === "healer";
+    if (item.kind === "shield") return player.branch === "guardian";
+    const caster = player.vocation === "mage" || player.vocation === "healer";
+    if (item.id.startsWith("silk_")) return caster;
+    if (item.power) return !caster;
     if (player.branch === "assassin" && item.weaponFamily === "bow") return false;
+    if (player.branch === "berserker" && item.weaponFamily === "club") return false;
     return weaponAllowedFor(player, item);
   };
   return RECIPES.filter(usable).sort((a, b) => a.trade - b.trade);
@@ -143,7 +152,8 @@ export function craftableUpgrade(player: PlayerState): ItemDef | null {
     if (!hasQuality(item) || player.level < (item.minLevel ?? 1) || player.inventory.some((row) => row.item.id === item.id)) return false;
     if (item.kind === "weapon") return (item.attack ?? 0) > (player.equipment.weapon?.attack ?? 0);
     const slot = item.kind === "helmet" ? "head" : (item.kind as "armor" | "legs" | "boots" | "shield");
-    return (item.defBonus ?? 0) > (player.equipment[slot]?.defBonus ?? 0);
+    const worth = (piece: ItemDef | null) => (piece?.defBonus ?? 0) + (piece?.power ?? 0);
+    return worth(item) > worth(player.equipment[slot]);
   };
   const entry = recipesFor(player).reverse().find((row) => canCraft(player, row) && better(ITEMS[row.itemId]));
   return entry ? ITEMS[entry.itemId] : null;

@@ -1,4 +1,4 @@
-import { BRANCHES, STARTER_SPELL } from "./data";
+import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "./data";
 import { EXTRA_TRAINER_SPELLS, hasLearnedSpell, trainerCatalogFor, trainerSpellStatus } from "./spells";
 import type { PlayerState, SpellDef } from "./types";
 
@@ -42,6 +42,7 @@ export function allGameSpells(): SpellDef[] {
     STARTER_SPELL,
     ...Object.values(BRANCHES).flatMap((branch) => branch.spells),
     ...EXTRA_TRAINER_SPELLS.map((entry) => entry.spell),
+    ...LIGHT_SPELLS.map((entry) => entry.spell),
   ];
   return spells.filter((spell, index) => spells.findIndex((other) => other.id === spell.id) === index);
 }

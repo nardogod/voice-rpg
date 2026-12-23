@@ -471,6 +471,21 @@ export function buildMonster(templateId: string, frame: number, facingWest: bool
   return facingWest ? pix.mirrored() : pix;
 }
 
+/** Only the eyes, in the same place as on the full picture: what shows of a monster in the dark. */
+export function monsterEyes(templateId: string, frame: number, facingWest: boolean): HTMLCanvasElement {
+  const key = `eyes|${templateId}|${frame}|${facingWest}`;
+  let sprite = monsterCache.get(key);
+  if (!sprite) {
+    const art = MONSTER_ART[templateId] ?? MONSTER_ART.rat;
+    const rows = art.frames[frame % art.frames.length];
+    const pix = new Pix(rows[0].length + 2, rows.length + 2);
+    pix.stamp(rows, 1, 1, { e: art.colors.e === "#2a1a2e" ? "#ffd84a" : art.colors.e });
+    sprite = (facingWest ? pix.mirrored() : pix).toCanvas();
+    monsterCache.set(key, sprite);
+  }
+  return sprite;
+}
+
 const monsterCache = new Map<string, HTMLCanvasElement>();
 
 export function monsterSprite(templateId: string, frame: number, facingWest: boolean): HTMLCanvasElement {

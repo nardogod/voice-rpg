@@ -1,4 +1,4 @@
-import { BRANCHES, STARTER_SPELL } from "./data";
+import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "./data";
 import { spendGoldValue, goldFromStacks } from "./coins";
 import { findSpellInList, getZoneAt, normalizeText } from "./helpers";
 import type { BranchId, GameState, Lang, PlayerState, SpellDef, VocationId } from "./types";
@@ -87,7 +87,13 @@ export function trainerCatalogFor(player: PlayerState): TrainerSpell[] {
     if (entry.branch && entry.branch !== player.branch) return false;
     return true;
   });
-  return [...branchSpells, ...extras];
+  const lights = LIGHT_SPELLS.filter((entry) => entry.vocations.includes(player.vocation)).map(({ spell }) => ({
+    spell,
+    vocation: "all" as const,
+    requiredLevel: spell.level ?? 2,
+    goldCost: spell.goldCost ?? 20,
+  }));
+  return [...branchSpells, ...extras, ...lights];
 }
 
 export function findTrainerSpell(player: PlayerState, query: string): TrainerSpell | null {

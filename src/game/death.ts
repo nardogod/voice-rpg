@@ -127,6 +127,7 @@ export function applyDeathPenalty(
 
   player = {
     ...player,
+    mana: Math.min(player.mana, player.maxMana),
     gold: goldFromStacks(player.inventory),
     hp: 0,
     dead: true,

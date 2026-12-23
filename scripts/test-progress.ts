@@ -3,6 +3,7 @@ import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/data.ts"
 import { createInitialState, createStarterDepot, isWalkable } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/parser.ts";
 import {
+  FORGE_ATK,
   FORGE_DEF,
   MATERIALS,
   MAX_FORGE,
@@ -60,12 +61,12 @@ assert(!applyJourneyAction(fresh(), { type: "contract_take", templateId: "orc_wa
 player = fresh();
 const sword = player.equipment.weapon!;
 assert(!applyJourneyAction(player, { type: "forge", itemId: sword.id }, "pt").ok, "forging needs materials");
-player = addGoldValue(kill(player, "rat", 3), 100);
+player = addGoldValue(kill(player, "rat", 6), 100);
 const goldBefore = goldFromStacks(player.inventory);
 const forged = applyJourneyAction(player, { type: "forge", itemId: sword.id }, "pt");
 assert(forged.ok && forgeLevel(forged.player, sword) === 1, "forging raises the item");
 assert(goldFromStacks(forged.player.inventory) === goldBefore - 20 && forged.player.progress.materials.hide === 0, "forging spends gold and materials");
-assert(basicAttackBonus(forged.player) === basicAttackBonus(player) + 2, "a forged weapon hits harder");
+assert(basicAttackBonus(forged.player) === basicAttackBonus(player) + FORGE_ATK, "a forged weapon hits harder");
 const helmet = player.equipment.head!;
 const armored = applyJourneyAction(player, { type: "forge", itemId: helmet.id }, "pt").player;
 assert(combatStats(armored).def === combatStats(player).def + FORGE_DEF, "forged armour protects more");
@@ -89,7 +90,7 @@ assert(bestiaryStage(player, "rat") === 2 && withBestiaryBonus(player, "rat", 20
 assert(withBestiaryBonus(player, "rat", 0) === 0, "spells without damage stay harmless");
 
 // Goals
-assert(nextGoal(fresh(), [], "pt").title.length > 0 && nextGoal(kill(addGoldValue(fresh(), 99), "rat", 3), [], "en").tab === "forge", "there is always a next goal");
+assert(nextGoal(fresh(), [], "pt").title.length > 0 && nextGoal(kill(addGoldValue(fresh(), 99), "rat", 6), [], "en").tab === "forge", "there is always a next goal");
 
 // Balance: fights with the real monster turn, a fixed random seed; three potions once geared, one before
 let seed = 7;

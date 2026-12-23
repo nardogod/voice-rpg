@@ -4,7 +4,7 @@ import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import { trainerCatalogFor } from "../src/game/spells.ts";
 import { basicAttackBonus, healPowerBonus, spellPowerBonus, vocationPools } from "../src/game/stats.ts";
 import type { BranchId, CombatEffects, GameState, MapMonster, PlayerState, SpellDef } from "../src/game/types.ts";
-import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, decayControlEffects, drainedHealth, effectsAfterCast, shieldHits, spellHit, tickCombatEffects } from "../src/game/vocations.ts";
+import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, effectsAfterCast, shieldHits, spellHit, tickCombatEffects } from "../src/game/vocations.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
 const FIGHTS = 100;
@@ -13,6 +13,18 @@ const HEAL_BELOW = [0.35, 0.5, 0.65];
 
 const STEEL = ["steel_helmet", "steel_armor", "steel_legs", "steel_boots"];
 const ARCANE = ["arcane_hat", "arcane_robe", "steel_legs", "steel_boots"];
+/** What the workshop makes for level 7: the way to beat the boss. */
+export const CRAFTED: Record<BranchId, string[]> = {
+  guardian: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_mace"],
+  berserker: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_cleaver"],
+  elemental: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"],
+  curse: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"],
+  classic: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_rod"],
+  naturalist: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_rod"],
+  assassin: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "widow_dagger"],
+  hunter: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "widow_bow"],
+};
+export type Gear = boolean | "crafted" | string[];
 export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   guardian: { gear: STEEL, weapon: "mace" },
   berserker: { gear: STEEL, weapon: "steel_sword" },
@@ -34,11 +46,11 @@ function random(): number {
 const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
 
 /** `spells` false is a player who never visits the Spell Trainer. */
-export function hero(branch: BranchId, level: number, forge: number, geared: boolean, spells = true): PlayerState {
+export function hero(branch: BranchId, level: number, forge: number, geared: Gear, spells = true): PlayerState {
   const p = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, x: 5, y: 5 };
   if (geared) {
-    const [head, armor, legs, boots] = BUILDS[branch].gear.map((id) => ITEMS[id]);
-    const weapon = ITEMS[BUILDS[branch].weapon];
+    const ids = Array.isArray(geared) ? geared : geared === "crafted" ? CRAFTED[branch] : [...BUILDS[branch].gear, BUILDS[branch].weapon];
+    const [head, armor, legs, boots, weapon] = ids.map((id) => ITEMS[id]);
     p.equipment = { ...p.equipment, head, armor, legs, boots, weapon };
     p.equippedWeapon = weapon;
   }
@@ -92,7 +104,7 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
       }
       const weapon = h.equippedWeapon!;
       const power = spellPowerBonus(h, weapon);
-      const basic = basicHit(fx, basicAttackDamage(h, roll(weapon.minDmg, weapon.maxDmg), 0, basicAttackBonus(h)));
+      const basic = basicHit(fx, basicAttackDamage(h, roll(weapon.minDmg, weapon.maxDmg), 0, basicAttackBonus(h)), weapon.element, monsterId);
       const worth = (spell: SpellDef) =>
         spellHit(fx, spell, m, (spell.minVal + spell.maxVal) / 2, power) +
         (spell.effect === "poison" && fx.poisonTicks < 1 ? 9 : 0) +
@@ -102,6 +114,7 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
         (spell.effect === "mark" && fx.markTicks < 1 ? 20 : 0) +
         (spell.effect === "drain" && hurt ? 20 : 0) +
         (spell.effect === "snare" && fx.snareTicks < 1 ? 30 : 0) +
+        (spell.effect === "stun" && fx.foeCharge > 0 ? 40 : 0) +
         (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
       const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
       let dmg = basic;
@@ -109,6 +122,8 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
         dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power);
         pay(best);
         h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg)) };
+      } else if (weapon.stun) {
+        fx = dazeAfterHit(fx, h, monsterId, random);
       }
       m = { ...m, hp: Math.max(0, m.hp - dmg) };
       if (m.hp === 0) return Math.round((h.hp / h.maxHp) * 100);
@@ -119,11 +134,12 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
     m = ticked.monsters[0];
     fx = ticked.effects;
     if (!m || m.hp <= 0) return Math.round((h.hp / h.maxHp) * 100);
-    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], rollAtk: (min, max) => Math.round(roll(min, max) * scale), blinded: fx.blindTicks > 0, weakened: fx.weakTicks > 0, snared: fx.snareTicks > 0 });
+    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], effects: fx, rollAtk: (min, max) => Math.round(roll(min, max) * scale) });
     h = reply.player;
     m = reply.monster;
-    fx = decayControlEffects(fx);
+    fx = decayControlEffects(reply.effects);
     if (h.dead) return -1;
+    if (m.hp <= 0) return Math.round((h.hp / h.maxHp) * 100);
   }
   return -1;
 }
@@ -135,7 +151,7 @@ export interface Outcome {
   left: number;
 }
 
-export function outcome(branch: BranchId, monsterId: string, level: number, forge: number, geared: boolean, spells = true): Outcome {
+export function outcome(branch: BranchId, monsterId: string, level: number, forge: number, geared: Gear, spells = true): Outcome {
   const start = hero(branch, level, forge, geared, spells);
   return HEAL_BELOW.map((limit) => {
     const wins: number[] = [];
@@ -159,4 +175,20 @@ export function winShare(start: PlayerState, scale: number): number {
       return won / 40;
     }),
   );
+}
+
+/**
+ * How strong an orc this character can take on. Clever monsters make single results jumpy, so this
+ * adds up the wins over a whole range of orcs instead of looking for one tipping point.
+ */
+export function strength(player: PlayerState): number {
+  const STEP = 1.1;
+  let reach = 0.25;
+  let lost = 0;
+  for (let scale = 0.25; scale < 4 && lost < 3; scale *= STEP) {
+    const share = winShare(player, scale);
+    reach *= STEP ** share;
+    lost = share === 0 ? lost + 1 : 0;
+  }
+  return reach;
 }

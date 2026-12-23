@@ -130,6 +130,9 @@ const shard = (p: Painter, x0: number, y0: number, x1: number, y1: number, width
 
 const SPELLS: Record<string, [tile: string, main: string, accent: string, draw: Glyph]> = {
   exura: ["#2f8a5a", "#8af0b0", "#ffffff", (p, c) => cross(p, 16, 16, 9, c)],
+  utevo_lux: ["#6b5a2a", "#ffe28a", "#ffffff", (p, c, a) => { star(p, 16, 16, 12, 5, 8, c); p.solid(oval(16, 16, 5), a, 4.6, "gloss"); }],
+  utevo_gran_lux: ["#8a6418", "#ffd45a", "#ffffff", (p, c, a) => { star(p, 16, 16, 15, 7.4, 8, shade(c, -0.25), 0.39); star(p, 16, 16, 14, 7, 8, c); p.solid(oval(16, 16, 6.6), a, 6, "gloss"); }],
+  utevo_vis_lux: ["#3a4c9a", "#bfe0ff", "#ffffff", (p, c, a) => { p.solid(ring(16, 16, 13, 13, 1.8), c, 0.9); star(p, 16, 16, 14.6, 4, 4, "#ffe28a"); star(p, 16, 16, 9.6, 3.6, 4, c, 0.785); p.solid(oval(16, 16, 5.4), a, 5, "gloss"); }],
   exura_heal: ["#2b8f7a", "#9ff5d6", "#ffffff", (p, c, a) => { cross(p, 14, 18, 9, c); star(p, 24, 8, 5, 1.6, 4, a); }],
   greater_heal: ["#a8701c", "#ffdf7a", "#ffffff", (p, c, a) => { p.solid(ring(16, 16, 12, 12, 2), c, 1); cross(p, 16, 16, 8, a); }],
   exura_sio: ["#25707a", "#ff8fa8", "#ffffff", (p, c, a) => { p.solid(heart(16, 16.4, 1.35), c, 6, "gloss"); cross(p, 16, 15.4, 4.4, a); }],

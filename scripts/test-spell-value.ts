@@ -1,7 +1,7 @@
 import { BRANCHES } from "../src/game/data.ts";
 import { trainerCatalogFor } from "../src/game/spells.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
-import { hero, winShare } from "./balance-sim.ts";
+import { hero, strength } from "./balance-sim.ts";
 
 /**
  * Every spell has to matter. The yardstick is how strong an orc the character beats half of the
@@ -13,16 +13,6 @@ const WORTH = 7;
 const asked = process.argv.slice(2) as BranchId[];
 let failed = 0;
 
-function strength(player: PlayerState): number {
-  let low = 0.2;
-  let high = 3;
-  for (let i = 0; i < 7; i += 1) {
-    const middle = (low + high) / 2;
-    if (winShare(player, middle) >= 0.5) low = middle;
-    else high = middle;
-  }
-  return (low + high) / 2;
-}
 const knowing = (player: PlayerState, learnedSpells: string[]) => strength({ ...player, learnedSpells });
 
 for (const branch of asked.length > 0 ? asked : (Object.keys(BRANCHES) as BranchId[])) {

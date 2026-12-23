@@ -25,6 +25,7 @@ export function weaponFxKind(weapon: ItemDef | null, branch: BranchId): CombatFx
 
 export function spellFxKind(spell: SpellDef): CombatFxKind {
   if (spell.fx) return spell.fx;
+  if (spell.kind === "light") return "heal_sparkles";
   if (spell.kind === "heal") return spell.id === "regrowth" ? "regen_sparkles" : "heal_sparkles";
   if (spell.kind === "shield" || spell.effect === "shield_slam") return "shield_wave";
   if (spell.effect === "bleed") return "bleed_slash";

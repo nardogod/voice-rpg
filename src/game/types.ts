@@ -58,6 +58,8 @@ export type ItemShape =
   | "boots"
   | "shield"
   | "buckler"
+  | "thorn_shield"
+  | "torch"
   | "wand"
   | "rod"
   | "axe"
@@ -95,7 +97,7 @@ export interface SpellDef {
   name: string;
   namePt: string;
   manaCost: number;
-  kind: "damage" | "heal" | "shield" | "buff";
+  kind: "damage" | "heal" | "shield" | "buff" | "light";
   minVal: number;
   maxVal: number;
   fxColor: string;
@@ -106,6 +108,7 @@ export interface SpellDef {
   goldCost?: number;
   /** Turns until it can be cast again. Without it, the limit is one spell per turn. */
   cooldown?: number;
+  light?: { radius: number; minutes: number };
   /** How many turns a shield lasts. */
   turns?: number;
   fx?: CombatFxKind;
@@ -185,6 +188,16 @@ export interface ItemDef {
   weight: number;
   weaponFamily?: WeaponFamily;
   allowedVocations?: VocationId[];
+  /** Points for what the wearer is good at: strength, aim or magic. Only crafted gear has them. */
+  power?: number;
+  /** Extra mana that comes back every combat turn. */
+  manaRegen?: number;
+  /** Clubs: chance in percent that a hit stuns the monster. */
+  stun?: number;
+  /** Shields: poison damage a Guardian returns for every attack that lands. */
+  thorns?: number;
+  /** Lights the way when used. Radius in tiles. */
+  light?: { radius: number; minutes: number };
   /** Character level needed to wear it. */
   minLevel?: number;
   visual: ItemVisual;
@@ -214,6 +227,8 @@ export interface InventoryEntry {
   qty: number;
 }
 
+export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom";
+
 export interface MonsterTemplate {
   id: string;
   name: string;
@@ -230,6 +245,11 @@ export interface MonsterTemplate {
   drops: { itemId: string; chance: number }[];
   /** Control spells only stop one of its two actions. */
   boss?: boolean;
+  level: number;
+  /** What it knows how to do in a fight, besides hitting. */
+  wits?: MonsterWit[];
+  weak?: DamageElement[];
+  resist?: DamageElement[];
 }
 
 export interface MapMonster {
@@ -319,11 +339,23 @@ export interface CombatEffects {
   burnTicks: number;
   /** Monster deals less damage. */
   weakTicks: number;
+  /** Actions the monster loses this turn to a stunning club. */
+  dazeActions: number;
   /** Monster takes more damage. */
   markTicks: number;
   /** Player's basic attacks hit harder. */
   rageTicks: number;
   regenTicks: number;
+  /** The monster fights behind its guard until its next turn. */
+  foeGuard: number;
+  /** The monster is winding up: its next hit is a heavy one. */
+  foeCharge: number;
+  /** The monster is wounded and furious for the rest of the fight. */
+  foeRage: number;
+  foeTurns: number;
+  /** The player is caught in a web and cannot walk or flee. */
+  webTicks: number;
+  venomTicks: number;
   /** Spell id -> turns left. */
   cooldowns: Record<string, number>;
 }
@@ -351,6 +383,13 @@ export type JourneyAction =
 
 export type JourneyTab = "contracts" | "craft" | "forge" | "shop" | "bestiary";
 
+/** A light the character carries. `until` is a clock time in milliseconds. */
+export interface LightState {
+  radius: number;
+  until: number;
+  kind: "torch" | "spell";
+}
+
 export interface PlayerState {
   vocation: VocationId;
   branch: BranchId;
@@ -374,6 +413,7 @@ export interface PlayerState {
   skills: SkillsState;
   learnedSpells: string[];
   progress: ProgressState;
+  light?: LightState | null;
 }
 
 export interface DeathDrop {
@@ -457,7 +497,7 @@ export interface GameState {
 
 export type GameAction =
   | JourneyAction
-  | { type: "move"; dir: Direction; steps: number }
+  | { type: "move"; dir: Direction; steps: number; /** Middle of a held walk: nothing to say or log. */ quiet?: boolean }
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
   | { type: "use_item"; itemQuery: string }

@@ -1,3 +1,5 @@
+import { LIGHT_SPELLS } from "./data";
+import { activeLight, minutesLeft } from "./light";
 import { hasLearnedSpell } from "./spells";
 import { SpellIcon } from "./spellIcons";
 import type { BranchDef, GameState, Lang, SpellDef } from "./types";
@@ -32,7 +34,16 @@ export function SpellBar({
       ? [{ id: spell.id, name: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], cast: () => onCast(spell) }]
       : [],
   );
-  const slots = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" }))];
+  const light = activeLight(game.player, Date.now());
+  const lights = LIGHT_SPELLS.filter(({ spell }) => hasLearnedSpell(game.player, spell.id)).map(({ spell }) => ({
+    id: spell.id,
+    name: spell.name,
+    manaCost: spell.manaCost,
+    key: "",
+    left: light?.kind === "spell" && light.radius === spell.light?.radius ? minutesLeft(light, Date.now()) : 0,
+    cast: () => onCast(spell),
+  }));
+  const slots: (PartySpell & { key: string; left?: number })[] = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" })), ...lights];
   if (slots.length === 0) return null;
   return (
     <div className="spell-bar" data-testid="spell-bar">
@@ -47,7 +58,7 @@ export function SpellBar({
               {wait > 0 ? <b>{wait}</b> : null}
             </span>
             <span className="spell-name">{slot.name}</span>
-            <small>{slot.manaCost} MP</small>
+            <small>{slot.left ? `${slot.left} min` : `${slot.manaCost} MP`}</small>
           </button>
         );
       })}
