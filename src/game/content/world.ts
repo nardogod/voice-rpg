@@ -29,6 +29,9 @@ export const ROOMS = [
   { id: "belfry1", col: 0, row: 4 },
   { id: "belfry2", col: 1, row: 4 },
   { id: "belfry3", col: 2, row: 4 },
+  { id: "maze1", col: 0, row: 5 },
+  { id: "maze2", col: 1, row: 5 },
+  { id: "maze3", col: 2, row: 5 },
 ] as const;
 type ScreenId = (typeof SCREENS)[number]["id"] | (typeof ROOMS)[number]["id"];
 const ALL_SCREENS: readonly { id: ScreenId; col: number; row: number }[] = [...SCREENS, ...ROOMS];
@@ -37,7 +40,7 @@ const ALL_SCREENS: readonly { id: ScreenId; col: number; row: number }[] = [...S
 export const MAP_W = VIEW_W * 3;
 /** Where the open world ends and the dungeon rooms begin. */
 export const WORLD_H = VIEW_H * 4;
-export const MAP_H = VIEW_H * 5;
+export const MAP_H = VIEW_H * 6;
 
 // Legend:
 // C cave_wall   f cave_floor  T torch      L lava        k crypt_floor  K tomb
@@ -215,13 +218,56 @@ const MAPS: Record<ScreenId, string[]> = {
     "CCCCTkkkkkkkkTCCCC",
     "CCCCCCCCCCCCCCCCCC",
   ],
+  /** The Buried Maze: broken halls of sand, and the drawing room of whoever built them. */
+  maze1: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CsssCsssssCsssssTC",
+    "CsssCssssssssssssC",
+    "CTssssssCCCsssCssC",
+    "CCCssCssCssssCCssC",
+    "OssssCssssssssssss",
+    "Csssssssssssssssss",
+    "CCCssCssCssssCCssC",
+    "CTssssssCCCsssCssC",
+    "CsssCssssssssssssC",
+    "CsssCsssssCsssssTC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  maze2: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CTsssssCCCsssssssC",
+    "CsssCsssssssssCssC",
+    "CssCCCsssssssCCCsC",
+    "CsssCssssssssssssC",
+    "sssssssssssssssssD",
+    "sssssssssssssssssD",
+    "CsssCssssssssssssC",
+    "CssCCCsssssssCCCsC",
+    "CsssCsssssssssCssC",
+    "CTsssssCCCsssssssC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  maze3: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CCCTsssssssssTCCCC",
+    "CCssssssssssssssCC",
+    "CsscssssssssssCssC",
+    "CssssssssssssssssC",
+    "DssssssssssssssT$C",
+    "DssssssssssssssssC",
+    "CssssssssssssssssC",
+    "CsscssssssssssCssC",
+    "CCssssssssssssssCC",
+    "CCCTsssssssssTCCCC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
   desert: [
     "CCCCCCCCCCCCCCCCCC",
     "CssssssCCssssscssC",
     "CscssssssssssssscC",
     "CssssCCCCCCsssCCCC",
     "sssssCsssssssssssC",
-    "ssssssssCCCsssccsC",
+    "ssssssssCCCsssccOC",
     "CsscsCssCWWssssssC",
     "CssssCssCWWgsCCssC",
     "CCssCCssCggssCsssC",
@@ -311,7 +357,7 @@ export const GROUND_GRID: TileType[][] = Array.from({ length: MAP_H }, (_, y) =>
     const screen = ALL_SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
     const tile = charToTile(MAPS[screen.id][y % VIEW_H][x % VIEW_W]);
     if (tile !== "torch") return tile;
-    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" || screen.id.startsWith("belfry") ? "crypt_floor" : "cave_floor";
+    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" || screen.id.startsWith("belfry") ? "crypt_floor" : screen.id.startsWith("maze") ? "sand" : "cave_floor";
   }),
 );
 
@@ -327,6 +373,7 @@ export const TILE_GRID: TileType[][] = GROUND_GRID.map((row, y) =>
 export const hasSky = (col: number, row: number): boolean => SCREENS.some((screen) => screen.sky && screen.col === col && screen.row === row);
 
 export function zoneAt(x: number, y: number): ZoneId {
+  if (y >= WORLD_H + VIEW_H) return "maze";
   if (y >= WORLD_H) return "belfry";
   const screen = SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H));
   if (screen && screen.id !== "vale") return screen.id;

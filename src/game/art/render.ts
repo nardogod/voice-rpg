@@ -12,7 +12,7 @@ import { drawPixelText } from "./pixelFont";
 import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
 import { GATHER_NODES, capeTier, nodeReady, type GatherNode } from "../player/gathering";
 import { gravestoneSprite, groundCanvas, nodeSprite, objectSprite, showGateOpen, showOpenDoors } from "./pixelTiles";
-import { CRAWL, gateIsOpen, isCleared } from "../adventure/crawl";
+import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
 import { activeLight } from "../player/light";
@@ -481,6 +481,21 @@ function drawNode(ctx: CanvasRenderingContext2D, node: GatherNode, ready: boolea
   ctx.globalAlpha = 1;
 }
 
+/** Who the monster is after: a red arrow over the head, and dots walking from one to the other. */
+function drawAim(ctx: CanvasRenderingContext2D, from: Shift, to: Shift, now: number): void {
+  ctx.fillStyle = "#ff5a4a";
+  for (let i = 0; i < 4; i += 1) {
+    const t = ((now / 900 + i / 4) % 1) * 0.8 + 0.1;
+    ctx.fillRect(snap((from.x + (to.x - from.x) * t) * TILE_PX + 15), snap((from.y + (to.y - from.y) * t) * TILE_PX + 14), 4, 4);
+  }
+  const x = snap(to.x * TILE_PX + 16);
+  const y = snap(to.y * TILE_PX - 30 + Math.abs(Math.sin(now / 220)) * 4);
+  for (const [color, grow] of [["#1b1424", 2], ["#ff5a4a", 0]] as const) {
+    ctx.fillStyle = color;
+    for (let row = 0; row < 5; row += 1) ctx.fillRect(x - (5 - row) * 2 - grow, y + row * 2 - grow, (5 - row) * 4 + grow * 2, 2 + grow * 2);
+  }
+}
+
 /** Still picture of one screen and its landmarks, for the world map window. */
 export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
   const ctx = canvas.getContext("2d");
@@ -606,7 +621,7 @@ export function renderWorld(
     const mark = npcMark(state.player, npc.id);
     if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
   }
-  if (onScreen(CRAWL.door)) drawPixelText(ctx, String(CRAWL.level), CRAWL.door.x * TILE_PX + 16, CRAWL.door.y * TILE_PX - 30, threatColor(CRAWL.level, state.player.level), 3);
+  for (const { door, level } of CRAWL_LIST) if (onScreen(door)) drawPixelText(ctx, String(level), door.x * TILE_PX + 16, door.y * TILE_PX - 30, threatColor(level, state.player.level), 3);
   for (const { m, at } of monstersAt) {
     const px = snap(at.x * TILE_PX);
     const py = snap(at.y * TILE_PX);
@@ -627,6 +642,11 @@ export function renderWorld(
   const overlayNow = Date.now();
   for (const { peer, at } of peersAt) {
     drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id));
+  }
+  for (const [uid, id] of Object.entries(state.player.run?.targets ?? {})) {
+    const from = monstersAt.find((entry) => entry.m.uid === uid)?.at;
+    const to = id === "me" ? playerAt : peersAt.find((entry) => entry.peer.id === id)?.at;
+    if (from && to) drawAim(ctx, from, to, now);
   }
   if (partyIds.length >= 2) {
     drawPartyBadge(ctx, playerAt.x, playerAt.y);

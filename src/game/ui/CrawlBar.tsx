@@ -1,24 +1,27 @@
-import { CRAWL, beaten, besideDoor, isCleared, keysOf, roomNumber, secondsLeft } from "../adventure/crawl";
+import { DOOR_MS, beaten, defOf, doorBeside, isCleared, type OpenDoor, keysOf, roomNumber, secondsLeft } from "../adventure/crawl";
 import type { Lang, PlayerState } from "../types";
 
 /** At the door: what it takes to go in. Inside: the room, what is left and what waits in the chest. */
-export function CrawlBar({ player, fighting, lang, onEnter, onQuit }: { player: PlayerState; fighting: boolean; lang: Lang; onEnter: () => void; onQuit: () => void }) {
+export function CrawlBar({ player, fighting, lang, openDoor, friends, onEnter, onQuit }: { openDoor: OpenDoor | null; friends: number; player: PlayerState; fighting: boolean; lang: Lang; onEnter: () => void; onQuit: () => void }) {
   const pt = lang === "pt";
   const { run } = player;
   if (!run) {
-    if (player.dead || fighting || !besideDoor(player)) return null;
-    const keys = keysOf(player);
+    const def = doorBeside(player);
+    if (player.dead || fighting || !def) return null;
+    const keys = keysOf(player, def);
+    const friend = openDoor && openDoor.crawl === def.id && Date.now() < openDoor.openedAt + DOOR_MS ? openDoor.hostName : null;
     return (
       <div className="crawl-bar" data-testid="crawl-door">
         <strong>
-          {CRAWL.names[lang]} <span className="muted">{pt ? `Nível ${CRAWL.level} · 1 pessoa` : `Level ${CRAWL.level} · 1 person`}</span>
+          {def.names[lang]} <span className="muted">{pt ? `Nível ${def.level} · ${def.people === 1 ? "1 pessoa" : `até ${def.people} pessoas`}` : `Level ${def.level} · ${def.people === 1 ? "1 person" : `up to ${def.people}`}`}</span>
         </strong>
-        <button type="button" className="btn btn-primary btn-compact" disabled={keys === 0} data-testid="crawl-enter" onClick={onEnter}>
-          {keys > 0 ? (pt ? `Entrar (chaves: ${keys})` : `Enter (keys: ${keys})`) : pt ? "Falta a chave" : "Key needed"}
+        <button type="button" className="btn btn-primary btn-compact" disabled={keys === 0 && !friend} data-testid="crawl-enter" onClick={onEnter}>
+          {friend ? (pt ? `Entrar com ${friend}` : `Follow ${friend}`) : keys > 0 ? (pt ? `Entrar (chaves: ${keys})` : `Enter (keys: ${keys})`) : pt ? "Falta a chave" : "Key needed"}
         </button>
       </div>
     );
   }
+  const def = defOf(player);
   const seconds = secondsLeft(player, Date.now());
   const done = beaten(player);
   const items = Object.values(run.loot).reduce((sum, qty) => sum + qty, 0);
@@ -29,17 +32,17 @@ export function CrawlBar({ player, fighting, lang, onEnter, onQuit }: { player: 
       : pt ? `Baú aberto. ${golden}` : `Chest open. ${golden}`
     : done >= 100
       ? pt ? "Baú dourado garantido" : "Golden chest secured"
-      : done >= CRAWL.opensAt
+      : done >= def.opensAt
         ? pt ? `Chefe aberto. ${golden}` : `Boss open. ${golden}`
-        : pt ? `Chefe abre com ${CRAWL.opensAt}%. ${golden}` : `Boss opens at ${CRAWL.opensAt}%. ${golden}`;
+        : pt ? `Chefe abre com ${def.opensAt}%. ${golden}` : `Boss opens at ${def.opensAt}%. ${golden}`;
   return (
     <div className="crawl-bar" data-testid="crawl-bar">
       <strong>
-        {pt ? "Sala" : "Room"} {roomNumber(player)}/{CRAWL.rooms} · {done}% <span className="muted">{status}</span>
+        {pt ? "Sala" : "Room"} {roomNumber(player)}/{def.rooms} · {done}%{run.group ? ` · ${friends} ${pt ? (friends === 1 ? "pessoa" : "pessoas") : friends === 1 ? "person" : "people"}` : ""} <span className="muted">{status}</span>
       </strong>
       <div className={`crawl-track${done >= 100 ? " is-golden" : ""}`} role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}>
         <i style={{ width: `${done}%` }} />
-        <b style={{ left: `${CRAWL.opensAt}%` }} />
+        <b style={{ left: `${def.opensAt}%` }} />
       </div>
       {run.sealed ? (
         <span className="muted">

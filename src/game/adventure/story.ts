@@ -372,7 +372,7 @@ export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang)
 }
 
 /** Bosses behind the gate or a dungeon key are no use as contracts for somebody who cannot get in. */
-export const canMeet = (player: PlayerState, templateId: string): boolean => templateId !== "bell_ringer" && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
+export const canMeet = (player: PlayerState, templateId: string): boolean => !["bell_ringer", "architect"].includes(templateId) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
 
 // ---------------------------------------------------------------- talking
 

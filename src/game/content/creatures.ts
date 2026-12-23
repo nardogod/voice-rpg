@@ -75,7 +75,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 240, minAtk: 28, maxAtk: 36, xp: 190, minGold: 40, maxGold: 60,
     weak: ["ice"], resist: ["fire"],
     bodyColor: "#8a5a38", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "health_potion", chance: 0.45 }, { itemId: "dwarven_axe", chance: 0.2 }, { itemId: "steel_boots", chance: 0.06 }],
+    drops: [{ itemId: "health_potion", chance: 0.45 }, { itemId: "dwarven_axe", chance: 0.2 }, { itemId: "steel_boots", chance: 0.06 }, { itemId: "maze_key", chance: 0.04 }],
   },
   orc_berserker: {
     id: "orc_berserker", name: "Orc Berserker", namePt: "Orc Berserker", level: 9, zone: "fortress", wits: ["rage", "charge", "swift"],
@@ -90,7 +90,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 330, minAtk: 33, maxAtk: 42, xp: 290, minGold: 60, maxGold: 90,
     weak: ["energy"], resist: ["earth"],
     bodyColor: "#c08a62", eyeColor: "#3a86c8",
-    drops: [{ itemId: "strong_health_potion", chance: 0.35 }, { itemId: "steel_legs", chance: 0.07 }, { itemId: "tower_shield", chance: 0.07 }],
+    drops: [{ itemId: "strong_health_potion", chance: 0.35 }, { itemId: "steel_legs", chance: 0.07 }, { itemId: "tower_shield", chance: 0.07 }, { itemId: "maze_key", chance: 0.05 }],
   },
   necromancer: {
     id: "necromancer", name: "Necromancer", namePt: "Necromante", boss: true, level: 10, zone: "crypt", wits: ["throw", "guard", "venom", "summon"], magic: { pt: "Chamado da Cripta", en: "Call of the Crypt", element: "death" },
@@ -106,6 +106,13 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     weak: ["holy", "energy"], resist: ["death", "earth"],
     bodyColor: "#5a5468", eyeColor: "#8ff5d0",
     drops: [{ itemId: "strong_health_potion", chance: 1 }, { itemId: "steel_helmet", chance: 0.2 }, { itemId: "arcane_hat", chance: 0.2 }],
+  },
+  architect: {
+    id: "architect", name: "The Architect", namePt: "O Arquiteto", boss: true, level: 13, zone: "maze", wits: ["charge", "summon", "frenzy"], magic: { pt: "Desabamento", en: "Cave-in", element: "earth" },
+    maxHp: 2600, minAtk: 40, maxAtk: 50, xp: 2200, minGold: 300, maxGold: 450,
+    weak: ["ice", "energy"], resist: ["earth", "fire"],
+    bodyColor: "#8a5a38", eyeColor: "#ffd84a",
+    drops: [{ itemId: "strong_health_potion", chance: 1 }, { itemId: "steel_armor", chance: 0.3 }, { itemId: "arcane_robe", chance: 0.3 }, { itemId: "tanned_coat", chance: 0.3 }, { itemId: "warlord_ring", chance: 0.12 }],
   },
   dragon: {
     id: "dragon", name: "Dragon", namePt: "Dragão", boss: true, level: 14, zone: "lair", wits: ["charge", "throw", "rage"], magic: { pt: "Baforada", en: "Fire Breath", element: "fire" },
@@ -152,5 +159,6 @@ export const LORE: Record<string, { type: CreatureClass; pt: string; en: string 
   necromancer: { type: "humanoid", pt: "Prometeu um exército de mortos ao Senhor da Guerra. A cripta foi o adiantamento.", en: "Promised the Warlord an army of the dead. The crypt was the down payment." },
   orc_warlord: { type: "humanoid", pt: "Uniu as tribos com um chifre que não foi feito por orcs.", en: "United the tribes with a horn no orc ever made." },
   bell_ringer: { type: "undead", pt: "Tocou o sino no enterro de Aldemar e ninguém lhe disse que podia parar. Quando ele ergue o martelo, proteja-se.", en: "Rang the bell at Aldemar's burial and nobody told him he could stop. When the hammer goes up, shield yourself." },
+  architect: { type: "humanoid", pt: "Desenhou o labirinto do deserto para guardar um tesouro, e se trancou dentro para ninguém roubar o projeto. Persegue quem mais incomoda: deixe que seja o Guardião.", en: "Drew the desert maze to keep a treasure, and shut himself inside so nobody would steal the plans. He goes after whoever bothers him most: let it be the Guardian." },
   dragon: { type: "dragon", pt: "Dormia sob a montanha havia trezentos anos. O chifre de guerra era o despertador.", en: "It slept under the mountain for three hundred years. The war horn was the alarm." },
 };

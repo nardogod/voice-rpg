@@ -77,6 +77,7 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   hollow_priest: ["silk", 9],
   eclipse_lord: ["crest", 4],
   bell_ringer: ["silk", 5],
+  architect: ["crest", 2],
 };
 
 /** Level of each monster, weakest first: a character of the same level is a fair match. */

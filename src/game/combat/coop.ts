@@ -30,6 +30,9 @@ export function canCastExetaRes(player: PlayerState): boolean {
   return player.vocation === "knight" && player.branch === "guardian";
 }
 
+/** In a group dungeon a taunt holds the monster this long, whatever the others do. */
+export const TAUNT_HOLD_MS = 12_000;
+
 /** Each magic level adds this much to what a healer gives to others. */
 export const AID_PER_MAGIC_LEVEL = 0.03;
 /** The Naturalist heals others for less, and lives longer alone. */

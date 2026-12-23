@@ -7,7 +7,9 @@ import type { App } from "../useGame";
 
 /** The fight, or what is around. */
 export function SituationBar({ app }: { app: App }) {
-  const { activeMonster, activeMonsterTpl, intent, inVillage, game, lang, runAction, openTalk } = app;
+  const { peers, activeMonster, activeMonsterTpl, intent, inVillage, game, lang, runAction, openTalk } = app;
+
+  const aim = activeMonster ? game.player.run?.targets?.[activeMonster.uid] : undefined;
 
   return (
     <div className={`situation-bar${activeMonster && !game.player.dead ? " combat-bar" : ""}`} data-testid="situation-bar">
@@ -25,6 +27,11 @@ export function SituationBar({ app }: { app: App }) {
           </strong>
           <span className="muted">
             HP {activeMonster.hp}/{activeMonster.maxHp} ·{" "}
+            {aim ? (
+              <strong className={aim === "me" ? "foe-heavy" : "foe-intent"} data-testid="aim">
+                {lang === "pt" ? "Mira" : "After"}: {aim === "me" ? (lang === "pt" ? "VOCÊ" : "YOU") : (peers[aim]?.name ?? "?")} ·{" "}
+              </strong>
+            ) : null}
             {intent ? (
               <strong className={game.effects.foeCharge > 0 ? "foe-heavy" : "foe-intent"}>{intent}</strong>
             ) : (

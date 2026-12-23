@@ -43,8 +43,8 @@ for (const { branch, win } of trained) {
 // Everything else in the world, met at its own level with the gear of that stage.
 const stage = (level: number): [number, Gear] => [level < 6 ? 0 : level < 9 ? 1 : level < 11 ? 2 : level < 13 ? 3 : 4, level < 7 ? false : level < 10 ? true : "crafted"];
 for (const { id, level } of Object.values(MONSTERS)) {
-  // The Ringer asks for workshop gear: test-crawl plays his whole dungeon.
-  if (id === "bell_ringer" || LADDER.some(([, monsterId]) => monsterId === id)) continue;
+  // Dungeon bosses have tests of their own: test-crawl and test-group.
+  if (id === "bell_ringer" || id === "architect" || LADDER.some(([, monsterId]) => monsterId === id)) continue;
   const wins = branches.map((branch) => (level > 14 ? outcome(branch, id, level, 5, ANCIENT[branch]) : outcome(branch, id, level, ...stage(level))).win);
   if (id === "eclipse_lord") {
     assert(wins.reduce((sum, win) => sum + win, 0) / wins.length < 85, `the last boss is a fight, even for the best equipped (${wins.join(" ")})`);

@@ -76,6 +76,12 @@ export const TRACKS = {
     melody: `C5:3 G4|Eb5:2 D5 C5|C5:1.5 Eb5:.5 Ab4:2|G4:3 -|G5:2 Eb5 C5|Ab4:2 C5 F5|Eb5:1.5 D5:.5 C5 Ab4|B4:3 -
       |G4:2 Bb4 Eb5|D5:1.5 F5:.5 Bb4:2|C5 Ab4 C5 Eb5|G5:3 -|F5:1.5 Eb5:.5 C5:2|Eb5 C5 G4:2|D5 B4 G4 B4|C5:3 -`,
   },
+  maze: {
+    name: "Paredes que Mudam", bpm: 84, meter: 4, lead: "reed", backing: "lute", pattern: "0.21.23.", drum: "sand", pad: true,
+    chords: "Dm Dm Eb Dm Gm Dm Eb A Dm F Gm Eb Dm Gm A Dm",
+    melody: `D5:2 A4 F4|A4:1.5 G4:.5 F4:2|G4 Bb4 Eb5:2|D5:3 -|Bb4:2 D5 G5|F5:1.5 E5:.5 D5:2|Eb5 D5 Bb4 G4|A4:3 -
+      |F5:2 D5 A4|C5:1.5 A4:.5 F4:2|G4 Bb4 D5 G5|Eb5:3 -|D5:.5 E5:.5 F5 D5 A4|Bb4 G4 D5:2|C#5 E5 A4:2|D5:3 -`,
+  },
   desert: {
     name: "Caravana de Salim", bpm: 104, meter: 4, lead: "reed", backing: "lute", pattern: "0.232.31", drum: "sand", pad: false,
     chords: "E E F E Am G F E Dm Am F E Dm F E E",

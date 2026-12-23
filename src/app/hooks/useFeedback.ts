@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { CRAWL } from "../../game/adventure/crawl";
+import { outsideOf } from "../../game/adventure/crawl";
 import { COMBAT_FX_MS, LEVEL_UP_FX_MS } from "../../game/art/fx";
 import { type MultiplayerTransport, presenceFromPlayer } from "../../game/online/multiplayer";
 import { playLevelUpSfx, resumeAudioContext } from "../../game/audio/sfx";
@@ -104,7 +104,7 @@ export function useFeedback(app: State) {
     if (!state.started) return;
     publishMmo(
       // Friends see somebody in a dungeon waiting at its door.
-      presenceFromPlayer(state.player.run ? { ...state.player, ...CRAWL.outside } : state.player, {
+      presenceFromPlayer(state.player.run ? state.player.run.group ? state.player : { ...state.player, ...outsideOf(state.player) } : state.player, {
         id: playerIdRef.current,
         name: state.profileName,
       }),

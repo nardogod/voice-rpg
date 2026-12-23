@@ -14,7 +14,7 @@ import { kite } from "./kite";
 import { move } from "./move";
 import { castSpell } from "./spell";
 import { answerQuest, buy, rest, useDepot, workInTown } from "./town";
-import { crawl, flee, recall } from "./travel";
+import { crawl, flee, friendStruck, recall, roll } from "./travel";
 import { endTurn, stopAuto } from "./turn";
 
 /** Says no, with the reason, and leaves everything else as it was. */
@@ -59,6 +59,9 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
   if (action.type === "class_switch") return switchVocation(ctx, action);
   if (action.type === "blocked") return refuse(ctx, action);
   if (action.type === "respawn") return respawn(ctx);
+  if (action.type === "crawl_fallen") return friendStruck(ctx, action);
+  if (action.type === "crawl_seal") return crawl(ctx, action);
+  if (action.type === "roll") return roll(ctx, action);
   if (ctx.prev.player.dead) {
     return deny(
       ctx,
@@ -131,7 +134,6 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "use_item":
       return useItem(ctx, action);
     case "crawl_enter":
-    case "crawl_seal":
     case "crawl_quit":
       return crawl(ctx, action);
     case "recall":

@@ -1,6 +1,7 @@
+import { healThreat } from "../../game/adventure/groupLoot";
 import { useCallback, useRef } from "react";
 import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
-import { applyTaunt, planAid, receiveAid, TAUNT_MANA_COST, TAUNT_RADIUS, TAUNT_TURNS, tryCastExetaRes } from "../../game/combat/coop";
+import { applyTaunt, planAid, receiveAid, TAUNT_HOLD_MS, TAUNT_MANA_COST, TAUNT_RADIUS, TAUNT_TURNS, tryCastExetaRes } from "../../game/combat/coop";
 import { type ChatPacket, SPEECH_BUBBLE_MS } from "../../game/online/multiplayer";
 import {
   acceptPartyInvite, declinePartyInvite, emptyPartyState, findMemberByName, inviteToParty, partyViewsFromWorld,
@@ -18,6 +19,7 @@ import type { MonsterTurn } from "./useMonsterTurn";
 /** Chat, party and the spells cast on friends. */
 export function useParty(app: State & Feedback & MonsterTurn) {
   const {
+    tauntedByRef, threatRef,
     langRef, onlineEnabledRef, mmoStatus, gameRef, playerIdRef, seenPacketsRef, setChatMessages, setChatOpen,
     localSpeechRef, peersRef, partyRef, setParty, aidReadyAtRef, setGame, runActionRef, lastTauntAtRef, tauntsRef,
     speak, nextPacketId, publishMmo, pushGameLog, pushFx, pushCombatFx, scheduleCounterattack,
@@ -206,6 +208,7 @@ export function useParty(app: State & Feedback & MonsterTurn) {
       pushFx(player.x, player.y - 1, POWER_WORDS[spellId], "#ffb03a");
       const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "level_up" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
       const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!", prism: `PRISMA ${plan.amount}%` }[def.aid];
+      if (def.aid === "heal" || def.aid === "regen") threatRef.current = healThreat(threatRef.current, playerIdRef.current, plan.amount * plan.targets.length);
       for (const target of plan.targets) {
         pushCombatFx(fxKind, player.x, player.y, target.x, target.y);
         pushFx(target.x, target.y, label, "#16a34a");
@@ -286,6 +289,7 @@ export function useParty(app: State & Feedback & MonsterTurn) {
     if (trainedTaunt.messages.length > 0) {
       for (const line of trainedTaunt.messages) pushGameLog("system", line);
     }
+    tauntedByRef.current = { id: playerIdRef.current, until: Date.now() + TAUNT_HOLD_MS };
     tauntsRef.current = applyTaunt(tauntsRef.current, {
       guardianId: playerIdRef.current,
       x: result.player.x,

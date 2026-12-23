@@ -1,6 +1,6 @@
 import { MAX_LEVEL, xpForLevel } from "../content/config";
 import { goldFromStacks } from "./coins";
-import { dropRun } from "../adventure/crawl";
+import { dropRun, outsideOf } from "../adventure/crawl";
 import { spawnGravestone } from "./gravestone";
 import { applyUnequip, removeInventoryItem, slotForItem, wornItems } from "../helpers";
 import { vocationPools } from "../combat/stats";
@@ -98,7 +98,9 @@ export function applyDeathPenalty(
   random: () => number = seededRandom(state.nextLogId + state.player.level * 17 + state.player.xp),
 ): { state: GameState; report: DeathReport } {
   // Whoever falls in a dungeon is found at its door, where the grave can be reached.
-  state = dropRun(state);
+  // In a group the body stays, so a friend can raise it.
+  const grave = state.player.run?.group ? outsideOf(state.player) : null;
+  if (!grave) state = dropRun(state);
   const previousLevel = state.player.level;
   const xpResult = applyXpLoss(state.player);
   let player = xpResult.player;
@@ -156,15 +158,8 @@ export function applyDeathPenalty(
     y: state.player.y,
   };
 
-  return {
-    report,
-    state: spawnGravestone(
-      {
-        ...state,
-        player,
-        deathReport: report,
-      },
-      drops,
-    ),
-  };
+  const fallen: GameState = { ...state, player, deathReport: report };
+  if (!grave) return { report, state: spawnGravestone(fallen, drops) };
+  const outside = spawnGravestone({ ...fallen, player: { ...player, ...grave } }, drops);
+  return { report, state: { ...outside, player } };
 }

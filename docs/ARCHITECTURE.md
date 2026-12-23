@@ -402,3 +402,11 @@ Clothes have a `make`: plate (knights), leather (archers), cloth (mages and heal
 `combat/paths.ts`: the Elementalist's fire, lightning and ice. The first spell of each element is free for all; the stronger ones need the path. Changing costs Elemental Dust. Contracts are the Hunt Master's tasks: they train Hunting, and from level 10 there is an elite one.
 
 The Ringer's Crypt counts how much of it is beaten: 80% opens the boss, 100% turns the chest to gold.
+
+### The Buried Maze (group, up to 4)
+
+`CRAWLS` in `crawl.ts` holds both dungeons. The maze opens with the Maze Key (desert monsters, 360 gold at the merchant): one key lets in the whole party. The first id in the group is the host (`useCrawlGroup.ts`) and owns the monsters; the `crawl` packet carries moves, the chest and each answer, and the presence field `run` says who is inside. Loot is drawn from the run id, so every screen shows the same chest.
+
+- **Who the boss hits**: `groupLoot.ts` keeps threat per monster. Damage and healing raise it, a Guardian raises it more, and Exeta Res pulls the boss at once. The arrow over a head and "Mira" in the fight bar show the target. Someone hunted who waits seven seconds is hit anyway.
+- **The chest**: gold is split; for each item everyone says "quero" or "passo" (30 s, silence passes). Those whose class can wear it go first, then a roll decides. Materials are shared out to all.
+- `scripts/test-group.ts` covers the rules, not the network.

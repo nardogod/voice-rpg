@@ -1,3 +1,6 @@
+import { isCrawlMonster } from "../../game/adventure/crawl";
+import { addThreat, healThreat } from "../../game/adventure/groupLoot";
+import { TAUNT_HOLD_MS } from "../../game/combat/coop";
 import { useEffect } from "react";
 import { applyHealToPlayer, applyTaunt, receiveAid } from "../../game/combat/coop";
 import {
@@ -14,6 +17,7 @@ import type { Feedback } from "./useFeedback";
 /** The connection to the room: what arrives from other players and what is announced to them. */
 export function useOnline(app: State & Feedback) {
   const {
+    crawlInboxRef, threatRef, tauntedByRef, runActionRef,
     game, onlineEnabled, transportRef, setMmoStatus, setPeers, peersRef, playerIdRef, seenPacketsRef, pendingSpeechRef,
     setChatMessages, setChatOpen, localSpeechRef, combatFxRef, fxIdRef, fxRef, contributorsRef, heldMonstersRef,
     setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, tauntsRef, setIncomingTrade, tradeRef, setTrade,
@@ -58,6 +62,11 @@ export function useOnline(app: State & Feedback) {
           peersRef.current = next;
           return next;
         });
+        return;
+      }
+
+      if (message.type === "crawl") {
+        if (message.id !== playerIdRef.current) crawlInboxRef.current(message);
         return;
       }
 
@@ -136,6 +145,7 @@ export function useOnline(app: State & Feedback) {
         const bucket = contributorsRef.current[message.uid] ?? new Set<string>();
         bucket.add(message.attackerId);
         contributorsRef.current[message.uid] = bucket;
+        if (isCrawlMonster(message.uid)) threatRef.current = addThreat(threatRef.current, message.uid, message.attackerId, message.damage, peersRef.current[message.attackerId]?.branch);
         heldMonstersRef.current.set(message.uid, Date.now() + 8000);
         setGame((prev) => {
           const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, message) };
@@ -150,6 +160,13 @@ export function useOnline(app: State & Feedback) {
         if (creditedKillsRef.current.has(message.packetId)) return;
         creditedKillsRef.current.add(message.packetId);
         const local = gameRef.current;
+        if (isCrawlMonster(message.uid)) {
+          if (message.killerId !== playerIdRef.current) {
+            creditedKillsRef.current.add(`crawl:${message.uid}`);
+            runActionRef.current({ type: "crawl_fallen", uid: message.uid });
+          }
+          return;
+        }
         const award = shouldAwardSharedXp({
           localId: playerIdRef.current,
           localX: local.player.x,
@@ -273,6 +290,7 @@ export function useOnline(app: State & Feedback) {
       if (message.type === "party_heal") {
         const local = gameRef.current;
         pushCombatFx("heal_sparkles", message.x, message.y, message.x, message.y);
+        threatRef.current = healThreat(threatRef.current, message.id, message.amount);
         if (message.targetId === playerIdRef.current) {
           setGame((prev) => {
             if (prev.player.dead) return prev;
@@ -339,6 +357,7 @@ export function useOnline(app: State & Feedback) {
           turnsLeft: message.turns,
           radius: message.radius,
         });
+        tauntedByRef.current = { id: message.id, until: Date.now() + TAUNT_HOLD_MS };
         pushCombatFx("shield_wave", message.x, message.y, message.x, message.y, 700);
         pushFx(message.x, message.y, "EXETA RES", "#f5c542");
         return;

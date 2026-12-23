@@ -4,8 +4,9 @@ import type { NpcId } from "../../game/content/data";
 import { createInitialState } from "../../game/helpers";
 import {
   type ChatPacket, type ConnectionStatus, loadOnlinePreference, loadOrCreatePlayerId, type MultiplayerTransport,
-  readWorldFromSearch, type RemotePeer,
-} from "../../game/online/multiplayer";
+  readWorldFromSearch, type RemotePeer, type CrawlPacket } from "../../game/online/multiplayer";
+import type { OpenDoor } from "../../game/adventure/crawl";
+import type { Threat } from "../../game/adventure/groupLoot";
 import { loadMusicPreference } from "../../game/audio/music";
 import { emptyPartyState, type PartyState } from "../../game/online/party";
 import type { SkillsTab } from "../../game/ui/SkillsWindow";
@@ -140,6 +141,13 @@ export function useGameState() {
   const partyRef = useRef<PartyState>(emptyPartyState());
   const tradeRef = useRef<TradeSession | null>(null);
   const tauntsRef = useRef<ActiveTaunt[]>([]);
+  /** Group dungeon: who bothers each monster, who taunted last, and where its messages go. */
+  const threatRef = useRef<Threat>({});
+  const tauntedByRef = useRef<{ id: string; until: number } | null>(null);
+  const crawlInboxRef = useRef<(packet: CrawlPacket) => void>(() => {});
+  const [openDoor, setOpenDoor] = useState<OpenDoor | null>(null);
+  const openDoorRef = useRef<OpenDoor | null>(null);
+  openDoorRef.current = openDoor;
   const lastTauntAtRef = useRef<number>(0);
   const completedTradesRef = useRef<Set<string>>(new Set());
   const cancelTradeTimerRef = useRef<number | null>(null);
@@ -211,6 +219,12 @@ export function useGameState() {
     partyRef,
     setParty,
     tauntsRef,
+    threatRef,
+    tauntedByRef,
+    crawlInboxRef,
+    openDoor,
+    openDoorRef,
+    setOpenDoor,
     setIncomingTrade,
     mmoStatus,
     chatMessages,

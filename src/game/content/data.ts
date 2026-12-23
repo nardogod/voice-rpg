@@ -430,6 +430,16 @@ export const ITEMS: Record<string, ItemDef> = {
     value: 375,
     aliases: ["ringer key", "ringer's key", "chave do sineiro", "chave da cripta", "chave de dungeon", "chave da masmorra", "chave"],
   },
+  maze_key: {
+    id: "maze_key",
+    name: "Maze Key",
+    namePt: "Chave do Labirinto",
+    kind: "consumable",
+    weight: 1,
+    visual: { shape: "key", palette: { primary: "#b07a34", secondary: "#5a3a18", accent: "#ff6a4a" }, finish: "metal" },
+    value: 900,
+    aliases: ["maze key", "chave do labirinto", "labirinto"],
+  },
   crystal_coin: {
     id: "crystal_coin",
     name: "Crystal Coin",

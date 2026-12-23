@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
 import { MAX_LEVEL } from "../../game/content/config";
-import { isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
+import { addThreat } from "../../game/adventure/groupLoot";
+import { groupDrops, isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/data";
 import { statsForLevel } from "../../game/player/death";
 import { isWalkable, randInt } from "../../game/helpers";
@@ -18,7 +19,7 @@ import type { Feedback } from "./useFeedback";
 /** What happens when a monster falls, and how it comes back. */
 export function useMonsterLife(app: State & Feedback) {
   const {
-    partyRef, playerIdRef, peersRef, counterTimerRef, monsterActionTimerRef, respawnTimersRef, gameRef, setGame,
+    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, respawnTimersRef, gameRef, setGame,
     contributorsRef, creditedKillsRef, pushFx, publishMmo, nextPacketId,
   } = app;
 
@@ -38,7 +39,9 @@ export function useMonsterLife(app: State & Feedback) {
     toLevel: number;
   } => {
     const tpl = MONSTERS[monster.templateId];
-    const goldGain = randInt(tpl.minGold, tpl.maxGold);
+    // In a group everybody works out the same loot, whoever strikes last.
+    const shared = player.run?.group ? groupDrops(monster) : null;
+    const goldGain = shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold);
     const startLevel = player.level;
     const partyMembers = partyRef.current.memberIds
       .filter((id) => id !== playerIdRef.current)
@@ -61,7 +64,7 @@ export function useMonsterLife(app: State & Feedback) {
     let nextMana = player.mana;
     /** In a dungeon the loot waits in the chest. */
     const inRun = player.run !== undefined;
-    const forChest: ItemDef[] = [];
+    const forChest: ItemDef[] = shared ? [...shared.items] : [];
     let nextGoldGain = (inRun ? 0 : goldGain) + journey.gold;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
@@ -73,7 +76,7 @@ export function useMonsterLife(app: State & Feedback) {
         : `${mName} defeated! +${xpGain} XP, +${goldGain} gold.`,
     );
 
-    for (const drop of tpl.drops) {
+    for (const drop of shared ? [] : tpl.drops) {
       if (Math.random() <= drop.chance) {
         const item = ITEMS[drop.itemId];
         if (inRun) {
@@ -247,8 +250,9 @@ export function useMonsterLife(app: State & Feedback) {
       const afterMonsters = gameRef.current.monsters;
       for (const before of monstersBefore) {
         // A dungeon belongs to whoever is in it.
-        if (isCrawlMonster(before.uid)) continue;
+        if (isCrawlMonster(before.uid) && !gameRef.current.player.run?.group) continue;
         const after = afterMonsters.find((monster) => monster.uid === before.uid);
+        if (!after && creditedKillsRef.current.has(`crawl:${before.uid}`)) continue;
         if (!after) {
           const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
           contributorsRef.current[before.uid] = new Set(contributors);
@@ -271,6 +275,7 @@ export function useMonsterLife(app: State & Feedback) {
         }
         if (after.hp < before.hp) {
           const damage = before.hp - after.hp;
+          if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, playerIdRef.current, damage, gameRef.current.player.branch);
           const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
           bucket.add(playerIdRef.current);
           contributorsRef.current[before.uid] = bucket;

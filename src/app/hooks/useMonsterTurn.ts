@@ -7,12 +7,19 @@ import { markElement } from "../../game/art/elementFx";
 import { randInt } from "../../game/helpers";
 import { executeMonsterAction, MONSTER_ACTION_GAP_MS, type MonsterActionResult } from "../../game/combat/monsterTurn";
 import { playDeathSfx, playEnemyHitSfx, playVictorySfx } from "../../game/audio/sfx";
-import type { GameState, Lang, LogEntry, MapMonster } from "../../game/types";
+import type { GameState, Lang, LogEntry, MapMonster, PlayerState } from "../../game/types";
+import type { RemotePeer } from "../../game/online/multiplayer";
 import { decayControlEffects, effectsAfterFight, EMPTY_EFFECTS, tickCombatEffects } from "../../game/combat/vocations";
 import { SPLAT_COLORS } from "../shared";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
 import type { MonsterLife } from "./useMonsterLife";
+
+/** The friend a monster of the group is after, when it is not this player. */
+function aimedElsewhere(player: PlayerState, uid: string, peers: Record<string, RemotePeer>): string | undefined {
+  const target = player.run?.group ? player.run.targets?.[uid] : undefined;
+  return target && target !== "me" ? (peers[target]?.name ?? "?") : undefined;
+}
 
 /** The monster's side of a round, one beat at a time. */
 export function useMonsterTurn(app: State & Feedback & MonsterLife) {
@@ -153,6 +160,7 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                 actionIndex,
                 effects: beatState.effects,
                 skipTaunt,
+                aimedAt: aimedElsewhere(gameRef.current.player, live.uid, peersRef.current),
                 aggro,
                 lang: curLang,
                 rollAtk: randInt,
@@ -264,6 +272,7 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                 actionIndex: 1,
                 effects: prev.effects,
                 skipTaunt,
+                aimedAt: aimedElsewhere(gameRef.current.player, live.uid, peersRef.current),
                 aggro,
                 lang: curLang,
                 rollAtk: randInt,

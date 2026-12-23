@@ -33,6 +33,8 @@ export interface ParseContext {
   nearFountain?: boolean;
   nearMerchant?: boolean;
   inVillage?: boolean;
+  /** The group is sharing a chest, so "quero" and "passo" are answers. */
+  rolling?: boolean;
   bagOpen?: boolean;
   hudMinimized?: boolean;
 }
@@ -393,6 +395,8 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:entrar|entra|entre|entrar na (?:masmorra|dungeon|cripta)|usar (?:a )?chave|abrir (?:a )?porta|enter|enter (?:the )?dungeon|use (?:the )?key)$/.test(norm)) {
     return { type: "crawl_enter" };
   }
+  const rollSaid = norm.match(/^(eu quero|quero|want|passo|passar|pass)( tudo| everything| all)?$/);
+  if (rollSaid && ctx.rolling) return { type: "roll", want: /quero|want/.test(rollSaid[1]), all: Boolean(rollSaid[2]) };
   if (/^(?:desistir|desisto|desiste|desistir da (?:masmorra|dungeon)|sair da (?:masmorra|dungeon)|give up|leave dungeon)$/.test(norm)) {
     return { type: "crawl_quit" };
   }

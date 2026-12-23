@@ -1,5 +1,5 @@
 import { goldFromStacks } from "../src/game/player/coins.ts";
-import { CRAWL } from "../src/game/adventure/crawl.ts";
+import { CRAWL_LIST } from "../src/game/adventure/crawl.ts";
 import { GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
 import { LORE } from "../src/game/content/creatures.ts";
 import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
@@ -37,7 +37,7 @@ for (const quest of QUESTS) {
   }
 }
 assert(QUESTS.every((quest) => Object.keys(quest.reward.items ?? {}).every((id) => ITEMS[id])), "every reward exists");
-assert(Object.keys(MONSTERS).every((id) => LORE[id] && [...INITIAL_SPAWNS, ...CRAWL.spawns].some((spawn) => spawn.templateId === id)), "every creature has a page and a place in the world");
+assert(Object.keys(MONSTERS).every((id) => LORE[id] && [...INITIAL_SPAWNS, ...CRAWL_LIST.flatMap((entry) => entry.spawns)].some((spawn) => spawn.templateId === id)), "every creature has a page and a place in the world");
 assert(QUESTS.every((quest) => Object.keys(quest.items).every((id) => (QUEST_ITEMS[id].from?.monsters ?? []).every((monster) => MONSTERS[monster].level <= quest.level + 1))), "no quest asks for a monster far above its level");
 
 // One errand from start to finish

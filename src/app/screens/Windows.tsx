@@ -8,6 +8,7 @@ import { SkillsWindow } from "../../game/ui/SkillsWindow";
 import { tryLearnSpell } from "../../game/player/spells";
 import { TalkWindow } from "../../game/ui/TalkWindow";
 import { WorldMap } from "../../game/ui/WorldMap";
+import { GroupChest } from "../../game/ui/GroupChest";
 import type { App } from "../useGame";
 import { AccountWindow } from "./AccountWindow";
 
@@ -83,6 +84,7 @@ export function Windows({ app }: { app: App }) {
         </div>
       )}
       <AccountWindow app={app} />
+      <GroupChest player={game.player} lang={lang} now={nowMs} onRoll={(want, index, all) => runAction({ type: "roll", want, index, all })} />
       {skillsTab ? (
         <SkillsWindow
           tab={skillsTab}

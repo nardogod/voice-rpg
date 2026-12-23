@@ -1,6 +1,7 @@
 import { useActions } from "./hooks/useActions";
 import { useCommands } from "./hooks/useCommands";
 import { useControls } from "./hooks/useControls";
+import { useCrawlGroup } from "./hooks/useCrawlGroup";
 import { useFeedback } from "./hooks/useFeedback";
 import { useGathering } from "./hooks/useGathering";
 import { useGameLoop } from "./hooks/useGameLoop";
@@ -25,6 +26,7 @@ export function useGame() {
   const life = { ...feedback, ...useMonsterLife(feedback) };
   const monster = { ...life, ...useMonsterTurn(life) };
   const actions = { ...monster, ...useActions(monster) };
+  useCrawlGroup(actions);
   const walking = { ...actions, ...useWalking(actions) };
   const party = { ...walking, ...useParty(walking) };
   const trade = { ...party, ...useTrade(party) };

@@ -61,10 +61,24 @@ export interface PresencePacket {
   maxHp: number;
   equipment: EquipmentIds;
   light?: LightState | null;
+  /** The group dungeon this player is in. Older versions do not send it. */
+  run?: string;
   /** Mastered crafts. Older versions do not send it. */
   cape?: number;
   updatedAt: number;
 }
+
+/** What the members of a group dungeon tell each other. `data` is JSON, read by useCrawlGroup. */
+export interface CrawlPacket {
+  type: "crawl";
+  packetId: string;
+  id: string;
+  runId: string;
+  kind: "open" | "sync" | "move" | "chest" | "want" | "award";
+  data: string;
+  updatedAt: number;
+}
+export const CRAWL_KINDS: CrawlPacket["kind"][] = ["open", "sync", "move", "chest", "want", "award"];
 
 export interface LeavePacket {
   type: "leave";
@@ -273,6 +287,7 @@ export interface TradeCancelPacket {
 export type MultiplayerMessage =
   | PresencePacket
   | LeavePacket
+  | CrawlPacket
   | ChatPacket
   | FxPacket
   | MonsterHitPacket
@@ -424,6 +439,7 @@ export function presenceFromPlayer(
     equipment: equipmentIdsFromPlayer(player),
     light: activeLight(player, now),
     cape: capeTier(player),
+    ...(player.run?.group ? { run: player.run.group } : {}),
     updatedAt: now,
   };
 }
@@ -516,6 +532,13 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
     if (!id) return null;
     const packetId = asString(row.packetId, 80) ?? `${row.type}:${id}:${updatedAt}`;
 
+    if (row.type === "crawl") {
+      const runId = asString(row.runId, 40);
+      const data = asString(row.data, 6000);
+      const kind = CRAWL_KINDS.find((entry) => entry === row.kind);
+      return runId && data && kind ? { type: "crawl", packetId, id, runId, kind, data, updatedAt } : null;
+    }
+
     if (row.type === "leave") {
       return { type: "leave", packetId, id, updatedAt };
     }
@@ -535,7 +558,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
     }
 
     if (row.type === "chat") {

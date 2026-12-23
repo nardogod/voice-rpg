@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
 import { goldFromStacks } from "../player/coins";
 import { CLASS_NAMES, LORE } from "../content/creatures";
-import { CRAWL } from "../adventure/crawl";
+import { CRAWL_LIST } from "../adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../content/data";
 import { elementTips } from "../combat/elements";
 import { buildMonster } from "../art/pixelSprites";
@@ -432,7 +432,7 @@ export function JourneyModal({
           const next = BESTIARY_STAGES[stage];
           const known = kills > 0;
           const tpl = MONSTERS[id];
-          const places = [...new Set([...INITIAL_SPAWNS, ...CRAWL.spawns].filter((spawn) => spawn.templateId === id).map((spawn) => getZoneName(getZoneAt(spawn.x, spawn.y), lang)))];
+          const places = [...new Set([...INITIAL_SPAWNS, ...CRAWL_LIST.flatMap((entry) => entry.spawns)].filter((spawn) => spawn.templateId === id).map((spawn) => getZoneName(getZoneAt(spawn.x, spawn.y), lang)))];
           return (
             <div key={id} className={`journey-row bestiary-row${known ? "" : " is-unknown"}`} data-testid={`beast-${id}`}>
               <MonsterPortrait id={id} />

@@ -164,6 +164,8 @@ function act(input: {
   actionIndex: number;
   effects: CombatEffects;
   skipTaunt: boolean;
+  /** In a group dungeon, the name of whoever this monster is after instead. */
+  aimedAt?: string;
   aggro: { x: number; y: number };
   lang: Lang;
   rollAtk: (min: number, max: number) => number;
@@ -250,6 +252,9 @@ function act(input: {
     return { ...hit, monster, monsters: replaceMonster(hit.monsters, monster), text: `${hit.text} ${pt ? `Recuperou ${drunk}.` : `Recovered ${drunk}.`}` };
   };
 
+  if (input.aimedAt) {
+    return quiet("skip", `está atrás de ${input.aimedAt} (ação ${count}).`, `is after ${input.aimedAt} (action ${count}).`);
+  }
   if (input.skipTaunt) {
     return quiet("skip", `está provocado e ignora você para atacar o Guardião (ação ${count}).`, `is taunted and ignores you to attack the Guardian (action ${count}).`);
   }

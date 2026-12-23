@@ -1,3 +1,4 @@
+import { dropRun } from "../../game/adventure/crawl";
 import { choosePath } from "../../game/combat/paths";
 import { formatDeathReport } from "../../game/player/death";
 import { recoverGravestone } from "../../game/player/gravestone";
@@ -35,7 +36,8 @@ export function refuse(ctx: ActionContext, action: ActionOf<"blocked">): GameSta
 }
 
 export function respawn(ctx: ActionContext): GameState {
-  const { prev, curLang, queueSfx, addLog } = ctx;
+  const prev = dropRun(ctx.prev);
+  const { curLang, queueSfx, addLog } = ctx;
   const { counterTimerRef, pushFx } = ctx.app;
 
   if (counterTimerRef.current !== null) {

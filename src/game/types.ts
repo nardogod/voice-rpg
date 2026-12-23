@@ -30,7 +30,7 @@ export type SpellEffect =
   /** Holds back the magic of monsters. */
   | "prism";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry";
+export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -491,6 +491,15 @@ export interface LightState {
 
 /** A dungeon somebody is walking through. It is never saved: closing the game loses it. */
 export interface DungeonRun {
+  crawl: "belfry" | "maze";
+  /** Name of the run, for a dungeon several people walk together. */
+  group?: string;
+  /** Came in through a friend's door, so there is no key to give back. */
+  guest?: boolean;
+  /** Who each monster is after: a player id, or "me". */
+  targets?: Record<string, string>;
+  /** The chest is open and everybody says what they want. */
+  rolls?: { prize: { golden: boolean; gold: number; materials: Partial<Record<MaterialId, number>>; items: { id: string; qty: number }[] }; mine: (boolean | null)[]; until: number };
   enteredAt: number;
   /** The way out is shut. Before that, leaving gives the key back. */
   sealed: boolean;
@@ -645,10 +654,14 @@ export type GameAction =
   | { type: "flee" }
   | { type: "recall" }
   | { type: "crawl_enter" }
+  /** Without an index, the answer is for the first item still undecided. */
+  | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }
   | { type: "choose_path"; path: PathId }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }
+  /** A monster of the group fell to somebody else. */
+  | { type: "crawl_fallen"; uid: string }
   | { type: "crawl_quit" }
   | { type: "kaitar" }
   | { type: "auto_attack" }

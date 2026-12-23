@@ -13,57 +13,128 @@ import { TILE_GRID, VIEW_W, WORLD_H, at, spawn, type Spawn } from "../content/wo
  * chest at the end. Beating all of it turns the chest to gold. Leaving earlier means leaving with
  * nothing.
  */
-export const CRAWL = {
-  names: { pt: "Cripta do Sineiro", en: "The Ringer's Crypt" },
-  level: 8,
-  keyId: "ringer_key",
-  door: at("crypt", 2, 11),
+export type CrawlId = "belfry" | "maze";
+export interface CrawlDef {
+  id: CrawlId;
+  names: Record<Lang, string>;
+  level: number;
+  /** How many may go in together. */
+  people: number;
+  keyId: string;
+  door: { x: number; y: number };
   /** Where people stand when they come out. */
-  outside: at("crypt", 2, 10),
-  inside: at("belfry1", 1, 5),
-  rooms: 3,
-  spawns: [
-    spawn("crawl_1a", "skeleton", "belfry1", 8, 2),
-    spawn("crawl_1b", "skeleton", "belfry1", 9, 9),
-    spawn("crawl_1c", "ghoul", "belfry1", 14, 5),
-    spawn("crawl_2a", "ghoul", "belfry2", 5, 3),
-    spawn("crawl_2b", "living_lantern", "belfry2", 11, 9),
-    spawn("crawl_2c", "skeleton", "belfry2", 8, 6),
-    spawn("crawl_2d", "living_lantern", "belfry2", 12, 2),
-    spawn("crawl_3a", "bell_ringer", "belfry3", 10, 5),
-  ] satisfies Spawn[],
+  outside: { x: number; y: number };
+  inside: { x: number; y: number };
+  rooms: number;
+  /** The boss is the last one. */
+  spawns: Spawn[];
+  /** Everybody but the boss has this many times its usual health. */
+  tough: number;
   /** What each monster is worth of the hundred. The boss is not part of it. */
-  worth: { skeleton: 10, ghoul: 15, living_lantern: 20 } as Record<string, number>,
+  worth: Record<string, number>;
   /** Percent that opens the boss chamber. */
-  opensAt: 80,
-  chest: { gold: [280, 380] as const, materials: { silk: 4, ore: 4 } as Partial<Record<MaterialId, number>>, loot: { strong_health_potion: 2, strong_mana_potion: 1 } as Record<string, number> },
+  opensAt: number;
+  chest: { gold: readonly [number, number]; materials: Partial<Record<MaterialId, number>>; loot: Record<string, number> };
+  /** At a hundred percent the chest also holds this many of these pieces. */
+  gear: string[];
+  pieces: number;
+  hint: Record<Lang, string>;
+}
+
+export const CRAWLS: Record<CrawlId, CrawlDef> = {
+  belfry: {
+    id: "belfry",
+    names: { pt: "Cripta do Sineiro", en: "The Ringer's Crypt" },
+    level: 8,
+    people: 1,
+    keyId: "ringer_key",
+    door: at("crypt", 2, 11),
+    outside: at("crypt", 2, 10),
+    inside: at("belfry1", 1, 5),
+    rooms: 3,
+    tough: 1,
+    spawns: [
+      spawn("crawl_1a", "skeleton", "belfry1", 8, 2),
+      spawn("crawl_1b", "skeleton", "belfry1", 9, 9),
+      spawn("crawl_1c", "ghoul", "belfry1", 14, 5),
+      spawn("crawl_2a", "ghoul", "belfry2", 5, 3),
+      spawn("crawl_2b", "living_lantern", "belfry2", 11, 9),
+      spawn("crawl_2c", "skeleton", "belfry2", 8, 6),
+      spawn("crawl_2d", "living_lantern", "belfry2", 12, 2),
+      spawn("crawl_3a", "bell_ringer", "belfry3", 10, 5),
+    ],
+    worth: { skeleton: 10, ghoul: 15, living_lantern: 20 },
+    opensAt: 80,
+    chest: { gold: [280, 380], materials: { silk: 4, ore: 4 }, loot: { strong_health_potion: 2, strong_mana_potion: 1 } },
+    gear: ["orc_helmet", "orc_boots", "orc_legs", "stalker_hood", "stalker_boots", "stalker_legs", "silk_hat", "silk_boots", "silk_legs"],
+    pieces: 1,
+    hint: { pt: "Precisa da Chave do Sineiro, que cai dos mortos desta cripta.", en: "It takes the Ringer's Key, which the dead of this crypt drop." },
+  },
+  maze: {
+    id: "maze",
+    names: { pt: "Labirinto Enterrado", en: "The Buried Maze" },
+    level: 12,
+    people: 4,
+    keyId: "maze_key",
+    door: at("desert", 16, 5),
+    outside: at("desert", 16, 4),
+    inside: at("maze1", 1, 5),
+    rooms: 3,
+    tough: 2.2,
+    spawns: [
+      spawn("crawl_1a", "minotaur", "maze1", 6, 3),
+      spawn("crawl_1b", "minotaur", "maze1", 12, 8),
+      spawn("crawl_1c", "bandaged_king", "maze1", 15, 3),
+      spawn("crawl_1d", "bronze_scarab", "maze1", 7, 8),
+      spawn("crawl_2a", "minotaur", "maze2", 6, 8),
+      spawn("crawl_2b", "cyclops", "maze2", 8, 5),
+      spawn("crawl_2c", "bandaged_king", "maze2", 11, 8),
+      spawn("crawl_2d", "cyclops", "maze2", 13, 2),
+      spawn("crawl_3a", "architect", "maze3", 10, 5),
+    ],
+    worth: { minotaur: 10, bandaged_king: 12, bronze_scarab: 10, cyclops: 18 },
+    opensAt: 80,
+    chest: { gold: [1600, 2200], materials: { tusk: 10, ore: 10, crest: 1, dust: 3 }, loot: { strong_health_potion: 4, strong_mana_potion: 4 } },
+    gear: ["orc_armor", "orc_legs", "stalker_coat", "stalker_legs", "silk_robe", "silk_legs", "lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"],
+    pieces: 2,
+    hint: { pt: "Precisa da Chave do Labirinto, que cai dos monstros deste deserto.", en: "It takes the Maze Key, which the monsters of this desert drop." },
+  },
 };
-const BOSS = CRAWL.spawns[CRAWL.spawns.length - 1].uid;
-/** At a hundred percent: more of everything, and a piece of gear for whoever opens it. */
-export const GOLDEN = { gold: 1.6, materials: 2, gear: ["orc_helmet", "orc_boots", "orc_legs", "stalker_hood", "stalker_boots", "stalker_legs", "silk_hat", "silk_boots", "silk_legs"] };
+export const CRAWL_LIST = Object.values(CRAWLS);
+export const CRAWL = CRAWLS.belfry;
+export const defOf = (player: PlayerState): CrawlDef => CRAWLS[player.run?.crawl ?? "belfry"];
+/** The dungeon whose door is beside the player. */
+export const doorBeside = (player: PlayerState): CrawlDef | null => CRAWL_LIST.find(({ door }) => Math.abs(player.x - door.x) + Math.abs(player.y - door.y) === 1) ?? null;
+/** Groups run apart: the same monster has another name in each run. */
+export const baseUid = (uid: string): string => uid.split("#")[0];
+const bossOf = (def: CrawlDef): string => def.spawns[def.spawns.length - 1].uid;
+/** At a hundred percent: more of everything, and gear. */
+export const GOLDEN = { gold: 1.6, materials: 2 };
 /** How long the door waits, so that a wrong command does not cost a key. */
 export const DOOR_MS = 10_000;
 const roomOf = (x: number) => Math.floor(x / VIEW_W);
 export const isCrawlMonster = (uid: string): boolean => uid.startsWith("crawl_");
 export const secondsLeft = (player: PlayerState, now: number): number => (player.run && !player.run.sealed ? Math.max(0, Math.ceil((player.run.enteredAt + DOOR_MS - now) / 1000)) : 0);
 export const monstersLeft = (player: PlayerState, room = roomOf(player.x)): number => (player.run?.alive ?? []).filter((uid) => uid.startsWith(`crawl_${room + 1}`)).length;
-export const isCleared = (player: PlayerState): boolean => player.run !== undefined && !player.run.alive.includes(BOSS);
+export const isCleared = (player: PlayerState): boolean => player.run !== undefined && !player.run.alive.some((uid) => baseUid(uid) === bossOf(defOf(player)));
 /** How much of the dungeon is beaten, from 0 to 100. */
 export function beaten(player: PlayerState): number {
   if (!player.run) return 0;
-  const { alive } = player.run;
-  return CRAWL.spawns.reduce((sum, entry) => sum + (alive.includes(entry.uid) ? 0 : (CRAWL.worth[entry.templateId] ?? 0)), 0);
+  const def = defOf(player);
+  const alive = new Set(player.run.alive.map(baseUid));
+  return def.spawns.reduce((sum, entry) => sum + (alive.has(entry.uid) ? 0 : (def.worth[entry.templateId] ?? 0)), 0);
 }
 export const roomNumber = (player: PlayerState): number => roomOf(player.x) + 1;
-export const keysOf = (player: PlayerState): number => player.inventory.find((entry) => entry.item.id === CRAWL.keyId)?.qty ?? 0;
-export const besideDoor = (player: PlayerState): boolean => Math.abs(player.x - CRAWL.door.x) + Math.abs(player.y - CRAWL.door.y) === 1;
+export const keysOf = (player: PlayerState, def: CrawlDef = CRAWL): number => player.inventory.find((entry) => entry.item.id === def.keyId)?.qty ?? 0;
+export const besideDoor = (player: PlayerState): boolean => doorBeside(player) !== null;
 
 /** Only the boss chamber is barred: it opens once enough is beaten, and shuts while the boss stands. */
 export function gateIsOpen(player: PlayerState, x: number): boolean {
   if (!player.run) return false;
+  const def = defOf(player);
   const left = x % VIEW_W === 0 ? roomOf(x) - 1 : roomOf(x);
-  if (left < CRAWL.rooms - 2) return true;
-  return beaten(player) >= CRAWL.opensAt && (roomOf(player.x) <= left || isCleared(player));
+  if (left < def.rooms - 2) return true;
+  return beaten(player) >= def.opensAt && (roomOf(player.x) <= left || isCleared(player));
 }
 
 /** What stops a player at a tile of the dungeon, or null when nothing does. */
@@ -71,18 +142,18 @@ export function crawlBarrier(player: PlayerState, x: number, y: number, lang: La
   const pt = lang === "pt";
   const tile = TILE_GRID[y]?.[x];
   if (tile === "crawl_door" && y < WORLD_H) {
-    const keys = keysOf(player);
-    const sign = pt ? `${CRAWL.names.pt}. Nível recomendado: ${CRAWL.level}, para uma pessoa com equipamento da oficina.` : `${CRAWL.names.en}. Recommended level: ${CRAWL.level}, for one person in workshop gear.`;
-    return keys > 0
-      ? `${sign} ${pt ? 'Diga "entrar" para usar a sua chave.' : 'Say "enter" to use your key.'}`
-      : `${sign} ${pt ? "Precisa da Chave do Sineiro, que cai dos mortos desta cripta." : "It takes the Ringer's Key, which the dead of this crypt drop."}`;
+    const def = CRAWL_LIST.find(({ door }) => door.x === x && door.y === y)!;
+    const who = def.people === 1 ? (pt ? "uma pessoa" : "one person") : pt ? `até ${def.people} pessoas` : `up to ${def.people} people`;
+    const sign = pt ? `${def.names.pt}. Nível recomendado: ${def.level}, para ${who}, com equipamento da oficina.` : `${def.names.en}. Recommended level: ${def.level}, for ${who}, in workshop gear.`;
+    return keysOf(player, def) > 0 ? `${sign} ${pt ? 'Diga "entrar" para usar a sua chave.' : 'Say "enter" to use your key.'}` : `${sign} ${def.hint[lang]}`;
   }
   if (tile === "crawl_door") return pt ? "A porta de entrada está trancada. Só o baú, no fim, abre a saída." : "The front door is locked. Only the chest at the end opens the way out.";
   if (tile === "crawl_gate") {
-    if (roomNumber(player) === CRAWL.rooms) return pt ? "A sala do chefe está fechada. Vença o Sineiro." : "The boss chamber is shut. Defeat the Ringer.";
-    return pt ? `A sala do chefe abre com ${CRAWL.opensAt}% da masmorra vencida. Você está em ${beaten(player)}%.` : `The boss chamber opens at ${CRAWL.opensAt}% of the dungeon. You are at ${beaten(player)}%.`;
+    const def = defOf(player);
+    if (roomNumber(player) === def.rooms) return pt ? "A sala do chefe está fechada. Vença o chefe." : "The boss chamber is shut. Defeat the boss.";
+    return pt ? `A sala do chefe abre com ${def.opensAt}% da masmorra vencida. Você está em ${beaten(player)}%.` : `The boss chamber opens at ${def.opensAt}% of the dungeon. You are at ${beaten(player)}%.`;
   }
-  if (tile === "chest") return pt ? "O baú está preso pela corrente do sino. Vença o Sineiro." : "The bell chain holds the chest. Defeat the Ringer.";
+  if (tile === "chest") return pt ? "O baú está trancado. Vença o chefe." : "The chest is locked. Defeat the boss.";
   return null;
 }
 
@@ -90,42 +161,56 @@ type Result = { ok: boolean; state: GameState; message: string };
 
 /** Back in the crypt, on a free tile by the door, with the dungeon gone. */
 function outside(state: GameState): GameState {
+  const { outside: way } = defOf(state.player);
   const { run: _run, ...player } = state.player;
   const monsters = state.monsters.filter((monster) => !isCrawlMonster(monster.uid));
   const free = (x: number, y: number) => isWalkable(TILE_GRID[y][x]) && !monsters.some((monster) => monster.x === x && monster.y === y);
-  const { x, y } = CRAWL.outside;
+  const { x, y } = way;
   const [sx, sy] = [[0, 0], [-1, 0], [1, 0], [2, 0], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).find(([tx, ty]) => free(tx, ty)) ?? [x, y];
   return { ...state, player: { ...player, x: sx, y: sy, facing: "north" }, monsters, activeMonsterUid: null, combatTurn: null };
 }
 
 /** For whoever dies inside or is taken away: only the dungeon goes, and the body stays by the door. */
 export const dropRun = (state: GameState): GameState => (state.player.run ? outside(state) : state);
+export const outsideOf = (player: PlayerState): { x: number; y: number } => defOf(player).outside;
 
-export function enterCrawl(state: GameState, lang: Lang, now = Date.now()): Result {
+/** What a friend's open door looks like from outside: whoever stands near may follow for free. */
+export interface OpenDoor { crawl: CrawlId; runId: string; openedAt: number; hostName: string }
+
+export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId?: string, open?: OpenDoor | null): Result {
   const pt = lang === "pt";
   const { player } = state;
   const no = (ptText: string, enText: string): Result => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
   if (player.dead || player.run) return no("Você já está em uma masmorra.", "You are already in a dungeon.");
   if (state.activeMonsterUid) return no("Termine a luta antes de entrar.", "Finish the fight before going in.");
-  if (!besideDoor(player)) return no("Não há entrada de masmorra ao seu lado.", "There is no dungeon door next to you.");
-  if (keysOf(player) === 0) return { ok: false, state, message: crawlBarrier(player, CRAWL.door.x, CRAWL.door.y, lang)! };
-  const monsters: MapMonster[] = CRAWL.spawns.map((entry) => ({ ...entry, hp: MONSTERS[entry.templateId].maxHp, maxHp: MONSTERS[entry.templateId].maxHp }));
+  const def = doorBeside(player);
+  if (!def) return no("Não há entrada de masmorra ao seu lado.", "There is no dungeon door next to you.");
+  const follows = open && open.crawl === def.id && now < open.openedAt + DOOR_MS ? open : null;
+  if (!follows && keysOf(player, def) === 0) return { ok: false, state, message: crawlBarrier(player, def.door.x, def.door.y, lang)! };
+  const group = def.people > 1 ? (follows?.runId ?? runId) : undefined;
+  const mark = group ? `#${group}` : "";
+  const boss = bossOf(def);
+  const monsters: MapMonster[] = def.spawns.map((entry) => {
+    const maxHp = Math.round(MONSTERS[entry.templateId].maxHp * (entry.uid === boss ? 1 : def.tough));
+    return { ...entry, uid: entry.uid + mark, hp: maxHp, maxHp };
+  });
+  const seconds = Math.ceil(((follows?.openedAt ?? now) + DOOR_MS - now) / 1000);
   return {
     ok: true,
     state: {
       ...state,
       player: {
         ...player,
-        ...CRAWL.inside,
+        ...def.inside,
         facing: "east",
-        inventory: removeInventoryItem(player.inventory, CRAWL.keyId, 1),
-        run: { enteredAt: now, sealed: false, alive: monsters.map((monster) => monster.uid), gold: 0, loot: {}, materials: {} },
+        inventory: follows ? player.inventory : removeInventoryItem(player.inventory, def.keyId, 1),
+        run: { crawl: def.id, ...(group ? { group } : {}), ...(follows ? { guest: true } : {}), enteredAt: follows?.openedAt ?? now, sealed: false, alive: monsters.map((monster) => monster.uid), gold: 0, loot: {}, materials: {} },
       },
       monsters: [...state.monsters.filter((monster) => !isCrawlMonster(monster.uid)), ...monsters],
     },
     message: pt
-      ? `${CRAWL.names.pt}. A porta fecha em ${DOOR_MS / 1000} segundos: volte pela entrada, a oeste, se quiser a chave de volta.`
-      : `${CRAWL.names.en}. The door shuts in ${DOOR_MS / 1000} seconds: go back west if you want your key returned.`,
+      ? `${def.names.pt}. A porta fecha em ${seconds} segundos${def.people > 1 && !follows ? ": quem do grupo estiver na porta pode entrar" : ""}. Para desistir agora, volte pela entrada, a oeste.`
+      : `${def.names.en}. The door shuts in ${seconds} seconds${def.people > 1 && !follows ? ": friends at the door may follow" : ""}. To change your mind, go back west.`,
   };
 }
 
@@ -135,7 +220,7 @@ export function sealCrawl(state: GameState, lang: Lang, now = Date.now()): Resul
   return {
     ok: true,
     state: { ...state, player: { ...state.player, run: { ...run, sealed: true } } },
-    message: lang === "pt" ? "A porta se fechou. Agora, só vencendo o Sineiro." : "The door has shut. Now the only way is through the Ringer.",
+    message: lang === "pt" ? "A porta se fechou. Agora, só vencendo o chefe." : "The door has shut. Now the only way is through the boss.",
   };
 }
 
@@ -144,14 +229,15 @@ export function leaveInTime(state: GameState, lang: Lang, now = Date.now()): Res
   const { run } = state.player;
   if (!run || run.sealed || now >= run.enteredAt + DOOR_MS) return null;
   const out = outside(state);
-  const key = tryAddItem(out.player, ITEMS[CRAWL.keyId], 1, lang);
+  if (run.guest) return { ok: true, state: out, message: lang === "pt" ? "Você saiu a tempo." : "You left in time." };
+  const key = tryAddItem(out.player, ITEMS[defOf(state.player).keyId], 1, lang);
   return { ok: true, state: { ...out, player: key.player }, message: lang === "pt" ? "Você saiu a tempo e ficou com a chave." : "You left in time and kept the key." };
 }
 
 export function quitCrawl(state: GameState, lang: Lang): Result {
   const pt = lang === "pt";
   if (!state.player.run) return { ok: false, state, message: pt ? "Você não está em uma masmorra." : "You are not in a dungeon." };
-  if (isCleared(state.player)) return openChest(state, lang);
+  if (isCleared(state.player) && !state.player.run.group) return openChest(state, lang);
   if (state.activeMonsterUid) return { ok: false, state, message: pt ? "REGRA BLOQUEADA: Não dá para desistir no meio da luta." : "RULE BLOCKED: You cannot give up in the middle of a fight." };
   const inTime = leaveInTime(state, lang);
   if (inTime) return inTime;
@@ -159,6 +245,22 @@ export function quitCrawl(state: GameState, lang: Lang): Result {
 }
 
 /** Counts a fallen monster and puts what it carried in the chest. */
+/** What a monster of a group run carried. Everybody works it out alike, from the name of the run. */
+export function groupDrops(monster: MapMonster): { gold: number; items: ItemDef[] } {
+  const tpl = MONSTERS[monster.templateId];
+  const random = seededFor(monster.uid);
+  return { gold: tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1)), items: tpl.drops.filter((drop) => random() < drop.chance).map((drop) => ITEMS[drop.itemId]) };
+}
+
+export function seededFor(text: string): () => number {
+  let state = 2166136261;
+  for (const letter of text) state = Math.imul(state ^ letter.charCodeAt(0), 16777619) >>> 0;
+  return () => {
+    state = (Math.imul(state ^ (state >>> 15), 2246822507) + 0x9e3779b9) >>> 0;
+    return ((state ^ (state >>> 13)) >>> 0) / 4294967296;
+  };
+}
+
 export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: number, items: ItemDef[], lang: Lang): { player: PlayerState; lines: string[] } {
   const run = player.run!;
   const pt = lang === "pt";
@@ -171,36 +273,45 @@ export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: 
   };
   const lines = items.map((item) => (pt ? `${item.namePt} foi para o baú.` : `${item.name} went to the chest.`));
   const [before, now] = [beaten(player), beaten(next)];
-  if (monster.uid === BOSS) {
-    lines.push(pt ? "O sino calou. Vá até o baú, a leste, para levar tudo e sair." : "The bell is silent. Walk to the chest in the east to take everything and leave.");
+  const { opensAt } = defOf(player);
+  if (baseUid(monster.uid) === bossOf(defOf(player))) {
+    lines.push(pt ? "O chefe caiu. Vá até o baú, a leste, para levar tudo e sair." : "The boss is down. Walk to the chest in the east to take everything and leave.");
     if (now < 100) lines.push(pt ? `Você venceu ${now}% da masmorra: volte e termine o resto se quiser o baú dourado.` : `You have beaten ${now}% of the dungeon: go back and finish it for the golden chest.`);
   } else if (now >= 100) lines.push(pt ? "Masmorra 100%! O baú virou ouro." : "Dungeon at 100%! The chest has turned to gold.");
-  else if (before < CRAWL.opensAt && now >= CRAWL.opensAt) lines.push(pt ? `${now}% da masmorra: a sala do chefe abriu, a leste. Com 100%, o baú fica dourado.` : `${now}% of the dungeon: the boss chamber is open, to the east. At 100% the chest turns to gold.`);
+  else if (before < opensAt && now >= opensAt) lines.push(pt ? `${now}% da masmorra: a sala do chefe abriu, a leste. Com 100%, o baú fica dourado.` : `${now}% of the dungeon: the boss chamber is open, to the east. At 100% the chest turns to gold.`);
   else lines.push(pt ? `Masmorra: ${now}%.` : `Dungeon: ${now}%.`);
   return { player: next, lines };
 }
 
-/** The end: everything found plus the prize, and the way out. What does not fit waits by the door. */
-export function openChest(state: GameState, lang: Lang, random: () => number = Math.random): Result {
-  const pt = lang === "pt";
-  const { run } = state.player;
-  if (!run || !isCleared(state.player)) return { ok: false, state, message: "" };
-  const out = outside(state);
-  const golden = beaten(state.player) >= 100;
-  const [low, high] = CRAWL.chest.gold;
+/** What the chest holds besides what was found: gold, materials and, when golden, gear. */
+export function prizeOf(player: PlayerState, random: () => number): { golden: boolean; gold: number; materials: Partial<Record<MaterialId, number>>; loot: Record<string, number> } {
+  const run = player.run!;
+  const def = defOf(player);
+  const golden = beaten(player) >= 100;
+  const [low, high] = def.chest.gold;
   const gold = run.gold + Math.round((low + Math.floor(random() * (high - low + 1))) * (golden ? GOLDEN.gold : 1));
-  const prize = Object.fromEntries(Object.entries(CRAWL.chest.materials).map(([id, qty]) => [id, qty * (golden ? GOLDEN.materials : 1)])) as Partial<Record<MaterialId, number>>;
-  let player = tryAddGold(out.player, gold, lang).player;
-  const taken = [pt ? `${gold} de ouro` : `${gold} gold`];
+  const materials = { ...run.materials };
+  for (const [id, qty] of Object.entries(def.chest.materials) as [MaterialId, number][]) materials[id] = (materials[id] ?? 0) + qty * (golden ? GOLDEN.materials : 1);
   const loot = { ...run.loot };
-  for (const [id, qty] of Object.entries(CRAWL.chest.loot)) loot[id] = (loot[id] ?? 0) + qty;
+  for (const [id, qty] of Object.entries(def.chest.loot)) loot[id] = (loot[id] ?? 0) + qty;
   if (golden) {
-    const fits = GOLDEN.gear.filter((id) => gearFits(state.player, ITEMS[id]));
-    const id = fits[Math.floor(random() * fits.length)];
-    loot[id] = (loot[id] ?? 0) + 1;
+    const pool = run.group ? def.gear : def.gear.filter((id) => gearFits(player, ITEMS[id]));
+    for (let i = 0; i < def.pieces; i += 1) {
+      const id = pool[Math.floor(random() * pool.length)];
+      loot[id] = (loot[id] ?? 0) + 1;
+    }
   }
+  return { golden, gold, materials, loot };
+}
+
+/** Takes a share out of the dungeon. What does not fit waits by the door. */
+export function carryOut(state: GameState, share: { golden: boolean; gold: number; materials: Partial<Record<MaterialId, number>>; loot: Record<string, number> }, lang: Lang): Result {
+  const pt = lang === "pt";
+  const out = outside(state);
+  let player = tryAddGold(out.player, share.gold, lang).player;
+  const taken = [pt ? `${share.gold} de ouro` : `${share.gold} gold`];
   const left: DeathDrop[] = [];
-  for (const [id, qty] of Object.entries(loot)) {
+  for (const [id, qty] of Object.entries(share.loot)) {
     const item = ITEMS[id];
     const got = tryAddItem(player, item, qty, lang);
     player = got.player;
@@ -209,12 +320,17 @@ export function openChest(state: GameState, lang: Lang, random: () => number = M
     if (got.left > 0) left.push({ itemId: id, name: item.name, namePt: item.namePt, qty: got.left });
   }
   const materials = { ...player.progress.materials };
-  for (const bag of [run.materials, prize]) for (const [id, qty] of Object.entries(bag) as [MaterialId, number][]) materials[id] = (materials[id] ?? 0) + qty;
-  for (const id of new Set([...Object.keys(run.materials), ...Object.keys(prize)]) as Set<MaterialId>) {
-    const qty = (run.materials[id] ?? 0) + (prize[id] ?? 0);
+  for (const [id, qty] of Object.entries(share.materials) as [MaterialId, number][]) {
+    materials[id] = (materials[id] ?? 0) + qty;
     taken.push(`${pt ? MATERIALS[id].namePt : MATERIALS[id].name} x${qty}`);
   }
   const next = { ...out, player: { ...player, progress: { ...player.progress, materials } } };
   const note = left.length === 0 ? "" : pt ? " O que não coube na mochila ficou no chão, ao seu lado." : " What did not fit in the bag is on the ground beside you.";
-  return { ok: true, state: spawnGravestone(next, left), message: (pt ? `Masmorra vencida! No baú${golden ? " dourado" : ""}: ${taken.join(", ")}.` : `Dungeon cleared! In the ${golden ? "golden " : ""}chest: ${taken.join(", ")}.`) + note };
+  return { ok: true, state: spawnGravestone(next, left), message: (pt ? `Masmorra vencida! No baú${share.golden ? " dourado" : ""}: ${taken.join(", ")}.` : `Dungeon cleared! In the ${share.golden ? "golden " : ""}chest: ${taken.join(", ")}.`) + note };
+}
+
+/** Alone, the chest is simply yours. */
+export function openChest(state: GameState, lang: Lang, random: () => number = Math.random): Result {
+  if (!state.player.run || !isCleared(state.player)) return { ok: false, state, message: "" };
+  return carryOut(state, prizeOf(state.player, random), lang);
 }

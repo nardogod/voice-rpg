@@ -44,6 +44,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
         nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
         inVillage: getZoneAt(state.player.x, state.player.y) === "village",
+        rolling: Boolean(state.player.run?.rolls),
       });
       if (!parsed) {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
@@ -340,6 +341,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
       nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
       inVillage: getZoneAt(state.player.x, state.player.y) === "village",
+        rolling: Boolean(state.player.run?.rolls),
     };
     const parsed = parseCommand(tail, ctx);
     if (!parsed || parsed.type === "blocked") return null;

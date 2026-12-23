@@ -20,7 +20,7 @@ import { Windows } from "./Windows";
 
 /** The whole game screen, put together from its panels. */
 export function GameScreen({ app }: { app: App }) {
-  const { hudMinimized, voiceMinimized, game, lang, activeMonster, runAction, askToQuitCrawl } = app;
+  const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, activeMonster, runAction, askToQuitCrawl } = app;
 
   return (
     <div className={`app-shell game-shell${hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
@@ -32,7 +32,7 @@ export function GameScreen({ app }: { app: App }) {
         <div className="game-main">
           <WorldView app={app} />
           <Bars app={app} />
-          <CrawlBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
+          <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
           <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           <SituationBar app={app} />
           <Controls app={app} />

@@ -1,3 +1,5 @@
+import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
+import { applySharedXp } from "../../game/online/multiplayer";
 import { startCombatTurn } from "../../game/combat/combat";
 import { dropRun, enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
 import { MONSTERS } from "../../game/content/data";
@@ -5,7 +7,7 @@ import { castRecall, fleeChance } from "../../game/combat/escape";
 import { POWER_WORDS } from "../../game/voice/powerWords";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
 import type { GameState } from "../../game/types";
-import { EMPTY_EFFECTS } from "../../game/combat/vocations";
+import { EMPTY_EFFECTS, effectsAfterFight } from "../../game/combat/vocations";
 import { webbedMessage } from "../shared";
 import type { ActionContext, ActionOf } from "./context";
 
@@ -13,7 +15,7 @@ import type { ActionContext, ActionOf } from "./context";
 export function crawl(ctx: ActionContext, action: ActionOf<"crawl_enter" | "crawl_seal" | "crawl_quit">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
-  const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
+  const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang, Date.now(), Math.random().toString(36).slice(2, 8), ctx.app.openDoorRef.current) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
   if (!result.message) return prev;
   ctx.spoken = result.message;
   queueSfx(result.ok ? playUiSfx : playBlockedSfx);
@@ -93,4 +95,34 @@ export function flee(ctx: ActionContext): GameState {
     logs: addLog(prev.logs, "combat", msg),
     nextLogId: ctx.logId,
   };
+}
+
+/** Somebody else of the group struck the last blow: the same experience and the same loot in the chest. */
+export function friendStruck(ctx: ActionContext, action: ActionOf<"crawl_fallen">): GameState {
+  const { prev, curLang } = ctx;
+  const monster = prev.monsters.find((entry) => entry.uid === action.uid);
+  if (!monster || !prev.player.run?.group) return prev;
+  const tpl = MONSTERS[monster.templateId];
+  const shared = applySharedXp(prev.player, tpl.xp);
+  const fallen = fallenFor(shared.player, monster, curLang);
+  if (shared.leveledUp) ctx.app.presentLevelUp(fallen.player, shared.fromLevel, shared.toLevel, curLang);
+  const text = [curLang === "pt" ? `${tpl.namePt} caiu! +${tpl.xp} XP.` : `${tpl.name} is down! +${tpl.xp} XP.`, ...fallen.lines].join(" ");
+  ctx.spoken = text;
+  const mine = prev.activeMonsterUid === monster.uid;
+  return {
+    ...prev,
+    player: fallen.player,
+    monsters: prev.monsters.filter((entry) => entry.uid !== monster.uid),
+    ...(mine ? { activeMonsterUid: null, combatTurn: null, effects: effectsAfterFight(prev.effects) } : {}),
+    logs: ctx.addLog(prev.logs, "loot", text),
+    nextLogId: ctx.logId,
+  };
+}
+
+/** Wanting or passing on an item of the group's chest. */
+export function roll(ctx: ActionContext, action: ActionOf<"roll">): GameState {
+  const { prev, curLang } = ctx;
+  const answer = answerRoll(prev.player, action.want, curLang, action.index, action.all);
+  ctx.spoken = answer.message;
+  return { ...prev, player: answer.player, logs: ctx.addLog(prev.logs, "system", answer.message), nextLogId: ctx.logId };
 }

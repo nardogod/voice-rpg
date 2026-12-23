@@ -1,3 +1,4 @@
+import { openGroupChest } from "../../game/adventure/groupChest";
 import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
 import { leaveInTime, openChest } from "../../game/adventure/crawl";
 import { MAP_H, MAP_W, MONSTERS, npcAt, SCREENS, TILE_GRID } from "../../game/content/data";
@@ -146,7 +147,7 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
 
   if (doorway) {
     const here = { ...prev, player: nextPlayer };
-    const left = doorway === "chest" ? openChest(here, curLang) : leaveInTime(here, curLang);
+    const left = doorway === "chest" ? (here.player.run?.group ? openGroupChest(here, curLang) : openChest(here, curLang)) : leaveInTime(here, curLang);
     if (left?.ok) {
       ctx.spoken = left.message;
       queueSfx(doorway === "chest" ? () => playVictorySfx(false) : playStepSfx);
