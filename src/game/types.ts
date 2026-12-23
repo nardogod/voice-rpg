@@ -400,6 +400,8 @@ export type ParsedCommand =
   | { type: "bag_toggle" }
   | { type: "hud_minimize" }
   | { type: "hud_expand" }
+  | { type: "voice_minimize" }
+  | { type: "voice_expand" }
   | { type: "depot_open" }
   | { type: "account_open" }
   | { type: "hunt_open" }

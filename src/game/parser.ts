@@ -356,6 +356,20 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   }
 
   if (
+    /\b(minimizar(?: (?:a |o )?(?:voz|voice|painel de voz|voice panel))|esconder(?: (?:a |o )?(?:voz|voice|painel de voz|voice panel))|fechar(?: (?:a |o )?(?:voz|painel de voz|voice panel))|minimize(?: (?:the )?(?:voice|voice panel))|hide(?: (?:the )?(?:voice|voice panel))|close(?: (?:the )?(?:voice|voice panel)))\b/.test(
+      norm,
+    ) && /\b(voz|voice)\b/.test(norm)
+  ) {
+    return { type: "voice_minimize" };
+  }
+  if (
+    /\b(expandir(?: (?:a |o )?(?:voz|voice|painel de voz|voice panel))|mostrar(?: (?:a |o )?(?:voz|voice|painel de voz|voice panel))|abrir(?: (?:a |o )?(?:voz|painel de voz|voice panel))|expand(?: (?:the )?(?:voice|voice panel))|show(?: (?:the )?(?:voice|voice panel))|open(?: (?:the )?(?:voice|voice panel)))\b/.test(
+      norm,
+    ) && /\b(voz|voice)\b/.test(norm)
+  ) {
+    return { type: "voice_expand" };
+  }
+  if (
     /\b(minimizar(?: (?:os |a |o )?(?:itens|bag|bolsa|mochila))?|esconder (?:os |a |o )?(?:itens|bolsa|bag|mochila)|fechar (?:os |a |o )?(?:itens|bag|bolsa|mochila)|minimize(?: (?:the )?(?:items|bag|backpack))?|hide (?:the )?(?:items|bag|backpack)|close (?:the )?(?:bag|backpack|items))\b/.test(
       norm,
     )
