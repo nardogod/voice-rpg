@@ -332,31 +332,31 @@ const cases: Case[] = [
   {
     input: "mudar para mago",
     ctx: { ...exploreCtx, vocation: "knight", branch: "guardian", inVillage: true },
-    describe: "mudar para mago switches to mage",
+    describe: "mudar para mago is recognized as a locked class switch",
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "mage" && cmd.branch === "elemental",
   },
   {
     input: "virar naturalista",
     ctx: { ...exploreCtx, inVillage: true },
-    describe: "virar naturalista switches to naturalist",
+    describe: "virar naturalista is recognized as a locked class switch",
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "healer" && cmd.branch === "naturalist",
   },
   {
     input: "escolher berserker",
     ctx: { ...exploreCtx, vocation: "knight", branch: "guardian", inVillage: true },
-    describe: "escolher berserker switches to berserker",
+    describe: "escolher berserker is recognized as a locked class switch",
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "knight" && cmd.branch === "berserker",
   },
   {
     input: "escolher maldição",
     ctx: { ...exploreCtx, inVillage: true },
-    describe: "escolher maldição switches to curse",
+    describe: "escolher maldição is recognized as a locked class switch",
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "mage" && cmd.branch === "curse",
   },
   {
     input: "escolher arqueiro",
     ctx: { ...exploreCtx, inVillage: true },
-    describe: "escolher arqueiro switches to archer",
+    describe: "escolher arqueiro is recognized as a locked class switch",
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "sniper",
   },
   { input: "abrir depot", describe: "abrir depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
@@ -550,6 +550,36 @@ const cases: Case[] = [
     input: "convidar grupo Nardo",
     expect: (cmd) => cmd?.type === "party_invite" && cmd.name === "Nardo",
     describe: '"convidar grupo Nardo" -> party invite',
+  },
+  {
+    input: "mestre de magias",
+    describe: "mestre de magias opens the spell trainer",
+    expect: (cmd) => cmd?.type === "spell_trainer_open",
+  },
+  {
+    input: "ver magias",
+    describe: "ver magias opens the spell trainer",
+    expect: (cmd) => cmd?.type === "spell_trainer_open",
+  },
+  {
+    input: "aprender bola de fogo",
+    describe: "aprender bola de fogo learns a trainer spell",
+    expect: (cmd) => cmd?.type === "learn_spell" && cmd.query.toLowerCase().includes("bola de fogo"),
+  },
+  {
+    input: "comprar magia exura sio",
+    describe: "comprar magia parses a trainer purchase",
+    expect: (cmd) => cmd?.type === "learn_spell" && /exura sio/i.test(cmd.query),
+  },
+  {
+    input: "habilidades",
+    describe: "habilidades opens the skills panel",
+    expect: (cmd) => cmd?.type === "skills_open",
+  },
+  {
+    input: "curar",
+    describe: "plain curar casts the starter Exura heal",
+    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "exura",
   },
   {
     input: "trocar com Nardo",

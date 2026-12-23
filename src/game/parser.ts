@@ -346,6 +346,19 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "party_invite", name: partyInviteMatch[1].trim().slice(0, 24) };
   }
 
+  if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {
+    return { type: "spell_trainer_open" };
+  }
+  if (/^(?:habilidades|skills|ver habilidades)$/.test(norm)) {
+    return { type: "skills_open" };
+  }
+  const learnMatch =
+    cleaned.match(/^(?:aprender|learn)\s+(.+)$/i) ??
+    cleaned.match(/^(?:comprar magia|buy spell)\s+(.+)$/i);
+  if (learnMatch?.[1]) {
+    return { type: "learn_spell", query: learnMatch[1].trim() };
+  }
+
   if (/^(?:exeta res|provocar|taunt)$/.test(norm)) {
     return { type: "exeta_res" };
   }

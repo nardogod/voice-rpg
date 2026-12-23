@@ -414,6 +414,15 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
     shieldTurns: 0,
     dead: peer.hp <= 0,
     inventory: [],
+    skills: {
+      sword: { level: 10, tries: 0 },
+      axe: { level: 10, tries: 0 },
+      club: { level: 10, tries: 0 },
+      distance: { level: 10, tries: 0 },
+      shielding: { level: 10, tries: 0 },
+      magic: { level: 0, tries: 0 },
+    },
+    learnedSpells: ["exura"],
   };
 }
 

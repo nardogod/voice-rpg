@@ -184,23 +184,26 @@ assert(
     inventory: createInitialState("archer", true, "pt").player.inventory,
     inVillage: true,
   })?.type === "class_switch",
-  "parser accepts escolher cacador",
+  "parser still recognizes escolher cacador so the lock can reject it",
 );
 
 const villageKnight = createInitialState("knight", true, "pt", "guardian");
 const toMage = switchClass(villageKnight, "mage", "curse", "pt");
-assert(toMage.ok, "village class switch succeeds");
-assert(toMage.state.player.vocation === "mage" && toMage.state.player.branch === "curse", "switch lands on mage curse");
-assert(toMage.state.player.equippedWeapon?.id === "apprentice_wand", "curse switch equips the apprentice wand");
+assert(!toMage.ok, "village class switch is permanently locked");
+assert(
+  toMage.message === "Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.",
+  "locked switch uses the permanent vocation message",
+);
+assert(toMage.state.player.vocation === "knight" && toMage.state.player.branch === "guardian", "locked switch keeps the original vocation");
 
 const meadow = {
   ...villageKnight,
   player: { ...villageKnight.player, x: 12, y: 8 },
 };
-assert(!switchClass(meadow, "archer", "hunter", "pt").ok, "class switch is blocked outside the village");
+assert(!switchClass(meadow, "archer", "hunter", "pt").ok, "class switch stays locked outside the village");
 
 const fighting = withMonster(villageKnight);
-assert(!switchClass(fighting, "healer", "classic", "pt").ok, "class switch is blocked in combat");
+assert(!switchClass(fighting, "healer", "classic", "pt").ok, "class switch stays locked in combat");
 
 assert(migrateVocationId("paladin") === "archer", "legacy paladin migrates to archer");
 assert(migrateVocationId("sorcerer") === "mage", "legacy sorcerer migrates to mage");
@@ -215,7 +218,7 @@ const fakeStorage = {
 };
 Object.defineProperty(globalThis, "localStorage", { value: fakeStorage, configurable: true });
 
-const saved = switchClass(createInitialState("knight", true, "pt"), "archer", "hunter", "en").state;
+const saved = createInitialState("archer", true, "en", "hunter");
 saveGameProgress(saved);
 const loaded = loadSaveData();
 assert(loaded.selectedVocation === "archer", "selected vocation persists");

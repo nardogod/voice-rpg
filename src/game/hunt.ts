@@ -9,6 +9,8 @@ import {
   removeInventoryItem,
 } from "./helpers";
 import { incomingDamage, spellPowerBonus } from "./stats";
+import { hasLearnedSpell } from "./spells";
+import { trainMagic, trainShielding, trainWeaponSkill } from "./skills";
 import { basicAttackDamage, NATURALIST_REGEN, spellHitDamage } from "./vocations";
 import type {
   AfkHunt,
@@ -117,9 +119,12 @@ function fightMonster(player: PlayerState, monster: MonsterTemplate, random: () 
     if (next.hp <= Math.ceil(next.maxHp * 0.4)) {
       next = drinkPotion(next, "health_potion");
     }
-    const damageSpell = spells.find((spell) => spell.kind === "damage" && next.mana >= spell.manaCost);
+    const damageSpell = spells.find(
+      (spell) => spell.kind === "damage" && next.mana >= spell.manaCost && hasLearnedSpell(next, spell.id),
+    );
     if (damageSpell && rounds % 2 === 0) {
       next = { ...next, mana: next.mana - damageSpell.manaCost };
+      next = trainMagic(next, damageSpell.manaCost, "pt").player;
       const bonus = spellPowerBonus(next, next.equippedWeapon);
       monsterHp = Math.max(0, monsterHp - spellHitDamage(damageSpell, randInt(random, damageSpell.minVal, damageSpell.maxVal), bonus));
     } else {
@@ -127,10 +132,12 @@ function fightMonster(player: PlayerState, monster: MonsterTemplate, random: () 
       const rolled = randInt(random, weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3);
       const dmg = basicAttackDamage(next, rolled, next.level - 1, equipmentAttackBonus(next));
       monsterHp = Math.max(0, monsterHp - dmg);
+      next = trainWeaponSkill(next, "pt").player;
     }
     if (monsterHp <= 0) break;
     const raw = incomingDamage(next, randInt(random, monster.minAtk, monster.maxAtk));
     next = { ...next, hp: Math.max(0, next.hp - raw) };
+    next = trainShielding(next, "pt").player;
     if (next.branch === "naturalist" && next.hp > 0) {
       next = { ...next, hp: Math.min(next.maxHp, next.hp + NATURALIST_REGEN) };
     }

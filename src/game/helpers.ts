@@ -6,9 +6,12 @@ import {
   TILE_GRID,
   VOCATIONS,
   ALL_SPELLS,
+  STARTER_SPELL,
   createInitialMonsters,
   createInitialQuests,
 } from "./data";
+import { starterLearnedSpells } from "./spells";
+import { starterSkills } from "./skills";
 import { basicAttackBonus, combatStats, vocationPools } from "./stats";
 import { weaponAllowedFor } from "./weapons";
 import type {
@@ -272,6 +275,8 @@ export function createInitialState(
       shieldTurns: 0,
       dead: false,
       inventory: createStarterInventory(voc, weapon, branch),
+      skills: starterSkills(),
+      learnedSpells: starterLearnedSpells(),
     },
     monsters: createInitialMonsters(),
     activeMonsterUid: null,
@@ -348,7 +353,7 @@ export function findSpellInList(spells: SpellDef[], rawQuery: string): SpellDef 
 }
 
 export function findVocationSpell(voc: VocationDef, rawQuery: string, branchId?: BranchId): SpellDef | null {
-  const spells = branchId && BRANCHES[branchId] ? BRANCHES[branchId].spells : voc.spells;
+  const spells = [STARTER_SPELL, ...(branchId && BRANCHES[branchId] ? BRANCHES[branchId].spells : voc.spells)];
   return findSpellInList(spells, rawQuery);
 }
 

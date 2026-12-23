@@ -5,6 +5,7 @@ import type {
   MapMonster,
   MonsterTemplate,
   QuestState,
+  SpellDef,
   TileType,
   VocationDef,
   VocationId,
@@ -798,8 +799,8 @@ export const BRANCHES: Record<BranchId, BranchDef> = {
   classic: {
     id: "classic",
     vocation: "healer",
-    name: "Classic Healer",
-    namePt: "Curandeiro",
+    name: "Classic",
+    namePt: "Clássico",
     summary: "Strong direct heals and Rod strikes.",
     summaryPt: "Curas diretas fortes e golpes de cajado.",
     starterWeapon: ITEMS.snakebite_rod,
@@ -813,7 +814,7 @@ export const BRANCHES: Record<BranchId, BranchDef> = {
         minVal: 14,
         maxVal: 18,
         fxColor: "#2ecc71",
-        aliases: ["exura heal", "exura", "heal", "curar", "cura"],
+        aliases: ["exura heal", "cura leve maior"],
       },
       {
         id: "greater_heal",
@@ -1023,7 +1024,19 @@ export const VOCATIONS: Record<VocationId, VocationDef> = {
   },
 };
 
-export const ALL_SPELLS = Object.values(BRANCHES).flatMap((branch) => branch.spells);
+export const STARTER_SPELL: SpellDef = {
+  id: "exura",
+  name: "Exura",
+  namePt: "Exura",
+  manaCost: 5,
+  kind: "heal",
+  minVal: 8,
+  maxVal: 12,
+  fxColor: "#2ecc71",
+  aliases: ["exura", "heal", "curar", "cura", "light heal", "cura leve"],
+};
+
+export const ALL_SPELLS = [STARTER_SPELL, ...Object.values(BRANCHES).flatMap((branch) => branch.spells)];
 
 export const MONSTERS: Record<string, MonsterTemplate> = {
   rat: {

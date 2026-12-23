@@ -33,6 +33,8 @@ Online mode is on by default. The game joins `mundo-1` over free public MQTT Web
 
 Co-op parties use `convidar grupo <nome>`, `aceitar grupo`, and `sair do grupo`. Healers can cast `exura sio` on a party member, Guardians can `exeta res` to taunt nearby monsters, and two players can open a safe trade with `trocar com <nome>`.
 
+Vocations are permanent after character creation. Pick one of the 8 branches on the start screen or in Conta; to play another class, create another character. Use-based skills (`Sword`, `Axe`, `Club`, `Distance`, `Shielding`, `Magic Level`) train as you fight and show in `📊 Habilidades`. Every character starts knowing only `Exura`. Other vocation spells are learned from `🧙 Mestre de Magias` in town with `aprender <magia>`.
+
 In combat you get 2 actions per turn, then the monster counterattacks after 1.3s. `kaitar` / `kite` steps 1 SQM away and attacks. `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends. `corre leste` / `corre norte 5` walks tile by tile. Say `para`, `parar`, or `chega` to stop auto-walk or auto-attack.
 
 ## GitHub Pages
