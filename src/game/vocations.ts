@@ -20,7 +20,7 @@ import type {
   VocationId,
 } from "./types";
 import { vocationPools } from "./stats";
-import { unequipIllegalWeapon } from "./weapons";
+import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
 export const POISON_TICKS = 3;
@@ -139,7 +139,9 @@ export function basicAttackDamage(
   gearAtk = 0,
 ): number {
   const precise = player.branch === "sniper" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
-  return precise + gearAtk;
+  const raw = precise + gearAtk;
+  if (player.branch === "guardian") return Math.max(1, Math.floor(raw * 0.7));
+  return raw;
 }
 
 export function monsterMissesFromControl(effects: CombatEffects): boolean {
@@ -285,7 +287,7 @@ export function applyClassLoadout(player: PlayerState, vocation: VocationId, bra
   if (!gear.shield || branch === "berserker") {
     next = applyUnequip(next, "shield");
   }
-  return unequipBerserkerShield(next);
+  return ensureGuardianClub(unequipBerserkerShield(next));
 }
 
 export function switchClass(
@@ -329,7 +331,7 @@ export function switchClass(
   const hadShield = Boolean(state.player.equipment.shield);
   const loaded = applyClassLoadout(state.player, vocation, branch);
   const cleaned = unequipIllegalWeapon(loaded, state.depot);
-  const player = cleaned.player;
+  const player = ensureGuardianClub(cleaned.player);
   const vocName = lang === "pt" ? voc.namePt : voc.name;
   const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
   const weaponName = lang === "pt" ? branchDef.starterWeapon.namePt : branchDef.starterWeapon.name;

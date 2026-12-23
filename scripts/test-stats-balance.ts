@@ -52,6 +52,9 @@ for (const { vocation, branch } of branches) {
   assert(after.mag === before.mag + growth.mag, `${branch} MAG grows by ${growth.mag} on level-up`, { before, after });
   assert(after.arq === before.arq + growth.arq, `${branch} ARQ grows by ${growth.arq} on level-up`, { before, after });
   assert(growth.atk > 0 && growth.def > 0 && growth.mag > 0 && growth.arq > 0, `${branch} grows all 4 combat stats`);
+  if (branch === "guardian") {
+    assert(growth.atk === 1, "guardian ATK growth stays low");
+  }
 }
 
 const guardian = createInitialState("knight", true, "pt", "guardian").player;
@@ -60,11 +63,12 @@ assert(combatStats(withPlate).def > combatStats(guardian).def, "equipping Chain 
   before: combatStats(guardian).def,
   after: combatStats(withPlate).def,
 });
-const withSword = applyEquip(guardian, ITEMS.iron_sword);
-assert(combatStats(withSword).atk > combatStats(guardian).atk, "equipping Iron Sword raises live ATK", {
+const withMace = applyEquip(guardian, ITEMS.mace);
+assert(combatStats(withMace).atk > combatStats(guardian).atk, "equipping Mace raises live ATK", {
   before: combatStats(guardian).atk,
-  after: combatStats(withSword).atk,
+  after: combatStats(withMace).atk,
 });
+assert(applyEquip(guardian, ITEMS.iron_sword).equipment.weapon?.id === guardian.equipment.weapon?.id, "guardian cannot raise ATK with a sword");
 
 const mage = createInitialState("mage", true, "pt", "elemental").player;
 const withVortex = applyEquip(mage, ITEMS.wand_of_vortex);
@@ -77,7 +81,7 @@ const berserker = createInitialState("knight", true, "pt", "berserker").player;
 const guardianDelta = levelUpDelta(guardian, 2, 3);
 const summary = formatLevelUpSummary(guardianDelta, "pt");
 assert(
-  summary === "⭐ LEVEL UP! Nível 2 → 3: +6 HP, +3 MP, +2 ATK, +3 DEF, +1 MAG, +1 ARQ, +25 Cap",
+  summary === "⭐ LEVEL UP! Nível 2 → 3: +6 HP, +3 MP, +1 ATK, +3 DEF, +1 MAG, +1 ARQ, +25 Cap",
   "guardian level-up summary lists exact gains",
   summary,
 );
@@ -128,6 +132,27 @@ assert(meleePeak(berserker) > meleePeak(guardian), "berserker melee burst beats 
   berserker: meleePeak(berserker),
   guardian: meleePeak(guardian),
 });
+
+function averageHit(player: typeof guardian): number {
+  const weapon = player.equippedWeapon;
+  const avg = Math.round(((weapon?.minDmg ?? 1) + (weapon?.maxDmg ?? 3)) / 2);
+  return basicAttackDamage(player, avg, player.level - 1, basicAttackBonus(player));
+}
+
+assert(averageHit(guardian) < averageHit(berserker), "guardian average hit is clearly lower than berserker", {
+  guardian: averageHit(guardian),
+  berserker: averageHit(berserker),
+});
+assert(averageHit(guardian) < spellPeak(elemental), "guardian average hit is lower than elemental burst", {
+  guardian: averageHit(guardian),
+  elemental: spellPeak(elemental),
+});
+assert(averageHit(guardian) < meleePeak(sniper), "guardian average hit is lower than sniper peak", {
+  guardian: averageHit(guardian),
+  sniper: meleePeak(sniper),
+});
+assert((ITEMS.club.maxDmg ?? 0) < (ITEMS.iron_sword.maxDmg ?? 0), "clubs deal less damage than swords");
+assert((ITEMS.mace.maxDmg ?? 0) < (ITEMS.hand_axe.maxDmg ?? 0), "even the best club stays below Hand Axe damage");
 assert(spellPeak(elemental) > spellPeak(curse), "elemental spell burst beats curse direct damage", {
   elemental: spellPeak(elemental),
   curse: spellPeak(curse),

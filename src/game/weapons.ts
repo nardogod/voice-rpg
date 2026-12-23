@@ -1,6 +1,7 @@
 import { canCarry } from "./capacity";
-import { addInventoryItem, applyUnequip, inventoryQty } from "./helpers";
-import type { InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "./types";
+import { ITEMS } from "./data";
+import { addInventoryItem, applyEquip, applyUnequip, inventoryQty } from "./helpers";
+import type { BranchId, InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
 const VOCATION_WEAPON_MESSAGE: Record<VocationId, { pt: string; en: string }> = {
   mage: {
@@ -21,22 +22,62 @@ const VOCATION_WEAPON_MESSAGE: Record<VocationId, { pt: string; en: string }> = 
   },
 };
 
+const GUARDIAN_WEAPON_MESSAGE = {
+  pt: "Guardião só pode equipar clavas (clubs).",
+  en: "Guardian can only equip clubs.",
+};
+
+const BERSERKER_WEAPON_MESSAGE = {
+  pt: "Berserker só pode equipar espadas, machados e clavas.",
+  en: "Berserker can only equip swords, axes, and clubs.",
+};
+
 export function weaponAllowedFor(player: PlayerState, item: ItemDef): boolean {
   if (item.kind !== "weapon") return true;
+  if (player.vocation === "knight" && player.branch === "guardian") {
+    return item.weaponFamily === "club";
+  }
   if (item.allowedVocations && item.allowedVocations.length > 0) {
     return item.allowedVocations.includes(player.vocation);
   }
   if (item.weaponFamily === "wand") return player.vocation === "mage";
   if (item.weaponFamily === "rod") return player.vocation === "healer";
   if (item.weaponFamily === "bow" || item.weaponFamily === "spear") return player.vocation === "archer";
-  if (item.weaponFamily === "sword" || item.weaponFamily === "axe" || item.weaponFamily === "club") {
+  if (item.weaponFamily === "club") {
     return player.vocation === "knight";
+  }
+  if (item.weaponFamily === "sword" || item.weaponFamily === "axe") {
+    return player.vocation === "knight" && player.branch !== "guardian";
   }
   return false;
 }
 
-export function weaponRestrictionMessage(vocation: VocationId, lang: Lang): string {
+export function weaponRestrictionMessage(
+  vocationOrPlayer: VocationId | PlayerState,
+  lang: Lang,
+  branch?: BranchId,
+): string {
+  const vocation = typeof vocationOrPlayer === "string" ? vocationOrPlayer : vocationOrPlayer.vocation;
+  const resolvedBranch = typeof vocationOrPlayer === "string" ? branch : vocationOrPlayer.branch;
+  if (vocation === "knight" && resolvedBranch === "guardian") {
+    return lang === "pt" ? GUARDIAN_WEAPON_MESSAGE.pt : GUARDIAN_WEAPON_MESSAGE.en;
+  }
+  if (vocation === "knight" && resolvedBranch === "berserker") {
+    return lang === "pt" ? BERSERKER_WEAPON_MESSAGE.pt : BERSERKER_WEAPON_MESSAGE.en;
+  }
   return lang === "pt" ? VOCATION_WEAPON_MESSAGE[vocation].pt : VOCATION_WEAPON_MESSAGE[vocation].en;
+}
+
+export function ensureGuardianClub(player: PlayerState): PlayerState {
+  if (player.branch !== "guardian") return player;
+  if (player.equipment.weapon?.weaponFamily === "club") return player;
+  const ownedClub = player.inventory.find((entry) => entry.item.weaponFamily === "club")?.item;
+  const club = ownedClub ?? ITEMS.club;
+  let next = player;
+  if (!ownedClub) {
+    next = { ...next, inventory: addInventoryItem(next.inventory, club, 1) };
+  }
+  return applyEquip(next, club);
 }
 
 export function unequipIllegalWeapon(
@@ -45,19 +86,19 @@ export function unequipIllegalWeapon(
 ): { player: PlayerState; depot: InventoryEntry[]; movedToDepot: boolean } {
   const weapon = player.equipment.weapon;
   if (!weapon || weaponAllowedFor(player, weapon)) {
-    return { player, depot, movedToDepot: false };
+    return { player: ensureGuardianClub(player), depot, movedToDepot: false };
   }
   let next = applyUnequip(player, "weapon");
   if (inventoryQty(next.inventory, weapon.id) > 0) {
-    return { player: next, depot, movedToDepot: false };
+    return { player: ensureGuardianClub(next), depot, movedToDepot: false };
   }
   if (canCarry(next, weapon, 1)) {
     next = { ...next, inventory: addInventoryItem(next.inventory, weapon, 1) };
-    return { player: next, depot, movedToDepot: false };
+    return { player: ensureGuardianClub(next), depot, movedToDepot: false };
   }
   const existing = depot.find((entry) => entry.item.id === weapon.id);
   const nextDepot = existing
     ? depot.map((entry) => (entry.item.id === weapon.id ? { ...entry, qty: entry.qty + 1 } : entry))
     : [...depot, { item: weapon, qty: 1 }];
-  return { player: next, depot: nextDepot, movedToDepot: true };
+  return { player: ensureGuardianClub(next), depot: nextDepot, movedToDepot: true };
 }

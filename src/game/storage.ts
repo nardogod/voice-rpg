@@ -2,7 +2,7 @@ import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins"
 import { ITEMS, VOCATIONS } from "./data";
 import { statsForLevel } from "./death";
 import { createInitialState, createStarterDepot, unequipBerserkerShield } from "./helpers";
-import { unequipIllegalWeapon } from "./weapons";
+import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
 import { migrateBranchId, migrateVocationId } from "./vocations";
 import type {
   AfkHunt,
@@ -489,10 +489,10 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     hunt: profile.hunt,
     huntReport: profile.huntReport,
     gravestones: deserializeGravestones(profile.gravestones),
-    player: {
-      ...cleaned.player,
-      gold: goldFromStacks(cleaned.player.inventory),
-    },
+    player: (() => {
+      const ready = ensureGuardianClub(cleaned.player);
+      return { ...ready, gold: goldFromStacks(ready.inventory) };
+    })(),
   };
 }
 

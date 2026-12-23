@@ -28,7 +28,7 @@ const VOCATION_BASE: Record<VocationId, CombatStats> = {
 };
 
 const BRANCH_BASE: Record<BranchId, CombatStats> = {
-  guardian: { atk: 0, def: 3, mag: 0, arq: 0 },
+  guardian: { atk: -3, def: 3, mag: 0, arq: 0 },
   berserker: { atk: 3, def: -2, mag: 0, arq: 0 },
   elemental: { atk: 0, def: -1, mag: 3, arq: 0 },
   curse: { atk: 0, def: -1, mag: 2, arq: 0 },
@@ -39,7 +39,7 @@ const BRANCH_BASE: Record<BranchId, CombatStats> = {
 };
 
 export const BRANCH_GROWTH: Record<BranchId, LevelGrowth> = {
-  guardian: { atk: 2, def: 3, mag: 1, arq: 1, hp: 6, mp: 3, cap: 25 },
+  guardian: { atk: 1, def: 3, mag: 1, arq: 1, hp: 6, mp: 3, cap: 25 },
   berserker: { atk: 3, def: 1, mag: 1, arq: 1, hp: 4, mp: 3, cap: 25 },
   elemental: { atk: 1, def: 1, mag: 3, arq: 1, hp: 3, mp: 6, cap: 10 },
   curse: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 6, cap: 10 },

@@ -1440,7 +1440,7 @@ export default function App() {
             };
           }
           if (found.item.kind === "weapon" && !weaponAllowedFor(prev.player, found.item)) {
-            const msg = weaponRestrictionMessage(prev.player.vocation, curLang);
+            const msg = weaponRestrictionMessage(prev.player, curLang);
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return {
