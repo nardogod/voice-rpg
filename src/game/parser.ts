@@ -389,6 +389,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "learn_spell", query: learnMatch[1].trim() };
   }
 
+  if (/^(?:retorno|retornar|retorna|retorne|return home|recall|voltar para (?:a )?(?:cidade|vila))$/.test(norm)) {
+    return { type: "recall" };
+  }
   if (/^(?:exeta res|provocar|taunt)$/.test(norm)) {
     return { type: "exeta_res" };
   }

@@ -359,3 +359,7 @@ GitHub Pages: pushes to `main` run `.github/workflows/deploy-pages.yml` (`npm ci
 `overheal.ts`: healing spells above full health become grey life, up to 30% of the maximum. Blows take it first. It drains in four rounds of a fight, or in about ten seconds outside one, and is never saved. Potions and stolen life do not make it.
 
 `vocations.ts`: Plague needs two curses or more, uses them all up and pays more than they would have taken. The poison of the Curse bites on each monster action, like the curses do.
+
+## Fleeing and the way home
+
+`escape.ts`: the chance to flee is 65% at equal levels, 4 points per level of difference, plus the class, the monster (swift, boss), whether it is held, and 15 for each failed try. It stays between 10% and 95%, and the Flee button shows it. "Retorno" takes everyone to the village outside a fight: all the mana (at least half must be there), 10 gold plus 10 per level, twenty minutes of wait saved in `progress.recallAt`.

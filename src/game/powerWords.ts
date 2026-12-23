@@ -22,6 +22,8 @@ export const POWER_WORDS: Record<string, string> = {
   miracle: "Milagre",
   harmony: "Harmonia",
   springtime: "Primavera",
+  // The way home, for everyone
+  recall: "Retorno",
   // Light
   utevo_lux: "Lux",
   utevo_gran_lux: "Lux Gran",

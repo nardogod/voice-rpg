@@ -151,6 +151,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     craftXp: count(source.craftXp),
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
     ...sanitizeStory(source),
+    ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
   };

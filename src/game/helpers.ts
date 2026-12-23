@@ -40,6 +40,7 @@ const EMPTY_EFFECTS: CombatEffects = {
   curseStacks: 0,
   curseTicks: 0,
   poisonBites: false,
+  fleeTries: 0,
   poisonTicks: 0,
   bleedTicks: 0,
   blindTicks: 0,

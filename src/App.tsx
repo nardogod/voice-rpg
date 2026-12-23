@@ -39,6 +39,7 @@ import {
 } from "./game/combat";
 import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capacity";
 import { COMBAT_FX_MS, LEVEL_UP_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
+import { RECALL_ID, castRecall, fleeChance, recallMana, recallMinutes, recallPrice } from "./game/escape";
 import { goldFromStacks, spendGoldValue } from "./game/coins";
 import { applyDeathPenalty, formatDeathReport, statsForLevel } from "./game/death";
 import { loadMusicPreference, playMusic, saveMusicPreference, setMusicEnabled, setMusicQuiet, trackFor } from "./game/music";
@@ -2770,6 +2771,17 @@ export default function App() {
           };
         }
 
+        if (action.type === "recall") {
+          const result = castRecall(prev.player, prev.activeMonsterUid !== null, Date.now(), curLang);
+          spokenSummary = result.message;
+          queueSfx(result.ok ? playHealSfx : playBlockedSfx);
+          if (result.ok) {
+            pushFx(4, 8, POWER_WORDS.recall, "#9fd0ff");
+            pushFlash(4, 8, "#9fd0ff");
+          }
+          return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: logId };
+        }
+
         if (action.type === "flee") {
           if (!activeMonster) {
             const msg = curLang === "pt" ? "Você não está em combate." : "You are not in combat.";
@@ -2783,7 +2795,7 @@ export default function App() {
             queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
           }
-          const escaped = Math.random() < 0.7;
+          const escaped = Math.random() * 100 < fleeChance(prev.player, activeMonster.templateId, prev.effects);
           if (escaped) {
             const msg =
               curLang === "pt"
@@ -2799,11 +2811,13 @@ export default function App() {
               nextLogId: logId,
             };
           }
-          const msg = curLang === "pt" ? "Fuga falhou!" : "Flee failed!";
+          const triedEffects = { ...prev.effects, fleeTries: prev.effects.fleeTries + 1 };
+          const msg = curLang === "pt" ? "Fuga falhou! A próxima tentativa é mais fácil." : "Flee failed! The next try is easier.";
           spokenSummary = msg;
           scheduleCounterattack(activeMonster.uid, curLang);
           return {
             ...prev,
+            effects: triedEffects,
             combatTurn: {
               ...(prev.combatTurn ?? startCombatTurn(false, prev.player)),
               actionsLeft: 0,
@@ -4178,6 +4192,7 @@ export default function App() {
     if (
       parsed.type === "attack" ||
       parsed.type === "flee" ||
+      parsed.type === "recall" ||
       parsed.type === "use_item" ||
       parsed.type === "map_open" ||
       parsed.type === "map_close" ||
@@ -5278,7 +5293,10 @@ export default function App() {
           <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
             <kbd>7</kbd>
             <ItemIcon item={ITEMS.leather_boots} size={24} />
-            <span>{lang === "pt" ? "Fugir" : "Flee"}</span>
+            <span>
+              {lang === "pt" ? "Fugir" : "Flee"}
+              {activeMonster ? <small data-testid="flee-chance">{fleeChance(game.player, activeMonster.templateId, game.effects)}%</small> : null}
+            </span>
           </button>
           <button type="button" className="btn" data-testid="light-torch" onClick={() => runAction({ type: "use_item", itemQuery: "torch" })}>
             <kbd>8</kbd>
@@ -5296,6 +5314,7 @@ export default function App() {
         branch={branch}
         lang={lang}
         partySpells={[
+          { id: RECALL_ID, name: POWER_WORDS.recall, manaCost: recallMana(game.player), dim: Boolean(activeMonster) || recallMinutes(game.player, Date.now()) > 0, note: recallMinutes(game.player, Date.now()) > 0 ? `${recallMinutes(game.player, Date.now())} min` : lang === "pt" ? `Mana toda, ${recallPrice(game.player)} ouro` : `All mana, ${recallPrice(game.player)} gold`, cast: () => runAction({ type: "recall" }) },
           ...(canCastExuraSio(game.player)
             ? PARTY_SPELLS.filter((entry) => hasLearnedSpell(game.player, entry.spell.id) && (!entry.branch || entry.branch === game.player.branch)).map(({ spell }) => ({
                 id: spell.id, name: POWER_WORDS[spell.id], manaCost: spell.manaCost, cast: () => { castPartySpell(spell.id); },

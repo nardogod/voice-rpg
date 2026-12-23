@@ -13,6 +13,8 @@ export interface PartySpell {
   id: string;
   name: string;
   manaCost: number;
+  dim?: boolean;
+  note?: string;
   cast: () => void;
 }
 
@@ -51,7 +53,7 @@ export function SpellBar({
     <div className="spell-bar" data-testid="spell-bar">
       {slots.map((slot) => {
         const wait = cooldownLeft(game.effects, slot.id);
-        const dim = wait > 0 || game.player.mana < slot.manaCost;
+        const dim = wait > 0 || game.player.mana < slot.manaCost || slot.dim;
         return (
           <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}`} data-testid={`cast-${slot.id}`} title={slot.hint ?? slot.name} onClick={slot.cast}>
             {slot.key ? <kbd>{slot.key.toUpperCase()}</kbd> : null}
@@ -60,7 +62,7 @@ export function SpellBar({
               {wait > 0 ? <b>{wait}</b> : null}
             </span>
             <span className="spell-name">{slot.name}</span>
-            <small>{slot.left ? `${slot.left} min` : `${slot.manaCost} MP`}</small>
+            <small>{slot.note ? slot.note : slot.left ? `${slot.left} min` : `${slot.manaCost} MP`}</small>
           </button>
         );
       })}

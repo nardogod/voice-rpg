@@ -410,6 +410,8 @@ export interface CombatEffects {
   foeTurns: number;
   /** The player is caught in a web and cannot walk or flee. */
   webTicks: number;
+  /** Failed tries to flee this fight. Each makes the next one easier. */
+  fleeTries: number;
   venomTicks: number;
   /** The player loses one action next turn. */
   slowTicks: number;
@@ -446,6 +448,8 @@ export interface ProgressState {
   /** AFK dungeons cleared, by dungeon, and shards of each rare piece. */
   dungeons: Partial<Record<DungeonId, number>>;
   shards: Partial<Record<MaterialId, number>>;
+  /** When the spell home was last cast. */
+  recallAt?: number;
 }
 
 export type JourneyAction =
@@ -600,6 +604,7 @@ export type GameAction =
   | { type: "depot_withdraw_coins" }
   | { type: "depot_deposit_all" }
   | { type: "flee" }
+  | { type: "recall" }
   | { type: "kaitar" }
   | { type: "auto_attack" }
   | { type: "stop_auto" }
