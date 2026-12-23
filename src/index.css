@@ -936,6 +936,61 @@ input {
   background: var(--xp);
 }
 
+.bar-skill {
+  background: #34d399;
+}
+
+.skills-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skills-toggle {
+  align-self: flex-start;
+}
+
+.skills-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+
+.skill-row {
+  min-width: 0;
+}
+
+.skill-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.trainer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trainer-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+
+.trainer-modal {
+  max-width: 390px;
+}
+
+@media (max-width: 420px) {
+  .skills-list {
+    grid-template-columns: 1fr;
+  }
+}
+
 .stat-pills {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

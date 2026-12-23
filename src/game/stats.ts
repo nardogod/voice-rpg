@@ -1,5 +1,6 @@
 import { maxCap } from "./capacity";
 import { VOCATIONS } from "./data";
+import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, shieldingSkillBonus } from "./skills";
 import type { BranchId, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
 export interface CombatStats {
@@ -88,10 +89,10 @@ export function combatStats(player: PlayerState): CombatStats {
   const branch = BRANCH_BASE[player.branch];
   const gear = gearStats(player);
   return {
-    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk),
-    def: Math.max(0, base.def + branch.def + growth.def * levels + gear.def),
-    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag),
-    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq),
+    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk + meleeSkillBonus(player)),
+    def: Math.max(0, base.def + branch.def + growth.def * levels + gear.def + shieldingSkillBonus(player)),
+    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag + magicSkillBonus(player)),
+    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq + distanceSkillBonus(player)),
   };
 }
 

@@ -16,8 +16,11 @@ import type {
   InventoryEntry,
   ItemDef,
   PlayerState,
+  SkillsState,
   VocationId,
 } from "./types";
+import { sanitizeSkills, starterSkills } from "./skills";
+import { sanitizeLearnedSpells, starterLearnedSpells } from "./spells";
 
 export const SAVE_KEY = "voice-rpg-save-v1";
 export const HUD_PREF_KEY = "voice-rpg-hud-minimized";
@@ -69,6 +72,8 @@ export interface SavedProfile {
   hunt: AfkHunt | null;
   huntReport: HuntReport | null;
   gravestones: SavedGravestone[];
+  skills: SkillsState;
+  learnedSpells: string[];
 }
 
 export interface AccountSave {
@@ -230,6 +235,8 @@ function profileFromLegacyCharacter(
     hunt: null,
     huntReport: null,
     gravestones: [],
+    skills: starterSkills(),
+    learnedSpells: starterLearnedSpells(),
   };
 }
 
@@ -321,6 +328,8 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     hunt: sanitizeHunt(raw.hunt),
     huntReport: raw.huntReport ?? null,
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
+    skills: sanitizeSkills(raw.skills),
+    learnedSpells: sanitizeLearnedSpells(raw.learnedSpells),
   };
 }
 
@@ -341,6 +350,8 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     hunt: state.hunt,
     huntReport: state.huntReport,
     gravestones: serializeGravestones(state.gravestones),
+    skills: sanitizeSkills(state.player.skills),
+    learnedSpells: sanitizeLearnedSpells(state.player.learnedSpells),
   };
 }
 
@@ -477,6 +488,8 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     dead: false,
     x: 5,
     y: 8,
+    skills: sanitizeSkills(profile.skills),
+    learnedSpells: sanitizeLearnedSpells(profile.learnedSpells),
   });
   const cleaned = unequipIllegalWeapon(restoredPlayer, depot.length > 0 ? depot : fresh.depot);
   return {

@@ -31,6 +31,14 @@ export type ItemKind =
   | "shield"
   | "coin";
 export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow";
+export type SkillId = "sword" | "axe" | "club" | "distance" | "shielding" | "magic";
+
+export interface SkillProgress {
+  level: number;
+  tries: number;
+}
+
+export type SkillsState = Record<SkillId, SkillProgress>;
 export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
 export type ItemShape =
   | "helmet"
@@ -300,6 +308,8 @@ export interface PlayerState {
   shieldTurns: number;
   dead: boolean;
   inventory: InventoryEntry[];
+  skills: SkillsState;
+  learnedSpells: string[];
 }
 
 export interface DeathDrop {
@@ -405,6 +415,9 @@ export type GameAction =
   | { type: "recover_gravestone" }
   | { type: "blocked"; reason: string }
   | { type: "class_switch"; vocation: VocationId; branch: BranchId }
+  | { type: "spell_trainer_open" }
+  | { type: "learn_spell"; query: string }
+  | { type: "skills_open" }
   | { type: "world_chat"; message: string }
   | { type: "party_invite"; name: string }
   | { type: "party_accept" }

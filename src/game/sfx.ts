@@ -314,3 +314,10 @@ export function playUiSfx() {
     tone(ctx, dest, "sine", 990, now + 0.04, 0.06, 0.08);
   });
 }
+
+export function playSkillUpSfx() {
+  withAudio((ctx, dest, now) => {
+    tone(ctx, dest, "sine", 784, now, 0.08, 0.12, 988);
+    tone(ctx, dest, "triangle", 1175, now + 0.07, 0.1, 0.1);
+  });
+}

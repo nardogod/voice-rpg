@@ -89,6 +89,8 @@ import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
 import {
   applyPersistedProgress,
+  applyProfileById,
+  loadAccount,
   loadHudMinimized,
   loadVoiceMinimized,
   saveGameProgress,
@@ -159,6 +161,24 @@ import {
   type PartyState,
 } from "./game/party";
 import {
+  SKILL_IDS,
+  SKILL_LABELS,
+  skillProgressPct,
+  trainMagic,
+  trainShielding,
+  trainWeaponSkill,
+} from "./game/skills";
+import {
+  EXTRA_TRAINER_SPELLS,
+  hasLearnedSpell,
+  listTrainerLines,
+  trainerCatalogFor,
+  trainerSpellStatus,
+  tryLearnSpell,
+  unlearnedSpellMessage,
+} from "./game/spells";
+import { STARTER_SPELL } from "./game/data";
+import {
   addOfferStack,
   bothConfirmed,
   cancelTrade,
@@ -179,6 +199,7 @@ import {
   playEnemyHitSfx,
   playHealSfx,
   playLevelUpSfx,
+  playSkillUpSfx,
   playSpellSfx,
   playStepSfx,
   playUiSfx,
@@ -259,6 +280,8 @@ export default function App() {
   const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
   const [showAccount, setShowAccount] = useState<boolean>(false);
   const [showHunt, setShowHunt] = useState<boolean>(false);
+  const [showSkills, setShowSkills] = useState<boolean>(false);
+  const [showTrainer, setShowTrainer] = useState<boolean>(false);
   const [accountDraft, setAccountDraft] = useState<string>("");
   const [profileDraft, setProfileDraft] = useState<string>("");
   const [newProfileName, setNewProfileName] = useState<string>("");
@@ -1103,7 +1126,11 @@ export default function App() {
     if (nextShield > 0) {
       nextShield -= 1;
     }
-    const nextHp = Math.max(0, player.hp - rawDmg);
+    const trainedHit = trainShielding({ ...player, hp: player.hp }, curLang);
+    if (trainedHit.advanced) {
+      queueMicrotask(() => playSkillUpSfx());
+    }
+    const nextHp = Math.max(0, trainedHit.player.hp - rawDmg);
     const dead = nextHp === 0;
     const mName = curLang === "pt" ? tpl.namePt : tpl.name;
     pushFx(player.x, player.y, `-${rawDmg}`, "#dc2626");
@@ -1116,7 +1143,7 @@ export default function App() {
           : `${mName} hit you for ${rawDmg}! You died. Respawn at the Village Fountain.`;
       return {
         player: {
-          ...player,
+          ...trainedHit.player,
           hp: 0,
           shieldTurns: 0,
           dead: true,
@@ -1127,13 +1154,14 @@ export default function App() {
     }
 
     const hitText =
-      curLang === "pt"
-        ? `${mName} revidou com ${rawDmg} de dano (HP ${nextHp}/${player.maxHp}).`
-        : `${mName} struck back for ${rawDmg} (HP ${nextHp}/${player.maxHp}).`;
+      (curLang === "pt"
+        ? `${mName} revidou com ${rawDmg} de dano (HP ${nextHp}/${trainedHit.player.maxHp}).`
+        : `${mName} struck back for ${rawDmg} (HP ${nextHp}/${trainedHit.player.maxHp}).`) +
+      (trainedHit.messages.length > 0 ? ` ${trainedHit.messages.join(" ")}` : "");
 
     return {
       player: {
-        ...player,
+        ...trainedHit.player,
         hp: nextHp,
         shieldTurns: nextShield,
       },
@@ -1752,11 +1780,16 @@ export default function App() {
           };
           queueSfx(playStepSfx);
           const spell = BRANCHES[prev.player.branch].spells.find((sp) => sp.kind === "damage") ?? null;
-          const useSpell = !canReach(movedPlayer, activeMonster) && spell && movedPlayer.mana >= spell.manaCost;
+          const useSpell =
+            !canReach(movedPlayer, activeMonster) &&
+            spell &&
+            hasLearnedSpell(movedPlayer, spell.id) &&
+            movedPlayer.mana >= spell.manaCost;
           let nextMonsterHp = activeMonster.hp;
           let nextMana = movedPlayer.mana;
           let nextEffects = prev.effects;
           let hitText = "";
+          let trainedPlayer = movedPlayer;
           if (canReach(movedPlayer, activeMonster)) {
             const weapon = movedPlayer.equippedWeapon;
             const dmg = basicAttackDamage(
@@ -1765,6 +1798,9 @@ export default function App() {
               movedPlayer.level - 1,
               equipmentAttackBonus(movedPlayer),
             );
+            const trained = trainWeaponSkill(movedPlayer, curLang);
+            trainedPlayer = trained.player;
+            if (trained.advanced) queueSfx(playSkillUpSfx);
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             const wName = weapon
               ? curLang === "pt"
@@ -1774,9 +1810,10 @@ export default function App() {
                 ? "mãos"
                 : "fists";
             hitText =
-              curLang === "pt"
+              (curLang === "pt"
                 ? `Kaitou e atacou com ${wName} causando ${dmg} de dano.`
-                : `Kited and hit with ${wName} for ${dmg} damage.`;
+                : `Kited and hit with ${wName} for ${dmg} damage.`) +
+              (trained.messages.length > 0 ? ` ${trained.messages.join(" ")}` : "");
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
             pushCombatFx(
               weaponFxKind(movedPlayer.equippedWeapon, movedPlayer.branch),
@@ -1788,6 +1825,9 @@ export default function App() {
             queueSfx(playAttackSfx);
           } else if (useSpell && spell) {
             nextMana -= spell.manaCost;
+            const trained = trainMagic({ ...movedPlayer, mana: nextMana }, spell.manaCost, curLang);
+            trainedPlayer = trained.player;
+            if (trained.advanced) queueSfx(playSkillUpSfx);
             const dmg = spellHitDamage(
               spell,
               randInt(spell.minVal, spell.maxVal),
@@ -1796,9 +1836,10 @@ export default function App() {
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             nextEffects = applySpellEffects(prev.effects, spell);
             hitText =
-              curLang === "pt"
+              (curLang === "pt"
                 ? `Kaitou e lançou ${spell.namePt} causando ${dmg} de dano.`
-                : `Kited and cast ${spell.name} for ${dmg} damage.`;
+                : `Kited and cast ${spell.name} for ${dmg} damage.`) +
+              (trained.messages.length > 0 ? ` ${trained.messages.join(" ")}` : "");
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, spell.fxColor);
             pushCombatFx(spellFxKind(spell), movedPlayer.x, movedPlayer.y, activeMonster.x, activeMonster.y);
             queueSfx(() => playSpellSfx(spell.kind));
@@ -1812,7 +1853,7 @@ export default function App() {
           const nextTurn = spendAction(spendAction(turn, "walk"), useSpell ? "spell" : "attack");
           if (nextMonsterHp === 0) {
             const victory = handleVictory(
-              { ...movedPlayer, mana: nextMana },
+              { ...trainedPlayer, mana: nextMana },
               activeMonster,
               prev.monsters,
               prev.quests,
@@ -1838,7 +1879,7 @@ export default function App() {
           scheduleCounterattack(activeMonster.uid, curLang);
           return {
             ...prev,
-            player: { ...movedPlayer, mana: nextMana },
+            player: { ...trainedPlayer, mana: nextMana },
             monsters: prev.monsters.map((m: MapMonster) =>
               m.uid === activeMonster.uid ? { ...m, hp: nextMonsterHp } : m,
             ),
@@ -2433,6 +2474,8 @@ export default function App() {
             levelBonus,
             gearAtk,
           );
+          const trainedAttack = trainWeaponSkill(prev.player, curLang);
+          if (trainedAttack.advanced) queueSfx(playSkillUpSfx);
           const nextMhp = Math.max(0, activeMonster.hp - dmg);
           const tpl = MONSTERS[activeMonster.templateId];
           const mName = curLang === "pt" ? tpl.namePt : tpl.name;
@@ -2462,10 +2505,13 @@ export default function App() {
               ? `Você atacou ${mName} com ${wName} causando ${dmg} de dano (HP ${nextMhp}/${activeMonster.maxHp}).`
               : `You hit ${mName} with ${wName} for ${dmg} damage (HP ${nextMhp}/${activeMonster.maxHp}).`,
           );
+          for (const line of trainedAttack.messages) {
+            logs = addLog(logs, "system", line);
+          }
 
           if (nextMhp === 0) {
             const victory = handleVictory(
-              prev.player,
+              trainedAttack.player,
               activeMonster,
               prev.monsters,
               prev.quests,
@@ -2506,6 +2552,7 @@ export default function App() {
 
           return {
             ...prev,
+            player: trainedAttack.player,
             monsters: updatedMonsters,
             combatTurn: nextTurn,
             logs,
@@ -2516,6 +2563,17 @@ export default function App() {
         if (action.type === "spell") {
           const sp = action.spell;
           const spName = curLang === "pt" ? sp.namePt : sp.name;
+
+          if (!hasLearnedSpell(prev.player, sp.id)) {
+            const msg = unlearnedSpellMessage(sp, prev.player, curLang);
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
 
           if (prev.player.mana < sp.manaCost) {
             pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "SEM MANA!" : "NO MANA!", "#0284c7");
@@ -2543,11 +2601,17 @@ export default function App() {
             return { ...prev, logs: addLog(prev.logs, "system", msg), nextLogId: logId };
           }
 
-          const nextPlayer: PlayerState = {
+          const spentPlayer: PlayerState = {
             ...prev.player,
             mana: prev.player.mana - sp.manaCost,
           };
+          const trainedMagic = trainMagic(spentPlayer, sp.manaCost, curLang);
+          const nextPlayer: PlayerState = trainedMagic.player;
+          if (trainedMagic.advanced) queueSfx(playSkillUpSfx);
           let logs = prev.logs;
+          for (const line of trainedMagic.messages) {
+            logs = addLog(logs, "system", line);
+          }
           queueSfx(() => playSpellSfx(sp.kind));
 
           if (sp.kind === "heal") {
@@ -2931,6 +2995,13 @@ export default function App() {
         partyRef.current,
         peersRef.current,
       );
+      if (!hasLearnedSpell(gameRef.current.player, "exura_sio")) {
+        const sio = EXTRA_TRAINER_SPELLS.find((entry) => entry.spell.id === "exura_sio")!.spell;
+        const msg = unlearnedSpellMessage(sio, gameRef.current.player, curLang);
+        speak(msg);
+        pushGameLog("blocked", msg);
+        return msg;
+      }
       const result = tryCastExuraSio(gameRef.current.player, playerIdRef.current, members, name, Math.random());
       if (!result.ok) {
         const msg =
@@ -2949,9 +3020,14 @@ export default function App() {
         pushGameLog("blocked", msg);
         return msg;
       }
-      const next: GameState = { ...gameRef.current, player: result.player };
+      const trained = trainMagic(result.player, 10, curLang);
+      if (trained.advanced) playSkillUpSfx();
+      const next: GameState = { ...gameRef.current, player: trained.player };
       gameRef.current = next;
       setGame(next);
+      if (trained.messages.length > 0) {
+        for (const line of trained.messages) pushGameLog("system", line);
+      }
       publishMmo({
         type: "party_heal",
         packetId: nextPacketId(),
@@ -2979,6 +3055,13 @@ export default function App() {
 
   const castExetaRes = useCallback((): string => {
     const curLang = langRef.current;
+    if (!hasLearnedSpell(gameRef.current.player, "exeta_res")) {
+      const tauntSpell = EXTRA_TRAINER_SPELLS.find((entry) => entry.spell.id === "exeta_res")!.spell;
+      const msg = unlearnedSpellMessage(tauntSpell, gameRef.current.player, curLang);
+      speak(msg);
+      pushGameLog("blocked", msg);
+      return msg;
+    }
     const result = tryCastExetaRes(gameRef.current.player, Date.now(), lastTauntAtRef.current);
     if (!result.ok) {
       const msg =
@@ -2998,9 +3081,14 @@ export default function App() {
       return msg;
     }
     lastTauntAtRef.current = Date.now();
-    const next: GameState = { ...gameRef.current, player: result.player };
+    const trainedTaunt = trainMagic(result.player, TAUNT_MANA_COST, curLang);
+    if (trainedTaunt.advanced) playSkillUpSfx();
+    const next: GameState = { ...gameRef.current, player: trainedTaunt.player };
     gameRef.current = next;
     setGame(next);
+    if (trainedTaunt.messages.length > 0) {
+      for (const line of trainedTaunt.messages) pushGameLog("system", line);
+    }
     tauntsRef.current = applyTaunt(tauntsRef.current, {
       guardianId: playerIdRef.current,
       x: result.player.x,
@@ -3274,6 +3362,36 @@ export default function App() {
       if (parsed.type === "trade_accept") return acceptTrade();
       if (parsed.type === "trade_decline" || parsed.type === "trade_cancel") return cancelCurrentTrade();
       if (parsed.type === "trade_confirm") return confirmCurrentTrade();
+      if (parsed.type === "spell_trainer_open") {
+        if (getZoneAt(gameRef.current.player.x, gameRef.current.player.y) !== "village") {
+          const msg =
+            curLang === "pt"
+              ? "O Mestre de Magias só ensina na Vila Segura."
+              : "The Spell Trainer only teaches in Safe Village.";
+          speak(msg);
+          return msg;
+        }
+        setShowTrainer(true);
+        const lines = listTrainerLines(gameRef.current.player, curLang);
+        const msg =
+          (curLang === "pt" ? "Mestre de Magias: " : "Spell Trainer: ") + lines.join(" · ");
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "learn_spell") {
+        const result = tryLearnSpell(gameRef.current, parsed.query, curLang);
+        gameRef.current = result.state;
+        setGame(result.state);
+        if (result.ok) setShowTrainer(true);
+        speak(result.message);
+        return result.message;
+      }
+      if (parsed.type === "skills_open") {
+        setShowSkills(true);
+        const msg = curLang === "pt" ? "Painel de habilidades aberto." : "Skills panel opened.";
+        speak(msg);
+        return msg;
+      }
       if (parsed.type === "account_open") {
         setShowAccount(true);
         setAccountDraft(gameRef.current.accountName);
@@ -3823,10 +3941,12 @@ export default function App() {
 
     const startClass = (vocation: VocationId, branchId: BranchId) => {
       unlockAudio();
-      let fresh = applyPersistedProgress(createInitialState(vocation, true, lang, branchId));
-      if (fresh.player.vocation !== vocation || fresh.player.branch !== branchId) {
-        fresh = switchClass(fresh, vocation, branchId, lang).state;
-      }
+      const account = loadAccount();
+      let fresh =
+        account.profiles.length > 0
+          ? (applyProfileById(createInitialState(vocation, true, lang, branchId), account.activeProfileId) ??
+            applyPersistedProgress(createInitialState(vocation, true, lang, branchId)))
+          : createInitialState(vocation, true, lang, branchId);
       clearCombatTimers();
       for (const timerId of respawnTimersRef.current) {
         window.clearTimeout(timerId);
@@ -3850,8 +3970,8 @@ export default function App() {
           </h1>
           <p className="caption">
             {lang === "pt"
-              ? "Escolha uma vocação e uma especialização. Na Vila Segura, diga \"mudar para mago\", \"virar naturalista\" ou \"escolher berserker\"."
-              : "Pick a vocation and a specialization. In Safe Village, say \"switch to mage\", \"become naturalist\", or \"choose berserker\"."}
+              ? "Escolha uma vocação e uma especialização. A vocação fica permanente. Para outra classe, crie outro personagem em Conta."
+              : "Pick a vocation and a specialization. The vocation stays permanent. Create another character in Account to play another class."}
           </p>
         </div>
         <div className="row-end picker-tools">
@@ -3984,24 +4104,6 @@ export default function App() {
             }}
           >
             {sfxEnabled ? "🔊 SFX: ON" : "🔇 SFX: OFF"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-compact"
-            onClick={() => {
-              clearCombatTimers();
-              for (const timerId of respawnTimersRef.current) {
-                window.clearTimeout(timerId);
-              }
-              respawnTimersRef.current = [];
-              setGame((g: GameState) => {
-                const next = { ...g, started: false };
-                gameRef.current = next;
-                return next;
-              });
-            }}
-          >
-            {lang === "pt" ? "Classe" : "Class"}
           </button>
         </div>
       </div>
@@ -4396,6 +4498,48 @@ export default function App() {
 
       {levelUpBanner ? <div className="level-up-banner">{levelUpBanner}</div> : null}
 
+      <div className="skills-panel" data-testid="skills-panel">
+        <button
+          type="button"
+          className="btn btn-compact skills-toggle"
+          data-testid="skills-toggle"
+          onClick={() => setShowSkills((open) => !open)}
+        >
+          {showSkills
+            ? lang === "pt"
+              ? "📊 Habilidades ▾"
+              : "📊 Skills ▾"
+            : lang === "pt"
+              ? "📊 Habilidades ▸"
+              : "📊 Skills ▸"}
+        </button>
+        {showSkills ? (
+          <div className="skills-list">
+            {SKILL_IDS.map((skillId) => {
+              const meta = SKILL_LABELS[skillId];
+              const progress = game.player.skills[skillId];
+              const pct = skillProgressPct(game.player, skillId);
+              return (
+                <div key={skillId} className="skill-row" data-testid={`skill-${skillId}`}>
+                  <div className="skill-label">
+                    <span>
+                      {meta.icon} {lang === "pt" ? meta.pt : meta.en} {progress.level}
+                    </span>
+                    <span>{pct}%</span>
+                  </div>
+                  <div className="bar-track">
+                    <div
+                      className={`bar-fill ${skillId === "magic" ? "bar-mp" : "bar-skill"}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+
       {activeMonster && activeMonsterTpl && (
         <div className="combat-bar">
           <strong>
@@ -4572,8 +4716,8 @@ export default function App() {
           {!activeMonster && inVillage ? (
             <div className="voice-hint">
               {lang === "pt"
-                ? 'Vila: "abrir depot", "mudar para mago", "virar naturalista", "escolher berserker", "escolher maldição", "escolher arqueiro".'
-                : 'Village: "open depot", "switch to mage", "become naturalist", "choose berserker", "choose curse", "choose archer".'}
+                ? 'Vila: "abrir depot", "mestre de magias", "aprender bola de fogo", "habilidades".'
+                : 'Village: "open depot", "spell trainer", "learn fireball", "skills".'}
             </div>
           ) : null}
           <div className="voice-option-grid">
@@ -4738,6 +4882,14 @@ export default function App() {
           <button
             type="button"
             className="btn"
+            data-testid="exura-starter"
+            onClick={() => runAction({ type: "spell", spell: STARTER_SPELL })}
+          >
+            Exura ({STARTER_SPELL.manaCost} MP)
+          </button>
+          <button
+            type="button"
+            className="btn"
             onClick={() => runAction({ type: "spell", spell: branch.spells[0] })}
           >
             {lang === "pt" ? branch.spells[0].namePt : branch.spells[0].name} ({branch.spells[0].manaCost} MP)
@@ -4778,6 +4930,14 @@ export default function App() {
           ) : null}
           {inVillage && (
             <>
+              <button
+                type="button"
+                className="btn"
+                data-testid="spell-trainer"
+                onClick={() => setShowTrainer(true)}
+              >
+                {lang === "pt" ? "🧙 Mestre de Magias" : "🧙 Spell Trainer"}
+              </button>
               <button type="button" className="btn" onClick={() => runAction({ type: "rest" })}>
                 {lang === "pt" ? "Fonte (Curar)" : "Fountain (Rest)"}
               </button>
@@ -5110,29 +5270,29 @@ export default function App() {
                 value={newProfileName}
                 onChange={(e: ChangeEvent<HTMLInputElement>) => setNewProfileName(e.target.value)}
               />
-              <div className="account-picks">
-                {(["knight", "mage", "healer", "archer"] as VocationId[]).map((vocation) => (
-                  <button
-                    key={vocation}
-                    type="button"
-                    className={`btn btn-compact${newProfileVoc === vocation ? " is-active" : ""}`}
-                    onClick={() => {
-                      setNewProfileVoc(vocation);
-                      setNewProfileBranch(VOCATIONS[vocation].defaultBranch);
-                    }}
-                  >
-                    {lang === "pt" ? VOCATIONS[vocation].namePt : VOCATIONS[vocation].name}
-                  </button>
-                ))}
-              </div>
-              <div className="account-picks">
-                {VOCATIONS[newProfileVoc].branches.map((branchId) => (
+              <div className="account-picks" data-testid="create-branch-picks">
+                {(
+                  [
+                    ["knight", "guardian"],
+                    ["knight", "berserker"],
+                    ["mage", "elemental"],
+                    ["mage", "curse"],
+                    ["healer", "classic"],
+                    ["healer", "naturalist"],
+                    ["archer", "sniper"],
+                    ["archer", "hunter"],
+                  ] as Array<[VocationId, BranchId]>
+                ).map(([vocation, branchId]) => (
                   <button
                     key={branchId}
                     type="button"
                     className={`btn btn-compact${newProfileBranch === branchId ? " is-active" : ""}`}
-                    onClick={() => setNewProfileBranch(branchId)}
+                    onClick={() => {
+                      setNewProfileVoc(vocation);
+                      setNewProfileBranch(branchId);
+                    }}
                   >
+                    {lang === "pt" ? VOCATIONS[vocation].namePt : VOCATIONS[vocation].name}{" "}
                     {lang === "pt" ? BRANCHES[branchId].namePt : BRANCHES[branchId].name}
                   </button>
                 ))}
@@ -5195,6 +5355,66 @@ export default function App() {
               >
                 {lang === "pt" ? "Importar código" : "Import code"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showTrainer && (
+        <div className="map-overlay">
+          <div className="map-modal trainer-modal" data-testid="trainer-modal">
+            <div className="map-head">
+              <strong>{lang === "pt" ? "🧙 Mestre de Magias" : "🧙 Spell Trainer"}</strong>
+              <button type="button" className="btn btn-compact" onClick={() => setShowTrainer(false)}>
+                {lang === "pt" ? "Fechar" : "Close"}
+              </button>
+            </div>
+            <p className="muted">
+              {lang === "pt"
+                ? "Você já conhece Exura. Aprenda as outras magias da sua vocação com ouro da mochila."
+                : "You already know Exura. Learn your vocation's other spells with backpack gold."}
+            </p>
+            <div className="trainer-list">
+              {trainerCatalogFor(game.player).map((entry) => {
+                const status = trainerSpellStatus(game.player, entry);
+                const name = lang === "pt" ? entry.spell.namePt : entry.spell.name;
+                const label =
+                  status === "learned"
+                    ? lang === "pt"
+                      ? "✅ Aprendida"
+                      : "✅ Learned"
+                    : status === "need_level"
+                      ? lang === "pt"
+                        ? `🔒 Requer Nível ${entry.requiredLevel}`
+                        : `🔒 Requires Level ${entry.requiredLevel}`
+                      : status === "need_gold"
+                        ? lang === "pt"
+                          ? `Faltam ${entry.goldCost - game.player.gold}g`
+                          : `Need ${entry.goldCost - game.player.gold}g more`
+                        : lang === "pt"
+                          ? `Aprender — ${entry.goldCost}g`
+                          : `Learn — ${entry.goldCost}g`;
+                return (
+                  <button
+                    key={entry.spell.id}
+                    type="button"
+                    className="btn trainer-row"
+                    data-testid={`learn-${entry.spell.id}`}
+                    disabled={status !== "available"}
+                    onClick={() => {
+                      const result = tryLearnSpell(gameRef.current, entry.spell.id, lang);
+                      gameRef.current = result.state;
+                      setGame(result.state);
+                      speak(result.message);
+                    }}
+                  >
+                    <span>
+                      {name} · Nv.{entry.requiredLevel}
+                    </span>
+                    <span className="faint">{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -5,7 +5,6 @@ import {
   applyUnequip,
   unequipBerserkerShield,
   createStarterEquipment,
-  getZoneAt,
   inventoryQty,
   normalizeText,
 } from "./helpers";
@@ -20,7 +19,7 @@ import type {
   VocationId,
 } from "./types";
 import { vocationPools } from "./stats";
-import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
+import { ensureGuardianClub } from "./weapons";
 
 export const POISON_DAMAGE = 3;
 export const POISON_TICKS = 3;
@@ -290,69 +289,21 @@ export function applyClassLoadout(player: PlayerState, vocation: VocationId, bra
   return ensureGuardianClub(unequipBerserkerShield(next));
 }
 
+export const PERMANENT_VOCATION_MESSAGE_PT =
+  "Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.";
+export const PERMANENT_VOCATION_MESSAGE_EN =
+  "Your vocation is permanent! Create another character in Account to play another class.";
+
 export function switchClass(
   state: GameState,
-  vocation: VocationId,
-  branch: BranchId,
+  _vocation: VocationId,
+  _branch: BranchId,
   lang: Lang,
 ): { ok: boolean; state: GameState; message: string } {
-  const voc = VOCATIONS[vocation];
-  const branchDef = BRANCHES[branch];
-  if (branchDef.vocation !== vocation) {
-    return {
-      ok: false,
-      state,
-      message:
-        lang === "pt"
-          ? "REGRA BLOQUEADA: Essa especialização não pertence a essa vocação."
-          : "RULE BLOCKED: That specialization does not belong to that vocation.",
-    };
-  }
-  if (state.activeMonsterUid || state.player.dead) {
-    return {
-      ok: false,
-      state,
-      message:
-        lang === "pt"
-          ? "REGRA BLOQUEADA: Troque de classe apenas na Vila Segura, fora de combate."
-          : "RULE BLOCKED: Switch class only in Safe Village, outside combat.",
-    };
-  }
-  if (getZoneAt(state.player.x, state.player.y) !== "village") {
-    return {
-      ok: false,
-      state,
-      message:
-        lang === "pt"
-          ? "REGRA BLOQUEADA: Troque de classe apenas na Vila Segura."
-          : "RULE BLOCKED: Switch class only in Safe Village.",
-    };
-  }
-  const hadShield = Boolean(state.player.equipment.shield);
-  const loaded = applyClassLoadout(state.player, vocation, branch);
-  const cleaned = unequipIllegalWeapon(loaded, state.depot);
-  const player = ensureGuardianClub(cleaned.player);
-  const vocName = lang === "pt" ? voc.namePt : voc.name;
-  const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
-  const weaponName = lang === "pt" ? branchDef.starterWeapon.namePt : branchDef.starterWeapon.name;
-  const shieldNote =
-    branch === "berserker" && hadShield
-      ? lang === "pt"
-        ? " Berserker não pode usar escudo! O escudo voltou para a mochila."
-        : " Berserker cannot use a shield! The shield returned to the backpack."
-      : "";
   return {
-    ok: true,
-    state: {
-      ...state,
-      player,
-      depot: cleaned.depot,
-      effects: EMPTY_EFFECTS,
-    },
-    message:
-      (lang === "pt"
-        ? `Você agora é ${vocName} · ${branchName}, com ${weaponName} equipado.`
-        : `You are now a ${vocName} · ${branchName}, wielding ${weaponName}.`) + shieldNote,
+    ok: false,
+    state,
+    message: lang === "pt" ? PERMANENT_VOCATION_MESSAGE_PT : PERMANENT_VOCATION_MESSAGE_EN,
   };
 }
 

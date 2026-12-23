@@ -151,7 +151,7 @@ const mageWithSword: GameState = {
     inventory: addInventoryItem(mage.player.inventory, ITEMS.iron_sword, 1),
   },
 };
-const switched = switchClass(
+const lockedSwitch = switchClass(
   {
     ...knight,
     player: {
@@ -165,15 +165,15 @@ const switched = switchClass(
   "elemental",
   "pt",
 );
-assert(switched.ok, "village vocation switch succeeds");
-assert(switched.state.player.equippedWeapon?.id === "apprentice_wand", "switch equips the mage starter wand");
+assert(!lockedSwitch.ok, "village vocation switch is permanently locked");
+assert(createInitialState("mage", true, "pt", "elemental").player.equippedWeapon?.id === "apprentice_wand", "new mage characters start with the apprentice wand");
 assert(
-  switched.state.player.equipment.weapon?.allowedVocations?.includes("mage") === true,
-  "switched mage never holds an illegal weapon",
+  mage.player.equipment.weapon?.allowedVocations?.includes("mage") === true,
+  "mage never starts holding an illegal weapon",
 );
 assert(
-  switched.state.player.inventory.some((entry) => entry.item.id === "iron_sword"),
-  "incompatible sword returns to the backpack after the vocation switch",
+  mageWithSword.player.inventory.some((entry) => entry.item.id === "iron_sword"),
+  "incompatible sword stays in the mage backpack",
 );
 
 const illegalMage = unequipIllegalWeapon(
@@ -190,26 +190,11 @@ assert(
   "stripped illegal weapon stays in the backpack",
 );
 
-const guardianWithSword = switchClass(
-  {
-    ...berserker,
-    player: {
-      ...berserker.player,
-      inventory: addInventoryItem(berserker.player.inventory, ITEMS.iron_sword, 1),
-      equipment: { ...berserker.player.equipment, weapon: ITEMS.iron_sword },
-      equippedWeapon: ITEMS.iron_sword,
-    },
-  },
-  "knight",
-  "guardian",
-  "pt",
-);
-assert(guardianWithSword.ok, "berserker can switch to guardian in the village");
-assert(guardianWithSword.state.player.equipment.weapon?.weaponFamily === "club", "switching to guardian equips a club", guardianWithSword.state.player.equipment.weapon?.id);
+const guardianCreated = createInitialState("knight", true, "pt", "guardian");
+assert(guardianCreated.player.equipment.weapon?.weaponFamily === "club", "new guardian characters start with a club", guardianCreated.player.equipment.weapon?.id);
 assert(
-  guardianWithSword.state.player.inventory.some((entry) => entry.item.id === "iron_sword") ||
-    guardianWithSword.state.depot.some((entry) => entry.item.id === "iron_sword"),
-  "switching to guardian moves the sword off the weapon slot",
+  !switchClass(berserker, "knight", "guardian", "pt").ok,
+  "berserker cannot switch into guardian after creation",
 );
 
 const strippedGuardian = unequipIllegalWeapon(

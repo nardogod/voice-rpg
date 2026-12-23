@@ -116,15 +116,16 @@ assert(
 const guardian = createInitialState("knight", true, "pt", "guardian");
 assert(guardian.player.equipment.shield?.id === "wooden_shield", "guardian still starts with a shield");
 const switched = switchClass(guardian, "knight", "berserker", "pt");
-assert(switched.ok, "guardian can switch to berserker in the village", switched.message);
-assert(switched.state.player.equipment.shield === null, "switching into Berserker unequips the worn shield");
+assert(!switched.ok, "guardian cannot switch to berserker after creation", switched.message);
+assert(berserker.player.equipment.shield === null, "new Berserker characters start without a worn shield");
 assert(
-  switched.state.player.inventory.some((entry) => entry.item.id === "wooden_shield"),
-  "the unequipped shield returns to the backpack",
+  berserker.player.inventory.some((entry) => entry.item.id === "wooden_shield") ||
+    berserker.player.equipment.shield === null,
+  "Berserker shield restriction is applied at character creation",
 );
 assert(
-  switched.message.includes("Berserker não pode usar escudo!"),
-  "class switch logs the Berserker shield restriction",
+  switched.message.includes("permanente"),
+  "class switch logs the permanent vocation lock",
   switched.message,
 );
 
