@@ -164,8 +164,9 @@ const lockedSwitch = switchClass(
   "mage",
   "elemental",
   "pt",
+  false,
 );
-assert(!lockedSwitch.ok, "village vocation switch is permanently locked");
+assert(!lockedSwitch.ok, "village vocation switch is permanently locked when the test flag is off");
 assert(createInitialState("mage", true, "pt", "elemental").player.equippedWeapon?.id === "apprentice_wand", "new mage characters start with the apprentice wand");
 assert(
   mage.player.equipment.weapon?.allowedVocations?.includes("mage") === true,
@@ -193,8 +194,8 @@ assert(
 const guardianCreated = createInitialState("knight", true, "pt", "guardian");
 assert(guardianCreated.player.equipment.weapon?.weaponFamily === "club", "new guardian characters start with a club", guardianCreated.player.equipment.weapon?.id);
 assert(
-  !switchClass(berserker, "knight", "guardian", "pt").ok,
-  "berserker cannot switch into guardian after creation",
+  !switchClass(berserker, "knight", "guardian", "pt", false).ok,
+  "berserker cannot switch into guardian when the test flag is off",
 );
 
 const strippedGuardian = unequipIllegalWeapon(

@@ -1,25 +1,29 @@
 import { BRANCHES, VOCATIONS } from "./data";
+import { canCarry } from "./capacity";
 import {
   addInventoryItem,
   applyEquip,
   applyUnequip,
   unequipBerserkerShield,
   createStarterEquipment,
+  getZoneAt,
   inventoryQty,
   normalizeText,
 } from "./helpers";
+import { TEST_ALLOW_VOCATION_SWITCH } from "./config";
 import type {
   BranchDef,
   BranchId,
   CombatEffects,
   GameState,
+  InventoryEntry,
   Lang,
   PlayerState,
   SpellDef,
   VocationId,
 } from "./types";
 import { vocationPools } from "./stats";
-import { ensureGuardianClub } from "./weapons";
+import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
 export const POISON_TICKS = 3;
@@ -294,16 +298,109 @@ export const PERMANENT_VOCATION_MESSAGE_PT =
 export const PERMANENT_VOCATION_MESSAGE_EN =
   "Your vocation is permanent! Create another character in Account to play another class.";
 
+function stashEquippedSlot(
+  player: PlayerState,
+  slot: "weapon" | "shield",
+  depot: InventoryEntry[],
+): { player: PlayerState; depot: InventoryEntry[]; movedToDepot: boolean } {
+  const item = player.equipment[slot];
+  if (!item) return { player, depot, movedToDepot: false };
+  let next = applyUnequip(player, slot);
+  if (inventoryQty(next.inventory, item.id) > 0) {
+    return { player: next, depot, movedToDepot: false };
+  }
+  if (canCarry(next, item, 1)) {
+    next = { ...next, inventory: addInventoryItem(next.inventory, item, 1) };
+    return { player: next, depot, movedToDepot: false };
+  }
+  const existing = depot.find((entry) => entry.item.id === item.id);
+  const nextDepot = existing
+    ? depot.map((entry) => (entry.item.id === item.id ? { ...entry, qty: entry.qty + 1 } : entry))
+    : [...depot, { item, qty: 1 }];
+  return { player: next, depot: nextDepot, movedToDepot: true };
+}
+
 export function switchClass(
   state: GameState,
-  _vocation: VocationId,
-  _branch: BranchId,
+  vocation: VocationId,
+  branch: BranchId,
   lang: Lang,
+  allowSwitch = TEST_ALLOW_VOCATION_SWITCH,
 ): { ok: boolean; state: GameState; message: string } {
+  if (!allowSwitch) {
+    return {
+      ok: false,
+      state,
+      message: lang === "pt" ? PERMANENT_VOCATION_MESSAGE_PT : PERMANENT_VOCATION_MESSAGE_EN,
+    };
+  }
+  const voc = VOCATIONS[vocation];
+  const branchDef = BRANCHES[branch];
+  if (branchDef.vocation !== vocation) {
+    return {
+      ok: false,
+      state,
+      message:
+        lang === "pt"
+          ? "REGRA BLOQUEADA: Essa especialização não pertence a essa vocação."
+          : "RULE BLOCKED: That specialization does not belong to that vocation.",
+    };
+  }
+  if (state.activeMonsterUid || state.player.dead) {
+    return {
+      ok: false,
+      state,
+      message:
+        lang === "pt"
+          ? "REGRA BLOQUEADA: Troque de classe apenas na Vila Segura, fora de combate."
+          : "RULE BLOCKED: Switch class only in Safe Village, outside combat.",
+    };
+  }
+  if (getZoneAt(state.player.x, state.player.y) !== "village") {
+    return {
+      ok: false,
+      state,
+      message:
+        lang === "pt"
+          ? "REGRA BLOQUEADA: Troque de classe apenas na Vila Segura."
+          : "RULE BLOCKED: Switch class only in Safe Village.",
+    };
+  }
+  const hadShield = Boolean(state.player.equipment.shield);
+  const stashedWeapon = stashEquippedSlot(state.player, "weapon", state.depot);
+  const stashedShield = stashEquippedSlot(stashedWeapon.player, "shield", stashedWeapon.depot);
+  const loaded = applyClassLoadout(stashedShield.player, vocation, branch);
+  const cleaned = unequipIllegalWeapon(loaded, stashedShield.depot);
+  const player = ensureGuardianClub(cleaned.player);
+  const movedToDepot = stashedWeapon.movedToDepot || stashedShield.movedToDepot || cleaned.movedToDepot;
+  const vocName = lang === "pt" ? voc.namePt : voc.name;
+  const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
+  const weaponName = lang === "pt" ? branchDef.starterWeapon.namePt : branchDef.starterWeapon.name;
+  const shieldNote =
+    branch === "berserker" && hadShield
+      ? lang === "pt"
+        ? " Berserker não pode usar escudo! O escudo voltou para a mochila."
+        : " Berserker cannot use a shield! The shield returned to the backpack."
+      : "";
+  const depotNote = movedToDepot
+    ? lang === "pt"
+      ? " A arma incompatível foi para o Depot porque a mochila estava cheia."
+      : " The incompatible weapon went to the Depot because the backpack was full."
+    : "";
   return {
-    ok: false,
-    state,
-    message: lang === "pt" ? PERMANENT_VOCATION_MESSAGE_PT : PERMANENT_VOCATION_MESSAGE_EN,
+    ok: true,
+    state: {
+      ...state,
+      player,
+      depot: cleaned.depot,
+      effects: EMPTY_EFFECTS,
+    },
+    message:
+      (lang === "pt"
+        ? `Você agora é ${vocName} · ${branchName}, com ${weaponName} equipado.`
+        : `You are now a ${vocName} · ${branchName}, wielding ${weaponName}.`) +
+      shieldNote +
+      depotNote,
   };
 }
 

@@ -188,22 +188,44 @@ assert(
 );
 
 const villageKnight = createInitialState("knight", true, "pt", "guardian");
-const toMage = switchClass(villageKnight, "mage", "curse", "pt");
-assert(!toMage.ok, "village class switch is permanently locked");
+const lockedMage = switchClass(villageKnight, "mage", "curse", "pt", false);
+assert(!lockedMage.ok, "TEST_ALLOW_VOCATION_SWITCH false keeps the permanent vocation lock");
 assert(
-  toMage.message === "Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.",
+  lockedMage.message === "Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.",
   "locked switch uses the permanent vocation message",
 );
-assert(toMage.state.player.vocation === "knight" && toMage.state.player.branch === "guardian", "locked switch keeps the original vocation");
+assert(lockedMage.state.player.vocation === "knight" && lockedMage.state.player.branch === "guardian", "locked switch keeps the original vocation");
+
+const toMage = switchClass(villageKnight, "mage", "curse", "pt", true);
+assert(toMage.ok, "TEST_ALLOW_VOCATION_SWITCH true allows a village class switch");
+assert(toMage.state.player.vocation === "mage" && toMage.state.player.branch === "curse", "test switch lands on mage curse");
+assert(toMage.state.player.equippedWeapon?.id === "apprentice_wand", "curse switch equips the apprentice wand");
+const swordKnight = {
+  ...villageKnight,
+  player: {
+    ...villageKnight.player,
+    inventory: villageKnight.player.inventory,
+    equipment: { ...villageKnight.player.equipment, weapon: ITEMS.iron_sword },
+    equippedWeapon: ITEMS.iron_sword,
+  },
+};
+const mageFromSword = switchClass(swordKnight, "mage", "elemental", "pt", true);
+assert(mageFromSword.ok, "test switch from a sword-wielding knight succeeds");
+assert(mageFromSword.state.player.equippedWeapon?.weaponFamily === "wand", "illegal sword is replaced by a wand");
+assert(
+  mageFromSword.state.player.inventory.some((entry) => entry.item.id === "iron_sword") ||
+    mageFromSword.state.depot.some((entry) => entry.item.id === "iron_sword"),
+  "incompatible sword returns to the backpack or depot",
+);
 
 const meadow = {
   ...villageKnight,
   player: { ...villageKnight.player, x: 12, y: 8 },
 };
-assert(!switchClass(meadow, "archer", "hunter", "pt").ok, "class switch stays locked outside the village");
+assert(!switchClass(meadow, "archer", "hunter", "pt", true).ok, "test class switch is blocked outside the village");
 
 const fighting = withMonster(villageKnight);
-assert(!switchClass(fighting, "healer", "classic", "pt").ok, "class switch stays locked in combat");
+assert(!switchClass(fighting, "healer", "classic", "pt", true).ok, "test class switch is blocked in combat");
 
 assert(migrateVocationId("paladin") === "archer", "legacy paladin migrates to archer");
 assert(migrateVocationId("sorcerer") === "mage", "legacy sorcerer migrates to mage");

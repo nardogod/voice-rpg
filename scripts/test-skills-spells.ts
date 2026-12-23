@@ -75,9 +75,11 @@ for (const entry of branches) {
   assert(!created.player.learnedSpells.includes(BRANCHES[entry.branch].spells[0].id), `${entry.branch} starts with branch spells locked`);
 }
 
-const locked = switchClass(createInitialState("knight", true, "pt", "guardian"), "mage", "elemental", "pt");
-assert(!locked.ok, "class-switch commands are rejected");
+const locked = switchClass(createInitialState("knight", true, "pt", "guardian"), "mage", "elemental", "pt", false);
+assert(!locked.ok, "class-switch commands are rejected when the test flag is off");
 assert(locked.message === PERMANENT_VOCATION_MESSAGE_PT, "class-switch rejection uses the permanent vocation message");
+const unlocked = switchClass(createInitialState("knight", true, "pt", "guardian"), "mage", "elemental", "pt", true);
+assert(unlocked.ok && unlocked.state.player.vocation === "mage", "class-switch succeeds in town when the test flag is on");
 assert(
   parseCommand("mudar para mago", {
     lang: "pt",
