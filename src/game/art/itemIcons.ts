@@ -510,6 +510,11 @@ export const MATERIAL_VISUALS: Record<MaterialId, ItemVisual> = {
   ironwood: { shape: "log", palette: { primary: "#5a4a58", secondary: "#2f2630", accent: "#b7a7d8" } },
   moonfiber: { shape: "silk", palette: { primary: "#8fb8e8", secondary: "#3a4a8a", accent: "#ffffff" } },
   thickhide: { shape: "hide", palette: { primary: "#7a3f34", secondary: "#c98a6a", accent: "#ffcf8a" } },
+  claw: { shape: "tusk", palette: { primary: "#6a5a66", secondary: "#2f2630", accent: "#c9976a" } },
+  venom: { shape: "potion", palette: { primary: "#8fd23c", secondary: "#2f5a2c", accent: "#e4ff9a" } },
+  horn: { shape: "horn", palette: { primary: "#d8b98a", secondary: "#7a4a2c", accent: "#fff0cf" } },
+  gem: { shape: "ore", palette: { primary: "#3a8fb0", secondary: "#a8f0ff", accent: "#ffffff" } },
+  bone: { shape: "bone", palette: { primary: "#e8e0cf", secondary: "#8a7a9a", accent: "#b06ad8" } },
   dust: { shape: "pouch", palette: { primary: "#4a8fd8", secondary: "#ff8a3c", accent: "#fff0a8" } },
 };
 

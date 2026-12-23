@@ -19,6 +19,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     bodyColor: "#8d6e63",
     eyeColor: "#ff5252",
     drops: [
+      { itemId: "ratcatcher_hood", chance: 0.06 },
       { itemId: "health_potion", chance: 0.25 },
       { itemId: "mana_potion", chance: 0.15 },
     ],
@@ -64,6 +65,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     bodyColor: "#a1887f",
     eyeColor: "#ffd54f",
     drops: [
+      { itemId: "miner_helmet", chance: 0.07 },
       { itemId: "mana_potion", chance: 0.3 },
       { itemId: "torch", chance: 0.35 },
       { itemId: "iron_sword", chance: 0.25 },
@@ -89,6 +91,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     bodyColor: "#607d8b",
     eyeColor: "#ffab40",
     drops: [
+      { itemId: "deep_hammer", chance: 0.07 },
       { itemId: "health_potion", chance: 0.35 },
       { itemId: "dwarven_axe", chance: 0.28 },
       { itemId: "runic_wand", chance: 0.24 },
@@ -114,6 +117,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     bodyColor: "#558b2f",
     eyeColor: "#ff1744",
     drops: [
+      { itemId: "warband_boots", chance: 0.07 },
       { itemId: "health_potion", chance: 0.4 },
       { itemId: "dwarven_axe", chance: 0.35 },
       { itemId: "runic_wand", chance: 0.3 },
@@ -137,6 +141,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     bodyColor: "#37474f",
     eyeColor: "#ff1744",
     drops: [
+      { itemId: "weaver_shoes", chance: 0.07 },
       { itemId: "dwarven_axe", chance: 0.45 },
       { itemId: "runic_wand", chance: 0.45 },
       { itemId: "dwarf_ring", chance: 0.4 },

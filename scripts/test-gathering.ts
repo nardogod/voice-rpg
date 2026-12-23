@@ -2,6 +2,7 @@ import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/co
 import { castRecall, recallPrice } from "../src/game/combat/escape.ts";
 import { equipBlock } from "../src/game/combat/weapons.ts";
 import { BRANCHES, GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
+import { TROPHIES, trophyFrom } from "../src/game/content/trophies.ts";
 import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
 import { createInitialState, isWalkable } from "../src/game/helpers.ts";
 import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
@@ -83,9 +84,17 @@ const old = someone("hunter");
 const dressed = retailor({ ...old, equipment: { ...old.equipment, armor: ITEMS.orc_armor }, progress: { ...old.progress, forge: { orc_armor: 4 } } });
 check(dressed.equipment.armor?.id === "stalker_coat" && dressed.progress.forge.stalker_coat === 4, "old saves keep the worth of what they wore");
 const falls = new Set(Object.values(MONSTERS).flatMap((tpl) => tpl.drops.map((drop) => drop.itemId)));
-check(Object.keys(FOUND_ITEMS).filter((id) => !id.startsWith("bundle_")).every((id) => falls.has(id)), "every found piece falls from somebody");
+check(Object.keys(FOUND_ITEMS).filter((id) => !id.startsWith("bundle_")).every((id) => falls.has(id) || RECIPES.some((row) => row.itemId === id)), "every found piece falls from somebody or is made of trophies");
 check(RECIPES.every((row) => Object.keys(row.materials).length > 0) && RECIPES.some((row) => row.materials.wood) && RECIPES.some((row) => row.materials.fiber), "the workshop uses what is gathered");
 check(BUNDLED.every((id) => ITEMS[bundleId(id)]?.kind === "consumable"), "materials can be tied to trade with friends");
+
+// Trophies
+const families = Object.values(TROPHIES).flat() as string[];
+check(Object.keys(MONSTERS).every((id) => families.filter((entry) => entry === id).length === 1) && families.every((id) => MONSTERS[id]), "every monster belongs to one family", Object.keys(MONSTERS).filter((id) => !families.includes(id)));
+check(trophyFrom("orc", false, () => 0)[0]?.[0] === "horn" && trophyFrom("orc", false, () => 0.9).length === 0 && trophyFrom("dragon", true)[0][1] === 2, "one in four leaves it, a boss always does");
+check((Object.keys(TROPHIES) as MaterialId[]).every((id) => RECIPES.some((row) => row.materials[id])), "the workshop has a use for each trophy");
+const own = Object.values(MONSTERS).filter((tpl) => !tpl.drops.some((drop) => ITEMS[drop.itemId].kind !== "consumable" && Object.values(MONSTERS).filter((other) => other.drops.some((entry) => entry.itemId === drop.itemId)).length === 1));
+check(own.length === 0, "every monster drops a piece that no other does", own.map((tpl) => tpl.id));
 
 // Paths
 const mage = { ...hero("elemental", 12, 2, true), x: 5, y: 8, progress: { ...hero("elemental", 12, 2, true).progress, path: undefined, materials: {} as Partial<Record<MaterialId, number>> } };

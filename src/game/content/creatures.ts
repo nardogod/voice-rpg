@@ -9,7 +9,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 16, minAtk: 4, maxAtk: 6, xp: 16, minGold: 3, maxGold: 8,
     weak: ["ice"], resist: ["earth"],
     bodyColor: "#6fa03c", eyeColor: "#ffd23f",
-    drops: [{ itemId: "health_potion", chance: 0.2 }],
+    drops: [{ itemId: "serpent_ring", chance: 0.06 }, { itemId: "health_potion", chance: 0.2 }],
   },
   goblin: {
     id: "goblin", name: "Goblin", namePt: "Goblin", level: 2, zone: "forest", wits: ["throw"],
@@ -45,7 +45,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 118, minAtk: 17, maxAtk: 23, xp: 80, minGold: 18, maxGold: 28,
     weak: ["fire", "holy"], resist: ["death"],
     bodyColor: "#e4ddc8", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "torch", chance: 0.3 }, { itemId: "brass_shield", chance: 0.14 }, { itemId: "iron_sword", chance: 0.2 }, { itemId: "ringer_key", chance: 0.03 }],
+    drops: [{ itemId: "rib_shield", chance: 0.07 }, { itemId: "torch", chance: 0.3 }, { itemId: "brass_shield", chance: 0.14 }, { itemId: "iron_sword", chance: 0.2 }, { itemId: "ringer_key", chance: 0.03 }],
   },
   orc_spearman: {
     id: "orc_spearman", name: "Orc Spearman", namePt: "Orc Lanceiro", level: 6, zone: "warroad", wits: ["throw"],
@@ -53,14 +53,14 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 158, minAtk: 20, maxAtk: 27, xp: 104, minGold: 24, maxGold: 36,
     weak: ["holy", "death"],
     bodyColor: "#6fa03c", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "health_potion", chance: 0.35 }, { itemId: "chain_armor", chance: 0.12 }, { itemId: "hunter_bow", chance: 0.1 }],
+    drops: [{ itemId: "raider_legs", chance: 0.07 }, { itemId: "health_potion", chance: 0.35 }, { itemId: "chain_armor", chance: 0.12 }, { itemId: "hunter_bow", chance: 0.1 }],
   },
   ghoul: {
     id: "ghoul", name: "Ghoul", namePt: "Carniçal", level: 7, zone: "crypt", wits: ["venom", "swift"],
     maxHp: 200, minAtk: 23, maxAtk: 30, xp: 148, minGold: 26, maxGold: 42,
     weak: ["fire", "holy"], resist: ["death"],
     bodyColor: "#7d8a78", eyeColor: "#ffd23f",
-    drops: [{ itemId: "mana_potion", chance: 0.4 }, { itemId: "runic_wand", chance: 0.18 }, { itemId: "dwarf_ring", chance: 0.1 }, { itemId: "ringer_key", chance: 0.05 }],
+    drops: [{ itemId: "grave_shroud", chance: 0.07 }, { itemId: "mana_potion", chance: 0.4 }, { itemId: "runic_wand", chance: 0.18 }, { itemId: "dwarf_ring", chance: 0.1 }, { itemId: "ringer_key", chance: 0.05 }],
   },
   orc_shaman: {
     id: "orc_shaman", name: "Orc Shaman", namePt: "Orc Xamã", level: 8, zone: "warroad", wits: ["throw", "guard", "tend"], magic: { pt: "Reza de Guerra", en: "War Prayer", element: "energy" },
@@ -75,7 +75,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 240, minAtk: 28, maxAtk: 36, xp: 190, minGold: 40, maxGold: 60,
     weak: ["ice"], resist: ["fire"],
     bodyColor: "#8a5a38", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "health_potion", chance: 0.45 }, { itemId: "dwarven_axe", chance: 0.2 }, { itemId: "steel_boots", chance: 0.06 }, { itemId: "maze_key", chance: 0.04 }],
+    drops: [{ itemId: "maze_axe", chance: 0.06 }, { itemId: "health_potion", chance: 0.45 }, { itemId: "dwarven_axe", chance: 0.2 }, { itemId: "steel_boots", chance: 0.06 }, { itemId: "maze_key", chance: 0.04 }],
   },
   orc_berserker: {
     id: "orc_berserker", name: "Orc Berserker", namePt: "Orc Berserker", level: 9, zone: "fortress", wits: ["rage", "charge", "swift"],
@@ -90,7 +90,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 330, minAtk: 33, maxAtk: 42, xp: 290, minGold: 60, maxGold: 90,
     weak: ["energy"], resist: ["earth"],
     bodyColor: "#c08a62", eyeColor: "#3a86c8",
-    drops: [{ itemId: "strong_health_potion", chance: 0.35 }, { itemId: "steel_legs", chance: 0.07 }, { itemId: "tower_shield", chance: 0.07 }, { itemId: "maze_key", chance: 0.05 }],
+    drops: [{ itemId: "boulder_shield", chance: 0.06 }, { itemId: "strong_health_potion", chance: 0.35 }, { itemId: "steel_legs", chance: 0.07 }, { itemId: "tower_shield", chance: 0.07 }, { itemId: "maze_key", chance: 0.05 }],
   },
   necromancer: {
     id: "necromancer", name: "Necromancer", namePt: "Necromante", boss: true, level: 10, zone: "crypt", wits: ["throw", "guard", "venom", "summon"], magic: { pt: "Chamado da Cripta", en: "Call of the Crypt", element: "death" },
@@ -98,14 +98,14 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 390, minAtk: 33, maxAtk: 41, xp: 480, minGold: 120, maxGold: 200,
     weak: ["holy", "fire"], resist: ["death", "ice"],
     bodyColor: "#3a2a52", eyeColor: "#b8ff5a",
-    drops: [{ itemId: "strong_mana_potion", chance: 1 }, { itemId: "arcane_hat", chance: 0.2 }, { itemId: "arcane_robe", chance: 0.1 }, { itemId: "ringer_key", chance: 0.25 }],
+    drops: [{ itemId: "grave_rod", chance: 0.15 }, { itemId: "strong_mana_potion", chance: 1 }, { itemId: "arcane_hat", chance: 0.2 }, { itemId: "arcane_robe", chance: 0.1 }, { itemId: "ringer_key", chance: 0.25 }],
   },
   bell_ringer: {
     id: "bell_ringer", name: "The Ringer", namePt: "O Sineiro", boss: true, level: 9, zone: "belfry", wits: ["charge", "summon", "freeze"], magic: { pt: "Dobre Fúnebre", en: "Funeral Toll", element: "death" },
     maxHp: 380, minAtk: 27, maxAtk: 34, xp: 560, minGold: 90, maxGold: 140,
     weak: ["holy", "energy"], resist: ["death", "earth"],
     bodyColor: "#5a5468", eyeColor: "#8ff5d0",
-    drops: [{ itemId: "strong_health_potion", chance: 1 }, { itemId: "steel_helmet", chance: 0.2 }, { itemId: "arcane_hat", chance: 0.2 }],
+    drops: [{ itemId: "tolling_ring", chance: 0.3 }, { itemId: "strong_health_potion", chance: 1 }, { itemId: "steel_helmet", chance: 0.2 }, { itemId: "arcane_hat", chance: 0.2 }],
   },
   architect: {
     id: "architect", name: "The Architect", namePt: "O Arquiteto", boss: true, level: 13, zone: "maze", wits: ["charge", "summon", "frenzy"], magic: { pt: "Desabamento", en: "Cave-in", element: "earth" },

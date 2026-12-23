@@ -1,3 +1,4 @@
+import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
 import { useEffect } from "react";
 import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
@@ -432,6 +433,7 @@ export function JourneyModal({
           const next = BESTIARY_STAGES[stage];
           const known = kills > 0;
           const tpl = MONSTERS[id];
+          const trophy = trophyOf(id);
           const places = [...new Set([...INITIAL_SPAWNS, ...CRAWL_LIST.flatMap((entry) => entry.spawns)].filter((spawn) => spawn.templateId === id).map((spawn) => getZoneName(getZoneAt(spawn.x, spawn.y), lang)))];
           return (
             <div key={id} className={`journey-row bestiary-row${known ? "" : " is-unknown"}`} data-testid={`beast-${id}`}>
@@ -469,6 +471,11 @@ export function JourneyModal({
                         </span>
                       );
                     })}
+                    {trophy ? (
+                      <span title={MATERIALS[trophy][pt ? "namePt" : "name"]}>
+                        <MaterialIcon id={trophy} size={22} /> {tpl.boss ? "x2" : rarity(TROPHY_CHANCE)}
+                      </span>
+                    ) : null}
                   </span>
                 ) : null}
               </div>

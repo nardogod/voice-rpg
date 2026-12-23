@@ -40,5 +40,26 @@ export const FOUND_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   weapon("seven_lights", ["Seven Lights", "Sete Luzes"], 17, "wand", "mage", [31, 50, 40], p("#8a4ad8", "#4a2478", "#fff0a8"), { range: 3, element: "energy", spellBonus: 19 }),
   wear("hydra_armor", ["Hydra Cuirass", "Couraça da Hidra"], "armor", 20, 95, p("#3f8fa8", "#1f4a5a", "#ffe27a"), 40, { minLevel: 18 }),
   wear("hollow_hat", ["Hollow Hat", "Chapéu Oco"], "helmet", 6, 8, p("#3f3552", "#221c30", "#b8ff5a"), 32, { minLevel: 18, magicLevel: 4, manaRegen: 2 }, "hat"),
+  // The older creatures, each with a piece of its own too.
+  wear("ratcatcher_hood", ["Ratcatcher Hood", "Capuz do Caça-Ratos"], "helmet", 2, 7, p("#7a6a5c", "#4a3a34", "#e8a0a8"), 4, { minLevel: 2, make: "leather" }),
+  ring("serpent_ring", ["Serpent Ring", "Anel da Serpente"], 2, 1, 4, p("#6fae4a", "#33502a", "#ffe27a")),
+  wear("miner_helmet", ["Miner Helmet", "Elmo de Mineiro"], "helmet", 4, 26, p("#a88a4a", "#5a4a30", "#fff0a8"), 5, { minLevel: 4 }),
+  wear("rib_shield", ["Rib Shield", "Escudo de Costelas"], "shield", 6, 34, p("#e0d8c4", "#6d6a75", "#a8364a"), 6, { minLevel: 5 }),
+  wear("raider_legs", ["Raider Trousers", "Calça do Saqueador"], "legs", 6, 20, p("#7a5a34", "#3f4a2a", "#efe3c4"), 12, { minLevel: 6, make: "leather" }),
+  weapon("deep_hammer", ["Deep Hammer", "Martelo das Profundezas"], 6, "club", "knight", [6, 10, 10], p("#7a8296", "#4a3a2c", "#ffb84a"), { defense: 12, stun: 22, weight: 42 }),
+  wear("grave_shroud", ["Grave Shroud", "Mortalha"], "armor", 5, 18, p("#7f8f78", "#3f4a40", "#d8e0b8"), 19, { minLevel: 7, magicLevel: 2 }, "robe"),
+  wear("warband_boots", ["Warband Boots", "Botas do Bando"], "boots", 5, 24, p("#6a7a3c", "#3a2f24", "#e8d8a8"), 14, { minLevel: 7 }),
+  weapon("maze_axe", ["Maze Axe", "Machado do Labirinto"], 8, "axe", "knight", [20, 28, 34], p("#b0a8b8", "#7a3a2a", "#ffcf5a"), { defense: 8, weight: 42 }),
+  wear("weaver_shoes", ["Weaver Shoes", "Sapatos da Tecelã"], "boots", 3, 8, p("#4a3a63", "#241a34", "#ff5a6a"), 18, { minLevel: 9, magicLevel: 2, manaRegen: 1, make: "cloth" }),
+  ring("tolling_ring", ["Tolling Ring", "Anel das Badaladas"], 9, 9, 22, p("#c89a3a", "#5a4020", "#fff0c0")),
+  weapon("grave_rod", ["Grave Rod", "Cajado do Túmulo"], 10, "rod", "healer", [21, 34, 27], p("#5a3f78", "#2a1c3a", "#a8f05a"), { range: 3, element: "death", spellBonus: 13 }),
+  wear("boulder_shield", ["Boulder Shield", "Escudo de Rocha"], "shield", 12, 80, p("#9a8f80", "#5a5248", "#d8c8a8"), 18, { minLevel: 10 }),
+
+  // Rings of the trophies: made in the workshop, one for each family.
+  ring("claw_ring", ["Claw Ring", "Anel da Garra"], 5, 1, 13, p("#8a6a5a", "#3a2a2c", "#ffcf8a")),
+  ring("venom_ring", ["Venom Ring", "Anel do Veneno"], 8, 4, 22, p("#5a9a3c", "#23381f", "#d8ff7a")),
+  ring("horn_ring", ["Horn Ring", "Anel do Chifre"], 10, 14, 16, p("#d0a874", "#6a4028", "#fff0cf")),
+  ring("gem_ring", ["Gem Ring", "Anel da Gema"], 12, 8, 27, p("#4aa8c8", "#1f4a63", "#eaffff")),
+  ring("bone_ring", ["Bone Ring", "Anel do Osso"], 18, 9, 34, p("#e0d8c8", "#6a5a80", "#c07ae8")),
   weapon("eclipse_spear", ["Dusk Spear", "Lança do Crepúsculo"], 20, "spear", "archer", [35, 48, 58], p("#1f1a36", "#4a3a7a", "#ffb03a"), { range: 5, weight: 22 }),
 ]);

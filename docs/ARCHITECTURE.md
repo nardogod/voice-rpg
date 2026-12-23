@@ -411,6 +411,10 @@ The Ringer's Crypt counts how much of it is beaten: 80% opens the boss, 100% tur
 - **The chest**: gold is split; for each item everyone says "quero" or "passo" (30 s, silence passes). Those whose class can wear it go first, then a roll decides. Materials are shared out to all.
 - `scripts/test-group.ts` covers the rules, not the network.
 
+## Drops and trophies
+
+Every monster drops one piece of gear that no other does (`test-gathering` checks it). `content/trophies.ts` puts each monster in one of five families; one kill in four leaves the trophy of the family and a boss always leaves two. Trophies make the five family rings and enter forge steps +4 (horn) and +5 (bone). The best gear still comes from the workshop and the forge.
+
 ## How the scene is painted
 
 - `art/palette.ts`: 64 colours shared by creatures, people, scenery, gear and icons. `Pix.toCanvas()` moves any colour to the closest one; `toCanvas(true)` keeps it, which only the ground does.

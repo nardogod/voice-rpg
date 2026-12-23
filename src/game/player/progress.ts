@@ -30,6 +30,12 @@ export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromP
   moonfiber: { name: "Moon Fiber", namePt: "Fibra Lunar", from: "Moon flax, Harvesting 15", fromPt: "Linho lunar, Colheita 15" },
   thickhide: { name: "Thick Hide", namePt: "Couro Grosso", from: "Great beasts, Skinning 15", fromPt: "Feras grandes, Esfola 15" },
   dust: { name: "Elemental Dust", namePt: "Poeira Elemental", from: "Monsters of level 5 and up", fromPt: "Monstros de nível 5 ou mais" },
+  // Trophies, one for each family of monsters (content/trophies.ts).
+  claw: { name: "Sharp Claw", namePt: "Garra Afiada", from: "Beasts and winged ones", fromPt: "Feras e alados" },
+  venom: { name: "Venom Gland", namePt: "Glândula de Veneno", from: "Snakes, toads and spiders", fromPt: "Cobras, sapos e aranhas" },
+  horn: { name: "Broken Horn", namePt: "Chifre Partido", from: "Orcs, trolls and minotaurs", fromPt: "Orcs, trolls e minotauros" },
+  gem: { name: "Raw Gem", namePt: "Gema Bruta", from: "Dwarves, golems and lanterns", fromPt: "Anões, golens e lanternas" },
+  bone: { name: "Cursed Bone", namePt: "Osso Amaldiçoado", from: "The undead", fromPt: "Mortos-vivos" },
   scale: { name: "Ancient Scale", namePt: "Escama Ancestral", from: "the Dragon Abyss, AFK", fromPt: "Abismo do Dragão, só no AFK" },
 };
 const DUNGEON_IDS = ["den", "mine", "tomb", "warcamp", "nest", "abyss"];
@@ -105,8 +111,8 @@ const FORGE_COSTS: { gold: number; materials: Partial<Record<MaterialId, number>
   { gold: 20, materials: { hide: 6 } },
   { gold: 60, materials: { hide: 10, ore: 6 } },
   { gold: 150, materials: { ore: 14, tusk: 8 } },
-  { gold: 350, materials: { tusk: 16, silk: 10 } },
-  { gold: 800, materials: { silk: 20, crest: 2 } },
+  { gold: 350, materials: { tusk: 14, silk: 8, horn: 3 } },
+  { gold: 800, materials: { silk: 16, crest: 2, bone: 4 } },
 ];
 
 export const BESTIARY_STAGES = [

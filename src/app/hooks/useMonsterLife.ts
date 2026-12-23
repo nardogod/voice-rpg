@@ -9,6 +9,7 @@ import { isWalkable, randInt } from "../../game/helpers";
 import type { RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
+import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
 import { MATERIALS, recordKill } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
@@ -96,7 +97,7 @@ export function useMonsterLife(app: State & Feedback) {
     lootLines.push(...journey.lines);
     const skinned = skin(player, tpl.id, curLang);
     player = skinned.player;
-    const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss)];
+    const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss)];
     lootLines.push(...skinned.lines);
     if (extras.length > 0) {
       const materials = { ...player.progress.materials };

@@ -103,7 +103,7 @@ export type ItemShape =
   | "tusk"
   | "silk"
   | "crest";
-export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale" | "wood" | "fiber" | "blackore" | "ironwood" | "moonfiber" | "thickhide" | "dust";
+export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale" | "wood" | "fiber" | "blackore" | "ironwood" | "moonfiber" | "thickhide" | "dust" | "claw" | "venom" | "horn" | "gem" | "bone";
 export type TileType =
   | "grass"
   | "dark_grass"
