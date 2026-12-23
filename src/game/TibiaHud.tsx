@@ -2,6 +2,7 @@ import { capTone, carriedWeight, freeCap, maxCap } from "./capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "./coins";
 import { ItemIcon } from "./icons";
 import { isItemEquipped } from "./helpers";
+import { weaponAllowedFor, weaponRestrictionMessage } from "./weapons";
 import type { EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState } from "./types";
 
 export type HudContainer = "bag" | "depot";
@@ -327,6 +328,8 @@ export function TibiaHud({
                   return <div key={`empty-${index}`} className="tibia-slot tibia-slot-empty" />;
                 }
                 const equipped = !showingDepot && isItemEquipped(player, entry.item.id);
+                const incompatible =
+                  !showingDepot && entry.item.kind === "weapon" && !weaponAllowedFor(player, entry.item);
                 const selected =
                   (selection?.kind === "bag" && !showingDepot && selection.itemId === entry.item.id) ||
                   (selection?.kind === "depot" && showingDepot && selection.itemId === entry.item.id);
@@ -334,7 +337,7 @@ export function TibiaHud({
                   <button
                     key={`${entry.item.id}-${index}`}
                     type="button"
-                    className={`tibia-slot${equipped ? " is-equipped" : ""}${selected ? " is-selected" : ""}`}
+                    className={`tibia-slot${equipped ? " is-equipped" : ""}${selected ? " is-selected" : ""}${incompatible ? " is-incompatible" : ""}`}
                     aria-label={itemName(entry.item, lang)}
                     onClick={() =>
                       onSelect({
@@ -521,11 +524,13 @@ function renderActionBar({
   }
 
   const equipped = isItemEquipped(player, selectedItem.id);
+  const incompatible = selectedItem.kind === "weapon" && !weaponAllowedFor(player, selectedItem);
   return (
     <>
       <div className="tibia-action-copy">
         <strong>{itemName(selectedItem, lang)}</strong>
         <span>{conciseItemStats(selectedItem)}</span>
+        {incompatible ? <span className="incompatible-tag">{weaponRestrictionMessage(player.vocation, lang)}</span> : null}
       </div>
       <div className="tibia-action-btns">
         {showingDepot || selection.kind === "depot" ? (

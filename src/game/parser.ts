@@ -407,6 +407,16 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "depot_deposit", itemQuery: query };
   }
 
+  if (
+    /\b(recuperar lapide|pegar lapide|abrir lapide|pegar itens|recover gravestone|loot gravestone|open gravestone|get items|take gravestone)\b/.test(
+      norm,
+    ) ||
+    norm === "lapide" ||
+    norm === "gravestone"
+  ) {
+    return { type: "recover_gravestone" };
+  }
+
   const withdrawMatch =
     cleaned.match(/(?:withdraw|retrieve|take)\s+(.+)/i) ??
     cleaned.match(/(?:retirar|sacar|pegar)\s+(?:a\s+|o\s+|as\s+|os\s+|uma\s+|um\s+)?(.+)/i);

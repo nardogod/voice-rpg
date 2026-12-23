@@ -9,6 +9,7 @@ import {
   createInitialMonsters,
   createInitialQuests,
 } from "./data";
+import { weaponAllowedFor } from "./weapons";
 import type {
   BranchId,
   CombatEffects,
@@ -190,6 +191,7 @@ export function applyEquip(player: PlayerState, item: ItemDef): PlayerState {
   const slot = slotForItem(item);
   if (!slot) return player;
   if (berserkerCannotUseShield(player, item)) return player;
+  if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return player;
   if (slot === "ring") {
     return { ...player, equippedRing: item };
   }
@@ -290,6 +292,7 @@ export function createInitialState(
     combatTurn: null,
     effects: EMPTY_EFFECTS,
     deathReport: null,
+    gravestones: [],
     hunt: null,
     huntReport: null,
     accountName: "Conta Local",

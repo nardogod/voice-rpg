@@ -1,5 +1,6 @@
 import { VOCATIONS } from "./data";
 import { goldFromStacks } from "./coins";
+import { spawnGravestone } from "./gravestone";
 import { applyUnequip, equippedCount, removeInventoryItem, slotForItem } from "./helpers";
 import type { DeathDrop, DeathReport, GameState, Lang, PlayerState } from "./types";
 
@@ -76,13 +77,21 @@ export function formatDeathReport(report: DeathReport, lang: Lang): string {
       report.nextLevel < report.previousLevel
         ? ` Nível caiu de ${report.previousLevel} para ${report.nextLevel}.`
         : "";
-    return `Relatório de morte: perdeu ${report.xpLost} XP.${levelNote} Itens perdidos: ${drops}. O Depot permanece 100% seguro.`;
+    const graveNote =
+      report.drops.length > 0
+        ? ` Você morreu em (${report.x}, ${report.y})! Seus itens caídos ficaram na sua lápide — volte lá para recuperar.`
+        : ` Você morreu em (${report.x}, ${report.y}).`;
+    return `Relatório de morte: perdeu ${report.xpLost} XP.${levelNote} Itens perdidos: ${drops}. O Depot permanece 100% seguro.${graveNote}`;
   }
   const levelNote =
     report.nextLevel < report.previousLevel
       ? ` Level dropped from ${report.previousLevel} to ${report.nextLevel}.`
       : "";
-  return `Death report: lost ${report.xpLost} XP.${levelNote} Items lost: ${drops}. The Depot remains 100% safe.`;
+  const graveNote =
+    report.drops.length > 0
+      ? ` You died at (${report.x}, ${report.y})! Your dropped items remain on your gravestone — return there to recover them.`
+      : ` You died at (${report.x}, ${report.y}).`;
+  return `Death report: lost ${report.xpLost} XP.${levelNote} Items lost: ${drops}. The Depot remains 100% safe.${graveNote}`;
 }
 
 export function applyDeathPenalty(
@@ -150,14 +159,19 @@ export function applyDeathPenalty(
     nextLevel: player.level,
     drops,
     depotSafe: true,
+    x: state.player.x,
+    y: state.player.y,
   };
 
   return {
     report,
-    state: {
-      ...state,
-      player,
-      deathReport: report,
-    },
+    state: spawnGravestone(
+      {
+        ...state,
+        player,
+        deathReport: report,
+      },
+      drops,
+    ),
   };
 }

@@ -31,6 +31,8 @@ import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capa
 import { COMBAT_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
 import { goldFromStacks, spendGoldValue } from "./game/coins";
 import { applyDeathPenalty, formatDeathReport } from "./game/death";
+import { nearbyGravestone, recoverGravestone } from "./game/gravestone";
+import { weaponAllowedFor, weaponRestrictionMessage } from "./game/weapons";
 import {
   claimAfkHunt,
   finishAfkHuntNow,
@@ -878,6 +880,17 @@ export default function App() {
           };
         }
 
+        if (action.type === "recover_gravestone") {
+          const recovered = recoverGravestone(prev, curLang);
+          spokenSummary = recovered.message;
+          queueSfx(recovered.ok ? playUiSfx : playBlockedSfx);
+          return {
+            ...recovered.state,
+            logs: addLog(prev.logs, recovered.ok ? "loot" : "blocked", recovered.message),
+            nextLogId: logId,
+          };
+        }
+
         if (prev.hunt) {
           const msg =
             curLang === "pt"
@@ -1359,6 +1372,16 @@ export default function App() {
           if (found.item.kind === "shield" && prev.player.branch === "berserker") {
             const msg =
               curLang === "pt" ? "Berserker não pode usar escudo!" : "Berserker cannot use a shield!";
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return {
+              ...prev,
+              logs: addLog(prev.logs, "blocked", msg),
+              nextLogId: logId,
+            };
+          }
+          if (found.item.kind === "weapon" && !weaponAllowedFor(prev.player, found.item)) {
+            const msg = weaponRestrictionMessage(prev.player.vocation, curLang);
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return {
@@ -2233,6 +2256,7 @@ export default function App() {
       parsed.type === "depot_deposit_all" ||
       parsed.type === "equip_item" ||
       parsed.type === "unequip_item" ||
+      parsed.type === "recover_gravestone" ||
       parsed.type === "kaitar" ||
       parsed.type === "auto_attack" ||
       parsed.type === "stop_auto" ||
@@ -3152,6 +3176,15 @@ export default function App() {
             {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}
           </button>
         )}
+        {!game.player.dead && nearbyGravestone(game) && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => runAction({ type: "recover_gravestone" })}
+          >
+            {lang === "pt" ? "🪦 Recuperar Lápide" : "🪦 Recover Gravestone"}
+          </button>
+        )}
       </div>
 
       <div className="controls">
@@ -3319,9 +3352,11 @@ export default function App() {
           <div className="inv-list">
             {game.player.inventory.map((entry: InventoryEntry) => {
               const isEquipped = isItemEquipped(game.player, entry.item.id);
+              const incompatible =
+                entry.item.kind === "weapon" && !weaponAllowedFor(game.player, entry.item);
               const label = lang === "pt" ? entry.item.namePt : entry.item.name;
               return (
-                <div key={entry.item.id} className="inv-row">
+                <div key={entry.item.id} className={`inv-row${incompatible ? " is-incompatible" : ""}`}>
                   <div className="inv-main">
                     <ItemIcon item={entry.item} />
                     <span className="inv-name">
@@ -3330,6 +3365,11 @@ export default function App() {
                     <span className="faint" style={{ marginLeft: 6 }}>
                       {itemBonusLabel(entry.item)}
                     </span>
+                    {incompatible ? (
+                      <span className="incompatible-tag">
+                        {lang === "pt" ? "Incompatível" : "Incompatible"}
+                      </span>
+                    ) : null}
                   </div>
                   {entry.item.kind === "consumable" ? (
                     <button
@@ -3393,6 +3433,9 @@ export default function App() {
                 row.map((tile: TileType, x: number) => {
                   const isPlayer = game.player.x === x && game.player.y === y;
                   const hasMonster = game.monsters.some((m: MapMonster) => m.x === x && m.y === y);
+                  const hasGrave = game.gravestones.some(
+                    (stone) => stone.items.length > 0 && stone.x === x && stone.y === y,
+                  );
                   let bg = "#4f8f3b";
                   if (tile === "cave_wall" || tile === "wall" || tile === "house") bg = "#262626";
                   else if (tile === "cave_floor" || tile === "torch") bg = "#574b49";
@@ -3407,6 +3450,9 @@ export default function App() {
                   if (isPlayer) {
                     bg = "#16a34a";
                     marker = "P";
+                  } else if (hasGrave) {
+                    bg = "#6b7280";
+                    marker = "†";
                   } else if (hasMonster) {
                     bg = "#dc2626";
                     marker = "!";
@@ -3450,7 +3496,7 @@ export default function App() {
             <div className="faint">
               P = {lang === "pt" ? "Você" : "You"} · ! = {lang === "pt" ? "Monstro" : "Monster"} · F ={" "}
               {lang === "pt" ? "Fonte" : "Fountain"} · M = {lang === "pt" ? "Mercador" : "Merchant"} · Q ={" "}
-              {lang === "pt" ? "Missões" : "Quests"}
+              {lang === "pt" ? "Missões" : "Quests"} · † = {lang === "pt" ? "Lápide" : "Gravestone"}
             </div>
           </div>
         </div>
