@@ -60,7 +60,7 @@ const bare = turn("living_lantern", {}, 6, 1, { ...mage, mana: 0 }).actions[0].d
 const held = turn("living_lantern", raisePrism(EMPTY_EFFECTS, 0.5, true), 6, 1, { ...mage, mana: 0 });
 assert(held.actions[0].dmg < bare * 0.6 && held.player.mana > 0, "it holds back magic and feeds the Elementalist's mana", [bare, held.actions[0].dmg]);
 assert(turn("orc", raisePrism(EMPTY_EFFECTS, 1)).actions[0].dmg > 0, "it does nothing against a plain axe");
-const scholar = (level: number) => ({ ...mage, equipment: { ...mage.equipment, head: null, armor: null }, skills: { ...mage.skills, magic: { level, tries: 0 } } });
+const scholar = (level: number) => ({ ...mage, equipment: { ...mage.equipment, head: null, armor: null, legs: null, boots: null }, skills: { ...mage.skills, magic: { level, tries: 0 } } });
 assert(prismShare(scholar(0)) === 0.3 && prismShare(scholar(20)) === 0.7 && prismShare(scholar(40)) === 1, "it grows with magic level, and only a master stops everything");
 assert(receiveAid(mage, EMPTY_EFFECTS, "prism", 44).effects.prismShare === 0.44, "a healer can cover the party");
 const say = (vocation: "mage" | "healer", branch: "elemental" | "classic") => { const cmd = parseCommand("Prisma", { lang: "pt", vocation, branch, inventory: [], inCombat: true }); return cmd?.type === "spell" ? cmd.spell.id : cmd?.type === "exura_sio" ? cmd.spellId : null; };

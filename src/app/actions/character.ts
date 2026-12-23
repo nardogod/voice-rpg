@@ -1,3 +1,4 @@
+import { choosePath } from "../../game/combat/paths";
 import { formatDeathReport } from "../../game/player/death";
 import { recoverGravestone } from "../../game/player/gravestone";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
@@ -81,4 +82,12 @@ export function recoverGrave(ctx: ActionContext): GameState {
     logs: addLog(prev.logs, recovered.ok ? "loot" : "blocked", recovered.message),
     nextLogId: ctx.logId,
   };
+}
+
+export function walkPath(ctx: ActionContext, action: ActionOf<"choose_path">): GameState {
+  const { prev, curLang } = ctx;
+  const result = choosePath(prev.player, action.path, curLang);
+  ctx.spoken = result.message;
+  ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "loot" : "blocked", result.message), nextLogId: ctx.logId };
 }

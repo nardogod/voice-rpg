@@ -10,8 +10,10 @@ export function stopAuto(ctx: ActionContext): GameState {
   const msg =
     curLang === "pt" ? "Ações automáticas interrompidas." : "Automatic actions stopped.";
   ctx.spoken = msg;
+  const { dig: _dig, ...player } = prev.player;
   return {
     ...prev,
+    player,
     combatTurn: prev.combatTurn ? { ...prev.combatTurn, autoAttack: false } : null,
     logs: addLog(prev.logs, "system", msg),
     nextLogId: ctx.logId,

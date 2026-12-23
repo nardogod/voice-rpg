@@ -308,6 +308,13 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
       .dots(mix(c.primary, LIGHT, 0.6), [18, 23], [20, 20], [15, 25]);
   },
   // A ring is the smallest thing in the bag, so it gets a third of the slot.
+  log(p, c) {
+    p.solid(line(8, 21, 23, 13, 9), c.primary, 3)
+      .solid(line(9, 19, 21, 12.6, 1.2), c.secondary, 0.6)
+      .solid(line(11, 23, 23, 16.6, 1.2), c.secondary, 0.6)
+      .solid(oval(24, 13, 4.2), c.accent, 1.6)
+      .solid(oval(24, 13, 1.8), c.secondary, 0.8);
+  },
   key(p, c) {
     p.solid(line(16, 14, 16, 27, 2.8), c.primary, 1.4, "metal")
       .solid(poly([17, 21], [22, 21], [22, 23.4], [17, 23.4]), c.primary, 1, "metal")
@@ -497,6 +504,13 @@ export const MATERIAL_VISUALS: Record<MaterialId, ItemVisual> = {
   rune: { shape: "seal", palette: { primary: "#8a3a34", secondary: "#ffcf5a", accent: "#fff0a8" } },
   eye: { shape: "eye", palette: { primary: "#7ed957", secondary: "#3a2c5e", accent: "#e8364a" } },
   scale: { shape: "hide", palette: { primary: "#2f8f6a", secondary: "#8ff0b8", accent: "#ffe27a" } },
+  wood: { shape: "log", palette: { primary: "#a87446", secondary: "#6d482c", accent: "#e8c98a" } },
+  fiber: { shape: "silk", palette: { primary: "#d8d8a0", secondary: "#6fae4a", accent: "#f6f6d8" } },
+  blackore: { shape: "ore", palette: { primary: "#3a3448", secondary: "#8a5ad8", accent: "#ff8a3c" } },
+  ironwood: { shape: "log", palette: { primary: "#5a4a58", secondary: "#2f2630", accent: "#b7a7d8" } },
+  moonfiber: { shape: "silk", palette: { primary: "#8fb8e8", secondary: "#3a4a8a", accent: "#ffffff" } },
+  thickhide: { shape: "hide", palette: { primary: "#7a3f34", secondary: "#c98a6a", accent: "#ffcf8a" } },
+  dust: { shape: "pouch", palette: { primary: "#4a8fd8", secondary: "#ff8a3c", accent: "#fff0a8" } },
 };
 
 /** Faded shape for an empty equipment slot. */

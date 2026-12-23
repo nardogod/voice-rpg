@@ -1,3 +1,4 @@
+import { pathCooldown, pathPower } from "./paths";
 import { BRANCHES, MONSTERS, VOCATIONS } from "../content/data";
 import {
   addInventoryItem,
@@ -252,8 +253,9 @@ export function effectsAfterCast(effects: CombatEffects, spell: SpellDef, caster
   let next = applySpellEffects(effects, spell);
   if (caster && spell.effect === "prism") next = raisePrism(next, prismShare(caster), true);
   if (caster?.branch === "curse" && spell.id === DETONATOR) next = { ...next, curseStacks: 0, curseTicks: 0 };
+  if (caster?.branch === "elemental" && caster.progress.path === "ice" && spellElement(spell) === "ice") next = { ...next, weakTicks: spell.effect === "weaken" ? next.weakTicks + 1 : next.weakTicks, snareTicks: spell.effect === "snare" ? next.snareTicks + 1 : next.snareTicks };
   if (caster) next = layCurse(lastingControl(effects, next, spell, caster, templateId), caster, 0);
-  return spell.cooldown ? { ...next, cooldowns: { ...next.cooldowns, [spell.id]: spell.cooldown } } : next;
+  return spell.cooldown ? { ...next, cooldowns: { ...next.cooldowns, [spell.id]: pathCooldown(caster, spell, spellElement(spell)) } } : next;
 }
 
 export function cooldownLeft(effects: CombatEffects, spellId: string): number {
@@ -317,7 +319,7 @@ export function spellHit(
   caster?: PlayerState,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
+  return Math.round(spellHitDamage(spell, rolled, bonus) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
 }
 
 export function drainedHealth(spell: SpellDef, damage: number, caster?: PlayerState): number {
@@ -449,7 +451,7 @@ export function tickCombatEffects(
   let player = state.player;
   const poison = perTurn(POISON_DAMAGE, player.level);
   const bleed = perTurn(BLEED_DAMAGE, player.level);
-  const burn = perTurn(BURN_DAMAGE, player.level);
+  const burn = perTurn(BURN_DAMAGE, player.level) * (player.branch === "elemental" && player.progress.path === "fire" ? 2 : 1);
 
   const bites = player.branch === "curse" && effects.poisonTicks > 0;
   effects = { ...effects, poisonBites: bites };

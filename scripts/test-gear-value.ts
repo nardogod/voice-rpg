@@ -1,5 +1,6 @@
 import { recipesFor } from "../src/game/player/crafting.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
+import { makesOf } from "../src/game/combat/weapons.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 import { BUILDS, hero, strength } from "./balance-sim.ts";
 
@@ -21,7 +22,7 @@ for (const branch of asked.length > 0 ? asked : (Object.keys(BRANCHES) as Branch
     const equipment = { ...player.equipment, [slotOf[item.kind as keyof typeof slotOf]]: item };
     return { ...player, equipment, equippedWeapon: equipment.weapon };
   };
-  const pieces = recipesFor(start).filter((row) => ITEMS[row.itemId].minLevel === 7).map((row) => row.itemId);
+  const pieces = recipesFor(start).filter(({ itemId }) => ITEMS[itemId].minLevel === 7 && (!ITEMS[itemId].make || ITEMS[itemId].make === makesOf(start)[0])).map((row) => row.itemId);
   for (const id of pieces) {
     const gain = Math.round((strength(wear(start, id)) / before - 1) * 100);
     const ok = gain >= WORTH;

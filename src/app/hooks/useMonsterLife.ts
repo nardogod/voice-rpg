@@ -7,9 +7,11 @@ import { statsForLevel } from "../../game/player/death";
 import { isWalkable, randInt } from "../../game/helpers";
 import type { RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
-import { recordKill } from "../../game/player/progress";
+import { skin } from "../../game/player/gathering";
+import { dustFrom } from "../../game/combat/paths";
+import { MATERIALS, recordKill } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
-import type { GameState, ItemDef, Lang, MapMonster, PlayerState, QuestState } from "../../game/types";
+import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
 
@@ -89,6 +91,18 @@ export function useMonsterLife(app: State & Feedback) {
     }
 
     lootLines.push(...journey.lines);
+    const skinned = skin(player, tpl.id, curLang);
+    player = skinned.player;
+    const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss)];
+    lootLines.push(...skinned.lines);
+    if (extras.length > 0) {
+      const materials = { ...player.progress.materials };
+      for (const [id, qty] of extras) {
+        materials[id] = (materials[id] ?? 0) + qty;
+        lootLines.push(`+${qty} ${curLang === "pt" ? MATERIALS[id].namePt : MATERIALS[id].name}`);
+      }
+      player = { ...player, progress: { ...player.progress, materials } };
+    }
     if (inRun) {
       const counted = recordCrawlKill(player, monster, goldGain, forChest, curLang);
       player = counted.player;

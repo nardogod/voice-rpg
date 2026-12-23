@@ -89,6 +89,10 @@ export function gearFits(player: PlayerState, item: ItemDef): boolean {
 /** Why this character cannot wear the item, or null when they can. */
 export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
   if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return weaponRestrictionMessage(player, lang);
+  if (item.make && !WEARS[player.branch].includes(item.make)) {
+    const makes = WEARS[player.branch].map((make) => MAKE_NAMES[make][lang].toLowerCase()).join(lang === "pt" ? " e " : " and ");
+    return lang === "pt" ? `${item.namePt} é de ${MAKE_NAMES[item.make].pt.toLowerCase()}. A sua classe usa ${makes}.` : `${item.name} is ${MAKE_NAMES[item.make].en.toLowerCase()}. Your class wears ${makes}.`;
+  }
   if (item.minLevel && player.level < item.minLevel) {
     return lang === "pt" ? `${item.namePt} exige nível ${item.minLevel}.` : `${item.name} needs level ${item.minLevel}.`;
   }

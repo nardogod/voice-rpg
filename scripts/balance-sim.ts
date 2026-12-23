@@ -3,7 +3,7 @@ import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/content/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";
 import { trainerCatalogFor } from "../src/game/player/spells.ts";
 import { vocationPools } from "../src/game/combat/stats.ts";
-import type { BranchId, PlayerState } from "../src/game/types.ts";
+import type { BranchId, PathId, PlayerState } from "../src/game/types.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
 const FIGHTS = 100;
@@ -11,7 +11,8 @@ const FIGHTS = 100;
 const HEAL_BELOW = [0.35, 0.5, 0.65];
 
 const STEEL = ["steel_helmet", "steel_armor", "steel_legs", "steel_boots"];
-const ARCANE = ["arcane_hat", "arcane_robe", "steel_legs", "steel_boots"];
+const TANNED = ["tanned_hood", "tanned_coat", "tanned_legs", "tanned_boots"];
+const ARCANE = ["arcane_hat", "arcane_robe", "arcane_legs", "arcane_boots"];
 /** What the workshop makes for level 7: the way to beat the boss. */
 export const CRAFTED: Record<BranchId, string[]> = {
   guardian: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_mace"],
@@ -20,15 +21,15 @@ export const CRAFTED: Record<BranchId, string[]> = {
   curse: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"],
   classic: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_rod"],
   naturalist: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_rod"],
-  assassin: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "widow_dagger"],
-  hunter: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "widow_bow"],
+  assassin: ["stalker_hood", "stalker_coat", "stalker_legs", "stalker_boots", "widow_dagger"],
+  hunter: ["stalker_hood", "stalker_coat", "stalker_legs", "stalker_boots", "widow_bow"],
 };
 /** The best the workshop makes, with the pieces of the AFK dungeons. */
 export const ANCIENT: Record<BranchId, string[]> = Object.fromEntries(
   Object.entries(CRAFTED).map(([branch, gear]) => {
     const caster = gear[0] === "silk_hat";
     const arm = { guardian: "mace", berserker: "sword", elemental: "wand", curse: "wand", classic: "rod", naturalist: "rod", assassin: "dagger", hunter: "bow" }[branch];
-    return [branch, [caster ? "ancient_hat" : "ancient_helmet", caster ? "ancient_robe" : "ancient_armor", gear[2], gear[3], `ancient_${arm}`]];
+    return [branch, [caster ? "ancient_hat" : gear[0] === "stalker_hood" ? "ancient_hood" : "ancient_helmet", caster ? "ancient_robe" : gear[0] === "stalker_hood" ? "ancient_coat" : "ancient_armor", gear[2], gear[3], `ancient_${arm}`]];
   }),
 ) as Record<BranchId, string[]>;
 export type Gear = boolean | "crafted" | string[];
@@ -39,8 +40,8 @@ export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   curse: { gear: ARCANE, weapon: "wand_of_dragonbreath" },
   classic: { gear: ARCANE, weapon: "moonlight_rod" },
   naturalist: { gear: ARCANE, weapon: "moonlight_rod" },
-  assassin: { gear: STEEL, weapon: "wolf_dagger" },
-  hunter: { gear: STEEL, weapon: "elven_bow" },
+  assassin: { gear: TANNED, weapon: "wolf_dagger" },
+  hunter: { gear: TANNED, weapon: "elven_bow" },
 };
 
 let seed = 11;
@@ -52,8 +53,8 @@ function random(): number {
 }
 
 /** `spells` false is a player who never visits the Spell Trainer. */
-export function hero(branch: BranchId, level: number, forge: number, geared: Gear, spells = true): PlayerState {
-  const p = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, x: 5, y: 5 };
+export function hero(branch: BranchId, level: number, forge: number, geared: Gear, spells = true, path: PathId = "fire"): PlayerState {
+  const p: PlayerState = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, x: 5, y: 5 };
   if (geared) {
     const ids = Array.isArray(geared) ? geared : geared === "crafted" ? CRAFTED[branch] : [...BUILDS[branch].gear, BUILDS[branch].weapon];
     const [head, armor, legs, boots, weapon] = ids.map((id) => ITEMS[id]);
@@ -61,7 +62,7 @@ export function hero(branch: BranchId, level: number, forge: number, geared: Gea
     p.equippedWeapon = weapon;
   }
   const worn = Object.values(p.equipment).flatMap((item) => (item ? [[item.id, forge] as const] : []));
-  p.progress = { ...p.progress, forge: Object.fromEntries(worn) };
+  p.progress = { ...p.progress, forge: Object.fromEntries(worn), ...(branch === "elemental" && level >= 5 ? { path } : {}) };
   const pools = vocationPools(p);
   const learned = trainerCatalogFor(p).flatMap((offer) => (spells && offer.requiredLevel <= level ? [offer.spell.id] : []));
   return { ...p, learnedSpells: [STARTER_SPELL.id, ...learned], maxHp: pools.maxHp, hp: pools.maxHp, maxMana: pools.maxMana, mana: pools.maxMana };
@@ -99,9 +100,11 @@ export function outcome(branch: BranchId, monsterId: string, level: number, forg
 export function winShare(start: PlayerState, scale: number): number {
   return Math.max(
     ...HEAL_BELOW.map((limit) => {
+      // The same luck for everybody, so two pieces of gear differ by what they do and nothing else.
+      seed = Math.round(scale * 1000) * 7 + 11;
       let won = 0;
-      for (let i = 0; i < 40; i += 1) if (fight(start, "orc", limit, 1, scale) >= 0) won += 1;
-      return won / 40;
+      for (let i = 0; i < 60; i += 1) if (fight(start, "orc", limit, 1, scale) >= 0) won += 1;
+      return won / 60;
     }),
   );
 }

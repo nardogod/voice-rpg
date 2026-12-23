@@ -22,6 +22,13 @@ export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromP
   ash: { name: "Eternal Ash", namePt: "Cinza Eterna", from: "the Forgotten Tomb, AFK", fromPt: "Tumba Esquecida, só no AFK" },
   rune: { name: "War Rune", namePt: "Runa de Guerra", from: "the War Camp, AFK", fromPt: "Acampamento de Guerra, só no AFK" },
   eye: { name: "Widow's Eye", namePt: "Olho da Viúva", from: "the Widow's Nest, AFK", fromPt: "Ninho da Viúva, só no AFK" },
+  wood: { name: "Wood", namePt: "Madeira", from: "Fallen logs", fromPt: "Troncos caídos" },
+  fiber: { name: "Fiber", namePt: "Fibra", from: "Flax plants", fromPt: "Pés de linho" },
+  blackore: { name: "Black Ore", namePt: "Minério Negro", from: "Dark veins, Mining 15", fromPt: "Veios negros, Mineração 15" },
+  ironwood: { name: "Ironwood", namePt: "Madeira de Ferro", from: "Iron logs, Woodcutting 15", fromPt: "Troncos de ferro, Lenha 15" },
+  moonfiber: { name: "Moon Fiber", namePt: "Fibra Lunar", from: "Moon flax, Harvesting 15", fromPt: "Linho lunar, Colheita 15" },
+  thickhide: { name: "Thick Hide", namePt: "Couro Grosso", from: "Great beasts, Skinning 15", fromPt: "Feras grandes, Esfola 15" },
+  dust: { name: "Elemental Dust", namePt: "Poeira Elemental", from: "Monsters of level 5 and up", fromPt: "Monstros de nível 5 ou mais" },
   scale: { name: "Ancient Scale", namePt: "Escama Ancestral", from: "the Dragon Abyss, AFK", fromPt: "Abismo do Dragão, só no AFK" },
 };
 const DUNGEON_IDS = ["den", "mine", "tomb", "warcamp", "nest", "abyss"];
@@ -48,8 +55,8 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   ghoul: ["silk", 1],
   necromancer: ["silk", 5],
   dragon: ["crest", 2],
-  mire_toad: ["hide", 1],
-  walking_cap: ["hide", 2],
+  mire_toad: ["fiber", 1],
+  walking_cap: ["wood", 2],
   vault_bat: ["ore", 1],
   reed_stalker: ["hide", 3],
   bandaged_king: ["silk", 2],
@@ -115,8 +122,14 @@ export const SHOP_ITEMS = [
   "steel_legs",
   "steel_boots",
   "tower_shield",
+  "tanned_hood",
+  "tanned_coat",
+  "tanned_legs",
+  "tanned_boots",
   "arcane_hat",
   "arcane_robe",
+  "arcane_legs",
+  "arcane_boots",
   "steel_sword",
   "elven_bow",
 ];
@@ -138,6 +151,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     }
     return out;
   };
+  const filled = (key: string, rows: Record<string, number>) => (Object.keys(rows).length > 0 ? { [key]: rows } : {});
   const saved = source.contract;
   const required = count(saved?.required, 20);
   return {
@@ -153,6 +167,9 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
     ...sanitizeStory(source),
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
+    ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
+    ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
+    ...filled("haul", pick(source.haul, (id) => id in MATERIALS, 200)),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
   };

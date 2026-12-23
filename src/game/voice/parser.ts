@@ -318,6 +318,7 @@ function resolveNumberedOption(
 
 const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
   [/^(?:abrir |ver )?(?:o |a )?(?:historia|diario|missoes|missao|story|journal|quests?|quest log)$/, "story"],
+  [/^(?:abrir |ver )?(?:oficios?|coletas|capas?|maestrias?|gathering|crafts|capes?)$/, "gather"],
   [/^(?:abrir |ver )?(?:contratos?|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
   [/^(?:abrir |ver )?(?:oficina|criar|criar itens?|criacao|criacao de itens|craft|crafting|workshop)$/, "craft"],
   [/^(?:abrir |ver )?(?:forja|forjar|ferreiro|forge|blacksmith)$/, "forge"],
@@ -395,6 +396,11 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:desistir|desisto|desiste|desistir da (?:masmorra|dungeon)|sair da (?:masmorra|dungeon)|give up|leave dungeon)$/.test(norm)) {
     return { type: "crawl_quit" };
   }
+  if (/^(?:minerar|minera|cortar (?:lenha|madeira|arvore)|lenhar|colher(?: (?:fibra|linho))?|coletar|coleta|gather|mine|chop(?: wood)?|cut flax)$/.test(norm)) {
+    return { type: "gather" };
+  }
+  const path = norm.match(/^(?:(?:escolher |seguir )?(?:o )?caminho d[oa] |(?:choose |walk )?(?:the )?path of )(fogo|raio|gelo|fire|lightning|ice)$/)?.[1];
+  if (path) return { type: "choose_path", path: path === "fogo" || path === "fire" ? "fire" : path === "gelo" || path === "ice" ? "ice" : "lightning" };
   if (/^(?:retorno|retornar|retorna|retorne|return home|recall|voltar para (?:a )?(?:cidade|vila))$/.test(norm)) {
     return { type: "recall" };
   }

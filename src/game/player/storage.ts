@@ -1,3 +1,4 @@
+import { retailor } from "./retailor";
 import { DUNGEONS, HUNT_STYLES, MAX_HOURS } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
@@ -596,7 +597,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     gravestones: deserializeGravestones(profile.gravestones),
     quests: deserializeQuests(profile.quests),
     player: (() => {
-      const ready = ensureGuardianClub(cleaned.player);
+      const ready = retailor(ensureGuardianClub(cleaned.player));
       return { ...ready, gold: goldFromStacks(ready.inventory) };
     })(),
   };

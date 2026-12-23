@@ -1,0 +1,44 @@
+import { ring, wear, weapon } from "./craftItems";
+import type { ItemDef, ItemPalette } from "../types";
+
+/** Gear that no workshop makes: each piece falls from one creature, and carries something of it. */
+const p = (primary: string, secondary: string, accent: string): ItemPalette => ({ primary, secondary, accent });
+
+const bundle = (material: string, name: string, namePt: string, value: number, shape: ItemDef["visual"]["shape"], palette: ItemPalette): [string, ItemDef] => [
+  `bundle_${material}`,
+  { id: `bundle_${material}`, name: `Bundle of ${name}`, namePt: `Fardo de ${namePt}`, kind: "consumable", weight: 5, visual: { shape, palette }, value, aliases: [`bundle of ${name.toLowerCase()}`, `fardo de ${namePt.toLowerCase()}`] },
+];
+
+export const FOUND_ITEMS: Record<string, ItemDef> = Object.fromEntries([
+  // Ten of a material tied together, to trade or to sell.
+  bundle("hide", "Hide", "Couro", 30, "hide", p("#8a5a38", "#c9976a", "#e8c9a0")),
+  bundle("ore", "Iron Ore", "Minério de Ferro", 35, "ore", p("#6d6a75", "#c98a5a", "#ffe2b8")),
+  bundle("wood", "Wood", "Madeira", 30, "log", p("#a87446", "#6d482c", "#e8c98a")),
+  bundle("fiber", "Fiber", "Fibra", 30, "silk", p("#d8d8a0", "#6fae4a", "#f6f6d8")),
+  bundle("silk", "Spider Silk", "Seda de Aranha", 60, "silk", p("#dcd8ee", "#8a5a38", "#ffffff")),
+  bundle("tusk", "Orc Tusk", "Presa de Orc", 45, "tusk", p("#efe3c4", "#a8875a", "#7a4a2c")),
+  bundle("blackore", "Black Ore", "Minério Negro", 130, "ore", p("#3a3448", "#8a5ad8", "#ff8a3c")),
+  bundle("ironwood", "Ironwood", "Madeira de Ferro", 130, "log", p("#5a4a58", "#2f2630", "#b7a7d8")),
+  bundle("moonfiber", "Moon Fiber", "Fibra Lunar", 130, "silk", p("#8fb8e8", "#3a4a8a", "#ffffff")),
+  bundle("thickhide", "Thick Hide", "Couro Grosso", 130, "hide", p("#7a3f34", "#c98a6a", "#ffcf8a")),
+  wear("mud_boots", ["Mud Boots", "Botas do Lodo"], "boots", 3, 9, p("#7a8f3c", "#4a5a24", "#d8d08a"), 5, { minLevel: 3, make: "leather" }),
+  wear("spore_hat", ["Spore Hat", "Chapéu de Esporos"], "helmet", 2, 7, p("#4f6fa8", "#33467a", "#a9d0e8"), 6, { minLevel: 4, magicLevel: 1, manaRegen: 1 }, "hat"),
+  weapon("vault_fang", ["Vault Fang", "Presa da Abóbada"], 5, "dagger", "archer", [14, 20, 24], p("#e8dcf0", "#5a4668", "#ff5a4a"), { weight: 10 }),
+  weapon("reed_spear", ["Reed Spear", "Lança de Junco"], 6, "spear", "archer", [15, 22, 27], p("#3f7a68", "#6b5a30", "#ffd23f"), { range: 5, weight: 20 }),
+  wear("linen_robe", ["Linen Robe", "Manto de Linho"], "armor", 5, 20, p("#d8c79a", "#a8925a", "#4ad8c8"), 22, { minLevel: 8, magicLevel: 2, manaRegen: 1 }, "robe"),
+  weapon("lantern_wand", ["Lantern Wand", "Varinha da Lanterna"], 9, "wand", "mage", [16, 28, 23], p("#d8a03a", "#6a4a1c", "#fff6c0"), { range: 3, element: "energy", spellBonus: 9 }),
+  wear("scarab_shield", ["Scarab Shield", "Escudo do Escaravelho"], "shield", 11, 60, p("#b07a34", "#5a3a18", "#5affc8"), 16, { minLevel: 9 }),
+  wear("harpy_hood", ["Harpy Hood", "Capuz da Harpia"], "helmet", 7, 7, p("#c8683c", "#6a2f1c", "#ffe27a"), 24, { minLevel: 10, make: "leather" }),
+  wear("quarry_legs", ["Quarry Greaves", "Grevas da Pedreira"], "legs", 11, 70, p("#8a8f9a", "#4a4e5a", "#7fe3ff"), 23, { minLevel: 11 }),
+  wear("velvet_robe", ["Velvet Robe", "Manto de Veludo"], "armor", 7, 20, p("#7a2440", "#3a1020", "#ff4d5e"), 30, { minLevel: 12, magicLevel: 4, manaRegen: 1 }, "robe"),
+  weapon("ember_rod", ["Ember Rod", "Cajado de Brasa"], 13, "rod", "healer", [25, 41, 32], p("#5a2c3a", "#2a1620", "#ff8a3c"), { range: 3, element: "fire", spellBonus: 17 }),
+  weapon("cinder_sword", ["Cinder Sword", "Espada em Brasa"], 14, "sword", "knight", [30, 40, 50], p("#3a2f38", "#1e181e", "#ff8a3c"), { defense: 12, element: "fire", weight: 40 }),
+  wear("hound_boots", ["Ash Hound Boots", "Botas do Cão de Cinzas"], "boots", 7, 9, p("#6a5f66", "#3a3338", "#ff5a2c"), 26, { minLevel: 14, make: "leather" }),
+  wear("rime_legs", ["Rime Trousers", "Calça de Geada"], "legs", 6, 12, p("#a8d8f0", "#5a4bd8", "#ffffff"), 27, { minLevel: 15, magicLevel: 3, make: "cloth" }),
+  weapon("slag_maul", ["Slag Maul", "Malho de Escória"], 16, "club", "knight", [15, 21, 24], p("#4a3a44", "#241c22", "#ffb03a"), { defense: 16, stun: 34, element: "fire", weight: 48 }),
+  ring("hush_ring", ["Ring of Hush", "Anel do Silêncio"], 16, 10, 30, p("#8fb8d8", "#4a6a8a", "#eaffff")),
+  weapon("seven_lights", ["Seven Lights", "Sete Luzes"], 17, "wand", "mage", [31, 50, 40], p("#8a4ad8", "#4a2478", "#fff0a8"), { range: 3, element: "energy", spellBonus: 19 }),
+  wear("hydra_armor", ["Hydra Cuirass", "Couraça da Hidra"], "armor", 20, 95, p("#3f8fa8", "#1f4a5a", "#ffe27a"), 40, { minLevel: 18 }),
+  wear("hollow_hat", ["Hollow Hat", "Chapéu Oco"], "helmet", 6, 8, p("#3f3552", "#221c30", "#b8ff5a"), 32, { minLevel: 18, magicLevel: 4, manaRegen: 2 }, "hat"),
+  weapon("eclipse_spear", ["Dusk Spear", "Lança do Crepúsculo"], 20, "spear", "archer", [35, 48, 58], p("#1f1a36", "#4a3a7a", "#ffb03a"), { range: 5, weight: 22 }),
+]);

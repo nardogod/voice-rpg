@@ -40,7 +40,7 @@ export const CRAWL = {
 };
 const BOSS = CRAWL.spawns[CRAWL.spawns.length - 1].uid;
 /** At a hundred percent: more of everything, and a piece of gear for whoever opens it. */
-export const GOLDEN = { gold: 1.6, materials: 2, gear: ["steel_armor", "steel_legs", "arcane_robe", "orc_helmet", "orc_boots", "silk_hat", "silk_boots", "dwarf_ring"] };
+export const GOLDEN = { gold: 1.6, materials: 2, gear: ["orc_helmet", "orc_boots", "orc_legs", "stalker_hood", "stalker_boots", "stalker_legs", "silk_hat", "silk_boots", "silk_legs"] };
 /** How long the door waits, so that a wrong command does not cost a key. */
 export const DOOR_MS = 10_000;
 const roomOf = (x: number) => Math.floor(x / VIEW_W);

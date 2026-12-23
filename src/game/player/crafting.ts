@@ -2,7 +2,7 @@ import { canCarry, overweightMessage } from "./capacity";
 import { goldFromStacks, spendGoldValue } from "./coins";
 import { ITEMS } from "../content/data";
 import type { ItemDef, Lang, MaterialId, PlayerState } from "../types";
-import { weaponAllowedFor } from "../combat/weapons";
+import { gearFits, weaponAllowedFor } from "../combat/weapons";
 
 /**
  * The workshop: materials become gear. Every craft trains the trade, a higher trade opens better
@@ -28,7 +28,8 @@ export const RECIPES: Recipe[] = [
   recipe("strong_health_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
   recipe("strong_mana_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
   ...each(["orc_mace", "orc_cleaver"], 4, 100, 180, { ore: 18, tusk: 14 }),
-  ...each(["widow_wand", "widow_rod", "widow_bow", "widow_dagger"], 4, 100, 180, { tusk: 14, silk: 10 }),
+  ...each(["widow_wand", "widow_rod", "widow_bow"], 4, 100, 180, { wood: 16, silk: 10 }),
+  recipe("widow_dagger", 4, 100, 180, { ore: 14, silk: 10 }),
   recipe("orc_boots", 3, 60, 90, { hide: 16, tusk: 8 }),
   recipe("orc_helmet", 3, 70, 120, { ore: 14, tusk: 10 }),
   recipe("orc_legs", 4, 80, 140, { ore: 16, tusk: 12 }),
@@ -37,19 +38,36 @@ export const RECIPES: Recipe[] = [
   recipe("venom_shield", 4, 100, 180, { ore: 20, silk: 10, tusk: 8 }),
   recipe("lord_shield", 7, 150, 600, { ore: 26, silk: 20, crest: 3 }),
   recipe("orc_armor", 5, 120, 240, { ore: 28, tusk: 18 }),
-  recipe("silk_boots", 3, 60, 90, { hide: 12, silk: 6 }),
-  recipe("silk_hat", 3, 70, 120, { hide: 10, silk: 8 }),
-  recipe("silk_legs", 4, 80, 140, { hide: 14, silk: 10 }),
-  recipe("silk_robe", 5, 120, 240, { hide: 16, silk: 18 }),
+  recipe("silk_boots", 3, 60, 90, { fiber: 12, silk: 6 }),
+  recipe("silk_hat", 3, 70, 120, { fiber: 14, silk: 8 }),
+  recipe("silk_legs", 4, 80, 140, { fiber: 16, silk: 10 }),
+  recipe("silk_robe", 5, 120, 240, { fiber: 24, silk: 18 }),
+  recipe("stalker_boots", 3, 60, 90, { hide: 18, tusk: 6 }),
+  recipe("stalker_hood", 3, 70, 120, { hide: 22, tusk: 6 }),
+  recipe("stalker_legs", 4, 80, 140, { hide: 26, silk: 6 }),
+  recipe("stalker_coat", 5, 120, 240, { hide: 38, silk: 10 }),
   ...each(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
   recipe("lunar_ring", 2, 60, 150, { hide: 20, fang: 2 }),
   recipe("iron_heart_ring", 3, 80, 300, { ore: 24, core: 3 }),
   recipe("ash_ring", 5, 120, 500, { silk: 22, ash: 3 }),
-  ...each(["ancient_helmet", "ancient_hat"], 7, 160, 700, { tusk: 34, ore: 24, rune: 3 }),
-  ...each(["ancient_armor", "ancient_robe"], 8, 200, 1000, { silk: 34, hide: 30, eye: 4 }),
+  ...each(["ancient_helmet", "ancient_hood", "ancient_hat"], 7, 160, 700, { tusk: 34, ore: 24, rune: 3 }),
+  ...each(["ancient_armor", "ancient_coat", "ancient_robe"], 8, 200, 1000, { silk: 34, hide: 30, eye: 4 }),
   ...each(["ancient_mace", "ancient_sword", "ancient_wand", "ancient_rod", "ancient_bow", "ancient_dagger"], 9, 250, 1500, { tusk: 40, silk: 30, crest: 5, scale: 4 }),
+  recipe("slag_boots", 9, 260, 1200, { blackore: 40, ironwood: 10 }),
+  recipe("slag_helmet", 9, 280, 1400, { blackore: 50, thickhide: 10 }),
+  recipe("slag_legs", 10, 300, 1600, { blackore: 60, thickhide: 15 }),
+  recipe("slag_armor", 10, 400, 2400, { blackore: 90, thickhide: 20, crest: 4 }),
+  recipe("ashfang_boots", 9, 260, 1200, { thickhide: 40, moonfiber: 10 }),
+  recipe("ashfang_hood", 9, 280, 1400, { thickhide: 50, moonfiber: 10 }),
+  recipe("ashfang_legs", 10, 300, 1600, { thickhide: 60, blackore: 15 }),
+  recipe("ashfang_coat", 10, 400, 2400, { thickhide: 90, blackore: 20, crest: 4 }),
+  recipe("moon_boots", 9, 260, 1200, { moonfiber: 40, thickhide: 10 }),
+  recipe("moon_hat", 9, 280, 1400, { moonfiber: 50, ironwood: 10 }),
+  recipe("moon_legs", 10, 300, 1600, { moonfiber: 60, thickhide: 15 }),
+  recipe("moon_robe", 10, 400, 2400, { moonfiber: 90, ironwood: 20, crest: 4 }),
+  ...each(["eclipse_mace", "eclipse_sword", "eclipse_dagger"], 10, 500, 3500, { blackore: 90, ironwood: 40, crest: 8 }),
+  ...each(["eclipse_wand", "eclipse_rod", "eclipse_bow"], 10, 500, 3500, { ironwood: 90, moonfiber: 40, crest: 8 }),
 ];
-const CASTER_WEAR = ["ancient_hat", "ancient_robe"];
 
 export const MAX_TRADE = 10;
 /** Total experience for each level of the trade. */
@@ -85,10 +103,8 @@ export function recipesFor(player: PlayerState): Recipe[] {
   const usable = ({ itemId }: Recipe) => {
     const item = ITEMS[itemId];
     if (item.kind === "shield") return player.branch === "guardian";
-    const caster = player.vocation === "mage" || player.vocation === "healer";
     if (item.kind === "ring") return true;
-    if (item.id.startsWith("silk_") || CASTER_WEAR.includes(item.id)) return caster;
-    if (item.power) return !caster;
+    if (item.make) return gearFits(player, item);
     if (player.branch === "assassin" && item.weaponFamily === "bow") return false;
     if (player.branch === "berserker" && item.weaponFamily === "club") return false;
     return weaponAllowedFor(player, item);

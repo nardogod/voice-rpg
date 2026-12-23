@@ -1,3 +1,4 @@
+import { PATHS, onPath, pathOfSpell } from "../combat/paths";
 import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../content/data";
 import { spendGoldValue, goldFromStacks } from "./coins";
 import { findSpellInList, getZoneAt, normalizeText } from "../helpers";
@@ -57,12 +58,12 @@ export function sanitizeLearnedSpells(raw: unknown): string[] {
 
 export function hasLearnedSpell(player: PlayerState, spellId: string): boolean {
   const learned = player.learnedSpells ?? starterLearnedSpells();
-  return learned.includes(spellId);
+  return learned.includes(spellId) && onPath(player, spellId);
 }
 
 export function trainerCatalogFor(player: PlayerState): TrainerSpell[] {
   const branch = BRANCHES[player.branch];
-  const branchSpells = branch.spells.map((spell, index) => ({
+  const branchSpells = branch.spells.map((spell, index) => ({ spell, index })).filter(({ spell }) => onPath(player, spell.id)).map(({ spell, index }) => ({
     spell,
     vocation: player.vocation,
     branch: player.branch,
@@ -94,6 +95,10 @@ export function findTrainerSpell(player: PlayerState, query: string): TrainerSpe
 }
 
 export function unlearnedSpellMessage(spell: SpellDef, player: PlayerState, lang: Lang): string {
+  const path = pathOfSpell(spell.id);
+  if (path && player.branch === "elemental" && player.progress.path !== path) {
+    return lang === "pt" ? `${spell.namePt} é do caminho do ${PATHS[path].pt}. Os caminhos se escolhem com o Mestre de Magias, na vila.` : `${spell.name} belongs to the path of ${PATHS[path].en}. Paths are chosen with the Spell Trainer, in the village.`;
+  }
   const offer = trainerCatalogFor(player).find((entry) => entry.spell.id === spell.id);
   const name = lang === "pt" ? spell.namePt : spell.name;
   const level = offer?.requiredLevel ?? 2;

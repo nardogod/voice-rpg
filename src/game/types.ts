@@ -43,6 +43,12 @@ export type ItemKind =
   | "shield"
   | "coin";
 export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow" | "dagger";
+/** Crafts trained outside fights, and hunting to order. */
+export type TradeId = "mining" | "woodcutting" | "harvesting" | "skinning" | "hunting";
+
+/** What an Elementalist masters. */
+export type PathId = "fire" | "lightning" | "ice";
+
 export type SkillId = "sword" | "axe" | "club" | "distance" | "shielding" | "magic";
 
 export interface SkillProgress {
@@ -54,6 +60,7 @@ export type SkillsState = Record<SkillId, SkillProgress>;
 export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
 export type ItemShape =
   | "key"
+  | "log"
   | "dagger"
   | "helmet"
   | "hat"
@@ -96,7 +103,7 @@ export type ItemShape =
   | "tusk"
   | "silk"
   | "crest";
-export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale";
+export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale" | "wood" | "fiber" | "blackore" | "ironwood" | "moonfiber" | "thickhide" | "dust";
 export type TileType =
   | "grass"
   | "dark_grass"
@@ -455,6 +462,10 @@ export interface ProgressState {
   /** AFK dungeons cleared, by dungeon, and shards of each rare piece. */
   dungeons: Partial<Record<DungeonId, number>>;
   shards: Partial<Record<MaterialId, number>>;
+  /** Experience in each craft, and the load still on the way to the village. */
+  trades?: Partial<Record<TradeId, number>>;
+  path?: PathId;
+  haul?: Partial<Record<MaterialId, number>>;
   /** When the spell home was last cast. */
   recallAt?: number;
 }
@@ -469,7 +480,7 @@ export type JourneyAction =
 
 export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string };
 
-export type JourneyTab = "story" | "contracts" | "craft" | "forge" | "shop" | "bestiary";
+export type JourneyTab = "story" | "contracts" | "gather" | "craft" | "forge" | "shop" | "bestiary";
 
 /** A light the character carries. `until` is a clock time in milliseconds. */
 export interface LightState {
@@ -493,6 +504,11 @@ export interface DungeonRun {
 
 export interface PlayerState {
   run?: DungeonRun;
+  /** The spot being worked right now, and the spots already spent. Neither is saved. */
+  dig?: { node: string; left: number; x: number; y: number };
+  spent?: Record<string, number>;
+  /** Mastered crafts, for a friend whose progress is not known here. */
+  cape?: number;
   vocation: VocationId;
   branch: BranchId;
   level: number;
@@ -528,6 +544,8 @@ export interface DeathDrop {
 }
 
 export interface DeathReport {
+  /** Units gathered and not yet delivered. */
+  haulLost?: number;
   xpLost: number;
   previousLevel: number;
   nextLevel: number;
@@ -627,6 +645,9 @@ export type GameAction =
   | { type: "flee" }
   | { type: "recall" }
   | { type: "crawl_enter" }
+  | { type: "gather" }
+  | { type: "choose_path"; path: PathId }
+  | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }
   | { type: "crawl_quit" }
   | { type: "kaitar" }

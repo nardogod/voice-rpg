@@ -1,4 +1,5 @@
 import { goldFromStacks, spendGoldValue } from "../player/coins";
+import { MASTERIES, capeTier } from "../player/gathering";
 import { MONSTERS } from "../content/data";
 import type { BranchId, CombatEffects, Lang, PlayerState } from "../types";
 
@@ -30,10 +31,12 @@ export const RECALL_ID = "recall";
 export const RECALL_COOLDOWN_MS = 20 * 60_000;
 /** At least this share of the mana must be there, or an empty mage would pay nothing. */
 export const RECALL_MANA = 0.5;
-export const recallPrice = (player: PlayerState): number => 10 + player.level * 10;
+/** Three mastered crafts pay the way home; the Max Cape halves the wait. */
+export const recallPrice = (player: PlayerState): number => (capeTier(player) >= 3 ? 0 : 10 + player.level * 10);
+export const recallWait = (player: PlayerState): number => (capeTier(player) >= MASTERIES ? RECALL_COOLDOWN_MS / 2 : RECALL_COOLDOWN_MS);
 export const recallMana = (player: PlayerState): number => Math.ceil(player.maxMana * RECALL_MANA);
 export const recallMinutes = (player: PlayerState, now: number): number =>
-  Math.max(0, Math.ceil(((player.progress.recallAt ?? 0) + RECALL_COOLDOWN_MS - now) / 60_000));
+  Math.max(0, Math.ceil(((player.progress.recallAt ?? 0) + recallWait(player) - now) / 60_000));
 
 export function castRecall(player: PlayerState, inCombat: boolean, now: number, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
   const pt = lang === "pt";

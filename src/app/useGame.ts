@@ -2,6 +2,7 @@ import { useActions } from "./hooks/useActions";
 import { useCommands } from "./hooks/useCommands";
 import { useControls } from "./hooks/useControls";
 import { useFeedback } from "./hooks/useFeedback";
+import { useGathering } from "./hooks/useGathering";
 import { useGameLoop } from "./hooks/useGameLoop";
 import { useGameState } from "./hooks/useGameState";
 import { useMicrophone } from "./hooks/useMicrophone";
@@ -20,6 +21,7 @@ export function useGame() {
   const loop = useGameLoop(state);
   const feedback = { ...state, ...loop, ...useFeedback(state) };
   useOnline(feedback);
+  useGathering(feedback);
   const life = { ...feedback, ...useMonsterLife(feedback) };
   const monster = { ...life, ...useMonsterTurn(life) };
   const actions = { ...monster, ...useActions(monster) };

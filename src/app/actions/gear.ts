@@ -2,9 +2,10 @@ import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/
 import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, removeInventoryItem, slotForItem } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
-import type { GameState, PlayerState } from "../../game/types";
+import type { GameState, MaterialId, PlayerState } from "../../game/types";
 import { equipBlock } from "../../game/combat/weapons";
 import { extraActionMessage } from "../shared";
+import { bundle } from "./gather";
 import type { ActionContext, ActionOf } from "./context";
 
 /** Wearing, taking off and using what is in the bag. */
@@ -169,6 +170,13 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
       logs: addLog(prev.logs, lit ? "system" : "blocked", msg),
       nextLogId: ctx.logId,
     };
+  }
+  if (found.item.id.startsWith("bundle_")) return bundle(ctx, { type: "bundle", material: found.item.id.slice(7) as MaterialId, open: true });
+  if (!found.item.healHp && !found.item.healMana) {
+    const msg = curLang === "pt" ? `${found.item.namePt} não se usa daqui. Leve até a porta da masmorra e diga "entrar".` : `${found.item.name} is of no use here. Take it to the dungeon door and say "enter".`;
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
   }
   const nextInv = removeInventoryItem(prev.player.inventory, found.item.id);
   const nextHp = Math.min(prev.player.maxHp, prev.player.hp + (found.item.healHp ?? 0));
