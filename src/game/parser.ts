@@ -325,6 +325,11 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "class_switch", vocation: classSwitch.vocation, branch: classSwitch.branch };
   }
 
+  const chatMatch = cleaned.match(/^(?:chat|falar|dizer|say)\s+(.+)$/i);
+  if (chatMatch?.[1]) {
+    return { type: "world_chat", message: chatMatch[1].trim().slice(0, 140) };
+  }
+
   if (
     /\b(abrir conta|open account|personagens|characters|meus personagens|my characters)\b/.test(norm) ||
     norm === "conta" ||
