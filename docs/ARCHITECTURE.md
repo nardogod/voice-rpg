@@ -353,3 +353,9 @@ GitHub Pages: pushes to `main` run `.github/workflows/deploy-pages.yml` (`npm ci
 - Curse branch: every wand hit lays a curse (five at most, three turns without a new one and they fall). They bite on each monster action and grow with magic level. Its control never fails; magic level makes it last, and bosses shake it off sooner.
 - Prism: 30% less monster magic, +2% for each magic level, for ten turns counting the player's and the monster's. It outlives a fight. The Elementalist gets half of it back as mana; a healer covers the party.
 - Mage clothes carry `magicLevel` instead of armour. The level cap is `MAX_LEVEL` in `config.ts`.
+
+## Grey life and curse bursts
+
+`overheal.ts`: healing spells above full health become grey life, up to 30% of the maximum. Blows take it first. It drains in four rounds of a fight, or in about ten seconds outside one, and is never saved. Potions and stolen life do not make it.
+
+`vocations.ts`: Plague needs two curses or more, uses them all up and pays more than they would have taken. The poison of the Curse bites on each monster action, like the curses do.

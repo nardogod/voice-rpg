@@ -1,9 +1,10 @@
 import { chebyshev, findKiteStep, stepMonsterToward } from "./combat";
 import { MONSTERS } from "./data";
+import { absorb } from "./overheal";
 import { incomingDamage } from "./stats";
 import { trainShielding } from "./skills";
 import type { CombatEffects, Lang, MapMonster, MonsterWit, PlayerState } from "./types";
-import { EMPTY_EFFECTS, curseDamage, thornDamage } from "./vocations";
+import { EMPTY_EFFECTS, curseDamage, poisonBite, thornDamage } from "./vocations";
 
 export const MONSTER_ACTIONS_PER_TURN = 2;
 export const MONSTER_ACTION_GAP_MS = 400;
@@ -112,7 +113,8 @@ function applyHit(
   const stopped = Math.round(whole * prism.share);
   const rawDmg = whole - stopped;
   const trained = trainShielding(prism.mana ? { ...player, mana: Math.min(player.maxMana, player.mana + Math.ceil(stopped / 2)) } : player, lang);
-  const nextHp = Math.max(0, trained.player.hp - rawDmg);
+  const { overheal, through } = absorb(trained.player, rawDmg);
+  const nextHp = Math.max(0, trained.player.hp - through);
   const died = nextHp === 0;
   const name = lang === "pt" ? tpl.namePt : tpl.name;
   const text = died
@@ -126,6 +128,7 @@ function applyHit(
     player: {
       ...trained.player,
       hp: nextHp,
+      overheal: nextHp === 0 ? 0 : overheal,
       shieldTurns: Math.max(0, player.shieldTurns - (player.shieldTurns > 0 ? 1 : 0)),
       dead: died,
     },
@@ -141,7 +144,7 @@ function applyHit(
 /** One of the monster's two actions, and then the bite of the curses it carries. */
 export function executeMonsterAction(input: Parameters<typeof act>[0]): MonsterActionResult {
   const result = act(input);
-  const bite = result.died || result.monster.hp <= 0 ? 0 : Math.min(result.monster.hp, curseDamage(result.player, result.effects, result.monster.templateId));
+  const bite = result.died || result.monster.hp <= 0 ? 0 : Math.min(result.monster.hp, curseDamage(result.player, result.effects, result.monster.templateId) + poisonBite(result.player, result.effects, result.monster.templateId));
   if (bite === 0) return result;
   const monster = { ...result.monster, hp: result.monster.hp - bite };
   const pt = input.lang === "pt";
@@ -150,7 +153,7 @@ export function executeMonsterAction(input: Parameters<typeof act>[0]): MonsterA
     monster,
     monsters: replaceMonster(result.monsters, monster),
     cursed: bite,
-    text: `${result.text} ${pt ? `As maldições corroem ${bite} (HP ${monster.hp}/${monster.maxHp}).` : `The curses eat ${bite} (HP ${monster.hp}/${monster.maxHp}).`}`,
+    text: `${result.text} ${pt ? `${result.effects.curseStacks > 0 ? "As maldições corroem" : "O veneno corrói"} ${bite} (HP ${monster.hp}/${monster.maxHp}).` : `The curses eat ${bite} (HP ${monster.hp}/${monster.maxHp}).`}`,
   };
 }
 

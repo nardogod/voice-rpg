@@ -39,6 +39,7 @@ import type {
 const EMPTY_EFFECTS: CombatEffects = {
   curseStacks: 0,
   curseTicks: 0,
+  poisonBites: false,
   poisonTicks: 0,
   bleedTicks: 0,
   blindTicks: 0,

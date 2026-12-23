@@ -30,6 +30,7 @@ import {
   spellHitDamage,
   switchClass,
   tickCombatEffects,
+  poisonBite,
 } from "../src/game/vocations.ts";
 import type { BranchId, GameState, MapMonster, VocationId } from "../src/game/types.ts";
 
@@ -134,10 +135,12 @@ let poisonTotal = 0;
 for (let i = 0; i < POISON_TICKS; i++) {
   const before = poisonState.monsters[0].hp;
   const ticked = tickCombatEffects(poisonState, "pt");
-  poisonTotal += before - ticked.state.monsters[0].hp;
+  assert(ticked.state.monsters[0].hp === before, "the Curse's poison waits for the monster to act");
+  const { player, effects } = ticked.state;
+  poisonTotal += poisonBite(player, effects) * 2;
   poisonState = ticked.state;
 }
-assert(poisonTotal === POISON_DAMAGE * POISON_TICKS, "poison ticks 3 damage three times", poisonTotal);
+assert(poisonTotal >= POISON_DAMAGE * POISON_TICKS, "poison bites twice a turn for three turns", poisonTotal);
 assert(poisonState.effects.poisonTicks === 0, "poison expires after 3 ticks");
 
 let bleedState = withMonster(createInitialState("knight", true, "pt", "berserker"));

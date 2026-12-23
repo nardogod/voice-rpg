@@ -2380,3 +2380,8 @@ input {
 .dungeon-note.is-small { font-size: 12.5px; opacity: 0.85; }
 .hunt-report ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
 .hunt-report li { display: flex; align-items: center; gap: 6px; }
+
+/* Grey life above full health: it lies over the end of the bar and drains away */
+.bar-track { position: relative; }
+.bar-grey { position: absolute; right: 0; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, #dfe6ee 0 4px, #b4bfcc 4px 8px); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.5); }
+.grey-life { color: #dfe6ee; }

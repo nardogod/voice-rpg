@@ -1,5 +1,6 @@
 import { chebyshev } from "./combat";
 import { findMemberByName, PARTY_NEAR_RADIUS, type PartyMemberView } from "./party";
+import { healOver } from "./overheal";
 import { gainXp } from "./story";
 import { PARTY_SPELLS, partySpell, type AidKind, type PartySpellDef } from "./partySpells";
 import { magicSkillBonus } from "./skills";
@@ -119,11 +120,8 @@ export function lightTarget(player: PlayerState, casterId: string, members: Part
 
 /** Healing that comes from a friend. A Berserker in madness only takes half of it. */
 export function applyHealToPlayer(player: PlayerState, amount: number): { player: PlayerState; healed: number } {
-  const healed = Math.max(0, Math.min(player.maxHp - player.hp, Math.floor(amount * (inMadness(player) ? MADNESS_HEALING : 1))));
-  return {
-    player: { ...player, hp: player.hp + healed },
-    healed,
-  };
+  const { player: next, healed } = healOver(player, amount * (inMadness(player) ? MADNESS_HEALING : 1));
+  return { player: next, healed };
 }
 
 export function selectSioTarget(

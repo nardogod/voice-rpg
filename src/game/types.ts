@@ -385,6 +385,8 @@ export interface CombatEffects {
   /** Curses of the Curse branch on the monster, and the turns before they all fall. */
   curseStacks: number;
   curseTicks: number;
+  /** The poison of the Curse bites on each monster action this turn. */
+  poisonBites: boolean;
   poisonTicks: number;
   bleedTicks: number;
   blindTicks: number;
@@ -483,6 +485,8 @@ export interface PlayerState {
   equippedRing: ItemDef | null;
   equipment: EquipmentState;
   shieldTurns: number;
+  /** Grey life above full health. It is never saved. See overheal.ts. */
+  overheal?: number;
   dead: boolean;
   inventory: InventoryEntry[];
   skills: SkillsState;

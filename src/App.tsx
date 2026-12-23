@@ -131,6 +131,8 @@ import {
   decayControlEffects,
   drainedHealth,
   madnessHeal,
+  DETONATE_NEEDS,
+  lacksCurses,
   layCurse,
   effectsAfterFight,
   effectsAtStart,
@@ -209,6 +211,7 @@ import {
   unlearnedSpellMessage,
 } from "./game/spells";
 import { STARTER_SPELL } from "./game/data";
+import { OVERHEAL_FADE_IDLE, fadeOverheal, healOver } from "./game/overheal";
 import { MAX_LEVEL, TEST_ALLOW_VOCATION_SWITCH } from "./game/config";
 import {
   addOfferStack,
@@ -586,6 +589,21 @@ export default function App() {
   useEffect(() => {
     peersRef.current = peers;
   }, [peers]);
+
+  // Grey life drains by itself while nobody is fighting; in a fight it drains by rounds.
+  const fading = Boolean(game.player.overheal) && !game.activeMonsterUid;
+  useEffect(() => {
+    if (!fading) return;
+    const timer = window.setInterval(() => {
+      setGame((prev) => {
+        if (prev.activeMonsterUid || !prev.player.overheal) return prev;
+        const next = { ...prev, player: fadeOverheal(prev.player, OVERHEAL_FADE_IDLE) };
+        gameRef.current = next;
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [fading]);
 
   useEffect(() => {
     if (!game.hunt) return;
@@ -2120,7 +2138,7 @@ export default function App() {
             ));
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             nextEffects = effectsAfterCast(prev.effects, spell, prev.player, activeMonster.templateId);
-            trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg) + madnessHeal(trainedPlayer, dmg)) };
+            trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg, trainedPlayer) + madnessHeal(trainedPlayer, dmg)) };
             hitText =
               (curLang === "pt"
                 ? `Kaitou e lançou ${spell.namePt} causando ${dmg} de dano.`
@@ -2996,6 +3014,12 @@ export default function App() {
           if (activeMonster) {
             const gate = canSpendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), isInstant(sp) ? "attack" : "spell");
             const wait = cooldownLeft(prev.effects, sp.id);
+            if (gate.ok && wait === 0 && lacksCurses(prev.player, prev.effects, sp)) {
+              const msg = curLang === "pt" ? `REGRA BLOQUEADA: ${spName} precisa de ${DETONATE_NEEDS} maldições. Ataque com a varinha primeiro.` : `RULE BLOCKED: ${spName} needs ${DETONATE_NEEDS} curses. Strike with the wand first.`;
+              spokenSummary = msg;
+              queueSfx(playBlockedSfx);
+              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+            }
             if (!gate.ok || wait > 0) {
               const pt = curLang === "pt";
               const msg = gate.ok
@@ -3059,14 +3083,17 @@ export default function App() {
 
           if (sp.kind === "heal") {
             const healAmt = randInt(sp.minVal, sp.maxVal) + healPowerBonus(prev.player);
-            nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + healAmt);
+            const over = healOver(nextPlayer, healAmt);
+            nextPlayer.hp = over.player.hp;
+            nextPlayer.overheal = over.player.overheal;
+            const extra = over.grey > 0 ? (curLang === "pt" ? ` Sobrecura: +${over.grey} de vida cinza.` : ` Overheal: +${over.grey} grey life.`) : "";
             pushFx(nextPlayer.x, nextPlayer.y, `+${healAmt}`, "#16a34a");
             pushFlash(nextPlayer.x, nextPlayer.y, "#16a34a");
             pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
             const healMsg =
               curLang === "pt"
-                ? `Você lançou ${spName} (-${sp.manaCost} MP) e curou ${healAmt} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).`
-                : `Cast ${spName} (-${sp.manaCost} MP) and healed ${healAmt} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).`;
+                ? `Você lançou ${spName} (-${sp.manaCost} MP) e curou ${over.healed} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).${extra}`
+                : `Cast ${spName} (-${sp.manaCost} MP) and healed ${over.healed} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).${extra}`;
             logs = addLog(logs, "loot", healMsg);
             spokenSummary = healMsg;
             if (activeMonster) {
@@ -3121,7 +3148,7 @@ export default function App() {
             const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus, prev.player));
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
             const nextEffects = effectsAfterCast(prev.effects, sp, prev.player, activeMonster.templateId);
-            const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg) + madnessHeal(nextPlayer, dmg));
+            const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg, nextPlayer) + madnessHeal(nextPlayer, dmg));
             if (drained > 0) {
               nextPlayer.hp += drained;
               pushFx(nextPlayer.x, nextPlayer.y, `+${drained}`, "#16a34a");
@@ -5104,10 +5131,12 @@ export default function App() {
             <span>HP</span>
             <span>
               {game.player.hp}/{game.player.maxHp}
+              {game.player.overheal ? <b className="grey-life" data-testid="grey-life"> +{game.player.overheal}</b> : null}
             </span>
           </div>
           <div className="bar-track">
             <div className="bar-fill bar-hp" style={{ width: `${hpPct}%` }} />
+            {game.player.overheal ? <div className="bar-grey" style={{ width: `${Math.min(100, (game.player.overheal / game.player.maxHp) * 100)}%` }} /> : null}
           </div>
         </div>
         <div>

@@ -19,6 +19,7 @@ import type {
   PlayerState,
   SpellDef,
   VocationId, DamageElement } from "./types";
+import { fadeOverheal, healOver } from "./overheal";
 import { forgeLevel } from "./progress";
 import { magicSkillBonus } from "./skills";
 import { combatStats, vocationPools } from "./stats";
@@ -32,9 +33,9 @@ export const BLIND_TURNS = 2;
 export const SNARE_TURNS = 2;
 export const NATURALIST_REGEN = 2;
 
-/** Every three magic levels, the Naturalist closes one more point of wounds a turn. */
+/** Every two magic levels, the Naturalist closes one more point of wounds a turn. */
 export function naturalRegen(player: PlayerState): number {
-  return NATURALIST_REGEN + Math.floor(magicSkillBonus(player) / 3);
+  return NATURALIST_REGEN + Math.floor(magicSkillBonus(player) / 2);
 }
 export const BURN_DAMAGE = 5;
 export const REGEN_HEAL = 6;
@@ -55,6 +56,7 @@ export const BERSERKER_ATTACK = 2;
 export const EMPTY_EFFECTS: CombatEffects = {
   curseStacks: 0,
   curseTicks: 0,
+  poisonBites: false,
   poisonTicks: 0,
   bleedTicks: 0,
   blindTicks: 0,
@@ -204,11 +206,34 @@ export function layCurse(effects: CombatEffects, player: PlayerState, stacks = 1
   return curseStacks > 0 ? { ...effects, curseStacks, curseTicks: CURSE_TURNS } : effects;
 }
 
-/** What the curses take each time the monster acts. Magic level makes them bite harder. */
+/** Magic level makes the curses bite harder, and past level 18 so does each level. */
+function curseBite(player: PlayerState, stacks: number, templateId?: string): number {
+  const each = 0.2 + combatStats(player).mag / 120 + magicSkillBonus(player) * 0.1 + Math.max(0, player.level - 18) * 0.5;
+  return each * stacks * elementFactor("death", templateId);
+}
+
+/** What the curses take each time the monster acts. */
 export function curseDamage(player: PlayerState, effects: CombatEffects, templateId?: string): number {
   if (player.branch !== "curse" || effects.curseStacks === 0) return 0;
-  const each = 0.2 + combatStats(player).mag / 80 + magicSkillBonus(player) * 0.12;
-  return Math.max(1, Math.round(each * effects.curseStacks * elementFactor("death", templateId)));
+  return Math.max(1, Math.round(curseBite(player, effects.curseStacks, templateId)));
+}
+
+/** The Curse's poison hurts on both actions of the monster, next to the curses. */
+export function poisonBite(player: PlayerState, effects: CombatEffects, templateId?: string): number {
+  return player.branch === "curse" && effects.poisonBites ? Math.max(1, Math.round(perTurn(POISON_DAMAGE, player.level) * 0.9 * elementFactor("earth", templateId))) : 0;
+}
+
+/** Blowing up the curses pays more than letting them run out, and leaves the monster clean. */
+export const DETONATOR = "plague";
+export const DETONATE_NEEDS = 2;
+const DETONATE_BITES = CURSE_TURNS * 2 * 1.3;
+
+export function detonation(player: PlayerState | undefined, effects: CombatEffects, spell: SpellDef, templateId?: string): number {
+  return player?.branch === "curse" && spell.id === DETONATOR && effects.curseStacks >= DETONATE_NEEDS ? Math.ceil(Math.max(curseDamage(player, effects, templateId) * CURSE_TURNS * 2, curseBite(player, effects.curseStacks, templateId) * DETONATE_BITES)) : 0;
+}
+
+export function lacksCurses(player: PlayerState, effects: CombatEffects, spell: SpellDef): boolean {
+  return player.branch === "curse" && spell.id === DETONATOR && effects.curseStacks < DETONATE_NEEDS;
 }
 
 const CONTROL: Partial<Record<string, "blindTicks" | "snareTicks" | "weakTicks">> = { blind: "blindTicks", snare: "snareTicks", weaken: "weakTicks" };
@@ -225,6 +250,7 @@ function lastingControl(before: CombatEffects, next: CombatEffects, spell: Spell
 export function effectsAfterCast(effects: CombatEffects, spell: SpellDef, caster?: PlayerState, templateId?: string): CombatEffects {
   let next = applySpellEffects(effects, spell);
   if (caster && spell.effect === "prism") next = raisePrism(next, prismShare(caster), true);
+  if (caster?.branch === "curse" && spell.id === DETONATOR) next = { ...next, curseStacks: 0, curseTicks: 0 };
   if (caster) next = layCurse(lastingControl(effects, next, spell, caster, templateId), caster, 0);
   return spell.cooldown ? { ...next, cooldowns: { ...next.cooldowns, [spell.id]: spell.cooldown } } : next;
 }
@@ -290,11 +316,11 @@ export function spellHit(
   caster?: PlayerState,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId));
+  return Math.round(spellHitDamage(spell, rolled, bonus) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
 }
 
-export function drainedHealth(spell: SpellDef, damage: number): number {
-  if (spell.effect === "entangle") return Math.ceil(damage * VINE_SHARE);
+export function drainedHealth(spell: SpellDef, damage: number, caster?: PlayerState): number {
+  if (spell.effect === "entangle") return Math.ceil(damage * Math.min(1, VINE_SHARE + (caster ? magicSkillBonus(caster) * 0.04 : 0)));
   return spell.effect === "drain" ? Math.ceil(damage / 2) : 0;
 }
 
@@ -424,7 +450,10 @@ export function tickCombatEffects(
   const bleed = perTurn(BLEED_DAMAGE, player.level);
   const burn = perTurn(BURN_DAMAGE, player.level);
 
-  if (effects.poisonTicks > 0) {
+  const bites = player.branch === "curse" && effects.poisonTicks > 0;
+  effects = { ...effects, poisonBites: bites };
+  if (bites) effects = { ...effects, poisonTicks: effects.poisonTicks - 1 };
+  else if (effects.poisonTicks > 0) {
     nextHp = Math.max(0, nextHp - poison);
     effects = { ...effects, poisonTicks: effects.poisonTicks - 1 };
     notes.push(
@@ -451,8 +480,11 @@ export function tickCombatEffects(
         : `Fire deals ${burn} damage (HP ${nextHp}/${monster.maxHp}).`,
     );
   }
+  player = fadeOverheal(player);
   if (effects.regenTicks > 0 && player.hp > 0 && !player.dead) {
-    const healed = Math.min(player.maxHp, player.hp + perTurn(REGEN_HEAL, player.level));
+    const over = healOver(player, perTurn(REGEN_HEAL, player.level)).player;
+    const healed = over.hp;
+    player = { ...player, overheal: over.overheal };
     if (healed > player.hp) notes.push(lang === "pt" ? `A cura continua: +${healed - player.hp} HP.` : `Healing continues: +${healed - player.hp} HP.`);
     player = { ...player, hp: healed };
     effects = { ...effects, regenTicks: effects.regenTicks - 1 };
