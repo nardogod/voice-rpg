@@ -5,12 +5,12 @@ export const WEAK_FACTOR = 1.25;
 export const RESIST_FACTOR = 0.8;
 
 const SPELL_ELEMENTS: Partial<Record<DamageElement, string[]>> = {
-  fire: ["fireball", "flame_wave", "meteor", "explosive_arrow"],
-  ice: ["ice_spike"],
-  energy: ["energy_beam", "arcane_burst", "chain_lightning"],
-  earth: ["poison", "plague", "thorn_lash", "vine_grip", "wild_storm", "ancient_roots", "poison_arrow", "envenom"],
-  holy: ["holy_bolt", "divine_light", "judgement", "holy_strike"],
-  death: ["life_drain", "hex", "death_strike", "blind"],
+  fire: ["fireball", "flame_wave", "meteor", "explosive_arrow", "comet_arrow"],
+  ice: ["ice_spike", "white_silence"],
+  energy: ["energy_beam", "arcane_burst", "chain_lightning", "falling_star"],
+  earth: ["poison", "plague", "thorn_lash", "vine_grip", "wild_storm", "ancient_roots", "poison_arrow", "envenom", "black_bloom", "hungry_grove", "mountain_wakes", "widows_kiss"],
+  holy: ["holy_bolt", "divine_light", "judgement", "holy_strike", "oath_hammer", "noon_verdict"],
+  death: ["life_drain", "hex", "death_strike", "blind", "shackles", "harvest"],
 };
 const BY_SPELL = Object.fromEntries(
   Object.entries(SPELL_ELEMENTS).flatMap(([element, ids]) => ids.map((id) => [id, element as DamageElement])),

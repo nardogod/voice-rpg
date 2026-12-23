@@ -5,7 +5,7 @@ export interface MonsterArt {
 }
 
 /** Evens out the rows and adds a second frame: the body sinks one pixel onto the legs, like breathing. */
-function creature(rows: string[], colors: Record<string, string>, legs = 3): MonsterArt {
+export function creature(rows: string[], colors: Record<string, string>, legs = 3): MonsterArt {
   const width = Math.max(...rows.map((row) => row.length));
   const even = rows.map((row) => row.padEnd(width, "."));
   const down = [".".repeat(width), ...even.slice(0, even.length - legs - 1), ...even.slice(even.length - legs)];

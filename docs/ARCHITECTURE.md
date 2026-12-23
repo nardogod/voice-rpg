@@ -43,6 +43,7 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/depot.ts` | Global Depot |
 | `src/game/death.ts` | XP loss and death drops |
 | `src/game/gravestone.ts` | Recoverable `lápide` loot |
+| `src/game/creatures2.ts`, `creatureArt2.ts` | The twenty wild creatures: numbers, wits, spell, lore and art. All original |
 | `src/game/dungeons.ts` | AFK dungeons: odds, loot, journey |
 | `src/game/autoFight.ts` | A whole fight played by the real rules, for the odds and the balance tests |
 | `src/game/DungeonWindow.tsx` | Mission map, dungeon sheet and report |
@@ -345,3 +346,10 @@ GitHub Pages: pushes to `main` run `.github/workflows/deploy-pages.yml` (`npm ci
 | #23 | Permanent vocations, skill bars, spell trainer |
 | #24 | Flag-gated test vocation switch and this architecture handoff |
 | #25 | Character roster, spell icons, skill tree, and 2-action monster turns |
+
+## Wits, curses and the Prism
+
+- Monster wits live in `monsterTurn.ts`. The spells of a monster (`summon`, `freeze`, `manaburn`, `ignite`, `breath`, `tend`, `mend`, `leech`) take turns; `caster` keeps its distance, `blink` appears beside the player, `skittish` runs once when wounded, `frenzy` hits harder every turn.
+- Curse branch: every wand hit lays a curse (five at most, three turns without a new one and they fall). They bite on each monster action and grow with magic level. Its control never fails; magic level makes it last, and bosses shake it off sooner.
+- Prism: 30% less monster magic, +2% for each magic level, for ten turns counting the player's and the monster's. It outlives a fight. The Elementalist gets half of it back as mana; a healer covers the party.
+- Mage clothes carry `magicLevel` instead of armour. The level cap is `MAX_LEVEL` in `config.ts`.

@@ -1,7 +1,9 @@
+import { WILD_LORE, WILD_MONSTERS } from "./creatures2";
 import type { Lang, MonsterTemplate } from "./types";
 
 /** Creatures added with the Orc Fortress. The first seven live in data.ts. */
 export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
+  ...WILD_MONSTERS,
   snake: {
     id: "snake", name: "Snake", namePt: "Cobra", level: 1, zone: "meadows",
     maxHp: 16, minAtk: 4, maxAtk: 6, xp: 16, minGold: 3, maxGold: 8,
@@ -61,7 +63,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     drops: [{ itemId: "mana_potion", chance: 0.4 }, { itemId: "runic_wand", chance: 0.18 }, { itemId: "dwarf_ring", chance: 0.1 }],
   },
   orc_shaman: {
-    id: "orc_shaman", name: "Orc Shaman", namePt: "Orc Xamã", level: 8, zone: "warroad", wits: ["throw", "guard"],
+    id: "orc_shaman", name: "Orc Shaman", namePt: "Orc Xamã", level: 8, zone: "warroad", wits: ["throw", "guard", "tend"], magic: { pt: "Reza de Guerra", en: "War Prayer", element: "energy" },
     missile: { pt: "lançou uma descarga de energia e causou", en: "cast a bolt of energy for" },
     maxHp: 225, minAtk: 28, maxAtk: 36, xp: 185, minGold: 36, maxGold: 56,
     weak: ["earth"], resist: ["energy", "fire"],
@@ -91,7 +93,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     drops: [{ itemId: "strong_health_potion", chance: 0.35 }, { itemId: "steel_legs", chance: 0.07 }, { itemId: "tower_shield", chance: 0.07 }],
   },
   necromancer: {
-    id: "necromancer", name: "Necromancer", namePt: "Necromante", boss: true, level: 10, zone: "crypt", wits: ["throw", "guard", "venom"],
+    id: "necromancer", name: "Necromancer", namePt: "Necromante", boss: true, level: 10, zone: "crypt", wits: ["throw", "guard", "venom", "summon"], magic: { pt: "Chamado da Cripta", en: "Call of the Crypt", element: "death" },
     missile: { pt: "lançou um raio sombrio e causou", en: "cast a bolt of shadow for" },
     maxHp: 390, minAtk: 33, maxAtk: 41, xp: 480, minGold: 120, maxGold: 200,
     weak: ["holy", "fire"], resist: ["death", "ice"],
@@ -99,7 +101,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     drops: [{ itemId: "strong_mana_potion", chance: 1 }, { itemId: "arcane_hat", chance: 0.2 }, { itemId: "arcane_robe", chance: 0.1 }],
   },
   dragon: {
-    id: "dragon", name: "Dragon", namePt: "Dragão", boss: true, level: 14, zone: "lair", wits: ["charge", "throw", "rage"],
+    id: "dragon", name: "Dragon", namePt: "Dragão", boss: true, level: 14, zone: "lair", wits: ["charge", "throw", "rage"], magic: { pt: "Baforada", en: "Fire Breath", element: "fire" },
     missile: { pt: "soltou uma baforada de fogo e causou", en: "breathed fire for" },
     maxHp: 790, minAtk: 40, maxAtk: 48, xp: 1800, minGold: 600, maxGold: 900,
     weak: ["ice"], resist: ["fire", "earth"],
@@ -121,6 +123,7 @@ export const CLASS_NAMES: Record<CreatureClass, Record<Lang, string>> = {
 
 /** The page each creature gets in the bestiary. */
 export const LORE: Record<string, { type: CreatureClass; pt: string; en: string }> = {
+  ...WILD_LORE,
   rat: { type: "beast", pt: "Vive do trigo da vila e foge da luz. Quase sempre anda com outro por perto.", en: "Lives on the village wheat and shuns the light. There is almost always another nearby." },
   snake: { type: "reptile", pt: "Dorme na beira da água. Só ataca quem chega perto demais.", en: "Sleeps at the water's edge. It only strikes whoever comes too close." },
   wolf: { type: "beast", pt: "Caça em matilha: ao lado de outro lobo, morde mais forte.", en: "Hunts in packs: next to another wolf, it bites harder." },

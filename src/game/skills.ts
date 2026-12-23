@@ -154,8 +154,13 @@ export function distanceSkillBonus(player: PlayerState): number {
   return Math.max(0, skillsOf(player).distance.level - 10);
 }
 
+/** Magic levels lent by what the character wears. */
+export function gearMagicLevel(player: PlayerState): number {
+  return Object.values(player.equipment ?? {}).reduce((sum: number, item) => sum + (item?.magicLevel ?? 0), 0);
+}
+
 export function magicSkillBonus(player: PlayerState): number {
-  return Math.max(0, skillsOf(player).magic.level);
+  return Math.max(0, skillsOf(player).magic.level) + gearMagicLevel(player);
 }
 
 export function shieldingSkillBonus(player: PlayerState): number {

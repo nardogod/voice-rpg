@@ -14,11 +14,11 @@ export function actionsPerTurn(player?: PlayerState): number {
   return player?.branch === "hunter" ? ACTIONS_PER_TURN + 1 : ACTIONS_PER_TURN;
 }
 
-export function startCombatTurn(autoAttack = false, player?: PlayerState): CombatTurnState {
-  const actionsLeft = actionsPerTurn(player);
+export function startCombatTurn(autoAttack = false, player?: PlayerState, slowed = false): CombatTurnState {
+  const actionsLeft = actionsPerTurn(player) - (slowed ? 1 : 0);
   return {
     actionsLeft,
-    ...(actionsLeft > ACTIONS_PER_TURN ? { walksLeft: 2, basicLeft: true } : {}),
+    ...(actionsPerTurn(player) > ACTIONS_PER_TURN ? { walksLeft: 2, basicLeft: !slowed } : {}),
     walked: false,
     spelled: false,
     autoAttack,

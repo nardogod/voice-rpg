@@ -1,3 +1,4 @@
+import { MAX_LEVEL } from "./config";
 import { addGoldValue } from "./coins";
 import { canCarry, overweightMessage } from "./capacity";
 import { GATHER_SPOTS, ITEMS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "./data";
@@ -424,7 +425,7 @@ export function npcMark(player: PlayerState, npcId: NpcId): "?" | "!" | null {
 export function gainXp(player: PlayerState, amount: number, lang: Lang): { player: PlayerState; lines: string[] } {
   let next = { ...player, xp: player.xp + amount };
   const lines: string[] = [];
-  while (next.xp >= next.nextXp) {
+  while (next.xp >= next.nextXp && next.level < MAX_LEVEL) {
     const level = next.level + 1;
     const pools = statsForLevel({ ...next, level }, level);
     lines.push(formatLevelUpSummary(levelUpDelta(player, level - 1, level), lang));
@@ -439,6 +440,7 @@ export function gainXp(player: PlayerState, amount: number, lang: Lang): { playe
       mana: Math.min(pools.maxMana, next.mana + Math.ceil(pools.maxMana * 0.5)),
     };
   }
+  if (next.level >= MAX_LEVEL) next = { ...next, xp: Math.min(next.xp, next.nextXp) };
   return { player: next, lines };
 }
 

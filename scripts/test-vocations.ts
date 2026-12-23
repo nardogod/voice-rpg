@@ -91,7 +91,7 @@ for (const vocation of vocations) {
       `${vocation}/${branch} equips the branch starter weapon`,
       state.player.equippedWeapon?.id,
     );
-    assert(BRANCHES[branch].spells.length === 8, `${branch} has 8 spells`);
+    assert(BRANCHES[branch].spells.length >= 8, `${branch} has at least 8 spells`);
   }
 }
 
@@ -290,7 +290,7 @@ assert(madnessHeal(raging(0.5), 40) === 0 && madnessHeal(raging(0.35), 40) > 0 &
 assert(applyHealToPlayer(raging(0.2), 40).healed === 20 && applyHealToPlayer(raging(0.5), 40).healed === 40, "a friend's healing is halved only during madness");
 const madBlow = (id: string, share: number, branch: "berserker" | "curse" = "berserker") => spellHit(EMPTY_EFFECTS, spellOf(branch, id), { hp: 100, maxHp: 100 }, 40, 0, { ...raging(share), branch });
 assert(madBlow("heavy_strike", 0.2) === 60 && madBlow("heavy_strike", 0.6) === 40 && madBlow("execute", 0.2) === 60 && madBlow("reckless_swing", 0.2) === 40, "madness makes Heavy Strike and Execute hit harder, and only them");
-assert(madBlow("death_strike", 0.2, "curse") === 40, "nobody else gains from it");
+assert(madBlow("death_strike", 0.2, "curse") === madBlow("death_strike", 0.9, "curse"), "nobody else gains from it");
 assert(madnessHeal({ ...raging(0.1), branch: "guardian" }, 40) === 0, "madness belongs to the Berserker");
 assert(drainedHealth(spellOf("curse", "life_drain"), 21) === 11 && drainedHealth(execution, 21) === 0, "only draining spells heal");
 const cried = effectsAfterCast(EMPTY_EFFECTS, spellOf("berserker", "battle_cry"));

@@ -3,7 +3,7 @@ import { ART_TILE, Pix, darker, hash, lighter, mix, smoothNoise } from "./pixelA
 import type { TileType } from "./types";
 
 const OUTLINE = "#1b1424";
-type Ground = "grass" | "dirt" | "cobble" | "wall" | "cave" | "rock" | "ash" | "water" | "sand" | "mud" | "bog" | "crypt" | "lava" | "palisade";
+type Ground = "grass" | "dirt" | "cobble" | "wall" | "cave" | "rock" | "ash" | "water" | "sand" | "mud" | "bog" | "crypt" | "lava" | "palisade" | "snow" | "basalt";
 
 function groundOf(tile: TileType): Ground {
   switch (tile) {
@@ -33,6 +33,10 @@ function groundOf(tile: TileType): Ground {
     case "sand":
     case "cactus":
       return "sand";
+    case "snow":
+      return "snow";
+    case "basalt":
+      return "basalt";
     case "mud":
       return "mud";
     case "bog":
@@ -118,6 +122,21 @@ function sandPixel(ax: number, ay: number): string {
   if (hash(ax, ay, 102) > 0.985) return SAND[0];
   if (ripple < 1) return SAND[3];
   return ripple > 5.4 ? mix(SAND[0], SAND[1], 0.6) : smoothNoise(ax, ay, 9, 103) > 0.5 ? SAND[2] : SAND[1];
+}
+
+function snowPixel(ax: number, ay: number): string {
+  if (hash(ax, ay, 121) > 0.985) return "#ffffff";
+  const drift = Math.sin((ax + smoothNoise(ax, ay, 14, 122) * 18) / 5 + ay / 3);
+  return drift > 0.86 ? "#b9d3e8" : smoothNoise(ax, ay, 9, 123) > 0.55 ? "#e8f3fa" : "#d8e8f4";
+}
+
+/** Cold lava, with the heat still showing in a few cracks. */
+function basaltPixel(ax: number, ay: number): string {
+  const n = smoothNoise(ax, ay, 7, 124) * 0.7 + smoothNoise(ax, ay, 3, 125) * 0.3;
+  const crack = Math.abs(n - 0.5);
+  if (crack < 0.018 && smoothNoise(ax, ay, 22, 126) > 0.62) return "#d8582c";
+  if (crack < 0.028) return "#2a2028";
+  return n > 0.56 ? "#5f505a" : n > 0.42 ? "#534650" : "#483c46";
 }
 
 function mudPixel(ax: number, ay: number): string {
@@ -261,6 +280,8 @@ export function buildGround(col = 0, row = 0): Pix {
       else if (ground === "water") color = waterPixel(ax, ay);
       else if (ground === "palisade") color = palisadePixel(ax, ay);
       else if (ground === "sand") color = sandPixel(ax, ay);
+      else if (ground === "snow") color = snowPixel(ax, ay);
+      else if (ground === "basalt") color = basaltPixel(ax, ay);
       else if (ground === "mud") color = mudPixel(ax, ay);
       else if (ground === "bog") color = bentGround(ax, ay - 1) === "mud" ? "#1c332e" : bogPixel(ax, ay);
       else if (ground === "lava") color = bentGround(ax, ay - 1) !== "lava" ? "#4a1c1c" : lavaPixel(ax, ay);

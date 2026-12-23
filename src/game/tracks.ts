@@ -94,6 +94,24 @@ export const TRACKS = {
     melody: `C5:2 G4 C5|Eb5:1.5 D5:.5 C5:2|Db5:2 F5 Ab5|G5:3 -|F5:1.5 Eb5:.5 C5 Ab4|G4:2 C5 Eb5|F5 Db5 Ab4 F4|B4:3 -
       |C5 Eb5 Ab5:2|G5:1.5 F5:.5 Eb5:2|C5:2 Ab4 F4|G4:3 -|Ab4 Db5 F5:2|Db5:1.5 C5:.5 Bb4:2|B4 D5 F5 D5|C5:3 -`,
   },
+  ashlands: {
+    name: "Passo de Fornalha", bpm: 88, meter: 4, lead: "horn", backing: "bell", pattern: "0..02..3", drum: "heart", pad: true,
+    chords: "Em Em C B Em Am C B G D Am Em C Am B Em",
+    melody: `E4:3 G4|B4:1.5 A4:.5 G4:2|C5:2 E5 C5|B4:3 -|G4 B4 E5:2|C5:1.5 B4:.5 A4:2|G4:2 E4 G4|F#4:3 -
+      |B4:2 D5 G5|A4:2 F#4 D4|E4 A4 C5:2|B4:3 -|E5:1.5 D5:.5 C5 G4|A4:2 C5 E5|D#5 B4 F#4:2|E4:3 -`,
+  },
+  glacier: {
+    name: "Neve Sem Eco", bpm: 58, meter: 3, lead: "bell", backing: "harp", pattern: "0.2.3.", drum: "none", pad: true,
+    chords: "F#m D A E F#m Bm D E A E Bm F#m D Bm E F#m",
+    melody: `C#5:3|A4:2 F#4|E5:2 C#5|B4:3|F#4 A4 C#5|D5:2 B4|A4:2 F#4|G#4:3
+      |C#5 E5 A5|G#5:2 E5|F#5:2 D5|C#5:3|A4 D5 F#5|D5:2 B4|G#4:2 B4|F#4:3`,
+  },
+  sanctum: {
+    name: "O Sol Engolido", bpm: 64, meter: 4, lead: "strings", backing: "bell", pattern: "0..3..2.", drum: "heart", pad: true,
+    chords: "Gm Eb Cm D Gm Bb Ab D Eb Bb Cm Gm Ab Cm D Gm",
+    melody: `D5:3 Bb4|G4:2 Bb4 Eb5|C5:1.5 D5:.5 Eb5:2|D5:3 -|G5:2 F5 D5|F5:1.5 D5:.5 Bb4:2|C5:2 Ab4 Eb4|F#4:3 -
+      |G4 Bb4 Eb5:2|D5:2 F5 D5|Eb5 C5 G4:2|Bb4:3 -|Ab4 C5 Eb5 Ab5|G5:2 Eb5 C5|A4 D5 F#5:2|G5:3 -`,
+  },
   boss: {
     name: "O Último Golpe", bpm: 132, meter: 4, lead: "horn", backing: "lute", pattern: "02320232", drum: "war", pad: true,
     chords: "Am F G E Am F Dm E F G Am C F G E Am",

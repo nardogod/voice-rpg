@@ -68,7 +68,7 @@ export function conciseItemStats(item: ItemDef): string {
   if (item.kind === "coin") {
     return `${item.value} gp`;
   }
-  const extra = [item.power ? `+${item.power} ATK/ARQ/MAG` : "", item.manaRegen ? `+${item.manaRegen} MP` : "", item.thorns ? `Thorns ${item.thorns}` : ""].filter(Boolean);
+  const extra = [item.magicLevel ? `+${item.magicLevel} Magic Level` : "", item.power ? `+${item.power} ATK/ARQ/MAG` : "", item.manaRegen ? `+${item.manaRegen} MP` : "", item.thorns ? `Thorns ${item.thorns}` : ""].filter(Boolean);
   return [`Def ${item.defBonus ?? 0}`, ...extra].join(" · ");
 }
 

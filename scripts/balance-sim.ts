@@ -23,6 +23,14 @@ export const CRAFTED: Record<BranchId, string[]> = {
   assassin: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "widow_dagger"],
   hunter: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "widow_bow"],
 };
+/** The best the workshop makes, with the pieces of the AFK dungeons. */
+export const ANCIENT: Record<BranchId, string[]> = Object.fromEntries(
+  Object.entries(CRAFTED).map(([branch, gear]) => {
+    const caster = gear[0] === "silk_hat";
+    const arm = { guardian: "mace", berserker: "sword", elemental: "wand", curse: "wand", classic: "rod", naturalist: "rod", assassin: "dagger", hunter: "bow" }[branch];
+    return [branch, [caster ? "ancient_hat" : "ancient_helmet", caster ? "ancient_robe" : "ancient_armor", gear[2], gear[3], `ancient_${arm}`]];
+  }),
+) as Record<BranchId, string[]>;
 export type Gear = boolean | "crafted" | string[];
 export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   guardian: { gear: STEEL, weapon: "mace" },

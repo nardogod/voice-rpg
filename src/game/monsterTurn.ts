@@ -1,9 +1,9 @@
-import { chebyshev, stepMonsterToward } from "./combat";
+import { chebyshev, findKiteStep, stepMonsterToward } from "./combat";
 import { MONSTERS } from "./data";
 import { incomingDamage } from "./stats";
 import { trainShielding } from "./skills";
 import type { CombatEffects, Lang, MapMonster, MonsterWit, PlayerState } from "./types";
-import { EMPTY_EFFECTS, thornDamage } from "./vocations";
+import { EMPTY_EFFECTS, curseDamage, thornDamage } from "./vocations";
 
 export const MONSTER_ACTIONS_PER_TURN = 2;
 export const MONSTER_ACTION_GAP_MS = 400;
@@ -21,6 +21,8 @@ export interface MonsterActionResult {
   dmg: number;
   /** What a thorn shield gave back. The monster may have died of it. */
   thorns?: number;
+  /** What the curses took from the monster. It may have died of it. */
+  cursed?: number;
   kind: MonsterActionKind;
   died: boolean;
 }
@@ -52,6 +54,26 @@ export function chooseWit(player: PlayerState, monster: MapMonster, effects: Com
   if (has("charge") && player.shieldTurns === 0 && effects.foeTurns % 3 === 2) return "charge";
   if (has("guard") && pressed && effects.foeTurns % 3 === 0) return "guard";
   if (has("web") && effects.webTicks === 0 && effects.foeTurns % 3 === 1 && (player.equippedWeapon?.range ?? 1) > 1) return "web";
+  return spellOfTurn(player, monster, effects);
+}
+
+const CASTS: MonsterWit[] = ["summon", "freeze", "manaburn", "ignite", "breath", "tend", "mend", "leech"];
+
+/** The spells of a monster take turns, and one with nothing to do gives way to the next. */
+export function spellOfTurn(player: PlayerState, monster: MapMonster, effects: CombatEffects): MonsterWit | null {
+  const known = CASTS.filter((wit) => MONSTERS[monster.templateId].wits?.includes(wit));
+  const useful = (wit: MonsterWit) =>
+    wit === "summon" ? effects.minionTicks === 0
+    : wit === "freeze" ? effects.slowTicks === 0 && effects.foeTurns % 2 === 1
+    : wit === "manaburn" ? player.mana > 5
+    : wit === "ignite" ? effects.venomTicks === 0
+    : wit === "breath" ? effects.foeTurns % 3 === 2
+    : wit === "mend" ? monster.hp < monster.maxHp * 0.7 && effects.foeTurns % 2 === 0
+    : true;
+  for (let i = 0; i < known.length; i += 1) {
+    const wit = known[(effects.foeTurns - 1 + i + known.length) % known.length];
+    if (useful(wit)) return wit;
+  }
   return null;
 }
 
@@ -63,6 +85,7 @@ export function foeIntent(effects: CombatEffects, lang: Lang): string {
     return pt ? "Atordoado: perde 1 ação" : "Stunned: loses 1 action";
   }
   if (effects.foeCharge > 0) return pt ? "Prepara golpe pesado!" : "Heavy blow coming!";
+  if (effects.minionTicks > 0) return pt ? "Com servos ao lado" : "Servants at its side";
   if (effects.foeGuard > 0) return pt ? "Em guarda: metade do dano" : "On guard: half damage";
   if (effects.webTicks > 0) return pt ? "Você está preso na teia" : "You are caught in a web";
   return effects.foeRage > 0 ? (pt ? "Enfurecido" : "Enraged") : "";
@@ -80,11 +103,15 @@ function applyHit(
   labelPt: string,
   labelEn: string,
   weakened: boolean,
+  /** What a Prism holds back of this hit, and whether that feeds the player's mana. */
+  prism = { share: 0, mana: false },
 ): Omit<MonsterActionResult, "effects"> {
   const tpl = MONSTERS[monster.templateId];
   const scaled = scaledMonsterAttack(rawAtk);
-  const rawDmg = Math.max(1, Math.round(incomingDamage(player, scaled) * (weakened ? WEAKENED_DAMAGE : 1)));
-  const trained = trainShielding(player, lang);
+  const whole = Math.max(1, Math.round(incomingDamage(player, scaled) * (weakened ? WEAKENED_DAMAGE : 1)));
+  const stopped = Math.round(whole * prism.share);
+  const rawDmg = whole - stopped;
+  const trained = trainShielding(prism.mana ? { ...player, mana: Math.min(player.maxMana, player.mana + Math.ceil(stopped / 2)) } : player, lang);
   const nextHp = Math.max(0, trained.player.hp - rawDmg);
   const died = nextHp === 0;
   const name = lang === "pt" ? tpl.namePt : tpl.name;
@@ -93,8 +120,8 @@ function applyHit(
       ? `${name} ${labelPt} ${rawDmg} de dano! Você morreu.`
       : `${name} ${labelEn} ${rawDmg} damage! You died.`
     : lang === "pt"
-      ? `${name} ${labelPt} ${rawDmg} de dano (HP ${nextHp}/${trained.player.maxHp}).`
-      : `${name} ${labelEn} ${rawDmg} (HP ${nextHp}/${trained.player.maxHp}).`;
+      ? `${name} ${labelPt} ${rawDmg} de dano${stopped > 0 ? `, o Prisma segurou ${stopped}` : ""} (HP ${nextHp}/${trained.player.maxHp}).`
+      : `${name} ${labelEn} ${rawDmg}${stopped > 0 ? `, the Prism held ${stopped}` : ""} (HP ${nextHp}/${trained.player.maxHp}).`;
   return {
     player: {
       ...trained.player,
@@ -111,7 +138,23 @@ function applyHit(
   };
 }
 
-export function executeMonsterAction(input: {
+/** One of the monster's two actions, and then the bite of the curses it carries. */
+export function executeMonsterAction(input: Parameters<typeof act>[0]): MonsterActionResult {
+  const result = act(input);
+  const bite = result.died || result.monster.hp <= 0 ? 0 : Math.min(result.monster.hp, curseDamage(result.player, result.effects, result.monster.templateId));
+  if (bite === 0) return result;
+  const monster = { ...result.monster, hp: result.monster.hp - bite };
+  const pt = input.lang === "pt";
+  return {
+    ...result,
+    monster,
+    monsters: replaceMonster(result.monsters, monster),
+    cursed: bite,
+    text: `${result.text} ${pt ? `As maldições corroem ${bite} (HP ${monster.hp}/${monster.maxHp}).` : `The curses eat ${bite} (HP ${monster.hp}/${monster.maxHp}).`}`,
+  };
+}
+
+function act(input: {
   player: PlayerState;
   monster: MapMonster;
   monsters: MapMonster[];
@@ -142,16 +185,66 @@ export function executeMonsterAction(input: {
     kind,
     died: false,
   });
-  const strike = (kind: "attack" | "special", ptLabel: string, enLabel: string, scale = 1): MonsterActionResult => {
+  const magic = tpl.magic;
+  const heated = has("frenzy") ? Math.min(1.5, 1 + effects.foeTurns * 0.04) : 1;
+  const servants = effects.minionTicks > 0 && actionIndex === 0 ? 1.3 : 1;
+  const strike = (kind: "attack" | "special", ptLabel: string, enLabel: string, scale = 1, magical = false): MonsterActionResult => {
     const pack = has("pack") && monsters.some((other) => other.uid !== monster.uid && other.templateId === monster.templateId && other.hp > 0 && chebyshev(other.x, other.y, monster.x, monster.y) <= 3);
-    const raw = input.rollAtk(tpl.minAtk, tpl.maxAtk) * scale * (effects.foeRage > 0 && scale <= 1 ? FOE_RAGE : 1) * (pack ? PACK_BONUS : 1);
-    const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0);
+    const raw = input.rollAtk(tpl.minAtk, tpl.maxAtk) * scale * (effects.foeRage > 0 && scale <= 1 ? FOE_RAGE : 1) * (pack ? PACK_BONUS : 1) * heated * servants;
+    const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0, magical && effects.prismTicks > 0 ? { share: effects.prismShare, mana: effects.prismMana } : undefined);
     const thorns = hit.died || distance() > 1 ? 0 : Math.min(monster.hp, thornDamage(player, monster.templateId));
     if (thorns > 0) {
       monster = { ...monster, hp: monster.hp - thorns };
       hit.text += pt ? ` Os espinhos devolvem ${thorns} de veneno (HP ${monster.hp}/${monster.maxHp}).` : ` The thorns return ${thorns} poison (HP ${monster.hp}/${monster.maxHp}).`;
     }
     return { ...hit, monster, monsters: replaceMonster(monsters, monster), effects, kind, thorns };
+  };
+
+  /** Its own spell: half of a blow and something more. */
+  const cast = (wit: MonsterWit): MonsterActionResult => {
+    const [ptName, enName] = [magic?.pt ?? "um feitiço", magic?.en ?? "a spell"];
+    const spell = (scale: number) => strike("special", `lançou ${ptName} e causou`, `cast ${enName} for`, scale, true);
+    if (wit === "summon") {
+      effects = { ...effects, minionTicks: 3 };
+      return quiet("guard", `lançou ${ptName}: servos vêm ajudar por 3 turnos.`, `cast ${enName}: servants come to help for 3 turns.`);
+    }
+    if (wit === "breath") {
+      effects = { ...effects, foeCharge: 1 };
+      return quiet("charge", `enche o peito para ${ptName}! Vem um golpe forte, de perto ou de longe.`, `draws breath for ${enName}! A strong blow is coming, near or far.`);
+    }
+    if (wit === "mend") {
+      const healed = Math.min(monster.maxHp - monster.hp, Math.round(monster.maxHp * 0.12));
+      monster = { ...monster, hp: monster.hp + healed };
+      monsters = replaceMonster(monsters, monster);
+      return quiet("guard", `fecha as feridas: +${healed} (HP ${monster.hp}/${monster.maxHp}).`, `closes its wounds: +${healed} (HP ${monster.hp}/${monster.maxHp}).`);
+    }
+    if (wit === "tend") {
+      const hurt = monsters.filter((other) => other.uid !== monster.uid && other.hp > 0 && other.hp < other.maxHp && chebyshev(other.x, other.y, monster.x, monster.y) <= 6)[0];
+      if (!hurt) return spell(0.9);
+      const healed = Math.min(hurt.maxHp - hurt.hp, Math.round(hurt.maxHp * 0.3));
+      monsters = replaceMonster(monsters, { ...hurt, hp: hurt.hp + healed });
+      const other = MONSTERS[hurt.templateId];
+      return quiet("guard", `curou ${other.namePt}: +${healed}.`, `healed ${other.name}: +${healed}.`);
+    }
+    if (wit === "freeze") {
+      effects = { ...effects, slowTicks: 2 };
+      const hit = spell(0.5);
+      return { ...hit, effects, text: `${hit.text} ${pt ? "Você perde uma ação no próximo turno." : "You lose an action next turn."}` };
+    }
+    if (wit === "ignite") {
+      effects = { ...effects, venomTicks: 3 };
+      return spell(0.7);
+    }
+    if (wit === "manaburn") {
+      const burnt = Math.min(player.mana, 6 + tpl.level);
+      const hit = spell(0.6);
+      return { ...hit, player: { ...hit.player, mana: Math.max(0, hit.player.mana - burnt) }, text: `${hit.text} ${pt ? `Queimou ${burnt} de mana.` : `Burnt ${burnt} mana.`}` };
+    }
+    const hit = spell(0.8);
+    const drunk = Math.min(monster.maxHp - monster.hp, hit.dmg);
+    if (drunk <= 0) return hit;
+    monster = { ...hit.monster, hp: Math.min(hit.monster.maxHp, hit.monster.hp + drunk) };
+    return { ...hit, monster, monsters: replaceMonster(hit.monsters, monster), text: `${hit.text} ${pt ? `Recuperou ${drunk}.` : `Recovered ${drunk}.`}` };
   };
 
   if (input.skipTaunt) {
@@ -172,14 +265,38 @@ export function executeMonsterAction(input: {
     return quiet("miss", `está cego/silenciado e erra a ação ${count}.`, `is blinded/muted and misses action ${count}.`);
   }
 
+  if (has("skittish") && effects.foeFled === 0 && actionIndex === 1 && distance() <= 1 && monster.hp <= monster.maxHp * 0.35) {
+    const step = findKiteStep({ ...player, x: monster.x, y: monster.y }, { ...monster, x: player.x, y: player.y }, monsters);
+    if (step) {
+      effects = { ...effects, foeFled: 1 };
+      const healed = Math.min(monster.maxHp - monster.hp, Math.round(monster.maxHp * 0.08));
+      monster = { ...monster, x: step.x, y: step.y, hp: monster.hp + healed };
+      monsters = replaceMonster(monsters, monster);
+      return quiet("step", `foge de você e lambe as feridas: +${healed}.`, `runs from you and licks its wounds: +${healed}.`);
+    }
+  }
   if (distance() > 1) {
+    const near = distance() <= THROW_RANGE;
+    if (near && effects.foeCharge > 0 && has("breath")) {
+      effects = { ...effects, foeCharge: 0 };
+      return strike("special", `soltou ${magic?.pt ?? "o sopro"} e causou`, `let out ${magic?.en ?? "its breath"} for`, HEAVY_BLOW, true);
+    }
+    if (near && has("caster")) {
+      const wit = actionIndex === 1 ? spellOfTurn(player, monster, effects) : null;
+      return wit ? cast(wit) : strike("special", `lançou ${magic?.pt ?? "um feitiço"} e causou`, `cast ${magic?.en ?? "a spell"} for`, 0.8, true);
+    }
+    if (has("blink") && effects.snareTicks === 0) {
+      for (let step = 0; step < 8; step += 1) monster = stepMonsterToward(monster, { ...player, ...input.aggro }, monsters);
+      monsters = replaceMonster(monsters, monster);
+      if (distance() <= 1 && actionIndex === 0) return quiet("step", "some e aparece ao seu lado.", "vanishes and appears beside you.");
+    }
     // Keeping away from a clever monster is not a free win.
     if (distance() <= THROW_RANGE && has("web") && effects.webTicks === 0) {
       effects = { ...effects, webTicks: 2 };
       return quiet("web", "lança uma teia: você não consegue andar nem fugir no próximo turno.", "shoots a web: you cannot walk or flee next turn.");
     }
     // It throws and then comes closer, or it would be easier to beat from afar than face to face.
-    if (distance() <= THROW_RANGE && has("throw") && actionIndex === 0) return strike("special", tpl.missile?.pt ?? "arremessou uma machadinha e causou", tpl.missile?.en ?? "threw a hatchet for", THROW_SCALE);
+    if (distance() <= THROW_RANGE && has("throw") && actionIndex === 0) return strike("special", tpl.missile?.pt ?? "arremessou uma machadinha e causou", tpl.missile?.en ?? "threw a hatchet for", THROW_SCALE, Boolean(magic));
     if (effects.snareTicks > 0) return quiet("blocked", `está preso na armadilha e não avança (ação ${count}).`, `is snared and cannot advance (action ${count}).`);
     // Swift ones always run. The others charge when the fight opens and again every third turn: nobody flees forever.
     const runs = has("swift") || effects.foeTurns % 3 === 1;
@@ -193,7 +310,9 @@ export function executeMonsterAction(input: {
 
   if (effects.foeCharge > 0) {
     effects = { ...effects, foeCharge: 0 };
-    return strike("special", "soltou o GOLPE PESADO e causou", "landed the HEAVY BLOW for", HEAVY_BLOW);
+    return has("breath")
+      ? strike("special", `soltou ${magic?.pt ?? "o sopro"} e causou`, `let out ${magic?.en ?? "its breath"} for`, HEAVY_BLOW, true)
+      : strike("special", "soltou o GOLPE PESADO e causou", "landed the HEAVY BLOW for", HEAVY_BLOW);
   }
   if (actionIndex === 0) return strike("attack", "acertou", "hit for");
 
@@ -214,6 +333,7 @@ export function executeMonsterAction(input: {
     effects = { ...effects, webTicks: 2 };
     return quiet("web", "prende você na teia: não dá para andar nem fugir no próximo turno.", "wraps you in web: you cannot walk or flee next turn.");
   }
+  if (wit && CASTS.includes(wit)) return cast(wit);
   if (has("venom")) {
     effects = { ...effects, venomTicks: 3 };
     return strike("special", "mordeu com veneno e causou", "poison-bit for");

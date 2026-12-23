@@ -1,7 +1,7 @@
 import type { TileType, ZoneId } from "./types";
 
 /**
- * The world: nine screens on one grid, who lives there and what lies on the ground. Everything is
+ * The world: twelve screens on one grid, who lives there and what lies on the ground. Everything is
  * plain data, so a new screen only needs a map, an entry in SCREENS and a zone.
  */
 export const TILE_PX = 32;
@@ -19,21 +19,26 @@ export const SCREENS = [
   { id: "swamp", col: 0, row: 2, name: "Mist Swamp", namePt: "Pântano da Névoa", level: "2–4", sky: true },
   { id: "crypt", col: 1, row: 2, name: "Forgotten Crypt", namePt: "Cripta Esquecida", level: "5–10", sky: false },
   { id: "desert", col: 2, row: 2, name: "Minotaur Desert", namePt: "Deserto dos Minotauros", level: "8–10", sky: true },
+  { id: "glacier", col: 0, row: 3, name: "Mute Glacier", namePt: "Geleira Muda", level: "15–18", sky: true },
+  { id: "sanctum", col: 1, row: 3, name: "Temple of the Eclipse", namePt: "Templo do Eclipse", level: "17–20", sky: false },
+  { id: "ashlands", col: 2, row: 3, name: "Slag Lands", namePt: "Terras de Escória", level: "13–16", sky: true },
 ] as const;
 
 /** The whole world is one grid, so distance, reach and collisions work the same everywhere. */
 export const MAP_W = VIEW_W * 3;
-export const MAP_H = VIEW_H * 3;
+export const MAP_H = VIEW_H * 4;
 
 // Legend:
 // C cave_wall   f cave_floor  T torch      L lava        k crypt_floor  K tomb
 // g grass       t tree        d dirt       W water       h dark_grass   X dead_tree
 // # wall        . cobble      H house      F fountain    M merchant     B board
+// i snow         a basalt (cold lava)
 // m mud         b bog         s sand       c cactus      P palisade     E tent   G gate
 const LEGEND: Record<string, TileType> = {
   C: "cave_wall", f: "cave_floor", T: "torch", L: "lava", k: "crypt_floor", K: "tomb",
   g: "grass", t: "tree", d: "dirt", W: "water", h: "dark_grass", X: "dead_tree",
   "#": "wall", ".": "cobble", H: "house", F: "fountain", M: "merchant", B: "board",
+  i: "snow", a: "basalt",
   m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", G: "gate",
 };
 export const charToTile = (ch: string): TileType => LEGEND[ch] ?? "grass";
@@ -166,6 +171,50 @@ const MAPS: Record<(typeof SCREENS)[number]["id"], string[]> = {
     "CCssCCssCggssCsssC",
     "CsssssssssssscsssC",
     "CsscsssCCsssssssCC",
+    "CCCCCCCCCCssCCCCCC",
+  ],
+  /** Below the desert, where the dragon's mountain once spilled. */
+  ashlands: [
+    "CCCCCCCCCCaaCCCCCC",
+    "CaaaaaCaaaaaaaaXaC",
+    "CaXaaaaaaaaaLLaaaC",
+    "CaaLLaaaaaaLLLaaaC",
+    "CaaLLLaaaaaaLaaaaC",
+    "CaaaLaaaaCCaaaaXaC",
+    "aaaaaaaaaCCaaaaaaC",
+    "aaaaaXaaaaaaaaLaaC",
+    "CaaaaaaaaaaaaLLaaC",
+    "CaLLaaaaXaaaaaaaaC",
+    "CaaLLaaaaaaaaXaaaC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  /** Four halls around the pit where the sun was swallowed. */
+  sanctum: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CkkkkkkCCCCkkkkkkC",
+    "CkKkkKkkkkkkKkkKkC",
+    "CkkkkkkkTTkkkkkkkC",
+    "CCCkkkkkkkkkkkkCCC",
+    "CkkkkTkkkkkkTkkkkC",
+    "kkkkkkkkWWkkkkkkkk",
+    "kkkkkkkkWWkkkkkkkk",
+    "CCCkkTkkkkkkTkkCCC",
+    "CkkkkkkkkkkkkkkkkC",
+    "CkKkkKkCCCCkKkkKkC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  glacier: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CiiiiiCCiiiiiiiiCC",
+    "CiiXiiiiiiiiWWiiiC",
+    "CiiiiiiiiiiWWWWiiC",
+    "CCiiWWiiiiiiWWiiiC",
+    "CiiWWWWiiiiiiiiiiC",
+    "CiiiWWiiiXiiiiiiii",
+    "CiiiiiiiiiiiiiXiii",
+    "CiiXiiiiiiWWiiiiiC",
+    "CiiiiiiiiWWWiiiiCC",
+    "CCiiiCCiiiiiiiiXCC",
     "CCCCCCCCCCCCCCCCCC",
   ],
 };
@@ -206,7 +255,7 @@ export const GROUND_GRID: TileType[][] = Array.from({ length: MAP_H }, (_, y) =>
     const screen = SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
     const tile = charToTile(MAPS[screen.id][y % VIEW_H][x % VIEW_W]);
     if (tile !== "torch") return tile;
-    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" ? "crypt_floor" : "cave_floor";
+    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" ? "crypt_floor" : "cave_floor";
   }),
 );
 
@@ -332,7 +381,41 @@ export const INITIAL_SPAWNS: Spawn[] = [
   spawn("e3", "minotaur", "desert", 3, 9),
   spawn("e4", "minotaur", "desert", 15, 6),
   spawn("e5", "cyclops", "desert", 10, 1),
-  spawn("e6", "cyclops", "desert", 12, 10),
+  spawn("e6", "cyclops", "desert", 14, 9),
+
+  spawn("x1", "mire_toad", "swamp", 4, 10),
+  spawn("x2", "mire_toad", "swamp", 14, 10),
+  spawn("x3", "reed_stalker", "swamp", 5, 3),
+  spawn("x4", "walking_cap", "forest", 10, 7),
+  spawn("x5", "walking_cap", "forest", 5, 2),
+  spawn("x6", "vault_bat", "mine", 4, 5),
+  spawn("x7", "vault_bat", "mine", 15, 8),
+  spawn("x8", "quarry_golem", "mine", 14, 3),
+  spawn("x9", "bandaged_king", "desert", 4, 1),
+  spawn("x10", "bronze_scarab", "desert", 7, 9),
+  spawn("x11", "dune_harpy", "desert", 15, 2),
+  spawn("x12", "living_lantern", "crypt", 5, 5),
+  spawn("x13", "velvet_vampire", "crypt", 14, 9),
+
+  spawn("y1", "ember_newt", "ashlands", 7, 2),
+  spawn("y2", "ember_newt", "ashlands", 14, 6),
+  spawn("y3", "cinder_bones", "ashlands", 3, 2),
+  spawn("y4", "cinder_bones", "ashlands", 11, 9),
+  spawn("y5", "ash_hound", "ashlands", 6, 9),
+  spawn("y6", "ash_hound", "ashlands", 7, 10),
+  spawn("y7", "slag_giant", "ashlands", 15, 10),
+
+  spawn("z1", "rime_weaver", "glacier", 9, 3),
+  spawn("z2", "rime_weaver", "glacier", 6, 8),
+  spawn("z3", "mute_wraith", "glacier", 13, 5),
+  spawn("z4", "mute_wraith", "glacier", 3, 9),
+  spawn("z5", "frost_hydra", "glacier", 2, 3),
+
+  spawn("t1", "hollow_priest", "sanctum", 3, 4),
+  spawn("t2", "elder_lantern", "sanctum", 4, 2),
+  spawn("t3", "elder_lantern", "sanctum", 13, 9),
+  spawn("t4", "hollow_priest", "sanctum", 13, 4),
+  spawn("boss3", "eclipse_lord", "sanctum", 9, 9),
 ];
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */

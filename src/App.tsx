@@ -131,6 +131,8 @@ import {
   decayControlEffects,
   drainedHealth,
   madnessHeal,
+  layCurse,
+  effectsAfterFight,
   effectsAtStart,
   sharedLight,
   effectsAfterCast,
@@ -207,7 +209,7 @@ import {
   unlearnedSpellMessage,
 } from "./game/spells";
 import { STARTER_SPELL } from "./game/data";
-import { TEST_ALLOW_VOCATION_SWITCH } from "./game/config";
+import { MAX_LEVEL, TEST_ALLOW_VOCATION_SWITCH } from "./game/config";
 import {
   addOfferStack,
   bothConfirmed,
@@ -1105,6 +1107,7 @@ export default function App() {
           bless: pt ? "abençoou você: +50% de dano por 3 turnos." : "blesses you: +50% damage for 3 turns.",
           cleanse: pt ? "tirou o veneno e a teia de você." : "clears poison and web from you.",
           regen: pt ? "deixou você se curando por 3 turnos." : "leaves you healing for 3 turns.",
+          prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 10 turnos.` : `covered you with a Prism: ${message.amount}% less magic for 10 turns.`,
           revive: pt ? "levantou você! O XP perdido voltou, e seus itens estão na lápide." : "raised you! Your lost XP is back, and your items are in the gravestone.",
         }[message.aid];
         const state = gameRef.current;
@@ -1377,7 +1380,7 @@ export default function App() {
       return { ...q, progress: np };
     });
 
-    while (nextXp >= nextXpCap) {
+    while (nextXp >= nextXpCap && nextLevel < MAX_LEVEL) {
       nextXp -= nextXpCap;
       nextLevel += 1;
       const pools = statsForLevel({ ...player, level: nextLevel }, nextLevel);
@@ -1414,7 +1417,7 @@ export default function App() {
       player: {
         ...paidPlayer,
         level: nextLevel,
-        xp: nextXp,
+        xp: nextLevel >= MAX_LEVEL ? Math.min(nextXp, nextXpCap) : nextXp,
         nextXp: nextXpCap,
         hp: nextHp,
         maxHp: nextMaxHp,
@@ -1549,11 +1552,18 @@ export default function App() {
       }
       /** Shows what a thorn shield gave back and, when it was the last blow, collects the victory. */
       const settleThorns = (state: GameState, result: MonsterActionResult): { state: GameState; note: string } => {
-        if (!result.thorns) return { state, note: "" };
+        if (!result.thorns && !result.cursed) return { state, note: "" };
         const { monster } = result;
-        pushFx(monster.x, monster.y, `-${result.thorns}`, SPLAT_COLORS.earth);
-        pushCombatFx("poison_bubbles", monster.x, monster.y, monster.x, monster.y);
-        markElement(monster.uid, "earth");
+        if (result.cursed) {
+          pushFx(monster.x, monster.y, `-${result.cursed}`, SPLAT_COLORS.death);
+          pushCombatFx("sigil", monster.x, monster.y, monster.x, monster.y);
+          markElement(monster.uid, "death");
+        }
+        if (result.thorns) pushFx(monster.x, monster.y, `-${result.thorns}`, SPLAT_COLORS.earth);
+        if (result.thorns) {
+          pushCombatFx("poison_bubbles", monster.x, monster.y, monster.x, monster.y);
+          markElement(monster.uid, "earth");
+        }
         if (monster.hp > 0) return { state, note: "" };
         const victory = handleVictory(state.player, monster, state.monsters, state.quests, curLang);
         let { logs, nextLogId } = state;
@@ -1568,7 +1578,7 @@ export default function App() {
             quests: victory.quests,
             activeMonsterUid: null,
             combatTurn: null,
-            effects: EMPTY_EFFECTS,
+            effects: effectsAfterFight(state.effects),
             logs,
             nextLogId,
           },
@@ -1637,7 +1647,7 @@ export default function App() {
                   quests: victory.quests,
                   activeMonsterUid: null,
                   combatTurn: null,
-                  effects: EMPTY_EFFECTS,
+                  effects: effectsAfterFight(working.effects),
                   logs: lootLogs,
                   nextLogId,
                 };
@@ -1701,7 +1711,7 @@ export default function App() {
                 combatTurn: result.player.dead
                   ? null
                   : finished
-                    ? startCombatTurn(autoAttack, beatState.player)
+                    ? startCombatTurn(autoAttack, beatState.player, nextEffects.slowTicks > 0)
                     : { ...(beatState.combatTurn ?? startCombatTurn(autoAttack, beatState.player)), actionsLeft: 0, waitingCounter: true },
                 effects: result.player.dead ? EMPTY_EFFECTS : nextEffects,
                 logs,
@@ -1805,7 +1815,7 @@ export default function App() {
               const next: GameState = {
                 ...deadState,
                 activeMonsterUid: result.player.dead ? null : prev.activeMonsterUid,
-                combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack), prev.player),
+                combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack), prev.player, result.effects.slowTicks > 1),
                 effects: result.player.dead ? EMPTY_EFFECTS : decayControlEffects(result.effects),
                 logs,
                 nextLogId: logId,
@@ -2072,7 +2082,7 @@ export default function App() {
             trainedPlayer = { ...trained.player, hp: Math.min(trained.player.maxHp, trained.player.hp + madnessHeal(trained.player, dmg)) };
             if (trained.advanced) queueSfx(playSkillUpSfx);
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
-            nextEffects = dazeAfterHit(prev.effects, movedPlayer, activeMonster.templateId);
+            nextEffects = layCurse(dazeAfterHit(prev.effects, movedPlayer, activeMonster.templateId), movedPlayer);
             const wName = weapon
               ? curLang === "pt"
                 ? weapon.namePt
@@ -2109,7 +2119,7 @@ export default function App() {
               movedPlayer,
             ));
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
-            nextEffects = effectsAfterCast(prev.effects, spell);
+            nextEffects = effectsAfterCast(prev.effects, spell, prev.player, activeMonster.templateId);
             trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg) + madnessHeal(trainedPlayer, dmg)) };
             hitText =
               (curLang === "pt"
@@ -2148,7 +2158,7 @@ export default function App() {
               quests: victory.quests,
               activeMonsterUid: null,
               combatTurn: null,
-              effects: EMPTY_EFFECTS,
+              effects: effectsAfterFight(prev.effects),
               logs: addLog(addLog(prev.logs, "combat", hitText), "loot", victory.lootLines.join(" ")),
               nextLogId: logId,
             };
@@ -2875,7 +2885,8 @@ export default function App() {
 
           pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
           pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
-          const effects = dazeAfterHit(prev.effects, prev.player, activeMonster.templateId);
+          const struck = dazeAfterHit(prev.effects, prev.player, activeMonster.templateId);
+          const effects = layCurse(struck, prev.player);
           pushCombatFx(
             weaponFxKind(weapon, prev.player.branch),
             prev.player.x,
@@ -2896,7 +2907,7 @@ export default function App() {
           for (const line of trainedAttack.messages) {
             logs = addLog(logs, "system", line);
           }
-          const dazed = nextMhp > 0 && effects !== prev.effects;
+          const dazed = nextMhp > 0 && struck !== prev.effects;
           if (dazed) logs = addLog(logs, "combat", `${mName}: ${foeIntent(effects, curLang)}.`);
 
           if (nextMhp === 0) {
@@ -2923,7 +2934,7 @@ export default function App() {
               quests: victory.quests,
               activeMonsterUid: null,
               combatTurn: null,
-              effects: EMPTY_EFFECTS,
+              effects: effectsAfterFight(prev.effects),
               logs,
               nextLogId: logId,
             };
@@ -3006,7 +3017,7 @@ export default function App() {
             }
           }
 
-          if ((sp.kind === "damage" || sp.kind === "buff") && !activeMonster) {
+          if ((sp.kind === "damage" || (sp.kind === "buff" && sp.effect !== "prism")) && !activeMonster) {
             pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "SEM ALVO!" : "NO TARGET!", "#0284c7");
             const msg =
               curLang === "pt"
@@ -3094,11 +3105,12 @@ export default function App() {
             logs = addLog(logs, "system", shMsg);
             spokenSummary = shMsg;
             if (activeMonster) {
-              return { ...prev, player: nextPlayer, effects: effectsAfterCast(prev.effects, sp), logs, nextLogId: logId };
+              return { ...prev, player: nextPlayer, effects: effectsAfterCast(prev.effects, sp, prev.player, activeMonster.templateId), logs, nextLogId: logId };
             }
             return {
               ...prev,
               player: nextPlayer,
+              effects: sp.effect === "prism" ? effectsAfterCast(prev.effects, sp, prev.player) : prev.effects,
               logs,
               nextLogId: logId,
             };
@@ -3108,7 +3120,7 @@ export default function App() {
             const spellBonus = spellPowerBonus(prev.player, prev.player.equippedWeapon);
             const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus, prev.player));
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
-            const nextEffects = effectsAfterCast(prev.effects, sp);
+            const nextEffects = effectsAfterCast(prev.effects, sp, prev.player, activeMonster.templateId);
             const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg) + madnessHeal(nextPlayer, dmg));
             if (drained > 0) {
               nextPlayer.hp += drained;
@@ -3168,7 +3180,7 @@ export default function App() {
                 quests: victory.quests,
                 activeMonsterUid: null,
                 combatTurn: null,
-                effects: EMPTY_EFFECTS,
+                effects: effectsAfterFight(prev.effects),
                 logs,
                 nextLogId: logId,
               };
@@ -3463,7 +3475,7 @@ export default function App() {
       let { effects } = state;
       pushFx(player.x, player.y - 1, POWER_WORDS[spellId], "#ffb03a");
       const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "level_up" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
-      const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!" }[def.aid];
+      const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!", prism: `PRISMA ${plan.amount}%` }[def.aid];
       for (const target of plan.targets) {
         pushCombatFx(fxKind, player.x, player.y, target.x, target.y);
         pushFx(target.x, target.y, label, "#16a34a");

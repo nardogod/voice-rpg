@@ -1,4 +1,5 @@
 import { maxCap } from "./capacity";
+import { xpForLevel } from "./config";
 import { VOCATIONS } from "./data";
 import { gearBonus, gearPower, powerName } from "./progress";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, shieldingSkillBonus } from "./skills";
@@ -112,7 +113,7 @@ export function vocationPools(player: PlayerState, level = player.level): { maxH
   return {
     maxHp: voc.maxHp + pool.hp + steps * growth.hp,
     maxMana: voc.maxMana + pool.mp + steps * growth.mp,
-    nextXp: level * 50,
+    nextXp: xpForLevel(level),
   };
 }
 

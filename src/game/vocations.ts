@@ -20,7 +20,8 @@ import type {
   SpellDef,
   VocationId, DamageElement } from "./types";
 import { forgeLevel } from "./progress";
-import { vocationPools } from "./stats";
+import { magicSkillBonus } from "./skills";
+import { combatStats, vocationPools } from "./stats";
 import { ensureGuardianClub, stashWorn, unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
@@ -30,6 +31,11 @@ export const BLEED_TICKS = 3;
 export const BLIND_TURNS = 2;
 export const SNARE_TURNS = 2;
 export const NATURALIST_REGEN = 2;
+
+/** Every three magic levels, the Naturalist closes one more point of wounds a turn. */
+export function naturalRegen(player: PlayerState): number {
+  return NATURALIST_REGEN + Math.floor(magicSkillBonus(player) / 3);
+}
 export const BURN_DAMAGE = 5;
 export const REGEN_HEAL = 6;
 export const EFFECT_TURNS = 3;
@@ -47,6 +53,8 @@ export const GUARDIAN_DEFENSE = 3;
 export const BERSERKER_ATTACK = 2;
 
 export const EMPTY_EFFECTS: CombatEffects = {
+  curseStacks: 0,
+  curseTicks: 0,
   poisonTicks: 0,
   bleedTicks: 0,
   blindTicks: 0,
@@ -63,6 +71,12 @@ export const EMPTY_EFFECTS: CombatEffects = {
   webTicks: 0,
   dazeActions: 0,
   venomTicks: 0,
+  slowTicks: 0,
+  minionTicks: 0,
+  foeFled: 0,
+  prismTicks: 0,
+  prismShare: 0,
+  prismMana: false,
   cooldowns: {},
 };
 
@@ -160,9 +174,58 @@ export function applySpellEffects(effects: CombatEffects, spell: SpellDef): Comb
   return effects;
 }
 
+/** Ten turns, five of the player and five of the monster. It outlives a fight, so it covers two short ones at most. */
+export const PRISM_TURNS = 10;
+
+/** Share of the monsters' magic a Prism stops: 30% at first, all of it only for a master. */
+export function prismShare(player: PlayerState): number {
+  return Math.min(1, 0.3 + magicSkillBonus(player) * 0.02);
+}
+
+export function raisePrism(effects: CombatEffects, share: number, own = false): CombatEffects {
+  return { ...effects, prismTicks: PRISM_TURNS, prismShare: share, prismMana: own };
+}
+
+/** What is left when a fight ends. */
+export function effectsAfterFight(before: CombatEffects): CombatEffects {
+  return before.prismTicks > 0 ? { ...EMPTY_EFFECTS, prismTicks: before.prismTicks, prismShare: before.prismShare, prismMana: before.prismMana } : EMPTY_EFFECTS;
+}
+
+export const MAX_CURSES = 5;
+/** Without a new curse or spell for this many turns, all of them fall. */
+export const CURSE_TURNS = 3;
+/** The Curse kills slowly: spells and wand do this much of their damage at once. */
+export const CURSE_DIRECT = 0.55;
+
+/** Every hit of the wand lays one more curse, and every spell keeps them alive. */
+export function layCurse(effects: CombatEffects, player: PlayerState, stacks = 1): CombatEffects {
+  if (player.branch !== "curse") return effects;
+  const curseStacks = Math.min(MAX_CURSES, effects.curseStacks + stacks);
+  return curseStacks > 0 ? { ...effects, curseStacks, curseTicks: CURSE_TURNS } : effects;
+}
+
+/** What the curses take each time the monster acts. Magic level makes them bite harder. */
+export function curseDamage(player: PlayerState, effects: CombatEffects, templateId?: string): number {
+  if (player.branch !== "curse" || effects.curseStacks === 0) return 0;
+  const each = 0.2 + combatStats(player).mag / 80 + magicSkillBonus(player) * 0.12;
+  return Math.max(1, Math.round(each * effects.curseStacks * elementFactor("death", templateId)));
+}
+
+const CONTROL: Partial<Record<string, "blindTicks" | "snareTicks" | "weakTicks">> = { blind: "blindTicks", snare: "snareTicks", weaken: "weakTicks" };
+
+/** Control never fails in the hands of the Curse: magic level makes it last. Bosses shake it off sooner. */
+function lastingControl(before: CombatEffects, next: CombatEffects, spell: SpellDef, caster: PlayerState, templateId?: string): CombatEffects {
+  const field = spell.effect ? CONTROL[spell.effect] : undefined;
+  if (caster.branch !== "curse" || !field) return next;
+  if (templateId && MONSTERS[templateId].boss) return { ...next, [field]: Math.max(before[field], 1) };
+  return { ...next, [field]: next[field] + Math.min(2, Math.floor(magicSkillBonus(caster) / 6)) };
+}
+
 /** What a cast in combat leaves behind: its effect and the wait until it is ready again. */
-export function effectsAfterCast(effects: CombatEffects, spell: SpellDef): CombatEffects {
-  const next = applySpellEffects(effects, spell);
+export function effectsAfterCast(effects: CombatEffects, spell: SpellDef, caster?: PlayerState, templateId?: string): CombatEffects {
+  let next = applySpellEffects(effects, spell);
+  if (caster && spell.effect === "prism") next = raisePrism(next, prismShare(caster), true);
+  if (caster) next = layCurse(lastingControl(effects, next, spell, caster, templateId), caster, 0);
   return spell.cooldown ? { ...next, cooldowns: { ...next.cooldowns, [spell.id]: spell.cooldown } } : next;
 }
 
@@ -227,7 +290,7 @@ export function spellHit(
   caster?: PlayerState,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * madnessBlow(caster, spell) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId));
+  return Math.round(spellHitDamage(spell, rolled, bonus) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId));
 }
 
 export function drainedHealth(spell: SpellDef, damage: number): number {
@@ -270,7 +333,7 @@ export function sharedLight(player: PlayerState, spell: SpellDef, damage: number
 
 /** A party buff cast before the fight is still there when it starts. */
 export function effectsAtStart(before: CombatEffects): CombatEffects {
-  return { ...EMPTY_EFFECTS, rageTicks: before.rageTicks, regenTicks: before.regenTicks };
+  return { ...effectsAfterFight(before), rageTicks: before.rageTicks, regenTicks: before.regenTicks };
 }
 
 /** Strongest direct hit ready right now, for actions that pick a spell on their own. */
@@ -305,7 +368,7 @@ export function basicAttackDamage(
 ): number {
   const precise = player.branch === "assassin" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
   const raw = (player.branch === "hunter" ? precise * HUNTER_ARROW + gearAtk * HUNTER_AIM : precise + gearAtk) * BASIC_SCALE;
-  return Math.max(1, Math.round(raw));
+  return Math.max(1, Math.round(raw * (player.branch === "curse" ? CURSE_DIRECT : 1)));
 }
 
 export function monsterMissesFromControl(effects: CombatEffects): boolean {
@@ -326,6 +389,10 @@ export function decayControlEffects(effects: CombatEffects): CombatEffects {
     rageTicks: Math.max(0, effects.rageTicks - 1),
     webTicks: Math.max(0, effects.webTicks - 1),
     dazeActions: 0,
+    slowTicks: Math.max(0, effects.slowTicks - 1),
+    minionTicks: Math.max(0, effects.minionTicks - 1),
+    prismTicks: Math.max(0, effects.prismTicks - 2),
+    ...(effects.curseTicks > 1 ? { curseTicks: effects.curseTicks - 1 } : { curseTicks: 0, curseStacks: 0 }),
     cooldowns: Object.fromEntries(Object.entries(effects.cooldowns).flatMap(([id, left]) => (left > 1 ? [[id, left - 1]] : []))),
   };
 }
@@ -399,7 +466,7 @@ export function tickCombatEffects(
   effects = { ...effects, venomTicks: Math.max(0, effects.venomTicks - 1) };
   player = { ...player, mana: Math.min(player.maxMana, player.mana + manaPerTurn(player)) };
   if (player.branch === "naturalist" && player.hp > 0 && !player.dead) {
-    const healed = Math.min(player.maxHp, player.hp + NATURALIST_REGEN);
+    const healed = Math.min(player.maxHp, player.hp + naturalRegen(player));
     const gained = healed - player.hp;
     player = { ...player, hp: healed };
     if (gained > 0) {
@@ -427,6 +494,10 @@ export function tickCombatEffects(
 
 export function combatEffectBadges(state: GameState, lang: Lang): string[] {
   const badges: string[] = [];
+  if (state.effects.prismTicks > 0) badges.push(`${lang === "pt" ? "Prisma" : "Prism"} ${Math.round(state.effects.prismShare * 100)}% · ${state.effects.prismTicks}`);
+  if (state.effects.minionTicks > 0) badges.push(lang === "pt" ? "Servos ajudam o monstro" : "Servants help the monster");
+  if (state.effects.slowTicks > 0) badges.push(lang === "pt" ? "Travado: 1 ação a menos" : "Held: 1 action less");
+  if (state.effects.curseStacks > 0) badges.push(`${lang === "pt" ? "Maldições" : "Curses"} ${state.effects.curseStacks}/${MAX_CURSES} · ${curseDamage(state.player, state.effects)}`);
   if (state.effects.poisonTicks > 0) {
     badges.push(
       lang === "pt"
@@ -461,7 +532,7 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
   }
   if (state.player.branch === "naturalist" && state.activeMonsterUid) {
     badges.push(
-      lang === "pt" ? `Regen +${NATURALIST_REGEN} HP` : `Regen +${NATURALIST_REGEN} HP`,
+      lang === "pt" ? `Regen +${naturalRegen(state.player)} HP` : `Regen +${naturalRegen(state.player)} HP`,
     );
   }
   return badges;

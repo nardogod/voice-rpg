@@ -175,6 +175,9 @@ const SPELLS: Record<string, [tile: string, main: string, accent: string, draw: 
   poison: ["#446e1e", "#d4f27a", "#2c4614", (p, c, a) => skull(p, c, a)],
   blind: ["#4a2c80", "#b78cf5", "#241040", (p, c, a) => { eye(p, c, a); p.solid(line(5, 27, 27, 5, 3.4), "#ff5a78", 1.6); }],
   life_drain: ["#6e1f58", "#ff5a8c", "#ffc2dc", (p, c, a) => { p.solid(heart(13.6, 18, 1.15), c, 5, "gloss").solid(arc(20, 11, 7.4, 3, 2.6, 0.6), a, 1.4); p.solid(oval(27, 14, 1.8), a, 1.8, "gloss"); }],
+  shackles: ["#2f2450", "#a79bd6", "#e9e2ff", (p, c, a) => { for (const [x, y] of [[8, 9], [16, 13], [24, 17]]) p.solid(ring(x, y, 5.4, 4, 2), c, 1.4, "metal"); star(p, 16, 25, 5, 2, 6, a); }],
+  prism: ["#3a3466", "#dcd0ff", "#ffe27a", (p, c, a) => { p.solid(poly([16, 4], [27, 24], [5, 24]), c, 5, "gloss"); p.solid(line(3, 17, 12, 15, 1.4), "#ffffff", 1); p.solid(line(20, 14, 30, 10, 1.6), a, 1).solid(line(21, 17, 30, 17, 1.6), "#8fe3ff", 1).solid(line(22, 20, 30, 24, 1.6), "#ff8fa8", 1); }],
+  prism_veil: ["#2f5a66", "#dcf6ff", "#ffe27a", (p, c, a) => { p.solid(ring(16, 16, 13, 13, 2), a, 1); p.solid(poly([16, 6], [24, 21], [8, 21]), c, 5, "gloss"); }],
   hex: ["#3e1f6b", "#c58aff", "#f0d8ff", (p, c, a) => { p.solid(ring(16, 16, 12.4, 12.4, 2), c, 1); star(p, 16, 16, 11, 4.4, 5, c); p.solid(oval(16, 16, 2.6), a, 2.4, "gloss"); }],
   death_strike: ["#2c1c44", "#cfd3ea", "#a45cf0", (p, c, a) => { p.solid(line(8, 28, 20, 6, 2.4), "#6e5a86", 1.2).solid(minus(oval(16, 15, 13.4, 12), oval(13, 19.4, 13.4, 12)), c, 2.6, "metal").solid(oval(20.4, 5.6, 2), a, 2, "gloss"); }],
   plague: ["#35521a", "#b4e04a", "#eaff9a", (p, c, a) => { for (const [x, y, r] of [[10, 18, 6.4], [21, 19, 7], [16, 12, 7]] as const) p.solid(oval(x, y, r), c, r * 0.8); for (const [x, y] of [[13, 13], [20, 17], [10, 20]] as const) p.solid(oval(x, y, 1.7), a, 1.7, "gloss"); p.solid(oval(16, 28, 1.5), c, 1.5).solid(oval(24, 28, 1.1), c, 1.1); }],
@@ -202,6 +205,26 @@ const SPELLS: Record<string, [tile: string, main: string, accent: string, draw: 
   prey_mark: ["#7a2f1c", "#ff7a54", "#ffd9c0", (p, c, a) => { target(p, c); p.solid(oval(16, 18.4, 3.4, 2.8), a, 2.6); for (const [x, y] of [[12, 14.4], [16, 12.8], [20, 14.4]] as const) p.solid(oval(x, y, 1.6, 1.9), a, 1.6); }],
   snare: ["#6b5222", "#cfd8e2", "#ffcf6a", (p, c, a) => { p.solid(ring(16, 21, 12, 6, 3), c, 1.4, "metal"); for (let i = 0; i < 6; i += 1) p.solid(poly([4 + i * 4.4, 18], [8 + i * 4.4, 18], [6 + i * 4.4, 9 + Math.abs(i - 2.5)]), c, 1.4, "metal"); p.solid(oval(16, 22, 3), a, 2.6, "gloss"); }],
 };
+
+// Levels 16 and 22 take up a figure the class already knows, in colours of their own.
+for (const [id, from, tile, main, accent] of [
+  ["living_rampart", "iron_wall", "#3a4a6a", "#dfe8f4", "#8fb4e8"],
+  ["oath_hammer", "holy_strike", "#7a5a1c", "#ffe9a8", "#ffffff"],
+  ["red_gale", "whirlwind", "#6a1424", "#ff8a8a", "#ffd0c0"],
+  ["last_breath", "rampage", "#3a0f18", "#ff5a4a", "#ffe27a"],
+  ["white_silence", "ice_spike", "#3f6a94", "#ffffff", "#cfeaff"],
+  ["falling_star", "meteor", "#3a2468", "#d8c0ff", "#ffe27a"],
+  ["black_bloom", "bloom", "#1f3a1c", "#8ac926", "#1a1030"],
+  ["harvest", "life_drain", "#3a1030", "#ff7ac8", "#ffe0f4"],
+  ["dawn_chorus", "renew", "#a8622c", "#ffd98a", "#ffffff"],
+  ["noon_verdict", "divine_light", "#8a4a10", "#fff6c8", "#ffb03a"],
+  ["hungry_grove", "ancient_roots", "#1f4a2c", "#6cc25a", "#ff8fa8"],
+  ["mountain_wakes", "wild_storm", "#4a3422", "#d8a86a", "#ffe9c8"],
+  ["widows_kiss", "envenom", "#241a44", "#c9b8f0", "#8ac926"],
+  ["thousand_cuts", "fan_of_knives", "#5a1030", "#ffffff", "#ff7a9a"],
+  ["comet_arrow", "explosive_arrow", "#1f2f5a", "#ffb03a", "#ffffff"],
+  ["end_of_the_hunt", "prey_mark", "#3a1414", "#ffcf5a", "#ff4d3d"],
+] as const) SPELLS[id] = [tile, main, accent, SPELLS[from][3]];
 
 export const SPELL_ART_IDS = Object.keys(SPELLS);
 

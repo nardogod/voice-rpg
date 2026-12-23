@@ -394,7 +394,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   }
   const friendHeal = hearFriendHeal(cleaned);
   if (friendHeal) return { type: "exura_sio", ...friendHeal };
-  const aid = PARTY_SPELLS.find((entry) => entry.spell.id !== "exura_sio" && entry.spell.aliases.includes(norm)) ?? PARTY_SPELLS.find((entry) => entry.spell === spellByPower(PARTY_SPELLS.map((found) => found.spell), cleaned));
+  // Only a healer covers the others with a Prism; the Elementalist has one of the same name.
+  const aids = PARTY_SPELLS.filter((entry) => entry.aid !== "prism" || ctx.vocation === "healer");
+  const aid = aids.find((entry) => entry.spell.id !== "exura_sio" && entry.spell.aliases.includes(norm)) ?? aids.find((entry) => entry.spell === spellByPower(aids.map((found) => found.spell), cleaned));
   if (aid) return { type: "exura_sio", spellId: aid.spell.id };
   const sioMatch =
     cleaned.match(/^(?:exura sio|sio)(?:\s+(.+))?$/i) ??

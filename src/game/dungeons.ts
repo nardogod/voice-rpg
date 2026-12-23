@@ -107,7 +107,7 @@ export function dungeonOdds(player: PlayerState, id: DungeonId, style: HuntStyle
   };
   const supplied = study(POTIONS_PER_RUN);
   const dry = study(0);
-  const minutes = Math.max(15, Math.min(30, 5 + supplied.turns * 0.9)) * HUNT_STYLES[style].pace;
+  const minutes = Math.max(15, Math.min(30, 6 + supplied.turns * 1.2)) * HUNT_STYLES[style].pace;
   return {
     success: Math.max(supplied.success, dry.success),
     successDry: Math.min(supplied.success, dry.success),

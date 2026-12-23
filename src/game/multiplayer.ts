@@ -1,3 +1,4 @@
+import { MAX_LEVEL } from "./config";
 import { activeLight, sanitizeLight } from "./light";
 import type { AidKind } from "./partySpells";
 import { createProgress } from "./progress";
@@ -630,7 +631,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const amount = asInt(row.amount, 0, 9999);
       const x = asInt(row.x, 0, MAP_W - 1);
       const y = asInt(row.y, 0, MAP_H - 1);
-      const aid = (["ward", "bless", "cleanse", "regen", "revive"] as const).find((kind) => kind === row.aid);
+      const aid = (["ward", "bless", "cleanse", "regen", "revive", "prism"] as const).find((kind) => kind === row.aid);
       if (!healerName || !targetId || !aid || amount == null || x == null || y == null) return null;
       return { type: "party_aid", packetId, id, healerName, targetId, aid, amount, x, y, updatedAt };
     }
@@ -739,7 +740,7 @@ export function applySharedXp(player: PlayerState, xpGain: number): { player: Pl
   let nextMaxMana = player.maxMana;
   let nextHp = player.hp;
   let nextMana = player.mana;
-  while (nextXp >= nextXpCap) {
+  while (nextXp >= nextXpCap && nextLevel < MAX_LEVEL) {
     nextXp -= nextXpCap;
     nextLevel += 1;
     const pools = statsForLevel({ ...player, level: nextLevel }, nextLevel);
@@ -753,7 +754,7 @@ export function applySharedXp(player: PlayerState, xpGain: number): { player: Pl
     player: {
       ...player,
       level: nextLevel,
-      xp: nextXp,
+      xp: nextLevel >= MAX_LEVEL ? Math.min(nextXp, nextXpCap) : nextXp,
       nextXp: nextXpCap,
       hp: nextHp,
       maxHp: nextMaxHp,

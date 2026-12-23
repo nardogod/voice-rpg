@@ -1,3 +1,4 @@
+import { WILD_ART } from "./creatureArt2";
 import { CREATURE_ART, GREAT_AXE, SPEAR, STAFF, rearmed, type MonsterArt } from "./creatureArt";
 import { Pix, darker, lighter } from "./pixelArt";
 import type { Direction, EquipmentState, ItemDef, ItemPalette } from "./types";
@@ -399,6 +400,7 @@ const orcKin = (held: string[], colors: Record<string, string>): MonsterArt => (
 
 export const MONSTER_ART: Record<string, MonsterArt> = {
   ...CREATURE_ART,
+  ...WILD_ART,
   orc_spearman: orcKin(SPEAR, { g: "#86a544", G: "#5c7a30", h: "#7a4f33", A: "#7a5a3a", l: "#6d5a34", a: "#b08a5a" }),
   orc_shaman: orcKin(STAFF, { g: "#5f9a5a", G: "#3f6f48", h: "#e9dfc4", a: "#5a4a9a", A: "#40347a", t: "#40347a", l: "#40347a", o: "#7cd0ff", O: "#eaffff", e: "#bfe8ff" }),
   orc_berserker: orcKin(GREAT_AXE, { g: "#7f9a30", G: "#586f22", h: "#c4302a", A: "#8e2a2a", t: "#6e1f2c", l: "#6e1f2c" }),

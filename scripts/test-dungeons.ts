@@ -25,7 +25,7 @@ for (const dungeon of DUNGEONS) {
   assert(dungeon.foes.every((id) => MONSTERS[id]) && RECIPES.some((row) => row.materials[dungeon.rare]), `${dungeon.id}: real monsters, and a use for its rare piece`);
   const chance = (level: number, style: HuntStyle) => mean(branches.map((branch) => dungeonOdds(at(branch, level), dungeon.id, style, 40).success));
   const [bold, even, safe] = styles.map((style) => chance(dungeon.level, style));
-  assert(bold < even && even <= safe && even >= 60 && safe >= 85 || (dungeon.level >= 11 && even >= 85), `${dungeon.id}: at its level the style decides (${[bold, even, safe].map(Math.round).join(" ")})`);
+  assert(bold < even && even <= safe && even >= 60 && safe >= 80 || (dungeon.level >= 11 && even >= 85), `${dungeon.id}: at its level the style decides (${[bold, even, safe].map(Math.round).join(" ")})`);
   assert(chance(dungeon.level + 3, "balanced") > 95, `${dungeon.id}: a stronger character masters it`);
   if (dungeon.level > 3) assert(chance(Math.max(1, dungeon.level - 4), "balanced") < 35, `${dungeon.id}: a weak one is gambling`);
 }

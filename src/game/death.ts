@@ -1,3 +1,4 @@
+import { MAX_LEVEL, xpForLevel } from "./config";
 import { goldFromStacks } from "./coins";
 import { spawnGravestone } from "./gravestone";
 import { applyUnequip, removeInventoryItem, slotForItem, wornItems } from "./helpers";
@@ -11,7 +12,7 @@ export const EQUIPPED_DROP_CHANCE = 0.1;
 
 export function xpToReachLevel(level: number): number {
   let total = 0;
-  for (let lv = 1; lv < level; lv++) total += lv * 50;
+  for (let lv = 1; lv < level; lv++) total += xpForLevel(lv);
   return total;
 }
 
@@ -28,8 +29,8 @@ export function applyXpLoss(player: PlayerState, ratio = XP_LOSS_RATIO): { playe
   const xpLost = Math.floor(before * ratio);
   let remaining = Math.max(0, before - xpLost);
   let level = 1;
-  while (remaining >= level * 50) {
-    remaining -= level * 50;
+  while (level < MAX_LEVEL && remaining >= xpForLevel(level)) {
+    remaining -= xpForLevel(level);
     level += 1;
   }
   const stats = statsForLevel(player, level);

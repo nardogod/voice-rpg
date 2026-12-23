@@ -35,7 +35,7 @@ assert(trapped.length === 0, "no pocket of ground is cut off", trapped);
 const crossings = [...seen].map((key) => key.split(",").map(Number)).filter(([x, y]) =>
   [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([nx, ny]) => open(nx, ny) && !sameScreen(x, y, nx, ny)),
 );
-assert(crossings.length === 40 && EXITS.length === 20, "ten ways between screens, two tiles wide, seen from both sides", [crossings.length, EXITS.length]);
+assert(crossings.length === 52 && EXITS.length === 26, "thirteen ways between screens, two tiles wide, seen from both sides", [crossings.length, EXITS.length]);
 const locked = new Set([`${player.x},${player.y}`]);
 const walk = [[player.x, player.y]];
 while (walk.length > 0) {

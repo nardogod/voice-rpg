@@ -4,7 +4,7 @@ import { parseCommand } from "../src/game/parser.ts";
 import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import type { BranchId, MapMonster } from "../src/game/types.ts";
 import { EMPTY_EFFECTS } from "../src/game/vocations.ts";
-import { type Gear, hero, outcome } from "./balance-sim.ts";
+import { ANCIENT, type Gear, hero, outcome } from "./balance-sim.ts";
 
 const LADDER: [name: string, monsterId: string, level: number, forge: number, geared: Gear][] = [
   ["rat1", "rat", 1, 0, false],
@@ -44,7 +44,11 @@ for (const { branch, win } of trained) {
 const stage = (level: number): [number, Gear] => [level < 6 ? 0 : level < 9 ? 1 : level < 11 ? 2 : level < 13 ? 3 : 4, level < 7 ? false : level < 10 ? true : "crafted"];
 for (const { id, level } of Object.values(MONSTERS)) {
   if (LADDER.some(([, monsterId]) => monsterId === id)) continue;
-  const wins = branches.map((branch) => outcome(branch, id, level, ...stage(level)).win);
+  const wins = branches.map((branch) => (level > 14 ? outcome(branch, id, level, 5, ANCIENT[branch]) : outcome(branch, id, level, ...stage(level))).win);
+  if (id === "eclipse_lord") {
+    assert(wins.reduce((sum, win) => sum + win, 0) / wins.length < 85, `the last boss is a fight, even for the best equipped (${wins.join(" ")})`);
+    continue;
+  }
   assert(Math.min(...wins) >= 45, `every branch can face a ${id} at level ${level} (${wins.join(" ")})`);
 }
 for (const id of ["necromancer", "dragon"]) {
@@ -59,7 +63,7 @@ assert(average(trained, "boss9") <= 20, "the boss is out of reach at level 9");
 
 for (const branch of branches) {
   const { spells, vocation } = BRANCHES[branch];
-  assert(spells.length === 8 && new Set(spells.map((spell) => spell.id)).size === 8, `${branch} has eight spells`);
+  assert(spells.length >= 8 && new Set(spells.map((spell) => spell.id)).size === spells.length, `${branch} has at least eight spells`);
   const misheard = spells.filter((spell) =>
     [spell.namePt, spell.name].some((said, i) => {
       const heard = parseCommand(said, { lang: i === 0 ? "pt" : "en", vocation, branch, inCombat: true } as Parameters<typeof parseCommand>[1]);

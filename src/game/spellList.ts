@@ -6,7 +6,7 @@ import type { BranchId, SpellDef } from "./types";
  */
 type Extra = Partial<Pick<SpellDef, "effect" | "cooldown" | "turns" | "aliases">>;
 
-const PRICE: Record<number, number> = { 4: 90, 5: 140, 6: 200, 8: 350, 10: 550, 12: 800 };
+const PRICE: Record<number, number> = { 4: 90, 5: 140, 6: 200, 8: 350, 10: 550, 12: 800, 16: 1600, 22: 3200 };
 
 function spell(
   id: string,
@@ -42,6 +42,8 @@ const ARCHER = [
 
 export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
   guardian: [
+    spell("living_rampart", 16, ["Baluarte de Pedra", "Living Rampart"], ["Metade do dano recebido por 6 turnos.", "Halves incoming damage for 6 turns."], 18, "shield", [0, 0], "shield_wave", "#c3cfdb", { turns: 6, cooldown: 8 }),
+    spell("oath_hammer", 22, ["Martelo do Juramento", "Oath Hammer"], ["Fere, e metade do dano volta como vida.", "Wounds, and half the damage returns as health."], 34, "damage", [104, 130], "blunt", "#ffe08a", { effect: "drain", cooldown: 4 }),
     spell("crushing_blow", 4, ["Golpe Esmagador", "Crushing Blow"], ["Enfraquece o monstro: ele causa 35% menos dano por 2 turnos.", "Weakens the monster: it deals 35% less damage for 2 turns."], 7, "damage", [14, 20], "blunt", "#c9a227", { effect: "weaken", cooldown: 2 }),
     spell("iron_wall", 6, ["Muralha de Ferro", "Iron Wall"], ["Metade do dano recebido por 4 turnos.", "Halves incoming damage for 4 turns."], 7, "shield", [0, 0], "shield_wave", "#aab7c4", { turns: 4, cooldown: 6 }),
     spell("holy_strike", 10, ["Golpe Sagrado", "Holy Strike"], ["Fere e cura você em metade do dano.", "Wounds and heals you for half the damage."], 15, "damage", [44, 56], "slash", "#ffe08a", { effect: "drain", cooldown: 3 }),
@@ -49,6 +51,8 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     ...KNIGHT,
   ],
   berserker: [
+    spell("red_gale", 16, ["Vendaval Rubro", "Red Gale"], ["Um giro que abre feridas por 3 turnos.", "A spin that opens wounds for 3 turns."], 24, "damage", [92, 116], "bleed_slash", "#e8364a", { effect: "bleed", cooldown: 3 }),
+    spell("last_breath", 22, ["Último Fôlego", "Last Breath"], ["Dois golpes de quem não tem mais nada a perder.", "Two blows from someone with nothing left to lose."], 32, "damage", [72, 92], "slash", "#ff5a2c", { effect: "double_shot", cooldown: 4 }),
     spell("reckless_swing", 4, ["Golpe Insano", "Reckless Swing"], ["Todo o peso do corpo em um golpe.", "The whole body behind one swing."], 8, "damage", [28, 37], "slash", "#f08a3c", { cooldown: 2 }),
     spell("blood_thirst", 6, ["Sede de Sangue", "Blood Thirst"], ["Fere e cura você em metade do dano.", "Wounds and heals you for half the damage."], 10, "damage", [26, 35], "bleed_slash", "#e8364a", { effect: "drain", cooldown: 3 }),
     spell("execute", 10, ["Execução", "Execute"], ["Dano dobrado se o monstro estiver com pouca vida. Na insanidade, bate 50% mais forte.", "Double damage when the monster is low on health. In madness it hits 50% harder."], 15, "damage", [60, 77], "bleed_slash", "#b3123a", { effect: "execute", cooldown: 3 }),
@@ -56,20 +60,28 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     ...KNIGHT,
   ],
   elemental: [
+    spell("white_silence", 16, ["Silêncio Branco", "White Silence"], ["Neve que congela: o monstro causa 35% menos dano por 2 turnos.", "Freezing snow: the monster deals 35% less damage for 2 turns."], 38, "damage", [104, 132], "ice_bolt", "#d8f0ff", { effect: "weaken", cooldown: 3 }),
+    spell("falling_star", 22, ["Estrela Cadente", "Falling Star"], ["Toda a energia do céu em um ponto só.", "All the energy of the sky in a single point."], 54, "damage", [170, 215], "lightning", "#c39bff", { cooldown: 4 }),
     spell("ice_spike", 4, ["Estaca de Gelo", "Ice Spike"], ["Congela o monstro: ele causa 35% menos dano por 2 turnos.", "Chills the monster: it deals 35% less damage for 2 turns."], 11, "damage", [16, 22], "ice_bolt", "#8fe3ff", { effect: "weaken", cooldown: 2, aliases: ["gelo", "ice", "exori frigo"] }),
     spell("flame_wave", 6, ["Onda de Chamas", "Flame Wave"], ["Deixa o alvo em chamas por 3 turnos.", "Sets the target on fire for 3 turns."], 16, "damage", [20, 28], "fire_burst", "#ff8a3c", { effect: "burn", cooldown: 3 }),
     spell("chain_lightning", 10, ["Corrente de Raios", "Chain Lightning"], ["Raios seguidos que atravessam o alvo.", "Bolt after bolt through the target."], 24, "damage", [58, 76], "lightning", "#ffe45c", { cooldown: 3 }),
     spell("meteor", 12, ["Meteoro", "Meteor"], ["Uma rocha em chamas cai do céu e queima por 3 turnos.", "A burning rock falls from the sky and burns for 3 turns."], 34, "damage", [62, 82], "fire_burst", "#ff5722", { effect: "burn", cooldown: 4 }),
+    spell("prism", 6, ["Prisma", "Prism"], ["Segura parte da magia dos monstros por 10 turnos, seus e deles, e devolve metade em mana. Cresce com o nível de magia.", "Holds back part of the monsters' magic for 10 turns, yours and theirs, and returns half of it as mana. Grows with magic level."], 14, "buff", [0, 0], "shield_wave", "#c8b8ff", { effect: "prism" }),
     ...MAGE,
   ],
   curse: [
+    spell("black_bloom", 16, ["Flor Negra", "Black Bloom"], ["Veneno que floresce por 3 turnos.", "Poison that blooms for 3 turns."], 34, "damage", [170, 210], "poison_bubbles", "#6fa03c", { effect: "poison", cooldown: 3 }),
+    spell("harvest", 22, ["Colheita", "Harvest"], ["Colhe a vida do monstro: metade do dano cura você.", "Reaps the monster: half the damage heals you."], 48, "damage", [230, 285], "death_bolt", "#d14fa8", { effect: "drain", cooldown: 4 }),
     spell("life_drain", 4, ["Dreno de Vida", "Life Drain"], ["Rouba vida: cura você em metade do dano.", "Steals life: heals you for half the damage."], 9, "damage", [20, 27], "death_bolt", "#d14fa8", { effect: "drain", cooldown: 2 }),
-    spell("hex", 6, ["Praga", "Hex"], ["O monstro recebe 30% mais dano por 3 turnos.", "The monster takes 30% more damage for 3 turns."], 10, "damage", [18, 26], "sigil", "#a45cf0", { effect: "mark", cooldown: 4 }),
-    spell("death_strike", 10, ["Golpe da Morte", "Death Strike"], ["Dano dobrado se o monstro estiver com pouca vida.", "Double damage when the monster is low on health."], 20, "damage", [56, 72], "death_bolt", "#5c3a8a", { effect: "execute", cooldown: 3, aliases: ["exori mort"] }),
-    spell("plague", 12, ["Pestilência", "Plague"], ["Nuvem tóxica que envenena por 3 turnos.", "Toxic cloud that poisons for 3 turns."], 28, "damage", [56, 72], "poison_bubbles", "#8ac926", { effect: "poison", cooldown: 3 }),
-    ...MAGE,
+    spell("hex", 6, ["Praga", "Hex"], ["O monstro fica lento: causa 35% menos dano por 2 turnos. Nível de magia faz durar mais.", "The monster grows sluggish: 35% less damage for 2 turns. Magic level makes it last."], 10, "damage", [18, 26], "sigil", "#a45cf0", { effect: "weaken", cooldown: 4 }),
+    spell("shackles", 8, ["Grilhões", "Shackles"], ["Prende o monstro ao chão: ele não avança e perde uma ação por 2 turnos. Nível de magia faz durar mais.", "Chains the monster to the ground: it cannot advance and loses one action for 2 turns. Magic level makes it last."], 14, "damage", [30, 40], "sigil", "#8a6fd0", { effect: "snare", cooldown: 5, aliases: ["prender", "segurar"] }),
+    spell("death_strike", 10, ["Golpe da Morte", "Death Strike"], ["Dano dobrado se o monstro estiver com pouca vida.", "Double damage when the monster is low on health."], 20, "damage", [96, 120], "death_bolt", "#5c3a8a", { effect: "execute", cooldown: 3, aliases: ["exori mort"] }),
+    spell("plague", 12, ["Pestilência", "Plague"], ["Nuvem tóxica que envenena por 3 turnos.", "Toxic cloud that poisons for 3 turns."], 28, "damage", [100, 126], "poison_bubbles", "#8ac926", { effect: "poison", cooldown: 3 }),
+    ...MAGE.filter((entry) => entry.id !== "arcane_burst"),
   ],
   classic: [
+    spell("dawn_chorus", 16, ["Coro da Alvorada", "Dawn Chorus"], ["Cura muito agora e mais um pouco por 3 turnos.", "Heals a lot now and a little more for 3 turns."], 30, "heal", [120, 146], "regen_sparkles", "#ffe08a", { effect: "regen", cooldown: 3 }),
+    spell("noon_verdict", 22, ["Sentença do Meio-Dia", "Noon Verdict"], ["Luz sagrada que fere e cura: um quarto do dano vira vida para quem mais precisa.", "Holy light that wounds and heals: a quarter of the damage becomes life for whoever needs it most."], 46, "damage", [150, 190], "lightning", "#fff0a8", { cooldown: 3 }),
     spell("holy_bolt", 4, ["Raio Sagrado", "Holy Bolt"], ["Fere, e um quarto do dano cura quem do grupo mais precisa. Sozinho, cura você.", "Wounds, and a quarter of the damage heals whoever in the party needs it most. Alone, it heals you."], 7, "damage", [18, 25], "energy_bolt", "#fff0a8"),
     spell("renew", 6, ["Renovação", "Renew"], ["Cura agora e mais um pouco por 3 turnos.", "Heals now and a little more for 3 turns."], 11, "heal", [14, 18], "regen_sparkles", "#7ff0c0", { effect: "regen", cooldown: 3 }),
     spell("salvation", 10, ["Salvação", "Salvation"], ["A maior cura do jogo.", "The strongest heal in the game."], 20, "heal", [78, 96], "heal_sparkles", "#ffd84a", { cooldown: 3, aliases: ["exura gran mas res"] }),
@@ -77,6 +89,8 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     ...HEALER,
   ],
   naturalist: [
+    spell("hungry_grove", 16, ["Bosque Faminto", "Hungry Grove"], ["O bosque segura o monstro por 1 turno e bebe a vida dele por você.", "The grove holds the monster for 1 turn and drinks its life for you."], 32, "damage", [100, 126], "earth_bolt", "#4f9e4a", { effect: "entangle", cooldown: 5 }),
+    spell("mountain_wakes", 22, ["A Montanha Acorda", "The Mountain Wakes"], ["A terra inteira cai sobre o alvo.", "The whole earth falls on the target."], 46, "damage", [165, 205], "earth_bolt", "#a8713f", { cooldown: 4 }),
     spell("vine_grip", 4, ["Cipó Constritor", "Vine Grip"], ["Vinhas prendem o monstro por 1 turno e sugam um pouco da vida dele para você.", "Vines hold the monster for 1 turn and feed some of its life to you."], 8, "damage", [14, 18], "earth_bolt", "#4f9e4a", { effect: "entangle", cooldown: 6, aliases: ["cipo"] }),
     spell("bloom", 6, ["Florescer", "Bloom"], ["Cura agora e mais um pouco por 3 turnos.", "Heals now and a little more for 3 turns."], 9, "heal", [10, 14], "regen_sparkles", "#ff9ec7", { effect: "regen", cooldown: 5 }),
     spell("wild_storm", 10, ["Fúria da Natureza", "Wild Storm"], ["Vento, folhas e pedras contra o alvo.", "Wind, leaves and stones against the target."], 20, "damage", [72, 92], "earth_bolt", "#7ed957", { cooldown: 3 }),
@@ -84,6 +98,8 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     ...HEALER,
   ],
   assassin: [
+    spell("widows_kiss", 16, ["Beijo da Viúva", "Widow's Kiss"], ["Uma lâmina banhada em veneno por 3 turnos.", "A blade bathed in poison for 3 turns."], 26, "damage", [98, 122], "poison_bubbles", "#8ac926", { effect: "poison", cooldown: 3 }),
+    spell("thousand_cuts", 22, ["Mil Cortes", "Thousand Cuts"], ["Dois ataques rápidos demais para contar.", "Two attacks too quick to count."], 34, "damage", [84, 106], "slash", "#dfe7ef", { effect: "double_shot", cooldown: 4 }),
     spell("expose_weakness", 4, ["Ponto Fraco", "Expose Weakness"], ["Acha a brecha: o monstro recebe 30% mais dano por 3 turnos.", "Finds the gap: the monster takes 30% more damage for 3 turns."], 8, "damage", [16, 22], "slash", "#ff7a54", { effect: "mark", cooldown: 4 }),
     spell("shadow_veil", 5, ["Manto das Sombras", "Shadow Veil"], ["Metade do dano recebido por 2 turnos.", "Halves incoming damage for 2 turns."], 8, "shield", [0, 0], "shield_wave", "#7d5cc0", { turns: 2, cooldown: 4 }),
     spell("smoke_bomb", 6, ["Bomba de Fumaça", "Smoke Bomb"], ["O monstro erra por 2 turnos. Chefes ainda atacam uma vez.", "The monster misses for 2 turns. Bosses still strike once."], 10, "damage", [1, 1], "sigil", "#9aa3b5", { effect: "blind", cooldown: 5 }),
@@ -92,6 +108,8 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     spell("death_dance", 12, ["Dança da Morte", "Death Dance"], ["Dois golpes mortais em uma ação.", "Two deadly strikes in one action."], 22, "damage", [34, 43], "slash", "#a45cf0", { effect: "double_shot", cooldown: 4 }),
   ],
   hunter: [
+    spell("comet_arrow", 16, ["Flecha Cometa", "Comet Arrow"], ["Uma flecha em chamas que queima por 3 turnos.", "A blazing arrow that burns for 3 turns."], 26, "damage", [96, 120], "fire_burst", "#ff8a3c", { effect: "burn", cooldown: 3 }),
+    spell("end_of_the_hunt", 22, ["Fim da Caçada", "End of the Hunt"], ["Dano dobrado se o monstro estiver com pouca vida.", "Double damage when the monster is low on health."], 34, "damage", [140, 176], "arrow", "#ffcf5a", { effect: "execute", cooldown: 4 }),
     spell("poison_arrow", 4, ["Flecha Venenosa", "Poison Arrow"], ["Envenena o alvo por 3 turnos.", "Poisons the target for 3 turns."], 7, "damage", [12, 17], "arrow", "#8ac926", { effect: "poison", cooldown: 2 }),
     spell("explosive_arrow", 6, ["Flecha Explosiva", "Explosive Arrow"], ["Explode e queima por 3 turnos.", "Explodes and burns for 3 turns."], 11, "damage", [18, 25], "fire_burst", "#ff8a3c", { effect: "burn", cooldown: 3 }),
     spell("prey_mark", 10, ["Marca da Presa", "Prey Mark"], ["O monstro recebe 30% mais dano por 3 turnos.", "The monster takes 30% more damage for 3 turns."], 13, "damage", [36, 46], "snare_arrow", "#e0563a", { effect: "mark", cooldown: 4 }),

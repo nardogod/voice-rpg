@@ -5,7 +5,7 @@ import { PARTY_SPELLS, partySpell, type AidKind, type PartySpellDef } from "./pa
 import { magicSkillBonus } from "./skills";
 import { combatStats, healPowerBonus } from "./stats";
 import type { CombatEffects, DeathReport, MapMonster, PlayerState } from "./types";
-import { EFFECT_TURNS, MADNESS_HEALING, inMadness } from "./vocations";
+import { EFFECT_TURNS, MADNESS_HEALING, inMadness, prismShare, raisePrism } from "./vocations";
 
 export const SIO_RANGE = PARTY_NEAR_RADIUS;
 export const TAUNT_MANA_COST = 8;
@@ -37,6 +37,7 @@ const NATURALIST_AID = 0.8;
 /** The least and the most a party spell heals in the hands of this healer. */
 export function aidRange(player: PlayerState, def: PartySpellDef): [number, number] {
   const { minVal, maxVal } = def.spell;
+  if (def.aid === "prism") return [Math.round(prismShare(player) * 100), Math.round(prismShare(player) * 100)];
   if (maxVal === 0) return [0, 0];
   const classic = player.branch === "classic";
   const flat = healPowerBonus(player) + (classic ? Math.floor(combatStats(player).mag / 6) : 0);
@@ -103,6 +104,7 @@ export function receiveAid(
   if (player.dead) return { player, effects, healed: 0, ok: false };
   const { player: healedPlayer, healed } = applyHealToPlayer(player, amount);
   if (aid === "ward") return { player: { ...player, shieldTurns: Math.max(player.shieldTurns, WARD_HITS) }, effects, healed: 0, ok: true };
+  if (aid === "prism") return { player, effects: raisePrism(effects, amount / 100), healed: 0, ok: true };
   if (aid === "bless") return { player, effects: { ...effects, rageTicks: EFFECT_TURNS }, healed: 0, ok: true };
   if (aid === "cleanse") return { player: healedPlayer, effects: { ...effects, venomTicks: 0, webTicks: 0 }, healed, ok: true };
   if (aid === "regen") return { player: healedPlayer, effects: { ...effects, regenTicks: EFFECT_TURNS }, healed, ok: true };

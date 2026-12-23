@@ -4,7 +4,7 @@ import { simulateMonsterTurn } from "./monsterTurn";
 import { hasLearnedSpell } from "./spells";
 import { basicAttackBonus, healPowerBonus, spellPowerBonus } from "./stats";
 import type { CombatEffects, GameState, MapMonster, PlayerState } from "./types";
-import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, effectsAfterCast, madnessHeal, sharedLight, shieldHits, spellHit, tickCombatEffects } from "./vocations";
+import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, effectsAfterCast, MAX_CURSES, curseDamage, layCurse, madnessHeal, sharedLight, shieldHits, spellHit, tickCombatEffects } from "./vocations";
 
 /**
  * Plays a whole fight by itself, with the same rules a player meets. The AFK dungeons and the
@@ -60,18 +60,18 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
       m = { ...m, hp: Math.max(0, m.hp - Math.max(1, Math.round(hit * dealt))) };
     };
     for (const spell of known) {
-      const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && fx.rageTicks <= 0;
+      const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && (spell.effect === "prism" ? fx.prismTicks <= 0 && Boolean(MONSTERS[monsterId].magic) : fx.rageTicks <= 0);
       if (!wanted || m.hp < m.maxHp * 0.25 || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
       h = { ...h, mana: h.mana - spell.manaCost, shieldTurns: spell.kind === "shield" ? shieldHits(spell) : h.shieldTurns };
-      fx = effectsAfterCast(fx, spell);
+      fx = effectsAfterCast(fx, spell, h, monsterId);
     }
-    for (let action = 0; action < actions; action += 1) {
+    for (let action = 0; action < actions - (fx.slowTicks > 0 ? 1 : 0); action += 1) {
       if (action === 2) { shoot(); if (m.hp === 0) return end(true); continue; }
       const ready = known.filter((spell) => !spelled && h.mana >= spell.manaCost && cooldownLeft(fx, spell.id) === 0);
       const pay = (spell: (typeof known)[number]) => {
         spelled = true;
         h = { ...h, mana: h.mana - spell.manaCost };
-        fx = effectsAfterCast(fx, spell);
+        fx = effectsAfterCast(fx, spell, h, monsterId);
       };
       const heal = ready.filter((spell) => spell.kind === "heal").sort((a, b) => b.maxVal - a.maxVal)[0];
       const hurt = h.hp < h.maxHp * healBelow;
@@ -112,12 +112,15 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
         (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
       const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
       let dmg = basic;
-      if (best && worth(best) > basic) {
+      // A curse more is worth its bites over the next turns.
+      const curses = h.branch === "curse" && fx.curseStacks < MAX_CURSES ? (curseDamage(h, { ...fx, curseStacks: 1 }, monsterId) || 1) * 4 : 0;
+      if (best && worth(best) > basic + curses) {
         dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power, h);
         pay(best);
         h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg) + sharedLight(h, best, dmg)) };
-      } else if (weapon?.stun) {
-        fx = dazeAfterHit(fx, h, monsterId, random);
+      } else {
+        if (weapon?.stun) fx = dazeAfterHit(fx, h, monsterId, random);
+        fx = layCurse(fx, h);
       }
       h = { ...h, hp: Math.min(h.maxHp, h.hp + madnessHeal(h, dmg)) };
       m = { ...m, hp: Math.max(0, m.hp - (dealt === 1 ? dmg : Math.max(1, Math.round(dmg * dealt)))) };

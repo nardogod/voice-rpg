@@ -37,6 +37,8 @@ import type {
 } from "./types";
 
 const EMPTY_EFFECTS: CombatEffects = {
+  curseStacks: 0,
+  curseTicks: 0,
   poisonTicks: 0,
   bleedTicks: 0,
   blindTicks: 0,
@@ -53,6 +55,12 @@ const EMPTY_EFFECTS: CombatEffects = {
   webTicks: 0,
   dazeActions: 0,
   venomTicks: 0,
+  slowTicks: 0,
+  minionTicks: 0,
+  foeFled: 0,
+  prismTicks: 0,
+  prismShare: 0,
+  prismMana: false,
   cooldowns: {},
 };
 
@@ -65,6 +73,8 @@ export function isWalkable(tile: TileType): boolean {
     tile === "cave_floor" ||
     tile === "crypt_floor" ||
     tile === "sand" ||
+    tile === "snow" ||
+    tile === "basalt" ||
     tile === "mud" ||
     tile === "fountain" ||
     tile === "merchant" ||
@@ -222,6 +232,9 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   warroad: ["Estrada da Guerra", "War Road"],
   fortress: ["Fortaleza Orc", "Orc Fortress"],
   lair: ["Covil do Dragão", "Dragon's Lair"],
+  ashlands: ["Terras de Escória", "Slag Lands"],
+  glacier: ["Geleira Muda", "Mute Glacier"],
+  sanctum: ["Templo do Eclipse", "Temple of the Eclipse"],
 };
 
 export function getZoneName(zone: ZoneId, lang: Lang): string {

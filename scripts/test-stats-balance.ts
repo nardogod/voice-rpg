@@ -1,3 +1,4 @@
+import { CURSE_DIRECT } from "../src/game/vocations.ts";
 import { BRANCHES, ITEMS } from "../src/game/data.ts";
 import { applyEquip, createInitialState } from "../src/game/helpers.ts";
 import {
@@ -153,7 +154,7 @@ assert(averageHit(guardian) < meleePeak(assassin), "guardian average hit is lowe
 });
 assert((ITEMS.club.maxDmg ?? 0) < (ITEMS.iron_sword.maxDmg ?? 0), "clubs deal less damage than swords");
 assert((ITEMS.mace.maxDmg ?? 0) < (ITEMS.hand_axe.maxDmg ?? 0), "even the best club stays below Hand Axe damage");
-assert(spellPeak(elemental) > spellPeak(curse), "elemental spell burst beats curse direct damage", {
+assert(spellPeak(elemental) > spellPeak(curse) * CURSE_DIRECT, "elemental spell burst beats curse direct damage", {
   elemental: spellPeak(elemental),
   curse: spellPeak(curse),
 });

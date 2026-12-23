@@ -26,9 +26,11 @@ export type SpellEffect =
   | "rage"
   | "regen"
   /** Holds the monster for a turn and feeds on it. */
-  | "entangle";
+  | "entangle"
+  /** Holds back the magic of monsters. */
+  | "prism";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair";
+export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -111,6 +113,8 @@ export type TileType =
   | "torch"
   | "house"
   | "sand"
+  | "snow"
+  | "basalt"
   | "cactus"
   | "mud"
   | "bog"
@@ -222,6 +226,8 @@ export interface ItemDef {
   power?: number;
   /** Extra mana that comes back every combat turn. */
   manaRegen?: number;
+  /** Magic levels it lends to whoever wears it. */
+  magicLevel?: number;
   /** Clubs: chance in percent that a hit stuns the monster. */
   stun?: number;
   /** Shields: poison damage a Guardian returns for every attack that lands. */
@@ -261,7 +267,14 @@ export interface InventoryEntry {
   qty: number;
 }
 
-export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom" | "swift";
+export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom" | "swift" | "caster" | "blink" | "skittish" | "leech" | "mend" | "tend" | "summon" | "freeze" | "manaburn" | "ignite" | "breath" | "frenzy";
+
+/** The spell of a monster, and the element that a Prism holds back. */
+export interface MonsterMagic {
+  pt: string;
+  en: string;
+  element: DamageElement;
+}
 
 export interface MonsterTemplate {
   id: string;
@@ -284,6 +297,7 @@ export interface MonsterTemplate {
   wits?: MonsterWit[];
   /** What it throws at whoever keeps away. */
   missile?: Record<Lang, string>;
+  magic?: MonsterMagic;
   weak?: DamageElement[];
   resist?: DamageElement[];
 }
@@ -368,6 +382,9 @@ export interface CombatFx {
 }
 
 export interface CombatEffects {
+  /** Curses of the Curse branch on the monster, and the turns before they all fall. */
+  curseStacks: number;
+  curseTicks: number;
   poisonTicks: number;
   bleedTicks: number;
   blindTicks: number;
@@ -392,6 +409,17 @@ export interface CombatEffects {
   /** The player is caught in a web and cannot walk or flee. */
   webTicks: number;
   venomTicks: number;
+  /** The player loses one action next turn. */
+  slowTicks: number;
+  /** Servants of the monster are helping it. */
+  minionTicks: number;
+  /** The monster has already run away once. */
+  foeFled: number;
+  /** Turns left of the Prism, counting the player's and the monster's, and the share of magic it stops. */
+  prismTicks: number;
+  prismShare: number;
+  /** An Elementalist's own Prism turns half of what it stops into mana. */
+  prismMana: boolean;
   /** Spell id -> turns left. */
   cooldowns: Record<string, number>;
 }

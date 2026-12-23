@@ -366,6 +366,11 @@ function sniperSpells(raw: unknown): unknown {
   return Array.isArray(raw) ? raw.map((id) => SNIPER_SPELLS[String(id)] ?? id) : raw;
 }
 
+/** Shackles took the place of Arcane Burst in the Curse's book, for whoever had already bought it. */
+function curseSpells(raw: unknown): unknown {
+  return Array.isArray(raw) && raw.includes("arcane_burst") ? [...raw, "shackles"] : raw;
+}
+
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
   if (!raw) return null;
   const vocation = migrateVocationId(raw.vocation);
@@ -406,7 +411,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     huntReport: sanitizeReport(raw.huntReport),
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
     skills: sanitizeSkills(raw.skills),
-    learnedSpells: sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : raw.learnedSpells),
+    learnedSpells: sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : branch === "curse" ? curseSpells(raw.learnedSpells) : raw.learnedSpells),
     quests: serializeQuests(deserializeQuests(raw.quests)),
     progress: sanitizeProgress(raw.progress),
     light: sanitizeLight(raw.light),

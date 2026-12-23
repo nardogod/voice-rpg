@@ -5,7 +5,7 @@ import type { BranchId, SpellDef } from "./types";
  * these are the reason a party wants one. Every one of them uses the spell of the turn, so in a
  * fight there is a choice to make: strike, heal, protect or strengthen.
  */
-export type AidKind = "heal" | "ward" | "bless" | "cleanse" | "regen" | "revive";
+export type AidKind = "heal" | "ward" | "bless" | "cleanse" | "regen" | "revive" | "prism";
 
 export interface PartySpellDef {
   spell: SpellDef;
@@ -47,6 +47,7 @@ export const PARTY_SPELLS: PartySpellDef[] = [
   entry("glory", ["Bênção de Guerra", "War Blessing"], "bless", 6, 200, 12, [0, 0], 18000, ["Um aliado bate 50% mais forte por 3 turnos.", "An ally hits 50% harder for 3 turns."], ["bencao de guerra", "abencoar", "war blessing", "bless"], { branch: "classic" }),
   entry("miracle", ["Ressurreição", "Resurrection"], "revive", 9, 450, 40, [0, 0], 180000, ["Levanta um aliado caído ali mesmo, com 40% da vida e o XP que ele perdeu.", "Raises a fallen ally on the spot, with 40% health and the XP they lost."], ["ressuscitar", "ressurreicao", "reviver amigo", "resurrect", "resurrection", "revive friend"], { branch: "classic" }),
   entry("harmony", ["Cura em Grupo", "Group Heal"], "heal", 10, 550, 30, [34, 44], 6000, ["Cura todo o grupo por perto, você também.", "Heals the whole party nearby, you included."], ["cura em grupo", "curar grupo", "group heal", "mass healing"], { branch: "classic", everyone: true }),
+  entry("prism_veil", ["Véu de Prisma", "Prism Veil"], "prism", 7, 260, 20, [0, 0], 4000, ["Segura parte da magia dos monstros contra o grupo todo por 10 turnos, seus e deles. Cresce com o nível de magia.", "Holds back part of the monsters' magic against the whole party for 10 turns, yours and theirs. Grows with magic level."], ["veu de prisma", "prism veil"], { everyone: true }),
   entry("springtime", ["Seiva da Vida", "Sap of Life"], "regen", 6, 200, 15, [10, 14], 9000, ["O grupo todo se cura agora e por mais 3 turnos de luta, você também.", "The whole party heals now and for 3 more turns of fighting, you included."], ["seiva da vida", "sap of life"], { branch: "naturalist", everyone: true }),
 ];
 
