@@ -1,6 +1,7 @@
 import { ITEMS, MONSTERS, SCREENS } from "../src/game/content/data.ts";
 import { createInitialState, slotForItem } from "../src/game/helpers.ts";
 import { MONSTER_ART, buildCharacter, buildMonster } from "../src/game/art/pixelSprites.ts";
+import { PALETTE, onPalette } from "../src/game/art/palette.ts";
 import { textPix } from "../src/game/art/pixelFont.ts";
 import { buildItemIcon } from "../src/game/art/itemIcons.ts";
 import { SPELL_ART_IDS, buildSpellIcon } from "../src/game/art/spellArt.ts";
@@ -57,6 +58,11 @@ assert(SCREENS.every(({ col, row }) => buildGround(col, row).data.every((color) 
 const icons = Object.values(ITEMS).map((item) => ({ id: item.id, pix: buildItemIcon(item.visual) }));
 const painted = (pix: Pix) => pix.data.filter(Boolean).length;
 assert(icons.every(({ id, pix }) => painted(pix) > (id.endsWith("_coin") || id.endsWith("_ring") ? 30 : 80)), "every item has an icon");
+assert(new Set(PALETTE).size === 64 && PALETTE.every((color) => onPalette(color) === color), "the shared palette has 64 colours and keeps its own");
+const paintedLook = (pix: { data: (string | null)[] }) => pix.data.map((color) => (color ? onPalette(color) : "")).join();
+const beasts = Object.keys(MONSTERS);
+assert(new Set(beasts.map((id) => paintedLook(buildMonster(id, 0, false)))).size === beasts.length, "no two monsters look the same on the shared palette");
+assert(beasts.every((id) => paintedLook(buildMonster(id, 0, false)) !== paintedLook(buildMonster(id, 1, false))), "every monster moves while it stands");
 const area = (id: string) => painted(buildItemIcon(ITEMS[id].visual));
 assert(area("dwarf_ring") * 3 < area("leather_boots") && area("health_potion") < area("steel_armor"), "items keep their proportions");
 const coins = [1, 5, 50, 100].map((qty) => painted(buildItemIcon(ITEMS.gold_coin.visual, qty)));

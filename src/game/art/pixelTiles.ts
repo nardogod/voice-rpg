@@ -354,15 +354,16 @@ function decorate(pix: Pix, left: number, top: number): void {
   const SHADE: Partial<Record<TileType, [rx: number, ry: number]>> = { tree: [13, 6], dead_tree: [8, 3], house: [14, 5], merchant: [11, 4], board: [8, 3], fountain: [11, 4], torch: [4, 2], cactus: [6, 3], tomb: [10, 4], tent: [14, 5], npc: [6, 3] };
   for (let y = top; y < top + VIEW_H; y += 1) {
     for (let x = left; x < left + VIEW_W; x += 1) {
-      const size = SHADE[TILE_GRID[y][x]];
-      if (!size) continue;
-      const cx = (x - left) * ART_TILE + 11;
+      const wide = SHADE[TILE_GRID[y][x]];
+      if (!wide) continue;
+      const size = [wide[0] * 0.75, wide[1] * 0.75];
+      const cx = (x - left) * ART_TILE + 9;
       const cy = (y - top) * ART_TILE + 14;
-      for (let j = -size[1]; j <= size[1]; j += 1) {
-        for (let i = -size[0]; i <= size[0]; i += 1) {
+      for (let j = -Math.floor(size[1]); j <= size[1]; j += 1) {
+        for (let i = -Math.floor(size[0]); i <= size[0]; i += 1) {
           if ((i / size[0]) ** 2 + (j / size[1]) ** 2 > 1) continue;
           const color = pix.get(cx + i, cy + j);
-          if (color) pix.set(cx + i, cy + j, darker(color, 0.36));
+          if (color) pix.set(cx + i, cy + j, darker(color, 0.2));
         }
       }
     }
@@ -615,23 +616,21 @@ function buildHouse(seed: number): Pix {
   const pix = new Pix(28, 32);
   const [roof, roofLit, roofDark] = seed % 2 === 0 ? ["#c4443f", "#e8705a", "#8e2a36"] : ["#4a6fb0", "#7ba4dc", "#304a80"];
   // Plaster front, darker under the eaves, with a timber frame.
-  pix.rect(4, 16, 20, 14, "#ecdcb6");
-  pix.rect(4, 16, 20, 2, "#b99c74");
-  for (let y = 18; y < 28; y += 1) for (let x = 4; x < 24; x += 1) if (hash(x, y, 91) > 0.93) pix.set(x, y, "#d9c39a");
-  for (const x of [4, 9, 18, 23]) pix.rect(x, 17, 1, 12, x < 10 ? "#8a5a38" : "#6a4229");
-  pix.rect(4, 22, 20, 1, "#7a4f33");
+  pix.rect(4, 20, 20, 10, "#ecdcb6");
+  pix.rect(4, 20, 20, 2, "#b99c74");
+  for (let y = 22; y < 28; y += 1) for (let x = 4; x < 24; x += 1) if (hash(x, y, 91) > 0.93) pix.set(x, y, "#d9c39a");
+  for (const x of [4, 9, 18, 23]) pix.rect(x, 21, 1, 8, x < 10 ? "#8a5a38" : "#6a4229");
   pix.rect(4, 28, 20, 2, "#8b8f98");
   for (let x = 4; x < 24; x += 3) pix.set(x, 28, "#b4b8bf");
   // Door.
-  pix.rect(11, 20, 6, 10, "#5c3a28");
-  pix.rect(12, 21, 4, 9, "#94633f");
-  pix.rect(14, 21, 1, 9, "#7a4f33");
-  pix.set(15, 26, "#f2c84b");
-  pix.rect(11, 19, 6, 1, "#b98652");
+  pix.rect(11, 22, 6, 8, "#5c3a28");
+  pix.rect(12, 23, 4, 7, "#94633f");
+  pix.rect(14, 23, 1, 7, "#7a4f33");
+  pix.set(15, 27, "#f2c84b");
   for (const x of [5, 19]) {
-    pix.rect(x, 23, 4, 4, "#5c3a28");
-    pix.rect(x + (x === 5 ? 1 : 0), 23, 3, 3, "#ffe08a");
-    pix.set(x + (x === 5 ? 2 : 1), 23, "#fff6cf");
+    pix.rect(x, 24, 4, 3, "#5c3a28");
+    pix.rect(x + (x === 5 ? 1 : 0), 24, 3, 2, "#ffe08a");
+    pix.set(x + (x === 5 ? 2 : 1), 24, "#fff6cf");
     pix.rect(x, 27, 4, 1, "#6fae4a");
     pix.set(x + 1, 27, "#f06a7a");
   }
@@ -639,18 +638,20 @@ function buildHouse(seed: number): Pix {
   pix.rect(19, 1, 4, 8, "#8b8f98");
   pix.rect(19, 1, 1, 8, "#b4b8bf");
   pix.rect(18, 1, 6, 2, "#6d7380");
-  // Shingle roof with overhanging eaves.
-  for (let y = 4; y < 18; y += 1) {
-    const inset = Math.max(1, Math.round(8 - (y - 4) * 0.54));
+  // A roof seen from above: the ridge across the middle, the far side short and lit, the near one long.
+  for (let y = 3; y < 22; y += 1) {
+    const far = y < 9;
+    const inset = far ? 3 - Math.floor((y - 3) / 3) : 1;
     for (let x = inset; x < 28 - inset; x += 1) {
-      const row = Math.floor((y - 4) / 3);
-      const inRow = (y - 4) % 3;
+      const row = Math.floor((y - 3) / 3);
+      const inRow = (y - 3) % 3;
       const seam = (x + (row % 2) * 2) % 4 === 0;
-      pix.set(x, y, inRow === 2 || (seam && inRow > 0) ? roofDark : inRow === 0 && hash(x, row, seed) > 0.4 ? roofLit : x < 13 ? mix(roof, roofLit, 0.3) : roof);
+      const base = far ? mix(roof, roofLit, 0.55) : x < 13 ? mix(roof, roofLit, 0.2) : roof;
+      pix.set(x, y, inRow === 2 || (seam && inRow > 0) ? (far ? roof : roofDark) : inRow === 0 && hash(x, row, seed) > 0.4 ? roofLit : base);
     }
   }
-  pix.rect(8, 3, 12, 1, roofLit);
-  pix.rect(1, 17, 26, 1, darker(roofDark, 0.3));
+  pix.rect(1, 9, 26, 1, lighter(roofLit, 0.3));
+  pix.rect(1, 21, 26, 1, darker(roofDark, 0.3));
   return pix.outline(OUTLINE);
 }
 
@@ -741,7 +742,7 @@ const objects: Partial<Record<string, HTMLCanvasElement[]>> = {};
 const frames = (key: string, build: () => Pix[]) => (objects[key] ??= build().map((pix) => pix.toCanvas()));
 
 export function groundCanvas(col: number, row: number): HTMLCanvasElement {
-  return (objects[`ground${col},${row}`] ??= [buildGround(col, row).toCanvas()])[0];
+  return (objects[`ground${col},${row}`] ??= [buildGround(col, row).toCanvas(true)])[0];
 }
 
 export function gravestoneSprite(): HTMLCanvasElement {

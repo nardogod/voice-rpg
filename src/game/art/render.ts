@@ -1,3 +1,5 @@
+import { drawChips, throwChips } from "./chips";
+import { drawShadows, type Standing } from "./shadows";
 import { EXITS, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, npcAt, type NpcDef } from "../content/data";
 import { buildItemIcon } from "./itemIcons";
 import { npcSprite } from "./npcArt";
@@ -103,14 +105,22 @@ const HIT_MS = 170;
 const LUNGE_MS = 190;
 const PUFF_MS = 620;
 const MELEE = new Set(["slash", "blunt", "bleed_slash", "shield_wave"]);
-const wounds = new Map<string, { hp: number; at: number }>();
+const wounds = new Map<string, { hp: number; at: number; loss: number; thrown: boolean }>();
 
 /** 1 right after losing health, fading to 0. */
 function sting(id: string, hp: number, now: number): number {
   const last = wounds.get(id);
-  if (!last || hp > last.hp) wounds.set(id, { hp, at: last?.at ?? -HIT_MS });
-  else if (hp < last.hp) wounds.set(id, { hp, at: now });
+  if (!last || hp > last.hp) wounds.set(id, { hp, at: last?.at ?? -HIT_MS, loss: 0, thrown: true });
+  else if (hp < last.hp) wounds.set(id, { hp, at: now, loss: last.hp - hp, thrown: false });
   return Math.max(0, 1 - (now - wounds.get(id)!.at) / HIT_MS);
+}
+
+/** Once per blow, the bits that fly away from whoever gave it. */
+function chip(id: string, sprite: HTMLCanvasElement, px: number, py: number, away: number, maxHp: number, now: number): void {
+  const wound = wounds.get(id);
+  if (!wound || wound.thrown) return;
+  wound.thrown = true;
+  throwChips(sprite, px + 16, py + 16, away, wound.loss / Math.max(1, maxHp), now);
 }
 
 const silhouettes = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
@@ -170,11 +180,20 @@ function drawPuffs(ctx: CanvasRenderingContext2D, now: number): void {
   ctx.globalAlpha = 1;
 }
 
+/** A dark line under the feet, so nobody floats. The long shadow comes from `drawShadows`. */
 function drawShadow(ctx: CanvasRenderingContext2D, px: number, py: number, width: number) {
-  ctx.fillStyle = "rgba(20, 12, 32, 0.34)";
-  ctx.fillRect(px + 16 - width / 2 + 2, py + 26, width - 4, 6);
-  ctx.fillRect(px + 16 - width / 2, py + 28, width, 2);
+  ctx.fillStyle = "rgba(20, 12, 32, 0.3)";
+  ctx.fillRect(px + 16 - width / 2 + 2, py + 28, width - 4, 4);
 }
+
+const monsterFrame = (m: MapMonster, moving: boolean, now: number) => Math.floor(now / (moving ? 110 : 420) + m.x) % 2;
+
+function playerPose(moving: boolean, now: number): Pose {
+  if (moving) return (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(now / 115) % 4];
+  return Math.floor(now / 560) % 2 === 0 ? "idle" : "breathe";
+}
+
+const playerSprite = (player: PlayerState, moving: boolean, now: number) => characterSprite(player.equipment, player.facing, playerPose(moving, now), player.cape ?? capeTier(player));
 
 function drawMonster(
   ctx: CanvasRenderingContext2D,
@@ -200,8 +219,8 @@ function drawMonster(
       ctx.fillRect(px + cx, py + cy + (sy < 0 ? -6 : 0), 2, 8);
     }
   }
-  const frame = Math.floor(now / (at.moving ? 110 : 420) + m.x) % 2;
-  const sprite = monsterSprite(m.templateId, frame, facingWest);
+  const sprite = monsterSprite(m.templateId, monsterFrame(m, at.moving, now), facingWest);
+  chip(`m:${m.uid}`, sprite, px, py, facingWest ? 1 : -1, m.maxHp, now);
   drawShadow(ctx, px, py, 26);
   drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
 }
@@ -242,14 +261,8 @@ function drawPlayer(
 ) {
   const px = snap(at.x * TILE_PX + shift.x + (hurt > 0 ? Math.sin(now / 14) * 4 * hurt : 0));
   const py = snap(at.y * TILE_PX + shift.y);
-  const beat = Math.floor(now / 115) % 4;
-  const pose: Pose = at.moving
-    ? (["stepA", "idle", "stepB", "idle"] as const)[beat]
-    : Math.floor(now / 560) % 2 === 0
-      ? "idle"
-      : "breathe";
   drawShadow(ctx, px, py, 22);
-  const sprite = characterSprite(player.equipment, player.facing, pose, player.cape ?? capeTier(player));
+  const sprite = playerSprite(player, at.moving, now);
   drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
   if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
@@ -581,6 +594,22 @@ export function renderWorld(
   const people = NPCS.filter(onScreen);
   const nodes = GATHER_NODES.filter(onScreen);
 
+  const standing: Standing[] = [];
+  const stand = (sprite: HTMLCanvasElement, x: number, feet: number) => standing.push({ sprite, x: (x - view.x) * TILE_PX + 16 - sprite.width, feet: (feet - view.y) * TILE_PX });
+  for (let y = view.y; y < bottom; y++) {
+    for (let x = view.x; x < right; x++) {
+      const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
+      if (sprite) stand(sprite, x, y + 1);
+    }
+  }
+  for (const npc of people) stand(npcSprite(npc.id, 0), npc.x, npc.y + 1);
+  for (const { m, at } of monstersAt) stand(monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), at.x, at.y + 1);
+  for (const { peer, at } of peersAt) stand(playerSprite(peerToPlayerState(peer), at.moving, now), at.x, at.y + 1);
+  stand(playerSprite(state.player, playerAt.moving, now), playerAt.x, playerAt.y + 1);
+  ctx.translate(view.x * TILE_PX, view.y * TILE_PX);
+  drawShadows(ctx, standing, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
+  ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
+
   // Row by row from the north, so whoever stands further south covers what is behind.
   for (let y = view.y; y < bottom; y++) {
     for (let x = view.x; x < right; x++) {
@@ -609,6 +638,8 @@ export function renderWorld(
     const held = activeLight({ light }, wall);
     if (held) drawCarriedLight(ctx, at, held.kind === "torch", now);
   }
+  const foe = state.monsters.find((m) => m.uid === state.activeMonsterUid);
+  chip(`me:${state.profileId}`, playerSprite(state.player, false, now), playerAt.x * TILE_PX, playerAt.y * TILE_PX, foe && foe.x > state.player.x ? -1 : 1, state.player.maxHp, now);
   drawPuffs(ctx, now);
   ctx.restore();
   drawLighting(ctx, col, row, lamps, now, wall);
@@ -616,6 +647,7 @@ export function renderWorld(
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
   drawAmbience(ctx, view.x, view.y, now, wall, true);
+  drawChips(ctx, now);
 
   for (const npc of people) {
     const mark = npcMark(state.player, npc.id);

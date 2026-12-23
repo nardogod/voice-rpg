@@ -1,5 +1,7 @@
 /** Small pixel-art toolkit: draws into plain arrays, so sprites can be built and tested without a DOM. */
 
+import { onPalette } from "./palette";
+
 /** One art pixel covers 2x2 canvas pixels: a 32px tile is 16 art pixels wide. */
 export const ART_SCALE = 2;
 export const ART_TILE = 16;
@@ -72,7 +74,8 @@ export class Pix {
     return out;
   }
 
-  toCanvas(): HTMLCanvasElement {
+  /** `raw` keeps the colours as written instead of moving them to the shared palette. */
+  toCanvas(raw = false): HTMLCanvasElement {
     const canvas = document.createElement("canvas");
     canvas.width = this.w;
     canvas.height = this.h;
@@ -82,7 +85,7 @@ export class Pix {
       for (let x = 0; x < this.w; x += 1) {
         const color = this.get(x, y);
         if (!color) continue;
-        ctx.fillStyle = color;
+        ctx.fillStyle = raw ? color : onPalette(color);
         ctx.fillRect(x, y, 1, 1);
       }
     }

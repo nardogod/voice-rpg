@@ -410,3 +410,10 @@ The Ringer's Crypt counts how much of it is beaten: 80% opens the boss, 100% tur
 - **Who the boss hits**: `groupLoot.ts` keeps threat per monster. Damage and healing raise it, a Guardian raises it more, and Exeta Res pulls the boss at once. The arrow over a head and "Mira" in the fight bar show the target. Someone hunted who waits seven seconds is hit anyway.
 - **The chest**: gold is split; for each item everyone says "quero" or "passo" (30 s, silence passes). Those whose class can wear it go first, then a roll decides. Materials are shared out to all.
 - `scripts/test-group.ts` covers the rules, not the network.
+
+## How the scene is painted
+
+- `art/palette.ts`: 64 colours shared by creatures, people, scenery, gear and icons. `Pix.toCanvas()` moves any colour to the closest one; `toCanvas(true)` keeps it, which only the ground does.
+- `art/shadows.ts`: the light comes from the north-west, so everything that stands throws its own outline to the south-east, all on one layer.
+- `art/chips.ts`: the bits that fly off whoever loses health, in the colours of their body; the heavier the blow, the more.
+- `index.css`: colours by meaning (`--gold`, `--panel`, `--well`, `--danger`...), two-pixel borders and six letter sizes (10, 11, 12, 13, 15, 18).
