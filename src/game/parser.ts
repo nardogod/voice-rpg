@@ -349,7 +349,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {
     return { type: "spell_trainer_open" };
   }
-  if (/^(?:habilidades|skills|ver habilidades)$/.test(norm)) {
+  if (/^(?:habilidades|skills|ver habilidades|abrir habilidades|arvore de habilidades|árvore de habilidades|skill tree|open skills)$/.test(norm)) {
     return { type: "skills_open" };
   }
   const learnMatch =

@@ -940,6 +940,111 @@ input {
   background: #34d399;
 }
 
+.character-roster,
+.character-create {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roster-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.roster-card.is-active {
+  border-color: #3b82f6;
+}
+
+.roster-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #1e3a5f;
+  color: #dbeafe;
+  font-size: 11px;
+}
+
+.create-error {
+  color: #fecaca;
+  font-size: 12px;
+}
+
+.spell-icon,
+.skill-icon {
+  display: inline-block;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+
+.trainer-spell,
+.btn .spell-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skill-tree-modal {
+  max-width: 390px;
+}
+
+.skill-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.skill-tree-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 8px;
+}
+
+.skill-tree-level {
+  color: var(--text-tertiary);
+  font-size: 11px;
+  padding-top: 6px;
+}
+
+.skill-tree-link {
+  position: absolute;
+  left: 18px;
+  top: 28px;
+  bottom: -10px;
+  width: 2px;
+  background: #3d5164;
+}
+
+.skill-tree-body {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.status-pill {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #dbeafe;
+}
+
+.mastery-mark {
+  font-size: 22px;
+  line-height: 1;
+}
+
 .skills-panel {
   display: flex;
   flex-direction: column;

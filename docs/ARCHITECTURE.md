@@ -1,6 +1,6 @@
 # Voice RPG architecture
 
-Handoff notes for `nardogod/voice-rpg` after PRs #1–#24. The live game is a mobile-first Tibia-style 2D RPG with PT-BR / EN voice commands, a deterministic rules engine, local accounts, and optional real-time rooms.
+Handoff notes for `nardogod/voice-rpg` after PRs #1–#25. The live game is a mobile-first Tibia-style 2D RPG with PT-BR / EN voice commands, a deterministic rules engine, local accounts, and optional real-time rooms.
 
 Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-rpg/)
 
@@ -24,6 +24,9 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/weapons.ts` | Weapon/shield vocation locks |
 | `src/game/stats.ts` | Live ATK / DEF / MAG / ARQ and pools |
 | `src/game/skills.ts` | Use-based Tibia skill bars |
+| `src/game/skillTree.ts` | Vocation spell tree nodes and unlock states |
+| `src/game/spellIcons.tsx` | Custom SVG icons for every spell and skill |
+| `src/game/monsterTurn.ts` | Monster 2-action turns, step/attack/specials |
 | `src/game/spells.ts` | Starter Exura, learned spells, Mestre de Magias |
 | `src/game/capacity.ts` | Cap weight |
 | `src/game/coins.ts` | Gold / Platinum / Crystal conversion |
@@ -52,7 +55,7 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 - Map is 18×12 tiles, 32 px each. Origin is top-left. Player starts at `(5, 8)` in Safe Village.
 - Zones from `getZoneAt`: Village (`x <= 9 && y >= 6`), Caves (`x <= 8 && y <= 5`), Havoc (`x >= 12`), otherwise Meadows.
 - Walkable tiles: grass, dark grass, cobble, dirt, cave floor, fountain, merchant, board.
-- Combat gives **2 actions per turn**. After the second action the monster counterattacks **1.3s** later.
+- Combat gives **2 actions per turn**. After the second action the monster also takes **2 actions**, starting **1.3s** later and spaced **400ms** apart. Out of melee, action 1 steps 1 SQM closer and action 2 attacks if now in range (or steps again). In melee, action 1 is a primary hit and action 2 is a second strike or monster special. Per-action damage is scaled so level 1 fights stay fair.
 - `kaitar` / `kite` steps 1 SQM away, preferring open tiles, then attacks or casts if still in range.
 - `corre <dir>` / `run` walks tile by tile until `para` / `parar` / `chega`.
 - `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends.
@@ -116,7 +119,7 @@ Vocation rates (lower is faster), classic Tibia style:
 - Healer: magic 1.1, melee/distance 1.8, shield 1.5
 - Archer: distance/shield 1.1, melee 1.2, magic 1.4
 
-Skill-ups log `Você avançou para Club Fighting 11!` / `Magic Level 3!` and play a short chime. The collapsible `📊 Habilidades` panel shows level and 0–100% progress.
+Skill-ups log `Você avançou para Club Fighting 11!` / `Magic Level 3!` and play a short chime. `🌳 Árvore de Habilidades` (`abrir habilidades` / `árvore de habilidades`) shows the vocation spell tree from level 1 to 5, custom spell icons, unlock pills, and the six skill bars.
 
 Every character starts knowing only `Exura`. Other branch spells, plus Healer `Exura Sio` and Guardian `Exeta Res`, are bought from `🧙 Mestre de Magias` in town:
 
@@ -129,7 +132,7 @@ Voice: `mestre de magias` / `ver magias`, `aprender <magia>` / `comprar magia <m
 
 ## Accounts, saves, AFK hunting
 
-Conta (`abrir conta`) stores multiple characters. New characters pick one of the 8 branches at creation.
+Conta (`abrir conta`) stores multiple characters. Creating a character requires a non-empty custom name and a branch. After the first character, the start screen and Conta show a saved roster with `Jogar` / `Selecionar` plus `+ Criar Novo Personagem`.
 
 `localStorage` keys:
 
@@ -235,3 +238,4 @@ GitHub Pages: pushes to `main` run `.github/workflows/deploy-pages.yml` (`npm ci
 | #22 | Party, Exura Sio, Exeta Res, safe trade |
 | #23 | Permanent vocations, skill bars, spell trainer |
 | #24 | Flag-gated test vocation switch and this architecture handoff |
+| #25 | Character roster, spell icons, skill tree, and 2-action monster turns |
