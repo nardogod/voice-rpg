@@ -2,6 +2,7 @@ import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coin
 import { canCarry, overweightMessage } from "./capacity";
 import { MAX_QUALITY, craftItem, craftableUpgrade } from "./crafting";
 import { ITEMS, MONSTERS } from "./data";
+import { canMeet, questDrops, sanitizeStory, storyGoal } from "./story";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "./types";
 
 /**
@@ -10,11 +11,11 @@ import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState,
  */
 
 export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromPt: string; from: string }> = {
-  hide: { name: "Hide", namePt: "Couro", from: "Rats and Wolves", fromPt: "Ratos e Lobos" },
-  ore: { name: "Iron Ore", namePt: "Minério de Ferro", from: "Dwarves", fromPt: "Anões" },
-  tusk: { name: "Orc Tusk", namePt: "Presa de Orc", from: "Orcs", fromPt: "Orcs" },
-  silk: { name: "Spider Silk", namePt: "Seda de Aranha", from: "Giant Spiders", fromPt: "Aranhas Gigantes" },
-  crest: { name: "Warlord Crest", namePt: "Brasão do Senhor da Guerra", from: "the Orc Warlord", fromPt: "Senhor da Guerra" },
+  hide: { name: "Hide", namePt: "Couro", from: "Beasts", fromPt: "Feras" },
+  ore: { name: "Iron Ore", namePt: "Minério de Ferro", from: "Dwarves and Skeletons", fromPt: "Anões e Esqueletos" },
+  tusk: { name: "Orc Tusk", namePt: "Presa de Orc", from: "Orcs and Minotaurs", fromPt: "Orcs e Minotauros" },
+  silk: { name: "Spider Silk", namePt: "Seda de Aranha", from: "Spiders and Ghouls", fromPt: "Aranhas e Carniçais" },
+  crest: { name: "Warlord Crest", namePt: "Brasão do Senhor da Guerra", from: "the Warlord and the Dragon", fromPt: "Senhor da Guerra e Dragão" },
 };
 
 const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
@@ -25,6 +26,20 @@ const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   orc: ["tusk", 2],
   giant_spider: ["silk", 2],
   orc_warlord: ["crest", 1],
+  snake: ["hide", 1],
+  goblin: ["hide", 1],
+  troll: ["hide", 2],
+  bear: ["hide", 3],
+  rotworm: ["ore", 1],
+  skeleton: ["ore", 2],
+  orc_spearman: ["tusk", 1],
+  orc_shaman: ["tusk", 2],
+  orc_berserker: ["tusk", 3],
+  minotaur: ["tusk", 2],
+  cyclops: ["tusk", 4],
+  ghoul: ["silk", 1],
+  necromancer: ["silk", 5],
+  dragon: ["crest", 2],
 };
 
 /** Level of each monster, weakest first: a character of the same level is a fair match. */
@@ -78,7 +93,7 @@ export const SHOP_ITEMS = [
 ];
 
 export function createProgress(): ProgressState {
-  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {} };
+  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [] };
 }
 
 const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
@@ -107,6 +122,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     contractsDone: count(source.contractsDone),
     craftXp: count(source.craftXp),
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
+    ...sanitizeStory(source),
   };
 }
 
@@ -150,11 +166,11 @@ export function contractFor(templateId: string, required: number): ContractOffer
 /** Three offers that change after every finished contract, up to one step above the player. */
 export function contractOffers(player: PlayerState): ContractOffer[] {
   const done = player.progress.contractsDone;
-  const ids = Object.keys(MONSTER_LEVEL).filter((id) => MONSTER_LEVEL[id] <= player.level + 1);
+  const ids = Object.keys(MONSTER_LEVEL).filter((id) => MONSTER_LEVEL[id] <= player.level + 1 && canMeet(player, id));
   const recent = ids.slice(-5);
   return Array.from({ length: Math.min(3, recent.length) }, (_, i) => {
     const templateId = recent[(done + i) % recent.length];
-    return contractFor(templateId, templateId === "orc_warlord" ? 1 : 3 + ((done + i) % 3));
+    return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 3 + ((done + i) % 3));
   });
 }
 
@@ -203,10 +219,12 @@ export function recordKill(
       contractsDone += 1;
     }
   }
+  const found = questDrops({ ...player, progress: { ...progress, kills: { ...progress.kills, [templateId]: kills } } }, templateId, lang);
+  lines.push(...found.lines);
   return {
     player: {
-      ...player,
-      progress: { ...progress, kills: { ...progress.kills, [templateId]: kills }, materials, contract, contractsDone },
+      ...found.player,
+      progress: { ...found.player.progress, kills: { ...progress.kills, [templateId]: kills }, materials, contract, contractsDone },
     },
     gold,
     xp,
@@ -380,7 +398,7 @@ export interface Goal {
 /** The single most useful thing to do now. The game must never leave the player without one. */
 export function nextGoal(player: PlayerState, quests: QuestState[], lang: Lang): Goal {
   const pt = lang === "pt";
-  const { contract, kills } = player.progress;
+  const { contract } = player.progress;
   const upgrade = craftableUpgrade(player);
   if (upgrade) {
     return {
@@ -404,26 +422,22 @@ export function nextGoal(player: PlayerState, quests: QuestState[], lang: Lang):
       ready: true,
     };
   }
-  const bossHint = kills.orc_warlord
-    ? pt
-      ? "O Senhor da Guerra sempre volta, com novo saque."
-      : "The Warlord always returns, with new loot."
-    : pt
-      ? "Fique forte para o Senhor da Guerra, a nordeste."
-      : "Grow strong for the Warlord, to the northeast.";
+  const story = storyGoal(player, lang);
+  if (story?.ready && !contract) return { ...story, tab: "story" };
   if (contract) {
     const monster = pt ? MONSTERS[contract.templateId].namePt : MONSTERS[contract.templateId].name;
     return {
       title: `${pt ? "Contrato" : "Contract"}: ${monster} ${contract.progress}/${contract.required}`,
-      detail: bossHint,
+      detail: story ? story.title : pt ? "Entregue sozinho ao completar." : "Pays by itself when complete.",
       value: contract.progress,
       max: contract.required,
       tab: "contracts",
       ready: false,
     };
   }
+  if (story && !story.ready) return { ...story, tab: "story" };
   const quest = quests.find((entry) => !entry.completed);
-  if (quest && player.progress.contractsDone === 0 && player.level === 1) {
+  if (quest) {
     return {
       title: `${pt ? quest.titlePt : quest.title} ${quest.progress}/${quest.required}`,
       detail: pt ? "Pegue também um contrato e ganhe em dobro." : "Take a contract too and get paid twice.",
@@ -435,7 +449,7 @@ export function nextGoal(player: PlayerState, quests: QuestState[], lang: Lang):
   }
   return {
     title: pt ? "Escolha um contrato na vila" : "Pick a contract in the village",
-    detail: bossHint,
+    detail: pt ? "Sempre há uma criatura dando trabalho." : "There is always a creature causing trouble.",
     value: 0,
     max: 0,
     tab: "contracts",

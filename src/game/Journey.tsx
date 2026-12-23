@@ -2,10 +2,14 @@ import { stunChance } from "./vocations";
 import { useEffect } from "react";
 import { ItemIcon, MaterialIcon, PixImage } from "./icons";
 import { goldFromStacks } from "./coins";
-import { ITEMS, MONSTERS } from "./data";
+import { CLASS_NAMES, LORE } from "./creatures";
+import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "./data";
 import { elementTips } from "./elements";
 import { buildMonster } from "./pixelSprites";
+import { getZoneAt, getZoneName } from "./helpers";
 import { PixelText } from "./pixelSvg";
+import { QUESTS, STORY_TITLE, npcName, questParts, questStatus, rewardText, type QuestDef } from "./story";
+import { QuestPartIcon } from "./TalkWindow";
 import { canCraft, hasQuality, qualityOdds, recipesFor, tradeLevel } from "./crafting";
 import {
   BESTIARY_STAGES,
@@ -30,6 +34,7 @@ import {
 import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, QuestState } from "./types";
 
 const TABS: { id: JourneyTab; pt: string; en: string }[] = [
+  { id: "story", pt: "História", en: "Story" },
   { id: "contracts", pt: "Contratos", en: "Contracts" },
   { id: "craft", pt: "Criar", en: "Craft" },
   { id: "forge", pt: "Forja", en: "Forge" },
@@ -113,6 +118,53 @@ export function JourneyModal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const story = () => {
+    const done = QUESTS.filter((quest) => quest.chapter && questStatus(player, quest) === "done").length;
+    const chapters = QUESTS.filter((quest) => quest.chapter);
+    const row = (quest: QuestDef) => {
+      const status = questStatus(player, quest);
+      const running = status === "active" || status === "ready";
+      const mystery = status === "locked";
+      return (
+        <div key={quest.id} className={`journey-row story-row is-${status}`} data-testid={`quest-${quest.id}`}>
+          <div className="story-mark">{status === "done" ? "✓" : (quest.chapter ?? (running ? "•" : mystery ? "–" : "!"))}</div>
+          <div className="journey-copy">
+            <strong>{mystery && quest.chapter ? "???" : quest.title[lang]}</strong>
+            {status === "done" ? <span className="journey-reward">{pt ? "Concluída" : "Done"}</span> : null}
+            {mystery ? <span className="journey-reward">{pt ? "Nível" : "Level"} {quest.level}</span> : null}
+            {status === "offer" ? <span className="journey-reward">{pt ? "Fale com" : "Talk to"} {npcName(quest.giver, lang)}</span> : null}
+            {running ? (
+              <>
+                <span className="quest-parts">
+                  {questParts(player, quest, lang).map((part) => (
+                    <span key={part.id} className={part.have >= part.need ? "is-complete" : undefined}>
+                      <QuestPartIcon id={part.id} size={22} /> {part.label} {part.have}/{part.need}
+                    </span>
+                  ))}
+                </span>
+                <span className="journey-reward">
+                  {status === "ready" ? `${pt ? "Entregue a" : "Deliver to"} ${npcName(quest.receiver ?? quest.giver, lang)}` : quest.hint[lang]}
+                </span>
+                <span className="journey-reward">{rewardText(quest, lang)}</span>
+              </>
+            ) : null}
+          </div>
+        </div>
+      );
+    };
+    const side = QUESTS.filter((quest) => !quest.chapter);
+    const rank = { ready: 0, active: 1, offer: 2, locked: 3, done: 4 };
+    side.sort((a, b) => rank[questStatus(player, a)] - rank[questStatus(player, b)] || a.level - b.level);
+    return (
+      <>
+        <div className="log-title">{STORY_TITLE[lang].toUpperCase()} · {done}/{chapters.length}</div>
+        {chapters.map(row)}
+        <div className="log-title">{pt ? "MISSÕES DO POVO" : "ERRANDS"}</div>
+        {side.map(row)}
+      </>
+    );
+  };
 
   const contracts = () => {
     const active = progress.contract;
@@ -348,31 +400,67 @@ export function JourneyModal({
     </>
   );
 
-  const bestiary = () =>
-    Object.keys(MONSTER_LEVEL).map((id) => {
-      const kills = progress.kills[id] ?? 0;
-      const stage = bestiaryStage(player, id);
-      const next = BESTIARY_STAGES[stage];
-      const known = kills > 0;
-      return (
-        <div key={id} className={`journey-row${known ? "" : " is-unknown"}`}>
-          <MonsterPortrait id={id} />
-          <div className="journey-copy">
-            <strong>{known ? monsterName(id) : "???"}</strong>
-            <Meter value={kills} max={next?.kills ?? kills} />
-            <span className="journey-reward">
-              {next
-                ? `${kills}/${next.kills} → +${Math.round(next.bonus * 100)}% ${pt ? "de dano" : "damage"}`
-                : pt
-                  ? `${kills} derrotados · completo`
-                  : `${kills} defeated · complete`}
-            </span>
-            {known ? <span className="journey-reward">{elementTips(id, lang)}</span> : null}
-          </div>
-          <strong style={{ color: threatColor(MONSTER_LEVEL[id], player.level) }}>{pt ? "Nv" : "Lv"} {MONSTER_LEVEL[id]}</strong>
-        </div>
-      );
-    });
+  const bestiary = () => {
+    const ids = Object.keys(MONSTER_LEVEL);
+    const seen = ids.filter((id) => progress.kills[id] > 0).length;
+    const rarity = (chance: number) =>
+      chance >= 0.3 ? (pt ? "comum" : "common") : chance >= 0.15 ? (pt ? "incomum" : "uncommon") : chance >= 0.1 ? (pt ? "semirraro" : "semi-rare") : pt ? "raro" : "rare";
+    return (
+      <>
+        <div className="log-title">{pt ? `CRIATURAS CONHECIDAS: ${seen}/${ids.length}` : `CREATURES KNOWN: ${seen}/${ids.length}`}</div>
+        {ids.map((id) => {
+          const kills = progress.kills[id] ?? 0;
+          const stage = bestiaryStage(player, id);
+          const next = BESTIARY_STAGES[stage];
+          const known = kills > 0;
+          const tpl = MONSTERS[id];
+          const places = [...new Set(INITIAL_SPAWNS.filter((spawn) => spawn.templateId === id).map((spawn) => getZoneName(getZoneAt(spawn.x, spawn.y), lang)))];
+          return (
+            <div key={id} className={`journey-row bestiary-row${known ? "" : " is-unknown"}`} data-testid={`beast-${id}`}>
+              <MonsterPortrait id={id} />
+              <div className="journey-copy">
+                <strong>{known ? monsterName(id) : "???"}</strong>
+                <span className="journey-reward">
+                  {CLASS_NAMES[LORE[id].type][lang]} · {places.join(", ")}
+                </span>
+                {known ? <span className="bestiary-lore">{LORE[id][lang]}</span> : null}
+                <Meter value={kills} max={next?.kills ?? kills} />
+                <span className="journey-reward">
+                  {next
+                    ? `${kills}/${next.kills} → +${Math.round(next.bonus * 100)}% ${pt ? "de dano" : "damage"}`
+                    : pt
+                      ? `${kills} derrotados · completo`
+                      : `${kills} defeated · complete`}
+                </span>
+                {known ? <span className="journey-reward">{elementTips(id, lang)}</span> : null}
+                {stage >= 1 ? (
+                  <span className="journey-reward">
+                    HP {tpl.maxHp} · XP {tpl.xp} · {pt ? "Dano" : "Damage"} {tpl.minAtk}–{tpl.maxAtk} · {tpl.minGold}–{tpl.maxGold}g
+                  </span>
+                ) : known ? (
+                  <span className="journey-reward">{pt ? "Derrote 5 para ver vida, dano e itens." : "Defeat 5 to see health, damage and loot."}</span>
+                ) : null}
+                {stage >= 1 ? (
+                  <span className="bestiary-loot">
+                    {tpl.drops.map((drop) => {
+                      const shown = stage >= 2 || drop.chance >= 0.2;
+                      const item = ITEMS[drop.itemId];
+                      return (
+                        <span key={drop.itemId} title={shown ? (pt ? item.namePt : item.name) : "???"}>
+                          {shown ? <ItemIcon item={item} size={22} /> : "?"} {rarity(drop.chance)}
+                        </span>
+                      );
+                    })}
+                  </span>
+                ) : null}
+              </div>
+              <strong style={{ color: threatColor(MONSTER_LEVEL[id], player.level) }}>{pt ? "Nv" : "Lv"} {MONSTER_LEVEL[id]}</strong>
+            </div>
+          );
+        })}
+      </>
+    );
+  };
 
   return (
     <div className="map-overlay journey-overlay">
@@ -404,11 +492,11 @@ export function JourneyModal({
             {notice}
           </div>
         ) : null}
-        {!inVillage && tab !== "bestiary" ? (
+        {!inVillage && tab !== "bestiary" && tab !== "story" ? (
           <div className="journey-notice">{pt ? "Volte à Vila Segura para negociar." : "Return to Safe Village to do business."}</div>
         ) : null}
         <div className="journey-list">
-          {tab === "contracts" ? contracts() : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : bestiary()}
+          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : bestiary()}
         </div>
       </div>
     </div>

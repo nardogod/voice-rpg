@@ -78,6 +78,12 @@ function ensureContext(): AudioContext | null {
   return audioCtx;
 }
 
+/** The game has one audio context; the music plays through it on its own volume. */
+export function musicOutput(): { ctx: AudioContext; destination: AudioNode } | null {
+  const ctx = unlocked ? ensureContext() : null;
+  return ctx ? { ctx, destination: ctx.destination } : null;
+}
+
 function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
   const length = Math.max(1, Math.floor(ctx.sampleRate * 0.4));

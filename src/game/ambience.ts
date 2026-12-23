@@ -42,6 +42,15 @@ export function drawAmbience(ctx: CanvasRenderingContext2D, left: number, top: n
       }
     } else if (tile === "dark_grass" || tile === "dead_tree") {
       if (glowing && i % 2 === 0) dot(px + Math.sin(now / 500 + i) * 8, py - t * 46, t < 0.5 ? "#ffb04a" : "#e0532e", fade * 0.8);
+    } else if (tile === "mud" || tile === "bog") {
+      if (glowing && night > 0.4) dot(px + Math.sin(now / 800 + i) * 12, py - t * 10, "#8affc8", fade * 0.55);
+      else if (!glowing) dot(px + t * 40, py + Math.sin(now / 900 + i) * 4, "#cfe0c8", fade * 0.2, 4);
+    } else if (tile === "sand") {
+      if (!glowing) dot(px + t * 110, py + Math.sin(t * 6 + i) * 4, "#fff0c4", fade * 0.45, i % 3 === 0 ? 2 : 1);
+    } else if (tile === "lava") {
+      if (glowing) dot(px + Math.sin(now / 400 + i) * 8, py - t * 60, t < 0.4 ? "#ffd04a" : "#ff6a2a", fade * 0.9);
+    } else if (tile === "crypt_floor") {
+      if (glowing && i % 3 === 0) dot(px + Math.sin(now / 700 + i) * 10, py - t * 30, "#9ac8ff", fade * 0.5);
     } else if (tile === "cave_floor") {
       if (!glowing) dot(px + t * 14, py - t * 12, "#cdbfd0", fade * 0.28);
     }

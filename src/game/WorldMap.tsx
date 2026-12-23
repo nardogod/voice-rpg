@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { SCREENS, TILE_GRID, TILE_PX, VIEW_H, VIEW_W } from "./data";
+import { NPCS, SCREENS, TILE_GRID, TILE_PX, VIEW_H, VIEW_W } from "./data";
 import { sameScreen } from "./helpers";
 import { PixelText } from "./pixelSvg";
 import { paintScreen } from "./render";
+import { npcMark, visibleSpots } from "./story";
 import type { GameState, Lang } from "./types";
 
 type Screen = (typeof SCREENS)[number];
@@ -26,6 +27,8 @@ function ScreenMap({ screen, game, lang }: { screen: Screen; game: GameState; la
       if (text) marks.push({ x, y, kind: "place", text });
     }
   }
+  for (const npc of NPCS) if (sameScreen(npc.x, npc.y, left, top)) marks.push({ x: npc.x, y: npc.y, kind: npcMark(game.player, npc.id) ? "quest" : "person", text: npcMark(game.player, npc.id) ?? "" });
+  for (const spot of visibleSpots(game.player)) if (sameScreen(spot.x, spot.y, left, top)) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });
   for (const m of game.monsters) if (sameScreen(m.x, m.y, left, top)) marks.push({ x: m.x, y: m.y, kind: "monster", text: "" });
   for (const stone of game.gravestones) {
     if (stone.items.length > 0 && sameScreen(stone.x, stone.y, left, top)) marks.push({ x: stone.x, y: stone.y, kind: "grave", text: "†" });
@@ -74,8 +77,10 @@ export function WorldMap({ game, lang, onClose }: { game: GameState; lang: Lang;
           <div className="world-legend">
             <div><i className="world-mark is-player" /> {pt ? "Você" : "You"}</div>
             <div><i className="world-mark is-monster" /> {pt ? "Monstro" : "Monster"}</div>
+            <div><i className="world-mark is-spot" /> {pt ? "Item de missão" : "Quest item"}</div>
+            <div><b className="world-quest">!</b> {pt ? "Missão" : "Quest"} · <b className="world-quest">?</b> {pt ? "Entregar" : "Deliver"}</div>
             <div>F {pt ? "Fonte" : "Fountain"} · M {pt ? "Mercador" : "Merchant"}</div>
-            <div>Q {pt ? "Missões" : "Quests"} · † {pt ? "Lápide" : "Gravestone"}</div>
+            <div>Q {pt ? "Contratos" : "Contracts"} · † {pt ? "Lápide" : "Gravestone"}</div>
           </div>
         </div>
       </div>

@@ -39,6 +39,17 @@ for (const { branch, win } of trained) {
   assert(Math.min(win.dwarf4, win.soldier6, win.orc7, win.spider9) >= 45, `${branch} can hunt with the spells of its level`);
   assert(win.boss12 >= 70, `${branch} beats the boss at level 12`);
 }
+// Everything else in the world, met at its own level with the gear of that stage.
+const stage = (level: number): [number, Gear] => [level < 6 ? 0 : level < 9 ? 1 : level < 11 ? 2 : level < 13 ? 3 : 4, level < 7 ? false : level < 10 ? true : "crafted"];
+for (const { id, level } of Object.values(MONSTERS)) {
+  if (LADDER.some(([, monsterId]) => monsterId === id)) continue;
+  const wins = branches.map((branch) => outcome(branch, id, level, ...stage(level)).win);
+  assert(Math.min(...wins) >= 45, `every branch can face a ${id} at level ${level} (${wins.join(" ")})`);
+}
+for (const id of ["necromancer", "dragon"]) {
+  const wins = branches.map((branch) => outcome(branch, id, MONSTERS[id].level - 3, 2, true).win);
+  assert(wins.reduce((sum, win) => sum + win, 0) / wins.length <= 45, `the ${id} is no walk three levels early (${wins.join(" ")})`);
+}
 const average = (rows: typeof trained, name: string) => rows.reduce((sum, row) => sum + row.win[name], 0) / rows.length;
 for (const name of ["soldier6", "orc7", "spider9"]) {
   assert(average(untrained, name) <= 25 && average(trained, name) - average(untrained, name) >= 60, `spells decide the fight at ${name}`);

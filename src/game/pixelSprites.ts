@@ -1,3 +1,4 @@
+import { CREATURE_ART, GREAT_AXE, SPEAR, STAFF, rearmed, type MonsterArt } from "./creatureArt";
 import { Pix, darker, lighter } from "./pixelArt";
 import type { Direction, EquipmentState, ItemDef, ItemPalette } from "./types";
 
@@ -242,10 +243,6 @@ export function characterSprite(equipment: EquipmentState, facing: Direction, po
 // ---------------------------------------------------------------- monsters
 // Drawn facing east. m body, l light, d dark, w white, n nose, k pink, e eye.
 
-interface MonsterArt {
-  frames: string[][];
-  colors: Record<string, string>;
-}
 
 const RAT_BODY = [
   "..................",
@@ -391,7 +388,20 @@ const WARLORD_STEP = [".....gggG....gggG.........", "....aaaaa....aaaaa........"
 const layered = (under: string[], over: string[]) =>
   over.map((row, y) => [...row].map((char, x) => (char === "." ? (under[y]?.[x] ?? ".") : char)).join(""));
 
+const ORC_COLORS = {
+  g: "#6fa03c", G: "#4c7530", h: "#2d2430", e: "#ff4d3d", w: "#f7f0dc", a: "#a9a3a0", A: "#6d6468",
+  s: "#8a5a36", t: "#5a3a26", y: "#f2c84b", l: "#7a4f33",
+};
+const orcKin = (held: string[], colors: Record<string, string>): MonsterArt => ({
+  frames: [ORC_LEGS, ORC_STEP].map((legs) => [...rearmed(ORC_BODY, held), ...legs]),
+  colors: { ...ORC_COLORS, ...colors },
+});
+
 export const MONSTER_ART: Record<string, MonsterArt> = {
+  ...CREATURE_ART,
+  orc_spearman: orcKin(SPEAR, { g: "#86a544", G: "#5c7a30", h: "#7a4f33", A: "#7a5a3a", l: "#6d5a34", a: "#b08a5a" }),
+  orc_shaman: orcKin(STAFF, { g: "#5f9a5a", G: "#3f6f48", h: "#e9dfc4", a: "#5a4a9a", A: "#40347a", t: "#40347a", l: "#40347a", o: "#7cd0ff", O: "#eaffff", e: "#bfe8ff" }),
+  orc_berserker: orcKin(GREAT_AXE, { g: "#7f9a30", G: "#586f22", h: "#c4302a", A: "#8e2a2a", t: "#6e1f2c", l: "#6e1f2c" }),
   rat: {
     colors: { m: "#8c7566", l: "#ab9482", d: "#645049", k: "#e79a93", e: "#ff4d4d" },
     frames: [

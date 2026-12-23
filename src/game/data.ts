@@ -1,5 +1,7 @@
 import { CRAFTED_ITEMS } from "./craftItems";
+import { NEW_MONSTERS } from "./creatures";
 import { MORE_SPELLS } from "./spellList";
+import { INITIAL_SPAWNS } from "./world";
 import type {
   BranchDef,
   BranchId,
@@ -8,7 +10,6 @@ import type {
   MonsterTemplate,
   QuestState,
   SpellDef,
-  TileType,
   VocationDef,
   VocationId,
 } from "./types";
@@ -1243,6 +1244,7 @@ export const ALL_SPELLS = [...new Set([STARTER_SPELL,
   ...LIGHT_SPELLS.map((entry) => entry.spell), ...Object.values(BRANCHES).flatMap((branch) => branch.spells)])];
 
 export const MONSTERS: Record<string, MonsterTemplate> = {
+  ...NEW_MONSTERS,
   rat: {
     id: "rat",
     name: "Rat",
@@ -1408,141 +1410,7 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
   },
 };
 
-export const TILE_PX = 32;
-
-// Legend:
-// C = cave_wall, f = cave_floor, T = torch
-// g = grass, d = dirt, t = tree, W = water
-// h = dark_grass, X = dead_tree
-// # = wall, . = cobble, H = house, F = fountain, M = merchant, B = board
-/** The camera shows one screen at a time; walking off an edge moves to the next one. */
-export const VIEW_W = 18;
-export const VIEW_H = 12;
-/** The whole world is one grid, so distance, reach and collisions work the same everywhere. */
-export const MAP_W = VIEW_W * 2;
-export const MAP_H = VIEW_H * 2;
-
-export const SCREENS = [
-  { id: "vale", col: 0, row: 0, name: "Vale", namePt: "Vale", level: "1–10" },
-  { id: "mine", col: 1, row: 0, name: "Abandoned Mine", namePt: "Mina Abandonada", level: "5–8" },
-  { id: "forest", col: 0, row: 1, name: "Wolf Forest", namePt: "Floresta dos Lobos", level: "2–4" },
-] as const;
-
-/** North edge open at the meadow road (x 10 and 11). */
-const FOREST_MAP: string[] = [
-  "ttttttttttddtttttt",
-  "tggggtgggggdggtggt",
-  "tgggggggggddgggggt",
-  "tggWWWggggdgggtggt",
-  "tgWWWWWgggdggggggt",
-  "tgWWWWWWggddddgggt",
-  "tggWWWWggtgggddggt",
-  "tgggWWgggggggtdggt",
-  "tgtgggggtggggddggt",
-  "tggggtggggggdhhggt",
-  "tggtgggggtggghhXgt",
-  "tttttttttttttttttt",
-];
-
-/** West edge open towards the Plains of Havoc (y 5 and 6). */
-const MINE_MAP: string[] = [
-  "CCCCCCCCCCCCCCCCCC",
-  "CCffffCCCCffffffCC",
-  "CTffffffCffTffffTC",
-  "CffffffffffffffffC",
-  "CCfffCCCfffCCffffC",
-  "fffffCWWCffCCCfffC",
-  "ffffTCWWCfffCffffC",
-  "CfffffCCffffffffCC",
-  "CCffffffffCfffffCC",
-  "CTffCfffffCCffTfCC",
-  "CCCCCCffCCCCCffffC",
-  "CCCCCCCCCCCCCCCCCC",
-];
-
-export const RAW_MAP: string[] = [
-  "CCCCCCCCCggghhhhXh",
-  "CTffffffCggghhhhhh",
-  "CfffffffCggghXhhhh",
-  "CffTffffCddghhhhhh",
-  "CfffffffCgdghhhXhh",
-  "CCCfffCCCgdghhhhhh",
-  "###fffg###dghhhhhh",
-  "#H....B..#dghXhhhh",
-  "#...F....ddghhhhhh",
-  "#..M.....#dghhhXhh",
-  "#H.......#dghhhhhh",
-  "##########ddhhhhXh",
-];
-
-export function charToTile(ch: string): TileType {
-  switch (ch) {
-    case "C":
-      return "cave_wall";
-    case "f":
-      return "cave_floor";
-    case "T":
-      return "torch";
-    case "g":
-      return "grass";
-    case "d":
-      return "dirt";
-    case "t":
-      return "tree";
-    case "W":
-      return "water";
-    case "h":
-      return "dark_grass";
-    case "X":
-      return "dead_tree";
-    case "#":
-      return "wall";
-    case ".":
-      return "cobble";
-    case "H":
-      return "house";
-    case "F":
-      return "fountain";
-    case "M":
-      return "merchant";
-    case "B":
-      return "board";
-    default:
-      return "grass";
-  }
-}
-
-export const TILE_GRID: TileType[][] = [
-  ...RAW_MAP.map((row, y) => row + MINE_MAP[y]),
-  // Nothing lies south of the mine: solid rock that no path reaches.
-  ...FOREST_MAP.map((row) => row + "C".repeat(VIEW_W)),
-].map((row) => [...row].map(charToTile));
-
-export const INITIAL_SPAWNS: { uid: string; templateId: string; x: number; y: number }[] = [
-  { uid: "m1", templateId: "rat", x: 10, y: 7 },
-  { uid: "m2", templateId: "rat", x: 11, y: 9 },
-  { uid: "m3", templateId: "wolf", x: 10, y: 3 },
-  { uid: "m4", templateId: "wolf", x: 11, y: 5 },
-  { uid: "m5", templateId: "dwarf", x: 4, y: 4 },
-  { uid: "m6", templateId: "dwarf", x: 2, y: 2 },
-  { uid: "m7", templateId: "dwarf_soldier", x: 6, y: 1 },
-  { uid: "m8", templateId: "orc", x: 13, y: 6 },
-  { uid: "m9", templateId: "orc", x: 14, y: 2 },
-  { uid: "m10", templateId: "giant_spider", x: 14, y: 9 },
-  { uid: "boss1", templateId: "orc_warlord", x: 16, y: 1 },
-  { uid: "f1", templateId: "wolf", x: 7, y: 13 },
-  { uid: "f2", templateId: "wolf", x: 8, y: 19 },
-  { uid: "f3", templateId: "wolf", x: 15, y: 15 },
-  { uid: "f4", templateId: "orc", x: 15, y: 20 },
-  { uid: "f5", templateId: "orc", x: 13, y: 22 },
-  { uid: "f6", templateId: "wolf", x: 3, y: 21 },
-  { uid: "n1", templateId: "dwarf_soldier", x: 22, y: 8 },
-  { uid: "n2", templateId: "dwarf_soldier", x: 25, y: 3 },
-  { uid: "n3", templateId: "dwarf_soldier", x: 30, y: 2 },
-  { uid: "n4", templateId: "giant_spider", x: 28, y: 5 },
-  { uid: "n5", templateId: "giant_spider", x: 33, y: 5 },
-  { uid: "n6", templateId: "giant_spider", x: 33, y: 10 },
-];
+export * from "./world";
 
 export function createInitialMonsters(): MapMonster[] {
   return INITIAL_SPAWNS.map((s) => {

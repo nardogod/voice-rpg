@@ -1,4 +1,7 @@
-import { VIEW_H, VIEW_W, TILE_GRID, TILE_PX } from "./data";
+import { EXITS, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, npcAt, type NpcDef } from "./data";
+import { buildItemIcon } from "./itemIcons";
+import { npcSprite } from "./npcArt";
+import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "./story";
 import { drawCombatFx } from "./fx";
 import { peerToPlayerState, type RemotePeer } from "./multiplayer";
 import { aurasOf, drawAura } from "./elementFx";
@@ -7,7 +10,7 @@ import { MONSTER_LEVEL, threatColor } from "./progress";
 import { ART_SCALE, Pix } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
-import { gravestoneSprite, groundCanvas, objectSprite } from "./pixelTiles";
+import { gravestoneSprite, groundCanvas, objectSprite, showGateOpen } from "./pixelTiles";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "./helpers";
 import { activeLight } from "./light";
@@ -21,14 +24,6 @@ import type {
   PlayerState,
   SpellFlash,
 } from "./types";
-
-/** Ways to the neighbouring screens, marked with an arrow on the ground. */
-const EXITS: { x: number; y: number; dx: number; dy: number }[] = [
-  { x: 11, y: 11.5, dx: 0, dy: 1 },
-  { x: 11, y: 12.5, dx: 0, dy: -1 },
-  { x: 17.5, y: 6, dx: 1, dy: 0 },
-  { x: 18.5, y: 6, dx: -1, dy: 0 },
-];
 
 function drawExit(ctx: CanvasRenderingContext2D, exit: (typeof EXITS)[number], now: number) {
   const push = Math.floor(now / 300) % 3;
@@ -447,6 +442,32 @@ function drawBanner(ctx: CanvasRenderingContext2D, zone: string, name: string, n
   ctx.globalAlpha = 1;
 }
 
+function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, now: number): void {
+  const sprite = npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2);
+  if (npc.id === "aldemar") ctx.globalAlpha = 0.72 + Math.sin(now / 600) * 0.12;
+  drawSprite(ctx, sprite, npc.x * TILE_PX + 16 - sprite.width, (npc.y + 1) * TILE_PX - CHAR_BASELINE * ART_SCALE);
+  ctx.globalAlpha = 1;
+}
+
+const spotSprites = new Map<string, HTMLCanvasElement>();
+
+/** A quest item waiting on the ground, with a glint so it is not missed. */
+function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: number, now: number): void {
+  let sprite = spotSprites.get(itemId);
+  if (!sprite) spotSprites.set(itemId, (sprite = buildItemIcon(QUEST_ITEMS[itemId].visual).trimmed().toCanvas()));
+  const lift = snap(Math.sin(now / 320 + x) * 3);
+  ctx.fillStyle = "rgba(18, 8, 30, 0.35)";
+  ctx.fillRect(x * TILE_PX + 8, y * TILE_PX + 26, 16, 4);
+  ctx.drawImage(sprite, x * TILE_PX + 4, y * TILE_PX + 2 + lift, 24, 24);
+  const glint = (now / 900 + x * 0.3) % 1;
+  if (glint < 0.35) {
+    ctx.fillStyle = "#fff6cf";
+    const size = glint < 0.18 ? 2 : 4;
+    ctx.fillRect(x * TILE_PX + 24, y * TILE_PX + 2 + lift - size, 2, size * 2 + 2);
+    ctx.fillRect(x * TILE_PX + 24 - size, y * TILE_PX + 2 + lift, size * 2 + 2, 2);
+  }
+}
+
 /** Still picture of one screen and its landmarks, for the world map window. */
 export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
   const ctx = canvas.getContext("2d");
@@ -459,6 +480,11 @@ export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number)
       const wy = row * VIEW_H + y;
       const sprite = objectSprite(TILE_GRID[wy][wx], wx, wy, 0);
       if (sprite) drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+      const npc = npcAt(wx, wy);
+      if (npc) {
+        const body = npcSprite(npc.id, 0);
+        drawSprite(ctx, body, x * TILE_PX + 16 - body.width, (y + 1) * TILE_PX - CHAR_BASELINE * ART_SCALE);
+      }
     }
   }
 }
@@ -521,6 +547,9 @@ export function renderWorld(
     [playerAt, ...monstersAt.map((entry) => entry.at), ...peersAt.map((entry) => entry.at)].some((at) => Math.abs(at.x - x) < 0.9 && at.y < y && at.y > y - 1.6);
 
   drawAmbience(ctx, view.x, view.y, now, wall, false);
+  showGateOpen(hasGateKey(state.player));
+  const spots = visibleSpots(state.player).filter(onScreen);
+  const people = NPCS.filter(onScreen);
 
   // Row by row from the north, so whoever stands further south covers what is behind.
   for (let y = view.y; y < bottom; y++) {
@@ -531,6 +560,8 @@ export function renderWorld(
       drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
       ctx.globalAlpha = 1;
     }
+    for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
+    for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
     for (const stone of state.gravestones ?? []) {
       if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawSprite(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
     }
@@ -555,6 +586,10 @@ export function renderWorld(
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
   drawAmbience(ctx, view.x, view.y, now, wall, true);
 
+  for (const npc of people) {
+    const mark = npcMark(state.player, npc.id);
+    if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
+  }
   for (const { m, at } of monstersAt) {
     const px = snap(at.x * TILE_PX);
     const py = snap(at.y * TILE_PX);

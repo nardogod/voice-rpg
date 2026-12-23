@@ -178,7 +178,7 @@ export function executeMonsterAction(input: {
       effects = { ...effects, webTicks: 2 };
       return quiet("web", "lança uma teia: você não consegue andar nem fugir no próximo turno.", "shoots a web: you cannot walk or flee next turn.");
     }
-    if (distance() <= THROW_RANGE && has("throw")) return strike("special", "arremessou uma machadinha e causou", "threw a hatchet for", THROW_SCALE);
+    if (distance() <= THROW_RANGE && has("throw")) return strike("special", tpl.missile?.pt ?? "arremessou uma machadinha e causou", tpl.missile?.en ?? "threw a hatchet for", THROW_SCALE);
     if (effects.snareTicks > 0) return quiet("blocked", `está preso na armadilha e não avança (ação ${count}).`, `is snared and cannot advance (action ${count}).`);
     monster = stepMonsterToward(monster, { ...player, ...input.aggro }, monsters);
     monsters = replaceMonster(monsters, monster);

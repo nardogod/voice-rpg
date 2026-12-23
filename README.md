@@ -39,6 +39,12 @@ Create a character with a custom name and one of the 8 branches. After the first
 
 In combat you get 2 actions per turn, then the monster also takes 2 actions after 1.3s. `kaitar` / `kite` steps 1 SQM away and attacks. `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends. `corre leste` / `corre norte 5` walks tile by tile. Say `para`, `parar`, or `chega` to stop auto-walk or auto-attack.
 
+## Story, quests and music
+
+The War Horn is told in six chapters, from Elder Maren in the village to the Orc Fortress and the dragon behind it. Eight side quests ask for things that fall from monsters or lie on the ground. Walk up to somebody with `!` (new work) or `?` (ready to deliver) and say `conversar`, `falar com Borin`, `aceitar missão` or `entregar`. `diário` opens the story, `bestiário` the 21 creatures.
+
+Every region has its own quiet tune, played live from notes in the code. `desligar música` / `ligar música`, or the button in the menu, turns it off and on.
+
 ## GitHub Pages
 
 Pushes to `main` build with Vite (`base: "/voice-rpg/"`) and deploy through `.github/workflows/deploy-pages.yml`. In the repository settings, set Pages source to **GitHub Actions**.

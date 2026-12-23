@@ -9,6 +9,7 @@ import {
   normalizeText,
   slotForItem,
 } from "./helpers";
+import { findNpc } from "./story";
 import { parseClassSwitch } from "./vocations";
 import type {
   BranchId,
@@ -314,6 +315,7 @@ function resolveNumberedOption(
 }
 
 const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
+  [/^(?:abrir |ver )?(?:o |a )?(?:historia|diario|missoes|missao|story|journal|quests?|quest log)$/, "story"],
   [/^(?:abrir |ver )?(?:contratos?|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
   [/^(?:abrir |ver )?(?:oficina|criar|criar itens?|criacao|criacao de itens|craft|crafting|workshop)$/, "craft"],
   [/^(?:abrir |ver )?(?:forja|forjar|ferreiro|forge|blacksmith)$/, "forge"],
@@ -334,6 +336,14 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (classSwitch) {
     return { type: "class_switch", vocation: classSwitch.vocation, branch: classSwitch.branch };
   }
+
+  // Before chat: "falar com Borin" is a visit, not a message to the world.
+  const talkMatch = norm.match(/^(?:falar com|conversar com|talk to|speak to|speak with) (?:o |a |the )?(.+)$/);
+  if (talkMatch && findNpc(talkMatch[1])) return { type: "npc_talk", query: talkMatch[1] };
+  if (/^(?:conversar|falar|talk)$/.test(norm)) return { type: "npc_talk", query: "" };
+  if (/^(?:aceitar|entregar|aceitar (?:a )?missao|entregar (?:a )?missao|entregar itens|accept|deliver|accept quest|deliver quest|turn in)$/.test(norm)) return { type: "quest_next" };
+  const musicMatch = norm.match(/^(ligar|tocar|desligar|parar|tirar|play|start|stop|mute) (?:a |the )?(?:musica|music)$/);
+  if (musicMatch) return { type: "music_set", on: /^(ligar|tocar|play|start)$/.test(musicMatch[1]) };
 
   const chatMatch = cleaned.match(/^(?:chat|falar|dizer|say)\s+(.+)$/i);
   if (chatMatch?.[1]) {

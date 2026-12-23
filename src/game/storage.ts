@@ -1,9 +1,9 @@
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
-import { ITEMS, VOCATIONS, createInitialQuests } from "./data";
+import { ITEMS, TILE_GRID, VOCATIONS, createInitialQuests } from "./data";
 import { statsForLevel } from "./death";
-import { createInitialState, createStarterDepot, unequipBerserkerShield } from "./helpers";
+import { createInitialState, createStarterDepot, unequipBerserkerShield, isWalkable } from "./helpers";
 import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
 import { migrateBranchId, migrateVocationId } from "./vocations";
 import type { LightState,
@@ -307,10 +307,14 @@ export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gra
   for (const row of rows) {
     const items = deserializeInv(row?.items);
     if (items.length === 0) continue;
+    const x = Math.floor(Number(row?.x) || 0);
+    const y = Math.floor(Number(row?.y) || 0);
+    // The map may have changed since: a stone nobody could reach moves to the village door.
+    const reachable = TILE_GRID[y]?.[x] !== undefined && isWalkable(TILE_GRID[y][x]);
     out.push({
       id: String(row?.id || `grave-${row?.diedAt}-${row?.x}-${row?.y}`),
-      x: Math.floor(Number(row?.x) || 0),
-      y: Math.floor(Number(row?.y) || 0),
+      x: reachable ? x : 9,
+      y: reachable ? y : 8,
       diedAt: Math.floor(Number(row?.diedAt) || 0),
       items,
     });

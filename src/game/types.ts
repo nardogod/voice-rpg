@@ -26,7 +26,7 @@ export type SpellEffect =
   | "rage"
   | "regen";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine";
+export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -73,6 +73,19 @@ export type ItemShape =
   | "gold_coin"
   | "platinum_coin"
   | "crystal_coin"
+  | "scroll"
+  | "mushroom"
+  | "flower"
+  | "pickaxe"
+  | "bone"
+  | "gear"
+  | "meat"
+  | "eye"
+  | "pouch"
+  | "horn"
+  | "tail"
+  | "seal"
+  | "heart"
   | MaterialId;
 export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest";
 export type TileType =
@@ -90,7 +103,18 @@ export type TileType =
   | "merchant"
   | "board"
   | "torch"
-  | "house";
+  | "house"
+  | "sand"
+  | "cactus"
+  | "mud"
+  | "bog"
+  | "crypt_floor"
+  | "tomb"
+  | "lava"
+  | "palisade"
+  | "gate"
+  | "tent"
+  | "npc";
 
 export interface SpellDef {
   id: string;
@@ -248,6 +272,8 @@ export interface MonsterTemplate {
   level: number;
   /** What it knows how to do in a fight, besides hitting. */
   wits?: MonsterWit[];
+  /** What it throws at whoever keeps away. */
+  missile?: Record<Lang, string>;
   weak?: DamageElement[];
   resist?: DamageElement[];
 }
@@ -371,6 +397,12 @@ export interface ProgressState {
   craftXp: number;
   /** Best quality crafted so far, by item id. */
   quality: Record<string, number>;
+  /** Story and side quests: taken or finished. A quest that is not here was never accepted. */
+  story: Record<string, "active" | "done">;
+  /** Things collected for quests. They weigh nothing and leave with the quest. */
+  questItems: Record<string, number>;
+  /** Spots on the ground already emptied for a running quest. */
+  gathered: string[];
 }
 
 export type JourneyAction =
@@ -381,7 +413,9 @@ export type JourneyAction =
   | { type: "shop_buy"; itemId: string }
   | { type: "shop_sell"; itemId: string };
 
-export type JourneyTab = "contracts" | "craft" | "forge" | "shop" | "bestiary";
+export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string };
+
+export type JourneyTab = "story" | "contracts" | "craft" | "forge" | "shop" | "bestiary";
 
 /** A light the character carries. `until` is a clock time in milliseconds. */
 export interface LightState {
@@ -497,6 +531,7 @@ export interface GameState {
 
 export type GameAction =
   | JourneyAction
+  | QuestAction
   | { type: "move"; dir: Direction; steps: number; /** Middle of a held walk: nothing to say or log. */ quiet?: boolean }
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
@@ -551,4 +586,7 @@ export type ParsedCommand =
   | { type: "hunt_open" }
   | { type: "hunt_claim" }
   | { type: "journey_open"; tab: JourneyTab }
+  | { type: "npc_talk"; query: string }
+  | { type: "quest_next" }
+  | { type: "music_set"; on: boolean }
   | GameAction;

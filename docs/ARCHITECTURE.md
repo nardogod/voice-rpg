@@ -15,7 +15,14 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/index.css` | Mobile-first HUD, map, modals, skill bars |
 | `src/game/config.ts` | `TEST_ALLOW_VOCATION_SWITCH` |
 | `src/game/types.ts` | Shared game, item, combat, and action types |
-| `src/game/data.ts` | Map, items, vocations, branches, spells, monsters |
+| `src/game/data.ts` | Items, vocations, branches, spells, the first monsters |
+| `src/game/world.ts` | The nine maps, screens, zones, people, spawns, things on the ground, exits |
+| `src/game/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
+| `src/game/creatureArt.ts` | Pixel art of those monsters |
+| `src/game/story.ts` | Quests, quest items, the fortress gate, dialogue, rewards |
+| `src/game/TalkWindow.tsx`, `src/game/npcArt.ts` | Talking to people, and what they look like |
+| `src/game/tracks.ts` | The soundtrack, as text |
+| `src/game/music.ts` | Plays the tracks with Web Audio, with fades |
 | `src/game/helpers.ts` | Map zones, inventory, starter state, spell lookup |
 | `src/game/parser.ts` | Voice/text command parser |
 | `src/game/options.ts` | Numbered voice options |
@@ -74,12 +81,21 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 
 ## Core game rules
 
-- The world is one 36×24 grid shown one 18×12 screen at a time (`SCREENS` in `data.ts`), 32 px per tile. Positions are always world coordinates. Screens: Vale (start), Abandoned Mine (east), Wolf Forest (south); the fourth quadrant is solid rock. Fights and monster steps stay on one screen (`sameScreen`). Player starts at `(5, 8)` in Safe Village.
-- Zones from `getZoneAt`: Forest (`y >= 12`), Mine (`x >= 18`), and inside the Vale: Village (`x <= 9 && y >= 6`), Caves (`x <= 8 && y <= 5`), Havoc (`x >= 12`), otherwise Meadows.
+- The world is one 54×36 grid of nine 18×12 screens (`SCREENS` in `world.ts`), 32 px per tile. Positions are always world coordinates. Fights and monster steps stay on one screen (`sameScreen`). Player starts at `(5, 8)` in Safe Village.
+
+  | | West | Middle | East |
+  | --- | --- | --- | --- |
+  | North | Vale (start) | Abandoned Mine | Dragon's Lair |
+  | Middle | Wolf Forest | War Road | Orc Fortress |
+  | South | Mist Swamp | Forgotten Crypt | Minotaur Desert |
+
+- `EXITS` is worked out from the maps. The only way into the fortress, and the lair behind it, is the `gate` tile: `canStepOn` lets a character through once the quest `gate_key` is done. `isWalkable` treats it as closed, so monsters never cross it.
+- People are tiles of type `npc`; `GROUND_GRID` holds the ground under them and under torches.
+- When the map or the monsters change, raise `MULTIPLAYER_PREFIX`, so old open tabs do not share a room with new ones.
 - An equipped item lives only in `player.equipment`, never in the bag. Use `ownedEntries` / `findInBag` to look at both. Old saves are migrated once (`gearApart`).
 - Forge materials are stored in `progress.materials` and shown as extra bag slots.
 - Monsters stroll up to 2 tiles from their spawn (the boss 1) and stop when a player is within 2 tiles or fighting them. The step comes from the monster id and the clock, so every player computes the same place without network messages. They never walk up to the player.
-- Walkable tiles: grass, dark grass, cobble, dirt, cave floor, fountain, merchant, board.
+- Walkable tiles: grass, dark grass, cobble, dirt, cave floor, crypt floor, sand, mud, fountain, merchant, board.
 - Combat gives **2 actions per turn**. After the second action the monster also takes **2 actions**, starting **1.3s** later and spaced **400ms** apart. Out of melee, action 1 steps 1 SQM closer and action 2 attacks if now in range (or steps again). In melee, action 1 is a primary hit and action 2 is a second strike or monster special. Per-action damage is scaled so level 1 fights stay fair.
 - `kaitar` / `kite` steps 1 SQM away, preferring open tiles, then attacks or casts if still in range.
 - `corre <dir>` / `run` walks tile by tile until `para` / `parar` / `chega`.
@@ -138,7 +154,7 @@ Set the flag to `false` before a production release that should keep vocations p
 
 Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests in `scripts/test-progress.ts`.
 
-- **Loop:** hunt → materials and gold → forge → deeper zone → Orc Warlord (boss, northeast, returns after 3 minutes).
+- **Loop:** hunt → materials and gold → forge → deeper zone → bosses (Necromancer, Orc Warlord, Dragon), which return after 3 minutes.
 - **Contracts:** three rotating offers, one active at a time, taken in the village. They never run out.
 - **Forge:** worn weapon and armour go up to +5. Each level needs materials from a deeper monster. The level belongs to the character and the item id, so it does not move in a trade.
 - **Crafting:** recipes turn materials and gold into gear for levels 3, 7 and 11, armour and strong potions. Each craft trains the trade (`craftXp`, up to 10), which opens recipes and raises the odds of quality ★ to ★★★ (+1 each, kept per item id, never lost). `scripts/test-craft.ts` also checks that nothing can be crafted and sold for a profit.
@@ -151,6 +167,16 @@ Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests i
 Item icons are drawn at 32x32 by `src/game/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
 
 The Assassin replaced the Sniper: `migrateBranchId` and `sniperSpells` in `storage.ts` turn old saves over, spell for spell, and add a dagger to the bag.
+
+## Story and quests
+
+`QUESTS` in `story.ts` holds everything: who offers it, who receives it, level, previous quest, items, texts and reward. Quest items are not in the bag: they live in `progress.questItems`, weigh nothing, drop only while a running quest still needs them, and leave on delivery. Items with `from` fall from monsters; the others need spots in `GATHER_SPOTS`, which each character sees and empties alone (`progress.gathered`). `scripts/test-story.ts` plays the whole story and fails when a quest asks for something the world does not have.
+
+The bestiary shows a silhouette and the region first, the page after one kill, stats and common loot after 5, all loot after 25.
+
+## Music
+
+A track is a melody, a chord per bar, a backing pattern and a drum. `music.ts` queues one bar at a time, fades between regions, resumes a tune at its last phrase, drops to a third while the microphone listens, and stops in hidden tabs. A boss fight has its own track. `scripts/test-music.ts` checks that every bar adds up and every region has a tune.
 
 ## Monster wits
 
@@ -244,7 +270,7 @@ Online mode is on by default. `MultiplayerTransport` in `src/game/multiplayer.ts
 2. `wss://broker.hivemq.com:8884/mqtt`
 3. `wss://test.mosquitto.org:8081`
 
-Rooms are `?mundo=<slug>` (default `mundo-1`). Topic: `nardogod-voice-rpg/v1/<slug>/events`.
+Rooms are `?mundo=<slug>` (default `mundo-1`). Topic: `nardogod-voice-rpg/v2/<slug>/events`.
 
 Packet types:
 

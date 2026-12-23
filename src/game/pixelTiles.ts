@@ -1,9 +1,9 @@
-import { TILE_GRID, VIEW_H, VIEW_W } from "./data";
+import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W } from "./data";
 import { ART_TILE, Pix, darker, hash, lighter, mix, smoothNoise } from "./pixelArt";
 import type { TileType } from "./types";
 
 const OUTLINE = "#1b1424";
-type Ground = "grass" | "dirt" | "cobble" | "wall" | "cave" | "rock" | "ash" | "water";
+type Ground = "grass" | "dirt" | "cobble" | "wall" | "cave" | "rock" | "ash" | "water" | "sand" | "mud" | "bog" | "crypt" | "lava" | "palisade";
 
 function groundOf(tile: TileType): Ground {
   switch (tile) {
@@ -30,15 +30,33 @@ function groundOf(tile: TileType): Ground {
       return "ash";
     case "water":
       return "water";
+    case "sand":
+    case "cactus":
+      return "sand";
+    case "mud":
+      return "mud";
+    case "bog":
+      return "bog";
+    case "crypt_floor":
+    case "tomb":
+      return "crypt";
+    case "lava":
+      return "lava";
+    case "palisade":
+      return "palisade";
+    case "gate":
+    case "tent":
+    case "npc":
+      return "dirt";
   }
 }
 
 function groundAt(ax: number, ay: number): Ground | null {
-  const tile = TILE_GRID[Math.floor(ay / ART_TILE)]?.[Math.floor(ax / ART_TILE)];
+  const tile = GROUND_GRID[Math.floor(ay / ART_TILE)]?.[Math.floor(ax / ART_TILE)];
   return tile ? groundOf(tile) : null;
 }
 
-const solid = (ground: Ground | null) => ground === "wall" || ground === "rock";
+const solid = (ground: Ground | null) => ground === "wall" || ground === "rock" || ground === "palisade";
 
 /** Bends straight tile borders into a natural edge. Walls and rock keep theirs. */
 function bentGround(ax: number, ay: number): Ground | null {
@@ -89,6 +107,60 @@ function ashPixel(ax: number, ay: number): string {
 
 function waterPixel(ax: number, ay: number): string {
   return smoothNoise(ax, ay * 3, 6, 27) > 0.68 ? "#7cc4ee" : smoothNoise(ax, ay, 8, 28) > 0.5 ? "#3a86c8" : "#2f74b5";
+}
+
+const SAND = ["#b98a4e", "#d2a862", "#e0bb76", "#f0d598"];
+const MUD = ["#33402f", "#475339", "#58633f", "#7d8450"];
+
+function sandPixel(ax: number, ay: number): string {
+  // Wind ripples: long bands that bend with the noise.
+  const ripple = (ay + smoothNoise(ax, ay, 14, 101) * 14) % 7;
+  if (hash(ax, ay, 102) > 0.985) return SAND[0];
+  if (ripple < 1) return SAND[3];
+  return ripple > 5.4 ? mix(SAND[0], SAND[1], 0.6) : smoothNoise(ax, ay, 9, 103) > 0.5 ? SAND[2] : SAND[1];
+}
+
+function mudPixel(ax: number, ay: number): string {
+  if (hash(ax, ay, 104) > 0.96 || hash(ax, ay + 1, 104) > 0.96) return MUD[3];
+  const n = smoothNoise(ax, ay, 9, 105) * 0.7 + smoothNoise(ax, ay, 3, 106) * 0.3;
+  return n > 0.64 ? MUD[2] : n > 0.34 ? MUD[1] : MUD[0];
+}
+
+function bogPixel(ax: number, ay: number): string {
+  if (smoothNoise(ax, ay, 4, 107) > 0.76) return "#7fa04a";
+  return smoothNoise(ax, ay * 3, 7, 108) > 0.68 ? "#5d8a6a" : smoothNoise(ax, ay, 8, 109) > 0.5 ? "#2f5a4c" : "#264a42";
+}
+
+function lavaPixel(ax: number, ay: number): string {
+  const n = smoothNoise(ax, ay, 6, 110) * 0.7 + smoothNoise(ax, ay, 3, 111) * 0.3;
+  const vein = Math.abs(n - 0.5);
+  return vein < 0.05 ? "#fff0a0" : vein < 0.11 ? "#ffc04a" : vein < 0.2 ? "#ff7a2a" : n > 0.5 ? "#c63a20" : "#8e2420";
+}
+
+function cryptPixel(ax: number, ay: number): string {
+  const x = ax % 8;
+  const y = ay % 8;
+  if (x === 7 || y === 7) return "#2b2836";
+  const slab = hash(Math.floor(ax / 8), Math.floor(ay / 8), 112);
+  if (slab > 0.93 && x === y) return "#2b2836";
+  const base = slab > 0.66 ? "#666379" : slab > 0.3 ? "#5a576c" : "#504d62";
+  if (x === 0 || y === 0) return lighter(base, 0.12);
+  return hash(ax, ay, 113) > 0.96 ? darker(base, 0.2) : base;
+}
+
+function palisadePixel(ax: number, ay: number): string {
+  const y = ay % ART_TILE;
+  const log = Math.floor(ax / 4);
+  const x = ax % 4;
+  const front = groundAt(ax, ay + ART_TILE) !== "palisade";
+  const back = groundAt(ax, ay - ART_TILE) !== "palisade";
+  const tone = ["#7a5232", "#8a5f3a", "#6d482c"][Math.floor(hash(log, Math.floor(ay / ART_TILE), 114) * 3)];
+  // Sharpened tips along the top edge.
+  if (back && y < 3 && Math.abs(x - 1.5) > y * 0.75) return "#2c1d18";
+  if (x === 3) return "#38241a";
+  if (front && (y === 7 || y === 12)) return "#4a4450";
+  const lit = x === 0 ? lighter(tone, 0.22) : tone;
+  return front ? darker(lit, Math.max(0, y - 8) * 0.035) : hash(ax, ay, 115) > 0.92 ? darker(lit, 0.25) : lit;
 }
 
 function rockPixel(ax: number, ay: number): string {
@@ -187,6 +259,12 @@ export function buildGround(col = 0, row = 0): Pix {
       else if (ground === "rock") color = rockPixel(ax, ay);
       else if (ground === "ash") color = bentGround(ax, ay - 1) === "grass" ? ASH[0] : ashPixel(ax, ay);
       else if (ground === "water") color = waterPixel(ax, ay);
+      else if (ground === "palisade") color = palisadePixel(ax, ay);
+      else if (ground === "sand") color = sandPixel(ax, ay);
+      else if (ground === "mud") color = mudPixel(ax, ay);
+      else if (ground === "bog") color = bentGround(ax, ay - 1) === "mud" ? "#1c332e" : bogPixel(ax, ay);
+      else if (ground === "lava") color = bentGround(ax, ay - 1) !== "lava" ? "#4a1c1c" : lavaPixel(ax, ay);
+      else if (ground === "crypt") color = cryptPixel(ax, ay);
       else color = cobblePixel(ax, ay);
       if (!solid(ground) && ay % ART_TILE < 3 && solid(groundAt(ax, ay - ART_TILE))) {
         color = darker(color, 0.34 - (ay % ART_TILE) * 0.09);
@@ -249,7 +327,7 @@ function decorate(pix: Pix, left: number, top: number): void {
       }
     }
   }
-  const SHADE: Partial<Record<TileType, [rx: number, ry: number]>> = { tree: [13, 6], dead_tree: [8, 3], house: [14, 5], merchant: [11, 4], board: [8, 3], fountain: [11, 4], torch: [4, 2] };
+  const SHADE: Partial<Record<TileType, [rx: number, ry: number]>> = { tree: [13, 6], dead_tree: [8, 3], house: [14, 5], merchant: [11, 4], board: [8, 3], fountain: [11, 4], torch: [4, 2], cactus: [6, 3], tomb: [10, 4], tent: [14, 5], npc: [6, 3] };
   for (let y = top; y < top + VIEW_H; y += 1) {
     for (let x = left; x < left + VIEW_W; x += 1) {
       const size = SHADE[TILE_GRID[y][x]];
@@ -269,7 +347,7 @@ function decorate(pix: Pix, left: number, top: number): void {
 
 /** Glowing crystals grow on some cave walls that face the player. */
 export function isCrystal(x: number, y: number): boolean {
-  return TILE_GRID[y]?.[x] === "cave_wall" && TILE_GRID[y + 1]?.[x] === "cave_floor" && hash(x, y, 61) > (x < VIEW_W ? 0.86 : 0.72);
+  return TILE_GRID[y]?.[x] === "cave_wall" && TILE_GRID[y + 1]?.[x] === "cave_floor" && x < VIEW_W * 2 && hash(x, y, 61) > (x < VIEW_W ? 0.86 : 0.72);
 }
 
 // ---------------------------------------------------------------- objects
@@ -319,6 +397,66 @@ function buildTorch(frame: number): Pix {
   pix.outline(OUTLINE);
   pix.stamp(flames[frame % 3], 3, 3, { r: "#e8482f", o: "#ff8a2e", y: "#ffd04a", w: "#fff6cf" });
   return pix;
+}
+
+function buildCactus(seed: number): Pix {
+  const pix = new Pix(16, 22);
+  const c = { m: "#4f9a52", l: "#86c766", d: "#2f6a45", f: "#f06a9a" };
+  pix.stamp([
+    seed % 2 ? "......ff......" : "..............",
+    ".....lmmd.....", "....lmmmmd....", "....lmmmmd.ld.", "lm..lmmmmd.lm.", "lm..lmmmmd.lm.", "lm..lmmmmdmlm.",
+    "lmm.lmmmmmmmm.", ".lmmmmmmmmmd..", "..dmlmmmmd....", "....lmmmmd....", "....lmmmmd....", "....lmmmmd....", "....lmmmmd....", "....lmmmmd....", "....dmmmdd....",
+  ], 1, 4, c, seed % 3 === 0);
+  return pix.outline("#17301f");
+}
+
+function buildTomb(): Pix {
+  const pix = new Pix(18, 18);
+  pix.rect(2, 7, 14, 9, "#6b6880");
+  pix.rect(2, 14, 14, 2, "#45425a");
+  pix.rect(1, 3, 16, 5, "#908da6");
+  pix.rect(1, 3, 16, 1, "#bdbad0");
+  pix.rect(1, 7, 16, 1, "#565370");
+  pix.rect(8, 9, 2, 5, "#bdbad0");
+  pix.rect(6, 10, 6, 2, "#bdbad0");
+  pix.stamp(["x..", ".x.", ".xx", "..x"], 12, 3, { x: "#565370" });
+  return pix.outline(OUTLINE);
+}
+
+function buildTent(): Pix {
+  const pix = new Pix(30, 26);
+  for (let y = 0; y < 21; y += 1) {
+    const half = 1.5 + y * 0.62;
+    for (let x = Math.ceil(14.5 - half); x <= 14.5 + half; x += 1) {
+      const side = (x - 14.5) / half;
+      const patch = hash(Math.floor(x / 5), Math.floor(y / 5), 116) > 0.72;
+      const base = patch ? "#8a4a3a" : "#a8764a";
+      pix.set(x, y + 4, side < -0.55 ? lighter(base, 0.2) : side > 0.4 ? darker(base, 0.3) : (x + y) % 9 === 0 ? darker(base, 0.18) : base);
+    }
+  }
+  for (let y = 9; y < 21; y += 1) for (let x = 0; x < (y - 8) * 0.34; x += 1) { pix.set(14 - x, y + 4, "#2a1a20"); pix.set(15 + x, y + 4, "#2a1a20"); }
+  pix.stamp(["h....h", ".h..h.", "..hh.."], 12, 1, { h: "#d8c7a8" });
+  // A skull over the door.
+  pix.stamp([".ww.", "wkkw", "wwww", ".ww."], 13, 7, { w: "#efe6cf", k: "#2a1a20" });
+  return pix.outline(OUTLINE);
+}
+
+/** One leaf of the fortress gate. Open, only the posts are left standing. */
+function buildGate(open: boolean): Pix {
+  const pix = new Pix(18, 24);
+  pix.rect(1, 2, 3, 21, "#6d482c");
+  pix.rect(1, 2, 1, 21, "#a07045");
+  pix.rect(14, 2, 3, 21, "#6d482c");
+  pix.rect(14, 2, 1, 21, "#a07045");
+  if (!open) {
+    for (let x = 4; x < 14; x += 1) for (let y = 5; y < 22; y += 1) pix.set(x, y, x % 3 === 0 ? "#3f3038" : "#7c5a40");
+    for (const y of [7, 17]) pix.rect(4, y, 10, 2, "#8d95a3");
+    pix.rect(7, 11, 4, 4, "#e0a83a");
+    pix.rect(8, 12, 2, 2, "#2a1a20");
+  }
+  pix.rect(0, 0, 18, 3, "#8a5f3a");
+  pix.rect(0, 0, 18, 1, "#c08a55");
+  return pix.outline(OUTLINE);
 }
 
 function buildGravestone(): Pix {
@@ -536,6 +674,12 @@ export function gravestoneSprite(): HTMLCanvasElement {
 export const pineSprite = () => frames("pine", () => [buildPine(7)])[0];
 export const treeSprite = () => frames("oak", () => [buildTree(20)])[0];
 
+let gateOpen = false;
+/** The gate opens for each character on their own, so the drawing follows whoever is playing. */
+export function showGateOpen(open: boolean): void {
+  gateOpen = open;
+}
+
 /** The standing object on a tile, or null. Sprites are centred and rest on the tile's bottom edge. */
 export function objectSprite(tile: TileType, x: number, y: number, now: number): HTMLCanvasElement | null {
   switch (tile) {
@@ -550,6 +694,14 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
       }
     case "cave_wall":
       return isCrystal(x, y) ? frames(`crystal${x % 2}`, () => [buildCrystal(x % 2)])[0] : null;
+    case "cactus":
+      return frames(`cactus${(x * 7 + y) % 6}`, () => [buildCactus((x * 7 + y) % 6)])[0];
+    case "tomb":
+      return frames("tomb", () => [buildTomb()])[0];
+    case "tent":
+      return frames("tent", () => [buildTent()])[0];
+    case "gate":
+      return frames("gate", () => [buildGate(false), buildGate(true)])[gateOpen ? 1 : 0];
     case "dead_tree":
       return frames(`dead${(x + y) % 2}`, () => [buildDeadTree((x + y) % 2)])[0];
     case "torch":

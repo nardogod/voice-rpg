@@ -12,6 +12,7 @@ import {
   STARTER_SPELL,
   createInitialMonsters,
   createInitialQuests,
+  zoneAt,
 } from "./data";
 import { starterLearnedSpells } from "./spells";
 import { starterSkills } from "./skills";
@@ -61,6 +62,9 @@ export function isWalkable(tile: TileType): boolean {
     tile === "cobble" ||
     tile === "dirt" ||
     tile === "cave_floor" ||
+    tile === "crypt_floor" ||
+    tile === "sand" ||
+    tile === "mud" ||
     tile === "fountain" ||
     tile === "merchant" ||
     tile === "board"
@@ -72,14 +76,7 @@ export function sameScreen(ax: number, ay: number, bx: number, by: number): bool
   return Math.floor(ax / VIEW_W) === Math.floor(bx / VIEW_W) && Math.floor(ay / VIEW_H) === Math.floor(by / VIEW_H);
 }
 
-export function getZoneAt(x: number, y: number): ZoneId {
-  if (y >= VIEW_H) return "forest";
-  if (x >= VIEW_W) return "mine";
-  if (x <= 9 && y >= 6) return "village";
-  if (x <= 8 && y <= 5) return "caves";
-  if (x >= 12) return "havoc";
-  return "meadows";
-}
+export const getZoneAt = zoneAt;
 
 export function isCityZone(x: number, y: number): boolean {
   return getZoneAt(x, y) === "village";
@@ -211,37 +208,23 @@ function withSlot(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef |
   return { ...player, equipment, equippedWeapon: equipment.weapon };
 }
 
+const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
+  village: ["Vila Segura", "Safe Village"],
+  meadows: ["Campos Verdes", "Green Meadows"],
+  caves: ["Cavernas dos Anões", "Dwarf Caves"],
+  havoc: ["Planícies do Caos", "Plains of Havoc"],
+  forest: ["Floresta dos Lobos", "Wolf Forest"],
+  mine: ["Mina Abandonada", "Abandoned Mine"],
+  swamp: ["Pântano da Névoa", "Mist Swamp"],
+  crypt: ["Cripta Esquecida", "Forgotten Crypt"],
+  desert: ["Deserto dos Minotauros", "Minotaur Desert"],
+  warroad: ["Estrada da Guerra", "War Road"],
+  fortress: ["Fortaleza Orc", "Orc Fortress"],
+  lair: ["Covil do Dragão", "Dragon's Lair"],
+};
+
 export function getZoneName(zone: ZoneId, lang: Lang): string {
-  if (lang === "pt") {
-    switch (zone) {
-      case "village":
-        return "Vila Segura";
-      case "meadows":
-        return "Campos Verdes";
-      case "caves":
-        return "Cavernas dos Anões";
-      case "havoc":
-        return "Planícies do Caos";
-      case "forest":
-        return "Floresta dos Lobos";
-      case "mine":
-        return "Mina Abandonada";
-    }
-  }
-  switch (zone) {
-    case "village":
-      return "Safe Village";
-    case "meadows":
-      return "Green Meadows";
-    case "caves":
-      return "Dwarf Caves";
-    case "havoc":
-      return "Plains of Havoc";
-    case "forest":
-      return "Wolf Forest";
-    case "mine":
-      return "Abandoned Mine";
-  }
+  return ZONE_NAMES[zone][lang === "pt" ? 0 : 1];
 }
 
 export function randInt(min: number, max: number): number {

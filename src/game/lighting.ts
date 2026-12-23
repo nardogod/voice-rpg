@@ -1,4 +1,4 @@
-import { TILE_GRID, TILE_PX, VIEW_H, VIEW_W } from "./data";
+import { GROUND_GRID, TILE_GRID, TILE_PX, VIEW_H, VIEW_W, hasSky } from "./data";
 import { DARK_BELOW, ambientLight, daylight, isUnderground } from "./light";
 import { hash } from "./pixelArt";
 import { isCrystal } from "./pixelTiles";
@@ -79,6 +79,9 @@ export function sceneLamps(col: number, row: number, now: number, fx: CombatFx[]
       const add = (dy: number, radius: number, color: string, power = 1) => lamps.push({ x: x + 0.5, y: y + dy, radius, color, power });
       if (tile === "torch") add(0.1, 4 + Math.sin(now / 140 + x) * 0.12 + Math.sin(now / 57 + y) * 0.08, LAMP.torch);
       else if (tile === "cave_wall" && isCrystal(x, y)) add(0.8, 2.3 + Math.sin(now / 900 + x) * 0.25, LAMP.crystal, 0.75);
+      else if (tile === "lava" && (x + y) % 2 === 0) add(0.5, 2.6 + Math.sin(now / 700 + x * 2 + y) * 0.2, "#ff7a32", 0.8);
+      else if (night && tile === "tent") add(0.6, 2.4, LAMP.torch, 0.8);
+      else if (night && tile === "npc") add(0.4, 2.2, LAMP.window, 0.7);
       else if (night && tile === "house") add(0.7, 2.9, LAMP.window);
       else if (night && tile === "merchant") add(0.2, 3 + Math.sin(now / 170) * 0.08, LAMP.torch);
       else if (night && tile === "board") add(0.2, 1.8, LAMP.window, 0.7);
@@ -95,7 +98,7 @@ export function sceneLamps(col: number, row: number, now: number, fx: CombatFx[]
 
 /** How well a tile can be seen, lamps included. Below DARK_BELOW a monster is only a pair of eyes. */
 export function visibility(x: number, y: number, lamps: Lamp[], nowMs: number): number {
-  let seen = ambientLight(TILE_GRID[Math.round(y)]?.[Math.round(x)] ?? "grass", nowMs);
+  let seen = ambientLight(GROUND_GRID[Math.round(y)]?.[Math.round(x)] ?? "grass", nowMs);
   for (const lamp of lamps) {
     const reach = 1 - Math.hypot(x + 0.5 - lamp.x, y + 0.5 - lamp.y) / lamp.radius;
     if (reach > 0) seen += reach * (lamp.power ?? 1);
@@ -123,7 +126,7 @@ export function drawLighting(ctx: CanvasRenderingContext2D, col: number, row: nu
   const top = row * VIEW_H;
   for (let y = 0; y < VIEW_H; y += 1) {
     for (let x = 0; x < VIEW_W; x += 1) {
-      air.fillStyle = `rgb(${airOf(TILE_GRID[top + y][left + x], nowMs).join()})`;
+      air.fillStyle = `rgb(${airOf(GROUND_GRID[top + y][left + x], nowMs).join()})`;
       air.fillRect(x, y, 1, 1);
     }
   }
@@ -133,7 +136,7 @@ export function drawLighting(ctx: CanvasRenderingContext2D, col: number, row: nu
   map.drawImage(air.canvas, 0, 0, width, height);
   // Cloud shadows drift over the open country.
   const day = daylight(nowMs);
-  if (day > 0.2 && col === 0) {
+  if (day > 0.2 && hasSky(col, row)) {
     map.fillStyle = `rgba(52, 60, 104, ${0.13 * day})`;
     for (let i = 0; i < 4; i += 1) {
       const span = width + 90;
@@ -161,7 +164,7 @@ export function drawLighting(ctx: CanvasRenderingContext2D, col: number, row: nu
   // A little haze around each flame, so the light seems to hang in the air.
   ctx.globalCompositeOperation = "lighter";
   for (const lamp of lamps) {
-    const dark = 1 - ambientLight(TILE_GRID[Math.floor(lamp.y)]?.[Math.floor(lamp.x)] ?? "grass", nowMs);
+    const dark = 1 - ambientLight(GROUND_GRID[Math.floor(lamp.y)]?.[Math.floor(lamp.x)] ?? "grass", nowMs);
     ctx.globalAlpha = 0.2 * dark * (lamp.power ?? 1);
     if (ctx.globalAlpha > 0.01) spot(ctx, lamp, TILE_PX, lamp.radius * 0.6);
   }

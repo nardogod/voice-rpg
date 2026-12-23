@@ -1,0 +1,41 @@
+import { ITEMS, type NpcId } from "./data";
+import { Pix, mix } from "./pixelArt";
+import { buildCharacter } from "./pixelSprites";
+import type { EquipmentState, ItemDef } from "./types";
+
+/** Clothes in any colour, on the same paper doll the players use. */
+const dyed = (base: ItemDef, primary: string, secondary: string, accent: string): ItemDef => ({ ...base, visual: { ...base.visual, palette: { primary, secondary, accent } } });
+const outfit = (parts: Partial<EquipmentState>): EquipmentState => ({ head: null, armor: null, legs: null, boots: ITEMS.leather_boots, weapon: null, shield: null, ...parts });
+
+const OUTFITS: Record<NpcId, () => EquipmentState> = {
+  maren: () => outfit({ armor: dyed(ITEMS.mage_robe, "#3f7f86", "#e0c060", "#f7efd8"), weapon: ITEMS.snakebite_rod }),
+  rurik: () => outfit({ head: dyed(ITEMS.steel_helmet, "#8d95a3", "#565d6e", "#d9483f"), armor: ITEMS.chain_armor, legs: ITEMS.leather_legs, weapon: ITEMS.training_spear, shield: ITEMS.tower_shield }),
+  tilda: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f7f0e4", "#d8c7a8", "#f7f0e4"), armor: dyed(ITEMS.mage_robe, "#f0e6d2", "#c4584a", "#c4584a") }),
+  ines: () => outfit({ head: dyed(ITEMS.mage_hat, "#6b4a86", "#e0a83a", "#f3dfae"), armor: dyed(ITEMS.mage_robe, "#8a5aa6", "#3a2a52", "#f3dfae") }),
+  borin: () => outfit({ head: dyed(ITEMS.leather_helmet, "#a5482f", "#7a3025", "#e0a83a"), armor: dyed(ITEMS.leather_armor, "#6d482c", "#33262a", "#e0a83a"), legs: ITEMS.leather_legs, weapon: ITEMS.mace }),
+  sela: () => outfit({ head: dyed(ITEMS.leather_helmet, "#dfe8d8", "#8fae8a", "#dfe8d8"), armor: dyed(ITEMS.mage_robe, "#5f8f5a", "#dfe8d8", "#f6c945") }),
+  aldemar: () => outfit({ head: dyed(ITEMS.warlord_helmet, "#e8c25a", "#a86a1c", "#6fd0ff"), armor: dyed(ITEMS.arcane_robe, "#4a5a9a", "#e8c25a", "#ffffff") }),
+  salim: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f2ece0", "#c98a4a", "#d9483f"), armor: dyed(ITEMS.mage_robe, "#d98a3a", "#7a2a62", "#ffe08a") }),
+};
+
+const cache = new Map<string, Pix>();
+
+export function buildNpc(id: NpcId, frame: number): Pix {
+  const key = `${id}|${frame}`;
+  let pix = cache.get(key);
+  if (!pix) {
+    pix = buildCharacter(OUTFITS[id](), "south", frame % 2 ? "breathe" : "idle");
+    // King Aldemar has been dead for a while.
+    if (id === "aldemar") pix.data.forEach((color, i) => color && (pix!.data[i] = mix(color, "#a8d8ff", 0.55)));
+    cache.set(key, pix);
+  }
+  return pix;
+}
+
+const canvases = new Map<string, HTMLCanvasElement>();
+export function npcSprite(id: NpcId, frame: number): HTMLCanvasElement {
+  const key = `${id}|${frame % 2}`;
+  let sprite = canvases.get(key);
+  if (!sprite) canvases.set(key, (sprite = buildNpc(id, frame).toCanvas()));
+  return sprite;
+}

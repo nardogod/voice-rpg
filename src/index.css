@@ -1674,8 +1674,8 @@ input {
 
 .world-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .world-screen {
@@ -1704,8 +1704,9 @@ input {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 8px;
-  padding: 5px 7px;
-  font-size: 13px;
+  padding: 3px 5px;
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .world-screen figcaption span,
@@ -1742,12 +1743,142 @@ input {
   background: #ffd84a;
 }
 
+.world-mark.is-spot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #7be08a;
+  border: 1px solid #1b1424;
+  border-radius: 50%;
+}
+
+.world-mark.is-person {
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  border: 1px solid #1b1424;
+}
+
+.world-mark.is-quest,
+.world-quest {
+  color: var(--gold);
+  font-size: 15px;
+}
+
 .world-legend {
-  align-self: center;
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 4px;
+}
+
+.talk-modal {
+  max-width: 520px;
+}
+
+.talk-overlay {
+  align-items: flex-end;
+}
+
+.talk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+
+.talk-head .btn {
+  margin-left: auto;
+}
+
+.talk-head .monster-portrait {
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+}
+
+.talk-quest {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-subtle);
+  border: 2px solid var(--border);
+}
+
+.talk-title {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.talk-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.quest-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+
+.quest-parts > span,
+.bestiary-loot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.quest-parts > .is-complete {
+  color: #7be08a;
+}
+
+.story-mark {
+  flex-shrink: 0;
+  width: 26px;
+  color: var(--text-secondary);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.story-row.is-active,
+.story-row.is-ready {
+  align-items: flex-start;
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.story-row.is-offer .story-mark,
+.story-row.is-active .story-mark,
+.story-row.is-ready .story-mark {
+  color: var(--gold);
+}
+
+.story-row.is-done .story-mark {
+  color: #7be08a;
+}
+
+.story-row.is-locked {
+  color: var(--text-secondary);
+}
+
+.bestiary-row {
+  align-items: flex-start;
+}
+
+.bestiary-lore {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.bestiary-loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 
 @media (max-width: 380px) {
@@ -1841,7 +1972,7 @@ input {
 
 .journey-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
 }
 

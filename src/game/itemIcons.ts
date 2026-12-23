@@ -347,6 +347,63 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
       .solid(oval(5, 8, 2), c.accent, 2, "gloss").solid(oval(16, 4.6, 2.3), c.accent, 2.3, "gloss").solid(oval(27, 8, 2), c.accent, 2, "gloss")
       .solid(oval(16, 18, 2.8), c.accent, 2.8, "gloss");
   },
+  scroll(p, c) {
+    p.solid(poly([7, 6], [24, 5], [25, 26], [8, 27]), c.primary, 3)
+      .solid(line(6, 6, 25, 5, 4), c.secondary, 2).solid(line(8, 27, 26, 26, 4), c.secondary, 2);
+    for (const y of [11, 15, 19]) p.solid(line(11, y, 21, y - 0.5, 1.4), c.accent, 0.7);
+  },
+  mushroom(p, c) {
+    p.solid(poly([12.5, 15], [19.5, 15], [21, 28], [11, 28]), c.secondary, 3)
+      .solid(both(oval(16, 15, 12.5, 11), poly([2, 2], [30, 2], [30, 17], [2, 17])), c.primary, 7, "gloss")
+      .solid(oval(11, 11, 2.2), c.accent, 1.4).solid(oval(19, 8, 2.4), c.accent, 1.4).solid(oval(23, 13.5, 1.8), c.accent, 1.2);
+  },
+  flower(p, c) {
+    p.solid(line(16, 16, 15, 30, 2.4), c.secondary, 1.4).solid(poly([15, 25], [23, 19], [25, 23], [16, 28]), c.secondary, 1.6);
+    for (let i = 0; i < 6; i += 1) p.solid(oval(16 + Math.cos(i * 1.047) * 6.4, 11.5 + Math.sin(i * 1.047) * 6.4, 4.2), c.primary, 3);
+    p.solid(oval(16, 11.5, 3.4), c.accent, 3, "gloss");
+  },
+  pickaxe(p, c) {
+    p.solid(line(9, 28, 21, 9, 3.4), c.secondary, 1.8)
+      .solid(minus(oval(17, 18, 15, 14), oval(14, 23, 15.5, 15)), c.primary, 3, "metal")
+      .solid(line(18.6, 11.4, 22, 8, 5), c.accent, 1.8, "metal");
+  },
+  bone(p, c) {
+    p.solid(line(9, 23, 23, 9, 4.4), c.primary, 2.6);
+    for (const [x, y] of [[7, 21.4], [10.6, 25], [21.4, 7], [25, 10.6]] as const) p.solid(oval(x, y, 3.6), c.primary, 3, "gloss");
+    p.solid(line(13, 20.6, 17, 16.6, 1.2), c.secondary, 0.7);
+  },
+  gear(p, c) {
+    for (let i = 0; i < 8; i += 1) p.solid(line(16, 16, 16 + Math.cos(i * 0.7854) * 12.5, 16 + Math.sin(i * 0.7854) * 12.5, 5), c.primary, 2, "metal");
+    p.solid(ring(16, 16, 9.6, 9.6, 6), c.primary, 3, "metal").solid(ring(16, 16, 5, 5, 1.8), c.accent, 1.2, "metal");
+  },
+  meat(p, c) {
+    p.solid(line(20, 20, 28, 28, 3.6), c.accent, 2).solid(oval(27, 29, 2.6), c.accent, 2).solid(oval(29, 26.6, 2.6), c.accent, 2)
+      .solid(oval(13.5, 13.5, 10.5, 9.6), c.primary, 7, "gloss").solid(oval(10.5, 10.5, 4.4, 3.6), c.secondary, 2.4);
+  },
+  eye(p, c) {
+    p.solid(oval(16, 16, 12), c.primary, 9, "gloss").solid(oval(17, 16.5, 6), c.secondary, 3).solid(oval(17.4, 16.6, 2.8), c.accent, 1.8).dots("#ffffff", [14, 13], [15, 13], [14, 14]);
+  },
+  pouch(p, c) {
+    p.solid(poly([10, 11], [22, 11], [28, 22], [24, 29], [8, 29], [4, 22]), c.primary, 7)
+      .solid(poly([10, 4], [22, 4], [20, 11], [12, 11]), c.primary, 3).solid(line(10, 11, 22, 11, 2.8), c.secondary, 1.5)
+      .solid(oval(16, 20.5, 4), c.accent, 2.4, "metal");
+  },
+  horn(p, c) {
+    p.solid(minus(oval(18, 13, 15, 15), oval(20, 7.4, 13.4, 13.4)), c.primary, 4, "gloss")
+      .solid(oval(4.8, 11, 3.2, 4), c.secondary, 2, "metal").solid(line(17, 24, 17.6, 28.4, 3), c.secondary, 1.6, "metal").solid(oval(30, 11, 2, 2.4), c.accent, 1.6, "metal");
+  },
+  tail(p, c) {
+    p.solid(line(5, 26, 12, 24, 4.6, 4), c.primary, 2.2).solid(line(12, 24, 19, 17, 4, 3), c.primary, 2).solid(line(19, 17, 22, 9, 3, 2.2), c.primary, 1.6).solid(line(22, 9, 28, 5, 2.2, 1), c.primary, 1.2)
+      .solid(oval(5.4, 26, 2.6), c.secondary, 1.6);
+  },
+  seal(p, c) {
+    p.solid(poly([10, 18], [15, 20], [12, 31], [9, 28]), c.secondary, 1.6).solid(poly([22, 18], [17, 20], [20, 31], [23, 28]), c.secondary, 1.6)
+      .solid(oval(16, 13, 11), c.primary, 5, "gloss").solid(ring(16, 13, 7, 7, 1.8), c.accent, 1).solid(poly([16, 7.6], [20, 16.4], [12, 16.4]), c.accent, 1.2);
+  },
+  heart(p, c) {
+    p.solid(oval(11, 12, 7.4), c.primary, 6, "gloss").solid(oval(21, 12, 7.4), c.primary, 6, "gloss").solid(poly([4.6, 15], [27.4, 15], [16, 30]), c.primary, 6, "gloss")
+      .solid(poly([14, 14], [18, 9], [19, 15], [16, 23]), c.accent, 2.6, "gloss").solid(line(16, 6, 17, 1, 3), c.secondary, 1.6);
+  },
   amulet(p, c) {
     p.solid(ring(16, 11, 9, 8, 2.2), c.primary, 1.1).solid(oval(16, 22.5, 5.5), c.primary, 5);
   },

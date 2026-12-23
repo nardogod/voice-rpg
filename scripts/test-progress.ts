@@ -160,8 +160,8 @@ assert(table.every((row) => row.spiderEarly < 20), "the deep zone punishes a beg
 assert(table.every((row) => row.bossEarly === 0), "the boss cannot be rushed", table);
 
 // Saves
-const dirty = sanitizeProgress({ kills: { rat: -4, dragon: 9 }, materials: { ore: "7", gem: 3 }, forge: { health_potion: 2, [sword.id]: 99 }, contract: { templateId: "nope" } });
-assert(!("dragon" in dirty.kills) && dirty.materials.ore === 7 && dirty.forge[sword.id] === MAX_FORGE && !("health_potion" in dirty.forge) && dirty.contract === null, "damaged saves are cleaned", dirty);
+const dirty = sanitizeProgress({ kills: { rat: -4, unicorn: 9 }, materials: { ore: "7", gem: 3 }, forge: { health_potion: 2, [sword.id]: 99 }, contract: { templateId: "nope" } });
+assert(!("unicorn" in dirty.kills) && dirty.materials.ore === 7 && dirty.forge[sword.id] === MAX_FORGE && !("health_potion" in dirty.forge) && dirty.contract === null, "damaged saves are cleaned", dirty);
 assert(Object.keys(sanitizeProgress(undefined).kills).length === 0, "old saves without progress still load");
 const memory = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {

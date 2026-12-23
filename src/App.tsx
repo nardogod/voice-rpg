@@ -16,6 +16,8 @@ import {
   INITIAL_SPAWNS,
   ITEMS,
   MAP_H,
+  npcAt,
+  type NpcId,
   MAP_W,
   MONSTERS,
   SCREENS,
@@ -37,6 +39,9 @@ import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capa
 import { COMBAT_FX_MS, LEVEL_UP_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
 import { goldFromStacks, spendGoldValue } from "./game/coins";
 import { applyDeathPenalty, formatDeathReport, statsForLevel } from "./game/death";
+import { loadMusicPreference, playMusic, saveMusicPreference, setMusicEnabled, setMusicQuiet, trackFor } from "./game/music";
+import { applyQuestAction, blockedBy, canStepOn, findNpc, npcNear, pickUpAt, talkEntries } from "./game/story";
+import { TalkWindow } from "./game/TalkWindow";
 import {
   combatStats,
   formatLevelUpSummary,
@@ -345,6 +350,9 @@ export default function App() {
   const [skillsNotice, setSkillsNotice] = useState("");
   const [journeyTab, setJourneyTab] = useState<JourneyTab | null>(null);
   const [journeyNotice, setJourneyNotice] = useState<string>("");
+  const [talkTo, setTalkTo] = useState<NpcId | null>(null);
+  const [talkNotice, setTalkNotice] = useState("");
+  const [musicEnabled, setMusicEnabledState] = useState<boolean>(loadMusicPreference);
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
   const [starterName, setStarterName] = useState<string>("");
   const [starterError, setStarterError] = useState<string>("");
@@ -392,6 +400,7 @@ export default function App() {
   const autoWalkTimerRef = useRef<number | null>(null);
   const autoAttackTimerRef = useRef<number | null>(null);
   const autoWalkRef = useRef<{ dir: Direction; remaining: number | null } | null>(null);
+  const openTalkRef = useRef<(id: NpcId) => string>(() => "");
   const runActionRef = useRef<(action: GameAction) => string>(() => "");
   const lastSavedRef = useRef<GameState | null>(null);
   /** Monsters another player is fighting, and until when they stay put. */
@@ -582,6 +591,13 @@ export default function App() {
   useEffect(() => {
     setSfxEnabled(sfxEnabled);
   }, [sfxEnabled]);
+
+  const facingBoss = Boolean(MONSTERS[game.monsters.find((monster) => monster.uid === game.activeMonsterUid)?.templateId ?? ""]?.boss);
+  const musicTrack = game.started ? trackFor(getZoneAt(game.player.x, game.player.y), facingBoss) : "village";
+  useEffect(() => playMusic(musicTrack), [musicTrack]);
+  useEffect(() => setMusicEnabled(musicEnabled), [musicEnabled]);
+  useEffect(() => setMusicQuiet(listening), [listening]);
+  useEffect(() => () => playMusic(null), []);
 
   useEffect(() => {
     const unlock = () => unlockAudio();
@@ -1353,7 +1369,7 @@ export default function App() {
       "#fbbf24",
     );
     if (origSpawn) {
-      scheduleMonsterRespawn(origSpawn, tpl.id === "orc_warlord" ? 180000 : undefined);
+      scheduleMonsterRespawn(origSpawn, tpl.boss ? 180000 : undefined);
     }
 
     const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);
@@ -1784,6 +1800,7 @@ export default function App() {
       const curLang = langRef.current;
       if (tradeRef.current?.myConfirmed) return tradeLockedMessage(curLang);
       let spokenSummary = "";
+      let bumped: NpcId | null = null;
       const prevMonsterUid = gameRef.current.activeMonsterUid;
       const monstersBefore = gameRef.current.monsters.map((monster) => ({ ...monster }));
       const sfxQueue: Array<() => void> = [];
@@ -2171,14 +2188,20 @@ export default function App() {
           let moved = 0;
           let engaged: MapMonster | null = null;
           let hitWall = false;
+          let barrier: string | null = null;
+          let walker = prev.player;
+          const found: string[] = [];
+          bumped = null;
           const dx = action.dir === "east" ? 1 : action.dir === "west" ? -1 : 0;
           const dy = action.dir === "south" ? 1 : action.dir === "north" ? -1 : 0;
 
           for (let i = 0; i < Math.min(action.steps, 18); i++) {
             const nx = cx + dx;
             const ny = cy + dy;
-            if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H || !isWalkable(TILE_GRID[ny][nx])) {
+            if (!canStepOn(walker, nx, ny)) {
               hitWall = true;
+              bumped = npcAt(nx, ny)?.id ?? null;
+              barrier = blockedBy(nx, ny, curLang);
               break;
             }
             const mon = prev.monsters.find((m: MapMonster) => m.x === nx && m.y === ny);
@@ -2189,6 +2212,13 @@ export default function App() {
             cx = nx;
             cy = ny;
             moved++;
+            const picked = pickUpAt(walker, cx, cy, curLang);
+            if (picked) {
+              walker = picked.player;
+              found.push(picked.line);
+              pushFx(cx, cy, "+1", "#7be08a");
+              queueSfx(playSkillUpSfx);
+            }
             const adj = prev.monsters.find(
               (m: MapMonster) => Math.abs(m.x - cx) + Math.abs(m.y - cy) === 1,
             );
@@ -2199,7 +2229,7 @@ export default function App() {
           }
 
           const nextPlayer: PlayerState = {
-            ...prev.player,
+            ...walker,
             x: cx,
             y: cy,
             facing: action.dir,
@@ -2247,7 +2277,9 @@ export default function App() {
             };
           }
 
-          if (moved === 0 && hitWall) {
+          if (barrier) {
+            msg = barrier;
+          } else if (moved === 0 && hitWall) {
             msg =
               curLang === "pt"
                 ? "Caminho bloqueado por uma parede ou obstáculo."
@@ -2267,9 +2299,15 @@ export default function App() {
           if (screen && !sameScreen(prev.player.x, prev.player.y, cx, cy)) {
             msg =
               curLang === "pt"
-                ? `Você entrou na ${screen.namePt}. Nível sugerido: ${screen.level}.`
-                : `You entered the ${screen.name}. Suggested level: ${screen.level}.`;
+                ? `${screen.namePt}. Nível sugerido: ${screen.level}.`
+                : `${screen.name}. Suggested level: ${screen.level}.`;
           }
+          if (found.length > 0) {
+            msg = found.join(" ");
+            spokenSummary = msg;
+            return { ...prev, player: nextPlayer, logs: addLog(prev.logs, "loot", msg), nextLogId: logId };
+          }
+          if (bumped) return { ...prev, player: nextPlayer };
           if (action.quiet && sameScreen(prev.player.x, prev.player.y, cx, cy)) return { ...prev, player: nextPlayer };
           spokenSummary = msg;
           return {
@@ -2329,6 +2367,19 @@ export default function App() {
                 };
           spokenSummary = result.message;
           queueSfx(result.ok ? (action.type === "forge" || action.type === "craft" ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
+          return {
+            ...prev,
+            player: result.player,
+            logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
+            nextLogId: logId,
+          };
+        }
+
+        if (action.type === "quest_accept" || action.type === "quest_deliver") {
+          const result = applyQuestAction(prev.player, action, curLang);
+          spokenSummary = result.message;
+          queueSfx(result.ok ? (action.type === "quest_deliver" ? () => playVictorySfx(false) : playUiSfx) : playBlockedSfx);
+          if (result.player.level > prev.player.level) presentLevelUp(result.player, prev.player.level, result.player.level, curLang);
           return {
             ...prev,
             player: result.player,
@@ -3085,6 +3136,12 @@ export default function App() {
       }
       if (!prevMonsterUid && gameRef.current.activeMonsterUid) {
         playBattleStartSfx();
+        setTalkTo(null);
+      }
+      if (bumped && !gameRef.current.activeMonsterUid) {
+        const text = openTalkRef.current(bumped);
+        const npc = findNpc(bumped);
+        if (!spokenSummary) return text || (curLang === "pt" ? npc?.namePt : npc?.name) || bumped;
       }
 
       if (spokenSummary) {
@@ -3658,6 +3715,22 @@ export default function App() {
     setJourneyNotice("");
     setJourneyTab(tab);
   }, []);
+  /** Opens the talk and says the most pressing thing the person has to say. */
+  const openTalk = (id: NpcId): string => {
+    setTalkNotice("");
+    setTalkTo(id);
+    const text = talkEntries(gameRef.current.player, id, langRef.current)[0]?.text ?? "";
+    playUiSfx();
+    if (text) speak(text);
+    return text;
+  };
+  openTalkRef.current = openTalk;
+  const closeTalk = useCallback(() => setTalkTo(null), []);
+  const switchMusic = useCallback((on: boolean) => {
+    unlockAudio();
+    setMusicEnabledState(on);
+    saveMusicPreference(on);
+  }, []);
   const closeJourney = useCallback(() => setJourneyTab(null), []);
   const openSkills = useCallback((tab: SkillsTab, notice = "") => {
     setSkillsNotice(notice);
@@ -3754,6 +3827,29 @@ export default function App() {
       if (parsed.type === "trade_accept") return acceptTrade();
       if (parsed.type === "trade_decline" || parsed.type === "trade_cancel") return cancelCurrentTrade();
       if (parsed.type === "trade_confirm") return confirmCurrentTrade();
+      if (parsed.type === "music_set") {
+        switchMusic(parsed.on);
+        return curLang === "pt" ? `Música ${parsed.on ? "ligada" : "desligada"}.` : `Music ${parsed.on ? "on" : "off"}.`;
+      }
+      if (parsed.type === "npc_talk" || parsed.type === "quest_next") {
+        const { player, activeMonsterUid } = gameRef.current;
+        const near = npcNear(player.x, player.y);
+        const asked = parsed.type === "npc_talk" && parsed.query ? findNpc(parsed.query) : near;
+        const pt = curLang === "pt";
+        if (activeMonsterUid || !near || !asked || Math.max(Math.abs(asked.x - player.x), Math.abs(asked.y - player.y)) > 1) {
+          const who = asked ? (pt ? asked.namePt : asked.name) : pt ? "alguém" : "somebody";
+          const msg = pt ? `Chegue perto de ${who} para conversar.` : `Walk up to ${who} to talk.`;
+          speak(msg);
+          return msg;
+        }
+        if (parsed.type === "npc_talk") return openTalkRef.current(asked.id) || (pt ? asked.namePt : asked.name);
+        const entry = talkEntries(player, asked.id, curLang).find((row) => row.status !== "active");
+        if (!entry) return openTalkRef.current(asked.id) || (pt ? asked.namePt : asked.name);
+        const outcome = runAction({ type: entry.status === "ready" ? "quest_deliver" : "quest_accept", questId: entry.quest.id });
+        setTalkTo(asked.id);
+        setTalkNotice(outcome);
+        return outcome;
+      }
       if (parsed.type === "journey_open") {
         openJourney(parsed.tab);
         const goal = nextGoal(gameRef.current.player, gameRef.current.quests, curLang);
@@ -4282,7 +4378,11 @@ export default function App() {
           "6": () => drink("healMana"),
           "7": () => runAction({ type: "flee" }),
           "8": () => runAction({ type: "use_item", itemQuery: "torch" }),
-          j: () => openJourney("contracts"),
+          j: () => openJourney("story"),
+          l: () => {
+            const npc = npcNear(player.x, player.y);
+            if (npc) openTalkRef.current(npc.id);
+          },
           b: () => openJourney("bestiary"),
           m: () => setShowMap(true),
           k: () => openSkills("skills"),
@@ -4639,6 +4739,9 @@ export default function App() {
           >
             {sfxEnabled ? "SFX: ON" : "SFX: OFF"}
           </button>
+          <button type="button" className="btn btn-compact" data-testid="music-toggle" onClick={() => switchMusic(!musicEnabled)}>
+            {lang === "pt" ? "Música" : "Music"}: {musicEnabled ? "ON" : "OFF"}
+          </button>
           <button
             type="button"
             className="btn btn-compact mmo-status"
@@ -4967,6 +5070,10 @@ export default function App() {
           <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "recover_gravestone" })}>
             {lang === "pt" ? "Recuperar Lápide" : "Recover Gravestone"}
           </button>
+        ) : npcNear(game.player.x, game.player.y) ? (
+          <button type="button" className="btn btn-primary" data-testid="talk-button" onClick={() => openTalk(npcNear(game.player.x, game.player.y)!.id)}>
+            {lang === "pt" ? `Falar com ${npcNear(game.player.x, game.player.y)!.namePt}` : `Talk to ${npcNear(game.player.x, game.player.y)!.name}`}
+          </button>
         ) : (
           <span className="muted">
             {inVillage
@@ -5091,6 +5198,7 @@ export default function App() {
         <div className="village-actions">
           {(
             [
+              ["story", "História", "Story"],
               ["contracts", "Contratos", "Contracts"],
               ["craft", "Criar Itens", "Craft"],
               ["forge", "Forja", "Forge"],
@@ -5637,6 +5745,17 @@ export default function App() {
           onTab={openJourney}
           onClose={closeJourney}
           onAction={(action) => setJourneyNotice(runAction(action))}
+        />
+      ) : null}
+
+      {talkTo ? (
+        <TalkWindow
+          npcId={talkTo}
+          lang={lang}
+          player={game.player}
+          notice={talkNotice}
+          onAction={(action) => setTalkNotice(runAction(action))}
+          onClose={closeTalk}
         />
       ) : null}
 

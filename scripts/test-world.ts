@@ -1,4 +1,4 @@
-import { INITIAL_SPAWNS, MAP_H, MAP_W, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/data.ts";
+import { EXITS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/data.ts";
 import { chebyshev, findKiteStep, stepMonsterToward } from "../src/game/combat.ts";
 import { createInitialState, getZoneAt, isWalkable, sameScreen } from "../src/game/helpers.ts";
 import type { MapMonster } from "../src/game/types.ts";
@@ -11,7 +11,7 @@ function assert(ok: boolean, describe: string, detail?: unknown) {
   failed += 1;
   console.error(`FAIL  ${describe}`, detail === undefined ? "" : JSON.stringify(detail));
 }
-const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && isWalkable(TILE_GRID[y][x]);
+const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && (isWalkable(TILE_GRID[y][x]) || TILE_GRID[y][x] === "gate");
 
 assert(TILE_GRID.length === MAP_H && TILE_GRID.every((row) => row.length === MAP_W), "the world grid is complete");
 
@@ -35,7 +35,21 @@ assert(trapped.length === 0, "no pocket of ground is cut off", trapped);
 const crossings = [...seen].map((key) => key.split(",").map(Number)).filter(([x, y]) =>
   [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([nx, ny]) => open(nx, ny) && !sameScreen(x, y, nx, ny)),
 );
-assert(crossings.length === 8, "two ways out, two tiles wide, seen from both sides", crossings);
+assert(crossings.length === 40 && EXITS.length === 20, "ten ways between screens, two tiles wide, seen from both sides", [crossings.length, EXITS.length]);
+const locked = new Set([`${player.x},${player.y}`]);
+const walk = [[player.x, player.y]];
+while (walk.length > 0) {
+  const [x, y] = walk.pop()!;
+  for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+    if (!open(nx, ny) || TILE_GRID[ny][nx] === "gate" || locked.has(`${nx},${ny}`)) continue;
+    locked.add(`${nx},${ny}`);
+    walk.push([nx, ny]);
+  }
+}
+const inside = INITIAL_SPAWNS.filter((spawn) => !locked.has(`${spawn.x},${spawn.y}`)).map((spawn) => getZoneAt(spawn.x, spawn.y));
+assert(inside.length > 0 && inside.every((zone) => zone === "fortress" || zone === "lair"), "the gate shuts off the fortress and the lair, and nothing else", inside);
+assert(NPCS.every((npc) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => locked.has(`${npc.x + dx},${npc.y + dy}`))), "everybody can be reached without the gate key");
+assert(GATHER_SPOTS.every((spot) => seen.has(`${spot.x},${spot.y}`)), "everything on the ground can be reached", GATHER_SPOTS.filter((spot) => !seen.has(`${spot.x},${spot.y}`)));
 const camped = INITIAL_SPAWNS.filter((spawn) => crossings.some(([x, y]) => chebyshev(x, y, spawn.x, spawn.y) < (spawn.templateId === "rat" ? 2 : 3)));
 assert(camped.length === 0, "no monster waits right behind an exit", camped);
 assert(new Set(INITIAL_SPAWNS.map((spawn) => spawn.uid)).size === INITIAL_SPAWNS.length, "monster ids are unique");
