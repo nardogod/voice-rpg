@@ -1,3 +1,4 @@
+import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import { BRANCHES, ITEMS, VOCATIONS } from "../src/game/data.ts";
 import { createInitialState, equipmentAttackBonus, equipmentDefense } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/parser.ts";
@@ -10,6 +11,12 @@ import {
   NATURALIST_REGEN,
   POISON_DAMAGE,
   POISON_TICKS,
+  BASIC_SCALE,
+  basicHit,
+  cooldownLeft,
+  drainedHealth,
+  effectsAfterCast,
+  spellHit,
   applySpellEffects,
   basicAttackDamage,
   combatEffectBadges,
@@ -82,7 +89,7 @@ for (const vocation of vocations) {
       `${vocation}/${branch} equips the branch starter weapon`,
       state.player.equippedWeapon?.id,
     );
-    assert(BRANCHES[branch].spells.length === 2, `${branch} has 2 signature spells`);
+    assert(BRANCHES[branch].spells.length === 8, `${branch} has 8 spells`);
   }
 }
 
@@ -100,10 +107,10 @@ assert(equipmentAttackBonus(berserker.player) > equipmentAttackBonus(guardian.pl
 assert(BRANCHES.guardian.spells.some((spell) => spell.id === "shield_slam"), "guardian has Shield Slam");
 assert(BRANCHES.guardian.spells.some((spell) => spell.kind === "shield"), "guardian has Guard");
 assert(BRANCHES.berserker.spells.some((spell) => spell.effect === "bleed"), "berserker has Bleed");
-assert(BRANCHES.elemental.spells.every((spell) => !spell.effect), "elemental bursts have no debuffs");
+assert(BRANCHES.elemental.spells.slice(0, 2).every((spell) => !spell.effect), "elemental signature bursts have no debuffs");
 assert(BRANCHES.curse.spells.some((spell) => spell.effect === "poison"), "curse has Poison");
 assert(BRANCHES.curse.spells.some((spell) => spell.effect === "blind"), "curse has Blind/Mute");
-assert(BRANCHES.classic.spells.every((spell) => spell.kind === "heal"), "classic healer has direct heals");
+assert(BRANCHES.classic.spells.slice(0, 2).every((spell) => spell.kind === "heal"), "classic healer has direct heals");
 assert(BRANCHES.naturalist.spells.some((spell) => spell.kind === "damage"), "naturalist has nature damage");
 assert(BRANCHES.sniper.spells.some((spell) => spell.effect === "precision"), "sniper has Precision Shot");
 assert(BRANCHES.hunter.spells.some((spell) => spell.effect === "snare"), "hunter has Snare");
@@ -114,7 +121,7 @@ assert(spellHitDamage(precision, 1, 0) === precision.maxVal * 2, "precision shot
 assert(spellHitDamage(BRANCHES.hunter.spells[0], 6, 0) === 12, "double shot deals two hits");
 assert(
   basicAttackDamage(createInitialState("archer", true, "pt", "sniper").player, 1, 0, 0) ===
-    (ITEMS.sniper_bow.maxDmg ?? 0),
+    Math.round((ITEMS.sniper_bow.maxDmg ?? 0) * BASIC_SCALE),
   "sniper basic shots use max weapon damage",
 );
 
@@ -270,6 +277,22 @@ memory.set(
 const migrated = applyPersistedProgress(createInitialState("archer", true, "en"));
 assert(migrated.player.vocation === "archer", "legacy paladin save loads as archer");
 assert(migrated.player.inventory.some((entry) => entry.item.id === "gold_coin"), "legacy paladin inventory migrates");
+
+// Newer effects
+const wounded = { hp: 30, maxHp: 100 };
+const spellOf = (branch: keyof typeof BRANCHES, id: string) => BRANCHES[branch].spells.find((spell) => spell.id === id)!;
+const execution = spellOf("berserker", "execute");
+assert(spellHit(EMPTY_EFFECTS, execution, wounded, 30, 0) === 2 * spellHit(EMPTY_EFFECTS, execution, { hp: 90, maxHp: 100 }, 30, 0), "finishing blows double on a weak monster");
+assert(drainedHealth(spellOf("curse", "life_drain"), 21) === 11 && drainedHealth(execution, 21) === 0, "only draining spells heal");
+const cried = effectsAfterCast(EMPTY_EFFECTS, spellOf("berserker", "battle_cry"));
+assert(basicHit(cried, 10) === 16 && cooldownLeft(cried, "battle_cry") === 5, "battle cry strengthens attacks and has to recharge");
+let resting = cried;
+for (let turn = 0; turn < 5; turn += 1) resting = decayControlEffects(resting);
+assert(cooldownLeft(resting, "battle_cry") === 0 && resting.rageTicks === 0, "buffs and waits run out");
+const target = createInitialState("knight", true, "pt", "berserker").player;
+const foe = { uid: "t", templateId: "orc", x: target.x + 1, y: target.y, hp: 99, maxHp: 99 };
+const blow = (weakened: boolean) => simulateMonsterTurn({ player: { ...target, hp: 500, maxHp: 500 }, monster: foe, monsters: [foe], weakened }).player.hp;
+assert(blow(true) > blow(false), "a weakened monster hits softer");
 
 if (failed > 0) {
   console.error(`\n${failed} vocation test(s) failed`);

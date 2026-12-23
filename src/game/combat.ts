@@ -1,5 +1,5 @@
 import { MAP_H, MAP_W, TILE_GRID } from "./data";
-import { isWalkable } from "./helpers";
+import { isWalkable, sameScreen } from "./helpers";
 import type {
   CombatTurnState,
   Direction,
@@ -67,7 +67,7 @@ export function findKiteStep(
     const nx = player.x + dx;
     const ny = player.y + dy;
     if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) continue;
-    if (!isWalkable(TILE_GRID[ny][nx])) continue;
+    if (!isWalkable(TILE_GRID[ny][nx]) || !sameScreen(nx, ny, player.x, player.y)) continue;
     if (monsters.some((entry) => entry.x === nx && entry.y === ny)) continue;
     const dist = chebyshev(nx, ny, monster.x, monster.y);
     const openness = tileOpenness(nx, ny, monsters);
@@ -95,7 +95,7 @@ export function stepMonsterToward(
   let bestDist = chebyshev(monster.x, monster.y, player.x, player.y);
   for (const option of options) {
     if (option.x < 0 || option.x >= MAP_W || option.y < 0 || option.y >= MAP_H) continue;
-    if (!isWalkable(TILE_GRID[option.y][option.x])) continue;
+    if (!isWalkable(TILE_GRID[option.y][option.x]) || !sameScreen(option.x, option.y, monster.x, monster.y)) continue;
     if (option.x === player.x && option.y === player.y) continue;
     if (monsters.some((entry) => entry.uid !== monster.uid && entry.x === option.x && entry.y === option.y)) {
       continue;

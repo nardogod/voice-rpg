@@ -84,7 +84,7 @@ localStorage.setItem(
 
 const migrated = applyPersistedProgress(createInitialState("knight", true, "pt"));
 assert(loadAccount().profiles.length === 1, "legacy save migrates into one default profile");
-assert(migrated.player.inventory.some((entry) => entry.item.id === "club"), "migrated profile keeps the backpack");
+assert(migrated.player.equipment.weapon?.id === "club" && !migrated.player.inventory.some((entry) => entry.item.id === "club"), "migrated profile keeps worn gear, without the old bag copy");
 assert(migrated.depot.some((entry) => entry.item.id === "chain_armor"), "migrated profile keeps the Global Depot");
 assert(loadSaveData().selectedVocation === "knight", "migrated save still exposes the selected vocation");
 

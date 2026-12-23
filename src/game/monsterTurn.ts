@@ -7,6 +7,7 @@ import type { Lang, MapMonster, PlayerState } from "./types";
 export const MONSTER_ACTIONS_PER_TURN = 2;
 export const MONSTER_ACTION_GAP_MS = 400;
 export const MONSTER_ACTION_DAMAGE_SCALE = 0.62;
+export const WEAKENED_DAMAGE = 0.65;
 
 export type MonsterActionKind = "step" | "attack" | "special" | "heal" | "miss" | "skip" | "blocked";
 
@@ -29,7 +30,7 @@ export function monsterSpecialKind(templateId: string, monster: MapMonster): "se
     return "self_heal";
   }
   if (templateId === "giant_spider") return "poison_bite";
-  if (templateId === "dwarf_soldier" || templateId === "orc") return "war_cry";
+  if (templateId === "dwarf_soldier" || templateId === "orc" || templateId === "orc_warlord") return "war_cry";
   return "second_strike";
 }
 
@@ -44,10 +45,11 @@ function applyHit(
   lang: Lang,
   labelPt: string,
   labelEn: string,
+  weakened: boolean,
 ): MonsterActionResult {
   const tpl = MONSTERS[monster.templateId];
   const scaled = scaledMonsterAttack(rawAtk);
-  const rawDmg = incomingDamage(player, scaled);
+  const rawDmg = Math.max(1, Math.round(incomingDamage(player, scaled) * (weakened ? WEAKENED_DAMAGE : 1)));
   const trained = trainShielding(player, lang);
   const nextHp = Math.max(0, trained.player.hp - rawDmg);
   const died = nextHp === 0;
@@ -82,6 +84,7 @@ export function executeMonsterAction(input: {
   actionIndex: number;
   snared: boolean;
   blinded: boolean;
+  weakened?: boolean;
   skipTaunt: boolean;
   aggro: { x: number; y: number };
   lang: Lang;
@@ -108,7 +111,7 @@ export function executeMonsterAction(input: {
     };
   }
 
-  if (input.blinded) {
+  if (input.blinded && !(tpl.boss && input.actionIndex === 0)) {
     return {
       player,
       monster,
@@ -170,6 +173,7 @@ export function executeMonsterAction(input: {
       lang,
       "acertou",
       "hit for",
+      Boolean(input.weakened),
     );
     return { ...hit, monsters: replaceMonster(monsters, monster), kind: "attack" };
   }
@@ -196,7 +200,7 @@ export function executeMonsterAction(input: {
   const rolled = input.rollAtk(tpl.minAtk, tpl.maxAtk) + bonus;
   const labelPt = special === "poison_bite" ? "mordeu com veneno e causou" : special === "war_cry" ? "gritou e golpeou" : "atacou de novo e causou";
   const labelEn = special === "poison_bite" ? "poison-bit for" : special === "war_cry" ? "cried out and hit for" : "struck again for";
-  const hit = applyHit(player, monster, rolled, lang, labelPt, labelEn);
+  const hit = applyHit(player, monster, rolled, lang, labelPt, labelEn, Boolean(input.weakened));
   return { ...hit, monsters: replaceMonster(monsters, monster), kind: "special" };
 }
 
@@ -206,6 +210,7 @@ export function simulateMonsterTurn(input: {
   monsters: MapMonster[];
   snared?: boolean;
   blinded?: boolean;
+  weakened?: boolean;
   skipTaunt?: boolean;
   aggro?: { x: number; y: number };
   lang?: Lang;
@@ -226,6 +231,7 @@ export function simulateMonsterTurn(input: {
       actionIndex,
       snared: Boolean(input.snared),
       blinded: Boolean(input.blinded),
+      weakened: input.weakened,
       skipTaunt: Boolean(input.skipTaunt),
       aggro: input.aggro ?? { x: player.x, y: player.y },
       lang,

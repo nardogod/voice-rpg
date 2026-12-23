@@ -1,7 +1,7 @@
-import { canCarry } from "./capacity";
+import { freeCap } from "./capacity";
 import { ITEMS } from "./data";
-import { addInventoryItem, applyEquip, applyUnequip, inventoryQty } from "./helpers";
-import type { BranchId, InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "./types";
+import { addInventoryItem, applyEquip, applyUnequip, removeInventoryItem } from "./helpers";
+import type { BranchId, EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
 const VOCATION_WEAPON_MESSAGE: Record<VocationId, { pt: string; en: string }> = {
   mage: {
@@ -80,6 +80,23 @@ export function ensureGuardianClub(player: PlayerState): PlayerState {
   return applyEquip(next, club);
 }
 
+/** Takes a piece off into the bag, or into the Depot when the character is over their capacity. */
+export function stashWorn(
+  player: PlayerState,
+  slot: EquipSlot,
+  depot: InventoryEntry[],
+): { player: PlayerState; depot: InventoryEntry[]; movedToDepot: boolean } {
+  const item = player.equipment[slot];
+  if (!item) return { player, depot, movedToDepot: false };
+  const next = applyUnequip(player, slot);
+  if (freeCap(next) >= 0) return { player: next, depot, movedToDepot: false };
+  return {
+    player: { ...next, inventory: removeInventoryItem(next.inventory, item.id) },
+    depot: addInventoryItem(depot, item),
+    movedToDepot: true,
+  };
+}
+
 export function unequipIllegalWeapon(
   player: PlayerState,
   depot: InventoryEntry[],
@@ -88,17 +105,6 @@ export function unequipIllegalWeapon(
   if (!weapon || weaponAllowedFor(player, weapon)) {
     return { player: ensureGuardianClub(player), depot, movedToDepot: false };
   }
-  let next = applyUnequip(player, "weapon");
-  if (inventoryQty(next.inventory, weapon.id) > 0) {
-    return { player: ensureGuardianClub(next), depot, movedToDepot: false };
-  }
-  if (canCarry(next, weapon, 1)) {
-    next = { ...next, inventory: addInventoryItem(next.inventory, weapon, 1) };
-    return { player: ensureGuardianClub(next), depot, movedToDepot: false };
-  }
-  const existing = depot.find((entry) => entry.item.id === weapon.id);
-  const nextDepot = existing
-    ? depot.map((entry) => (entry.item.id === weapon.id ? { ...entry, qty: entry.qty + 1 } : entry))
-    : [...depot, { item: weapon, qty: 1 }];
-  return { player: ensureGuardianClub(next), depot: nextDepot, movedToDepot: true };
+  const stashed = stashWorn(player, "weapon", depot);
+  return { ...stashed, player: ensureGuardianClub(stashed.player) };
 }

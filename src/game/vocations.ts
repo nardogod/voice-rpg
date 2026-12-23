@@ -1,13 +1,11 @@
 import { BRANCHES, VOCATIONS } from "./data";
-import { canCarry } from "./capacity";
 import {
   addInventoryItem,
   applyEquip,
-  applyUnequip,
   unequipBerserkerShield,
-  createStarterEquipment,
   getZoneAt,
   inventoryQty,
+  ownedEntries,
   normalizeText,
 } from "./helpers";
 import { TEST_ALLOW_VOCATION_SWITCH } from "./config";
@@ -16,14 +14,13 @@ import type {
   BranchId,
   CombatEffects,
   GameState,
-  InventoryEntry,
   Lang,
   PlayerState,
   SpellDef,
   VocationId,
 } from "./types";
 import { vocationPools } from "./stats";
-import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
+import { ensureGuardianClub, stashWorn, unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
 export const POISON_TICKS = 3;
@@ -32,6 +29,16 @@ export const BLEED_TICKS = 3;
 export const BLIND_TURNS = 2;
 export const SNARE_TURNS = 2;
 export const NATURALIST_REGEN = 2;
+export const BURN_DAMAGE = 5;
+export const REGEN_HEAL = 6;
+export const EFFECT_TURNS = 3;
+export const WEAKEN_TURNS = 2;
+/** Skills with a weapon carry a fight; plain swings alone do not. */
+export const BASIC_SCALE = 0.7;
+export const RAGE_BONUS = 1.6;
+export const MARK_BONUS = 1.3;
+/** Below this share of its health, a monster takes double damage from finishing blows. */
+export const EXECUTE_BELOW = 0.35;
 export const GUARDIAN_DEFENSE = 3;
 export const BERSERKER_ATTACK = 2;
 
@@ -40,6 +47,12 @@ export const EMPTY_EFFECTS: CombatEffects = {
   bleedTicks: 0,
   blindTicks: 0,
   snareTicks: 0,
+  burnTicks: 0,
+  weakTicks: 0,
+  markTicks: 0,
+  rageTicks: 0,
+  regenTicks: 0,
+  cooldowns: {},
 };
 
 export const VOCATION_IDS: VocationId[] = ["knight", "mage", "healer", "archer"];
@@ -108,7 +121,7 @@ export function getBranch(branch: BranchId): BranchDef {
   return BRANCHES[branch];
 }
 
-export function activeSpells(player: PlayerState): [SpellDef, SpellDef] {
+export function activeSpells(player: PlayerState): BranchDef["spells"] {
   return BRANCHES[player.branch].spells;
 }
 
@@ -125,7 +138,66 @@ export function applySpellEffects(effects: CombatEffects, spell: SpellDef): Comb
   if (spell.effect === "bleed") return { ...effects, bleedTicks: BLEED_TICKS };
   if (spell.effect === "blind") return { ...effects, blindTicks: BLIND_TURNS };
   if (spell.effect === "snare") return { ...effects, snareTicks: SNARE_TURNS };
+  if (spell.effect === "stun") return { ...effects, blindTicks: Math.max(1, effects.blindTicks) };
+  if (spell.effect === "burn") return { ...effects, burnTicks: EFFECT_TURNS };
+  if (spell.effect === "weaken") return { ...effects, weakTicks: WEAKEN_TURNS };
+  if (spell.effect === "mark") return { ...effects, markTicks: EFFECT_TURNS };
+  if (spell.effect === "rage") return { ...effects, rageTicks: EFFECT_TURNS };
+  if (spell.effect === "regen") return { ...effects, regenTicks: EFFECT_TURNS };
   return effects;
+}
+
+/** What a cast in combat leaves behind: its effect and the wait until it is ready again. */
+export function effectsAfterCast(effects: CombatEffects, spell: SpellDef): CombatEffects {
+  const next = applySpellEffects(effects, spell);
+  return spell.cooldown ? { ...next, cooldowns: { ...next.cooldowns, [spell.id]: spell.cooldown } } : next;
+}
+
+export function cooldownLeft(effects: CombatEffects, spellId: string): number {
+  return effects.cooldowns[spellId] ?? 0;
+}
+
+/** Shields count monster hits, and a monster acts twice per turn. */
+export function shieldHits(spell: SpellDef): number {
+  return (spell.turns ?? 1) * 2;
+}
+
+function perTurn(base: number, level: number): number {
+  return base + Math.floor((level - 1) / 2);
+}
+
+/** Final damage of a basic attack once buffs and marks are counted. */
+export function basicHit(effects: CombatEffects, damage: number): number {
+  return Math.round(damage * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1));
+}
+
+/** Final damage of a spell and how much of it returns as health. */
+export function spellHit(
+  effects: CombatEffects,
+  spell: SpellDef,
+  monster: { hp: number; maxHp: number },
+  rolled: number,
+  bonus: number,
+): number {
+  const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
+  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * (effects.markTicks > 0 ? MARK_BONUS : 1));
+}
+
+export function drainedHealth(spell: SpellDef, damage: number): number {
+  return spell.effect === "drain" ? Math.ceil(damage / 2) : 0;
+}
+
+/** Strongest direct hit ready right now, for actions that pick a spell on their own. */
+export function strongestSpell(player: PlayerState, effects: CombatEffects): SpellDef | null {
+  const ready = BRANCHES[player.branch].spells.filter(
+    (spell) =>
+      spell.kind === "damage" &&
+      spell.effect !== "blind" &&
+      player.learnedSpells.includes(spell.id) &&
+      player.mana >= spell.manaCost &&
+      cooldownLeft(effects, spell.id) === 0,
+  );
+  return ready.sort((a, b) => spellHitDamage(b, b.maxVal, 0) - spellHitDamage(a, a.maxVal, 0))[0] ?? null;
 }
 
 export function spellHitDamage(spell: SpellDef, rolled: number, spellBonus: number): number {
@@ -142,9 +214,8 @@ export function basicAttackDamage(
   gearAtk = 0,
 ): number {
   const precise = player.branch === "sniper" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
-  const raw = precise + gearAtk;
-  if (player.branch === "guardian") return Math.max(1, Math.floor(raw * 0.7));
-  return raw;
+  const raw = (precise + gearAtk) * BASIC_SCALE;
+  return Math.max(1, player.branch === "guardian" ? Math.floor(raw * 0.75) : Math.round(raw));
 }
 
 export function monsterMissesFromControl(effects: CombatEffects): boolean {
@@ -160,8 +231,19 @@ export function decayControlEffects(effects: CombatEffects): CombatEffects {
     ...effects,
     blindTicks: Math.max(0, effects.blindTicks - 1),
     snareTicks: Math.max(0, effects.snareTicks - 1),
+    weakTicks: Math.max(0, effects.weakTicks - 1),
+    markTicks: Math.max(0, effects.markTicks - 1),
+    rageTicks: Math.max(0, effects.rageTicks - 1),
+    cooldowns: Object.fromEntries(Object.entries(effects.cooldowns).flatMap(([id, left]) => (left > 1 ? [[id, left - 1]] : []))),
   };
 }
+
+/** Mana that comes back every combat turn. Casters live on it. */
+export function manaPerTurn(player: PlayerState): number {
+  return MANA_PER_TURN[player.vocation] + Math.floor(player.level / 4);
+}
+
+const MANA_PER_TURN: Record<VocationId, number> = { knight: 1, archer: 2, mage: 3, healer: 3 };
 
 export function tickCombatEffects(
   state: GameState,
@@ -178,25 +260,44 @@ export function tickCombatEffects(
   let nextHp = monster.hp;
   let effects = { ...state.effects };
   let player = state.player;
+  const poison = perTurn(POISON_DAMAGE, player.level);
+  const bleed = perTurn(BLEED_DAMAGE, player.level);
+  const burn = perTurn(BURN_DAMAGE, player.level);
 
   if (effects.poisonTicks > 0) {
-    nextHp = Math.max(0, nextHp - POISON_DAMAGE);
+    nextHp = Math.max(0, nextHp - poison);
     effects = { ...effects, poisonTicks: effects.poisonTicks - 1 };
     notes.push(
       lang === "pt"
-        ? `Veneno causa ${POISON_DAMAGE} de dano (HP ${nextHp}/${monster.maxHp}).`
-        : `Poison deals ${POISON_DAMAGE} damage (HP ${nextHp}/${monster.maxHp}).`,
+        ? `Veneno causa ${poison} de dano (HP ${nextHp}/${monster.maxHp}).`
+        : `Poison deals ${poison} damage (HP ${nextHp}/${monster.maxHp}).`,
     );
   }
   if (effects.bleedTicks > 0 && nextHp > 0) {
-    nextHp = Math.max(0, nextHp - BLEED_DAMAGE);
+    nextHp = Math.max(0, nextHp - bleed);
     effects = { ...effects, bleedTicks: effects.bleedTicks - 1 };
     notes.push(
       lang === "pt"
-        ? `Sangramento causa ${BLEED_DAMAGE} de dano (HP ${nextHp}/${monster.maxHp}).`
-        : `Bleed deals ${BLEED_DAMAGE} damage (HP ${nextHp}/${monster.maxHp}).`,
+        ? `Sangramento causa ${bleed} de dano (HP ${nextHp}/${monster.maxHp}).`
+        : `Bleed deals ${bleed} damage (HP ${nextHp}/${monster.maxHp}).`,
     );
   }
+  if (effects.burnTicks > 0 && nextHp > 0) {
+    nextHp = Math.max(0, nextHp - burn);
+    effects = { ...effects, burnTicks: effects.burnTicks - 1 };
+    notes.push(
+      lang === "pt"
+        ? `Fogo causa ${burn} de dano (HP ${nextHp}/${monster.maxHp}).`
+        : `Fire deals ${burn} damage (HP ${nextHp}/${monster.maxHp}).`,
+    );
+  }
+  if (effects.regenTicks > 0 && player.hp > 0 && !player.dead) {
+    const healed = Math.min(player.maxHp, player.hp + perTurn(REGEN_HEAL, player.level));
+    if (healed > player.hp) notes.push(lang === "pt" ? `A cura continua: +${healed - player.hp} HP.` : `Healing continues: +${healed - player.hp} HP.`);
+    player = { ...player, hp: healed };
+    effects = { ...effects, regenTicks: effects.regenTicks - 1 };
+  }
+  player = { ...player, mana: Math.min(player.maxMana, player.mana + manaPerTurn(player)) };
   if (player.branch === "naturalist" && player.hp > 0 && !player.dead) {
     const healed = Math.min(player.maxHp, player.hp + NATURALIST_REGEN);
     const gained = healed - player.hp;
@@ -229,15 +330,15 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
   if (state.effects.poisonTicks > 0) {
     badges.push(
       lang === "pt"
-        ? `Veneno ${state.effects.poisonTicks}×${POISON_DAMAGE}`
-        : `Poison ${state.effects.poisonTicks}×${POISON_DAMAGE}`,
+        ? `Veneno ${state.effects.poisonTicks}×${perTurn(POISON_DAMAGE, state.player.level)}`
+        : `Poison ${state.effects.poisonTicks}×${perTurn(POISON_DAMAGE, state.player.level)}`,
     );
   }
   if (state.effects.bleedTicks > 0) {
     badges.push(
       lang === "pt"
-        ? `Sangramento ${state.effects.bleedTicks}×${BLEED_DAMAGE}`
-        : `Bleed ${state.effects.bleedTicks}×${BLEED_DAMAGE}`,
+        ? `Sangramento ${state.effects.bleedTicks}×${perTurn(BLEED_DAMAGE, state.player.level)}`
+        : `Bleed ${state.effects.bleedTicks}×${perTurn(BLEED_DAMAGE, state.player.level)}`,
     );
   }
   if (state.effects.blindTicks > 0) {
@@ -247,6 +348,13 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
         : `Blind/Mute ${state.effects.blindTicks}`,
     );
   }
+  const pt = lang === "pt";
+  const { burnTicks, weakTicks, markTicks, rageTicks, regenTicks } = state.effects;
+  if (burnTicks > 0) badges.push(`${pt ? "Em chamas" : "Burning"} ${burnTicks}×${perTurn(BURN_DAMAGE, state.player.level)}`);
+  if (weakTicks > 0) badges.push(`${pt ? "Enfraquecido" : "Weakened"} ${weakTicks}`);
+  if (markTicks > 0) badges.push(`${pt ? "Marcado" : "Marked"} ${markTicks}`);
+  if (rageTicks > 0) badges.push(`${pt ? "Fúria" : "Rage"} ${rageTicks}`);
+  if (regenTicks > 0) badges.push(`${pt ? "Curando" : "Healing"} ${regenTicks}`);
   if (state.effects.snareTicks > 0) {
     badges.push(lang === "pt" ? `Armadilha ${state.effects.snareTicks}` : `Snare ${state.effects.snareTicks}`);
   }
@@ -261,17 +369,6 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
 export function applyClassLoadout(player: PlayerState, vocation: VocationId, branch: BranchId): PlayerState {
   const voc = VOCATIONS[vocation];
   const branchDef = BRANCHES[branch];
-  let inventory = player.inventory;
-  const weapon = branchDef.starterWeapon;
-  if (inventoryQty(inventory, weapon.id) <= 0) {
-    inventory = addInventoryItem(inventory, weapon);
-  }
-  const gear = voc.starterGear;
-  for (const piece of [gear.head, gear.armor, gear.legs, gear.boots, gear.shield]) {
-    if (piece && inventoryQty(inventory, piece.id) <= 0) {
-      inventory = addInventoryItem(inventory, piece);
-    }
-  }
   const pools = vocationPools({ ...player, vocation, branch, level: player.level });
   let next: PlayerState = {
     ...player,
@@ -281,14 +378,15 @@ export function applyClassLoadout(player: PlayerState, vocation: VocationId, bra
     maxMana: pools.maxMana,
     hp: pools.maxHp,
     mana: pools.maxMana,
-    inventory,
-    equipment: createStarterEquipment({ ...voc, starterWeapon: weapon }),
-    equippedWeapon: weapon,
     shieldTurns: 0,
   };
-  next = applyEquip(next, weapon);
-  if (!gear.shield || branch === "berserker") {
-    next = applyUnequip(next, "shield");
+  const gear = voc.starterGear;
+  for (const piece of [branchDef.starterWeapon, gear.head, gear.armor, gear.legs, gear.boots, gear.shield]) {
+    if (!piece) continue;
+    if (inventoryQty(ownedEntries(next), piece.id) <= 0) {
+      next = { ...next, inventory: addInventoryItem(next.inventory, piece) };
+    }
+    next = applyEquip(next, piece);
   }
   return ensureGuardianClub(unequipBerserkerShield(next));
 }
@@ -297,28 +395,6 @@ export const PERMANENT_VOCATION_MESSAGE_PT =
   "Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.";
 export const PERMANENT_VOCATION_MESSAGE_EN =
   "Your vocation is permanent! Create another character in Account to play another class.";
-
-function stashEquippedSlot(
-  player: PlayerState,
-  slot: "weapon" | "shield",
-  depot: InventoryEntry[],
-): { player: PlayerState; depot: InventoryEntry[]; movedToDepot: boolean } {
-  const item = player.equipment[slot];
-  if (!item) return { player, depot, movedToDepot: false };
-  let next = applyUnequip(player, slot);
-  if (inventoryQty(next.inventory, item.id) > 0) {
-    return { player: next, depot, movedToDepot: false };
-  }
-  if (canCarry(next, item, 1)) {
-    next = { ...next, inventory: addInventoryItem(next.inventory, item, 1) };
-    return { player: next, depot, movedToDepot: false };
-  }
-  const existing = depot.find((entry) => entry.item.id === item.id);
-  const nextDepot = existing
-    ? depot.map((entry) => (entry.item.id === item.id ? { ...entry, qty: entry.qty + 1 } : entry))
-    : [...depot, { item, qty: 1 }];
-  return { player: next, depot: nextDepot, movedToDepot: true };
-}
 
 export function switchClass(
   state: GameState,
@@ -367,12 +443,16 @@ export function switchClass(
     };
   }
   const hadShield = Boolean(state.player.equipment.shield);
-  const stashedWeapon = stashEquippedSlot(state.player, "weapon", state.depot);
-  const stashedShield = stashEquippedSlot(stashedWeapon.player, "shield", stashedWeapon.depot);
-  const loaded = applyClassLoadout(stashedShield.player, vocation, branch);
-  const cleaned = unequipIllegalWeapon(loaded, stashedShield.depot);
+  // Capacity depends on the vocation, so the old gear is weighed against the new one.
+  let stashed = { player: { ...state.player, vocation, branch }, depot: state.depot, movedToDepot: false };
+  for (const slot of ["weapon", "shield", "head", "armor", "legs", "boots"] as const) {
+    const next = stashWorn(stashed.player, slot, stashed.depot);
+    stashed = { ...next, movedToDepot: stashed.movedToDepot || next.movedToDepot };
+  }
+  const loaded = applyClassLoadout(stashed.player, vocation, branch);
+  const cleaned = unequipIllegalWeapon(loaded, stashed.depot);
   const player = ensureGuardianClub(cleaned.player);
-  const movedToDepot = stashedWeapon.movedToDepot || stashedShield.movedToDepot || cleaned.movedToDepot;
+  const movedToDepot = stashed.movedToDepot || cleaned.movedToDepot;
   const vocName = lang === "pt" ? voc.namePt : voc.name;
   const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
   const weaponName = lang === "pt" ? branchDef.starterWeapon.namePt : branchDef.starterWeapon.name;
@@ -384,8 +464,8 @@ export function switchClass(
       : "";
   const depotNote = movedToDepot
     ? lang === "pt"
-      ? " A arma incompatível foi para o Depot porque a mochila estava cheia."
-      : " The incompatible weapon went to the Depot because the backpack was full."
+      ? " O equipamento antigo que não coube na mochila foi para o Depot."
+      : " Old gear that did not fit in the backpack went to the Depot."
     : "";
   return {
     ok: true,

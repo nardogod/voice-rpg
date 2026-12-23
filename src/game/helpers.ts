@@ -1,9 +1,12 @@
+import { createProgress } from "./progress";
 import {
   BRANCHES,
   ITEMS,
   MAP_H,
   MAP_W,
   TILE_GRID,
+  VIEW_H,
+  VIEW_W,
   VOCATIONS,
   ALL_SPELLS,
   STARTER_SPELL,
@@ -36,6 +39,12 @@ const EMPTY_EFFECTS: CombatEffects = {
   bleedTicks: 0,
   blindTicks: 0,
   snareTicks: 0,
+  burnTicks: 0,
+  weakTicks: 0,
+  markTicks: 0,
+  rageTicks: 0,
+  regenTicks: 0,
+  cooldowns: {},
 };
 
 export function isWalkable(tile: TileType): boolean {
@@ -51,7 +60,14 @@ export function isWalkable(tile: TileType): boolean {
   );
 }
 
+/** Fights stay on the screen where they began. */
+export function sameScreen(ax: number, ay: number, bx: number, by: number): boolean {
+  return Math.floor(ax / VIEW_W) === Math.floor(bx / VIEW_W) && Math.floor(ay / VIEW_H) === Math.floor(by / VIEW_H);
+}
+
 export function getZoneAt(x: number, y: number): ZoneId {
+  if (y >= VIEW_H) return "forest";
+  if (x >= VIEW_W) return "mine";
   if (x <= 9 && y >= 6) return "village";
   if (x <= 8 && y <= 5) return "caves";
   if (x >= 12) return "havoc";
@@ -121,24 +137,16 @@ export function createStarterDepot(): InventoryEntry[] {
 }
 
 export function createStarterInventory(voc: VocationDef, weapon: ItemDef = voc.starterWeapon, branchId?: BranchId): InventoryEntry[] {
+  // Worn gear lives in the equipment slots only, never in the bag as well.
   const entries: InventoryEntry[] = [
     { item: ITEMS.gold_coin, qty: 20 },
-    { item: weapon, qty: 1 },
     { item: ITEMS.health_potion, qty: 1 },
   ];
   for (const extra of starterBackpackExtras(voc.id, branchId)) {
     if (extra.id === weapon.id) continue;
     entries.push({ item: extra, qty: 1 });
   }
-  for (const piece of [
-    voc.starterGear.head,
-    voc.starterGear.armor,
-    voc.starterGear.legs,
-    voc.starterGear.boots,
-    voc.starterGear.shield,
-  ]) {
-    if (piece) entries.push({ item: piece, qty: 1 });
-  }
+  if (branchId === "berserker" && voc.starterGear.shield) entries.push({ item: voc.starterGear.shield, qty: 1 });
   return entries;
 }
 
@@ -150,20 +158,14 @@ export function equipmentAttackBonus(player: PlayerState): number {
   return basicAttackBonus(player);
 }
 
-export function isItemEquipped(player: PlayerState, itemId: string): boolean {
-  return (
-    player.equipment.weapon?.id === itemId ||
-    player.equipment.head?.id === itemId ||
-    player.equipment.armor?.id === itemId ||
-    player.equipment.legs?.id === itemId ||
-    player.equipment.boots?.id === itemId ||
-    player.equipment.shield?.id === itemId ||
-    player.equippedRing?.id === itemId
-  );
+export function wornItems(player: PlayerState): ItemDef[] {
+  const { weapon, shield, head, armor, legs, boots } = player.equipment;
+  return [weapon, shield, head, armor, legs, boots, player.equippedRing].filter((item): item is ItemDef => Boolean(item));
 }
 
-export function equippedCount(player: PlayerState, itemId: string): number {
-  return isItemEquipped(player, itemId) ? 1 : 0;
+/** Bag plus worn gear, for commands that only need to know whether the player owns something. */
+export function ownedEntries(player: PlayerState): InventoryEntry[] {
+  return wornItems(player).reduce((entries, item) => addInventoryItem(entries, item), player.inventory);
 }
 
 export function berserkerCannotUseShield(player: PlayerState, item?: ItemDef | null): boolean {
@@ -182,27 +184,24 @@ export function applyEquip(player: PlayerState, item: ItemDef): PlayerState {
   if (!slot) return player;
   if (berserkerCannotUseShield(player, item)) return player;
   if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return player;
-  if (slot === "ring") {
-    return { ...player, equippedRing: item };
-  }
-  const equipment: EquipmentState = { ...player.equipment, [slot]: item };
-  return {
-    ...player,
-    equipment,
-    equippedWeapon: equipment.weapon,
-  };
+  const current = slot === "ring" ? player.equippedRing : player.equipment[slot];
+  if (current?.id === item.id) return player;
+  // The new piece leaves the bag and the old one takes its place there.
+  let inventory = removeInventoryItem(player.inventory, item.id);
+  if (current) inventory = addInventoryItem(inventory, current);
+  return withSlot({ ...player, inventory }, slot, item);
 }
 
 export function applyUnequip(player: PlayerState, slot: EquipSlot | "ring"): PlayerState {
-  if (slot === "ring") {
-    return { ...player, equippedRing: null };
-  }
-  const equipment: EquipmentState = { ...player.equipment, [slot]: null };
-  return {
-    ...player,
-    equipment,
-    equippedWeapon: equipment.weapon,
-  };
+  const current = slot === "ring" ? player.equippedRing : player.equipment[slot];
+  if (!current) return player;
+  return withSlot({ ...player, inventory: addInventoryItem(player.inventory, current) }, slot, null);
+}
+
+function withSlot(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef | null): PlayerState {
+  if (slot === "ring") return { ...player, equippedRing: item };
+  const equipment: EquipmentState = { ...player.equipment, [slot]: item };
+  return { ...player, equipment, equippedWeapon: equipment.weapon };
 }
 
 export function getZoneName(zone: ZoneId, lang: Lang): string {
@@ -216,6 +215,10 @@ export function getZoneName(zone: ZoneId, lang: Lang): string {
         return "Cavernas dos Anões";
       case "havoc":
         return "Planícies do Caos";
+      case "forest":
+        return "Floresta dos Lobos";
+      case "mine":
+        return "Mina Abandonada";
     }
   }
   switch (zone) {
@@ -227,6 +230,10 @@ export function getZoneName(zone: ZoneId, lang: Lang): string {
       return "Dwarf Caves";
     case "havoc":
       return "Plains of Havoc";
+    case "forest":
+      return "Wolf Forest";
+    case "mine":
+      return "Abandoned Mine";
   }
 }
 
@@ -277,6 +284,7 @@ export function createInitialState(
       inventory: createStarterInventory(voc, weapon, branch),
       skills: starterSkills(),
       learnedSpells: starterLearnedSpells(),
+      progress: createProgress(),
     },
     monsters: createInitialMonsters(),
     activeMonsterUid: null,
@@ -332,24 +340,37 @@ export function findOwnedItemByQuery(
 ): InventoryEntry | null {
   const q = normalizeText(rawQuery);
   if (!q) return null;
+  // An exact name wins, so "club" is never read as "wooden club".
+  let partial: InventoryEntry | null = null;
   for (const entry of inv) {
     const names = [entry.item.name, entry.item.namePt, ...entry.item.aliases].map(normalizeText);
-    if (names.some((n: string) => n === q || q.includes(n) || n.includes(q))) {
-      return entry;
-    }
+    if (names.slice(0, 2).includes(q)) return entry;
+    if (!partial && names.some((n: string) => n === q || q.includes(n) || n.includes(q))) partial = entry;
   }
-  return null;
+  return partial;
+}
+
+/** What a bag command refers to: the stack in the bag, or the worn piece that has to come off first. */
+export function findInBag(player: PlayerState, rawQuery: string): { entry: InventoryEntry | null; worn: ItemDef | null } {
+  const item = findOwnedItemByQuery(ownedEntries(player), rawQuery)?.item;
+  const entry = player.inventory.find((row) => row.item.id === item?.id) ?? null;
+  return { entry, worn: entry ? null : (item ?? null) };
 }
 
 export function findSpellInList(spells: SpellDef[], rawQuery: string): SpellDef | null {
   const q = normalizeText(rawQuery);
+  // The longest name wins, so "chuva de fogo" is never taken for plain "fogo".
+  let best: SpellDef | null = null;
+  let length = 0;
   for (const sp of spells) {
-    const names = [sp.name, sp.namePt, ...sp.aliases].map(normalizeText);
-    if (names.some((n: string) => q.includes(n))) {
-      return sp;
+    for (const name of [sp.name, sp.namePt, ...sp.aliases].map(normalizeText)) {
+      if (name.length > length && q.includes(name)) {
+        best = sp;
+        length = name.length;
+      }
     }
   }
-  return null;
+  return best;
 }
 
 export function findVocationSpell(voc: VocationDef, rawQuery: string, branchId?: BranchId): SpellDef | null {
@@ -358,14 +379,7 @@ export function findVocationSpell(voc: VocationDef, rawQuery: string, branchId?:
 }
 
 export function findAnyKnownSpell(rawQuery: string): SpellDef | null {
-  const q = normalizeText(rawQuery);
-  for (const sp of ALL_SPELLS) {
-    const names = [sp.name, sp.namePt, ...sp.aliases].map(normalizeText);
-    if (names.some((n: string) => q.includes(n))) {
-      return sp;
-    }
-  }
-  return null;
+  return findSpellInList(ALL_SPELLS, rawQuery);
 }
 
 export function isNearTile(px: number, py: number, target: TileType): boolean {

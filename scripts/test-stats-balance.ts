@@ -81,12 +81,12 @@ const berserker = createInitialState("knight", true, "pt", "berserker").player;
 const guardianDelta = levelUpDelta(guardian, 2, 3);
 const summary = formatLevelUpSummary(guardianDelta, "pt");
 assert(
-  summary === "⭐ LEVEL UP! Nível 2 → 3: +6 HP, +3 MP, +1 ATK, +3 DEF, +1 MAG, +1 ARQ, +25 Cap",
+  summary === "⭐ LEVEL UP! Nível 2 → 3: +6 HP, +3 MP, +1 ATK, +2 DEF, +1 MAG, +1 ARQ, +25 Cap",
   "guardian level-up summary lists exact gains",
   summary,
 );
 const berserkerDelta = levelUpDelta(berserker, 1, 2);
-assert(berserkerDelta.atk === 3 && berserkerDelta.def === 1 && berserkerDelta.hp === 4, "berserker level-up delta matches branch growth", berserkerDelta);
+assert(berserkerDelta.atk === 3 && berserkerDelta.def === 1 && berserkerDelta.hp === 10, "berserker level-up delta matches branch growth", berserkerDelta);
 
 const wolfHit = 6;
 const spiderHit = 19;

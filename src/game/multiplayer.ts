@@ -1,5 +1,6 @@
+import { createProgress } from "./progress";
 import mqtt, { type MqttClient } from "mqtt";
-import { ITEMS } from "./data";
+import { MAP_H, MAP_W, ITEMS } from "./data";
 import { statsForLevel } from "./death";
 import type {
   BranchId,
@@ -18,6 +19,10 @@ export const PRESENCE_HEARTBEAT_MS = 4000;
 export const STALE_PEER_MS = 15000;
 export const SPEECH_BUBBLE_MS = 4500;
 export const SHARED_XP_RADIUS = 6;
+/** Older clients trade without offer revisions, so trades with them must never open. */
+export const TRADE_PROTOCOL = 2;
+export const RECONNECT_BASE_MS = 1000;
+export const RECONNECT_MAX_MS = 30000;
 
 export const MQTT_BROKERS = [
   "wss://broker.emqx.io:8084/mqtt",
@@ -192,6 +197,7 @@ export interface TradeRequestPacket {
   fromName: string;
   toId: string;
   tradeId: string;
+  protocol: typeof TRADE_PROTOCOL;
   updatedAt: number;
 }
 
@@ -201,6 +207,7 @@ export interface TradeAcceptPacket {
   id: string;
   toId: string;
   tradeId: string;
+  protocol: typeof TRADE_PROTOCOL;
   updatedAt: number;
 }
 
@@ -219,6 +226,7 @@ export interface TradeOfferPacket {
   id: string;
   tradeId: string;
   stacks: TradeStackWire[];
+  rev: number;
   updatedAt: number;
 }
 
@@ -227,6 +235,8 @@ export interface TradeConfirmPacket {
   packetId: string;
   id: string;
   tradeId: string;
+  senderRev: number;
+  receiverRev: number;
   updatedAt: number;
 }
 
@@ -262,7 +272,8 @@ export type MultiplayerMessage =
 export interface MultiplayerTransport {
   connect(worldId: string): Promise<void>;
   disconnect(): void;
-  publish(message: MultiplayerMessage): void;
+  /** Returns false when the message could not be sent because the room is offline. */
+  publish(message: MultiplayerMessage): boolean;
   onMessage(handler: (message: MultiplayerMessage) => void): void;
   onStatus(handler: (status: ConnectionStatus) => void): void;
 }
@@ -423,6 +434,7 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
       magic: { level: 0, tries: 0 },
     },
     learnedSpells: ["exura"],
+    progress: createProgress(),
   };
 }
 
@@ -483,8 +495,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
 
     if (row.type === "presence") {
       const name = asString(row.name, 24);
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       const facing = DIRECTIONS.includes(row.facing as Direction) ? (row.facing as Direction) : null;
       const vocation = VOCATIONS.includes(row.vocation as VocationId) ? (row.vocation as VocationId) : null;
       const branch = BRANCHES.includes(row.branch as BranchId) ? (row.branch as BranchId) : null;
@@ -501,8 +513,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
     if (row.type === "chat") {
       const name = asString(row.name, 24);
       const text = asString(row.text, 140);
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       if (!name || !text || x == null || y == null) return null;
       return { type: "chat", packetId, id, name, text, x, y, updatedAt };
     }
@@ -524,8 +536,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const uid = asString(row.uid, 40);
       const damage = asInt(row.damage, 0, 9999);
       const hp = asInt(row.hp, 0, 99999);
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       if (!attackerId || !uid || damage == null || hp == null || x == null || y == null) return null;
       return { type: "monster_hit", packetId, id, attackerId, uid, damage, hp, x, y, updatedAt };
     }
@@ -534,8 +546,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const killerId = asString(row.killerId, 64);
       const uid = asString(row.uid, 40);
       const xp = asInt(row.xp, 0, 99999);
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       const contributors = Array.isArray(row.contributors)
         ? row.contributors.map((entry) => asString(entry, 64)).filter((entry): entry is string => Boolean(entry))
         : [];
@@ -546,8 +558,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
     if (row.type === "monster_respawn") {
       const uid = asString(row.uid, 40);
       const templateId = asString(row.templateId, 40);
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       const hp = asInt(row.hp, 1, 99999);
       const maxHp = asInt(row.maxHp, 1, 99999);
       if (!uid || !templateId || x == null || y == null || hp == null || maxHp == null) return null;
@@ -584,15 +596,15 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const healerName = asString(row.healerName, 24);
       const targetId = asString(row.targetId, 64);
       const amount = asInt(row.amount, 1, 9999);
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       if (!healerName || !targetId || amount == null || x == null || y == null) return null;
       return { type: "party_heal", packetId, id, healerName, targetId, amount, x, y, updatedAt };
     }
 
     if (row.type === "taunt") {
-      const x = asInt(row.x, 0, 17);
-      const y = asInt(row.y, 0, 11);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
       const radius = asInt(row.radius, 1, 12);
       const turns = asInt(row.turns, 1, 12);
       if (x == null || y == null || radius == null || turns == null) return null;
@@ -603,15 +615,17 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const fromName = asString(row.fromName, 24);
       const toId = asString(row.toId, 64);
       const tradeId = asString(row.tradeId, 80);
-      if (!fromName || !toId || !tradeId) return null;
-      return { type: "trade_request", packetId, id, fromName, toId, tradeId, updatedAt };
+      if (!fromName || !toId || !tradeId || row.protocol !== TRADE_PROTOCOL) return null;
+      return { type: "trade_request", packetId, id, fromName, toId, tradeId, protocol: TRADE_PROTOCOL, updatedAt };
     }
 
     if (row.type === "trade_accept" || row.type === "trade_decline") {
       const toId = asString(row.toId, 64);
       const tradeId = asString(row.tradeId, 80);
       if (!toId || !tradeId) return null;
-      return { type: row.type, packetId, id, toId, tradeId, updatedAt };
+      if (row.type === "trade_decline") return { type: "trade_decline", packetId, id, toId, tradeId, updatedAt };
+      if (row.protocol !== TRADE_PROTOCOL) return null;
+      return { type: "trade_accept", packetId, id, toId, tradeId, protocol: TRADE_PROTOCOL, updatedAt };
     }
 
     if (row.type === "trade_offer") {
@@ -626,14 +640,23 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
             })
             .filter((entry): entry is { itemId: string; qty: number } => Boolean(entry))
         : [];
-      if (!tradeId) return null;
-      return { type: "trade_offer", packetId, id, tradeId, stacks, updatedAt };
+      const rev = asInt(row.rev, 1, Number.MAX_SAFE_INTEGER);
+      if (!tradeId || rev == null) return null;
+      return { type: "trade_offer", packetId, id, tradeId, stacks, rev, updatedAt };
     }
 
-    if (row.type === "trade_confirm" || row.type === "trade_cancel") {
+    if (row.type === "trade_confirm") {
+      const tradeId = asString(row.tradeId, 80);
+      const senderRev = typeof row.senderRev === "number" ? asInt(row.senderRev, 0, Number.MAX_SAFE_INTEGER) : null;
+      const receiverRev = typeof row.receiverRev === "number" ? asInt(row.receiverRev, 0, Number.MAX_SAFE_INTEGER) : null;
+      if (!tradeId || senderRev == null || receiverRev == null) return null;
+      return { type: "trade_confirm", packetId, id, tradeId, senderRev, receiverRev, updatedAt };
+    }
+
+    if (row.type === "trade_cancel") {
       const tradeId = asString(row.tradeId, 80);
       if (!tradeId) return null;
-      return { type: row.type, packetId, id, tradeId, updatedAt };
+      return { type: "trade_cancel", packetId, id, tradeId, updatedAt };
     }
 
     return null;
@@ -714,7 +737,8 @@ export function applyRemoteMonsterHit(monsters: MapMonster[], packet: MonsterHit
   return monsters.map((monster) => {
     if (monster.uid !== packet.uid) return monster;
     const nextHp = Math.max(0, Math.min(monster.hp - packet.damage, packet.hp));
-    return { ...monster, hp: nextHp };
+    // Fights freeze a monster where they happen, so everyone sees it on the same tile.
+    return { ...monster, x: packet.x, y: packet.y, hp: nextHp };
   });
 }
 
@@ -774,12 +798,37 @@ function connectBroker(url: string, clientId: string): Promise<MqttClient> {
   });
 }
 
-export function createMqttTransport(playerId: string): MultiplayerTransport {
+export function reconnectDelayMs(attempt: number): number {
+  return Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.max(0, attempt));
+}
+
+function subscribeToTopic(client: MqttClient, topic: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    client.once("close", () => reject(new Error("MQTT closed while subscribing")));
+    client.subscribe(topic, { qos: 1 }, (error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+}
+
+export function createMqttTransport(
+  playerId: string,
+  options: {
+    connectBroker?: (url: string, clientId: string) => Promise<MqttClient>;
+    retryDelayMs?: (attempt: number) => number;
+  } = {},
+): MultiplayerTransport {
+  const openBroker = options.connectBroker ?? connectBroker;
+  const retryDelayMs = options.retryDelayMs ?? reconnectDelayMs;
   let client: MqttClient | null = null;
   let topic = worldTopic(DEFAULT_WORLD_ID);
   let messageHandler: ((message: MultiplayerMessage) => void) | null = null;
   let statusHandler: ((status: ConnectionStatus) => void) | null = null;
+  // Bumped by connect() and disconnect(); anything from an older generation is stale.
   let connectGen = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let retryAttempt = 0;
 
   const setStatus = (status: ConnectionStatus) => {
     statusHandler?.(status);
@@ -792,55 +841,91 @@ export function createMqttTransport(playerId: string): MultiplayerTransport {
     current.end(true);
   };
 
+  const clearRetry = () => {
+    if (retryTimer === null) return;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  };
+
+  const scheduleRetry = (gen: number) => {
+    if (gen !== connectGen) return;
+    setStatus("offline");
+    clearRetry();
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      openRoom(gen).catch(() => scheduleRetry(gen));
+    }, retryDelayMs(retryAttempt));
+    retryAttempt += 1;
+  };
+
+  const openRoom = async (gen: number): Promise<void> => {
+    setStatus("connecting");
+    let lastError: unknown = null;
+    for (const broker of MQTT_BROKERS) {
+      let next: MqttClient | null = null;
+      try {
+        const clientId = `vrpg-${playerId.slice(0, 12)}-${Math.random().toString(16).slice(2, 8)}`;
+        next = await openBroker(broker, clientId);
+        if (gen !== connectGen) {
+          next.end(true);
+          return;
+        }
+        // Without a listener, a late socket error would be thrown as uncaught.
+        next.on("error", () => {});
+        next.on("message", (_topic, payload) => {
+          if (gen !== connectGen) return;
+          const parsed = parseMessage(payload.toString());
+          if (parsed) messageHandler?.(parsed);
+        });
+        await subscribeToTopic(next, topic);
+        if (gen !== connectGen) {
+          next.end(true);
+          return;
+        }
+        const live = next;
+        client = live;
+        live.on("close", () => {
+          if (client !== live) return;
+          client = null;
+          live.end(true);
+          scheduleRetry(gen);
+        });
+        retryAttempt = 0;
+        setStatus("online");
+        return;
+      } catch (error) {
+        next?.end(true);
+        if (gen !== connectGen) return;
+        lastError = error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("No MQTT broker available");
+  };
+
   return {
     async connect(worldId: string) {
       const gen = ++connectGen;
+      clearRetry();
+      retryAttempt = 0;
       dropClient();
       topic = worldTopic(worldId);
-      setStatus("connecting");
-      const clientId = `vrpg-${playerId.slice(0, 12)}-${Math.random().toString(16).slice(2, 8)}`;
-      let lastError: unknown = null;
-      for (const broker of MQTT_BROKERS) {
-        if (gen !== connectGen) return;
-        try {
-          const next = await connectBroker(broker, clientId);
-          if (gen !== connectGen) {
-            next.end(true);
-            return;
-          }
-          client = next;
-          await new Promise<void>((resolve, reject) => {
-            next.subscribe(topic, { qos: 0 }, (error) => {
-              if (error) reject(error);
-              else resolve();
-            });
-          });
-          next.on("message", (_topic, payload) => {
-            const parsed = parseMessage(payload.toString());
-            if (parsed) messageHandler?.(parsed);
-          });
-          next.on("close", () => {
-            if (client === next) {
-              client = null;
-              setStatus("offline");
-            }
-          });
-          setStatus("online");
-          return;
-        } catch (error) {
-          lastError = error;
-        }
+      try {
+        await openRoom(gen);
+      } catch (error) {
+        scheduleRetry(gen);
+        throw error;
       }
-      setStatus("offline");
-      throw lastError instanceof Error ? lastError : new Error("No MQTT broker available");
     },
     disconnect() {
       connectGen += 1;
+      clearRetry();
       dropClient();
     },
     publish(message: MultiplayerMessage) {
-      if (!client || !client.connected) return;
-      client.publish(topic, serializeMessage(message), { qos: 0 });
+      if (!client || !client.connected) return false;
+      // Losing a trade message can leave the two inventories out of step.
+      client.publish(topic, serializeMessage(message), { qos: message.type.startsWith("trade_") ? 1 : 0 });
+      return true;
     },
     onMessage(handler) {
       messageHandler = handler;

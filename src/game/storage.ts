@@ -1,5 +1,6 @@
+import { createProgress, sanitizeProgress } from "./progress";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
-import { ITEMS, VOCATIONS } from "./data";
+import { ITEMS, VOCATIONS, createInitialQuests } from "./data";
 import { statsForLevel } from "./death";
 import { createInitialState, createStarterDepot, unequipBerserkerShield } from "./helpers";
 import { ensureGuardianClub, unequipIllegalWeapon } from "./weapons";
@@ -16,6 +17,8 @@ import type {
   InventoryEntry,
   ItemDef,
   PlayerState,
+  ProgressState,
+  QuestState,
   SkillsState,
   VocationId,
 } from "./types";
@@ -49,6 +52,12 @@ export interface SavedEquipment {
   ring: string | null;
 }
 
+export interface SavedQuest {
+  id: string;
+  progress: number;
+  completed: boolean;
+}
+
 interface SavedCharacter {
   inventory: SavedStack[];
   equipment: SavedEquipment;
@@ -74,6 +83,10 @@ export interface SavedProfile {
   gravestones: SavedGravestone[];
   skills: SkillsState;
   learnedSpells: string[];
+  quests: SavedQuest[];
+  progress: ProgressState;
+  /** Worn gear is stored in `equipment` only. Older saves listed it in the bag as well. */
+  gearApart: true;
 }
 
 export interface AccountSave {
@@ -220,7 +233,10 @@ function profileFromLegacyCharacter(
     xp: 0,
     hp: VOCATIONS[vocation].maxHp,
     mana: VOCATIONS[vocation].maxMana,
-    inventory: Array.isArray(character.inventory) ? character.inventory : [],
+    inventory:
+      Array.isArray(character.inventory) && character.inventory.length > 0
+        ? bagWithoutWorn(character.inventory, character.equipment)
+        : serializeInv(createInitialState(vocation, true, "pt", branch).player.inventory),
     equipment: character.equipment ?? {
       head: null,
       armor: null,
@@ -237,6 +253,9 @@ function profileFromLegacyCharacter(
     gravestones: [],
     skills: starterSkills(),
     learnedSpells: starterLearnedSpells(),
+    quests: [],
+    progress: createProgress(),
+    gearApart: true,
   };
 }
 
@@ -297,13 +316,44 @@ export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gra
   return out;
 }
 
+export function serializeQuests(quests: QuestState[]): SavedQuest[] {
+  return quests.map(({ id, progress, completed }) => ({ id, progress, completed }));
+}
+
+/** Goals and rewards always come from the game data; a save only holds progress. */
+export function deserializeQuests(rows: SavedQuest[] | undefined): QuestState[] {
+  const saved = Array.isArray(rows) ? rows : [];
+  return createInitialQuests().map((quest) => {
+    const row = saved.find((entry) => entry?.id === quest.id);
+    if (!row) return quest;
+    if (row.completed === true) return { ...quest, progress: quest.required, completed: true };
+    const progress = Math.floor(Number(row.progress) || 0);
+    return { ...quest, progress: Math.max(0, Math.min(quest.required - 1, progress)) };
+  });
+}
+
+/** Older saves kept a second copy of worn gear in the bag: drop that copy, once. */
+function bagWithoutWorn(bag: SavedStack[], equipment: SavedEquipment | undefined): SavedStack[] {
+  const rows = bag.map((row) => ({ ...row }));
+  for (const id of Object.values(equipment ?? {})) {
+    const row = id ? rows.find((entry) => entry?.id === id && entry.qty > 0) : undefined;
+    if (row) row.qty -= 1;
+  }
+  return rows.filter((row) => row.qty > 0);
+}
+
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
   if (!raw) return null;
   const vocation = migrateVocationId(raw.vocation);
   if (!vocation) return null;
   const branch = migrateBranchId(vocation, raw.branch);
   const level = Math.max(1, Math.floor(Number(raw.level) || 1));
-  const stats = statsForLevel(createInitialState(vocation, true, "pt", branch).player, level);
+  const fresh = createInitialState(vocation, true, "pt", branch).player;
+  const stats = statsForLevel(fresh, level);
+  let inventory = Array.isArray(raw.inventory) ? raw.inventory : [];
+  if (!raw.gearApart) {
+    inventory = inventory.length > 0 ? bagWithoutWorn(inventory, raw.equipment) : serializeInv(fresh.inventory);
+  }
   return {
     id: String(raw.id || `profile-${vocation}`),
     name: String(raw.name || defaultProfileName(vocation)).slice(0, 24),
@@ -313,7 +363,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
     hp: Math.max(0, Math.floor(Number(raw.hp) || stats.maxHp)),
     mana: Math.max(0, Math.floor(Number(raw.mana) || stats.maxMana)),
-    inventory: Array.isArray(raw.inventory) ? raw.inventory : [],
+    inventory,
     equipment: raw.equipment ?? {
       head: null,
       armor: null,
@@ -330,6 +380,9 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
     skills: sanitizeSkills(raw.skills),
     learnedSpells: sanitizeLearnedSpells(raw.learnedSpells),
+    quests: serializeQuests(deserializeQuests(raw.quests)),
+    progress: sanitizeProgress(raw.progress),
+    gearApart: true,
   };
 }
 
@@ -352,6 +405,9 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     gravestones: serializeGravestones(state.gravestones),
     skills: sanitizeSkills(state.player.skills),
     learnedSpells: sanitizeLearnedSpells(state.player.learnedSpells),
+    quests: serializeQuests(state.quests),
+    progress: sanitizeProgress(state.player.progress),
+    gearApart: true,
   };
 }
 
@@ -465,7 +521,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
   const fresh = createInitialState(profile.vocation, state.started, "pt", profile.branch);
   const savedInventory = deserializeInv(profile.inventory);
   const fallbackGold = profile.gold;
-  const inventory = ensureBackpackCoins(savedInventory.length > 0 ? savedInventory : fresh.player.inventory, fallbackGold);
+  const inventory = ensureBackpackCoins(savedInventory, fallbackGold);
   const restored = deserializeEquipment(profile.equipment, fresh.player.equipment);
   const stats = statsForLevel({ ...fresh.player, vocation: profile.vocation }, profile.level);
   const depot = convertCoinStacks(deserializeInv(profile.depot));
@@ -490,6 +546,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     y: 8,
     skills: sanitizeSkills(profile.skills),
     learnedSpells: sanitizeLearnedSpells(profile.learnedSpells),
+    progress: sanitizeProgress(profile.progress),
   });
   const cleaned = unequipIllegalWeapon(restoredPlayer, depot.length > 0 ? depot : fresh.depot);
   return {
@@ -502,6 +559,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     hunt: profile.hunt,
     huntReport: profile.huntReport,
     gravestones: deserializeGravestones(profile.gravestones),
+    quests: deserializeQuests(profile.quests),
     player: (() => {
       const ready = ensureGuardianClub(cleaned.player);
       return { ...ready, gold: goldFromStacks(ready.inventory) };

@@ -139,6 +139,7 @@ assert(trainShielding(berserker.player, "pt").player.skills.shielding.tries === 
 
 const mage = createInitialState("mage", true, "pt", "elemental");
 const magicGain = trainMagic(mage.player, 8, "pt");
+assert(triesForNextSkill("mage", "magic", 0) <= 50 * BRANCHES.elemental.spells[0].manaCost, "the first Magic Level takes about 50 casts, like 50 weapon hits");
 assert(magicGain.player.skills.magic.tries === 8, "mana spent advances Magic Level");
 
 const almostClub = {

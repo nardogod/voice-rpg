@@ -1,9 +1,9 @@
 import { capTone, carriedWeight, freeCap, maxCap } from "./capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "./coins";
-import { ItemIcon } from "./icons";
-import { isItemEquipped } from "./helpers";
+import { MATERIALS, forgeLevel, forgedName } from "./progress";
+import { ItemIcon, MaterialIcon, SlotIcon } from "./icons";
 import { weaponAllowedFor, weaponRestrictionMessage } from "./weapons";
-import type { EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState } from "./types";
+import type { EquipSlot, InventoryEntry, ItemDef, Lang, MaterialId, PlayerState } from "./types";
 
 export type HudContainer = "bag" | "depot";
 
@@ -25,7 +25,8 @@ export type HudSelection =
         | "cap";
     }
   | { kind: "bag"; itemId: string }
-  | { kind: "depot"; itemId: string };
+  | { kind: "depot"; itemId: string }
+  | { kind: "material"; id: MaterialId };
 
 type Silhouette =
   | "amulet"
@@ -39,39 +40,13 @@ type Silhouette =
   | "ammo"
   | "boots";
 
+/** The bag shows at least this many slots, and grows a row at a time when it holds more. */
 const BAG_SLOTS = 20;
-
-function silhouettePath(kind: Silhouette): string {
-  switch (kind) {
-    case "amulet":
-      return "M12 4a3 3 0 110 6 3 3 0 010-6zm-1 7h2v3l3 5H8l3-5v-3z";
-    case "helmet":
-      return "M6 14c0-5 3-8 8-8s8 3 8 8v3H6v-3zm2 4h10v2H8v-2z";
-    case "backpack":
-      return "M8 8h8l2 3v9H6v-9l2-3zm2-3h4v3h-4V5zm-1 8h6v2H9v-2z";
-    case "weapon":
-      return "M11 3h2v13h3v2h-3v3h-2v-3H8v-2h3V3z";
-    case "armor":
-      return "M8 6h10l2 4v10H6V10l2-4zm2 3v8h6V9h-6z";
-    case "shield":
-      return "M12 3l8 3v7c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3z";
-    case "ring":
-      return "M12 6a6 6 0 110 12 6 6 0 010-12zm0 3a3 3 0 100 6 3 3 0 000-6z";
-    case "legs":
-      return "M8 5h10v6l-1 11h-3l-1-8-1 8H9L8 11V5z";
-    case "ammo":
-      return "M11 3l2 4v12h-2V7L9 5l2-2zm-4 14h10v3H7v-3z";
-    case "boots":
-      return "M8 6h4v9h5v4H7V10l1-4zm8 0h4l1 4v9h-5v-4h4V6z";
-  }
-}
+const BAG_COLUMNS = 4;
 
 function SlotSilhouette({ kind }: { kind: Silhouette }) {
-  return (
-    <svg className="slot-silhouette" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={silhouettePath(kind)} fill="#3a3a3a" />
-    </svg>
-  );
+  const shape = kind === "weapon" ? "sword" : kind === "ammo" ? "spear" : kind;
+  return <SlotIcon shape={shape} />;
 }
 
 export { carriedWeight };
@@ -122,6 +97,7 @@ interface TibiaHudProps {
   onEquip: (item: ItemDef) => void;
   onUnequip: (slot: EquipSlot | "ring") => void;
   onUse: (item: ItemDef) => void;
+  onForge: () => void;
   onDeposit: (item: ItemDef) => void;
   onWithdraw: (item: ItemDef) => void;
 }
@@ -145,12 +121,18 @@ export function TibiaHud({
   onEquip,
   onUnequip,
   onUse,
+  onForge,
   onDeposit,
   onWithdraw,
 }: TibiaHudProps) {
   const pt = lang === "pt";
   const showingDepot = inVillage && container === "depot";
   const containerItems = splitCoinDisplayStacks(showingDepot ? depot : player.inventory);
+  const materials = showingDepot
+    ? []
+    : (Object.keys(MATERIALS) as MaterialId[]).filter((id) => (player.progress.materials[id] ?? 0) > 0);
+  const used = containerItems.length + materials.length;
+  const slots = Math.max(BAG_SLOTS, Math.ceil(used / BAG_COLUMNS) * BAG_COLUMNS);
   const weight = freeCap(player);
   const capClass = capTone(player);
 
@@ -207,6 +189,7 @@ export function TibiaHud({
               label={pt ? "Capacete" : "Helmet"}
               silhouette="helmet"
               item={player.equipment.head}
+              forged={forgeLevel(player, player.equipment.head)}
               selected={selection?.kind === "equip" && selection.slot === "head"}
               onClick={() => onSelect({ kind: "equip", slot: "head" })}
             />
@@ -225,6 +208,7 @@ export function TibiaHud({
               label={pt ? "Arma" : "Weapon"}
               silhouette="weapon"
               item={player.equipment.weapon}
+              forged={forgeLevel(player, player.equipment.weapon)}
               selected={selection?.kind === "equip" && selection.slot === "weapon"}
               onClick={() => onSelect({ kind: "equip", slot: "weapon" })}
             />
@@ -232,6 +216,7 @@ export function TibiaHud({
               label={pt ? "Armadura" : "Armor"}
               silhouette="armor"
               item={player.equipment.armor}
+              forged={forgeLevel(player, player.equipment.armor)}
               selected={selection?.kind === "equip" && selection.slot === "armor"}
               onClick={() => onSelect({ kind: "equip", slot: "armor" })}
             />
@@ -239,6 +224,7 @@ export function TibiaHud({
               label={pt ? "Escudo" : "Shield"}
               silhouette="shield"
               item={player.equipment.shield}
+              forged={forgeLevel(player, player.equipment.shield)}
               selected={selection?.kind === "equip" && selection.slot === "shield"}
               onClick={() => onSelect({ kind: "equip", slot: "shield" })}
             />
@@ -246,6 +232,7 @@ export function TibiaHud({
               label={pt ? "Anel" : "Ring"}
               silhouette="ring"
               item={player.equippedRing}
+              forged={forgeLevel(player, player.equippedRing)}
               selected={selection?.kind === "equip" && selection.slot === "ring"}
               onClick={() => onSelect({ kind: "equip", slot: "ring" })}
             />
@@ -253,6 +240,7 @@ export function TibiaHud({
               label={pt ? "Calças" : "Legs"}
               silhouette="legs"
               item={player.equipment.legs}
+              forged={forgeLevel(player, player.equipment.legs)}
               selected={selection?.kind === "equip" && selection.slot === "legs"}
               onClick={() => onSelect({ kind: "equip", slot: "legs" })}
             />
@@ -275,6 +263,7 @@ export function TibiaHud({
               label={pt ? "Botas" : "Boots"}
               silhouette="boots"
               item={player.equipment.boots}
+              forged={forgeLevel(player, player.equipment.boots)}
               selected={selection?.kind === "equip" && selection.slot === "boots"}
               onClick={() => onSelect({ kind: "equip", slot: "boots" })}
             />
@@ -322,12 +311,28 @@ export function TibiaHud({
           </div>
           {bagOpen ? (
             <div className="tibia-slot-grid tibia-pack-grid">
-              {Array.from({ length: BAG_SLOTS }, (_, index) => {
+              {Array.from({ length: slots }, (_, index) => {
                 const entry = containerItems[index];
+                const material = materials[index - containerItems.length];
+                if (material) {
+                  const picked = selection?.kind === "material" && selection.id === material;
+                  return (
+                    <button
+                      key={material}
+                      type="button"
+                      className={`tibia-slot tibia-material${picked ? " is-selected" : ""}`}
+                      aria-label={pt ? MATERIALS[material].namePt : MATERIALS[material].name}
+                      data-testid={`bag-material-${material}`}
+                      onClick={() => onSelect({ kind: "material", id: material })}
+                    >
+                      <MaterialIcon id={material} />
+                      <span className="tibia-qty">{player.progress.materials[material]}</span>
+                    </button>
+                  );
+                }
                 if (!entry) {
                   return <div key={`empty-${index}`} className="tibia-slot tibia-slot-empty" />;
                 }
-                const equipped = !showingDepot && isItemEquipped(player, entry.item.id);
                 const incompatible =
                   !showingDepot && entry.item.kind === "weapon" && !weaponAllowedFor(player, entry.item);
                 const selected =
@@ -337,7 +342,7 @@ export function TibiaHud({
                   <button
                     key={`${entry.item.id}-${index}`}
                     type="button"
-                    className={`tibia-slot${equipped ? " is-equipped" : ""}${selected ? " is-selected" : ""}${incompatible ? " is-incompatible" : ""}`}
+                    className={`tibia-slot${selected ? " is-selected" : ""}${incompatible ? " is-incompatible" : ""}`}
                     aria-label={itemName(entry.item, lang)}
                     onClick={() =>
                       onSelect({
@@ -346,7 +351,7 @@ export function TibiaHud({
                       })
                     }
                   >
-                    <ItemIcon item={entry.item} size={28} />
+                    <ItemIcon item={entry.item} qty={entry.qty} />
                     {entry.qty > 1 || isCoinItem(entry.item) ? <span className="tibia-qty">{entry.qty}</span> : null}
                   </button>
                 );
@@ -373,6 +378,7 @@ export function TibiaHud({
           onEquip,
           onUnequip,
           onUse,
+          onForge,
           onDeposit,
           onWithdraw,
         })}
@@ -385,6 +391,7 @@ function EquipSlotButton({
   label,
   silhouette,
   item,
+  forged,
   backpack,
   selected,
   onClick,
@@ -392,6 +399,7 @@ function EquipSlotButton({
   label: string;
   silhouette: Silhouette;
   item?: ItemDef | null;
+  forged?: number;
   backpack?: boolean;
   selected: boolean;
   onClick: () => void;
@@ -403,7 +411,8 @@ function EquipSlotButton({
       aria-label={label}
       onClick={onClick}
     >
-      {item ? <ItemIcon item={item} size={28} /> : <SlotSilhouette kind={silhouette} />}
+      {item ? <ItemIcon item={item} /> : <SlotSilhouette kind={silhouette} />}
+      {forged ? <span className="tibia-qty forge-tag">+{forged}</span> : null}
     </button>
   );
 }
@@ -424,7 +433,7 @@ function resolveSelectedItem(
   depot: InventoryEntry[],
   selection: HudSelection | null,
 ): ItemDef | null {
-  if (!selection) return null;
+  if (!selection || selection.kind === "material") return null;
   if (selection.kind === "bag") {
     return player.inventory.find((entry) => entry.item.id === selection.itemId)?.item ?? null;
   }
@@ -455,6 +464,7 @@ function renderActionBar({
   onEquip,
   onUnequip,
   onUse,
+  onForge,
   onDeposit,
   onWithdraw,
 }: {
@@ -469,12 +479,31 @@ function renderActionBar({
   onEquip: (item: ItemDef) => void;
   onUnequip: (slot: EquipSlot | "ring") => void;
   onUse: (item: ItemDef) => void;
+  onForge: () => void;
   onDeposit: (item: ItemDef) => void;
   onWithdraw: (item: ItemDef) => void;
 }) {
   const pt = lang === "pt";
   if (!selection) {
     return <div className="tibia-action-hint">{pt ? "Toque um item para ver as ações." : "Tap an item to see actions."}</div>;
+  }
+  if (selection.kind === "material") {
+    const { name, namePt, from, fromPt } = MATERIALS[selection.id];
+    return (
+      <>
+        <div className="tibia-action-copy">
+          <strong>
+            {pt ? namePt : name} x{player.progress.materials[selection.id] ?? 0}
+          </strong>
+          <span>{pt ? `Material de forja. Vem de: ${fromPt}. Não pesa.` : `Forge material. From: ${from}. Weightless.`}</span>
+        </div>
+        <div className="tibia-action-btns">
+          <button type="button" className="btn btn-compact" onClick={onForge}>
+            {pt ? "Forja" : "Forge"}
+          </button>
+        </div>
+      </>
+    );
   }
   if (selection.kind === "equip" && selection.slot === "soul") {
     return (
@@ -523,12 +552,12 @@ function renderActionBar({
     );
   }
 
-  const equipped = isItemEquipped(player, selectedItem.id);
+  const equipped = selection.kind === "equip";
   const incompatible = selectedItem.kind === "weapon" && !weaponAllowedFor(player, selectedItem);
   return (
     <>
       <div className="tibia-action-copy">
-        <strong>{itemName(selectedItem, lang)}</strong>
+        <strong>{forgedName(player, selectedItem, lang)}</strong>
         <span>{conciseItemStats(selectedItem)}</span>
         {incompatible ? <span className="incompatible-tag">{weaponRestrictionMessage(player, lang)}</span> : null}
       </div>
@@ -552,7 +581,7 @@ function renderActionBar({
                 {pt ? "Equipar" : "Equip"}
               </button>
             )}
-            {inVillage ? (
+            {inVillage && !equipped ? (
               <button type="button" className="btn btn-compact" onClick={() => onDeposit(selectedItem)}>
                 {pt ? "Depositar" : "Deposit"}
               </button>

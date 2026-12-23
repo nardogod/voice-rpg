@@ -1,401 +1,172 @@
-import { MAP_H, MAP_W, MONSTERS, TILE_GRID, TILE_PX } from "./data";
+import { VIEW_H, VIEW_W, TILE_GRID, TILE_PX } from "./data";
 import { drawCombatFx } from "./fx";
 import { peerToPlayerState, type RemotePeer } from "./multiplayer";
+import { ART_SCALE, Pix } from "./pixelArt";
+import { drawPixelText } from "./pixelFont";
+import { CHAR_BASELINE, characterSprite, monsterSprite, type Pose } from "./pixelSprites";
+import { gravestoneSprite, groundCanvas, objectSprite, torchGlow } from "./pixelTiles";
 import type {
   CombatFx,
   FloatingFx,
   GameState,
-  Gravestone,
-  ItemDef,
   Lang,
   MapMonster,
   PlayerState,
   SpellFlash,
-  TileType,
 } from "./types";
 
-export function drawGravestone(ctx: CanvasRenderingContext2D, stone: Gravestone) {
-  const px = stone.x * TILE_PX;
-  const py = stone.y * TILE_PX;
-  ctx.fillStyle = "#4e3b28";
-  ctx.fillRect(px + 5, py + 23, 22, 6);
-  ctx.fillStyle = "#8d969c";
-  ctx.fillRect(px + 10, py + 8, 12, 16);
-  ctx.fillRect(px + 12, py + 5, 8, 4);
-  ctx.fillStyle = "#cfd8dc";
-  ctx.fillRect(px + 11, py + 9, 10, 2);
-  ctx.fillStyle = "#eceff1";
-  ctx.fillRect(px + 15, py + 10, 2, 9);
-  ctx.fillRect(px + 13, py + 13, 6, 2);
-  ctx.fillStyle = "#546e7a";
-  ctx.fillRect(px + 10, py + 22, 12, 2);
-}
+/** Label position is in tiles-worth of pixels inside its own screen. */
+const ZONE_LABELS: { col: number; row: number; pt: string; en: string; x: number; y: number }[] = [
+  { col: 0, row: 0, pt: "CAVERNAS", en: "DWARF CAVES", x: 74, y: 10 },
+  { col: 0, row: 0, pt: "PLANÍCIES DO CAOS", en: "PLAINS OF HAVOC", x: 480, y: 10 },
+  { col: 0, row: 0, pt: "VILA SEGURA", en: "SAFE VILLAGE", x: 78, y: 366 },
+  { col: 0, row: 0, pt: "CAMPOS", en: "MEADOWS", x: 352, y: 366 },
+  { col: 1, row: 0, pt: "MINA ABANDONADA", en: "ABANDONED MINE", x: 288, y: 10 },
+  { col: 0, row: 1, pt: "FLORESTA DOS LOBOS", en: "WOLF FOREST", x: 288, y: 366 },
+];
 
-export function drawTile(
-  ctx: CanvasRenderingContext2D,
-  tile: TileType,
-  x: number,
-  y: number,
-  now: number,
-) {
-  const px = x * TILE_PX;
-  const py = y * TILE_PX;
+/** Ways to the neighbouring screens, marked with an arrow on the ground. */
+const EXITS: { x: number; y: number; dx: number; dy: number }[] = [
+  { x: 11, y: 11.5, dx: 0, dy: 1 },
+  { x: 11, y: 12.5, dx: 0, dy: -1 },
+  { x: 17.5, y: 6, dx: 1, dy: 0 },
+  { x: 18.5, y: 6, dx: -1, dy: 0 },
+];
 
-  switch (tile) {
-    case "grass":
-    case "tree":
-      ctx.fillStyle = (x + y) % 2 === 0 ? "#4f8f3b" : "#498636";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#62a849";
-      ctx.fillRect(px + 4, py + 6, 3, 2);
-      ctx.fillRect(px + 20, py + 22, 3, 2);
-      break;
-    case "dark_grass":
-    case "dead_tree":
-      ctx.fillStyle = (x + y) % 2 === 0 ? "#3c3b2e" : "#353428";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#4d4b3a";
-      ctx.fillRect(px + 6, py + 12, 4, 2);
-      ctx.fillRect(px + 22, py + 5, 3, 2);
-      break;
-    case "dirt":
-      ctx.fillStyle = "#9c7a4c";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#87673e";
-      ctx.fillRect(px + 5, py + 8, 4, 3);
-      ctx.fillRect(px + 19, py + 20, 5, 3);
-      break;
-    case "cobble":
-    case "fountain":
-    case "merchant":
-    case "board":
-      ctx.fillStyle = "#7f8c8d";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#95a5a6";
-      ctx.fillRect(px + 2, py + 2, 12, 12);
-      ctx.fillRect(px + 16, py + 16, 14, 14);
-      ctx.fillStyle = "#6c7a7b";
-      ctx.fillRect(px + 16, py + 2, 14, 12);
-      ctx.fillRect(px + 2, py + 16, 12, 14);
-      break;
-    case "cave_floor":
-    case "torch":
-      ctx.fillStyle = (x + y) % 2 === 0 ? "#3d3635" : "#36302f";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#4e4544";
-      ctx.fillRect(px + 8, py + 10, 4, 3);
-      break;
-    case "cave_wall":
-      ctx.fillStyle = "#221e1e";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#3b3535";
-      ctx.fillRect(px + 2, py + 2, 28, 12);
-      ctx.fillStyle = "#2d2828";
-      ctx.fillRect(px + 4, py + 16, 24, 12);
-      break;
-    case "wall":
-      ctx.fillStyle = "#5d4037";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#795548";
-      ctx.fillRect(px + 2, py + 2, 13, 12);
-      ctx.fillRect(px + 17, py + 2, 13, 12);
-      ctx.fillRect(px + 2, py + 17, 28, 12);
-      break;
-    case "house":
-      ctx.fillStyle = "#a93226";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      ctx.fillStyle = "#7b241c";
-      ctx.fillRect(px, py + 10, TILE_PX, 4);
-      ctx.fillRect(px, py + 22, TILE_PX, 4);
-      ctx.fillStyle = "#f9e79f";
-      ctx.fillRect(px + 11, py + 14, 10, 8);
-      break;
-    case "water":
-      ctx.fillStyle = "#2980b9";
-      ctx.fillRect(px, py, TILE_PX, TILE_PX);
-      break;
-  }
-
-  if (tile === "tree") {
-    ctx.fillStyle = "#5d4037";
-    ctx.fillRect(px + 12, py + 18, 8, 12);
-    ctx.fillStyle = "#1e6b2d";
-    ctx.fillRect(px + 4, py + 4, 24, 16);
-    ctx.fillStyle = "#2e8b3c";
-    ctx.fillRect(px + 7, py + 2, 18, 12);
-  } else if (tile === "dead_tree") {
-    ctx.fillStyle = "#4a3b32";
-    ctx.fillRect(px + 13, py + 12, 6, 18);
-    ctx.fillRect(px + 6, py + 8, 10, 4);
-    ctx.fillRect(px + 16, py + 6, 10, 4);
-  } else if (tile === "fountain") {
-    ctx.fillStyle = "#bdc3c7";
-    ctx.fillRect(px + 3, py + 3, 26, 26);
-    const pulse = Math.sin(now / 260) > 0;
-    ctx.fillStyle = pulse ? "#3498db" : "#5dade2";
-    ctx.fillRect(px + 6, py + 6, 20, 20);
-    ctx.fillStyle = "#ebf5fb";
-    ctx.fillRect(px + 13, py + 10, 6, 6);
-    ctx.fillRect(px + 11, py + 16, 10, 3);
-  } else if (tile === "merchant") {
-    ctx.fillStyle = "#d35400";
-    ctx.fillRect(px + 6, py + 4, 20, 6);
-    ctx.fillStyle = "#f5cba7";
-    ctx.fillRect(px + 11, py + 10, 10, 8);
-    ctx.fillStyle = "#1b4f72";
-    ctx.fillRect(px + 8, py + 18, 16, 11);
-    ctx.fillStyle = "#f1c40f";
-    ctx.fillRect(px + 14, py + 20, 4, 4);
-  } else if (tile === "board") {
-    ctx.fillStyle = "#6e4727";
-    ctx.fillRect(px + 5, py + 5, 22, 16);
-    ctx.fillRect(px + 9, py + 21, 4, 8);
-    ctx.fillRect(px + 19, py + 21, 4, 8);
-    ctx.fillStyle = "#fdf2e9";
-    ctx.fillRect(px + 8, py + 8, 7, 9);
-    ctx.fillRect(px + 17, py + 9, 7, 8);
-  } else if (tile === "torch") {
-    const flicker = (Math.sin(now / 90 + x) + 1) * 0.5;
-    ctx.fillStyle = `rgba(255, 167, 38, ${0.18 + flicker * 0.14})`;
-    ctx.beginPath();
-    ctx.arc(px + 16, py + 14, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#5d4037";
-    ctx.fillRect(px + 14, py + 14, 4, 12);
-    ctx.fillStyle = flicker > 0.5 ? "#ff9800" : "#ffeb3b";
-    ctx.fillRect(px + 12, py + 7, 8, 8);
-    ctx.fillStyle = "#fff59d";
-    ctx.fillRect(px + 14, py + 9, 4, 4);
+function drawExit(ctx: CanvasRenderingContext2D, exit: (typeof EXITS)[number], now: number) {
+  const push = Math.floor(now / 300) % 3;
+  for (const [offset, color] of [[2, "#1b1424"], [0, "#ffd84a"]] as const) {
+    ctx.fillStyle = color;
+    for (let i = -4; i <= 4; i += 1) {
+      const along = (4 - Math.abs(i) + push) * ART_SCALE - 8;
+      ctx.fillRect(
+        exit.x * TILE_PX + (exit.dx ? exit.dx * along : i * ART_SCALE) - 2,
+        exit.y * TILE_PX + (exit.dy ? exit.dy * along : i * ART_SCALE) - 2 + offset,
+        4,
+        4,
+      );
+    }
   }
 }
 
-export function drawMonster(
+/** Screen on show, as its top-left tile. */
+const view = { x: 0, y: 0 };
+
+const STEP_MS = 230;
+const MAX_WALK_MS = 700;
+/** Longer jumps are respawns or room syncs, not steps. */
+const MAX_WALK_TILES = 6;
+
+interface Motion {
+  x: number;
+  y: number;
+  fromX: number;
+  fromY: number;
+  startedAt: number;
+  durationMs: number;
+}
+
+const motions = new Map<string, Motion>();
+
+/** The rules move whole tiles at once; this only slides the drawing between them. */
+function glide(id: string, x: number, y: number, now: number): { x: number; y: number; moving: boolean } {
+  let motion = motions.get(id);
+  if (!motion) {
+    if (motions.size > 200) motions.clear();
+    motion = { x, y, fromX: x, fromY: y, startedAt: now, durationMs: 0 };
+    motions.set(id, motion);
+  }
+  const at = (entry: Motion) => {
+    const p = entry.durationMs > 0 ? Math.min(1, Math.max(0, (now - entry.startedAt) / entry.durationMs)) : 1;
+    return { x: entry.fromX + (entry.x - entry.fromX) * p, y: entry.fromY + (entry.y - entry.fromY) * p, moving: p < 1 };
+  };
+  if (motion.x !== x || motion.y !== y) {
+    const from = at(motion);
+    const tiles = Math.max(Math.abs(x - from.x), Math.abs(y - from.y));
+    const walk = tiles <= MAX_WALK_TILES;
+    motion = {
+      x,
+      y,
+      fromX: walk ? from.x : x,
+      fromY: walk ? from.y : y,
+      startedAt: now,
+      durationMs: walk ? Math.min(MAX_WALK_MS, STEP_MS * tiles) : 0,
+    };
+    motions.set(id, motion);
+  }
+  return at(motion);
+}
+
+/** Keeps sprites on the art-pixel grid while they slide. */
+function snap(value: number): number {
+  return Math.round(value / ART_SCALE) * ART_SCALE;
+}
+
+function drawSprite(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
+  ctx.drawImage(sprite, x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+}
+
+function drawShadow(ctx: CanvasRenderingContext2D, px: number, py: number, width: number) {
+  ctx.fillStyle = "rgba(20, 12, 32, 0.34)";
+  ctx.fillRect(px + 16 - width / 2 + 2, py + 26, width - 4, 6);
+  ctx.fillRect(px + 16 - width / 2, py + 28, width, 2);
+}
+
+function drawMonster(
   ctx: CanvasRenderingContext2D,
   m: MapMonster,
+  at: { x: number; y: number; moving: boolean },
   isActive: boolean,
+  facingWest: boolean,
   now: number,
 ) {
-  const tpl = MONSTERS[m.templateId];
-  const bob = Math.sin(now / 280 + m.x * 2) * 1.5;
-  const px = m.x * TILE_PX;
-  const py = m.y * TILE_PX + bob;
-
+  const px = snap(at.x * TILE_PX);
+  const py = snap(at.y * TILE_PX);
   if (isActive) {
-    ctx.strokeStyle = "#ff5252";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(px + 2, m.y * TILE_PX + 2, TILE_PX - 4, TILE_PX - 4);
-  }
-
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.fillRect(px + 6, m.y * TILE_PX + 25, 20, 4);
-
-  ctx.fillStyle = tpl.bodyColor;
-  if (tpl.id === "giant_spider") {
-    ctx.fillRect(px + 8, py + 10, 16, 12);
-    ctx.fillRect(px + 3, py + 8, 5, 3);
-    ctx.fillRect(px + 24, py + 8, 5, 3);
-    ctx.fillRect(px + 3, py + 18, 5, 3);
-    ctx.fillRect(px + 24, py + 18, 5, 3);
-  } else if (tpl.id === "rat") {
-    ctx.fillRect(px + 9, py + 15, 14, 9);
-    ctx.fillRect(px + 23, py + 18, 5, 2);
-  } else {
-    ctx.fillRect(px + 7, py + 8, 18, 17);
-  }
-
-  ctx.fillStyle = tpl.eyeColor;
-  ctx.fillRect(px + 10, py + 13, 3, 3);
-  ctx.fillRect(px + 19, py + 13, 3, 3);
-
-  const ratio = Math.max(0, m.hp / m.maxHp);
-  ctx.fillStyle = "#111";
-  ctx.fillRect(px + 4, m.y * TILE_PX + 2, 24, 4);
-  ctx.fillStyle = ratio > 0.5 ? "#2ecc71" : ratio > 0.25 ? "#f39c12" : "#e74c3c";
-  ctx.fillRect(px + 5, m.y * TILE_PX + 3, Math.round(22 * ratio), 2);
-}
-
-function drawBootsLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
-  const { primary, secondary } = item.visual.palette;
-  ctx.fillStyle = primary;
-  ctx.fillRect(px + 9, py + 24, 5, 4);
-  ctx.fillRect(px + 18, py + 24, 5, 4);
-  ctx.fillStyle = secondary;
-  ctx.fillRect(px + 9, py + 27, 6, 2);
-  ctx.fillRect(px + 18, py + 27, 6, 2);
-}
-
-function drawLegsLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
-  const { primary, secondary } = item.visual.palette;
-  ctx.fillStyle = primary;
-  ctx.fillRect(px + 10, py + 20, 5, 6);
-  ctx.fillRect(px + 17, py + 20, 5, 6);
-  ctx.fillStyle = secondary;
-  ctx.fillRect(px + 10, py + 20, 5, 1);
-  ctx.fillRect(px + 17, py + 20, 5, 1);
-}
-
-function drawArmorLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
-  const { primary, secondary, accent } = item.visual.palette;
-  ctx.fillStyle = primary;
-  if (item.visual.shape === "robe") {
-    ctx.fillRect(px + 8, py + 13, 16, 12);
-    ctx.fillRect(px + 7, py + 22, 18, 3);
-  } else {
-    ctx.fillRect(px + 8, py + 13, 16, 10);
-  }
-  ctx.fillStyle = secondary;
-  ctx.fillRect(px + 8, py + 13, 16, 2);
-  ctx.fillStyle = accent;
-  ctx.fillRect(px + 15, py + 16, 2, 5);
-}
-
-function drawHelmetLayer(ctx: CanvasRenderingContext2D, item: ItemDef, px: number, py: number) {
-  const { primary, secondary, accent } = item.visual.palette;
-  ctx.fillStyle = primary;
-  if (item.visual.shape === "hat") {
-    ctx.fillRect(px + 11, py + 1, 10, 5);
-    ctx.fillRect(px + 7, py + 5, 18, 3);
-    ctx.fillStyle = accent;
-    ctx.fillRect(px + 14, py + 2, 4, 2);
-  } else {
-    ctx.fillRect(px + 9, py + 2, 14, 6);
-    ctx.fillStyle = secondary;
-    ctx.fillRect(px + 9, py + 6, 14, 2);
-    ctx.fillStyle = accent;
-    ctx.fillRect(px + 14, py + 3, 4, 2);
-  }
-}
-
-function drawShieldLayer(
-  ctx: CanvasRenderingContext2D,
-  item: ItemDef,
-  px: number,
-  py: number,
-  facingWest: boolean,
-) {
-  const { primary, secondary, accent } = item.visual.palette;
-  const sx = facingWest ? px + 23 : px + 3;
-  ctx.fillStyle = primary;
-  if (item.visual.shape === "buckler") {
-    ctx.fillRect(sx, py + 15, 6, 6);
-    ctx.fillStyle = accent;
-    ctx.fillRect(sx + 2, py + 17, 2, 2);
-  } else {
-    ctx.fillRect(sx, py + 13, 6, 10);
-    ctx.fillStyle = secondary;
-    ctx.fillRect(sx + 1, py + 14, 4, 8);
-    ctx.fillStyle = accent;
-    ctx.fillRect(sx + 2, py + 16, 2, 3);
-  }
-}
-
-function drawWeaponLayer(
-  ctx: CanvasRenderingContext2D,
-  item: ItemDef,
-  px: number,
-  py: number,
-  facingWest: boolean,
-) {
-  const { primary, secondary, accent, glow } = item.visual.palette;
-  const hx = facingWest ? px + 2 : px + 25;
-  const family = item.weaponFamily;
-  if (glow) {
-    ctx.fillStyle = glow;
-    ctx.globalAlpha = 0.45;
-    ctx.fillRect(hx - 1, py + 6, 6, 6);
-    ctx.globalAlpha = 1;
-  }
-  ctx.fillStyle = secondary;
-  ctx.fillRect(hx + 1, py + 12, 2, 10);
-  ctx.fillStyle = primary;
-  if (family === "wand") {
-    ctx.fillRect(hx, py + 8, 4, 4);
-    ctx.fillStyle = accent;
-    ctx.fillRect(hx + 1, py + 9, 2, 2);
-  } else if (family === "rod") {
-    ctx.fillRect(hx, py + 7, 5, 5);
-    ctx.fillStyle = accent;
-    ctx.fillRect(hx + 1, py + 8, 3, 3);
-  } else if (family === "axe") {
-    ctx.fillRect(facingWest ? hx - 2 : hx, py + 9, 6, 5);
-    ctx.fillStyle = accent;
-    ctx.fillRect(facingWest ? hx - 2 : hx + 4, py + 10, 2, 3);
-  } else if (family === "club") {
-    if (item.visual.shape === "mace") {
-      ctx.fillRect(hx - 1, py + 8, 6, 6);
-      ctx.fillStyle = accent;
-      ctx.fillRect(hx, py + 9, 4, 2);
-    } else {
-      ctx.fillRect(hx, py + 8, 4, 6);
-      ctx.fillStyle = accent;
-      ctx.fillRect(hx + 1, py + 9, 2, 2);
+    ctx.fillStyle = "#ff5252";
+    for (const [cx, cy, sx, sy] of [
+      [0, 0, 1, 1],
+      [30, 0, -1, 1],
+      [0, 30, 1, -1],
+      [30, 30, -1, -1],
+    ]) {
+      ctx.fillRect(px + cx + (sx < 0 ? -6 : 0), py + cy, 8, 2);
+      ctx.fillRect(px + cx, py + cy + (sy < 0 ? -6 : 0), 2, 8);
     }
-  } else if (family === "spear") {
-    ctx.fillRect(hx + 1, py + 4, 2, 16);
-    ctx.fillStyle = accent;
-    ctx.fillRect(hx, py + 3, 4, 3);
-  } else if (family === "bow") {
-    ctx.fillRect(hx, py + 6, 2, 14);
-    ctx.fillStyle = accent;
-    ctx.fillRect(facingWest ? hx - 3 : hx + 2, py + 8, 4, 1);
-    ctx.fillRect(facingWest ? hx - 3 : hx + 2, py + 17, 4, 1);
-  } else {
-    ctx.fillRect(hx + 1, py + 5, 2, 12);
-    ctx.fillStyle = accent;
-    ctx.fillRect(hx, py + 4, 4, 3);
   }
+  const frame = Math.floor(now / (at.moving ? 110 : 420) + m.x) % 2;
+  const sprite = monsterSprite(m.templateId, frame, facingWest);
+  drawShadow(ctx, px, py, 26);
+  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
 }
 
-export function drawPlayer(ctx: CanvasRenderingContext2D, player: PlayerState, now: number) {
-  const bob = Math.sin(now / 220) * 1.2;
-  const px = player.x * TILE_PX;
-  const py = player.y * TILE_PX + bob;
-  const facingWest = player.facing === "west";
-  const eq = player.equipment;
+function drawHealthBar(ctx: CanvasRenderingContext2D, px: number, py: number, ratio: number, colors: [string, string, string]) {
+  ctx.fillStyle = "#1b1424";
+  ctx.fillRect(px + 4, py, 24, 6);
+  ctx.fillStyle = "#4a3b4f";
+  ctx.fillRect(px + 6, py + 2, 20, 2);
+  ctx.fillStyle = ratio > 0.5 ? colors[0] : ratio > 0.25 ? colors[1] : colors[2];
+  ctx.fillRect(px + 6, py + 2, ratio > 0 ? Math.max(2, snap(20 * ratio)) : 0, 2);
+}
 
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.fillRect(px + 6, player.y * TILE_PX + 26, 20, 4);
-
-  if (player.shieldTurns > 0) {
-    ctx.strokeStyle = "#3498db";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(px + 16, player.y * TILE_PX + 16, 14, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // Fixed base body. Gear never replaces this silhouette wholesale.
-  ctx.fillStyle = "#c8b39a";
-  ctx.fillRect(px + 10, py + 21, 5, 6);
-  ctx.fillRect(px + 17, py + 21, 5, 6);
-  ctx.fillRect(px + 9, py + 26, 6, 2);
-  ctx.fillRect(px + 17, py + 26, 6, 2);
-  ctx.fillStyle = "#9aa3ad";
-  ctx.fillRect(px + 9, py + 13, 14, 9);
-  ctx.fillStyle = "#f5cba7";
-  ctx.fillRect(px + 10, py + 5, 12, 9);
-  ctx.fillRect(px + 6, py + 14, 3, 8);
-  ctx.fillRect(px + 23, py + 14, 3, 8);
-  ctx.fillStyle = "#6d4c41";
-  ctx.fillRect(px + 10, py + 4, 12, 3);
-
-  if (eq.boots) drawBootsLayer(ctx, eq.boots, px, py);
-  if (eq.legs) drawLegsLayer(ctx, eq.legs, px, py);
-  if (eq.armor) drawArmorLayer(ctx, eq.armor, px, py);
-  if (eq.head) drawHelmetLayer(ctx, eq.head, px, py);
-
-  ctx.fillStyle = "#111";
-  if (player.facing === "east") {
-    ctx.fillRect(px + 18, py + 8, 2, 2);
-  } else if (player.facing === "west") {
-    ctx.fillRect(px + 12, py + 8, 2, 2);
-  } else if (player.facing === "south") {
-    ctx.fillRect(px + 12, py + 9, 2, 2);
-    ctx.fillRect(px + 18, py + 9, 2, 2);
-  }
-
-  if (eq.shield) drawShieldLayer(ctx, eq.shield, px, py, facingWest);
-  if (eq.weapon) drawWeaponLayer(ctx, eq.weapon, px, py, facingWest);
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  player: PlayerState,
+  at: { x: number; y: number; moving: boolean },
+  now: number,
+) {
+  const px = snap(at.x * TILE_PX);
+  const py = snap(at.y * TILE_PX);
+  const beat = Math.floor(now / 115) % 4;
+  const pose: Pose = at.moving
+    ? (["stepA", "idle", "stepB", "idle"] as const)[beat]
+    : Math.floor(now / 560) % 2 === 0
+      ? "idle"
+      : "breathe";
+  drawShadow(ctx, px, py, 22);
+  const sprite = characterSprite(player.equipment, player.facing, pose);
+  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
+  if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
 
 function drawSpeechBubble(
@@ -416,14 +187,13 @@ function drawSpeechBubble(
   ctx.globalAlpha = alpha;
   ctx.font = "bold 10px monospace";
   const width = Math.min(120, Math.max(36, ctx.measureText(text).width + 10));
-  const bx = Math.max(2, Math.min(MAP_W * TILE_PX - width - 2, px + 16 - width / 2));
-  const by = py - 22;
+  const bx = Math.max(view.x * TILE_PX + 2, Math.min((view.x + VIEW_W) * TILE_PX - width - 2, px + 16 - width / 2));
+  const by = Math.max(view.y * TILE_PX + 2, py - 44);
   ctx.fillStyle = "#ffe45e";
   ctx.strokeStyle = "#1f2937";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, width, 16, 4);
-  else ctx.rect(bx, by, width, 16);
+  ctx.rect(bx, by, width, 16);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = "#1f2937";
@@ -435,26 +205,66 @@ function drawSpeechBubble(
   ctx.textBaseline = "alphabetic";
 }
 
+const PARTY_BADGE = new Pix(9, 7);
+PARTY_BADGE.stamp(["y..y..y", "yy.y.yy", "yyyyyyy", "ooooooo"], 1, 1, { y: "#ffd84a", o: "#c98a2a" });
+PARTY_BADGE.outline("#1b1424");
+let partyBadge: HTMLCanvasElement | null = null;
+
+/** Small crown above party members. */
 function drawPartyBadge(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  const px = x * TILE_PX;
-  const py = y * TILE_PX;
-  ctx.fillStyle = "#f5c542";
-  ctx.strokeStyle = "#14532d";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(px + 27, py + 6, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  partyBadge ??= PARTY_BADGE.toCanvas();
+  drawSprite(ctx, partyBadge, snap(x * TILE_PX) + 22, snap(y * TILE_PX) - 14);
+}
+
+const GUARD_FRAMES = 3;
+let guardRings: HTMLCanvasElement[] | null = null;
+
+/** Blue ring around a player whose guard is up. */
+function drawGuardRing(ctx: CanvasRenderingContext2D, px: number, py: number, now: number) {
+  guardRings ??= Array.from({ length: GUARD_FRAMES }, (_, frame) => {
+    const pix = new Pix(26, 26);
+    for (let y = 0; y < 26; y += 1) {
+      for (let x = 0; x < 26; x += 1) {
+        const distance = Math.hypot(x - 12.5, y - 12.5);
+        if (distance < 11.2 || distance > 12.4) continue;
+        const turn = Math.floor(((Math.atan2(y - 12.5, x - 12.5) + Math.PI) / (Math.PI * 2)) * 12);
+        pix.set(x, y, (turn + frame) % GUARD_FRAMES === 0 ? "#d9f2ff" : "#4aa3de");
+      }
+    }
+    return pix.toCanvas();
+  });
+  drawSprite(ctx, guardRings[Math.floor(now / 140) % GUARD_FRAMES], px - 10, py - 12);
+}
+
+let effectLayer: CanvasRenderingContext2D | null = null;
+
+/** Paints vector effects at art resolution with hard edges, so they match the sprites. */
+function drawPixelated(ctx: CanvasRenderingContext2D, paint: (layer: CanvasRenderingContext2D) => void) {
+  if (!effectLayer) {
+    const canvas = document.createElement("canvas");
+    canvas.width = (VIEW_W * TILE_PX) / ART_SCALE;
+    canvas.height = (VIEW_H * TILE_PX) / ART_SCALE;
+    effectLayer = canvas.getContext("2d", { willReadFrequently: true });
+  }
+  if (!effectLayer) return;
+  const { width, height } = effectLayer.canvas;
+  effectLayer.clearRect(0, 0, width, height);
+  effectLayer.save();
+  effectLayer.scale(1 / ART_SCALE, 1 / ART_SCALE);
+  effectLayer.translate(-view.x * TILE_PX, -view.y * TILE_PX);
+  paint(effectLayer);
+  effectLayer.restore();
+  const image = effectLayer.getImageData(0, 0, width, height);
+  for (let i = 3; i < image.data.length; i += 4) image.data[i] = image.data[i] >= 90 ? 255 : 0;
+  effectLayer.putImageData(image, 0, 0);
+  drawSprite(ctx, effectLayer.canvas, view.x * TILE_PX, view.y * TILE_PX);
 }
 
 function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false) {
-  const px = peer.x * TILE_PX;
-  const py = peer.y * TILE_PX;
+  const px = snap(peer.x * TILE_PX);
+  const py = snap(peer.y * TILE_PX);
   const ratio = Math.max(0, peer.hp / Math.max(1, peer.maxHp));
-  ctx.fillStyle = "#111";
-  ctx.fillRect(px + 4, py + 2, 24, 4);
-  ctx.fillStyle = ratio > 0.5 ? "#34d399" : ratio > 0.25 ? "#fbbf24" : "#ef4444";
-  ctx.fillRect(px + 5, py + 3, Math.round(22 * ratio), 2);
+  drawHealthBar(ctx, px, py - 14, ratio, ["#34d399", "#fbbf24", "#ef4444"]);
 
   const label = `${peer.name} ${peer.level}`;
   ctx.font = "bold 9px monospace";
@@ -462,14 +272,59 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#042f2e";
   ctx.fillStyle = "#5eead4";
-  ctx.strokeText(label, px + 16, py - 3);
-  ctx.fillText(label, px + 16, py - 3);
+  ctx.strokeText(label, px + 16, py - 17);
+  ctx.fillText(label, px + 16, py - 17);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
   if (inParty) drawPartyBadge(ctx, peer.x, peer.y);
   if (peer.speech && peer.speechUntil) {
     drawSpeechBubble(ctx, peer.x, peer.y, peer.speech, peer.speechUntil, nowMs);
+  }
+}
+
+const splats = new Map<string, HTMLCanvasElement>();
+
+/** Old RuneScape hit marker: a spiky splat with the number in the middle. */
+function drawSplat(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, color: string) {
+  const outer = text.length > 3 ? 9.2 : 7.8;
+  const key = `${color}|${outer}`;
+  let splat = splats.get(key);
+  if (!splat) {
+    const pix = new Pix(22, 22);
+    for (let y = 0; y < 22; y += 1) {
+      for (let x = 0; x < 22; x += 1) {
+        const turn = (Math.atan2(y - 10.5, x - 10.5) / (Math.PI * 2) + 1) * 8;
+        const spike = Math.abs((turn % 1) - 0.5) * 2;
+        if (Math.hypot(x - 10.5, y - 10.5) <= outer * (0.6 + 0.4 * spike)) pix.set(x, y, color);
+      }
+    }
+    splat = pix.outline("#0f172a").toCanvas();
+    splats.set(key, splat);
+  }
+  drawSprite(ctx, splat, cx - splat.width, cy - splat.height);
+  ctx.font = "bold 12px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#000000";
+  ctx.fillText(text, cx + 1, cy + 1);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(text, cx, cy);
+}
+
+/** Still picture of one screen and its landmarks, for the world map window. */
+export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  drawSprite(ctx, groundCanvas(col, row), 0, 0);
+  for (let y = 0; y < VIEW_H; y += 1) {
+    for (let x = 0; x < VIEW_W; x += 1) {
+      const wx = col * VIEW_W + x;
+      const wy = row * VIEW_H + y;
+      const sprite = objectSprite(TILE_GRID[wy][wx], wx, wy, 0);
+      if (sprite) drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+    }
   }
 }
 
@@ -485,38 +340,70 @@ export function renderWorld(
   localSpeech?: { text: string; until: number; x: number; y: number } | null,
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
-  ctx.clearRect(0, 0, MAP_W * TILE_PX, MAP_H * TILE_PX);
+  ctx.clearRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
+  ctx.imageSmoothingEnabled = false;
+  const col = Math.floor(state.player.x / VIEW_W);
+  const row = Math.floor(state.player.y / VIEW_H);
+  view.x = col * VIEW_W;
+  view.y = row * VIEW_H;
+  const right = view.x + VIEW_W;
+  const bottom = view.y + VIEW_H;
+  const onScreen = (entry: { x: number; y: number }) =>
+    entry.x >= view.x && entry.x < right && entry.y >= view.y && entry.y < bottom;
+  // Someone walking in from the next screen is still outside for half a step.
+  const rowOf = (y: number) => Math.max(view.y, Math.min(bottom - 1, Math.round(y)));
 
-  for (let y = 0; y < MAP_H; y++) {
-    for (let x = 0; x < MAP_W; x++) {
-      drawTile(ctx, TILE_GRID[y][x], x, y, now);
+  // Everything up to the matching restore is drawn in world coordinates.
+  ctx.save();
+  ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
+  drawSprite(ctx, groundCanvas(col, row), view.x * TILE_PX, view.y * TILE_PX);
+  for (let y = view.y; y < bottom; y++) {
+    for (let x = view.x; x < right; x++) {
+      if (TILE_GRID[y][x] !== "torch") continue;
+      const glow = torchGlow();
+      ctx.globalAlpha = Math.floor(now / 130 + x) % 3 === 0 ? 0.8 : 1;
+      drawSprite(ctx, glow, x * TILE_PX + 16 - glow.width, y * TILE_PX + 8 - glow.height);
     }
   }
+  ctx.globalAlpha = 1;
+  for (const exit of EXITS) if (onScreen(exit)) drawExit(ctx, exit, now);
 
-  ctx.font = "bold 10px monospace";
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.fillText(lang === "pt" ? "CAVERNAS" : "DWARF CAVES", 10, 14);
-  ctx.fillText(lang === "pt" ? "PLANÍCIES DO CAOS" : "PLAINS OF HAVOC", 392, 14);
-  ctx.fillText(lang === "pt" ? "VILA SEGURA" : "SAFE VILLAGE", 10, 376);
-  ctx.fillText(lang === "pt" ? "CAMPOS" : "MEADOWS", 308, 376);
+  const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now);
+  const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now) }));
+  const peersAt = remotes.filter(onScreen).map((peer) => ({ peer, at: glide(`p:${peer.id}`, peer.x, peer.y, now) }));
 
-  for (const stone of state.gravestones ?? []) {
-    if (stone.items.length > 0) drawGravestone(ctx, stone);
+  // Row by row from the north, so whoever stands further south covers what is behind.
+  for (let y = view.y; y < bottom; y++) {
+    for (let x = view.x; x < right; x++) {
+      const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
+      if (sprite) drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+    }
+    for (const stone of state.gravestones ?? []) {
+      if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawSprite(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
+    }
+    for (const { m, at } of monstersAt) {
+      if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now);
+    }
+    for (const { peer, at } of peersAt) {
+      if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
+    }
+    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.player, playerAt, now);
   }
 
-  for (const m of state.monsters) {
-    drawMonster(ctx, m, m.uid === state.activeMonsterUid, now);
+  for (const label of ZONE_LABELS) {
+    if (label.col !== col || label.row !== row) continue;
+    drawPixelText(ctx, label[lang], view.x * TILE_PX + label.x, view.y * TILE_PX + label.y, "#e6d3ab");
   }
 
+  for (const { m, at } of monstersAt) {
+    drawHealthBar(ctx, snap(at.x * TILE_PX), snap(at.y * TILE_PX) - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
+  }
   const overlayNow = Date.now();
-  for (const peer of remotes) {
-    drawPlayer(ctx, peerToPlayerState(peer), now);
-    drawFriendOverlay(ctx, peer, overlayNow, partyIds.includes(peer.id));
+  for (const { peer, at } of peersAt) {
+    drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id));
   }
-
-  drawPlayer(ctx, state.player, now);
   if (partyIds.length >= 2) {
-    drawPartyBadge(ctx, state.player.x, state.player.y);
+    drawPartyBadge(ctx, playerAt.x, playerAt.y);
   }
   if (localSpeech) {
     drawSpeechBubble(ctx, localSpeech.x, localSpeech.y, localSpeech.text, localSpeech.until, Date.now());
@@ -524,79 +411,49 @@ export function renderWorld(
 
   const nowMs = Date.now();
   const nextCombatFx = combatFx.filter((fx) => nowMs - fx.bornAt < fx.durationMs);
-  for (const fx of nextCombatFx) {
-    drawCombatFx(ctx, fx, nowMs, TILE_PX);
-  }
   const nextFlashes = flashes.filter((fl: SpellFlash) => nowMs - fl.bornAt < fl.durationMs);
-  for (const fl of nextFlashes) {
-    const p = Math.max(0, Math.min(1, (nowMs - fl.bornAt) / fl.durationMs));
-    ctx.save();
-    ctx.globalAlpha = (1 - p) * 0.75;
-    ctx.fillStyle = fl.color;
-    ctx.beginPath();
-    ctx.arc(fl.x * TILE_PX + 16, fl.y * TILE_PX + 16, 8 + p * 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  if (nextCombatFx.length + nextFlashes.length > 0) {
+    drawPixelated(ctx, (layer) => {
+      for (const fl of nextFlashes) {
+        const p = Math.max(0, Math.min(1, (nowMs - fl.bornAt) / fl.durationMs));
+        layer.strokeStyle = fl.color;
+        layer.lineWidth = Math.max(2, 8 * (1 - p));
+        layer.beginPath();
+        layer.arc(fl.x * TILE_PX + 16, fl.y * TILE_PX + 16, 8 + p * 20, 0, Math.PI * 2);
+        layer.stroke();
+      }
+      for (const fx of nextCombatFx) drawCombatFx(layer, fx, nowMs, TILE_PX);
+    });
+  }
+
+  for (const fx of nextCombatFx) {
+    if (fx.kind !== "level_up") continue;
+    const p = (nowMs - fx.bornAt) / fx.durationMs;
+    drawPixelText(ctx, "LEVEL UP!", fx.toX * TILE_PX + 16, Math.max(view.y * TILE_PX + 10, snap(fx.toY * TILE_PX - 12 - p * 16)), "#ffd84a");
   }
 
   const nextFx = fxList.filter((fx: FloatingFx) => nowMs - fx.bornAt < fx.durationMs);
   for (const fx of nextFx) {
     const p = Math.max(0, Math.min(1, (nowMs - fx.bornAt) / fx.durationMs));
-    const alpha = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
-    const cx = fx.x * TILE_PX + 16;
-    const cy = fx.y * TILE_PX + 10 - p * 26;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    const outerR = fx.text.length > 3 ? 16 : 13;
-    const innerR = outerR * 0.72;
-    const spikes = 8;
-    ctx.beginPath();
-    for (let s = 0; s < spikes * 2; s++) {
-      const r = s % 2 === 0 ? outerR : innerR;
-      const angle = (s * Math.PI) / spikes - Math.PI / 2;
-      const sx = cx + Math.cos(angle) * r;
-      const sy = cy + Math.sin(angle) * r;
-      if (s === 0) ctx.moveTo(sx, sy);
-      else ctx.lineTo(sx, sy);
-    }
-    ctx.closePath();
-    ctx.fillStyle = fx.color;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#0f172a";
-    ctx.stroke();
-
-    ctx.font = "bold 12px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#000000";
-    ctx.fillText(fx.text, cx + 1, cy + 1);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(fx.text, cx, cy);
-    ctx.restore();
+    ctx.globalAlpha = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
+    drawSplat(ctx, fx.text, fx.x * TILE_PX + 16, snap(fx.y * TILE_PX + 10 - p * 26), fx.color);
   }
+  ctx.restore();
+  ctx.globalAlpha = 1;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
   if (state.player.dead) {
     ctx.fillStyle = "rgba(18, 8, 8, 0.72)";
-    ctx.fillRect(0, 0, MAP_W * TILE_PX, MAP_H * TILE_PX);
-    ctx.fillStyle = "#ff5252";
-    ctx.font = "bold 24px monospace";
+    ctx.fillRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
+    drawPixelText(ctx, lang === "pt" ? "VOCÊ MORREU" : "YOU DIED", (VIEW_W * TILE_PX) / 2, (VIEW_H * TILE_PX) / 2 - 34, "#ff5252", 4);
     ctx.textAlign = "center";
-    ctx.fillText(
-      lang === "pt" ? "VOCÊ MORREU" : "YOU DIED",
-      (MAP_W * TILE_PX) / 2,
-      (MAP_H * TILE_PX) / 2 - 6,
-    );
     ctx.fillStyle = "#f5f5f5";
     ctx.font = "13px monospace";
     ctx.fillText(
       lang === "pt" ? 'Clique em "Reviver" ou diga "reviver"' : 'Tap "Respawn" or say "respawn"',
-      (MAP_W * TILE_PX) / 2,
-      (MAP_H * TILE_PX) / 2 + 18,
+      (VIEW_W * TILE_PX) / 2,
+      (VIEW_H * TILE_PX) / 2 + 18,
     );
     ctx.textAlign = "left";
   }

@@ -1,0 +1,56 @@
+import { hasLearnedSpell } from "./spells";
+import { SpellIcon } from "./spellIcons";
+import type { BranchDef, GameState, Lang, SpellDef } from "./types";
+import { cooldownLeft } from "./vocations";
+
+/** Keyboard keys in spell order. 1, 2 and 5 to 7 belong to attack, Exura, potions and flee. */
+export const SPELL_KEYS = ["3", "4", "q", "e", "r", "t", "f", "g"];
+
+export interface PartySpell {
+  id: string;
+  name: string;
+  manaCost: number;
+  cast: () => void;
+}
+
+/** Only learned spells show up. The bar sits under the controls, so learning never moves them. */
+export function SpellBar({
+  game,
+  branch,
+  lang,
+  partySpells,
+  onCast,
+}: {
+  game: GameState;
+  branch: BranchDef;
+  lang: Lang;
+  partySpells: PartySpell[];
+  onCast: (spell: SpellDef) => void;
+}) {
+  const known = branch.spells.flatMap((spell, index) =>
+    hasLearnedSpell(game.player, spell.id)
+      ? [{ id: spell.id, name: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], cast: () => onCast(spell) }]
+      : [],
+  );
+  const slots = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" }))];
+  if (slots.length === 0) return null;
+  return (
+    <div className="spell-bar" data-testid="spell-bar">
+      {slots.map((slot) => {
+        const wait = cooldownLeft(game.effects, slot.id);
+        const dim = wait > 0 || game.player.mana < slot.manaCost;
+        return (
+          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}`} data-testid={`cast-${slot.id}`} title={slot.name} onClick={slot.cast}>
+            {slot.key ? <kbd>{slot.key.toUpperCase()}</kbd> : null}
+            <span className="spell-art">
+              <SpellIcon spellId={slot.id} size={32} />
+              {wait > 0 ? <b>{wait}</b> : null}
+            </span>
+            <span className="spell-name">{slot.name}</span>
+            <small>{slot.manaCost} MP</small>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

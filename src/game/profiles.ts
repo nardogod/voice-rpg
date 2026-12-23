@@ -245,7 +245,6 @@ export function switchCharacterProfile(
       logs: state.logs,
       nextLogId: state.nextLogId,
       monsters: state.monsters,
-      quests: state.quests,
     },
     message:
       lang === "pt"

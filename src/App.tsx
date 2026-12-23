@@ -14,7 +14,10 @@ import {
   MAP_H,
   MAP_W,
   MONSTERS,
+  SCREENS,
   TILE_GRID,
+  VIEW_H,
+  VIEW_W,
   TILE_PX,
   VOCATIONS,
 } from "./game/data";
@@ -67,9 +70,17 @@ import {
   withdrawFromDepot,
 } from "./game/depot";
 import { ItemIcon } from "./game/icons";
+import { GoalCard, JourneyModal } from "./game/Journey";
+import { applyJourneyAction, nextGoal, recordKill, withBestiaryBonus } from "./game/progress";
+import { buildArrowIcon } from "./game/pixelIcons";
+import { CharacterPortrait, PixSvg, PixelText } from "./game/pixelSvg";
 import { SkillIcon, SpellIcon } from "./game/spellIcons";
-import { skillTreeFor, skillTreeStatus, skillTreeStatusLabel } from "./game/skillTree";
+import { SkillsWindow, type SkillsTab } from "./game/SkillsWindow";
 import { executeMonsterAction, MONSTER_ACTION_GAP_MS } from "./game/monsterTurn";
+import { WorldMap } from "./game/WorldMap";
+import { SPELL_KEYS, SpellBar } from "./game/SpellBar";
+import { spellBlurb } from "./game/skillTree";
+import { WANDER_TICK_MS, wanderMonsters } from "./game/wander";
 import { TibiaHud, type HudContainer, type HudSelection } from "./game/TibiaHud";
 import {
   addInventoryItem,
@@ -77,16 +88,19 @@ import {
   applyUnequip,
   createInitialState,
   equipmentAttackBonus,
+  findInBag,
   findOwnedItemByQuery,
   getZoneAt,
   getZoneName,
-  isItemEquipped,
+  ownedEntries,
+  sameScreen,
   isNearTile,
   isWalkable,
   normalizeText,
   randInt,
   removeInventoryItem,
   slotForItem,
+  createStarterEquipment,
 } from "./game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
@@ -99,13 +113,18 @@ import {
 } from "./game/storage";
 import {
   EMPTY_EFFECTS,
-  applySpellEffects,
   basicAttackDamage,
+  basicHit,
   combatEffectBadges,
+  cooldownLeft,
   decayControlEffects,
+  drainedHealth,
+  effectsAfterCast,
   monsterIsSnared,
   monsterMissesFromControl,
-  spellHitDamage,
+  shieldHits,
+  spellHit,
+  strongestSpell,
   switchClass,
   tickCombatEffects,
 } from "./game/vocations";
@@ -113,6 +132,7 @@ import { renderWorld } from "./game/render";
 import {
   PRESENCE_HEARTBEAT_MS,
   SPEECH_BUBBLE_MS,
+  TRADE_PROTOCOL,
   applyRemoteMonsterHit,
   applySharedXp,
   createMqttTransport,
@@ -161,9 +181,6 @@ import {
   type PartyState,
 } from "./game/party";
 import {
-  SKILL_IDS,
-  SKILL_LABELS,
-  skillProgressPct,
   trainMagic,
   trainWeaponSkill,
 } from "./game/skills";
@@ -171,8 +188,6 @@ import {
   EXTRA_TRAINER_SPELLS,
   hasLearnedSpell,
   listTrainerLines,
-  trainerCatalogFor,
-  trainerSpellStatus,
   tryLearnSpell,
   unlearnedSpellMessage,
 } from "./game/spells";
@@ -181,7 +196,6 @@ import { TEST_ALLOW_VOCATION_SWITCH } from "./game/config";
 import {
   addOfferStack,
   bothConfirmed,
-  cancelTrade,
   confirmLocal,
   confirmRemote,
   executeTradeSwap,
@@ -215,13 +229,13 @@ import type {
   GameState,
   InventoryEntry,
   ItemDef,
+  JourneyTab,
   Lang,
   LogEntry,
   MapMonster,
   PlayerState,
   QuestState,
   SpellFlash,
-  TileType,
   BranchId,
   CombatFx,
   CombatFxKind,
@@ -238,6 +252,14 @@ import {
   type SpeechRecognitionLike,
 } from "./speech";
 import { VoiceDiagnostic } from "./VoiceDiagnostic";
+
+const TRADE_CANCEL_TIMEOUT_MS = 10000;
+
+function tradeLockedMessage(lang: Lang): string {
+  return lang === "pt"
+    ? "Troca confirmada: aguarde o amigo ou diga \"cancelar troca\"."
+    : "Trade confirmed: wait for your friend or say \"cancel trade\".";
+}
 
 function itemBonusLabel(item: ItemDef): string {
   if (item.kind === "weapon") {
@@ -257,6 +279,10 @@ function itemBonusLabel(item: ItemDef): string {
   }
   return `+${item.defBonus ?? 0} DEF`;
 }
+
+/** Out of combat, health and mana come back every few seconds. */
+const REST_TICKS = 4;
+const ARROW = buildArrowIcon();
 
 export default function App() {
   const [lang, setLang] = useState<Lang>("pt");
@@ -280,8 +306,10 @@ export default function App() {
   const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
   const [showAccount, setShowAccount] = useState<boolean>(false);
   const [showHunt, setShowHunt] = useState<boolean>(false);
-  const [showSkillTree, setShowSkillTree] = useState<boolean>(false);
-  const [showTrainer, setShowTrainer] = useState<boolean>(false);
+  const [skillsTab, setSkillsTab] = useState<SkillsTab | null>(null);
+  const [skillsNotice, setSkillsNotice] = useState("");
+  const [journeyTab, setJourneyTab] = useState<JourneyTab | null>(null);
+  const [journeyNotice, setJourneyNotice] = useState<string>("");
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
   const [starterName, setStarterName] = useState<string>("");
   const [starterError, setStarterError] = useState<string>("");
@@ -303,6 +331,7 @@ export default function App() {
     arq: false,
   });
   const [onlineEnabled, setOnlineEnabled] = useState<boolean>(() => loadOnlinePreference());
+  const [showMenu, setShowMenu] = useState(false);
   const [mmoStatus, setMmoStatus] = useState<ConnectionStatus>("offline");
   const [worldId, setWorldId] = useState<string>(() =>
     typeof window === "undefined" ? "mundo-1" : readWorldFromSearch(window.location.search),
@@ -329,6 +358,9 @@ export default function App() {
   const autoAttackTimerRef = useRef<number | null>(null);
   const autoWalkRef = useRef<{ dir: Direction; remaining: number | null } | null>(null);
   const runActionRef = useRef<(action: GameAction) => string>(() => "");
+  const lastSavedRef = useRef<GameState | null>(null);
+  /** Monsters another player is fighting, and until when they stay put. */
+  const heldMonstersRef = useRef(new Map<string, number>());
   const respawnTimersRef = useRef<number[]>([]);
   const exploreStepsRef = useRef(0);
   const gameRef = useRef<GameState>(game);
@@ -373,6 +405,7 @@ export default function App() {
   const tauntsRef = useRef<ActiveTaunt[]>([]);
   const lastTauntAtRef = useRef<number>(0);
   const completedTradesRef = useRef<Set<string>>(new Set());
+  const cancelTradeTimerRef = useRef<number | null>(null);
   partyRef.current = party;
   tradeRef.current = trade;
 
@@ -449,8 +482,47 @@ export default function App() {
   }, [voiceMinimized]);
 
   useEffect(() => {
+    // Monsters stroll all the time and are not part of the save.
+    const { monsters: _monsters, ...saved } = game;
+    const last = lastSavedRef.current;
+    if (last && (Object.keys(saved) as (keyof typeof saved)[]).every((key) => last[key] === saved[key])) return;
+    lastSavedRef.current = game;
     saveGameProgress(game);
   }, [game]);
+
+  useEffect(() => {
+    if (!game.started) return;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      ticks += 1;
+      const now = Date.now();
+      for (const [uid, until] of heldMonstersRef.current) if (until < now) heldMonstersRef.current.delete(uid);
+      setGame((prev) => {
+        const held = new Set(heldMonstersRef.current.keys());
+        if (prev.activeMonsterUid) held.add(prev.activeMonsterUid);
+        const others = Object.values(peersRef.current);
+        const monsters = wanderMonsters(prev.monsters, { now, player: prev.player, others, held });
+        const { player } = prev;
+        const resting = ticks % REST_TICKS === 0 && !prev.activeMonsterUid && !player.dead && (player.hp < player.maxHp || player.mana < player.maxMana);
+        if (monsters === prev.monsters && !resting) return prev;
+        const next: GameState = {
+          ...prev,
+          monsters,
+          player: resting
+            ? {
+                ...player,
+                hp: Math.min(player.maxHp, player.hp + 1 + Math.floor(player.level / 4)),
+                mana: Math.min(player.maxMana, player.mana + 1 + Math.floor(player.level / 4)),
+              }
+            : player,
+        };
+        gameRef.current = next;
+        return next;
+      });
+    }, WANDER_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, [game.started]);
 
   useEffect(() => {
     worldIdRef.current = worldId;
@@ -556,9 +628,18 @@ export default function App() {
     return `${playerIdRef.current}-${Date.now()}-${packetSeqRef.current}`;
   }, []);
 
-  const publishMmo = useCallback((message: Parameters<MultiplayerTransport["publish"]>[0]) => {
-    if (!onlineEnabledRef.current) return;
-    transportRef.current?.publish(message);
+  const publishMmo = useCallback((message: Parameters<MultiplayerTransport["publish"]>[0]): boolean => {
+    if (!onlineEnabledRef.current) return false;
+    return transportRef.current?.publish(message) ?? false;
+  }, []);
+
+  const closeTrade = useCallback(() => {
+    if (cancelTradeTimerRef.current !== null) {
+      window.clearTimeout(cancelTradeTimerRef.current);
+      cancelTradeTimerRef.current = null;
+    }
+    tradeRef.current = null;
+    setTrade(null);
   }, []);
 
   const publishPresence = useCallback(() => {
@@ -596,8 +677,7 @@ export default function App() {
           tradeId: session.tradeId,
           updatedAt: Date.now(),
         });
-        tradeRef.current = null;
-        setTrade(null);
+        closeTrade();
         const msg =
           langRef.current === "pt"
             ? "Troca cancelada: Cap ou itens insuficientes. Nada foi perdido."
@@ -625,11 +705,10 @@ export default function App() {
       };
       gameRef.current = next;
       setGame(next);
-      tradeRef.current = null;
-      setTrade(null);
+      closeTrade();
       speak(langRef.current === "pt" ? `Troca concluída com ${session.partnerName}.` : `Trade completed with ${session.partnerName}.`);
     },
-    [nextPacketId, publishMmo, pushGameLog, speak],
+    [closeTrade, nextPacketId, publishMmo, pushGameLog, speak],
   );
 
   const pushCombatFx = useCallback(
@@ -799,6 +878,7 @@ export default function App() {
         const bucket = contributorsRef.current[message.uid] ?? new Set<string>();
         bucket.add(message.attackerId);
         contributorsRef.current[message.uid] = bucket;
+        heldMonstersRef.current.set(message.uid, Date.now() + 8000);
         setGame((prev) => {
           const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, message) };
           gameRef.current = next;
@@ -808,11 +888,9 @@ export default function App() {
       }
 
       if (message.type === "monster_kill") {
-        if (creditedKillsRef.current.has(message.packetId) || creditedKillsRef.current.has(`${message.uid}:${message.killerId}`)) {
-          return;
-        }
+        // Respawned monsters reuse their uid, so only the packet id identifies a kill.
+        if (creditedKillsRef.current.has(message.packetId)) return;
         creditedKillsRef.current.add(message.packetId);
-        creditedKillsRef.current.add(`${message.uid}:${message.killerId}`);
         const local = gameRef.current;
         const award = shouldAwardSharedXp({
           localId: playerIdRef.current,
@@ -983,9 +1061,9 @@ export default function App() {
       }
 
       if (message.type === "trade_accept") {
-        if (message.toId !== playerIdRef.current && message.id !== playerIdRef.current) return;
         const current = tradeRef.current;
-        if (!current || current.tradeId !== message.tradeId) return;
+        if (!current || current.tradeId !== message.tradeId || message.id !== current.partnerId) return;
+        if (current.status !== "pending") return;
         const next = { ...current, status: "open" as const };
         tradeRef.current = next;
         setTrade(next);
@@ -995,18 +1073,27 @@ export default function App() {
 
       if (message.type === "trade_decline" || message.type === "trade_cancel") {
         const current = tradeRef.current;
-        if (current && current.tradeId === message.tradeId) {
-          tradeRef.current = null;
-          setTrade(null);
+        if (current && current.tradeId === message.tradeId && message.id === current.partnerId) {
+          // Answer, so a partner who cancelled after confirming knows it did not complete here.
+          if (!current.cancelling) {
+            publishMmo({
+              type: "trade_cancel",
+              packetId: nextPacketId(),
+              id: playerIdRef.current,
+              tradeId: current.tradeId,
+              updatedAt: Date.now(),
+            });
+          }
+          closeTrade();
         }
-        setIncomingTrade((prev) => (prev?.tradeId === message.tradeId ? null : prev));
+        setIncomingTrade((prev) => (prev?.tradeId === message.tradeId && prev.fromId === message.id ? null : prev));
         return;
       }
 
       if (message.type === "trade_offer") {
         const current = tradeRef.current;
-        if (!current || current.tradeId !== message.tradeId || message.id === playerIdRef.current) return;
-        const next = setRemoteOffer(current, { stacks: message.stacks });
+        if (!current || current.tradeId !== message.tradeId || message.id !== current.partnerId) return;
+        const next = setRemoteOffer(current, { stacks: message.stacks }, message.rev);
         tradeRef.current = next;
         setTrade(next);
         return;
@@ -1014,8 +1101,8 @@ export default function App() {
 
       if (message.type === "trade_confirm") {
         const current = tradeRef.current;
-        if (!current || current.tradeId !== message.tradeId || message.id === playerIdRef.current) return;
-        const next = confirmRemote(current);
+        if (!current || current.tradeId !== message.tradeId || message.id !== current.partnerId) return;
+        const next = confirmRemote(current, message.senderRev, message.receiverRev);
         tradeRef.current = next;
         setTrade(next);
         finishTradeIfReady(next);
@@ -1063,7 +1150,7 @@ export default function App() {
       transport.disconnect();
       if (transportRef.current === transport) transportRef.current = null;
     };
-  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence, finishTradeIfReady]);
+  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence, finishTradeIfReady, closeTrade]);
 
   useEffect(() => {
     if (!game.started || !onlineEnabled || mmoStatus !== "online") return;
@@ -1152,14 +1239,16 @@ export default function App() {
       monster,
     );
     const xpGain = partyXpWithBonus(tpl.xp, partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
-    let nextXp = player.xp + xpGain;
+    const journey = recordKill(player, tpl.id, curLang);
+    player = journey.player;
+    let nextXp = player.xp + xpGain + journey.xp;
     let nextLevel = player.level;
     let nextXpCap = player.nextXp;
     let nextMaxHp = player.maxHp;
     let nextMaxMana = player.maxMana;
     let nextHp = player.hp;
     let nextMana = player.mana;
-    let nextGoldGain = goldGain;
+    let nextGoldGain = goldGain + journey.gold;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
 
@@ -1182,6 +1271,8 @@ export default function App() {
         if (loot.note) lootLines.push(loot.note);
       }
     }
+
+    lootLines.push(...journey.lines);
 
     const nextQuests = quests.map((q: QuestState) => {
       if (q.completed || !q.targetIds.includes(tpl.id)) return q;
@@ -1225,7 +1316,7 @@ export default function App() {
       "#fbbf24",
     );
     if (origSpawn) {
-      scheduleMonsterRespawn(origSpawn);
+      scheduleMonsterRespawn(origSpawn, tpl.id === "orc_warlord" ? 180000 : undefined);
     }
 
     const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);
@@ -1315,6 +1406,55 @@ export default function App() {
     respawnTimersRef.current.push(timerId);
   };
 
+  /** Tells the room about damage and kills since `monstersBefore`, whatever caused them. */
+  const publishMonsterChanges = useCallback(
+    (monstersBefore: MapMonster[]) => {
+      const afterMonsters = gameRef.current.monsters;
+      for (const before of monstersBefore) {
+        const after = afterMonsters.find((monster) => monster.uid === before.uid);
+        if (!after) {
+          const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
+          contributorsRef.current[before.uid] = new Set(contributors);
+          const killId = nextPacketId();
+          creditedKillsRef.current.add(killId);
+          publishMmo({
+            type: "monster_kill",
+            packetId: killId,
+            id: killId,
+            killerId: playerIdRef.current,
+            uid: before.uid,
+            contributors,
+            xp: MONSTERS[before.templateId]?.xp ?? 0,
+            x: before.x,
+            y: before.y,
+            updatedAt: Date.now(),
+          });
+          delete contributorsRef.current[before.uid];
+          continue;
+        }
+        if (after.hp < before.hp) {
+          const damage = before.hp - after.hp;
+          const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
+          bucket.add(playerIdRef.current);
+          contributorsRef.current[before.uid] = bucket;
+          publishMmo({
+            type: "monster_hit",
+            packetId: nextPacketId(),
+            id: nextPacketId(),
+            attackerId: playerIdRef.current,
+            uid: before.uid,
+            damage,
+            hp: after.hp,
+            x: after.x,
+            y: after.y,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+    },
+    [nextPacketId, publishMmo],
+  );
+
   const scheduleCounterattack = useCallback(
     (monsterUid: string, curLang: Lang) => {
       if (counterTimerRef.current !== null) {
@@ -1323,6 +1463,7 @@ export default function App() {
       counterTimerRef.current = window.setTimeout(() => {
         counterTimerRef.current = null;
         let counterVoice = "";
+        const monstersBefore = gameRef.current.monsters;
         flushSync(() => {
           setGame((prev: GameState) => {
             if (prev.player.dead || prev.activeMonsterUid !== monsterUid) {
@@ -1412,6 +1553,7 @@ export default function App() {
                 actionIndex,
                 snared,
                 blinded: monsterMissesFromControl(beatState.effects),
+                weakened: beatState.effects.weakTicks > 0,
                 skipTaunt,
                 aggro,
                 lang: curLang,
@@ -1461,6 +1603,8 @@ export default function App() {
             return afterFirst;
           });
         });
+        // Poison and bleed tick here, outside runAction.
+        publishMonsterChanges(monstersBefore);
         if (counterVoice) {
           playEnemyHitSfx();
           if (gameRef.current.player.dead) {
@@ -1521,6 +1665,7 @@ export default function App() {
                 actionIndex: 1,
                 snared,
                 blinded: monsterMissesFromControl(prev.effects),
+                weakened: prev.effects.weakTicks > 0,
                 skipTaunt,
                 aggro,
                 lang: curLang,
@@ -1568,12 +1713,13 @@ export default function App() {
         }, MONSTER_ACTION_GAP_MS);
       }, 1300);
     },
-    [pushCombatFx, speak],
+    [publishMonsterChanges, pushCombatFx, speak],
   );
 
   const runAction = useCallback(
     (action: GameAction): string => {
       const curLang = langRef.current;
+      if (tradeRef.current?.myConfirmed) return tradeLockedMessage(curLang);
       let spokenSummary = "";
       const prevMonsterUid = gameRef.current.activeMonsterUid;
       const monstersBefore = gameRef.current.monsters.map((monster) => ({ ...monster }));
@@ -1776,12 +1922,10 @@ export default function App() {
             facing: step.dir,
           };
           queueSfx(playStepSfx);
-          const spell = BRANCHES[prev.player.branch].spells.find((sp) => sp.kind === "damage") ?? null;
+          const spell = strongestSpell(prev.player, prev.effects);
           const useSpell =
             !canReach(movedPlayer, activeMonster) &&
-            spell &&
-            hasLearnedSpell(movedPlayer, spell.id) &&
-            movedPlayer.mana >= spell.manaCost;
+            spell !== null;
           let nextMonsterHp = activeMonster.hp;
           let nextMana = movedPlayer.mana;
           let nextEffects = prev.effects;
@@ -1789,12 +1933,12 @@ export default function App() {
           let trainedPlayer = movedPlayer;
           if (canReach(movedPlayer, activeMonster)) {
             const weapon = movedPlayer.equippedWeapon;
-            const dmg = basicAttackDamage(
+            const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, basicHit(prev.effects, basicAttackDamage(
               movedPlayer,
               randInt(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3),
               movedPlayer.level - 1,
               equipmentAttackBonus(movedPlayer),
-            );
+            )));
             const trained = trainWeaponSkill(movedPlayer, curLang);
             trainedPlayer = trained.player;
             if (trained.advanced) queueSfx(playSkillUpSfx);
@@ -1825,13 +1969,16 @@ export default function App() {
             const trained = trainMagic({ ...movedPlayer, mana: nextMana }, spell.manaCost, curLang);
             trainedPlayer = trained.player;
             if (trained.advanced) queueSfx(playSkillUpSfx);
-            const dmg = spellHitDamage(
+            const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(
+              prev.effects,
               spell,
+              activeMonster,
               randInt(spell.minVal, spell.maxVal),
               spellPowerBonus(movedPlayer, movedPlayer.equippedWeapon),
-            );
+            ));
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
-            nextEffects = applySpellEffects(prev.effects, spell);
+            nextEffects = effectsAfterCast(prev.effects, spell);
+            trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg)) };
             hitText =
               (curLang === "pt"
                 ? `Kaitou e lançou ${spell.namePt} causando ${dmg} de dano.`
@@ -2038,6 +2185,13 @@ export default function App() {
                 ? `Você andou ${moved} passo(s) para ${action.dir === "north" ? "o norte" : action.dir === "south" ? "o sul" : action.dir === "east" ? "o leste" : "o oeste"} (${zName}).`
                 : `Moved ${moved} step(s) ${action.dir} in ${zName}.`;
           }
+          const screen = SCREENS.find((entry) => entry.id === zone);
+          if (screen && !sameScreen(prev.player.x, prev.player.y, cx, cy)) {
+            msg =
+              curLang === "pt"
+                ? `Você entrou na ${screen.namePt}. Nível sugerido: ${screen.level}.`
+                : `You entered the ${screen.name}. Suggested level: ${screen.level}.`;
+          }
           spokenSummary = msg;
           return {
             ...prev,
@@ -2072,6 +2226,33 @@ export default function App() {
             ...prev,
             player: { ...prev.player, hp: prev.player.maxHp, mana: prev.player.maxMana },
             logs: addLog(prev.logs, "loot", msg),
+            nextLogId: logId,
+          };
+        }
+
+        if (
+          action.type === "contract_take" ||
+          action.type === "contract_drop" ||
+          action.type === "forge" ||
+          action.type === "shop_buy" ||
+          action.type === "shop_sell"
+        ) {
+          const inTown = getZoneAt(prev.player.x, prev.player.y) === "village";
+          const result =
+            inTown || action.type === "contract_drop"
+              ? applyJourneyAction(prev.player, action, curLang)
+              : {
+                  ok: false,
+                  player: prev.player,
+                  message:
+                    curLang === "pt" ? "REGRA BLOQUEADA: Volte para a Vila Segura." : "RULE BLOCKED: Return to Safe Village.",
+                };
+          spokenSummary = result.message;
+          queueSfx(result.ok ? (action.type === "forge" ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
+          return {
+            ...prev,
+            player: result.player,
+            logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
             nextLogId: logId,
           };
         }
@@ -2151,10 +2332,13 @@ export default function App() {
         }
 
         if (action.type === "equip_item") {
-          const found = findOwnedItemByQuery(prev.player.inventory, action.itemQuery);
+          const { entry: found, worn } = findInBag(prev.player, action.itemQuery);
           if (!found) {
-            const msg =
-              curLang === "pt"
+            const msg = worn
+              ? curLang === "pt"
+                ? `${worn.namePt} já está equipado.`
+                : `${worn.name} is already equipped.`
+              : curLang === "pt"
                 ? `REGRA BLOQUEADA: Você não possui "${action.itemQuery}" no inventário.`
                 : `RULE BLOCKED: You don't own "${action.itemQuery}" in your inventory.`;
             spokenSummary = msg;
@@ -2405,7 +2589,7 @@ export default function App() {
 
         if (action.type === "attack" || action.type === "auto_attack") {
           if (action.type === "attack" && action.namedItem) {
-            const owned = findOwnedItemByQuery(prev.player.inventory, action.namedItem);
+            const owned = findOwnedItemByQuery(ownedEntries(prev.player), action.namedItem);
             if (!owned || owned.item.kind !== "weapon") {
               const eqName = prev.player.equippedWeapon
                 ? curLang === "pt"
@@ -2465,12 +2649,12 @@ export default function App() {
           const weapon = prev.player.equippedWeapon;
           const levelBonus = prev.player.level - 1;
           const gearAtk = equipmentAttackBonus(prev.player);
-          const dmg = basicAttackDamage(
+          const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, basicHit(prev.effects, basicAttackDamage(
             prev.player,
             randInt(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3),
             levelBonus,
             gearAtk,
-          );
+          )));
           const trainedAttack = trainWeaponSkill(prev.player, curLang);
           if (trainedAttack.advanced) queueSfx(playSkillUpSfx);
           const nextMhp = Math.max(0, activeMonster.hp - dmg);
@@ -2587,7 +2771,29 @@ export default function App() {
             };
           }
 
-          if (sp.kind === "damage" && !activeMonster) {
+          if (activeMonster) {
+            const gate = canSpendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+            const wait = cooldownLeft(prev.effects, sp.id);
+            if (!gate.ok || wait > 0) {
+              const pt = curLang === "pt";
+              const msg = gate.ok
+                ? pt
+                  ? `${spName} ainda não está pronta. Espere ${wait} turno(s).`
+                  : `${spName} is not ready. Wait ${wait} turn(s).`
+                : gate.reason === "spelled"
+                  ? pt
+                    ? "REGRA BLOQUEADA: Você já lançou uma magia neste turno."
+                    : "RULE BLOCKED: You already cast a spell this turn."
+                  : pt
+                    ? "Aguarde o contra-ataque do monstro."
+                    : "Wait for the monster counterattack.";
+              spokenSummary = msg;
+              queueSfx(playBlockedSfx);
+              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+            }
+          }
+
+          if ((sp.kind === "damage" || sp.kind === "buff") && !activeMonster) {
             pushFx(prev.player.x, prev.player.y, curLang === "pt" ? "SEM ALVO!" : "NO TARGET!", "#0284c7");
             const msg =
               curLang === "pt"
@@ -2630,6 +2836,7 @@ export default function App() {
                 ...prev,
                 player: nextPlayer,
                 combatTurn: { ...turn, autoAttack: false },
+                effects: effectsAfterCast(prev.effects, sp),
                 logs,
                 nextLogId: logId,
               };
@@ -2642,15 +2849,19 @@ export default function App() {
             };
           }
 
-          if (sp.kind === "shield") {
-            nextPlayer.shieldTurns = 2;
-            pushFx(nextPlayer.x, nextPlayer.y, "SHIELD", "#0284c7");
-            pushFlash(nextPlayer.x, nextPlayer.y, "#0284c7");
-            pushCombatFx("shield_wave", nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
-            const shMsg =
-              curLang === "pt"
-                ? `Você ativou ${spName} (-${sp.manaCost} MP): -50% dano recebido por 2 turnos.`
-                : `Activated ${spName} (-${sp.manaCost} MP): -50% incoming damage for 2 turns.`;
+          if (sp.kind === "shield" || sp.kind === "buff") {
+            const shield = sp.kind === "shield";
+            const color = shield ? "#0284c7" : "#d97706";
+            if (shield) nextPlayer.shieldTurns = shieldHits(sp);
+            pushFx(nextPlayer.x, nextPlayer.y, shield ? "SHIELD" : curLang === "pt" ? "FÚRIA!" : "RAGE!", color);
+            pushFlash(nextPlayer.x, nextPlayer.y, color);
+            pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
+            const what = shield
+              ? curLang === "pt"
+                ? `-50% dano recebido por ${sp.turns ?? 1} turno(s).`
+                : `-50% incoming damage for ${sp.turns ?? 1} turn(s).`
+              : spellBlurb(sp)[curLang];
+            const shMsg = curLang === "pt" ? `Você ativou ${spName} (-${sp.manaCost} MP): ${what}` : `Activated ${spName} (-${sp.manaCost} MP): ${what}`;
             logs = addLog(logs, "system", shMsg);
             spokenSummary = shMsg;
             if (activeMonster) {
@@ -2660,6 +2871,7 @@ export default function App() {
                 ...prev,
                 player: nextPlayer,
                 combatTurn: { ...turn, autoAttack: false },
+                effects: effectsAfterCast(prev.effects, sp),
                 logs,
                 nextLogId: logId,
               };
@@ -2673,28 +2885,18 @@ export default function App() {
           }
 
           if (activeMonster) {
-            const turnGate = canSpendAction(prev.combatTurn ?? startCombatTurn(), "spell");
-            if (!turnGate.ok) {
-              const msg =
-                curLang === "pt"
-                  ? turnGate.reason === "spelled"
-                    ? "REGRA BLOQUEADA: Você já lançou uma magia neste turno."
-                    : "Aguarde o contra-ataque do monstro."
-                  : turnGate.reason === "spelled"
-                    ? "RULE BLOCKED: You already cast a spell this turn."
-                    : "Wait for the monster counterattack.";
-              spokenSummary = msg;
-              queueSfx(playBlockedSfx);
-              return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
-            }
             const spellBonus = spellPowerBonus(prev.player, prev.player.equippedWeapon);
-            const dmg = spellHitDamage(sp, randInt(sp.minVal, sp.maxVal), spellBonus);
+            const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus));
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
-            const nextEffects = applySpellEffects(prev.effects, sp);
+            const nextEffects = effectsAfterCast(prev.effects, sp);
+            const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg));
+            if (drained > 0) {
+              nextPlayer.hp += drained;
+              pushFx(nextPlayer.x, nextPlayer.y, `+${drained}`, "#16a34a");
+            }
             const tpl = MONSTERS[activeMonster.templateId];
             const mName = curLang === "pt" ? tpl.namePt : tpl.name;
-            const splatColor =
-              sp.id === "energy_beam" || sp.id === "ice_strike" ? "#0284c7" : "#ea580c";
+            const splatColor = sp.id === "energy_beam" || sp.fx === "ice_bolt" ? "#0284c7" : "#ea580c";
 
             pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, splatColor);
             pushFlash(activeMonster.x, activeMonster.y, splatColor);
@@ -2776,49 +2978,7 @@ export default function App() {
         speak(spokenSummary);
       }
 
-      const afterMonsters = gameRef.current.monsters;
-      for (const before of monstersBefore) {
-        const after = afterMonsters.find((monster) => monster.uid === before.uid);
-        if (!after) {
-          const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
-          contributorsRef.current[before.uid] = new Set(contributors);
-          const killId = nextPacketId();
-          creditedKillsRef.current.add(killId);
-          creditedKillsRef.current.add(`${before.uid}:${playerIdRef.current}`);
-          publishMmo({
-            type: "monster_kill",
-            packetId: killId,
-            id: killId,
-            killerId: playerIdRef.current,
-            uid: before.uid,
-            contributors,
-            xp: MONSTERS[before.templateId]?.xp ?? 0,
-            x: before.x,
-            y: before.y,
-            updatedAt: Date.now(),
-          });
-          delete contributorsRef.current[before.uid];
-          continue;
-        }
-        if (after.hp < before.hp) {
-          const damage = before.hp - after.hp;
-          const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
-          bucket.add(playerIdRef.current);
-          contributorsRef.current[before.uid] = bucket;
-          publishMmo({
-            type: "monster_hit",
-            packetId: nextPacketId(),
-            id: nextPacketId(),
-            attackerId: playerIdRef.current,
-            uid: before.uid,
-            damage,
-            hp: after.hp,
-            x: after.x,
-            y: after.y,
-            updatedAt: Date.now(),
-          });
-        }
-      }
+      publishMonsterChanges(monstersBefore);
 
       const turn = gameRef.current.combatTurn;
       if (
@@ -2840,7 +3000,7 @@ export default function App() {
       }
       return spokenSummary;
     },
-    [pushFx, pushFlash, pushCombatFx, presentLevelUp, scheduleCounterattack, speak, nextPacketId, publishMmo],
+    [pushFx, pushFlash, pushCombatFx, presentLevelUp, scheduleCounterattack, speak, publishMonsterChanges],
   );
 
   const sendWorldChat = useCallback(
@@ -3123,6 +3283,11 @@ export default function App() {
         speak(msg);
         return msg;
       }
+      if (tradeRef.current) {
+        const msg = curLang === "pt" ? "Cancele a troca atual primeiro." : "Cancel the current trade first.";
+        speak(msg);
+        return msg;
+      }
       const tradeId = nextPacketId();
       const session = pendingTrade(tradeId, peer.id, peer.name);
       tradeRef.current = session;
@@ -3134,6 +3299,7 @@ export default function App() {
         fromName: gameRef.current.profileName,
         toId: peer.id,
         tradeId,
+        protocol: TRADE_PROTOCOL,
         updatedAt: Date.now(),
       });
       const msg = curLang === "pt" ? `Pedido de troca enviado para ${peer.name}.` : `Trade request sent to ${peer.name}.`;
@@ -3150,6 +3316,11 @@ export default function App() {
       speak(msg);
       return msg;
     }
+    if (tradeRef.current) {
+      const msg = langRef.current === "pt" ? "Cancele a troca atual primeiro." : "Cancel the current trade first.";
+      speak(msg);
+      return msg;
+    }
     const session = openTrade(incoming.tradeId, incoming.fromId, incoming.fromName);
     tradeRef.current = session;
     setTrade(session);
@@ -3160,6 +3331,7 @@ export default function App() {
       id: playerIdRef.current,
       toId: incoming.fromId,
       tradeId: incoming.tradeId,
+      protocol: TRADE_PROTOCOL,
       updatedAt: Date.now(),
     });
     const msg = langRef.current === "pt" ? `Troca aberta com ${incoming.fromName}.` : `Trade opened with ${incoming.fromName}.`;
@@ -3177,7 +3349,31 @@ export default function App() {
         tradeId: current.tradeId,
         updatedAt: Date.now(),
       });
-      tradeRef.current = cancelTrade(current);
+      if (current.myConfirmed) {
+        // The partner may have completed on our confirm. Their confirm or cancel settles it.
+        if (!current.cancelling) {
+          const next = { ...current, cancelling: true };
+          tradeRef.current = next;
+          setTrade(next);
+          cancelTradeTimerRef.current = window.setTimeout(() => {
+            cancelTradeTimerRef.current = null;
+            if (tradeRef.current?.tradeId !== current.tradeId) return;
+            closeTrade();
+            const msg =
+              langRef.current === "pt"
+                ? `${current.partnerName} não respondeu. Troca encerrada.`
+                : `${current.partnerName} did not answer. Trade closed.`;
+            pushGameLog("system", msg);
+            speak(msg);
+          }, TRADE_CANCEL_TIMEOUT_MS);
+        }
+        const msg =
+          langRef.current === "pt"
+            ? `Cancelando a troca com ${current.partnerName}...`
+            : `Cancelling the trade with ${current.partnerName}...`;
+        speak(msg);
+        return msg;
+      }
     } else if (incomingTrade) {
       publishMmo({
         type: "trade_decline",
@@ -3188,13 +3384,20 @@ export default function App() {
         updatedAt: Date.now(),
       });
     }
-    tradeRef.current = null;
-    setTrade(null);
+    closeTrade();
     setIncomingTrade(null);
     const msg = langRef.current === "pt" ? "Troca cancelada. Nenhum item foi perdido." : "Trade cancelled. No items were lost.";
     speak(msg);
     return msg;
-  }, [incomingTrade, nextPacketId, publishMmo, speak]);
+  }, [closeTrade, incomingTrade, nextPacketId, publishMmo, pushGameLog, speak]);
+
+  const stopAutoWalk = useCallback(() => {
+    autoWalkRef.current = null;
+    if (autoWalkTimerRef.current !== null) {
+      window.clearTimeout(autoWalkTimerRef.current);
+      autoWalkTimerRef.current = null;
+    }
+  }, []);
 
   const updateLocalTradeOffer = useCallback(
     (itemId: string, delta: number) => {
@@ -3203,6 +3406,7 @@ export default function App() {
       const owned = gameRef.current.player.inventory.find((entry) => entry.item.id === itemId)?.qty ?? 0;
       const nextOffer = addOfferStack(current.myOffer, itemId, delta, owned);
       const next = setLocalOffer(current, nextOffer);
+      if (next === current) return;
       tradeRef.current = next;
       setTrade(next);
       publishMmo({
@@ -3211,6 +3415,7 @@ export default function App() {
         id: playerIdRef.current,
         tradeId: current.tradeId,
         stacks: next.myOffer.stacks,
+        rev: next.myRev,
         updatedAt: Date.now(),
       });
     },
@@ -3224,29 +3429,54 @@ export default function App() {
       speak(msg);
       return msg;
     }
-    const next = confirmLocal(current);
-    tradeRef.current = next;
-    setTrade(next);
-    publishMmo({
+    if (current.cancelling) {
+      return langRef.current === "pt" ? "A troca está sendo cancelada." : "The trade is being cancelled.";
+    }
+    if (current.myConfirmed) {
+      return langRef.current === "pt" ? "Você já confirmou a troca." : "You already confirmed the trade.";
+    }
+    const reject = (pt: string, en: string): string => {
+      const msg = langRef.current === "pt" ? pt : en;
+      pushGameLog("blocked", msg);
+      speak(msg);
+      return msg;
+    };
+    const state = gameRef.current;
+    if (state.player.dead || state.activeMonsterUid || state.hunt) {
+      return reject(
+        "Termine o combate ou a caça antes de confirmar a troca.",
+        "Finish the fight or hunt before confirming the trade.",
+      );
+    }
+    if (!executeTradeSwap(state.player, current.myOffer, current.theirOffer).ok) {
+      return reject("Cap ou itens insuficientes para esta troca.", "Not enough Cap or items for this trade.");
+    }
+    const sent = publishMmo({
       type: "trade_confirm",
       packetId: nextPacketId(),
       id: playerIdRef.current,
       tradeId: current.tradeId,
+      senderRev: current.myRev,
+      receiverRev: current.theirRev,
       updatedAt: Date.now(),
     });
+    if (!sent) {
+      return reject("Sem conexão. Confirme de novo quando voltar.", "Offline. Confirm again once reconnected.");
+    }
+    const next = confirmLocal(current);
+    tradeRef.current = next;
+    setTrade(next);
+    // Inventory stays locked until the trade settles, so close panels that can change it.
+    stopAutoWalk();
+    setShowAccount(false);
+    setShowHunt(false);
+    setJourneyTab(null);
+    setSkillsTab(null);
     finishTradeIfReady(next);
     const msg = langRef.current === "pt" ? "Você confirmou a troca." : "You confirmed the trade.";
     speak(msg);
     return msg;
-  }, [finishTradeIfReady, nextPacketId, publishMmo, speak]);
-
-  const stopAutoWalk = useCallback(() => {
-    autoWalkRef.current = null;
-    if (autoWalkTimerRef.current !== null) {
-      window.clearTimeout(autoWalkTimerRef.current);
-      autoWalkTimerRef.current = null;
-    }
-  }, []);
+  }, [finishTradeIfReady, nextPacketId, publishMmo, pushGameLog, speak, stopAutoWalk]);
 
   const scheduleAutoWalkStep = useCallback(() => {
     if (autoWalkTimerRef.current !== null) {
@@ -3275,6 +3505,17 @@ export default function App() {
     }, 280);
   }, [stopAutoWalk]);
 
+  const openJourney = useCallback((tab: JourneyTab) => {
+    setJourneyNotice("");
+    setJourneyTab(tab);
+  }, []);
+  const closeJourney = useCallback(() => setJourneyTab(null), []);
+  const openSkills = useCallback((tab: SkillsTab, notice = "") => {
+    setSkillsNotice(notice);
+    setSkillsTab(tab);
+  }, []);
+  const closeSkills = useCallback(() => setSkillsTab(null), []);
+
   const parseAndExecuteCommand = useCallback(
     (rawInput: string): string => {
       const state = gameRef.current;
@@ -3282,7 +3523,7 @@ export default function App() {
         lang: langRef.current,
         vocation: state.player.vocation,
         branch: state.player.branch,
-        inventory: state.player.inventory,
+        inventory: ownedEntries(state.player),
         inCombat: Boolean(state.activeMonsterUid),
         mapOpen: showMapRef.current,
         bagOpen: bagOpenRef.current,
@@ -3295,6 +3536,11 @@ export default function App() {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
       }
       const curLang = langRef.current;
+      if (tradeRef.current?.myConfirmed && !parsed.type.startsWith("trade_") && parsed.type !== "world_chat") {
+        const msg = tradeLockedMessage(curLang);
+        speak(msg);
+        return msg;
+      }
       if (parsed.type !== "auto_walk") {
         stopAutoWalk();
       }
@@ -3359,6 +3605,12 @@ export default function App() {
       if (parsed.type === "trade_accept") return acceptTrade();
       if (parsed.type === "trade_decline" || parsed.type === "trade_cancel") return cancelCurrentTrade();
       if (parsed.type === "trade_confirm") return confirmCurrentTrade();
+      if (parsed.type === "journey_open") {
+        openJourney(parsed.tab);
+        const goal = nextGoal(gameRef.current.player, gameRef.current.quests, curLang);
+        speak(goal.title);
+        return goal.title;
+      }
       if (parsed.type === "spell_trainer_open") {
         if (getZoneAt(gameRef.current.player.x, gameRef.current.player.y) !== "village") {
           const msg =
@@ -3368,7 +3620,7 @@ export default function App() {
           speak(msg);
           return msg;
         }
-        setShowTrainer(true);
+        openSkills("spells");
         const lines = listTrainerLines(gameRef.current.player, curLang);
         const msg =
           (curLang === "pt" ? "Mestre de Magias: " : "Spell Trainer: ") + lines.join(" · ");
@@ -3379,13 +3631,13 @@ export default function App() {
         const result = tryLearnSpell(gameRef.current, parsed.query, curLang);
         gameRef.current = result.state;
         setGame(result.state);
-        if (result.ok) setShowTrainer(true);
+        if (result.ok) openSkills("spells", result.message);
         speak(result.message);
         return result.message;
       }
       if (parsed.type === "skills_open") {
-        setShowSkillTree(true);
-        const msg = curLang === "pt" ? "Árvore de habilidades aberta." : "Skill tree opened.";
+        openSkills("skills");
+        const msg = curLang === "pt" ? "Habilidades abertas." : "Skills opened.";
         speak(msg);
         return msg;
       }
@@ -3541,7 +3793,7 @@ export default function App() {
     const ctx = {
       lang: langRef.current,
       vocation: state.player.vocation,
-      inventory: state.player.inventory,
+      inventory: ownedEntries(state.player),
       inCombat: Boolean(state.activeMonsterUid),
       mapOpen: showMapRef.current,
       bagOpen: bagOpenRef.current,
@@ -3861,7 +4113,8 @@ export default function App() {
     if (!game.started) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector(".journey-overlay")) return;
       if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
         e.preventDefault();
         runAction({ type: "move", dir: "north", steps: 1 });
@@ -3874,11 +4127,30 @@ export default function App() {
       } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
         e.preventDefault();
         runAction({ type: "move", dir: "east", steps: 1 });
+      } else if (!e.repeat && !document.querySelector(".map-overlay")) {
+        const { player } = gameRef.current;
+        const spell = BRANCHES[player.branch].spells[SPELL_KEYS.indexOf(e.key.toLowerCase())];
+        if (spell) {
+          if (hasLearnedSpell(player, spell.id)) runAction({ type: "spell", spell });
+          return;
+        }
+        const hotkeys: Record<string, () => void> = {
+          "1": () => runAction({ type: "attack" }),
+          "2": () => runAction({ type: "spell", spell: STARTER_SPELL }),
+          "5": () => runAction({ type: "use_item", itemQuery: "health potion" }),
+          "6": () => runAction({ type: "use_item", itemQuery: "mana potion" }),
+          "7": () => runAction({ type: "flee" }),
+          j: () => openJourney("contracts"),
+          b: () => openJourney("bestiary"),
+          m: () => setShowMap(true),
+          k: () => openSkills("skills"),
+        };
+        hotkeys[e.key.toLowerCase()]?.();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [game.started, runAction]);
+  }, [game.started, openJourney, runAction]);
 
   useEffect(() => {
     if (!game.started) return;
@@ -3977,7 +4249,8 @@ export default function App() {
       <div className="app-shell">
         <div>
           <h1 className="title">
-            {lang === "pt" ? "RPG 2D por Voz (Estilo Tibia)" : "Tibia-Style 2D Voice RPG"}
+            <PixelText text={lang === "pt" ? "RPG 2D por Voz" : "2D Voice RPG"} scale={3} />
+            <PixelText text={lang === "pt" ? "Estilo Tibia" : "Tibia Style"} color="#b9aeca" />
           </h1>
           <p className="caption">
             {TEST_ALLOW_VOCATION_SWITCH
@@ -4067,7 +4340,10 @@ export default function App() {
               {vocList.map((v: VocationDef) => (
                 <div key={v.id} className="voc-card">
                   <div>
-                    <div className="voc-name">{lang === "pt" ? v.namePt : v.name}</div>
+                    <CharacterPortrait equipment={createStarterEquipment(v)} />
+                    <div className="voc-name">
+                      <PixelText text={lang === "pt" ? v.namePt : v.name} />
+                    </div>
                     <div className="muted">
                       HP {v.maxHp} · MP {v.maxMana}
                     </div>
@@ -4092,6 +4368,7 @@ export default function App() {
                             {lang === "pt" ? spec.starterWeapon.namePt : spec.starterWeapon.name}
                             {" · "}
                             {spec.spells
+                              .slice(0, 2)
                               .map((s) => `${lang === "pt" ? s.namePt : s.name}`)
                               .join(" / ")}
                           </span>
@@ -4113,15 +4390,15 @@ export default function App() {
   const xpPct = Math.round((game.player.xp / game.player.nextXp) * 100);
 
   return (
-    <div className={`app-shell${hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
+    <div className={`app-shell game-shell${hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
       <div className="header-bar">
-        <div>
+        <div className="header-info">
           <div className="header-title">
             {game.profileName} · {lang === "pt" ? voc.namePt : voc.name} · {lang === "pt" ? branch.namePt : branch.name} Lv.
-            {game.player.level} · {getZoneName(currentZone, lang)}
+            {game.player.level}
           </div>
           <div className="muted">
-            {lang === "pt" ? "Arma:" : "Weapon:"}{" "}
+            {getZoneName(currentZone, lang)} ·{" "}
             {game.player.equippedWeapon
               ? lang === "pt"
                 ? game.player.equippedWeapon.namePt
@@ -4138,6 +4415,32 @@ export default function App() {
         </div>
 
         <div className="header-actions">
+          <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
+            {lang === "pt" ? "Mapa" : "Map"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-chat-toggle"
+            onClick={() => setChatOpen((value) => !value)}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className={`btn btn-compact${showMenu ? " is-active" : ""}`}
+            data-testid="menu-toggle"
+            aria-expanded={showMenu}
+            onClick={() => setShowMenu((open) => !open)}
+          >
+            <span className={`status-dot is-${mmoStatus}`} />
+            Menu
+          </button>
+        </div>
+      </div>
+
+      {showMenu ? (
+        <div className="game-menu" data-testid="mmo-bar">
           <button
             type="button"
             className="btn btn-compact"
@@ -4151,9 +4454,6 @@ export default function App() {
           </button>
           <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
             {lang === "pt" ? "Caçar AFK" : "AFK Hunt"}
-          </button>
-          <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
-            {lang === "pt" ? "Mapa" : "Map"}
           </button>
           <button
             type="button"
@@ -4183,75 +4483,61 @@ export default function App() {
               });
             }}
           >
-            {sfxEnabled ? "🔊 SFX: ON" : "🔇 SFX: OFF"}
+            {sfxEnabled ? "SFX: ON" : "SFX: OFF"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact mmo-status"
+            data-testid="mmo-status"
+            onClick={() => setOnlineEnabled((value) => !value)}
+          >
+            <span className={`status-dot is-${mmoStatus}`} />
+            {mmoStatus === "online"
+              ? "Online"
+              : mmoStatus === "connecting"
+                ? lang === "pt"
+                  ? "Conectando..."
+                  : "Connecting..."
+                : "Offline"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-world"
+            onClick={() => {
+              setWorldDraft(worldId);
+              setShowWorldPicker(true);
+            }}
+          >
+            {worldId}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-online-count"
+            onClick={() => setShowOnlineList((value) => !value)}
+          >
+            Online ({1 + Object.keys(peers).length})
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-invite"
+            onClick={async () => {
+              const url = inviteUrlForWorld(worldId);
+              try {
+                await navigator.clipboard.writeText(url);
+                setInviteToast(lang === "pt" ? "Convite copiado!" : "Invite copied!");
+              } catch {
+                setInviteToast(url);
+              }
+              window.setTimeout(() => setInviteToast(""), 2200);
+            }}
+          >
+            {lang === "pt" ? "Convidar" : "Invite"}
           </button>
         </div>
-      </div>
-
-      <div className="mmo-bar" data-testid="mmo-bar">
-        <button
-          type="button"
-          className="btn btn-compact mmo-status"
-          data-testid="mmo-status"
-          onClick={() => setOnlineEnabled((value) => !value)}
-        >
-          {mmoStatus === "online"
-            ? lang === "pt"
-              ? "🟢 Online"
-              : "🟢 Online"
-            : mmoStatus === "connecting"
-              ? lang === "pt"
-                ? "🟡 Conectando..."
-                : "🟡 Connecting..."
-              : lang === "pt"
-                ? "⚪ Offline"
-                : "⚪ Offline"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-compact"
-          data-testid="mmo-world"
-          onClick={() => {
-            setWorldDraft(worldId);
-            setShowWorldPicker(true);
-          }}
-        >
-          {worldId}
-        </button>
-        <button
-          type="button"
-          className="btn btn-compact"
-          data-testid="mmo-online-count"
-          onClick={() => setShowOnlineList((value) => !value)}
-        >
-          👥 Online ({1 + Object.keys(peers).length})
-        </button>
-        <button
-          type="button"
-          className="btn btn-compact"
-          data-testid="mmo-invite"
-          onClick={async () => {
-            const url = inviteUrlForWorld(worldId);
-            try {
-              await navigator.clipboard.writeText(url);
-              setInviteToast(lang === "pt" ? "Convite copiado!" : "Invite copied!");
-            } catch {
-              setInviteToast(url);
-            }
-            window.setTimeout(() => setInviteToast(""), 2200);
-          }}
-        >
-          {lang === "pt" ? "🔗 Convidar" : "🔗 Invite"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-compact"
-          data-testid="mmo-chat-toggle"
-          onClick={() => setChatOpen((value) => !value)}
-        >
-          💬 Chat
-        </button>
-      </div>
+      ) : null}
       {inviteToast ? <div className="mmo-toast">{inviteToast}</div> : null}
       {showOnlineList ? (
         <div className="mmo-drawer" data-testid="mmo-online-list">
@@ -4278,7 +4564,7 @@ export default function App() {
                   data-testid={`trade-invite-${peer.id}`}
                   onClick={() => requestTrade(peer.name)}
                 >
-                  {lang === "pt" ? "🤝 Trocar" : "🤝 Trade"}
+                  {lang === "pt" ? "Trocar" : "Trade"}
                 </button>
               </div>
             </div>
@@ -4318,7 +4604,7 @@ export default function App() {
           {partyViewsFromWorld(playerIdRef.current, game.player, game.profileName, party, peers).map((member) => (
             <div key={member.id} className="party-member" data-testid={`party-member-${member.id}`}>
               <span>
-                {member.vocation === "healer" ? "💚" : member.vocation === "knight" ? "🛡️" : member.vocation === "mage" ? "🔮" : "🏹"}{" "}
+                <SkillIcon skillId={member.vocation === "knight" ? "shielding" : member.vocation === "archer" ? "distance" : "magic"} />{" "}
                 {member.name}
               </span>
               <div className="party-hp">
@@ -4331,7 +4617,7 @@ export default function App() {
                   data-testid={`party-sio-${member.id}`}
                   onClick={() => castExuraSio(member.name)}
                 >
-                  💚 Sio
+                  <SpellIcon spellId="exura_sio" size={16} /> Sio
                 </button>
               ) : null}
             </div>
@@ -4345,9 +4631,9 @@ export default function App() {
         <div className="map-overlay">
           <div className="map-modal trade-modal" data-testid="trade-modal">
             <div className="map-head">
-              <strong>{lang === "pt" ? "Troca Segura" : "Safe Trade"}</strong>
-              <button type="button" className="btn btn-compact" data-testid="trade-cancel" onClick={() => cancelCurrentTrade()}>
-                {lang === "pt" ? "Cancelar" : "Cancel"}
+              <PixelText text={lang === "pt" ? "Troca Segura" : "Safe Trade"} />
+              <button type="button" className="btn btn-compact" data-testid="trade-cancel" disabled={trade.cancelling} onClick={() => cancelCurrentTrade()}>
+                {trade.cancelling ? (lang === "pt" ? "Cancelando..." : "Cancelling...") : lang === "pt" ? "Cancelar" : "Cancel"}
               </button>
             </div>
             <div className="trade-cols">
@@ -4380,6 +4666,7 @@ export default function App() {
                     type="button"
                     className="btn btn-compact"
                     data-testid={`trade-add-${entry.item.id}`}
+                    disabled={trade.myConfirmed || trade.cancelling}
                     onClick={() => updateLocalTradeOffer(entry.item.id, 1)}
                   >
                     + {lang === "pt" ? entry.item.namePt : entry.item.name}
@@ -4393,7 +4680,7 @@ export default function App() {
               type="button"
               className="btn btn-primary"
               data-testid="trade-confirm"
-              disabled={trade.status !== "open"}
+              disabled={trade.status !== "open" || trade.myConfirmed || trade.cancelling}
               onClick={() => confirmCurrentTrade()}
             >
               {lang === "pt" ? "Confirmar Troca" : "Confirm Trade"}
@@ -4443,6 +4730,8 @@ export default function App() {
         </div>
       ) : null}
 
+      <div className="game-columns">
+      <div className="game-main">
       <div className="canvas-wrap">
         <div className="dir-label dir-n">Norte</div>
         <div className="dir-row">
@@ -4450,83 +4739,13 @@ export default function App() {
           <canvas
             ref={canvasRef}
             className="world-canvas"
-            width={MAP_W * TILE_PX}
-            height={MAP_H * TILE_PX}
+            width={VIEW_W * TILE_PX}
+            height={VIEW_H * TILE_PX}
           />
           <div className="dir-label dir-e">Leste</div>
         </div>
         <div className="dir-label dir-s">Sul</div>
       </div>
-
-      <div className="panel gear-panel">
-        <TibiaHud
-          lang={lang}
-          player={game.player}
-          depot={game.depot}
-          bagOpen={bagOpen}
-          minimized={hudMinimized}
-          container={hudContainer}
-          inVillage={inVillage}
-          selection={hudSelection}
-          onSelect={setHudSelection}
-          onToggleBag={() => {
-            const nextOpen = !bagOpenRef.current;
-            bagOpenRef.current = nextOpen;
-            setBagOpen(nextOpen);
-            if (!nextOpen) setHudContainer("bag");
-          }}
-          onOpenBag={() => {
-            bagOpenRef.current = true;
-            setBagOpen(true);
-          }}
-          onMinimize={() => {
-            hudMinimizedRef.current = true;
-            setHudMinimized(true);
-          }}
-          onExpand={() => {
-            hudMinimizedRef.current = false;
-            setHudMinimized(false);
-          }}
-          onShowBag={() => {
-            setHudContainer("bag");
-            bagOpenRef.current = true;
-            setBagOpen(true);
-          }}
-          onShowDepot={() => {
-            if (!inVillage) {
-              runAction({
-                type: "blocked",
-                reason:
-                  lang === "pt"
-                    ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
-                    : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
-              });
-              return;
-            }
-            setHudContainer("depot");
-            bagOpenRef.current = true;
-            setBagOpen(true);
-          }}
-          onEquip={(item) => runAction({ type: "equip_item", itemQuery: item.name })}
-          onUnequip={(slot) => runAction({ type: "unequip_item", slot })}
-          onUse={(item) => runAction({ type: "use_item", itemQuery: item.name })}
-          onDeposit={(item) =>
-            runAction({
-              type: "depot_deposit",
-              itemQuery: item.name,
-              qty: item.kind === "coin" ? game.player.inventory.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
-            })
-          }
-          onWithdraw={(item) =>
-            runAction({
-              type: "depot_withdraw",
-              itemQuery: item.name,
-              qty: item.kind === "coin" ? game.depot.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
-            })
-          }
-        />
-      </div>
-
 
       <div className="bars">
         <div>
@@ -4564,61 +4783,274 @@ export default function App() {
         </div>
       </div>
 
-      {(() => {
-        const stats = combatStats(game.player);
-        return (
-          <div className="stat-pills" aria-label={lang === "pt" ? "Atributos de combate" : "Combat stats"}>
-            <div className={`stat-pill${pulsedStats.atk ? " stat-pill-pulse" : ""}`}>⚔️ ATK {stats.atk}</div>
-            <div className={`stat-pill${pulsedStats.def ? " stat-pill-pulse" : ""}`}>🛡️ DEF {stats.def}</div>
-            <div className={`stat-pill${pulsedStats.mag ? " stat-pill-pulse" : ""}`}>✨ MAG {stats.mag}</div>
-            <div className={`stat-pill${pulsedStats.arq ? " stat-pill-pulse" : ""}`}>🏹 ARQ {stats.arq}</div>
-          </div>
-        );
-      })()}
-
-      {levelUpBanner ? <div className="level-up-banner">{levelUpBanner}</div> : null}
-
-      <div className="skills-panel" data-testid="skills-panel">
-        <button
-          type="button"
-          className="btn btn-compact skills-toggle"
-          data-testid="skills-toggle"
-          onClick={() => setShowSkillTree(true)}
-        >
-          {lang === "pt" ? "🌳 Árvore de Habilidades" : "🌳 Skill Tree"}
-        </button>
+      <div className={`situation-bar${activeMonster && !game.player.dead ? " combat-bar" : ""}`} data-testid="situation-bar">
+        {game.player.dead ? (
+          <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "respawn" })}>
+            {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}
+          </button>
+        ) : activeMonster && activeMonsterTpl ? (
+          <>
+            <strong>{lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}</strong>
+            <span className="muted">
+              HP {activeMonster.hp}/{activeMonster.maxHp} · ATK {activeMonsterTpl.minAtk}–{activeMonsterTpl.maxAtk}
+            </span>
+            <strong className="combat-actions">
+              {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
+              {game.combatTurn?.autoAttack ? " · AUTO" : ""}
+            </strong>
+          </>
+        ) : nearbyGravestone(game) ? (
+          <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "recover_gravestone" })}>
+            {lang === "pt" ? "Recuperar Lápide" : "Recover Gravestone"}
+          </button>
+        ) : (
+          <span className="muted">
+            {inVillage
+              ? lang === "pt"
+                ? "Vila Segura. Saia pelo leste para caçar."
+                : "Safe Village. Leave by the east to hunt."
+              : lang === "pt"
+                ? "Ande até um monstro para lutar."
+                : "Walk up to a monster to fight."}
+          </span>
+        )}
       </div>
 
-      {activeMonster && activeMonsterTpl && (
-        <div className="combat-bar">
-          <strong>
-            {lang === "pt" ? "COMBATE:" : "COMBAT:"}{" "}
-            {lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}
-          </strong>
-          <span className="muted">
-            HP {activeMonster.hp}/{activeMonster.maxHp} · ATK {activeMonsterTpl.minAtk}–
-            {activeMonsterTpl.maxAtk}
-          </span>
-          <strong className="combat-actions">
-            {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? 2}/2
-            {game.combatTurn?.autoAttack ? " · AUTO" : ""}
-          </strong>
-          {combatEffectBadges(game, lang).length > 0 ? (
-            <div className="effect-badges">
-              {combatEffectBadges(game, lang).map((badge) => (
-                <span key={badge} className="effect-badge">
-                  {badge}
-                </span>
-              ))}
-            </div>
-          ) : null}
+      <div className="controls">
+        <div className="dpad">
+          <div />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "north", steps: 1 });
+            }}
+            aria-label={lang === "pt" ? "Norte" : "North"}
+          >
+            <PixSvg pix={ARROW} className="dpad-arrow is-north" />
+          </button>
+          <div />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "west", steps: 1 });
+            }}
+            aria-label={lang === "pt" ? "Oeste" : "West"}
+          >
+            <PixSvg pix={ARROW} className="dpad-arrow is-west" />
+          </button>
+          <div className="dpad-pos">
+            {game.player.x},{game.player.y}
+          </div>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "east", steps: 1 });
+            }}
+            aria-label={lang === "pt" ? "Leste" : "East"}
+          >
+            <PixSvg pix={ARROW} className="dpad-arrow is-east" />
+          </button>
+          <div />
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "move", dir: "south", steps: 1 });
+            }}
+            aria-label={lang === "pt" ? "Sul" : "South"}
+          >
+            <PixSvg pix={ARROW} className="dpad-arrow is-south" />
+          </button>
+          <div />
         </div>
-      )}
+
+        <div className="quick-actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              unlockAudio();
+              runAction({ type: "attack" });
+            }}
+          >
+            <kbd>1</kbd>
+            {game.player.equipment.weapon ? <ItemIcon item={game.player.equipment.weapon} size={24} /> : <SkillIcon skillId="sword" size={24} />}
+            <span>{lang === "pt" ? "Atacar" : "Attack"}</span>
+          </button>
+          <button
+            type="button"
+            className="btn"
+            data-testid="exura-starter"
+            onClick={() => runAction({ type: "spell", spell: STARTER_SPELL })}
+          >
+            <kbd>2</kbd>
+            <SpellIcon spellId="exura" size={24} />
+            <span>
+              Exura
+              <small>{STARTER_SPELL.manaCost} MP</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "use_item", itemQuery: "health potion" })}
+          >
+            <kbd>5</kbd>
+            <ItemIcon item={ITEMS.health_potion} size={24} />
+            <span>
+              {lang === "pt" ? "Poção HP" : "HP Potion"}
+              <small>x{game.player.inventory.find((entry) => entry.item.id === "health_potion")?.qty ?? 0}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => runAction({ type: "use_item", itemQuery: "mana potion" })}
+          >
+            <kbd>6</kbd>
+            <ItemIcon item={ITEMS.mana_potion} size={24} />
+            <span>
+              {lang === "pt" ? "Poção MP" : "MP Potion"}
+              <small>x{game.player.inventory.find((entry) => entry.item.id === "mana_potion")?.qty ?? 0}</small>
+            </span>
+          </button>
+          <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
+            <kbd>7</kbd>
+            <ItemIcon item={ITEMS.leather_boots} size={24} />
+            <span>{lang === "pt" ? "Fugir" : "Flee"}</span>
+          </button>
+        </div>
+      </div>
+
+      <SpellBar
+        game={game}
+        branch={branch}
+        lang={lang}
+        partySpells={[
+          ...(canCastExuraSio(game.player) ? [{ id: "exura_sio", name: "Exura Sio", manaCost: 10, cast: () => castExuraSio() }] : []),
+          ...(canCastExetaRes(game.player) ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
+        ]}
+        onCast={(spell) => {
+          unlockAudio();
+          runAction({ type: "spell", spell });
+        }}
+      />
+
+      <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />
+
+      {activeMonster && combatEffectBadges(game, lang).length > 0 ? (
+        <div className="effect-badges">
+          {combatEffectBadges(game, lang).map((badge) => (
+            <span key={badge} className="effect-badge">
+              {badge}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {inVillage ? (
+        <div className="village-actions">
+          {(
+            [
+              ["contracts", "Contratos", "Contracts"],
+              ["forge", "Forja", "Forge"],
+              ["shop", "Mercador", "Merchant"],
+            ] as const
+          ).map(([tab, pt, en]) => (
+            <button key={tab} type="button" className="btn btn-primary btn-compact" data-testid={`open-${tab}`} onClick={() => openJourney(tab)}>
+              {lang === "pt" ? pt : en}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="spell-trainer"
+            onClick={() => openSkills("spells")}
+          >
+            {lang === "pt" ? "Mestre de Magias" : "Spell Trainer"}
+          </button>
+          {TEST_ALLOW_VOCATION_SWITCH ? (
+            <button
+              type="button"
+              className="btn btn-compact"
+              data-testid="test-vocation-switch"
+              onClick={() => setShowVocSwitch((open) => !open)}
+            >
+              {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
+            </button>
+          ) : null}
+          <button type="button" className="btn btn-compact" onClick={() => runAction({ type: "rest" })}>
+            {lang === "pt" ? "Fonte (Curar)" : "Fountain (Rest)"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => runAction({ type: "buy", itemId: "health_potion" })}
+          >
+            {lang === "pt" ? "Comprar HP (15g)" : "Buy HP (15g)"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => runAction({ type: "buy", itemId: "mana_potion" })}
+          >
+            {lang === "pt" ? "Comprar MP (15g)" : "Buy MP (15g)"}
+          </button>
+        </div>
+      ) : null}
+
+      {TEST_ALLOW_VOCATION_SWITCH && inVillage && showVocSwitch ? (
+        <div className="voc-switch-panel" data-testid="voc-switch-panel">
+          <div className="log-title">
+            {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
+          </div>
+          <div className="account-picks">
+            {(
+              [
+                ["knight", "guardian"],
+                ["knight", "berserker"],
+                ["mage", "elemental"],
+                ["mage", "curse"],
+                ["healer", "classic"],
+                ["healer", "naturalist"],
+                ["archer", "sniper"],
+                ["archer", "hunter"],
+              ] as Array<[VocationId, BranchId]>
+            ).map(([vocation, branchId]) => (
+              <button
+                key={branchId}
+                type="button"
+                className={`btn btn-compact${game.player.branch === branchId ? " is-active" : ""}`}
+                data-testid={`switch-${branchId}`}
+                onClick={() => {
+                  unlockAudio();
+                  runAction({ type: "class_switch", vocation, branch: branchId });
+                }}
+              >
+                {lang === "pt" ? VOCATIONS[vocation].namePt : VOCATIONS[vocation].name}{" "}
+                {lang === "pt" ? BRANCHES[branchId].namePt : BRANCHES[branchId].name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {levelUpBanner ? <div className="level-up-banner">{levelUpBanner}</div> : null}
+      </div>
+
+      <div className="game-side game-side-right">
 
       <div className={`panel voice-panel${voiceMinimized ? " voice-panel-min" : ""}`}>
         {voiceMinimized ? (
           <div className="voice-min-bar">
-            <span className="voice-min-title">{lang === "pt" ? "🎤 Voz & Opções" : "🎤 Voice & Options"}</span>
+            <span className="voice-min-title">{lang === "pt" ? "Voz & Opções" : "Voice & Options"}</span>
             <button
               type="button"
               className={`voice-mic-pill${listening || handsFree ? " is-listening" : ""}`}
@@ -4626,9 +5058,9 @@ export default function App() {
             >
               {listening || handsFree
                 ? lang === "pt"
-                  ? "🎤 ON"
-                  : "🎤 ON"
-                : "🎤"}
+                  ? "Mic ON"
+                  : "Mic ON"
+                : "Mic"}
             </button>
             <button
               type="button"
@@ -4664,11 +5096,11 @@ export default function App() {
           >
             {listening || handsFree
               ? lang === "pt"
-                ? "🎙️ Mãos Livres Ativo (toque para parar)"
-                : "🎙️ Hands-Free On (tap to stop)"
+                ? "Mãos Livres Ativo (toque para parar)"
+                : "Hands-Free On (tap to stop)"
               : lang === "pt"
-                ? "🎙️ Ativar Voz (Mãos Livres)"
-                : "🎙️ Start Hands-Free Voice"}
+                ? "Ativar Voz (Mãos Livres)"
+                : "Start Hands-Free Voice"}
           </button>
 
           <VoiceDiagnostic
@@ -4778,6 +5210,7 @@ export default function App() {
               lang,
               vocation: game.player.vocation,
               branch: game.player.branch,
+              learnedSpells: game.player.learnedSpells,
               inCombat: Boolean(activeMonster),
               mapOpen: showMap,
               nearFountain: isNearTile(game.player.x, game.player.y, "fountain"),
@@ -4850,216 +5283,7 @@ export default function App() {
             <div>{formatDeathReport(game.deathReport, lang)}</div>
           </div>
         )}
-        {game.player.dead && (
-          <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "respawn" })}>
-            {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}
-          </button>
-        )}
-        {!game.player.dead && nearbyGravestone(game) && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => runAction({ type: "recover_gravestone" })}
-          >
-            {lang === "pt" ? "🪦 Recuperar Lápide" : "🪦 Recover Gravestone"}
-          </button>
-        )}
       </div>
-
-      <div className="controls">
-        <div className="dpad">
-          <div />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "north", steps: 1 });
-            }}
-            aria-label="North"
-          >
-            N
-          </button>
-          <div />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "west", steps: 1 });
-            }}
-            aria-label="West"
-          >
-            W
-          </button>
-          <div className="dpad-pos">
-            {game.player.x},{game.player.y}
-          </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "east", steps: 1 });
-            }}
-            aria-label="East"
-          >
-            E
-          </button>
-          <div />
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "move", dir: "south", steps: 1 });
-            }}
-            aria-label="South"
-          >
-            S
-          </button>
-          <div />
-        </div>
-
-        <div className="quick-actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              unlockAudio();
-              runAction({ type: "attack" });
-            }}
-          >
-            {lang === "pt" ? "Atacar" : "Attack"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            data-testid="exura-starter"
-            onClick={() => runAction({ type: "spell", spell: STARTER_SPELL })}
-          >
-            <SpellIcon spellId="exura" size={16} /> Exura ({STARTER_SPELL.manaCost} MP)
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => runAction({ type: "spell", spell: branch.spells[0] })}
-          >
-            <SpellIcon spellId={branch.spells[0].id} size={16} />{" "}
-            {lang === "pt" ? branch.spells[0].namePt : branch.spells[0].name} ({branch.spells[0].manaCost} MP)
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => runAction({ type: "spell", spell: branch.spells[1] })}
-          >
-            <SpellIcon spellId={branch.spells[1].id} size={16} />{" "}
-            {lang === "pt" ? branch.spells[1].namePt : branch.spells[1].name} ({branch.spells[1].manaCost} MP)
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => runAction({ type: "use_item", itemQuery: "health potion" })}
-          >
-            {lang === "pt" ? "Poção HP" : "HP Potion"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => runAction({ type: "use_item", itemQuery: "mana potion" })}
-          >
-            {lang === "pt" ? "Poção MP" : "MP Potion"}
-          </button>
-          <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
-            {lang === "pt" ? "Fugir" : "Flee"}
-          </button>
-          {canCastExuraSio(game.player) ? (
-            <button type="button" className="btn" data-testid="exura-sio" onClick={() => castExuraSio()}>
-              <SpellIcon spellId="exura_sio" size={16} /> Exura Sio (10 MP)
-            </button>
-          ) : null}
-          {canCastExetaRes(game.player) ? (
-            <button type="button" className="btn" data-testid="exeta-res" onClick={() => castExetaRes()}>
-              <SpellIcon spellId="exeta_res" size={16} /> Exeta Res ({TAUNT_MANA_COST} MP)
-            </button>
-          ) : null}
-          {inVillage && (
-            <>
-              <button
-                type="button"
-                className="btn"
-                data-testid="spell-trainer"
-                onClick={() => setShowTrainer(true)}
-              >
-                {lang === "pt" ? "🧙 Mestre de Magias" : "🧙 Spell Trainer"}
-              </button>
-              {TEST_ALLOW_VOCATION_SWITCH ? (
-                <button
-                  type="button"
-                  className="btn"
-                  data-testid="test-vocation-switch"
-                  onClick={() => setShowVocSwitch((open) => !open)}
-                >
-                  {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
-                </button>
-              ) : null}
-              <button type="button" className="btn" onClick={() => runAction({ type: "rest" })}>
-                {lang === "pt" ? "Fonte (Curar)" : "Fountain (Rest)"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => runAction({ type: "buy", itemId: "health_potion" })}
-              >
-                {lang === "pt" ? "Comprar HP (15g)" : "Buy HP (15g)"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => runAction({ type: "buy", itemId: "mana_potion" })}
-              >
-                {lang === "pt" ? "Comprar MP (15g)" : "Buy MP (15g)"}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {TEST_ALLOW_VOCATION_SWITCH && inVillage && showVocSwitch ? (
-        <div className="voc-switch-panel" data-testid="voc-switch-panel">
-          <div className="log-title">
-            {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
-          </div>
-          <div className="account-picks">
-            {(
-              [
-                ["knight", "guardian"],
-                ["knight", "berserker"],
-                ["mage", "elemental"],
-                ["mage", "curse"],
-                ["healer", "classic"],
-                ["healer", "naturalist"],
-                ["archer", "sniper"],
-                ["archer", "hunter"],
-              ] as Array<[VocationId, BranchId]>
-            ).map(([vocation, branchId]) => (
-              <button
-                key={branchId}
-                type="button"
-                className={`btn btn-compact${game.player.branch === branchId ? " is-active" : ""}`}
-                data-testid={`switch-${branchId}`}
-                onClick={() => {
-                  unlockAudio();
-                  runAction({ type: "class_switch", vocation, branch: branchId });
-                }}
-              >
-                {lang === "pt" ? VOCATIONS[vocation].namePt : VOCATIONS[vocation].name}{" "}
-                {lang === "pt" ? BRANCHES[branchId].namePt : BRANCHES[branchId].name}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       <div className="panel">
         <div className="log-title">
@@ -5082,7 +5306,109 @@ export default function App() {
         })}
       </div>
 
-      <div className="panel">
+      </div>
+
+      <div className="game-side game-side-left">
+      <div className="panel gear-panel">
+        <TibiaHud
+          lang={lang}
+          player={game.player}
+          depot={game.depot}
+          bagOpen={bagOpen}
+          minimized={hudMinimized}
+          container={hudContainer}
+          inVillage={inVillage}
+          selection={hudSelection}
+          onSelect={setHudSelection}
+          onToggleBag={() => {
+            const nextOpen = !bagOpenRef.current;
+            bagOpenRef.current = nextOpen;
+            setBagOpen(nextOpen);
+            if (!nextOpen) setHudContainer("bag");
+          }}
+          onOpenBag={() => {
+            bagOpenRef.current = true;
+            setBagOpen(true);
+          }}
+          onMinimize={() => {
+            hudMinimizedRef.current = true;
+            setHudMinimized(true);
+          }}
+          onExpand={() => {
+            hudMinimizedRef.current = false;
+            setHudMinimized(false);
+          }}
+          onShowBag={() => {
+            setHudContainer("bag");
+            bagOpenRef.current = true;
+            setBagOpen(true);
+          }}
+          onShowDepot={() => {
+            if (!inVillage) {
+              runAction({
+                type: "blocked",
+                reason:
+                  lang === "pt"
+                    ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
+                    : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
+              });
+              return;
+            }
+            setHudContainer("depot");
+            bagOpenRef.current = true;
+            setBagOpen(true);
+          }}
+          onEquip={(item) => {
+            runAction({ type: "equip_item", itemQuery: item.name });
+            setHudSelection(null);
+          }}
+          onUnequip={(slot) => {
+            runAction({ type: "unequip_item", slot });
+            setHudSelection(null);
+          }}
+          onUse={(item) => runAction({ type: "use_item", itemQuery: item.name })}
+          onForge={() => openJourney("forge")}
+          onDeposit={(item) =>
+            runAction({
+              type: "depot_deposit",
+              itemQuery: item.name,
+              qty: item.kind === "coin" ? game.player.inventory.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
+            })
+          }
+          onWithdraw={(item) =>
+            runAction({
+              type: "depot_withdraw",
+              itemQuery: item.name,
+              qty: item.kind === "coin" ? game.depot.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
+            })
+          }
+        />
+      </div>
+
+      {(() => {
+        const stats = combatStats(game.player);
+        return (
+          <div className="stat-pills" aria-label={lang === "pt" ? "Atributos de combate" : "Combat stats"}>
+            <div className={`stat-pill${pulsedStats.atk ? " stat-pill-pulse" : ""}`}><SkillIcon skillId="sword" size={16} /> ATK {stats.atk}</div>
+            <div className={`stat-pill${pulsedStats.def ? " stat-pill-pulse" : ""}`}><SkillIcon skillId="shielding" size={16} /> DEF {stats.def}</div>
+            <div className={`stat-pill${pulsedStats.mag ? " stat-pill-pulse" : ""}`}><SkillIcon skillId="magic" size={16} /> MAG {stats.mag}</div>
+            <div className={`stat-pill${pulsedStats.arq ? " stat-pill-pulse" : ""}`}><SkillIcon skillId="distance" size={16} /> ARQ {stats.arq}</div>
+          </div>
+        );
+      })()}
+
+      <div className="skills-panel" data-testid="skills-panel">
+        <button
+          type="button"
+          className="btn btn-compact skills-toggle"
+          data-testid="skills-toggle"
+          onClick={() => openSkills("skills")}
+        >
+          {lang === "pt" ? "Habilidades e Magias" : "Skills & Spells"}
+        </button>
+      </div>
+
+      <div className="panel bag-panel">
         <div className="tabs">
           <button
             type="button"
@@ -5104,14 +5430,13 @@ export default function App() {
         {activeTab === "inventory" ? (
           <div className="inv-list">
             {game.player.inventory.map((entry: InventoryEntry) => {
-              const isEquipped = isItemEquipped(game.player, entry.item.id);
               const incompatible =
                 entry.item.kind === "weapon" && !weaponAllowedFor(game.player, entry.item);
               const label = lang === "pt" ? entry.item.namePt : entry.item.name;
               return (
                 <div key={entry.item.id} className={`inv-row${incompatible ? " is-incompatible" : ""}`}>
                   <div className="inv-main">
-                    <ItemIcon item={entry.item} />
+                    <ItemIcon item={entry.item} qty={entry.qty} />
                     <span className="inv-name">
                       {label} {entry.qty > 1 ? `x${entry.qty}` : ""}
                     </span>
@@ -5132,9 +5457,7 @@ export default function App() {
                     >
                       {lang === "pt" ? "Usar" : "Use"}
                     </button>
-                  ) : isEquipped ? (
-                    <span className="equipped">{lang === "pt" ? "Equipado" : "Equipped"}</span>
-                  ) : (
+                  ) : slotForItem(entry.item) === null ? null : (
                     <button
                       type="button"
                       className="btn btn-compact"
@@ -5167,99 +5490,30 @@ export default function App() {
         )}
       </div>
 
-      {showMap && (
-        <div className="map-overlay">
-          <div className="map-modal">
-            <div className="map-head">
-              <strong>{lang === "pt" ? "Mapa do Mundo (18×12)" : "World Map (18×12)"}</strong>
-              <button
-                type="button"
-                className="btn btn-primary btn-compact"
-                onClick={() => setShowMap(false)}
-              >
-                {lang === "pt" ? "Fechar Mapa" : "Close Map"}
-              </button>
-            </div>
+      </div>
+      </div>
 
-            <div className="map-grid">
-              {TILE_GRID.flatMap((row: TileType[], y: number) =>
-                row.map((tile: TileType, x: number) => {
-                  const isPlayer = game.player.x === x && game.player.y === y;
-                  const hasMonster = game.monsters.some((m: MapMonster) => m.x === x && m.y === y);
-                  const hasGrave = game.gravestones.some(
-                    (stone) => stone.items.length > 0 && stone.x === x && stone.y === y,
-                  );
-                  let bg = "#4f8f3b";
-                  if (tile === "cave_wall" || tile === "wall" || tile === "house") bg = "#262626";
-                  else if (tile === "cave_floor" || tile === "torch") bg = "#574b49";
-                  else if (tile === "cobble") bg = "#95a5a6";
-                  else if (tile === "dirt") bg = "#9c7a4c";
-                  else if (tile === "dark_grass" || tile === "dead_tree") bg = "#3c3b2e";
-                  else if (tile === "fountain") bg = "#0284c7";
-                  else if (tile === "merchant") bg = "#d97706";
-                  else if (tile === "board") bg = "#854d0e";
+      {journeyTab ? (
+        <JourneyModal
+          tab={journeyTab}
+          lang={lang}
+          player={game.player}
+          quests={game.quests}
+          inVillage={inVillage}
+          notice={journeyNotice}
+          onTab={openJourney}
+          onClose={closeJourney}
+          onAction={(action) => setJourneyNotice(runAction(action))}
+        />
+      ) : null}
 
-                  let marker = "";
-                  if (isPlayer) {
-                    bg = "#16a34a";
-                    marker = "P";
-                  } else if (hasGrave) {
-                    bg = "#6b7280";
-                    marker = "†";
-                  } else if (hasMonster) {
-                    bg = "#dc2626";
-                    marker = "!";
-                  } else if (tile === "fountain") {
-                    marker = "F";
-                  } else if (tile === "merchant") {
-                    marker = "M";
-                  } else if (tile === "board") {
-                    marker = "Q";
-                  }
-
-                  return (
-                    <div key={`${x}-${y}`} className="map-cell" style={{ backgroundColor: bg }}>
-                      {marker}
-                    </div>
-                  );
-                }),
-              )}
-            </div>
-
-            <div className="map-legend">
-              <div>
-                NW: {getZoneName("caves", lang)} (
-                {game.monsters.filter((m: MapMonster) => MONSTERS[m.templateId].zone === "caves").length})
-              </div>
-              <div>
-                E: {getZoneName("havoc", lang)} (
-                {game.monsters.filter((m: MapMonster) => MONSTERS[m.templateId].zone === "havoc").length})
-              </div>
-              <div>SW: {getZoneName("village", lang)} (F/M/Q)</div>
-              <div>
-                C: {getZoneName("meadows", lang)} (
-                {
-                  game.monsters.filter((m: MapMonster) => MONSTERS[m.templateId].zone === "meadows")
-                    .length
-                }
-                )
-              </div>
-            </div>
-
-            <div className="faint">
-              P = {lang === "pt" ? "Você" : "You"} · ! = {lang === "pt" ? "Monstro" : "Monster"} · F ={" "}
-              {lang === "pt" ? "Fonte" : "Fountain"} · M = {lang === "pt" ? "Mercador" : "Merchant"} · Q ={" "}
-              {lang === "pt" ? "Missões" : "Quests"} · † = {lang === "pt" ? "Lápide" : "Gravestone"}
-            </div>
-          </div>
-        </div>
-      )}
+      {showMap ? <WorldMap game={game} lang={lang} onClose={() => setShowMap(false)} /> : null}
 
       {showWorldPicker && (
         <div className="map-overlay">
           <div className="map-modal">
             <div className="map-head">
-              <strong>{lang === "pt" ? "Mundo / Sala" : "World / Room"}</strong>
+              <PixelText text={lang === "pt" ? "Mundo / Sala" : "World / Room"} />
               <button type="button" className="btn btn-compact" onClick={() => setShowWorldPicker(false)}>
                 {lang === "pt" ? "Fechar" : "Close"}
               </button>
@@ -5296,7 +5550,7 @@ export default function App() {
         <div className="map-overlay">
           <div className="map-modal account-modal">
             <div className="map-head">
-              <strong>{lang === "pt" ? "Conta / Personagens" : "Account / Characters"}</strong>
+              <PixelText text={lang === "pt" ? "Conta / Personagens" : "Account / Characters"} />
               <button type="button" className="btn btn-compact" onClick={() => setShowAccount(false)}>
                 {lang === "pt" ? "Fechar" : "Close"}
               </button>
@@ -5486,156 +5740,30 @@ export default function App() {
         </div>
       )}
 
-      {showSkillTree && (
-        <div className="map-overlay">
-          <div className="map-modal skill-tree-modal" data-testid="skill-tree-modal">
-            <div className="map-head">
-              <strong>{lang === "pt" ? "🌳 Árvore de Habilidades" : "🌳 Skill Tree"}</strong>
-              <button type="button" className="btn btn-compact" onClick={() => setShowSkillTree(false)}>
-                {lang === "pt" ? "Fechar" : "Close"}
-              </button>
-            </div>
-            <div className="skill-tree" data-testid="skill-tree">
-              {skillTreeFor(game.player).map((node, index) => {
-                const status = skillTreeStatus(game.player, node);
-                const name = node.spell
-                  ? lang === "pt"
-                    ? node.spell.namePt
-                    : node.spell.name
-                  : lang === "pt"
-                    ? `Nível ${node.level}`
-                    : `Level ${node.level}`;
-                const canLearn =
-                  status === "buy" && getZoneAt(game.player.x, game.player.y) === "village" && Boolean(node.spell);
-                return (
-                  <div key={`${node.level}-${node.spell?.id ?? "mastery"}-${index}`} className="skill-tree-node" data-testid={`tree-node-${node.spell?.id ?? `lv${node.level}`}`}>
-                    <div className="skill-tree-level">Nv.{node.level}</div>
-                    {index < skillTreeFor(game.player).length - 1 ? <div className="skill-tree-link" /> : null}
-                    <div className="skill-tree-body">
-                      {node.spell ? <SpellIcon spellId={node.spell.id} size={28} /> : <span className="mastery-mark">★</span>}
-                      <div>
-                        <strong>{name}</strong>
-                        <div className="faint">
-                          {node.spell
-                            ? `${node.manaCost} MP · ${lang === "pt" ? node.descriptionPt : node.descriptionEn}`
-                            : lang === "pt"
-                              ? node.descriptionPt
-                              : node.descriptionEn}
-                        </div>
-                        <div className="status-pill">{skillTreeStatusLabel(game.player, node, lang)}</div>
-                        {canLearn && node.spell ? (
-                          <button
-                            type="button"
-                            className="btn btn-compact"
-                            data-testid={`tree-learn-${node.spell.id}`}
-                            onClick={() => {
-                              const result = tryLearnSpell(gameRef.current, node.spell!.id, lang);
-                              gameRef.current = result.state;
-                              setGame(result.state);
-                              speak(result.message);
-                            }}
-                          >
-                            {lang === "pt" ? "Aprender" : "Learn"}
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="skills-list" data-testid="skill-tree-bars">
-              {SKILL_IDS.map((skillId) => {
-                const meta = SKILL_LABELS[skillId];
-                const progress = game.player.skills[skillId];
-                const pct = skillProgressPct(game.player, skillId);
-                return (
-                  <div key={skillId} className="skill-row" data-testid={`skill-${skillId}`}>
-                    <div className="skill-label">
-                      <span>
-                        <SkillIcon skillId={skillId} /> {lang === "pt" ? meta.pt : meta.en} {progress.level}
-                      </span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="bar-track">
-                      <div
-                        className={`bar-fill ${skillId === "magic" ? "bar-mp" : "bar-skill"}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showTrainer && (
-        <div className="map-overlay">
-          <div className="map-modal trainer-modal" data-testid="trainer-modal">
-            <div className="map-head">
-              <strong>{lang === "pt" ? "🧙 Mestre de Magias" : "🧙 Spell Trainer"}</strong>
-              <button type="button" className="btn btn-compact" onClick={() => setShowTrainer(false)}>
-                {lang === "pt" ? "Fechar" : "Close"}
-              </button>
-            </div>
-            <p className="muted">
-              {lang === "pt"
-                ? "Você já conhece Exura. Aprenda as outras magias da sua vocação com ouro da mochila."
-                : "You already know Exura. Learn your vocation's other spells with backpack gold."}
-            </p>
-            <div className="trainer-list">
-              {trainerCatalogFor(game.player).map((entry) => {
-                const status = trainerSpellStatus(game.player, entry);
-                const name = lang === "pt" ? entry.spell.namePt : entry.spell.name;
-                const label =
-                  status === "learned"
-                    ? lang === "pt"
-                      ? "✅ Aprendida"
-                      : "✅ Learned"
-                    : status === "need_level"
-                      ? lang === "pt"
-                        ? `🔒 Requer Nível ${entry.requiredLevel}`
-                        : `🔒 Requires Level ${entry.requiredLevel}`
-                      : status === "need_gold"
-                        ? lang === "pt"
-                          ? `Faltam ${entry.goldCost - game.player.gold}g`
-                          : `Need ${entry.goldCost - game.player.gold}g more`
-                        : lang === "pt"
-                          ? `Aprender — ${entry.goldCost}g`
-                          : `Learn — ${entry.goldCost}g`;
-                return (
-                  <button
-                    key={entry.spell.id}
-                    type="button"
-                    className="btn trainer-row"
-                    data-testid={`learn-${entry.spell.id}`}
-                    disabled={status !== "available"}
-                    onClick={() => {
-                      const result = tryLearnSpell(gameRef.current, entry.spell.id, lang);
-                      gameRef.current = result.state;
-                      setGame(result.state);
-                      speak(result.message);
-                    }}
-                  >
-                    <span className="trainer-spell">
-                      <SpellIcon spellId={entry.spell.id} size={20} /> {name} · Nv.{entry.requiredLevel}
-                    </span>
-                    <span className="faint">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
+      {skillsTab ? (
+        <SkillsWindow
+          tab={skillsTab}
+          lang={lang}
+          player={game.player}
+          inVillage={inVillage}
+          notice={skillsNotice}
+          onTab={openSkills}
+          onClose={closeSkills}
+          onLearn={(spell) => {
+            const result = tryLearnSpell(gameRef.current, spell.id, lang);
+            gameRef.current = result.state;
+            setGame(result.state);
+            setSkillsNotice(result.message);
+            speak(result.message);
+          }}
+        />
+      ) : null}
 
       {showHunt && (
         <div className="map-overlay">
           <div className="map-modal hunt-modal">
             <div className="map-head">
-              <strong>{lang === "pt" ? "Caçar AFK" : "AFK Hunt"}</strong>
+              <PixelText text={lang === "pt" ? "Caçar AFK" : "AFK Hunt"} />
               <button type="button" className="btn btn-compact" onClick={() => setShowHunt(false)}>
                 {lang === "pt" ? "Fechar" : "Close"}
               </button>

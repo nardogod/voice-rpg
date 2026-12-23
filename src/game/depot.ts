@@ -2,15 +2,14 @@ import { canCarry, freeCap, inventoryWeight, overweightMessage } from "./capacit
 import { convertCoinStacks, goldFromStacks, isCoinItem } from "./coins";
 import {
   addInventoryItem,
-  equippedCount,
+  findInBag,
   findOwnedItemByQuery,
   inventoryQty,
   isCityZone,
-  isUniqueGear,
   normalizeText,
   removeInventoryItem,
 } from "./helpers";
-import type { GameState, InventoryEntry, ItemDef, Lang } from "./types";
+import type { GameState, InventoryEntry, Lang } from "./types";
 
 export interface DepotResult {
   ok: boolean;
@@ -42,8 +41,15 @@ export function depositToDepot(
     return { ok: false, state, message: cityBlocked(lang) };
   }
 
-  const found = findOwnedItemByQuery(state.player.inventory, itemQuery);
+  const { entry: found, worn } = findInBag(state.player, itemQuery);
   if (!found) {
+    if (worn) {
+      const message =
+        lang === "pt"
+          ? `REGRA BLOQUEADA: ${worn.namePt} está equipado. Desequipe antes de depositar.`
+          : `RULE BLOCKED: ${worn.name} is equipped. Unequip it before depositing.`;
+      return { ok: false, state, message };
+    }
     const message =
       lang === "pt"
         ? `REGRA BLOQUEADA: Você não possui "${itemQuery}" na bolsa.`
@@ -51,21 +57,8 @@ export function depositToDepot(
     return { ok: false, state, message };
   }
 
-  const requested = Math.max(1, Math.floor(qty));
-  const owned = found.qty;
-  const worn = equippedCount(state.player, found.item.id);
-  const freeQty = owned - worn;
   const iName = lang === "pt" ? found.item.namePt : found.item.name;
-
-  if (isUniqueGear(found.item) && worn > 0 && freeQty <= 0) {
-    const message =
-      lang === "pt"
-        ? `REGRA BLOQUEADA: ${iName} está equipado. Desequipe antes de depositar.`
-        : `RULE BLOCKED: ${iName} is equipped. Unequip it before depositing.`;
-    return { ok: false, state, message };
-  }
-
-  const movable = isUniqueGear(found.item) ? Math.min(requested, Math.max(0, freeQty)) : Math.min(requested, owned);
+  const movable = Math.min(Math.max(1, Math.floor(qty)), found.qty);
   if (movable <= 0) {
     const message =
       lang === "pt"
@@ -156,11 +149,6 @@ export function isAllCoinsQuery(query: string): boolean {
 export function isDepositAllQuery(query: string): boolean {
   const q = normalizeText(query);
   return /^(?:tudo|all|everything|tudo da bolsa|all items)$/.test(q);
-}
-
-function movableQty(state: GameState, item: ItemDef, owned: number): number {
-  if (!isUniqueGear(item)) return owned;
-  return Math.max(0, owned - equippedCount(state.player, item.id));
 }
 
 function moveBackpackStacks(
@@ -263,11 +251,7 @@ export function depositAllToDepot(state: GameState, lang: Lang): DepotResult {
   if (!canUseDepot(state)) {
     return { ok: false, state, message: cityBlocked(lang) };
   }
-  const stacks: InventoryEntry[] = [];
-  for (const entry of state.player.inventory) {
-    const qty = movableQty(state, entry.item, entry.qty);
-    if (qty > 0) stacks.push({ item: entry.item, qty });
-  }
+  const stacks = state.player.inventory.filter((entry) => entry.qty > 0);
   if (stacks.length === 0) {
     const message =
       lang === "pt"

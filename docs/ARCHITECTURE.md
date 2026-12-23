@@ -24,8 +24,10 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/weapons.ts` | Weapon/shield vocation locks |
 | `src/game/stats.ts` | Live ATK / DEF / MAG / ARQ and pools |
 | `src/game/skills.ts` | Use-based Tibia skill bars |
-| `src/game/skillTree.ts` | Vocation spell tree nodes and unlock states |
-| `src/game/spellIcons.tsx` | Custom SVG icons for every spell and skill |
+| `src/game/skillTree.ts` | Spell book: known spells and spells to learn |
+| `src/game/SkillsWindow.tsx` | Skills and Spells window (also the trainer) |
+| `src/game/WorldMap.tsx` | World map window, one picture per screen |
+| `src/game/spellIcons.tsx` | Spell and skill icon components |
 | `src/game/monsterTurn.ts` | Monster 2-action turns, step/attack/specials |
 | `src/game/spells.ts` | Starter Exura, learned spells, Mestre de Magias |
 | `src/game/capacity.ts` | Cap weight |
@@ -41,7 +43,18 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/party.ts` | Co-op party roster and shared XP |
 | `src/game/coop.ts` | Exura Sio and Exeta Res |
 | `src/game/trade.ts` | Two-sided safe trade state machine |
-| `src/game/render.ts` | 2D canvas, paper doll, party badges, FX |
+| `src/game/render.ts` | 2D canvas: draw order, movement tweening, overlays, world map picture |
+| `src/game/pixelArt.ts` | `Pix` grid, colour helpers and noise; 1 art pixel = 2 canvas pixels |
+| `src/game/pixelTiles.ts` | Generated ground and standing map objects |
+| `src/game/pixelSprites.ts` | Paper doll with equipment, and `MONSTER_ART` (every monster needs an entry) |
+| `src/game/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
+| `src/game/spellArt.ts` | 32x32 picture of every spell (a new spell needs an entry) |
+| `src/game/pixelIcons.ts` | Slot and skill icon grids |
+| `src/game/spellList.ts` | The spells past the two signature ones: level, price, wait, effect |
+| `src/game/SpellBar.tsx` | Learned spells under the controls, with waits and hotkeys |
+| `src/game/wander.ts` | Monsters strolling near their spawn |
+| `src/game/pixelFont.ts` | Pixel capitals with Portuguese accents, for titles and map text |
+| `src/game/pixelSvg.tsx` | Draws a `Pix` as SVG: icons, headings, portraits |
 | `src/game/fx.ts` | Combat FX kinds and drawing helpers |
 | `src/game/sfx.ts` | Web Audio SFX and iOS playback session |
 | `src/game/TibiaHud.tsx` | Side-by-side equipment + backpack / depot |
@@ -52,8 +65,11 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 
 ## Core game rules
 
-- Map is 18×12 tiles, 32 px each. Origin is top-left. Player starts at `(5, 8)` in Safe Village.
-- Zones from `getZoneAt`: Village (`x <= 9 && y >= 6`), Caves (`x <= 8 && y <= 5`), Havoc (`x >= 12`), otherwise Meadows.
+- The world is one 36×24 grid shown one 18×12 screen at a time (`SCREENS` in `data.ts`), 32 px per tile. Positions are always world coordinates. Screens: Vale (start), Abandoned Mine (east), Wolf Forest (south); the fourth quadrant is solid rock. Fights and monster steps stay on one screen (`sameScreen`). Player starts at `(5, 8)` in Safe Village.
+- Zones from `getZoneAt`: Forest (`y >= 12`), Mine (`x >= 18`), and inside the Vale: Village (`x <= 9 && y >= 6`), Caves (`x <= 8 && y <= 5`), Havoc (`x >= 12`), otherwise Meadows.
+- An equipped item lives only in `player.equipment`, never in the bag. Use `ownedEntries` / `findInBag` to look at both. Old saves are migrated once (`gearApart`).
+- Forge materials are stored in `progress.materials` and shown as extra bag slots.
+- Monsters stroll up to 2 tiles from their spawn (the boss 1) and stop when a player is within 2 tiles or fighting them. The step comes from the monster id and the clock, so every player computes the same place without network messages. They never walk up to the player.
 - Walkable tiles: grass, dark grass, cobble, dirt, cave floor, fountain, merchant, board.
 - Combat gives **2 actions per turn**. After the second action the monster also takes **2 actions**, starting **1.3s** later and spaced **400ms** apart. Out of melee, action 1 steps 1 SQM closer and action 2 attacks if now in range (or steps again). In melee, action 1 is a primary hit and action 2 is a second strike or monster special. Per-action damage is scaled so level 1 fights stay fair.
 - `kaitar` / `kite` steps 1 SQM away, preferring open tiles, then attacks or casts if still in range.
@@ -90,6 +106,12 @@ Weapon locks:
 
 Live stats come from vocation base + branch offset + per-level growth + gear + trained skills. See `src/game/stats.ts`.
 
+### Class balance
+
+`scripts/balance-sim.ts` plays full fights with the real rules; `scripts/test-balance.ts` runs it for all 8 branches, with the spells of the level and with Exura only. It fails when a branch cannot hunt at the suggested level, when a dwarf soldier, orc or spider falls to a character without spells, when the boss is beatable at level 9 by most branches, or when a branch loses to it at 12. Change numbers in `stats.ts`, `spellList.ts` or `data.ts`, then run it.
+
+Basic attacks deal 70% of weapon damage (`BASIC_SCALE`), so spells carry a fight. Mana comes back every turn (`manaPerTurn`), and only one spell can be cast per turn. Blind takes both actions from a normal monster and only the second one from a `boss`.
+
 ### `TEST_ALLOW_VOCATION_SWITCH`
 
 Defined in `src/game/config.ts`.
@@ -98,6 +120,20 @@ Defined in `src/game/config.ts`.
 - `false`: permanent-vocation lock. Switch attempts answer `Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.`
 
 Set the flag to `false` before a production release that should keep vocations permanent.
+
+## Progression loop
+
+Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests in `scripts/test-progress.ts`.
+
+- **Loop:** hunt → materials and gold → forge → deeper zone → Orc Warlord (boss, northeast, returns after 3 minutes).
+- **Contracts:** three rotating offers, one active at a time, taken in the village. They never run out.
+- **Forge:** worn weapon and armour go up to +5. Each level needs materials from a deeper monster. The level belongs to the character and the item id, so it does not move in a trade.
+- **Bestiary:** 5, 25 and 75 kills give +5%, +10% and +20% damage against that monster.
+- **Shop:** steel and arcane gear are the gold sink; items sell for 40% of their price.
+- **Goal card:** `nextGoal` always returns something to do.
+- Everything is saved per profile in `progress`; saves without it load as empty. AFK hunts and shared party kills give no materials or kill credit.
+
+Item icons are drawn at 32x32 by `src/game/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
 
 ## Skills and spell trainer
 
@@ -112,6 +148,8 @@ Training:
 - Taking a hit while wearing a shield → Shielding
 - Mana spent on a spell → Magic Level, proportional to mana cost
 
+The first Magic Level takes 400 mana (`MAGIC_BASE_MANA`), about 50 casts, the same effort as the 50 hits of a weapon skill.
+
 Vocation rates (lower is faster), classic Tibia style:
 
 - Knight: melee/shield 1.1, distance 1.4, magic 3.0
@@ -119,14 +157,17 @@ Vocation rates (lower is faster), classic Tibia style:
 - Healer: magic 1.1, melee/distance 1.8, shield 1.5
 - Archer: distance/shield 1.1, melee 1.2, magic 1.4
 
-Skill-ups log `Você avançou para Club Fighting 11!` / `Magic Level 3!` and play a short chime. `🌳 Árvore de Habilidades` (`abrir habilidades` / `árvore de habilidades`) shows the vocation spell tree from level 1 to 5, custom spell icons, unlock pills, and the six skill bars.
+Skill-ups log `Você avançou para Club Fighting 11!` / `Magic Level 3!` and play a short chime. `Habilidades e Magias` (`abrir habilidades`) opens one window with two tabs: skills in training, and spells known or still to learn. Spells the character has not learned never show up as actions.
 
 Every character starts knowing only `Exura`. Other branch spells, plus Healer `Exura Sio` and Guardian `Exeta Res`, are bought from `🧙 Mestre de Magias` in town:
 
-- First branch spell: level 2, 30g
-- Second branch spell: level 3, 60g
+- First two branch spells: levels 2 and 3, 30g and 60g
+- Four more of the branch: levels 4, 6, 10 and 12, for 90g, 200g, 550g and 800g
+- Two shared by the vocation: levels 5 and 8, for 140g and 350g
 - Exeta Res: level 3, 60g
 - Exura Sio: level 4, 100g
+
+Strong spells wait some turns before the next cast (`cooldown`). Effects: burn, poison and bleed (damage per turn), weaken (monster deals 35% less), mark (takes 30% more), stun, drain (heals half the damage), execute (double under 35% health), rage (basic attacks +60%), regen and shields. Desktop hotkeys are 3, 4, Q, E, R, T, F and G, in the order of the bar.
 
 Voice: `mestre de magias` / `ver magias`, `aprender <magia>` / `comprar magia <magia>`. Casting an unlearned spell is blocked with the trainer hint. Learned spells persist on the character.
 
@@ -153,7 +194,7 @@ Account schema:
     id, name, vocation, branch, level, xp, hp, mana,
     inventory, equipment, gold, depot,
     hunt, huntReport, gravestones,
-    skills, learnedSpells
+    skills, learnedSpells, quests
   }>
 }
 ```
@@ -182,11 +223,13 @@ Packet types:
 - `taunt`
 - `trade_request`, `trade_accept`, `trade_decline`, `trade_offer`, `trade_confirm`, `trade_cancel`
 
+A dropped room reconnects by itself, waiting 1s and doubling up to 30s, always trying the brokers in the same order.
+
 Presence heartbeats every 4s; peers older than 15s are pruned. Packet ids are deduped.
 
 Party: invite from the Online list or `convidar grupo <nome>`, accept/decline, shared XP with +15% when two members fight nearby. Healers cast `exura sio`. Guardians cast `exeta res` to taunt nearby monsters.
 
-Trade: `trocar com <nome>`. Any offer edit resets both confirms. The swap runs only when both confirm and both have Cap/bag space. Cancel loses nothing.
+Trade: `trocar com <nome>`. Offers carry a revision number and each confirm names the two revisions it agrees to, so a confirm for an older offer is ignored. A partner's edit resets both confirms. Confirming checks Cap/items, then locks your offer and inventory until the trade settles. Cancelling after confirming waits up to 10s for the partner's answer, because they may already have completed. Trade packets use MQTT QoS 1. There is no server, so a tab closed or a connection lost in the middle of the final confirm can still leave the two sides out of step.
 
 To swap MQTT for Supabase later: keep `MultiplayerTransport` (`connect`, `publish`, `onMessage`, `disconnect`) and replace `createMqttTransport` with a Supabase Realtime channel keyed by the same world slug and packet JSON. Presence, chat, combat, party, and trade already speak that packet shape.
 

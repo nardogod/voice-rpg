@@ -29,6 +29,7 @@ import {
   executeTradeSwap,
   openTrade,
   setLocalOffer,
+  setRemoteOffer,
 } from "../src/game/trade.ts";
 import { parseMessage, serializeMessage } from "../src/game/multiplayer.ts";
 
@@ -129,10 +130,14 @@ assert(
 let trade = openTrade("t1", "p_b", "Nardo");
 trade = setLocalOffer(trade, { stacks: [{ itemId: "gold_coin", qty: 5 }] });
 trade = confirmLocal(trade);
-trade = confirmRemote(trade);
+trade = confirmRemote(trade, trade.theirRev, trade.myRev);
 assert(bothConfirmed(trade), "both confirms arm the trade");
-trade = setLocalOffer(trade, addOfferStack(trade.myOffer, "gold_coin", 1, 20));
-assert(!trade.myConfirmed && !trade.theirConfirmed, "editing an offer resets both confirmations");
+assert(
+  setLocalOffer(trade, addOfferStack(trade.myOffer, "gold_coin", 1, 20)) === trade,
+  "a confirmed offer is locked against local edits",
+);
+trade = setRemoteOffer(trade, { stacks: [{ itemId: "health_potion", qty: 1 }] }, trade.theirRev + 1);
+assert(!trade.myConfirmed && !trade.theirConfirmed, "a new offer from the partner resets both confirmations");
 const swapped = executeTradeSwap(healer.player, { stacks: [{ itemId: "gold_coin", qty: 5 }] }, { stacks: [{ itemId: "health_potion", qty: 1 }] });
 assert(swapped.ok && swapped.player.gold === healer.player.gold - 5, "atomic swap removes offered gold");
 assert(swapped.ok && swapped.player.inventory.some((entry) => entry.item.id === "health_potion" && entry.qty >= 2), "atomic swap adds the received potion");

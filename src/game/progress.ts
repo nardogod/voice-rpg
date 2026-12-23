@@ -1,0 +1,402 @@
+import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
+import { canCarry, overweightMessage } from "./capacity";
+import { ITEMS, MONSTERS } from "./data";
+import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "./types";
+
+/**
+ * The long-term loop: hunt -> materials and gold -> forge -> a deeper zone -> the boss.
+ * Contracts say what to hunt next, and the bestiary makes repeated hunts pay off.
+ */
+
+export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromPt: string; from: string }> = {
+  hide: { name: "Hide", namePt: "Couro", from: "Rats and Wolves", fromPt: "Ratos e Lobos" },
+  ore: { name: "Iron Ore", namePt: "Minério de Ferro", from: "Dwarves", fromPt: "Anões" },
+  tusk: { name: "Orc Tusk", namePt: "Presa de Orc", from: "Orcs", fromPt: "Orcs" },
+  silk: { name: "Spider Silk", namePt: "Seda de Aranha", from: "Giant Spiders", fromPt: "Aranhas Gigantes" },
+  crest: { name: "Warlord Crest", namePt: "Brasão do Senhor da Guerra", from: "the Orc Warlord", fromPt: "Senhor da Guerra" },
+};
+
+const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
+  rat: ["hide", 1],
+  wolf: ["hide", 2],
+  dwarf: ["ore", 1],
+  dwarf_soldier: ["ore", 2],
+  orc: ["tusk", 2],
+  giant_spider: ["silk", 2],
+  orc_warlord: ["crest", 1],
+};
+
+/** Suggested level per monster, weakest first. */
+export const MONSTER_LEVEL: Record<string, number> = {
+  rat: 1,
+  wolf: 1,
+  dwarf: 2,
+  dwarf_soldier: 3,
+  orc: 4,
+  giant_spider: 6,
+  orc_warlord: 10,
+};
+
+export const MAX_FORGE = 5;
+export const FORGE_DEF = 2;
+
+/** Each step needs materials from one zone deeper than the last. */
+const FORGE_COSTS: { gold: number; materials: Partial<Record<MaterialId, number>> }[] = [
+  { gold: 20, materials: { hide: 3 } },
+  { gold: 60, materials: { hide: 3, ore: 4 } },
+  { gold: 150, materials: { ore: 6, tusk: 4 } },
+  { gold: 350, materials: { tusk: 6, silk: 4 } },
+  { gold: 800, materials: { silk: 8, crest: 1 } },
+];
+
+export const BESTIARY_STAGES = [
+  { kills: 5, bonus: 0.05 },
+  { kills: 25, bonus: 0.1 },
+  { kills: 75, bonus: 0.2 },
+];
+
+export const SHOP_ITEMS = [
+  "health_potion",
+  "mana_potion",
+  "steel_helmet",
+  "steel_armor",
+  "steel_legs",
+  "steel_boots",
+  "tower_shield",
+  "arcane_hat",
+  "arcane_robe",
+  "steel_sword",
+  "elven_bow",
+];
+
+export function createProgress(): ProgressState {
+  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0 };
+}
+
+const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
+
+export function sanitizeProgress(raw: unknown): ProgressState {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Partial<ProgressState>;
+  const pick = (rows: unknown, known: (id: string) => boolean, max?: number) => {
+    const out: Record<string, number> = {};
+    if (rows && typeof rows === "object") {
+      for (const [id, value] of Object.entries(rows)) {
+        if (known(id) && count(value, max) > 0) out[id] = count(value, max);
+      }
+    }
+    return out;
+  };
+  const saved = source.contract;
+  const required = count(saved?.required, 20);
+  return {
+    kills: pick(source.kills, (id) => id in MONSTERS),
+    materials: pick(source.materials, (id) => id in MATERIALS),
+    forge: pick(source.forge, (id) => canForge(ITEMS[id]), MAX_FORGE),
+    contract:
+      saved && saved.templateId in MONSTERS && required > 0
+        ? { templateId: saved.templateId, required, progress: count(saved.progress, required - 1) }
+        : null,
+    contractsDone: count(source.contractsDone),
+  };
+}
+
+// ---------------------------------------------------------------- bestiary
+
+export function bestiaryStage(player: PlayerState, templateId: string): number {
+  const kills = player.progress.kills[templateId] ?? 0;
+  return BESTIARY_STAGES.filter((stage) => kills >= stage.kills).length;
+}
+
+export function withBestiaryBonus(player: PlayerState, templateId: string, damage: number): number {
+  const stage = bestiaryStage(player, templateId);
+  if (stage === 0 || damage <= 0) return damage;
+  return damage + Math.max(stage, Math.round(damage * BESTIARY_STAGES[stage - 1].bonus));
+}
+
+// ---------------------------------------------------------------- contracts
+
+export interface ContractOffer {
+  templateId: string;
+  required: number;
+  gold: number;
+  xp: number;
+  material: MaterialId;
+  materialQty: number;
+}
+
+export function contractFor(templateId: string, required: number): ContractOffer {
+  const tpl = MONSTERS[templateId];
+  const [material] = MATERIAL_DROPS[templateId];
+  return {
+    templateId,
+    required,
+    gold: Math.round(((tpl.minGold + tpl.maxGold) / 2) * required),
+    xp: Math.round(tpl.xp * required * 0.5),
+    material,
+    materialQty: Math.ceil(required / 2),
+  };
+}
+
+/** Three offers that change after every finished contract, up to one step above the player. */
+export function contractOffers(player: PlayerState): ContractOffer[] {
+  const done = player.progress.contractsDone;
+  const ids = Object.keys(MONSTER_LEVEL).filter((id) => MONSTER_LEVEL[id] <= player.level + 1);
+  const recent = ids.slice(-5);
+  return Array.from({ length: Math.min(3, recent.length) }, (_, i) => {
+    const templateId = recent[(done + i) % recent.length];
+    return contractFor(templateId, templateId === "orc_warlord" ? 1 : 3 + ((done + i) % 3));
+  });
+}
+
+export function recordKill(
+  player: PlayerState,
+  templateId: string,
+  lang: Lang,
+): { player: PlayerState; gold: number; xp: number; lines: string[] } {
+  const pt = lang === "pt";
+  const progress = player.progress;
+  const kills = (progress.kills[templateId] ?? 0) + 1;
+  const materials = { ...progress.materials };
+  const lines: string[] = [];
+  let gold = 0;
+  let xp = 0;
+  const monster = pt ? MONSTERS[templateId].namePt : MONSTERS[templateId].name;
+  const give = (id: MaterialId, qty: number) => {
+    materials[id] = (materials[id] ?? 0) + qty;
+    lines.push(pt ? `+${qty} ${MATERIALS[id].namePt} (material de forja, na bolsa)` : `+${qty} ${MATERIALS[id].name} (forge material, in the bag)`);
+  };
+  const drop = MATERIAL_DROPS[templateId];
+  if (drop) give(...drop);
+
+  const stage = BESTIARY_STAGES.find((entry) => entry.kills === kills);
+  if (stage) {
+    const bonus = Math.round(stage.bonus * 100);
+    lines.push(
+      pt ? `Bestiário: +${bonus}% de dano contra ${monster}!` : `Bestiary: +${bonus}% damage against ${monster}!`,
+    );
+  }
+
+  let { contract, contractsDone } = progress;
+  if (contract?.templateId === templateId) {
+    contract = { ...contract, progress: contract.progress + 1 };
+    if (contract.progress >= contract.required) {
+      const reward = contractFor(templateId, contract.required);
+      gold += reward.gold;
+      xp += reward.xp;
+      lines.push(
+        pt
+          ? `Contrato cumprido! +${reward.gold}g, +${reward.xp} XP. Há novos contratos na vila.`
+          : `Contract complete! +${reward.gold}g, +${reward.xp} XP. New contracts await in the village.`,
+      );
+      give(reward.material, reward.materialQty);
+      contract = null;
+      contractsDone += 1;
+    }
+  }
+  return {
+    player: {
+      ...player,
+      progress: { ...progress, kills: { ...progress.kills, [templateId]: kills }, materials, contract, contractsDone },
+    },
+    gold,
+    xp,
+    lines,
+  };
+}
+
+// ---------------------------------------------------------------- forge
+
+export function canForge(item: ItemDef | null | undefined): boolean {
+  return Boolean(item && !["ring", "coin", "consumable"].includes(item.kind));
+}
+
+export function forgeLevel(player: PlayerState, item: ItemDef | null | undefined): number {
+  return item ? (player.progress?.forge[item.id] ?? 0) : 0;
+}
+
+export function forgeCost(level: number) {
+  return FORGE_COSTS[level] ?? null;
+}
+
+export function forgeBonusText(item: ItemDef): string {
+  return item.kind === "weapon" ? "+2 ATK" : `+${FORGE_DEF} DEF`;
+}
+
+export function canAffordForge(player: PlayerState, item: ItemDef): boolean {
+  const cost = forgeCost(forgeLevel(player, item));
+  return Boolean(
+    cost &&
+      goldFromStacks(player.inventory) >= cost.gold &&
+      Object.entries(cost.materials).every(([id, qty]) => (player.progress.materials[id as MaterialId] ?? 0) >= qty),
+  );
+}
+
+export function forgedName(player: PlayerState, item: ItemDef, lang: Lang): string {
+  const level = forgeLevel(player, item);
+  return `${lang === "pt" ? item.namePt : item.name}${level > 0 ? ` +${level}` : ""}`;
+}
+
+// ---------------------------------------------------------------- shop
+
+/** Every character starts with these in the depot, so they must not be a source of gold. */
+const HEIRLOOMS = ["wand_of_decay", "necrotic_rod"];
+
+export function sellPrice(item: ItemDef): number {
+  if (isCoinItem(item)) return 0;
+  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * 0.4));
+}
+
+/** Worn gear is not in the bag, so everything found there can be sold. */
+export function sellableQty(player: PlayerState, item: ItemDef): number {
+  if (isCoinItem(item)) return 0;
+  return player.inventory.find((entry) => entry.item.id === item.id)?.qty ?? 0;
+}
+
+// ---------------------------------------------------------------- actions
+
+export function applyJourneyAction(
+  player: PlayerState,
+  action: JourneyAction,
+  lang: Lang,
+): { ok: boolean; player: PlayerState; message: string } {
+  const pt = lang === "pt";
+  const fail = (ptMsg: string, enMsg: string) => ({ ok: false, player, message: pt ? ptMsg : enMsg });
+  const progress = player.progress;
+
+  if (action.type === "contract_take") {
+    if (progress.contract) return fail("Termine ou largue o contrato atual primeiro.", "Finish or drop your current contract first.");
+    const offer = contractOffers(player).find((entry) => entry.templateId === action.templateId);
+    if (!offer) return fail("Esse contrato não está disponível.", "That contract is not available.");
+    const monster = MONSTERS[offer.templateId];
+    return {
+      ok: true,
+      player: {
+        ...player,
+        progress: { ...progress, contract: { templateId: offer.templateId, required: offer.required, progress: 0 } },
+      },
+      message: pt
+        ? `Contrato aceito: derrote ${offer.required}x ${monster.namePt}.`
+        : `Contract accepted: defeat ${offer.required}x ${monster.name}.`,
+    };
+  }
+  if (action.type === "contract_drop") {
+    if (!progress.contract) return fail("Você não tem contrato ativo.", "You have no active contract.");
+    return {
+      ok: true,
+      player: { ...player, progress: { ...progress, contract: null } },
+      message: pt ? "Contrato abandonado." : "Contract dropped.",
+    };
+  }
+
+  const item = ITEMS[action.itemId];
+  if (!item) return fail("Item desconhecido.", "Unknown item.");
+  const name = pt ? item.namePt : item.name;
+
+  if (action.type === "forge") {
+    const owned = player.inventory.some((entry) => entry.item.id === item.id) || Object.values(player.equipment).some((entry) => entry?.id === item.id);
+    if (!owned || !canForge(item)) return fail(`${name} não pode ser forjado.`, `${name} cannot be forged.`);
+    const level = forgeLevel(player, item);
+    const cost = forgeCost(level);
+    if (!cost) return fail(`${name} já está no máximo.`, `${name} is already at the maximum.`);
+    if (!canAffordForge(player, item)) return fail(`Faltam materiais ou ouro para ${name} +${level + 1}.`, `Not enough materials or gold for ${name} +${level + 1}.`);
+    const paid = spendGoldValue(player, cost.gold)!;
+    const materials = { ...progress.materials };
+    for (const [id, qty] of Object.entries(cost.materials)) materials[id as MaterialId]! -= qty;
+    return {
+      ok: true,
+      player: { ...paid, progress: { ...progress, materials, forge: { ...progress.forge, [item.id]: level + 1 } } },
+      message: pt ? `${name} agora é +${level + 1}!` : `${name} is now +${level + 1}!`,
+    };
+  }
+  if (action.type === "shop_buy") {
+    if (!SHOP_ITEMS.includes(item.id)) return fail(`O Mercador não vende ${name}.`, `The Merchant does not sell ${name}.`);
+    const paid = spendGoldValue(player, item.value);
+    if (!paid) return fail(`Ouro insuficiente: ${name} custa ${item.value}g.`, `Not enough gold: ${name} costs ${item.value}g.`);
+    if (!canCarry(paid, item, 1)) return { ok: false, player, message: overweightMessage(item, 1, paid, lang) };
+    const has = paid.inventory.some((entry) => entry.item.id === item.id);
+    const inventory = has
+      ? paid.inventory.map((entry) => (entry.item.id === item.id ? { ...entry, qty: entry.qty + 1 } : entry))
+      : [...paid.inventory, { item, qty: 1 }];
+    return {
+      ok: true,
+      player: { ...paid, inventory },
+      message: pt ? `Comprou ${name} por ${item.value}g.` : `Bought ${name} for ${item.value}g.`,
+    };
+  }
+  if (sellableQty(player, item) <= 0) return fail(`Você não tem ${name} livre para vender.`, `You have no spare ${name} to sell.`);
+  const price = sellPrice(item);
+  const inventory = player.inventory
+    .map((entry) => (entry.item.id === item.id ? { ...entry, qty: entry.qty - 1 } : entry))
+    .filter((entry) => entry.qty > 0);
+  return {
+    ok: true,
+    player: addGoldValue({ ...player, inventory }, price),
+    message: pt ? `Vendeu ${name} por ${price}g.` : `Sold ${name} for ${price}g.`,
+  };
+}
+
+// ---------------------------------------------------------------- next goal
+
+export interface Goal {
+  title: string;
+  detail: string;
+  value: number;
+  max: number;
+  tab: JourneyTab;
+  ready: boolean;
+}
+
+/** The single most useful thing to do now. The game must never leave the player without one. */
+export function nextGoal(player: PlayerState, quests: QuestState[], lang: Lang): Goal {
+  const pt = lang === "pt";
+  const { contract, kills } = player.progress;
+  const worn = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item));
+  const forgeable = worn.find((item) => canAffordForge(player, item));
+  if (forgeable) {
+    return {
+      title: pt ? `Forje ${forgeable.namePt} +${forgeLevel(player, forgeable) + 1}` : `Forge ${forgeable.name} +${forgeLevel(player, forgeable) + 1}`,
+      detail: pt ? "Você já tem o material. Volte à vila." : "You have the materials. Head back to the village.",
+      value: 0,
+      max: 0,
+      tab: "forge",
+      ready: true,
+    };
+  }
+  const bossHint = kills.orc_warlord
+    ? pt
+      ? "O Senhor da Guerra sempre volta, com novo saque."
+      : "The Warlord always returns, with new loot."
+    : pt
+      ? "Fique forte para o Senhor da Guerra, a nordeste."
+      : "Grow strong for the Warlord, to the northeast.";
+  if (contract) {
+    const monster = pt ? MONSTERS[contract.templateId].namePt : MONSTERS[contract.templateId].name;
+    return {
+      title: `${pt ? "Contrato" : "Contract"}: ${monster} ${contract.progress}/${contract.required}`,
+      detail: bossHint,
+      value: contract.progress,
+      max: contract.required,
+      tab: "contracts",
+      ready: false,
+    };
+  }
+  const quest = quests.find((entry) => !entry.completed);
+  if (quest && player.progress.contractsDone === 0 && player.level === 1) {
+    return {
+      title: `${pt ? quest.titlePt : quest.title} ${quest.progress}/${quest.required}`,
+      detail: pt ? "Pegue também um contrato e ganhe em dobro." : "Take a contract too and get paid twice.",
+      value: quest.progress,
+      max: quest.required,
+      tab: "contracts",
+      ready: false,
+    };
+  }
+  return {
+    title: pt ? "Escolha um contrato na vila" : "Pick a contract in the village",
+    detail: bossHint,
+    value: 0,
+    max: 0,
+    tab: "contracts",
+    ready: true,
+  };
+}

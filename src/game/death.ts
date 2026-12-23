@@ -1,6 +1,6 @@
 import { goldFromStacks } from "./coins";
 import { spawnGravestone } from "./gravestone";
-import { applyUnequip, equippedCount, removeInventoryItem, slotForItem } from "./helpers";
+import { applyUnequip, removeInventoryItem, slotForItem, wornItems } from "./helpers";
 import { vocationPools } from "./stats";
 import type { DeathDrop, DeathReport, GameState, Lang, PlayerState } from "./types";
 
@@ -98,12 +98,7 @@ export function applyDeathPenalty(
   let player = xpResult.player;
   const drops: DeathDrop[] = [];
 
-  const backpackStacks = player.inventory
-    .map((entry) => {
-      const worn = equippedCount(player, entry.item.id);
-      return { item: entry.item, qty: Math.max(0, entry.qty - worn) };
-    })
-    .filter((entry) => entry.qty > 0);
+  const backpackStacks = player.inventory;
 
   for (const stack of backpackStacks) {
     if (random() >= BACKPACK_DROP_CHANCE) continue;
@@ -119,17 +114,7 @@ export function applyDeathPenalty(
     });
   }
 
-  const equippedItems = [
-    player.equipment.weapon,
-    player.equipment.shield,
-    player.equipment.head,
-    player.equipment.armor,
-    player.equipment.legs,
-    player.equipment.boots,
-    player.equippedRing,
-  ];
-  for (const item of equippedItems) {
-    if (!item) continue;
+  for (const item of wornItems(player)) {
     if (random() >= EQUIPPED_DROP_CHANCE) continue;
     const slot = slotForItem(item);
     if (slot) player = applyUnequip(player, slot);

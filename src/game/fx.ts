@@ -25,6 +25,7 @@ export function weaponFxKind(weapon: ItemDef | null, branch: BranchId): CombatFx
 }
 
 export function spellFxKind(spell: SpellDef): CombatFxKind {
+  if (spell.fx) return spell.fx;
   if (spell.kind === "heal") return spell.id === "regrowth" ? "regen_sparkles" : "heal_sparkles";
   if (spell.kind === "shield" || spell.effect === "shield_slam") return "shield_wave";
   if (spell.effect === "bleed") return "bleed_slash";
@@ -368,14 +369,6 @@ export function drawCombatFx(
         const y = to.cy + 8 - rise;
         ctx.fillRect(x, y, 2, 2);
       }
-      ctx.font = "bold 11px monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#fef3c7";
-      ctx.strokeStyle = "#92400e";
-      ctx.lineWidth = 3;
-      const labelY = to.cy - 18 - p * 16;
-      ctx.strokeText("LEVEL UP!", to.cx, labelY);
-      ctx.fillText("LEVEL UP!", to.cx, labelY);
       break;
     }
   }

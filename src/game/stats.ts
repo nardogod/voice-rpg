@@ -1,5 +1,6 @@
 import { maxCap } from "./capacity";
 import { VOCATIONS } from "./data";
+import { FORGE_DEF, forgeLevel } from "./progress";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, shieldingSkillBonus } from "./skills";
 import type { BranchId, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
@@ -40,14 +41,14 @@ const BRANCH_BASE: Record<BranchId, CombatStats> = {
 };
 
 export const BRANCH_GROWTH: Record<BranchId, LevelGrowth> = {
-  guardian: { atk: 1, def: 3, mag: 1, arq: 1, hp: 6, mp: 3, cap: 25 },
-  berserker: { atk: 3, def: 1, mag: 1, arq: 1, hp: 4, mp: 3, cap: 25 },
-  elemental: { atk: 1, def: 1, mag: 3, arq: 1, hp: 3, mp: 6, cap: 10 },
-  curse: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 6, cap: 10 },
-  classic: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 5, cap: 10 },
-  naturalist: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 5, cap: 10 },
-  sniper: { atk: 1, def: 1, mag: 1, arq: 3, hp: 3, mp: 4, cap: 20 },
-  hunter: { atk: 1, def: 2, mag: 1, arq: 2, hp: 4, mp: 4, cap: 20 },
+  guardian: { atk: 1, def: 2, mag: 1, arq: 1, hp: 6, mp: 3, cap: 25 },
+  berserker: { atk: 3, def: 1, mag: 1, arq: 1, hp: 10, mp: 3, cap: 25 },
+  elemental: { atk: 1, def: 1, mag: 3, arq: 1, hp: 4, mp: 6, cap: 10 },
+  curse: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 6, cap: 10 },
+  classic: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 5, cap: 10 },
+  naturalist: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 5, cap: 10 },
+  sniper: { atk: 1, def: 2, mag: 1, arq: 3, hp: 6, mp: 4, cap: 20 },
+  hunter: { atk: 1, def: 2, mag: 1, arq: 2, hp: 5, mp: 4, cap: 20 },
 };
 
 const BRANCH_POOL: Record<BranchId, { hp: number; mp: number }> = {
@@ -73,7 +74,11 @@ function gearStats(player: PlayerState): CombatStats {
     (player.equipment.legs?.defBonus ?? 0) +
     (player.equipment.boots?.defBonus ?? 0) +
     (player.equipment.shield?.defBonus ?? 0) +
-    (player.equippedRing?.defBonus ?? 0);
+    (player.equippedRing?.defBonus ?? 0) +
+    [player.equipment.head, player.equipment.armor, player.equipment.legs, player.equipment.boots, player.equipment.shield].reduce(
+      (sum, item) => sum + forgeLevel(player, item) * FORGE_DEF,
+      0,
+    );
   return {
     atk: (melee ? weapon?.attack ?? 0 : 0) + (player.equippedRing?.atkBonus ?? 0),
     def: armorDef,
@@ -146,7 +151,7 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
   const def = combatStats(player).def;
   let dmg = Math.max(1, rawAtk - Math.floor(def / 6));
   if (player.branch === "berserker") {
-    dmg = Math.max(2, Math.ceil(dmg * 1.4));
+    dmg = Math.max(2, Math.ceil(dmg * 1.2));
   } else if (player.branch === "guardian") {
     dmg = Math.max(1, dmg - 1);
   } else if (player.branch === "sniper") {
@@ -161,15 +166,23 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
 export function basicAttackBonus(player: PlayerState): number {
   const stats = combatStats(player);
   const family = player.equipment.weapon?.weaponFamily;
-  if (family === "bow" || family === "spear") return Math.floor(stats.arq / 4);
-  if (family === "wand" || family === "rod") return Math.floor(stats.mag / 5);
-  return Math.floor(stats.atk / 4);
+  const forged = forgeLevel(player, player.equipment.weapon) * 2;
+  if (family === "bow" || family === "spear") return forged + Math.floor(stats.arq / 4);
+  if (family === "wand" || family === "rod") return forged + Math.floor(stats.mag / 5);
+  return forged + Math.floor(stats.atk / 4);
+}
+
+/** Spells grow with what the vocation is good at: strength, aim or magic. */
+function spellStat(player: PlayerState): number {
+  const stats = combatStats(player);
+  if (player.vocation === "knight") return stats.atk;
+  return player.vocation === "archer" ? stats.arq : stats.mag;
 }
 
 export function spellPowerBonus(player: PlayerState, weapon: ItemDef | null): number {
-  return (weapon?.spellBonus ?? 0) + Math.floor(combatStats(player).mag / 4);
+  return (weapon?.spellBonus ?? 0) + forgeLevel(player, weapon) * 2 + Math.floor(spellStat(player) / 4);
 }
 
 export function healPowerBonus(player: PlayerState): number {
-  return Math.floor(combatStats(player).mag / 5);
+  return Math.floor(combatStats(player).mag / 7);
 }

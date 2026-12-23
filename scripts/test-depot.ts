@@ -109,20 +109,10 @@ assert(!missing.ok, "cannot deposit an unowned item", missing.message);
 const worn = depositToDepot(city, "club", 1, "pt");
 assert(!worn.ok, "cannot deposit equipped unique gear", worn.message);
 
-const unequipped = {
-  ...city,
-  player: applyUnequip(
-    { ...city.player, equipment: { ...city.player.equipment, shield: null } },
-    "shield",
-  ),
-};
-const shieldState: GameState = {
-  ...city,
-  player: { ...city.player, equipment: { ...city.player.equipment, shield: null } },
-};
+const shieldState: GameState = { ...city, player: applyUnequip(city.player, "shield") };
 const shieldDeposit = depositToDepot(shieldState, "wooden shield", 1, "pt");
 assert(shieldDeposit.ok, "can deposit unique gear after unequipping", shieldDeposit.message);
-assert(unequipped.player.equipment.shield === null, "unequip clears the shield slot");
+assert(shieldState.player.equipment.shield === null, "unequip clears the shield slot");
 
 const withdrawn = withdrawFromDepot(deposited.state, "health potion", 1, "pt");
 assert(withdrawn.ok, "can withdraw a stored potion in the city", withdrawn.message);
@@ -189,17 +179,8 @@ assert(
 const dump = depositAllToDepot(createInitialState("knight", true, "pt"), "pt");
 assert(dump.ok, "deposit all moves free backpack items", dump.message);
 assert(
-  dump.state.player.inventory.every((entry) => {
-    const worn =
-      dump.state.player.equipment.weapon?.id === entry.item.id ||
-      dump.state.player.equipment.head?.id === entry.item.id ||
-      dump.state.player.equipment.armor?.id === entry.item.id ||
-      dump.state.player.equipment.legs?.id === entry.item.id ||
-      dump.state.player.equipment.boots?.id === entry.item.id ||
-      dump.state.player.equipment.shield?.id === entry.item.id;
-    return worn;
-  }),
-  "deposit all keeps equipped copies in the backpack",
+  dump.state.player.inventory.length === 0 && dump.state.player.equipment.weapon !== null,
+  "deposit all empties the bag and leaves worn gear on",
   dump.state.player.inventory,
 );
 assert(dump.state.depot.some((entry) => entry.item.id === "health_potion"), "deposit all stores the potion");

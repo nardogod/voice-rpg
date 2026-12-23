@@ -49,10 +49,13 @@ export function skillRate(vocation: VocationId, skill: SkillId): number {
   return VOCATION_RATES[vocation][skill];
 }
 
+/** About 50 casts of a first spell, the same effort as 50 hits for a weapon skill. */
+const MAGIC_BASE_MANA = 400;
+
 export function triesForNextSkill(vocation: VocationId, skill: SkillId, level: number): number {
   const rate = skillRate(vocation, skill);
   if (skill === "magic") {
-    return Math.max(1, Math.floor(1600 * rate ** Math.max(0, level)));
+    return Math.max(1, Math.floor(MAGIC_BASE_MANA * rate ** Math.max(0, level)));
   }
   return Math.max(1, Math.floor(50 * rate ** Math.max(0, level - 10)));
 }

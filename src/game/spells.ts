@@ -1,6 +1,6 @@
 import { BRANCHES, STARTER_SPELL } from "./data";
 import { spendGoldValue, goldFromStacks } from "./coins";
-import { getZoneAt, normalizeText } from "./helpers";
+import { findSpellInList, getZoneAt, normalizeText } from "./helpers";
 import type { BranchId, GameState, Lang, PlayerState, SpellDef, VocationId } from "./types";
 
 export const STARTER_SPELL_ID = STARTER_SPELL.id;
@@ -79,8 +79,8 @@ export function trainerCatalogFor(player: PlayerState): TrainerSpell[] {
     spell,
     vocation: player.vocation,
     branch: player.branch,
-    requiredLevel: BRANCH_COSTS[index]?.requiredLevel ?? 3,
-    goldCost: BRANCH_COSTS[index]?.goldCost ?? 60,
+    requiredLevel: spell.level ?? BRANCH_COSTS[index]?.requiredLevel ?? 3,
+    goldCost: spell.goldCost ?? BRANCH_COSTS[index]?.goldCost ?? 60,
   }));
   const extras = EXTRA_TRAINER_SPELLS.filter((entry) => {
     if (entry.vocation !== "all" && entry.vocation !== player.vocation) return false;
@@ -93,13 +93,10 @@ export function trainerCatalogFor(player: PlayerState): TrainerSpell[] {
 export function findTrainerSpell(player: PlayerState, query: string): TrainerSpell | null {
   const q = normalizeText(query);
   if (!q) return null;
-  for (const entry of trainerCatalogFor(player)) {
-    const names = [entry.spell.id, entry.spell.name, entry.spell.namePt, ...entry.spell.aliases].map(normalizeText);
-    if (names.some((name) => name === q || q.includes(name) || name.includes(q))) {
-      return entry;
-    }
-  }
-  return null;
+  const catalog = trainerCatalogFor(player);
+  const said = findSpellInList(catalog.map((entry) => entry.spell), q);
+  const match = said ?? catalog.find(({ spell }) => [spell.id, spell.name, spell.namePt, ...spell.aliases].some((name) => normalizeText(name).includes(q)))?.spell;
+  return catalog.find((entry) => entry.spell === match) ?? null;
 }
 
 export function unlearnedSpellMessage(spell: SpellDef, player: PlayerState, lang: Lang): string {

@@ -16,9 +16,17 @@ export type SpellEffect =
   | "blind"
   | "precision"
   | "double_shot"
-  | "snare";
+  | "snare"
+  | "burn"
+  | "weaken"
+  | "mark"
+  | "stun"
+  | "drain"
+  | "execute"
+  | "rage"
+  | "regen";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc";
+export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -61,7 +69,9 @@ export type ItemShape =
   | "ring"
   | "gold_coin"
   | "platinum_coin"
-  | "crystal_coin";
+  | "crystal_coin"
+  | MaterialId;
+export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest";
 export type TileType =
   | "grass"
   | "dark_grass"
@@ -84,12 +94,21 @@ export interface SpellDef {
   name: string;
   namePt: string;
   manaCost: number;
-  kind: "damage" | "heal" | "shield";
+  kind: "damage" | "heal" | "shield" | "buff";
   minVal: number;
   maxVal: number;
   fxColor: string;
   aliases: string[];
   effect?: SpellEffect;
+  /** Level and price at the Spell Trainer. The two signature spells use the trainer's defaults. */
+  level?: number;
+  goldCost?: number;
+  /** Turns until it can be cast again. Without it, the limit is one spell per turn. */
+  cooldown?: number;
+  /** How many turns a shield lasts. */
+  turns?: number;
+  fx?: CombatFxKind;
+  blurb?: Record<Lang, string>;
 }
 
 export interface BranchDef {
@@ -100,7 +119,8 @@ export interface BranchDef {
   summary: string;
   summaryPt: string;
   starterWeapon: ItemDef;
-  spells: [SpellDef, SpellDef];
+  /** Two signature spells first, then the rest by level. */
+  spells: [SpellDef, SpellDef, ...SpellDef[]];
 }
 
 export interface VocationDef {
@@ -113,7 +133,8 @@ export interface VocationDef {
   starterGear: StarterGear;
   spriteColor: string;
   accentColor: string;
-  spells: [SpellDef, SpellDef];
+  /** Two signature spells first, then the rest by level. */
+  spells: [SpellDef, SpellDef, ...SpellDef[]];
   branches: [BranchId, BranchId];
   defaultBranch: BranchId;
   summary: string;
@@ -138,6 +159,10 @@ export interface ItemPalette {
 export interface ItemVisual {
   shape: ItemShape;
   palette: ItemPalette;
+  /** How the icon is shaded. Leather, cloth and wood stay matte. */
+  finish?: "metal" | "chain";
+  /** Sets apart weapons that share a shape: a lighter or a heavier make. */
+  build?: "light" | "heavy";
 }
 
 export interface ItemDef {
@@ -200,6 +225,8 @@ export interface MonsterTemplate {
   bodyColor: string;
   eyeColor: string;
   drops: { itemId: string; chance: number }[];
+  /** Control spells only stop one of its two actions. */
+  boss?: boolean;
 }
 
 export interface MapMonster {
@@ -286,7 +313,35 @@ export interface CombatEffects {
   bleedTicks: number;
   blindTicks: number;
   snareTicks: number;
+  burnTicks: number;
+  /** Monster deals less damage. */
+  weakTicks: number;
+  /** Monster takes more damage. */
+  markTicks: number;
+  /** Player's basic attacks hit harder. */
+  rageTicks: number;
+  regenTicks: number;
+  /** Spell id -> turns left. */
+  cooldowns: Record<string, number>;
 }
+
+/** Long-term goals of one character. See progress.ts. */
+export interface ProgressState {
+  kills: Record<string, number>;
+  materials: Partial<Record<MaterialId, number>>;
+  forge: Record<string, number>;
+  contract: { templateId: string; required: number; progress: number } | null;
+  contractsDone: number;
+}
+
+export type JourneyAction =
+  | { type: "contract_take"; templateId: string }
+  | { type: "contract_drop" }
+  | { type: "forge"; itemId: string }
+  | { type: "shop_buy"; itemId: string }
+  | { type: "shop_sell"; itemId: string };
+
+export type JourneyTab = "contracts" | "forge" | "shop" | "bestiary";
 
 export interface PlayerState {
   vocation: VocationId;
@@ -310,6 +365,7 @@ export interface PlayerState {
   inventory: InventoryEntry[];
   skills: SkillsState;
   learnedSpells: string[];
+  progress: ProgressState;
 }
 
 export interface DeathDrop {
@@ -392,6 +448,7 @@ export interface GameState {
 }
 
 export type GameAction =
+  | JourneyAction
   | { type: "move"; dir: Direction; steps: number }
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
@@ -445,4 +502,5 @@ export type ParsedCommand =
   | { type: "account_open" }
   | { type: "hunt_open" }
   | { type: "hunt_claim" }
+  | { type: "journey_open"; tab: JourneyTab }
   | GameAction;

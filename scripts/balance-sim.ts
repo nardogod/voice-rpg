@@ -1,0 +1,150 @@
+import { BRANCHES, ITEMS, MONSTERS, STARTER_SPELL } from "../src/game/data.ts";
+import { createInitialState } from "../src/game/helpers.ts";
+import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
+import { trainerCatalogFor } from "../src/game/spells.ts";
+import { basicAttackBonus, healPowerBonus, spellPowerBonus, vocationPools } from "../src/game/stats.ts";
+import type { BranchId, CombatEffects, GameState, MapMonster, PlayerState, SpellDef } from "../src/game/types.ts";
+import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, decayControlEffects, drainedHealth, effectsAfterCast, shieldHits, spellHit, tickCombatEffects } from "../src/game/vocations.ts";
+
+/** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
+const FIGHTS = 100;
+/** A player heals at the point that suits the class: each fight plan is tried and the best one counts. */
+const HEAL_BELOW = [0.35, 0.5, 0.65];
+
+const STEEL = ["steel_helmet", "steel_armor", "steel_legs", "steel_boots"];
+const ARCANE = ["arcane_hat", "arcane_robe", "steel_legs", "steel_boots"];
+export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
+  guardian: { gear: STEEL, weapon: "mace" },
+  berserker: { gear: STEEL, weapon: "steel_sword" },
+  elemental: { gear: ARCANE, weapon: "wand_of_dragonbreath" },
+  curse: { gear: ARCANE, weapon: "wand_of_dragonbreath" },
+  classic: { gear: ARCANE, weapon: "moonlight_rod" },
+  naturalist: { gear: ARCANE, weapon: "moonlight_rod" },
+  sniper: { gear: STEEL, weapon: "elven_bow" },
+  hunter: { gear: STEEL, weapon: "elven_bow" },
+};
+
+let seed = 11;
+function random(): number {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+
+/** `spells` false is a player who never visits the Spell Trainer. */
+export function hero(branch: BranchId, level: number, forge: number, geared: boolean, spells = true): PlayerState {
+  const p = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, x: 5, y: 5 };
+  if (geared) {
+    const [head, armor, legs, boots] = BUILDS[branch].gear.map((id) => ITEMS[id]);
+    const weapon = ITEMS[BUILDS[branch].weapon];
+    p.equipment = { ...p.equipment, head, armor, legs, boots, weapon };
+    p.equippedWeapon = weapon;
+  }
+  const worn = Object.values(p.equipment).flatMap((item) => (item ? [[item.id, forge] as const] : []));
+  p.progress = { ...p.progress, forge: Object.fromEntries(worn) };
+  const pools = vocationPools(p);
+  const learned = trainerCatalogFor(p).flatMap((offer) => (spells && offer.requiredLevel <= level ? [offer.spell.id] : []));
+  return { ...p, learnedSpells: [STARTER_SPELL.id, ...learned], maxHp: pools.maxHp, hp: pools.maxHp, maxMana: pools.maxMana, mana: pools.maxMana };
+}
+
+/** Health left in percent, or -1 for a defeat. */
+function fight(start: PlayerState, monsterId: string, healBelow: number, potions: number): number {
+  let h = start;
+  let left = potions;
+  const { maxHp } = MONSTERS[monsterId];
+  let m: MapMonster = { uid: "t", templateId: monsterId, x: 6, y: 5, hp: maxHp, maxHp };
+  let fx: CombatEffects = EMPTY_EFFECTS;
+  const known: SpellDef[] = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => h.learnedSpells.includes(spell.id));
+
+  for (let turn = 0; turn < 200; turn += 1) {
+    let spelled = false;
+    for (let action = 0; action < 2; action += 1) {
+      const ready = known.filter((spell) => !spelled && h.mana >= spell.manaCost && cooldownLeft(fx, spell.id) === 0);
+      const pay = (spell: SpellDef) => {
+        spelled = true;
+        h = { ...h, mana: h.mana - spell.manaCost };
+        fx = effectsAfterCast(fx, spell);
+      };
+      const heal = ready.filter((spell) => spell.kind === "heal").sort((a, b) => b.maxVal - a.maxVal)[0];
+      const hurt = h.hp < h.maxHp * healBelow;
+      if (hurt && heal) {
+        pay(heal);
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + roll(heal.minVal, heal.maxVal) + healPowerBonus(h)) };
+        continue;
+      }
+      if (hurt && left > 0) {
+        left -= 1;
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + 20) };
+        continue;
+      }
+      const guard = ready.find((spell) => spell.kind === "shield");
+      if (guard && h.shieldTurns <= 0) {
+        pay(guard);
+        h = { ...h, shieldTurns: shieldHits(guard) };
+        continue;
+      }
+      const buff = ready.find((spell) => spell.kind === "buff");
+      if (buff && action === 0 && m.hp > m.maxHp * 0.5) {
+        pay(buff);
+        continue;
+      }
+      const weapon = h.equippedWeapon!;
+      const power = spellPowerBonus(h, weapon);
+      const basic = basicHit(fx, basicAttackDamage(h, roll(weapon.minDmg, weapon.maxDmg), 0, basicAttackBonus(h)));
+      const worth = (spell: SpellDef) =>
+        spellHit(fx, spell, m, (spell.minVal + spell.maxVal) / 2, power) +
+        (spell.effect === "poison" && fx.poisonTicks < 1 ? 9 : 0) +
+        (spell.effect === "bleed" && fx.bleedTicks < 1 ? 12 : 0) +
+        (spell.effect === "burn" && fx.burnTicks < 1 ? 15 : 0) +
+        (spell.effect === "weaken" && fx.weakTicks < 1 ? 15 : 0) +
+        (spell.effect === "mark" && fx.markTicks < 1 ? 20 : 0) +
+        (spell.effect === "drain" && hurt ? 20 : 0) +
+        (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
+      const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
+      let dmg = basic;
+      if (best && worth(best) > basic) {
+        dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power);
+        pay(best);
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg)) };
+      }
+      m = { ...m, hp: Math.max(0, m.hp - dmg) };
+      if (m.hp === 0) return Math.round((h.hp / h.maxHp) * 100);
+    }
+    const state = { player: h, monsters: [m], activeMonsterUid: "t", effects: fx } as unknown as GameState;
+    const ticked = tickCombatEffects(state, "pt").state;
+    h = ticked.player;
+    m = ticked.monsters[0];
+    fx = ticked.effects;
+    if (!m || m.hp <= 0) return Math.round((h.hp / h.maxHp) * 100);
+    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], rollAtk: roll, blinded: fx.blindTicks > 0, weakened: fx.weakTicks > 0, snared: fx.snareTicks > 0 });
+    h = reply.player;
+    m = reply.monster;
+    fx = decayControlEffects(fx);
+    if (h.dead) return -1;
+  }
+  return -1;
+}
+
+export interface Outcome {
+  /** Fights won, in percent. */
+  win: number;
+  /** Average health left after a win, in percent. */
+  left: number;
+}
+
+export function outcome(branch: BranchId, monsterId: string, level: number, forge: number, geared: boolean, spells = true): Outcome {
+  const start = hero(branch, level, forge, geared, spells);
+  return HEAL_BELOW.map((limit) => {
+    const wins: number[] = [];
+    for (let i = 0; i < FIGHTS; i += 1) {
+      const left = fight(start, monsterId, limit, geared ? 3 : 1);
+      if (left >= 0) wins.push(left);
+    }
+    return {
+      win: Math.round((wins.length / FIGHTS) * 100),
+      left: wins.length > 0 ? Math.round(wins.reduce((sum, left) => sum + left, 0) / wins.length) : 0,
+    };
+  }).sort((a, b) => b.win - a.win || b.left - a.left)[0];
+}

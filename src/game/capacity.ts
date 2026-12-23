@@ -1,5 +1,5 @@
 import { addGoldValue, goldFromStacks } from "./coins";
-import { addInventoryItem } from "./helpers";
+import { addInventoryItem, wornItems } from "./helpers";
 import type { InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
 export const CAP_BASE = 400;
@@ -27,28 +27,8 @@ export function maxCap(player: PlayerState): number {
 }
 
 export function carriedWeight(player: PlayerState): number {
-  const seen = new Set<string>();
-  let total = 0;
-  for (const entry of player.inventory) {
-    total += stackWeight(entry.item, entry.qty);
-    seen.add(entry.item.id);
-  }
-  const equipped = [
-    player.equipment.head,
-    player.equipment.armor,
-    player.equipment.legs,
-    player.equipment.boots,
-    player.equipment.weapon,
-    player.equipment.shield,
-    player.equippedRing,
-  ];
-  for (const item of equipped) {
-    if (item && !seen.has(item.id)) {
-      total += itemWeight(item);
-      seen.add(item.id);
-    }
-  }
-  return roundWeight(total);
+  const worn = wornItems(player).reduce((sum, item) => sum + itemWeight(item), 0);
+  return roundWeight(inventoryWeight(player.inventory) + worn);
 }
 
 export function freeCap(player: PlayerState): number {

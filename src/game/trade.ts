@@ -21,6 +21,11 @@ export interface TradeSession {
   theirOffer: TradeOffer;
   myConfirmed: boolean;
   theirConfirmed: boolean;
+  /** Bumped on every edit, so a confirm names the exact offers it agreed to. */
+  myRev: number;
+  theirRev: number;
+  /** Cancel asked after confirming: wait for the partner, who may have completed already. */
+  cancelling: boolean;
   status: "pending" | "open" | "cancelled" | "completed";
 }
 
@@ -58,6 +63,9 @@ export function openTrade(tradeId: string, partnerId: string, partnerName: strin
     theirOffer: emptyOffer(),
     myConfirmed: false,
     theirConfirmed: false,
+    myRev: 0,
+    theirRev: 0,
+    cancelling: false,
     status: "open",
   };
 }
@@ -66,33 +74,40 @@ export function pendingTrade(tradeId: string, partnerId: string, partnerName: st
   return { ...openTrade(tradeId, partnerId, partnerName), status: "pending" };
 }
 
+/** A confirmed offer is locked: the partner may already be completing the trade with it. */
 export function setLocalOffer(session: TradeSession, offer: TradeOffer): TradeSession {
+  if (session.myConfirmed || session.cancelling) return session;
   const next = normalizeOffer(offer);
   if (offersEqual(session.myOffer, next)) return session;
   return {
     ...session,
     myOffer: next,
+    myRev: session.myRev + 1,
     myConfirmed: false,
     theirConfirmed: false,
   };
 }
 
-export function setRemoteOffer(session: TradeSession, offer: TradeOffer): TradeSession {
-  const next = normalizeOffer(offer);
-  if (offersEqual(session.theirOffer, next)) return session;
+export function setRemoteOffer(session: TradeSession, offer: TradeOffer, rev: number): TradeSession {
+  if (rev <= session.theirRev) return session;
   return {
     ...session,
-    theirOffer: next,
+    theirOffer: normalizeOffer(offer),
+    theirRev: rev,
     myConfirmed: false,
     theirConfirmed: false,
   };
 }
 
+/** After asking to cancel, a new confirm could cross the partner's exit and complete one side only. */
 export function confirmLocal(session: TradeSession): TradeSession {
+  if (session.cancelling) return session;
   return { ...session, myConfirmed: true };
 }
 
-export function confirmRemote(session: TradeSession): TradeSession {
+/** `senderRev` / `receiverRev` are the offer revisions the partner saw when confirming. */
+export function confirmRemote(session: TradeSession, senderRev: number, receiverRev: number): TradeSession {
+  if (senderRev !== session.theirRev || receiverRev !== session.myRev) return session;
   return { ...session, theirConfirmed: true };
 }
 

@@ -11,6 +11,7 @@ export interface OptionUiContext {
   lang: Lang;
   vocation: VocationId;
   branch?: BranchId;
+  learnedSpells: string[];
   inCombat: boolean;
   mapOpen: boolean;
   nearFountain: boolean;
@@ -26,12 +27,14 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
   const pt = ctx.lang === "pt";
 
   if (ctx.inCombat) {
-    const spell1 = pt ? spells[0].namePt : spells[0].name;
-    const spell2 = pt ? spells[1].namePt : spells[1].name;
     return [
       { n: 1, label: pt ? "Atacar" : "Attack", say: "1" },
-      { n: 2, label: `${spell1} (${spells[0].manaCost} MP)`, say: "2" },
-      { n: 3, label: `${spell2} (${spells[1].manaCost} MP)`, say: "3" },
+      // Numbers stay put, so "4" always means the same thing whatever has been learned.
+      ...spells
+        .slice(0, 2)
+        .map((spell, index) => ({ spell, n: index + 2 }))
+        .filter(({ spell }) => ctx.learnedSpells.includes(spell.id))
+        .map(({ spell, n }) => ({ n, label: `${pt ? spell.namePt : spell.name} (${spell.manaCost} MP)`, say: String(n) })),
       { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
       { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },
       { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },

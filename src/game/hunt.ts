@@ -1,6 +1,6 @@
 import { tryAddGold, tryAddItem } from "./capacity";
 import { goldFromStacks } from "./coins";
-import { BRANCHES, ITEMS, MONSTERS } from "./data";
+import { BRANCHES, ITEMS, MONSTERS, STARTER_SPELL } from "./data";
 import { applyDeathPenalty, seededRandom, statsForLevel } from "./death";
 import {
   equipmentAttackBonus,
@@ -8,10 +8,10 @@ import {
   inventoryQty,
   removeInventoryItem,
 } from "./helpers";
-import { incomingDamage, spellPowerBonus } from "./stats";
+import { healPowerBonus, incomingDamage, spellPowerBonus } from "./stats";
 import { hasLearnedSpell } from "./spells";
 import { trainMagic, trainShielding, trainWeaponSkill } from "./skills";
-import { basicAttackDamage, NATURALIST_REGEN, spellHitDamage } from "./vocations";
+import { EMPTY_EFFECTS, NATURALIST_REGEN, basicAttackDamage, cooldownLeft, decayControlEffects, effectsAfterCast, manaPerTurn, spellHitDamage, strongestSpell } from "./vocations";
 import type {
   AfkHunt,
   GameState,
@@ -22,6 +22,7 @@ import type {
   Lang,
   MonsterTemplate,
   PlayerState,
+  SpellDef,
 } from "./types";
 
 export const HUNT_DURATIONS: Record<HuntDurationId, { ms: number; encounters: number; labelPt: string; labelEn: string }> = {
@@ -112,28 +113,43 @@ function pickMonster(zone: HuntZoneId, random: () => number): MonsterTemplate {
 function fightMonster(player: PlayerState, monster: MonsterTemplate, random: () => number): { player: PlayerState; won: boolean } {
   let next = { ...player };
   let monsterHp = monster.maxHp;
-  const spells = BRANCHES[next.branch].spells;
+  const heals = [STARTER_SPELL, ...BRANCHES[next.branch].spells].filter((spell) => spell.kind === "heal" && hasLearnedSpell(next, spell.id));
+  // Only the waits matter here; damage over time and debuffs stay a perk of playing yourself.
+  let effects = EMPTY_EFFECTS;
   let rounds = 0;
-  while (monsterHp > 0 && next.hp > 0 && rounds < 40) {
+  while (monsterHp > 0 && next.hp > 0 && rounds < 60) {
     rounds += 1;
-    if (next.hp <= Math.ceil(next.maxHp * 0.4)) {
-      next = drinkPotion(next, "health_potion");
-    }
-    const damageSpell = spells.find(
-      (spell) => spell.kind === "damage" && next.mana >= spell.manaCost && hasLearnedSpell(next, spell.id),
-    );
-    if (damageSpell && rounds % 2 === 0) {
-      next = { ...next, mana: next.mana - damageSpell.manaCost };
-      next = trainMagic(next, damageSpell.manaCost, "pt").player;
-      const bonus = spellPowerBonus(next, next.equippedWeapon);
-      monsterHp = Math.max(0, monsterHp - spellHitDamage(damageSpell, randInt(random, damageSpell.minVal, damageSpell.maxVal), bonus));
-    } else {
+    let spelled = false;
+    for (let action = 0; action < 2 && monsterHp > 0; action += 1) {
+      const cast = (spell: SpellDef) => {
+        spelled = true;
+        next = trainMagic({ ...next, mana: next.mana - spell.manaCost }, spell.manaCost, "pt").player;
+        effects = effectsAfterCast(effects, spell);
+      };
+      const hurt = next.hp <= Math.ceil(next.maxHp * 0.5);
+      const heal = heals.filter((spell) => next.mana >= spell.manaCost && cooldownLeft(effects, spell.id) === 0).sort((a, b) => b.maxVal - a.maxVal)[0];
+      if (hurt && !spelled && heal) {
+        cast(heal);
+        next = { ...next, hp: Math.min(next.maxHp, next.hp + randInt(random, heal.minVal, heal.maxVal) + healPowerBonus(next)) };
+        continue;
+      }
+      if (hurt && inventoryQty(next.inventory, "health_potion") > 0) {
+        next = drinkPotion(next, "health_potion");
+        continue;
+      }
+      const attack = spelled ? null : strongestSpell(next, effects);
+      if (attack) {
+        cast(attack);
+        monsterHp = Math.max(0, monsterHp - spellHitDamage(attack, randInt(random, attack.minVal, attack.maxVal), spellPowerBonus(next, next.equippedWeapon)));
+        continue;
+      }
       const weapon = next.equippedWeapon;
       const rolled = randInt(random, weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3);
-      const dmg = basicAttackDamage(next, rolled, next.level - 1, equipmentAttackBonus(next));
-      monsterHp = Math.max(0, monsterHp - dmg);
+      monsterHp = Math.max(0, monsterHp - basicAttackDamage(next, rolled, next.level - 1, equipmentAttackBonus(next)));
       next = trainWeaponSkill(next, "pt").player;
     }
+    effects = decayControlEffects(effects);
+    next = { ...next, mana: Math.min(next.maxMana, next.mana + manaPerTurn(next)) };
     if (monsterHp <= 0) break;
     for (let action = 0; action < 2 && next.hp > 0; action += 1) {
       const raw = incomingDamage(next, Math.max(1, Math.round(randInt(random, monster.minAtk, monster.maxAtk) * 0.62)));

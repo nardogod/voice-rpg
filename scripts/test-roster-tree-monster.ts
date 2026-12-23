@@ -9,8 +9,9 @@ import {
   validateCharacterName,
 } from "../src/game/profiles.ts";
 import { SAVE_KEY, saveGameProgress } from "../src/game/storage.ts";
-import { allGameSpells, skillTreeFor, skillTreeStatus } from "../src/game/skillTree.ts";
-import { GAME_SPELL_IDS, spellIconMarkup } from "../src/game/spellIcons.tsx";
+import { getVoiceOptions } from "../src/game/options.ts";
+import { allGameSpells, spellBook } from "../src/game/skillTree.ts";
+import { SPELL_ART_IDS } from "../src/game/spellArt.ts";
 import {
   MONSTER_ACTIONS_PER_TURN,
   scaledMonsterAttack,
@@ -96,32 +97,36 @@ assert(listProfiles().some((profile) => profile.name === "Leonardo" && profile.b
 assert(Boolean(localStorage.getItem(SAVE_KEY)), "named roster is persisted");
 
 for (const spell of allGameSpells()) {
-  assert(GAME_SPELL_IDS.includes(spell.id as (typeof GAME_SPELL_IDS)[number]), `${spell.id} is registered for a custom icon`);
-  assert(spellIconMarkup(spell.id).length > 0, `${spell.id} has a non-empty custom icon markup`);
+  assert(SPELL_ART_IDS.includes(spell.id), `${spell.id} has its own icon`);
 }
 
 const guardian = createInitialState("knight", true, "pt", "guardian").player;
-const tree = skillTreeFor(guardian);
-assert(tree.some((node) => node.level === 1 && node.spell?.id === "exura"), "skill tree starts at level 1 with Exura");
-assert(tree.some((node) => node.level === 2 && node.spell?.id === BRANCHES.guardian.spells[0].id), "skill tree shows the level 2 branch spell");
-assert(tree.some((node) => node.level === 3 && node.spell?.id === "exeta_res"), "guardian tree includes Exeta Res");
-assert(tree.some((node) => node.level === 5), "skill tree reaches level 5");
-assert(skillTreeStatus(guardian, tree.find((node) => node.spell?.id === "exura")!) === "learned", "Exura starts learned");
-assert(skillTreeStatus(guardian, tree.find((node) => node.spell?.id === "shield_slam")!) === "need_level", "level 2 spell starts locked by level");
+const statusOf = (player: typeof guardian, id: string) => spellBook(player).find((entry) => entry.spell.id === id)?.status;
+const book = spellBook(guardian);
+assert(book[0].spell.id === "exura" && book[0].status === "learned", "the spell list starts with Exura, already learned");
+assert(book.some((entry) => entry.requiredLevel === 2 && entry.spell.id === BRANCHES.guardian.spells[0].id), "the level 2 branch spell is listed");
+assert(book.some((entry) => entry.requiredLevel === 3 && entry.spell.id === "exeta_res"), "the guardian list includes Exeta Res");
+assert(book.every((entry, i) => i === 0 || entry.requiredLevel >= book[i - 1].requiredLevel), "spells are listed by level");
+assert(statusOf(guardian, "shield_slam") === "need_level", "level 2 spell starts locked by level");
+assert(statusOf({ ...guardian, learnedSpells: ["exura", "guard"] }, "guard") === "learned", "a learned spell shows as learned");
+const optionsFor = (learnedSpells: string[]) =>
+  getVoiceOptions({ lang: "pt", vocation: "knight", branch: "guardian", learnedSpells, inCombat: true, mapOpen: false, nearFountain: false, nearMerchant: false, inVillage: false }).map((option) => option.n);
+assert(optionsFor(["exura"]).join() === "1,4,5,6", "combat options hide spells that were not learned", optionsFor(["exura"]));
+assert(optionsFor(["exura", "guard"]).join() === "1,3,4,5,6", "a learned spell keeps its own number", optionsFor(["exura", "guard"]));
 
 const ready = {
   ...guardian,
   level: 2,
 };
-assert(skillTreeStatus(ready, tree.find((node) => node.spell?.id === "shield_slam")!) === "need_gold", "level 2 starter gold is not enough for the first branch spell");
+assert(statusOf(ready, "shield_slam") === "need_gold", "level 2 starter gold is not enough for the first branch spell");
 const funded = {
   ...ready,
   inventory: [...ready.inventory, { item: { ...ready.inventory.find((entry) => entry.item.id === "gold_coin")!.item }, qty: 20 }],
 };
-assert(skillTreeStatus(funded, tree.find((node) => node.spell?.id === "shield_slam")!) === "buy", "level 2 with enough gold can buy the first branch spell");
+assert(statusOf(funded, "shield_slam") === "available", "level 2 with enough gold can buy the first branch spell");
 
 const healer = createInitialState("healer", true, "pt", "classic").player;
-assert(skillTreeFor(healer).some((node) => node.level === 4 && node.spell?.id === "exura_sio"), "healer tree includes Exura Sio at level 4");
+assert(spellBook(healer).some((entry) => entry.requiredLevel === 4 && entry.spell.id === "exura_sio"), "healer list includes Exura Sio at level 4");
 
 assert(parseCommand("abrir habilidades", { lang: "pt", vocation: "knight", branch: "guardian", inventory: guardian.inventory, inVillage: true })?.type === "skills_open", "abrir habilidades opens the skill tree");
 assert(parseCommand("árvore de habilidades", { lang: "pt", vocation: "knight", branch: "guardian", inventory: guardian.inventory, inVillage: true })?.type === "skills_open", "árvore de habilidades opens the skill tree");

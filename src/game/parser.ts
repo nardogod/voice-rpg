@@ -13,6 +13,7 @@ import type {
   BranchId,
   Direction,
   InventoryEntry,
+  JourneyTab,
   Lang,
   ParsedCommand,
   VocationId,
@@ -311,6 +312,13 @@ function resolveNumberedOption(
   }
 }
 
+const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
+  [/^(?:abrir |ver )?(?:contratos?|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
+  [/^(?:abrir |ver )?(?:forja|forjar|ferreiro|forge|blacksmith)$/, "forge"],
+  [/^(?:abrir |ver )?(?:mercador|loja|vender|shop|merchant|sell)$/, "shop"],
+  [/^(?:abrir |ver )?(?:bestiario|bestiary)$/, "bestiary"],
+];
+
 export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand | null {
   const cleaned = rawInput.trim();
   if (!cleaned) return null;
@@ -345,6 +353,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (partyInviteMatch?.[1]) {
     return { type: "party_invite", name: partyInviteMatch[1].trim().slice(0, 24) };
   }
+
+  const journeyTab = JOURNEY_COMMANDS.find(([pattern]) => pattern.test(norm))?.[1];
+  if (journeyTab) return { type: "journey_open", tab: journeyTab };
 
   if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {
     return { type: "spell_trainer_open" };
