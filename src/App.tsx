@@ -109,6 +109,27 @@ import {
 } from "./game/vocations";
 import { renderWorld } from "./game/render";
 import {
+  PRESENCE_HEARTBEAT_MS,
+  SPEECH_BUBBLE_MS,
+  applyRemoteMonsterHit,
+  applySharedXp,
+  createMqttTransport,
+  inviteUrlForWorld,
+  loadOnlinePreference,
+  loadOrCreatePlayerId,
+  normalizeWorldSlug,
+  presenceFromPlayer,
+  pruneStalePeers,
+  readWorldFromSearch,
+  saveOnlinePreference,
+  shouldAwardSharedXp,
+  type ChatPacket,
+  type ConnectionStatus,
+  type MultiplayerTransport,
+  type RemotePeer,
+} from "./game/multiplayer";
+import { exportCurrentSaveCode, importSaveCode } from "./game/saveCode";
+import {
   playAttackSfx,
   playBattleStartSfx,
   playBlockedSfx,
@@ -211,6 +232,21 @@ export default function App() {
     mag: false,
     arq: false,
   });
+  const [onlineEnabled, setOnlineEnabled] = useState<boolean>(() => loadOnlinePreference());
+  const [mmoStatus, setMmoStatus] = useState<ConnectionStatus>("offline");
+  const [worldId, setWorldId] = useState<string>(() =>
+    typeof window === "undefined" ? "mundo-1" : readWorldFromSearch(window.location.search),
+  );
+  const [worldDraft, setWorldDraft] = useState<string>("");
+  const [showWorldPicker, setShowWorldPicker] = useState<boolean>(false);
+  const [showOnlineList, setShowOnlineList] = useState<boolean>(false);
+  const [peers, setPeers] = useState<Record<string, RemotePeer>>({});
+  const [chatOpen, setChatOpen] = useState<boolean>(false);
+  const [chatDraft, setChatDraft] = useState<string>("");
+  const [chatMessages, setChatMessages] = useState<ChatPacket[]>([]);
+  const [inviteToast, setInviteToast] = useState<string>("");
+  const [saveCodeDraft, setSaveCodeDraft] = useState<string>("");
+  const [exportedSaveCode, setExportedSaveCode] = useState<string>("");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -247,6 +283,17 @@ export default function App() {
   const startGameMicRef = useRef<(fromUserGesture?: boolean) => void>(() => {});
   const speakGenRef = useRef(0);
   const needsMicTapRef = useRef(false);
+  const playerIdRef = useRef<string>(typeof window === "undefined" ? "local" : loadOrCreatePlayerId());
+  const transportRef = useRef<MultiplayerTransport | null>(null);
+  const peersRef = useRef<Record<string, RemotePeer>>({});
+  const worldIdRef = useRef<string>(worldId);
+  const onlineEnabledRef = useRef<boolean>(onlineEnabled);
+  const seenPacketsRef = useRef<Set<string>>(new Set());
+  const contributorsRef = useRef<Record<string, Set<string>>>({});
+  const creditedKillsRef = useRef<Set<string>>(new Set());
+  const pendingSpeechRef = useRef<Record<string, { text: string; until: number }>>({});
+  const localSpeechRef = useRef<{ text: string; until: number; x: number; y: number } | null>(null);
+  const packetSeqRef = useRef<number>(1);
 
   const clearSilenceTimer = useCallback(() => {
     if (silenceTimerRef.current !== null) {
@@ -320,6 +367,19 @@ export default function App() {
   useEffect(() => {
     saveGameProgress(game);
   }, [game]);
+
+  useEffect(() => {
+    worldIdRef.current = worldId;
+  }, [worldId]);
+
+  useEffect(() => {
+    onlineEnabledRef.current = onlineEnabled;
+    saveOnlinePreference(onlineEnabled);
+  }, [onlineEnabled]);
+
+  useEffect(() => {
+    peersRef.current = peers;
+  }, [peers]);
 
   useEffect(() => {
     if (!game.hunt) return;
@@ -407,6 +467,27 @@ export default function App() {
     });
   }, []);
 
+  const nextPacketId = useCallback(() => {
+    packetSeqRef.current += 1;
+    return `${playerIdRef.current}-${Date.now()}-${packetSeqRef.current}`;
+  }, []);
+
+  const publishMmo = useCallback((message: Parameters<MultiplayerTransport["publish"]>[0]) => {
+    if (!onlineEnabledRef.current) return;
+    transportRef.current?.publish(message);
+  }, []);
+
+  const publishPresence = useCallback(() => {
+    const state = gameRef.current;
+    if (!state.started) return;
+    publishMmo(
+      presenceFromPlayer(state.player, {
+        id: playerIdRef.current,
+        name: state.profileName,
+      }),
+    );
+  }, [publishMmo]);
+
   const pushCombatFx = useCallback(
     (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number, durationMs = COMBAT_FX_MS) => {
       combatFxRef.current.push({
@@ -419,8 +500,21 @@ export default function App() {
         bornAt: Date.now(),
         durationMs,
       });
+      publishMmo({
+        type: "fx",
+        packetId: nextPacketId(),
+        id: nextPacketId(),
+        attackerId: playerIdRef.current,
+        fromX,
+        fromY,
+        toX,
+        toY,
+        kind,
+        damage: 0,
+        updatedAt: Date.now(),
+      });
     },
-    [],
+    [nextPacketId, publishMmo],
   );
 
   const presentLevelUp = useCallback(
@@ -445,6 +539,278 @@ export default function App() {
     },
     [pushCombatFx, pushFx],
   );
+
+  useEffect(() => {
+    if (!game.started || !onlineEnabled) {
+      transportRef.current?.disconnect();
+      transportRef.current = null;
+      setMmoStatus("offline");
+      setPeers({});
+      peersRef.current = {};
+      return;
+    }
+
+    const transport = createMqttTransport(playerIdRef.current);
+    transportRef.current = transport;
+    transport.onStatus((status) => setMmoStatus(status));
+    transport.onMessage((message) => {
+      if (seenPacketsRef.current.has(message.packetId)) return;
+      seenPacketsRef.current.add(message.packetId);
+      if (seenPacketsRef.current.size > 400) {
+        seenPacketsRef.current = new Set([...seenPacketsRef.current].slice(-200));
+      }
+
+      if (message.type === "presence") {
+        if (message.id === playerIdRef.current) return;
+        const pending = pendingSpeechRef.current[message.id];
+        setPeers((prev) => {
+          const current = prev[message.id];
+          const next = {
+            ...prev,
+            [message.id]: {
+              ...current,
+              ...message,
+              speech: pending && pending.until > Date.now() ? pending.text : current?.speech,
+              speechUntil: pending && pending.until > Date.now() ? pending.until : current?.speechUntil,
+            },
+          };
+          peersRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "leave") {
+        if (message.id === playerIdRef.current) return;
+        setPeers((prev) => {
+          const next = { ...prev };
+          delete next[message.id];
+          peersRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "chat") {
+        setChatMessages((prev) => [...prev.slice(-39), message]);
+        setChatOpen(true);
+        if (message.id === playerIdRef.current) {
+          localSpeechRef.current = {
+            text: message.text,
+            until: Date.now() + SPEECH_BUBBLE_MS,
+            x: message.x,
+            y: message.y,
+          };
+          return;
+        }
+        const speechUntil = Date.now() + SPEECH_BUBBLE_MS;
+        pendingSpeechRef.current[message.id] = { text: message.text, until: speechUntil };
+        setPeers((prev) => {
+          const current = prev[message.id];
+          if (!current) return prev;
+          const next = {
+            ...prev,
+            [message.id]: {
+              ...current,
+              speech: message.text,
+              speechUntil,
+              x: message.x,
+              y: message.y,
+            },
+          };
+          peersRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "fx") {
+        if (message.attackerId === playerIdRef.current) return;
+        combatFxRef.current.push({
+          id: fxIdRef.current++,
+          kind: message.kind,
+          fromX: message.fromX,
+          fromY: message.fromY,
+          toX: message.toX,
+          toY: message.toY,
+          bornAt: Date.now(),
+          durationMs: message.kind === "level_up" ? 1400 : 420,
+        });
+        if (message.damage > 0) {
+          fxRef.current.push({
+            id: fxIdRef.current++,
+            x: message.toX,
+            y: message.toY,
+            text: `-${message.damage}`,
+            color: "#f87171",
+            bornAt: Date.now(),
+            durationMs: 1150,
+          });
+        }
+        return;
+      }
+
+      if (message.type === "monster_hit") {
+        if (message.attackerId === playerIdRef.current) return;
+        const bucket = contributorsRef.current[message.uid] ?? new Set<string>();
+        bucket.add(message.attackerId);
+        contributorsRef.current[message.uid] = bucket;
+        setGame((prev) => {
+          const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, message) };
+          gameRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "monster_kill") {
+        if (creditedKillsRef.current.has(message.packetId) || creditedKillsRef.current.has(`${message.uid}:${message.killerId}`)) {
+          return;
+        }
+        creditedKillsRef.current.add(message.packetId);
+        creditedKillsRef.current.add(`${message.uid}:${message.killerId}`);
+        const local = gameRef.current;
+        const award = shouldAwardSharedXp({
+          localId: playerIdRef.current,
+          localX: local.player.x,
+          localY: local.player.y,
+          monsterX: message.x,
+          monsterY: message.y,
+          killerId: message.killerId,
+          contributors: [...message.contributors, ...(contributorsRef.current[message.uid] ?? [])],
+        });
+        delete contributorsRef.current[message.uid];
+        setGame((prev) => {
+          let player = prev.player;
+          let logs = prev.logs;
+          let nextLogId = prev.nextLogId;
+          if (award && message.killerId !== playerIdRef.current) {
+            const shared = applySharedXp(player, message.xp);
+            player = shared.player;
+            const text =
+              langRef.current === "pt"
+                ? `XP compartilhado: +${message.xp} XP pela caçada em grupo.`
+                : `Shared XP: +${message.xp} XP from the group hunt.`;
+            const lootLog: LogEntry = { id: nextLogId, kind: "loot", text };
+            logs = [lootLog, ...logs].slice(0, 40);
+            nextLogId += 1;
+            if (shared.leveledUp) {
+              presentLevelUp(player, shared.fromLevel, shared.toLevel, langRef.current);
+            }
+          }
+          const next: GameState = {
+            ...prev,
+            player,
+            monsters: prev.monsters.filter((monster) => monster.uid !== message.uid),
+            activeMonsterUid: prev.activeMonsterUid === message.uid ? null : prev.activeMonsterUid,
+            combatTurn: prev.activeMonsterUid === message.uid ? null : prev.combatTurn,
+            logs,
+            nextLogId,
+          };
+          gameRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "monster_respawn") {
+        setGame((prev) => {
+          if (prev.monsters.some((monster) => monster.uid === message.uid)) return prev;
+          const next: GameState = {
+            ...prev,
+            monsters: [
+              ...prev.monsters,
+              {
+                uid: message.uid,
+                templateId: message.templateId,
+                x: message.x,
+                y: message.y,
+                hp: message.hp,
+                maxHp: message.maxHp,
+              },
+            ],
+          };
+          gameRef.current = next;
+          return next;
+        });
+      }
+    });
+
+    let cancelled = false;
+    const connect = async () => {
+      try {
+        await transport.connect(worldId);
+        if (cancelled) return;
+        publishPresence();
+      } catch {
+        if (!cancelled) setMmoStatus("offline");
+      }
+    };
+    void connect();
+
+    const heartbeat = window.setInterval(() => {
+      publishPresence();
+      setPeers((prev) => {
+        const next = pruneStalePeers(prev);
+        peersRef.current = next;
+        return next;
+      });
+    }, PRESENCE_HEARTBEAT_MS);
+
+    const leave = () => {
+      transport.publish({
+        type: "leave",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("pagehide", leave);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(heartbeat);
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("pagehide", leave);
+      leave();
+      transport.disconnect();
+      if (transportRef.current === transport) transportRef.current = null;
+    };
+  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence]);
+
+  useEffect(() => {
+    if (!game.started || !onlineEnabled || mmoStatus !== "online") return;
+    publishPresence();
+  }, [
+    game.started,
+    onlineEnabled,
+    mmoStatus,
+    game.player.x,
+    game.player.y,
+    game.player.facing,
+    game.player.hp,
+    game.player.maxHp,
+    game.player.level,
+    game.player.vocation,
+    game.player.branch,
+    game.player.equipment,
+    game.profileName,
+    publishPresence,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const snapshot = {
+      status: mmoStatus,
+      worldId,
+      onlineCount: 1 + Object.keys(peers).length,
+      peers: Object.values(peers).map((peer) => ({ id: peer.id, name: peer.name, x: peer.x, y: peer.y })),
+      chat: chatMessages.map((entry) => ({ name: entry.name, text: entry.text })),
+      player: { x: game.player.x, y: game.player.y, name: game.profileName },
+    };
+    (window as Window & { __voiceRpgMmo?: typeof snapshot }).__voiceRpgMmo = snapshot;
+  }, [mmoStatus, worldId, peers, chatMessages, game.player.x, game.player.y, game.profileName]);
 
   const resolveMonsterCounterattack = (
     player: PlayerState,
@@ -655,6 +1021,18 @@ export default function App() {
           ],
         };
         gameRef.current = next;
+        publishMmo({
+          type: "monster_respawn",
+          packetId: nextPacketId(),
+          id: nextPacketId(),
+          uid: spawn.uid,
+          templateId: spawn.templateId,
+          x: spawn.x,
+          y: spawn.y,
+          hp: tpl.maxHp,
+          maxHp: tpl.maxHp,
+          updatedAt: Date.now(),
+        });
         return next;
       });
     }, delayMs);
@@ -853,6 +1231,7 @@ export default function App() {
       const curLang = langRef.current;
       let spokenSummary = "";
       const prevMonsterUid = gameRef.current.activeMonsterUid;
+      const monstersBefore = gameRef.current.monsters.map((monster) => ({ ...monster }));
       const sfxQueue: Array<() => void> = [];
       const queueSfx = (fn: () => void) => {
         sfxQueue.push(fn);
@@ -2015,6 +2394,51 @@ export default function App() {
       if (spokenSummary) {
         speak(spokenSummary);
       }
+
+      const afterMonsters = gameRef.current.monsters;
+      for (const before of monstersBefore) {
+        const after = afterMonsters.find((monster) => monster.uid === before.uid);
+        if (!after) {
+          const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
+          contributorsRef.current[before.uid] = new Set(contributors);
+          const killId = nextPacketId();
+          creditedKillsRef.current.add(killId);
+          creditedKillsRef.current.add(`${before.uid}:${playerIdRef.current}`);
+          publishMmo({
+            type: "monster_kill",
+            packetId: killId,
+            id: killId,
+            killerId: playerIdRef.current,
+            uid: before.uid,
+            contributors,
+            xp: MONSTERS[before.templateId]?.xp ?? 0,
+            x: before.x,
+            y: before.y,
+            updatedAt: Date.now(),
+          });
+          delete contributorsRef.current[before.uid];
+          continue;
+        }
+        if (after.hp < before.hp) {
+          const damage = before.hp - after.hp;
+          const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
+          bucket.add(playerIdRef.current);
+          contributorsRef.current[before.uid] = bucket;
+          publishMmo({
+            type: "monster_hit",
+            packetId: nextPacketId(),
+            id: nextPacketId(),
+            attackerId: playerIdRef.current,
+            uid: before.uid,
+            damage,
+            hp: after.hp,
+            x: after.x,
+            y: after.y,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+
       const turn = gameRef.current.combatTurn;
       if (
         (action.type === "auto_attack" || action.type === "attack") &&
@@ -2035,7 +2459,48 @@ export default function App() {
       }
       return spokenSummary;
     },
-    [pushFx, pushFlash, pushCombatFx, presentLevelUp, scheduleCounterattack, speak],
+    [pushFx, pushFlash, pushCombatFx, presentLevelUp, scheduleCounterattack, speak, nextPacketId, publishMmo],
+  );
+
+  const sendWorldChat = useCallback(
+    (raw: string): string => {
+      const text = raw.trim().slice(0, 140);
+      const curLang = langRef.current;
+      if (!text) {
+        return curLang === "pt" ? "Digite uma mensagem para o chat." : "Type a chat message.";
+      }
+      if (!onlineEnabledRef.current || mmoStatus !== "online") {
+        const msg =
+          curLang === "pt"
+            ? "Chat mundial indisponível enquanto estiver offline."
+            : "World chat is unavailable while offline.";
+        speak(msg);
+        return msg;
+      }
+      const player = gameRef.current.player;
+      const packet: ChatPacket = {
+        type: "chat",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        name: gameRef.current.profileName,
+        text,
+        x: player.x,
+        y: player.y,
+        updatedAt: Date.now(),
+      };
+      seenPacketsRef.current.add(packet.packetId);
+      setChatMessages((prev) => [...prev.slice(-39), packet]);
+      setChatOpen(true);
+      localSpeechRef.current = {
+        text: packet.text,
+        until: Date.now() + SPEECH_BUBBLE_MS,
+        x: packet.x,
+        y: packet.y,
+      };
+      publishMmo(packet);
+      return curLang === "pt" ? `Você disse: ${text}` : `You said: ${text}`;
+    },
+    [mmoStatus, nextPacketId, publishMmo, speak],
   );
 
   runActionRef.current = runAction;
@@ -2145,6 +2610,9 @@ export default function App() {
         const msg = curLang === "pt" ? "Mapa do mundo aberto." : "World map opened.";
         speak(msg);
         return msg;
+      }
+      if (parsed.type === "world_chat") {
+        return sendWorldChat(parsed.message);
       }
       if (parsed.type === "account_open") {
         setShowAccount(true);
@@ -2266,7 +2734,7 @@ export default function App() {
       playBlockedSfx();
       return curLang === "pt" ? "Comando não reconhecido" : "Unrecognized command";
     },
-    [runAction, scheduleAutoWalkStep, speak, stopAutoWalk],
+    [runAction, scheduleAutoWalkStep, speak, stopAutoWalk, sendWorldChat],
   );
 
   parseAndExecuteCommandRef.current = parseAndExecuteCommand;
@@ -2638,6 +3106,8 @@ export default function App() {
             flashRef.current,
             fxRef.current,
             combatFxRef.current,
+            Object.values(peersRef.current),
+            localSpeechRef.current,
           );
           flashRef.current = next.flashes;
           fxRef.current = next.fxList;
@@ -2858,6 +3328,125 @@ export default function App() {
           </button>
         </div>
       </div>
+
+      <div className="mmo-bar" data-testid="mmo-bar">
+        <button
+          type="button"
+          className="btn btn-compact mmo-status"
+          data-testid="mmo-status"
+          onClick={() => setOnlineEnabled((value) => !value)}
+        >
+          {mmoStatus === "online"
+            ? lang === "pt"
+              ? "🟢 Online"
+              : "🟢 Online"
+            : mmoStatus === "connecting"
+              ? lang === "pt"
+                ? "🟡 Conectando..."
+                : "🟡 Connecting..."
+              : lang === "pt"
+                ? "⚪ Offline"
+                : "⚪ Offline"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-compact"
+          data-testid="mmo-world"
+          onClick={() => {
+            setWorldDraft(worldId);
+            setShowWorldPicker(true);
+          }}
+        >
+          {worldId}
+        </button>
+        <button
+          type="button"
+          className="btn btn-compact"
+          data-testid="mmo-online-count"
+          onClick={() => setShowOnlineList((value) => !value)}
+        >
+          👥 Online ({1 + Object.keys(peers).length})
+        </button>
+        <button
+          type="button"
+          className="btn btn-compact"
+          data-testid="mmo-invite"
+          onClick={async () => {
+            const url = inviteUrlForWorld(worldId);
+            try {
+              await navigator.clipboard.writeText(url);
+              setInviteToast(lang === "pt" ? "Convite copiado!" : "Invite copied!");
+            } catch {
+              setInviteToast(url);
+            }
+            window.setTimeout(() => setInviteToast(""), 2200);
+          }}
+        >
+          {lang === "pt" ? "🔗 Convidar" : "🔗 Invite"}
+        </button>
+        <button
+          type="button"
+          className="btn btn-compact"
+          data-testid="mmo-chat-toggle"
+          onClick={() => setChatOpen((value) => !value)}
+        >
+          💬 Chat
+        </button>
+      </div>
+      {inviteToast ? <div className="mmo-toast">{inviteToast}</div> : null}
+      {showOnlineList ? (
+        <div className="mmo-drawer" data-testid="mmo-online-list">
+          <div className="mmo-peer">
+            {game.profileName} · {lang === "pt" ? voc.namePt : voc.name} · Lv.{game.player.level} · ({game.player.x}, {game.player.y})
+          </div>
+          {Object.values(peers).map((peer) => (
+            <div key={peer.id} className="mmo-peer">
+              {peer.name} · {lang === "pt" ? VOCATIONS[peer.vocation].namePt : VOCATIONS[peer.vocation].name} · Lv.{peer.level} · ({peer.x}, {peer.y})
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {chatOpen ? (
+        <div className="mmo-chat" data-testid="mmo-chat">
+          <div className="mmo-chat-log" data-testid="mmo-chat-log">
+            {chatMessages.length === 0 ? (
+              <div className="faint">{lang === "pt" ? "Nenhuma mensagem ainda." : "No messages yet."}</div>
+            ) : (
+              chatMessages.map((entry) => (
+                <div key={entry.id} className="mmo-chat-line">
+                  <strong>{entry.name}:</strong> {entry.text}
+                </div>
+              ))
+            )}
+          </div>
+          <div className="cmd-row">
+            <input
+              className="cmd-input"
+              data-testid="mmo-chat-input"
+              value={chatDraft}
+              placeholder={lang === "pt" ? "chat olá amigos" : "chat hello friends"}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => setChatDraft(e.target.value)}
+              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                if (e.key === "Enter") {
+                  sendWorldChat(chatDraft);
+                  setChatDraft("");
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-compact"
+              data-testid="mmo-chat-send"
+              onClick={() => {
+                sendWorldChat(chatDraft);
+                setChatDraft("");
+              }}
+            >
+              {lang === "pt" ? "Enviar" : "Send"}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="canvas-wrap">
         <div className="dir-label dir-n">Norte</div>
@@ -3582,6 +4171,43 @@ export default function App() {
         </div>
       )}
 
+      {showWorldPicker && (
+        <div className="map-overlay">
+          <div className="map-modal">
+            <div className="map-head">
+              <strong>{lang === "pt" ? "Mundo / Sala" : "World / Room"}</strong>
+              <button type="button" className="btn btn-compact" onClick={() => setShowWorldPicker(false)}>
+                {lang === "pt" ? "Fechar" : "Close"}
+              </button>
+            </div>
+            <label className="account-field">
+              {lang === "pt" ? "Nome do mundo" : "World name"}
+              <input
+                className="cmd-input"
+                data-testid="mmo-world-input"
+                value={worldDraft}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setWorldDraft(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-testid="mmo-world-join"
+              onClick={() => {
+                const next = normalizeWorldSlug(worldDraft);
+                setWorldId(next);
+                setShowWorldPicker(false);
+                const url = new URL(window.location.href);
+                url.searchParams.set("mundo", next);
+                window.history.replaceState({}, "", url);
+              }}
+            >
+              {lang === "pt" ? "Entrar neste mundo" : "Join this world"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {showAccount && (
         <div className="map-overlay">
           <div className="map-modal account-modal">
@@ -3706,6 +4332,45 @@ export default function App() {
                 }}
               >
                 {lang === "pt" ? "Criar personagem" : "Create character"}
+              </button>
+            </div>
+            <div className="account-create">
+              <strong>{lang === "pt" ? "Exportar / Importar Código de Save" : "Export / Import Save Code"}</strong>
+              <button
+                type="button"
+                className="btn"
+                data-testid="save-export"
+                onClick={() => {
+                  const code = exportCurrentSaveCode(gameRef.current);
+                  setExportedSaveCode(code);
+                  setSaveCodeDraft(code);
+                }}
+              >
+                {lang === "pt" ? "Exportar código" : "Export code"}
+              </button>
+              {exportedSaveCode ? (
+                <textarea className="save-code" readOnly value={exportedSaveCode} />
+              ) : null}
+              <textarea
+                className="save-code"
+                data-testid="save-import-input"
+                placeholder={lang === "pt" ? "Cole o código de save aqui" : "Paste the save code here"}
+                value={saveCodeDraft}
+                onChange={(e) => setSaveCodeDraft(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                data-testid="save-import"
+                onClick={() => {
+                  const result = importSaveCode(gameRef.current, saveCodeDraft, lang);
+                  gameRef.current = result.state;
+                  setGame(result.state);
+                  setProfileDraft(result.state.profileName);
+                  speak(result.message);
+                }}
+              >
+                {lang === "pt" ? "Importar código" : "Import code"}
               </button>
             </div>
           </div>

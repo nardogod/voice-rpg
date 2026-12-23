@@ -1,0 +1,635 @@
+import mqtt, { type MqttClient } from "mqtt";
+import { ITEMS } from "./data";
+import { statsForLevel } from "./death";
+import type {
+  BranchId,
+  CombatFxKind,
+  Direction,
+  EquipmentState,
+  ItemDef,
+  MapMonster,
+  PlayerState,
+  VocationId,
+} from "./types";
+
+export const MULTIPLAYER_PREFIX = "nardogod-voice-rpg/v1";
+export const DEFAULT_WORLD_ID = "mundo-1";
+export const PRESENCE_HEARTBEAT_MS = 4000;
+export const STALE_PEER_MS = 15000;
+export const SPEECH_BUBBLE_MS = 4500;
+export const SHARED_XP_RADIUS = 6;
+
+export const MQTT_BROKERS = [
+  "wss://broker.emqx.io:8084/mqtt",
+  "wss://broker.hivemq.com:8884/mqtt",
+  "wss://test.mosquitto.org:8081",
+] as const;
+
+export type ConnectionStatus = "offline" | "connecting" | "online";
+
+export interface EquipmentIds {
+  head: string | null;
+  armor: string | null;
+  legs: string | null;
+  boots: string | null;
+  weapon: string | null;
+  shield: string | null;
+}
+
+export interface PresencePacket {
+  type: "presence";
+  packetId: string;
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  facing: Direction;
+  vocation: VocationId;
+  branch: BranchId;
+  level: number;
+  hp: number;
+  maxHp: number;
+  equipment: EquipmentIds;
+  updatedAt: number;
+}
+
+export interface LeavePacket {
+  type: "leave";
+  packetId: string;
+  id: string;
+  updatedAt: number;
+}
+
+export interface ChatPacket {
+  type: "chat";
+  packetId: string;
+  id: string;
+  name: string;
+  text: string;
+  x: number;
+  y: number;
+  updatedAt: number;
+}
+
+export interface FxPacket {
+  type: "fx";
+  packetId: string;
+  id: string;
+  attackerId: string;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  kind: CombatFxKind;
+  damage: number;
+  updatedAt: number;
+}
+
+export interface MonsterHitPacket {
+  type: "monster_hit";
+  packetId: string;
+  id: string;
+  attackerId: string;
+  uid: string;
+  damage: number;
+  hp: number;
+  x: number;
+  y: number;
+  updatedAt: number;
+}
+
+export interface MonsterKillPacket {
+  type: "monster_kill";
+  packetId: string;
+  id: string;
+  killerId: string;
+  uid: string;
+  contributors: string[];
+  xp: number;
+  x: number;
+  y: number;
+  updatedAt: number;
+}
+
+export interface MonsterRespawnPacket {
+  type: "monster_respawn";
+  packetId: string;
+  id: string;
+  uid: string;
+  templateId: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  updatedAt: number;
+}
+
+export type MultiplayerMessage =
+  | PresencePacket
+  | LeavePacket
+  | ChatPacket
+  | FxPacket
+  | MonsterHitPacket
+  | MonsterKillPacket
+  | MonsterRespawnPacket;
+
+export interface MultiplayerTransport {
+  connect(worldId: string): Promise<void>;
+  disconnect(): void;
+  publish(message: MultiplayerMessage): void;
+  onMessage(handler: (message: MultiplayerMessage) => void): void;
+  onStatus(handler: (status: ConnectionStatus) => void): void;
+}
+
+export interface RemotePeer extends PresencePacket {
+  speech?: string;
+  speechUntil?: number;
+}
+
+const DIRECTIONS: Direction[] = ["north", "south", "east", "west"];
+const VOCATIONS: VocationId[] = ["knight", "mage", "healer", "archer"];
+const BRANCHES: BranchId[] = [
+  "guardian",
+  "berserker",
+  "elemental",
+  "curse",
+  "classic",
+  "naturalist",
+  "sniper",
+  "hunter",
+];
+const FX_KINDS: CombatFxKind[] = [
+  "energy_bolt",
+  "fire_bolt",
+  "death_bolt",
+  "earth_bolt",
+  "ice_bolt",
+  "slash",
+  "blunt",
+  "bleed_slash",
+  "arrow",
+  "crit_arrow",
+  "snare_arrow",
+  "fire_burst",
+  "lightning",
+  "frost",
+  "poison_bubbles",
+  "sigil",
+  "shield_wave",
+  "heal_sparkles",
+  "regen_sparkles",
+  "level_up",
+];
+
+export function normalizeWorldSlug(raw: string | null | undefined): string {
+  const slug = String(raw ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  return slug || DEFAULT_WORLD_ID;
+}
+
+export function worldTopic(worldId: string): string {
+  return `${MULTIPLAYER_PREFIX}/${normalizeWorldSlug(worldId)}/events`;
+}
+
+export function readWorldFromSearch(search: string): string {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return normalizeWorldSlug(params.get("mundo"));
+}
+
+export function inviteUrlForWorld(worldId: string, locationLike?: { hostname: string; origin: string; pathname: string }): string {
+  const slug = encodeURIComponent(normalizeWorldSlug(worldId));
+  const host = locationLike?.hostname ?? (typeof window !== "undefined" ? window.location.hostname : "");
+  if (host.endsWith("github.io")) {
+    return `https://nardogod.github.io/voice-rpg/?mundo=${slug}`;
+  }
+  if (locationLike) {
+    return `${locationLike.origin}${locationLike.pathname}?mundo=${slug}`;
+  }
+  if (typeof window !== "undefined") {
+    return `${window.location.origin}${window.location.pathname}?mundo=${slug}`;
+  }
+  return `https://nardogod.github.io/voice-rpg/?mundo=${slug}`;
+}
+
+export function equipmentIdsFromPlayer(player: PlayerState): EquipmentIds {
+  return {
+    head: player.equipment.head?.id ?? null,
+    armor: player.equipment.armor?.id ?? null,
+    legs: player.equipment.legs?.id ?? null,
+    boots: player.equipment.boots?.id ?? null,
+    weapon: player.equipment.weapon?.id ?? null,
+    shield: player.equipment.shield?.id ?? null,
+  };
+}
+
+export function equipmentFromIds(ids: EquipmentIds): EquipmentState {
+  const item = (id: string | null): ItemDef | null => (id && ITEMS[id] ? ITEMS[id] : null);
+  return {
+    head: item(ids.head),
+    armor: item(ids.armor),
+    legs: item(ids.legs),
+    boots: item(ids.boots),
+    weapon: item(ids.weapon),
+    shield: item(ids.shield),
+  };
+}
+
+export function newPacketId(prefix = "m"): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function presenceFromPlayer(
+  player: PlayerState,
+  identity: { id: string; name: string },
+  now = Date.now(),
+): PresencePacket {
+  return {
+    type: "presence",
+    packetId: newPacketId("pr"),
+    id: identity.id,
+    name: identity.name.slice(0, 24) || "Aventureiro",
+    x: player.x,
+    y: player.y,
+    facing: player.facing,
+    vocation: player.vocation,
+    branch: player.branch,
+    level: player.level,
+    hp: player.hp,
+    maxHp: player.maxHp,
+    equipment: equipmentIdsFromPlayer(player),
+    updatedAt: now,
+  };
+}
+
+export function peerToPlayerState(peer: PresencePacket): PlayerState {
+  const equipment = equipmentFromIds(peer.equipment);
+  return {
+    vocation: peer.vocation,
+    branch: peer.branch,
+    level: peer.level,
+    xp: 0,
+    nextXp: 50,
+    hp: peer.hp,
+    maxHp: peer.maxHp,
+    mana: 0,
+    maxMana: 0,
+    gold: 0,
+    x: peer.x,
+    y: peer.y,
+    facing: peer.facing,
+    equippedWeapon: equipment.weapon,
+    equippedRing: null,
+    equipment,
+    shieldTurns: 0,
+    dead: peer.hp <= 0,
+    inventory: [],
+  };
+}
+
+export function serializeMessage(message: MultiplayerMessage): string {
+  return JSON.stringify(message);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
+
+function asString(value: unknown, max = 80): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, max);
+}
+
+function asInt(value: unknown, min: number, max: number): number | null {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return null;
+  const rounded = Math.round(n);
+  if (rounded < min || rounded > max) return null;
+  return rounded;
+}
+
+function parseEquipment(value: unknown): EquipmentIds | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const slot = (key: string): string | null => {
+    const raw = row[key];
+    if (raw == null || raw === "") return null;
+    return asString(raw, 40);
+  };
+  return {
+    head: slot("head"),
+    armor: slot("armor"),
+    legs: slot("legs"),
+    boots: slot("boots"),
+    weapon: slot("weapon"),
+    shield: slot("shield"),
+  };
+}
+
+export function parseMessage(raw: string): MultiplayerMessage | null {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    const row = asRecord(parsed);
+    if (!row || typeof row.type !== "string") return null;
+    const updatedAt = asInt(row.updatedAt, 0, Number.MAX_SAFE_INTEGER) ?? Date.now();
+    const id = asString(row.id, 64);
+    if (!id) return null;
+    const packetId = asString(row.packetId, 80) ?? `${row.type}:${id}:${updatedAt}`;
+
+    if (row.type === "leave") {
+      return { type: "leave", packetId, id, updatedAt };
+    }
+
+    if (row.type === "presence") {
+      const name = asString(row.name, 24);
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      const facing = DIRECTIONS.includes(row.facing as Direction) ? (row.facing as Direction) : null;
+      const vocation = VOCATIONS.includes(row.vocation as VocationId) ? (row.vocation as VocationId) : null;
+      const branch = BRANCHES.includes(row.branch as BranchId) ? (row.branch as BranchId) : null;
+      const level = asInt(row.level, 1, 999);
+      const hp = asInt(row.hp, 0, 99999);
+      const maxHp = asInt(row.maxHp, 1, 99999);
+      const equipment = parseEquipment(row.equipment);
+      if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
+        return null;
+      }
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, updatedAt };
+    }
+
+    if (row.type === "chat") {
+      const name = asString(row.name, 24);
+      const text = asString(row.text, 140);
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      if (!name || !text || x == null || y == null) return null;
+      return { type: "chat", packetId, id, name, text, x, y, updatedAt };
+    }
+
+    if (row.type === "fx") {
+      const attackerId = asString(row.attackerId, 64);
+      const fromX = asInt(row.fromX, 0, 17);
+      const fromY = asInt(row.fromY, 0, 11);
+      const toX = asInt(row.toX, 0, 17);
+      const toY = asInt(row.toY, 0, 11);
+      const kind = FX_KINDS.includes(row.kind as CombatFxKind) ? (row.kind as CombatFxKind) : null;
+      const damage = asInt(row.damage, 0, 9999) ?? 0;
+      if (!attackerId || fromX == null || fromY == null || toX == null || toY == null || !kind) return null;
+      return { type: "fx", packetId, id, attackerId, fromX, fromY, toX, toY, kind, damage, updatedAt };
+    }
+
+    if (row.type === "monster_hit") {
+      const attackerId = asString(row.attackerId, 64);
+      const uid = asString(row.uid, 40);
+      const damage = asInt(row.damage, 0, 9999);
+      const hp = asInt(row.hp, 0, 99999);
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      if (!attackerId || !uid || damage == null || hp == null || x == null || y == null) return null;
+      return { type: "monster_hit", packetId, id, attackerId, uid, damage, hp, x, y, updatedAt };
+    }
+
+    if (row.type === "monster_kill") {
+      const killerId = asString(row.killerId, 64);
+      const uid = asString(row.uid, 40);
+      const xp = asInt(row.xp, 0, 99999);
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      const contributors = Array.isArray(row.contributors)
+        ? row.contributors.map((entry) => asString(entry, 64)).filter((entry): entry is string => Boolean(entry))
+        : [];
+      if (!killerId || !uid || xp == null || x == null || y == null) return null;
+      return { type: "monster_kill", packetId, id, killerId, uid, contributors, xp, x, y, updatedAt };
+    }
+
+    if (row.type === "monster_respawn") {
+      const uid = asString(row.uid, 40);
+      const templateId = asString(row.templateId, 40);
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      const hp = asInt(row.hp, 1, 99999);
+      const maxHp = asInt(row.maxHp, 1, 99999);
+      if (!uid || !templateId || x == null || y == null || hp == null || maxHp == null) return null;
+      return { type: "monster_respawn", packetId, id, uid, templateId, x, y, hp, maxHp, updatedAt };
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function pruneStalePeers<T extends { updatedAt: number }>(
+  peers: Record<string, T>,
+  now = Date.now(),
+  staleMs = STALE_PEER_MS,
+): Record<string, T> {
+  const next: Record<string, T> = {};
+  for (const [id, peer] of Object.entries(peers)) {
+    if (now - peer.updatedAt < staleMs) next[id] = peer;
+  }
+  return next;
+}
+
+export function chebyshev(ax: number, ay: number, bx: number, by: number): number {
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+}
+
+export function shouldAwardSharedXp(input: {
+  localId: string;
+  localX: number;
+  localY: number;
+  monsterX: number;
+  monsterY: number;
+  killerId: string;
+  contributors: string[];
+  radius?: number;
+}): boolean {
+  if (input.localId === input.killerId) return false;
+  if (input.contributors.includes(input.localId)) return true;
+  return chebyshev(input.localX, input.localY, input.monsterX, input.monsterY) <= (input.radius ?? SHARED_XP_RADIUS);
+}
+
+export function applySharedXp(player: PlayerState, xpGain: number): { player: PlayerState; leveledUp: boolean; fromLevel: number; toLevel: number } {
+  const gain = Math.max(0, Math.floor(xpGain));
+  const fromLevel = player.level;
+  let nextXp = player.xp + gain;
+  let nextLevel = player.level;
+  let nextXpCap = player.nextXp;
+  let nextMaxHp = player.maxHp;
+  let nextMaxMana = player.maxMana;
+  let nextHp = player.hp;
+  let nextMana = player.mana;
+  while (nextXp >= nextXpCap) {
+    nextXp -= nextXpCap;
+    nextLevel += 1;
+    const pools = statsForLevel({ ...player, level: nextLevel }, nextLevel);
+    nextXpCap = pools.nextXp;
+    nextMaxHp = pools.maxHp;
+    nextMaxMana = pools.maxMana;
+    nextHp = Math.min(nextMaxHp, nextHp + Math.ceil(nextMaxHp * 0.5));
+    nextMana = Math.min(nextMaxMana, nextMana + Math.ceil(nextMaxMana * 0.5));
+  }
+  return {
+    player: {
+      ...player,
+      level: nextLevel,
+      xp: nextXp,
+      nextXp: nextXpCap,
+      hp: nextHp,
+      maxHp: nextMaxHp,
+      mana: nextMana,
+      maxMana: nextMaxMana,
+    },
+    leveledUp: nextLevel > fromLevel,
+    fromLevel,
+    toLevel: nextLevel,
+  };
+}
+
+export function applyRemoteMonsterHit(monsters: MapMonster[], packet: MonsterHitPacket): MapMonster[] {
+  return monsters.map((monster) => {
+    if (monster.uid !== packet.uid) return monster;
+    const nextHp = Math.max(0, Math.min(monster.hp - packet.damage, packet.hp));
+    return { ...monster, hp: nextHp };
+  });
+}
+
+export function loadOrCreatePlayerId(): string {
+  const key = "voice-rpg-player-id";
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing && existing.length >= 8) return existing;
+    const created = `p_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    localStorage.setItem(key, created);
+    return created;
+  } catch {
+    return `p_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  }
+}
+
+export function loadOnlinePreference(): boolean {
+  try {
+    const raw = localStorage.getItem("voice-rpg-online");
+    if (raw == null) return true;
+    return raw !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function saveOnlinePreference(online: boolean): void {
+  try {
+    localStorage.setItem("voice-rpg-online", online ? "1" : "0");
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+}
+
+function connectBroker(url: string, clientId: string): Promise<MqttClient> {
+  return new Promise((resolve, reject) => {
+    const client = mqtt.connect(url, {
+      clientId,
+      clean: true,
+      connectTimeout: 8000,
+      reconnectPeriod: 0,
+      protocolVersion: 4,
+    });
+    const timer = window.setTimeout(() => {
+      client.end(true);
+      reject(new Error(`MQTT timeout: ${url}`));
+    }, 9000);
+    client.once("connect", () => {
+      window.clearTimeout(timer);
+      resolve(client);
+    });
+    client.once("error", (error) => {
+      window.clearTimeout(timer);
+      client.end(true);
+      reject(error);
+    });
+  });
+}
+
+export function createMqttTransport(playerId: string): MultiplayerTransport {
+  let client: MqttClient | null = null;
+  let topic = worldTopic(DEFAULT_WORLD_ID);
+  let messageHandler: ((message: MultiplayerMessage) => void) | null = null;
+  let statusHandler: ((status: ConnectionStatus) => void) | null = null;
+  let connectGen = 0;
+
+  const setStatus = (status: ConnectionStatus) => {
+    statusHandler?.(status);
+  };
+
+  const dropClient = () => {
+    if (!client) return;
+    const current = client;
+    client = null;
+    current.end(true);
+  };
+
+  return {
+    async connect(worldId: string) {
+      const gen = ++connectGen;
+      dropClient();
+      topic = worldTopic(worldId);
+      setStatus("connecting");
+      const clientId = `vrpg-${playerId.slice(0, 12)}-${Math.random().toString(16).slice(2, 8)}`;
+      let lastError: unknown = null;
+      for (const broker of MQTT_BROKERS) {
+        if (gen !== connectGen) return;
+        try {
+          const next = await connectBroker(broker, clientId);
+          if (gen !== connectGen) {
+            next.end(true);
+            return;
+          }
+          client = next;
+          await new Promise<void>((resolve, reject) => {
+            next.subscribe(topic, { qos: 0 }, (error) => {
+              if (error) reject(error);
+              else resolve();
+            });
+          });
+          next.on("message", (_topic, payload) => {
+            const parsed = parseMessage(payload.toString());
+            if (parsed) messageHandler?.(parsed);
+          });
+          next.on("close", () => {
+            if (client === next) {
+              client = null;
+              setStatus("offline");
+            }
+          });
+          setStatus("online");
+          return;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      setStatus("offline");
+      throw lastError instanceof Error ? lastError : new Error("No MQTT broker available");
+    },
+    disconnect() {
+      connectGen += 1;
+      dropClient();
+    },
+    publish(message: MultiplayerMessage) {
+      if (!client || !client.connected) return;
+      client.publish(topic, serializeMessage(message), { qos: 0 });
+    },
+    onMessage(handler) {
+      messageHandler = handler;
+    },
+    onStatus(handler) {
+      statusHandler = handler;
+    },
+  };
+}

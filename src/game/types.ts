@@ -404,7 +404,8 @@ export type GameAction =
   | { type: "respawn" }
   | { type: "recover_gravestone" }
   | { type: "blocked"; reason: string }
-  | { type: "class_switch"; vocation: VocationId; branch: BranchId };
+  | { type: "class_switch"; vocation: VocationId; branch: BranchId }
+  | { type: "world_chat"; message: string };
 
 export type ParsedCommand =
   | { type: "map_open" }

@@ -529,6 +529,16 @@ const cases: Case[] = [
     describe: "poção de mana drinks a mana potion",
     expect: (cmd) => cmd?.type === "use_item" && cmd.itemQuery === "mana potion",
   },
+  {
+    input: "chat ola amigos",
+    describe: "chat starts a world chat message",
+    expect: (cmd) => cmd?.type === "world_chat" && cmd.message === "ola amigos",
+  },
+  {
+    input: "falar vamos juntos",
+    describe: "falar starts a world chat message",
+    expect: (cmd) => cmd?.type === "world_chat" && cmd.message === "vamos juntos",
+  },
 ];
 
 let failed = 0;

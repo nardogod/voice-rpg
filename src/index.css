@@ -315,6 +315,60 @@ input {
   flex-wrap: wrap;
 }
 
+.mmo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.mmo-status {
+  min-width: 108px;
+}
+
+.mmo-toast {
+  font-size: 12px;
+  color: var(--success);
+}
+
+.mmo-drawer,
+.mmo-chat {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mmo-peer,
+.mmo-chat-line {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.mmo-chat-log {
+  max-height: 88px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.save-code {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text);
+}
+
 .canvas-wrap {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);

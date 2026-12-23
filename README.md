@@ -29,6 +29,8 @@ Say `bag`, `bolsa`, `mochila`, `abrir bag`, `abrir bolsa`, `fechar bag`, or `fec
 
 Each item has its own icon. The map sprite is a paper doll: a fixed base body plus independent boots, legs, armor, helmet, shield, and weapon layers driven only by the equipped item in that slot.
 
+Online mode is on by default. The game joins `mundo-1` over free public MQTT WebSockets, shows other players on the 2D map, and supports world chat with `chat`, `falar`, or `dizer`. Use `?mundo=<slug>` or **Convidar** to share a room. The Conta panel can export and import a save code.
+
 In combat you get 2 actions per turn, then the monster counterattacks after 1.3s. `kaitar` / `kite` steps 1 SQM away and attacks. `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends. `corre leste` / `corre norte 5` walks tile by tile. Say `para`, `parar`, or `chega` to stop auto-walk or auto-attack.
 
 ## GitHub Pages
