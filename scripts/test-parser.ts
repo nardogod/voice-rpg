@@ -535,6 +535,28 @@ const cases: Case[] = [
     expect: (cmd) => cmd?.type === "world_chat" && cmd.message === "ola amigos",
   },
   {
+    input: "exura sio",
+    ctx: { lang: "pt", vocation: "healer", branch: "classic", inventory: createInitialState("healer", true, "pt", "classic").player.inventory },
+    expect: (cmd) => cmd?.type === "exura_sio",
+    describe: '"exura sio" -> party heal',
+  },
+  {
+    input: "exeta res",
+    ctx: knightCombatCtx,
+    expect: (cmd) => cmd?.type === "exeta_res",
+    describe: '"exeta res" -> guardian taunt',
+  },
+  {
+    input: "convidar grupo Nardo",
+    expect: (cmd) => cmd?.type === "party_invite" && cmd.name === "Nardo",
+    describe: '"convidar grupo Nardo" -> party invite',
+  },
+  {
+    input: "trocar com Nardo",
+    expect: (cmd) => cmd?.type === "trade_request" && cmd.name === "Nardo",
+    describe: '"trocar com Nardo" -> trade request',
+  },
+  {
     input: "falar vamos juntos",
     describe: "falar starts a world chat message",
     expect: (cmd) => cmd?.type === "world_chat" && cmd.message === "vamos juntos",

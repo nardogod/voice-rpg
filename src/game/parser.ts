@@ -330,6 +330,55 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "world_chat", message: chatMatch[1].trim().slice(0, 140) };
   }
 
+  if (/^(?:aceitar grupo|accept party|aceitar party)$/.test(norm)) {
+    return { type: "party_accept" };
+  }
+  if (/^(?:recusar grupo|decline party|recusar party)$/.test(norm)) {
+    return { type: "party_decline" };
+  }
+  if (/^(?:sair do grupo|leave party|sair grupo)$/.test(norm)) {
+    return { type: "party_leave" };
+  }
+  const partyInviteMatch =
+    cleaned.match(/^(?:convidar grupo|party|grupo)\s+(.+)$/i) ??
+    cleaned.match(/^(?:invite party|invite)\s+(.+)$/i);
+  if (partyInviteMatch?.[1]) {
+    return { type: "party_invite", name: partyInviteMatch[1].trim().slice(0, 24) };
+  }
+
+  if (/^(?:exeta res|provocar|taunt)$/.test(norm)) {
+    return { type: "exeta_res" };
+  }
+  const sioMatch =
+    cleaned.match(/^(?:exura sio|sio)(?:\s+(.+))?$/i) ??
+    cleaned.match(/^(?:curar amigo|heal friend|heal party)$/i) ??
+    cleaned.match(/^(?:curar|heal)\s+(.+)$/i);
+  if (sioMatch) {
+    const target = (sioMatch[1] ?? "").trim();
+    if (/^(?:curar amigo|heal friend|heal party)$/i.test(cleaned.trim()) || /^(?:exura sio|sio)\b/i.test(cleaned.trim()) || target) {
+      return { type: "exura_sio", name: target || undefined };
+    }
+  }
+
+  if (/^(?:aceitar troca|accept trade)$/.test(norm)) {
+    return { type: "trade_accept" };
+  }
+  if (/^(?:recusar troca|decline trade)$/.test(norm)) {
+    return { type: "trade_decline" };
+  }
+  if (/^(?:confirmar troca|confirm trade)$/.test(norm)) {
+    return { type: "trade_confirm" };
+  }
+  if (/^(?:cancelar troca|cancel trade)$/.test(norm)) {
+    return { type: "trade_cancel" };
+  }
+  const tradeMatch =
+    cleaned.match(/^(?:trocar com|trade with|trade)\s+(.+)$/i) ??
+    cleaned.match(/^(?:troca com)\s+(.+)$/i);
+  if (tradeMatch?.[1]) {
+    return { type: "trade_request", name: tradeMatch[1].trim().slice(0, 24) };
+  }
+
   if (
     /\b(abrir conta|open account|personagens|characters|meus personagens|my characters)\b/.test(norm) ||
     norm === "conta" ||

@@ -405,7 +405,18 @@ export type GameAction =
   | { type: "recover_gravestone" }
   | { type: "blocked"; reason: string }
   | { type: "class_switch"; vocation: VocationId; branch: BranchId }
-  | { type: "world_chat"; message: string };
+  | { type: "world_chat"; message: string }
+  | { type: "party_invite"; name: string }
+  | { type: "party_accept" }
+  | { type: "party_decline" }
+  | { type: "party_leave" }
+  | { type: "exura_sio"; name?: string }
+  | { type: "exeta_res" }
+  | { type: "trade_request"; name: string }
+  | { type: "trade_accept" }
+  | { type: "trade_decline" }
+  | { type: "trade_confirm" }
+  | { type: "trade_cancel" };
 
 export type ParsedCommand =
   | { type: "map_open" }
