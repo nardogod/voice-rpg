@@ -78,7 +78,14 @@ import {
 } from "./game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "./game/options";
 import { parseCommand, parseNumberedOption } from "./game/parser";
-import { applyPersistedProgress, loadHudMinimized, saveGameProgress, saveHudMinimized } from "./game/storage";
+import {
+  applyPersistedProgress,
+  loadHudMinimized,
+  loadVoiceMinimized,
+  saveGameProgress,
+  saveHudMinimized,
+  saveVoiceMinimized,
+} from "./game/storage";
 import {
   EMPTY_EFFECTS,
   applySpellEffects,
@@ -173,6 +180,7 @@ export default function App() {
   const [showMap, setShowMap] = useState<boolean>(false);
   const [bagOpen, setBagOpen] = useState<boolean>(true);
   const [hudMinimized, setHudMinimized] = useState<boolean>(() => loadHudMinimized());
+  const [voiceMinimized, setVoiceMinimized] = useState<boolean>(() => loadVoiceMinimized());
   const [hudContainer, setHudContainer] = useState<HudContainer>("bag");
   const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
   const [showAccount, setShowAccount] = useState<boolean>(false);
@@ -204,6 +212,7 @@ export default function App() {
   const showMapRef = useRef<boolean>(false);
   const bagOpenRef = useRef<boolean>(true);
   const hudMinimizedRef = useRef<boolean>(loadHudMinimized());
+  const voiceMinimizedRef = useRef<boolean>(loadVoiceMinimized());
   const speechCursorRef = useRef(createContinuousSpeechCursor());
   const latestFullTranscriptRef = useRef("");
   const latestTailRef = useRef("");
@@ -284,6 +293,11 @@ export default function App() {
     hudMinimizedRef.current = hudMinimized;
     saveHudMinimized(hudMinimized);
   }, [hudMinimized]);
+
+  useEffect(() => {
+    voiceMinimizedRef.current = voiceMinimized;
+    saveVoiceMinimized(voiceMinimized);
+  }, [voiceMinimized]);
 
   useEffect(() => {
     saveGameProgress(game);
@@ -2067,6 +2081,20 @@ export default function App() {
         speak(claimed.message);
         return claimed.message;
       }
+      if (parsed.type === "voice_minimize") {
+        voiceMinimizedRef.current = true;
+        setVoiceMinimized(true);
+        const msg = curLang === "pt" ? "Painel de voz minimizado." : "Voice panel minimized.";
+        speak(msg);
+        return msg;
+      }
+      if (parsed.type === "voice_expand") {
+        voiceMinimizedRef.current = false;
+        setVoiceMinimized(false);
+        const msg = curLang === "pt" ? "Painel de voz expandido." : "Voice panel expanded.";
+        speak(msg);
+        return msg;
+      }
       if (parsed.type === "hud_minimize" || parsed.type === "bag_close") {
         hudMinimizedRef.current = true;
         setHudMinimized(true);
@@ -2195,6 +2223,8 @@ export default function App() {
       parsed.type === "bag_toggle" ||
       parsed.type === "hud_minimize" ||
       parsed.type === "hud_expand" ||
+      parsed.type === "voice_minimize" ||
+      parsed.type === "voice_expand" ||
       parsed.type === "depot_open" ||
       parsed.type === "depot_deposit" ||
       parsed.type === "depot_withdraw" ||
@@ -2886,7 +2916,47 @@ export default function App() {
         </div>
       )}
 
-      <div className="panel">
+      <div className={`panel voice-panel${voiceMinimized ? " voice-panel-min" : ""}`}>
+        {voiceMinimized ? (
+          <div className="voice-min-bar">
+            <span className="voice-min-title">{lang === "pt" ? "🎤 Voz & Opções" : "🎤 Voice & Options"}</span>
+            <button
+              type="button"
+              className={`voice-mic-pill${listening || handsFree ? " is-listening" : ""}`}
+              onClick={toggleMic}
+            >
+              {listening || handsFree
+                ? lang === "pt"
+                  ? "🎤 ON"
+                  : "🎤 ON"
+                : "🎤"}
+            </button>
+            <button
+              type="button"
+              className="tibia-min-toggle"
+              onClick={() => {
+                voiceMinimizedRef.current = false;
+                setVoiceMinimized(false);
+              }}
+            >
+              {lang === "pt" ? "▸ Expandir" : "▸ Expand"}
+            </button>
+          </div>
+        ) : (
+          <div className="voice-panel-toolbar">
+            <button
+              type="button"
+              className="tibia-min-toggle"
+              onClick={() => {
+                voiceMinimizedRef.current = true;
+                setVoiceMinimized(true);
+              }}
+            >
+              {lang === "pt" ? "▾ Minimizar" : "▾ Minimize"}
+            </button>
+          </div>
+        )}
+        <div className="voice-panel-body">
         <div className="btn-row">
           <button
             type="button"
@@ -2919,48 +2989,6 @@ export default function App() {
           >
             {lang === "pt" ? "Testar: Espada Vorpal" : "Test: Vorpal Sword"}
           </button>
-
-          {game.hunt && (
-            <div className="hunt-banner">
-              <strong>{lang === "pt" ? "Caça AFK" : "AFK Hunt"}</strong>
-              <div>
-                {getZoneName(game.hunt.zone, lang)} ·{" "}
-                {huntIsReady(game.hunt, nowMs)
-                  ? lang === "pt"
-                    ? "pronta para resgatar"
-                    : "ready to claim"
-                  : formatHuntClock(huntRemainingMs(game.hunt, nowMs))}
-              </div>
-              <div className="hunt-bar">
-                <div
-                  className="hunt-bar-fill"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      ((nowMs - game.hunt.startedAt) / Math.max(1, game.hunt.endsAt - game.hunt.startedAt)) * 100,
-                    )}%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
-          {game.huntReport && (
-            <div className="hunt-report">
-              <strong>{lang === "pt" ? "Relatório de Caça" : "Hunt Report"}</strong>
-              <div>{formatHuntReport(game.huntReport, lang)}</div>
-            </div>
-          )}
-          {game.deathReport && (
-            <div className="death-report">
-              <strong>{lang === "pt" ? "Relatório de morte" : "Death report"}</strong>
-              <div>{formatDeathReport(game.deathReport, lang)}</div>
-            </div>
-          )}
-          {game.player.dead && (
-            <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "respawn" })}>
-              {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}
-            </button>
-          )}
         </div>
 
         <div className="cmd-row">
@@ -3015,13 +3043,6 @@ export default function App() {
           <div className="heard">
             {lang === "pt" ? "Voz reconhecida:" : "Heard:"} "{lastHeard}"
           </div>
-        )}
-        {needsMicTap && (
-          <button type="button" className="btn btn-primary mic-rearm" onClick={() => startGameMic(true)}>
-            {lang === "pt"
-              ? "Microfone pausado pelo Safari — toque 1 vez para continuar"
-              : "Safari paused the microphone — tap once to continue"}
-          </button>
         )}
         {(listening || handsFree) && (
           <div className="mic-note">
@@ -3080,6 +3101,57 @@ export default function App() {
             ))}
           </div>
         </div>
+        </div>
+
+        {needsMicTap && (
+          <button type="button" className="btn btn-primary mic-rearm" onClick={() => startGameMic(true)}>
+            {lang === "pt"
+              ? "Microfone pausado pelo Safari — toque 1 vez para continuar"
+              : "Safari paused the microphone — tap once to continue"}
+          </button>
+        )}
+
+        {game.hunt && (
+          <div className="hunt-banner">
+            <strong>{lang === "pt" ? "Caça AFK" : "AFK Hunt"}</strong>
+            <div>
+              {getZoneName(game.hunt.zone, lang)} ·{" "}
+              {huntIsReady(game.hunt, nowMs)
+                ? lang === "pt"
+                  ? "pronta para resgatar"
+                  : "ready to claim"
+                : formatHuntClock(huntRemainingMs(game.hunt, nowMs))}
+            </div>
+            <div className="hunt-bar">
+              <div
+                className="hunt-bar-fill"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    ((nowMs - game.hunt.startedAt) / Math.max(1, game.hunt.endsAt - game.hunt.startedAt)) * 100,
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
+        {game.huntReport && (
+          <div className="hunt-report">
+            <strong>{lang === "pt" ? "Relatório de Caça" : "Hunt Report"}</strong>
+            <div>{formatHuntReport(game.huntReport, lang)}</div>
+          </div>
+        )}
+        {game.deathReport && (
+          <div className="death-report">
+            <strong>{lang === "pt" ? "Relatório de morte" : "Death report"}</strong>
+            <div>{formatDeathReport(game.deathReport, lang)}</div>
+          </div>
+        )}
+        {game.player.dead && (
+          <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "respawn" })}>
+            {lang === "pt" ? "Reviver na Fonte" : "Respawn at Fountain"}
+          </button>
+        )}
       </div>
 
       <div className="controls">
