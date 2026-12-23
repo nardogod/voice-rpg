@@ -1,5 +1,5 @@
 import { Pix, hash, mix, shade } from "./pixelArt";
-import type { ItemPalette, ItemShape, ItemVisual } from "./types";
+import type { ItemPalette, ItemShape, ItemVisual, MaterialId } from "./types";
 
 /**
  * 32x32 item art in the spirit of classic 2D MMOs: every part is a rounded solid lit from the
@@ -478,12 +478,18 @@ export function buildItemIcon(visual: ItemVisual, quantity = 1): Pix {
   return icon;
 }
 
-export const MATERIAL_VISUALS: Record<"hide" | "ore" | "tusk" | "silk" | "crest", ItemVisual> = {
+export const MATERIAL_VISUALS: Record<MaterialId, ItemVisual> = {
   hide: { shape: "hide", palette: { primary: "#8a5a38", secondary: "#c9976a", accent: "#e8c9a0" } },
   ore: { shape: "ore", palette: { primary: "#6d6a75", secondary: "#c98a5a", accent: "#ffe2b8" } },
   tusk: { shape: "tusk", palette: { primary: "#efe3c4", secondary: "#a8875a", accent: "#7a4a2c" } },
   silk: { shape: "silk", palette: { primary: "#dcd8ee", secondary: "#8a5a38", accent: "#ffffff" } },
   crest: { shape: "crest", palette: { primary: "#e0a83a", secondary: "#a86a1c", accent: "#e0364a" } },
+  fang: { shape: "tusk", palette: { primary: "#d8f0ff", secondary: "#6a8fd0", accent: "#3a4c9a" } },
+  core: { shape: "heart", palette: { primary: "#ff7a3c", secondary: "#4a4e63", accent: "#ffe27a" } },
+  ash: { shape: "pouch", palette: { primary: "#b7a7d8", secondary: "#4a3a63", accent: "#e8dcff" } },
+  rune: { shape: "seal", palette: { primary: "#8a3a34", secondary: "#ffcf5a", accent: "#fff0a8" } },
+  eye: { shape: "eye", palette: { primary: "#7ed957", secondary: "#3a2c5e", accent: "#e8364a" } },
+  scale: { shape: "hide", palette: { primary: "#2f8f6a", secondary: "#8ff0b8", accent: "#ffe27a" } },
 };
 
 /** Faded shape for an empty equipment slot. */

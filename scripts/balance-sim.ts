@@ -1,10 +1,9 @@
-import { BRANCHES, ITEMS, MONSTERS, STARTER_SPELL } from "../src/game/data.ts";
+import { autoFight } from "../src/game/autoFight.ts";
+import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import { trainerCatalogFor } from "../src/game/spells.ts";
-import { basicAttackBonus, healPowerBonus, spellPowerBonus, vocationPools } from "../src/game/stats.ts";
-import type { BranchId, CombatEffects, GameState, MapMonster, PlayerState, SpellDef } from "../src/game/types.ts";
-import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, sharedLight, effectsAfterCast, shieldHits, spellHit, tickCombatEffects } from "../src/game/vocations.ts";
+import { vocationPools } from "../src/game/stats.ts";
+import type { BranchId, PlayerState } from "../src/game/types.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
 const FIGHTS = 100;
@@ -43,7 +42,6 @@ function random(): number {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
-const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
 
 /** `spells` false is a player who never visits the Spell Trainer. */
 export function hero(branch: BranchId, level: number, forge: number, geared: Gear, spells = true): PlayerState {
@@ -63,86 +61,8 @@ export function hero(branch: BranchId, level: number, forge: number, geared: Gea
 
 /** Health left in percent, or -1 for a defeat. */
 function fight(start: PlayerState, monsterId: string, healBelow: number, potions: number, scale = 1): number {
-  let h = start;
-  let left = potions;
-  const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale);
-  let m: MapMonster = { uid: "t", templateId: monsterId, x: 6, y: 5, hp: maxHp, maxHp };
-  let fx: CombatEffects = EMPTY_EFFECTS;
-  const known: SpellDef[] = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => h.learnedSpells.includes(spell.id));
-
-  for (let turn = 0; turn < 200; turn += 1) {
-    let spelled = false;
-    for (const spell of known) {
-      const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && fx.rageTicks <= 0;
-      if (!wanted || m.hp < m.maxHp * 0.25 || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
-      h = { ...h, mana: h.mana - spell.manaCost, shieldTurns: spell.kind === "shield" ? shieldHits(spell) : h.shieldTurns };
-      fx = effectsAfterCast(fx, spell);
-    }
-    for (let action = 0; action < 2; action += 1) {
-      const ready = known.filter((spell) => !spelled && h.mana >= spell.manaCost && cooldownLeft(fx, spell.id) === 0);
-      const pay = (spell: SpellDef) => {
-        spelled = true;
-        h = { ...h, mana: h.mana - spell.manaCost };
-        fx = effectsAfterCast(fx, spell);
-      };
-      const heal = ready.filter((spell) => spell.kind === "heal").sort((a, b) => b.maxVal - a.maxVal)[0];
-      const hurt = h.hp < h.maxHp * healBelow;
-      const blind = ready.find((spell) => spell.effect === "blind");
-      if (blind && fx.blindTicks < 1) {
-        pay(blind);
-        continue;
-      }
-      if (hurt && heal) {
-        pay(heal);
-        h = { ...h, hp: Math.min(h.maxHp, h.hp + roll(heal.minVal, heal.maxVal) + healPowerBonus(h)) };
-        continue;
-      }
-      if (hurt && left > 0) {
-        left -= 1;
-        h = { ...h, hp: Math.min(h.maxHp, h.hp + 20) };
-        continue;
-      }
-      const weapon = h.equippedWeapon!;
-      const power = spellPowerBonus(h, weapon);
-      const basic = basicHit(fx, basicAttackDamage(h, roll(weapon.minDmg, weapon.maxDmg), 0, basicAttackBonus(h)), weapon.element, monsterId);
-      const worth = (spell: SpellDef) =>
-        spellHit(fx, spell, m, (spell.minVal + spell.maxVal) / 2, power) +
-        (spell.effect === "poison" && fx.poisonTicks < 1 ? 9 : 0) +
-        (spell.effect === "bleed" && fx.bleedTicks < 1 ? 12 : 0) +
-        (spell.effect === "burn" && fx.burnTicks < 1 ? 15 : 0) +
-        (spell.effect === "weaken" && fx.weakTicks < 1 ? 15 : 0) +
-        (spell.effect === "mark" && fx.markTicks < 1 ? 20 : 0) +
-        (spell.effect === "drain" && hurt ? 20 : 0) +
-        (spell.effect === "snare" && fx.snareTicks < 1 ? 30 : 0) +
-        (spell.effect === "stun" && fx.foeCharge > 0 ? 40 : 0) +
-        (spell.effect === "entangle" && fx.blindTicks < 1 ? 35 : 0) +
-        (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
-      const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
-      let dmg = basic;
-      if (best && worth(best) > basic) {
-        dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power);
-        pay(best);
-        h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg) + sharedLight(h, best, dmg)) };
-      } else if (weapon.stun) {
-        fx = dazeAfterHit(fx, h, monsterId, random);
-      }
-      m = { ...m, hp: Math.max(0, m.hp - dmg) };
-      if (m.hp === 0) return Math.round((h.hp / h.maxHp) * 100);
-    }
-    const state = { player: h, monsters: [m], activeMonsterUid: "t", effects: fx } as unknown as GameState;
-    const ticked = tickCombatEffects(state, "pt").state;
-    h = ticked.player;
-    m = ticked.monsters[0];
-    fx = ticked.effects;
-    if (!m || m.hp <= 0) return Math.round((h.hp / h.maxHp) * 100);
-    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], effects: fx, rollAtk: (min, max) => Math.round(roll(min, max) * scale) });
-    h = reply.player;
-    m = reply.monster;
-    fx = decayControlEffects(reply.effects);
-    if (h.dead) return -1;
-    if (m.hp <= 0) return Math.round((h.hp / h.maxHp) * 100);
-  }
-  return -1;
+  const { won, player } = autoFight(start, monsterId, { random, healBelow, healthPotions: potions, scale });
+  return won ? Math.round((player.hp / player.maxHp) * 100) : -1;
 }
 
 export interface Outcome {

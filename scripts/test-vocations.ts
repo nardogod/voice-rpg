@@ -1,3 +1,5 @@
+import { applyHealToPlayer } from "../src/game/coop.ts";
+import { madnessHeal } from "../src/game/vocations.ts";
 import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import { BRANCHES, ITEMS, VOCATIONS } from "../src/game/data.ts";
 import { createInitialState, equipmentAttackBonus, equipmentDefense } from "../src/game/helpers.ts";
@@ -283,6 +285,10 @@ const wounded = { hp: 30, maxHp: 100 };
 const spellOf = (branch: keyof typeof BRANCHES, id: string) => BRANCHES[branch].spells.find((spell) => spell.id === id)!;
 const execution = spellOf("berserker", "execute");
 assert(spellHit(EMPTY_EFFECTS, execution, wounded, 30, 0) === 2 * spellHit(EMPTY_EFFECTS, execution, { hp: 90, maxHp: 100 }, 30, 0), "finishing blows double on a weak monster");
+const raging = (share: number) => { const { player } = createInitialState("knight", true, "pt", "berserker"); return { ...player, maxHp: 200, hp: Math.round(200 * share) }; };
+assert(madnessHeal(raging(0.5), 40) === 0 && madnessHeal(raging(0.35), 40) > 0 && madnessHeal(raging(0.05), 40) > madnessHeal(raging(0.35), 40), "madness starts by itself on low health and steals more the closer to death");
+assert(applyHealToPlayer(raging(0.2), 40).healed === 20 && applyHealToPlayer(raging(0.5), 40).healed === 40, "a friend's healing is halved only during madness");
+assert(madnessHeal({ ...raging(0.1), branch: "guardian" }, 40) === 0, "madness belongs to the Berserker");
 assert(drainedHealth(spellOf("curse", "life_drain"), 21) === 11 && drainedHealth(execution, 21) === 0, "only draining spells heal");
 const cried = effectsAfterCast(EMPTY_EFFECTS, spellOf("berserker", "battle_cry"));
 assert(basicHit(cried, 10) === 15 && cooldownLeft(cried, "battle_cry") === 5, "battle cry strengthens attacks and has to recharge");

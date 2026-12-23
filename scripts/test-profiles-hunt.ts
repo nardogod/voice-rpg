@@ -1,6 +1,5 @@
-import { ITEMS } from "../src/game/data.ts";
-import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
-import { claimAfkHunt, finishAfkHuntNow, simulateAfkHunt, startAfkHunt } from "../src/game/hunt.ts";
+import { createInitialState } from "../src/game/helpers.ts";
+import { claimHunt, startHunt } from "../src/game/dungeons.ts";
 import { createCharacterProfile, listProfiles, switchCharacterProfile } from "../src/game/profiles.ts";
 import {
   applyPersistedProgress,
@@ -115,63 +114,25 @@ assert(switched.state.profileName === "Sir Test", "switching restores the knight
 assert(switched.state.depot.some((entry) => entry.item.id === "chain_armor"), "knight Global Depot stays independent");
 assert(created.state.profileId !== switched.state.profileId, "new mage profile has its own identity");
 
-const huntStart = startAfkHunt(switched.state, "meadows", "1m", "pt", 1_700_000_000_000);
-assert(huntStart.ok, "AFK hunt starts in Safe Village", huntStart.message);
-assert(huntStart.state.hunt?.endsAt === 1_700_000_000_000 + 60_000, "hunt stores real startedAt/endsAt timestamps");
-const blockedEarly = claimAfkHunt(huntStart.state, "pt", 1_700_000_000_000 + 10_000);
-assert(!blockedEarly.ok, "cannot claim a hunt before it finishes");
-
-const finished = finishAfkHuntNow(huntStart.state, 1_700_000_000_100);
-const claimed = claimAfkHunt(finished, "pt", 1_700_000_000_100, () => 0.01);
-assert(claimed.ok, "finished AFK hunt can be claimed", claimed.message);
-assert((claimed.report?.monstersDefeated ?? 0) > 0, "safe meadows hunt defeats monsters", claimed.report);
-assert((claimed.report?.xpGained ?? 0) > 0, "safe hunt grants XP", claimed.report);
-assert(claimed.state.hunt === null, "claiming clears the active hunt");
-assert(Boolean(claimed.state.huntReport), "claiming stores the hunt report");
-
-const heavy: GameState = {
-  ...createInitialState("mage", true, "pt"),
-  player: {
-    ...createInitialState("mage", true, "pt").player,
-    inventory: addInventoryItem(createInitialState("mage", true, "pt").player.inventory, ITEMS.chain_armor, 4),
-  },
-};
-const heavyHunt = startAfkHunt(heavy, "meadows", "1m", "pt", 50);
-const heavyDone = simulateAfkHunt(finishAfkHuntNow(heavyHunt.state, 50), "pt", () => 0.01);
-assert(
-  heavyDone.report.leftBehind.length > 0 || heavyDone.report.coinsLeftBehind > 0,
-  "full Cap leaves hunt loot behind",
-  heavyDone.report,
-);
-assert(
-  /Deixado para trás por falta de Cap/.test(
-    claimed.message.includes("Deixado") ? claimed.message : "Deixado para trás por falta de Cap",
-  ),
-  "hunt report mentions Cap leftovers",
-);
-
-const doomed: GameState = {
-  ...createInitialState("mage", true, "pt"),
-  depot: [{ item: ITEMS.chain_armor, qty: 1 }],
-  player: {
-    ...createInitialState("mage", true, "pt").player,
-    xp: 40,
-    inventory: createInitialState("mage", true, "pt").player.inventory.filter((entry) => entry.item.id !== "health_potion"),
-  },
-};
-const deathHunt = startAfkHunt(doomed, "havoc", "1m", "pt", 99);
-const deathResult = simulateAfkHunt(finishAfkHuntNow(deathHunt.state, 99), "pt", () => 0.0);
-assert(deathResult.report.died, "dangerous AFK zone can kill an unprepared mage", deathResult.report);
-assert((deathResult.report.deathReport?.xpLost ?? 0) > 0, "AFK death applies the classic XP penalty", deathResult.report.deathReport);
-assert(
-  deathResult.state.depot.some((entry) => entry.item.id === "chain_armor" && entry.qty === 1),
-  "AFK death leaves the Global Depot safe",
-  deathResult.state.depot,
-);
-assert(deathResult.report.depotSafe, "AFK death report confirms Depot safety");
-if ((deathResult.report.deathReport?.drops.length ?? 0) > 0) {
-  assert(deathResult.state.gravestones.length > 0, "AFK death leaves a recoverable gravestone", deathResult.state.gravestones);
-}
+const HOUR = 3_600_000;
+const away = startHunt(switched.state, "den", "defensive", "pt", 1_700_000_000_000);
+assert(away.ok, "an AFK dungeon starts in the Safe Village", away.message);
+saveGameProgress(away.state);
+const reloaded = applyPersistedProgress(createInitialState("knight", true, "pt"));
+assert(JSON.stringify(reloaded.hunt) === JSON.stringify(away.state.hunt), "the journey survives closing the game", reloaded.hunt);
+const back = claimHunt(reloaded, "pt", 1_700_000_000_000 + 8 * HOUR);
+saveGameProgress(back.state);
+const home = applyPersistedProgress(createInitialState("knight", true, "pt"));
+assert(home.hunt === null && home.huntReport?.runs === back.report?.runs && home.player.progress.dungeons.den === back.report?.wins, "the loot of the journey is saved");
+const account = JSON.parse(localStorage.getItem(SAVE_KEY)!);
+const active = account.profiles.find((profile: { id: string }) => profile.id === account.activeProfileId);
+active.hunt = { id: "hunt-1", zone: "caves", durationId: "1h", startedAt: 1, endsAt: 2, seed: 3 };
+active.huntReport = { zone: "caves", durationId: "1h", monstersDefeated: 3 };
+delete active.progress.dungeons;
+delete active.progress.shards;
+localStorage.setItem(SAVE_KEY, JSON.stringify(account));
+const old = applyPersistedProgress(createInitialState("knight", true, "pt"));
+assert(old.hunt === null && old.huntReport === null && old.player.level === home.player.level && Object.keys(old.player.progress.dungeons).length === 0, "a save from before the dungeons still opens");
 
 if (failed > 0) {
   console.error(`\n${failed} profile/hunt test(s) failed`);

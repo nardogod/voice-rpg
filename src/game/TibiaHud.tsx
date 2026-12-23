@@ -59,7 +59,7 @@ export function conciseItemStats(item: ItemDef): string {
     return bits.join(" · ");
   }
   if (item.kind === "ring") {
-    return `Atk ${item.atkBonus ?? 0} · Def ${item.defBonus ?? 0}`;
+    return [item.power ? `+${item.power} ATK/ARQ/MAG` : `Atk ${item.atkBonus ?? 0}`, `Def ${item.defBonus ?? 0}`].join(" · ");
   }
   if (item.kind === "consumable") {
     if (item.light) return `Luz/Light ${item.light.minutes} min`;

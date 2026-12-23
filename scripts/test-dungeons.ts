@@ -1,0 +1,94 @@
+import { BRANCHES, ITEMS, MONSTERS } from "../src/game/data.ts";
+import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/dungeons.ts";
+import { RECIPES } from "../src/game/crafting.ts";
+import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
+import { parseCommand } from "../src/game/parser.ts";
+import { MATERIALS } from "../src/game/progress.ts";
+import { combatStats } from "../src/game/stats.ts";
+import type { BranchId, GameState, HuntStyle } from "../src/game/types.ts";
+import { type Gear, hero } from "./balance-sim.ts";
+
+let failed = 0;
+function assert(ok: boolean, describe: string, got?: unknown) {
+  if (ok) return console.log(`PASS  ${describe}`);
+  failed += 1;
+  console.error(`FAIL  ${describe}`, got === undefined ? "" : JSON.stringify(got));
+}
+const branches = Object.keys(BRANCHES) as BranchId[];
+const styles = Object.keys(HUNT_STYLES) as HuntStyle[];
+const HOUR = 3_600_000;
+const mean = (list: number[]) => list.reduce((sum, value) => sum + value, 0) / list.length;
+const stage = (level: number): [number, Gear] => (level < 5 ? [0, false] : level < 7 ? [1, false] : level < 9 ? [1, true] : level < 11 ? [2, true] : level < 14 ? [2, "crafted"] : [4, "crafted"]);
+const at = (branch: BranchId, level: number) => hero(branch, level, ...stage(level));
+
+for (const dungeon of DUNGEONS) {
+  assert(dungeon.foes.every((id) => MONSTERS[id]) && RECIPES.some((row) => row.materials[dungeon.rare]), `${dungeon.id}: real monsters, and a use for its rare piece`);
+  const chance = (level: number, style: HuntStyle) => mean(branches.map((branch) => dungeonOdds(at(branch, level), dungeon.id, style, 40).success));
+  const [bold, even, safe] = styles.map((style) => chance(dungeon.level, style));
+  assert(bold < even && even <= safe && even >= 60 && safe >= 85 || (dungeon.level >= 11 && even >= 85), `${dungeon.id}: at its level the style decides (${[bold, even, safe].map(Math.round).join(" ")})`);
+  assert(chance(dungeon.level + 3, "balanced") > 95, `${dungeon.id}: a stronger character masters it`);
+  if (dungeon.level > 3) assert(chance(Math.max(1, dungeon.level - 4), "balanced") < 35, `${dungeon.id}: a weak one is gambling`);
+}
+const early = dungeonOdds(at("hunter", 5), "mine", "balanced");
+const later = dungeonOdds(at("hunter", 9), "mine", "balanced");
+assert(later.runMs < early.runMs && dungeonOdds(at("hunter", 9), "mine", "aggressive").runMs < later.runMs, "strength and boldness make more dungeons fit in an hour", [early.runMs, later.runMs]);
+assert(JSON.stringify(dungeonOdds(at("curse", 7), "tomb", "balanced")) === JSON.stringify(dungeonOdds(at("curse", 7), "tomb", "balanced")), "the promised odds do not change by looking again");
+
+const home = (branch: BranchId, level: number, potions = 0): GameState => {
+  const base = createInitialState(BRANCHES[branch].vocation, true, "pt", branch);
+  let { inventory } = base.player;
+  for (const id of ["health_potion", "mana_potion"]) if (potions > 0) inventory = addInventoryItem(inventory, ITEMS[id], potions);
+  return { ...base, profileName: "Lia", player: { ...at(branch, level), x: base.player.x, y: base.player.y, inventory } };
+};
+const knight = home("guardian", 5, 40);
+assert(!startHunt(knight, "mine", "balanced", "pt", 0).ok && dungeonUnlocked(knight.player, "den"), "the next dungeon opens after the one before");
+assert(!startHunt({ ...knight, player: { ...knight.player, dead: true } }, "den", "balanced", "pt", 0).ok && !startHunt({ ...knight, player: { ...knight.player, x: 14, y: 5 } }, "den", "balanced", "pt", 0).ok, "nobody leaves fallen or from outside the village");
+const gone = startHunt(knight, "den", "balanced", "pt", 1000);
+assert(gone.ok && !startHunt(gone.state, "den", "balanced", "pt", 2000).ok, "one journey at a time");
+const { hunt } = gone.state;
+const soon = claimHunt(gone.state, "pt", 1000 + 60_000);
+assert(soon.ok && soon.report!.runs === 0 && soon.state.player.xp === knight.player.xp && soon.state.hunt === null, "coming back early costs and gives nothing");
+assert(claimHunt(gone.state, "pt", 0).report!.runs === 0, "a clock turned back gives nothing");
+assert(huntRuns(hunt!, 1000 + 72 * HOUR) === huntRuns(hunt!, 1000 + 8 * HOUR), "three days away are worth one night");
+const night = claimHunt(gone.state, "pt", 1000 + 8 * HOUR);
+assert(JSON.stringify(night.state) === JSON.stringify(claimHunt(gone.state, "pt", 1000 + 8 * HOUR).state), "claiming again cannot change the luck");
+assert(night.report!.wins > 0 && night.state.player.progress.dungeons.den === night.report!.wins && dungeonUnlocked(night.state.player, "mine"), "clearing it opens the next one");
+assert(night.report!.skills.length > 0 && night.report!.gold > 0 && (night.state.player.progress.materials.hide ?? 0) === night.report!.common, "it trains skills and brings common loot", night.report);
+assert(night.state.player.level - knight.player.level <= 3, "a night is worth few levels", night.report!.levels);
+
+const lost = claimHunt({ ...gone.state, hunt: { ...hunt!, odds: { ...hunt!.odds, success: 2, successDry: 2 } } }, "pt", 1000 + 8 * HOUR, () => 0.9);
+assert(lost.report!.wins === 0 && lost.report!.gold > 0 && lost.report!.gold < night.report!.gold * 0.4 && lost.report!.rareDropped + lost.report!.common === 0, "defeats pay a fifth of the gold and no pieces", lost.report);
+const worn = (state: GameState) => JSON.stringify([state.player.equipment, state.gravestones, state.player.dead]);
+assert(worn(lost.state) === worn(knight) && lost.state.player.level >= knight.player.level, "defeats never take gear or levels");
+
+const steady = { ...hunt!, odds: { success: 98, successDry: 40, health: 2, mana: 0, runMs: 20 * 60_000 } };
+const short = claimHunt({ ...home("guardian", 5, 10), hunt: steady }, "pt", 1000 + 8 * HOUR, () => 0.5);
+const potions = home("guardian", 5, 10).player.inventory.find((row) => row.item.id === "health_potion")!.qty;
+assert(short.report!.healthPotions === Math.floor(potions / 2) * 2 && short.report!.dryRuns === 24 - Math.floor(potions / 2) && short.report!.wins === Math.floor(potions / 2), "without potions the chance falls", short.report);
+
+let state: GameState = { ...home("classic", 14), hunt: null };
+state = { ...state, player: { ...state.player, progress: { ...state.player.progress, dungeons: { den: 1, mine: 1, tomb: 1, warcamp: 1, nest: 1 } } } };
+let [wins, rares, dropped] = [0, 0, 0];
+for (let i = 0; i < 60; i += 1) {
+  const trip = startHunt(state, "nest", "defensive", "pt", 1_700_000_000_000 + i * 9 * HOUR + i * 7919);
+  const done = claimHunt(trip.state, "pt", trip.state.hunt!.endsAt);
+  wins += done.report!.wins;
+  dropped += done.report!.rareDropped;
+  rares += done.report!.rareDropped + done.report!.rareJoined;
+  state = { ...done.state, player: { ...done.state.player, level: 14 } };
+}
+assert(Math.abs(dropped / wins - RARE_CHANCE) < 0.012, "rare pieces drop as often as promised", [dropped, wins]);
+assert(rares - dropped === Math.floor(wins / SHARDS_PER_RARE) && state.player.progress.materials.eye === rares, "shards join into whole pieces, whatever the luck", [rares, dropped, wins]);
+const nightly = rares / 60;
+assert(nightly >= 1 && nightly <= 3, `a night brings one to three rare pieces (${nightly.toFixed(1)})`);
+
+const ringed = hero("elemental", 9, 1, true);
+assert(combatStats({ ...ringed, equippedRing: ITEMS.ash_ring }).mag === combatStats(ringed).mag + 24, "the new rings feed the attribute of the class");
+assert(Object.keys(MATERIALS).length === 11, "six rare materials joined the five common ones");
+const say = (text: string) => parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [] } as Parameters<typeof parseCommand>[1])?.type;
+assert(say("masmorras") === "hunt_open" && say("caçar afk") === "hunt_open" && say("voltar da masmorra") === "hunt_claim", "voice opens the map and calls the character back", [say("masmorras"), say("voltar da masmorra")]);
+
+if (failed > 0) {
+  console.error(`\n${failed} dungeon test(s) failed`);
+  process.exit(1);
+}

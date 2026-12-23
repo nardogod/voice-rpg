@@ -5,7 +5,7 @@ import { PARTY_SPELLS, partySpell, type AidKind, type PartySpellDef } from "./pa
 import { magicSkillBonus } from "./skills";
 import { combatStats, healPowerBonus } from "./stats";
 import type { CombatEffects, DeathReport, MapMonster, PlayerState } from "./types";
-import { EFFECT_TURNS } from "./vocations";
+import { EFFECT_TURNS, MADNESS_HEALING, inMadness } from "./vocations";
 
 export const SIO_RANGE = PARTY_NEAR_RADIUS;
 export const TAUNT_MANA_COST = 8;
@@ -115,8 +115,9 @@ export function lightTarget(player: PlayerState, casterId: string, members: Part
   return friend && friend.hp / Math.max(1, friend.maxHp) < player.hp / Math.max(1, player.maxHp) ? friend : null;
 }
 
+/** Healing that comes from a friend. A Berserker in madness only takes half of it. */
 export function applyHealToPlayer(player: PlayerState, amount: number): { player: PlayerState; healed: number } {
-  const healed = Math.max(0, Math.min(player.maxHp - player.hp, Math.floor(amount)));
+  const healed = Math.max(0, Math.min(player.maxHp - player.hp, Math.floor(amount * (inMadness(player) ? MADNESS_HEALING : 1))));
   return {
     player: { ...player, hp: player.hp + healed },
     healed,

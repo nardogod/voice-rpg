@@ -1,0 +1,128 @@
+import { BRANCHES, MONSTERS, STARTER_SPELL } from "./data";
+import { simulateMonsterTurn } from "./monsterTurn";
+import { hasLearnedSpell } from "./spells";
+import { basicAttackBonus, healPowerBonus, spellPowerBonus } from "./stats";
+import type { CombatEffects, GameState, MapMonster, PlayerState } from "./types";
+import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, effectsAfterCast, madnessHeal, sharedLight, shieldHits, spellHit, tickCombatEffects } from "./vocations";
+
+/**
+ * Plays a whole fight by itself, with the same rules a player meets. The AFK dungeons and the
+ * balance tests both use it, so what the odds promise is what the game would do.
+ */
+export interface AutoFightPlan {
+  random: () => number;
+  /** Share of health below which it heals. */
+  healBelow: number;
+  healthPotions: number;
+  manaPotions?: number;
+  healthPerPotion?: number;
+  manaPerPotion?: number;
+  /** Makes the monster bigger and stronger, or the reverse. */
+  scale?: number;
+  /** How much the character's hits and the monster's hits are worth, for the way of fighting. */
+  dealt?: number;
+  taken?: number;
+}
+
+export interface AutoFightResult {
+  won: boolean;
+  player: PlayerState;
+  turns: number;
+  healthPotions: number;
+  manaPotions: number;
+}
+
+export function autoFight(start: PlayerState, monsterId: string, plan: AutoFightPlan): AutoFightResult {
+  const { random, healBelow, scale = 1, dealt = 1, taken = 1, healthPerPotion = 20, manaPerPotion = 20 } = plan;
+  const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+  let h = start;
+  let health = plan.healthPotions;
+  let manaLeft = plan.manaPotions ?? 0;
+  const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale);
+  let m: MapMonster = { uid: "t", templateId: monsterId, x: h.x + 1, y: h.y, hp: maxHp, maxHp };
+  let fx: CombatEffects = EMPTY_EFFECTS;
+  const known = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => hasLearnedSpell(h, spell.id));
+  const thirsty = Math.max(0, ...known.filter((spell) => spell.kind === "damage").map((spell) => spell.manaCost));
+  let turns = 0;
+  const end = (won: boolean): AutoFightResult => ({ won, player: h, turns, healthPotions: plan.healthPotions - health, manaPotions: (plan.manaPotions ?? 0) - manaLeft });
+
+  while (turns < 200) {
+    turns += 1;
+    let spelled = false;
+    for (const spell of known) {
+      const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && fx.rageTicks <= 0;
+      if (!wanted || m.hp < m.maxHp * 0.25 || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
+      h = { ...h, mana: h.mana - spell.manaCost, shieldTurns: spell.kind === "shield" ? shieldHits(spell) : h.shieldTurns };
+      fx = effectsAfterCast(fx, spell);
+    }
+    for (let action = 0; action < 2; action += 1) {
+      const ready = known.filter((spell) => !spelled && h.mana >= spell.manaCost && cooldownLeft(fx, spell.id) === 0);
+      const pay = (spell: (typeof known)[number]) => {
+        spelled = true;
+        h = { ...h, mana: h.mana - spell.manaCost };
+        fx = effectsAfterCast(fx, spell);
+      };
+      const heal = ready.filter((spell) => spell.kind === "heal").sort((a, b) => b.maxVal - a.maxVal)[0];
+      const hurt = h.hp < h.maxHp * healBelow;
+      const blind = ready.find((spell) => spell.effect === "blind");
+      if (blind && fx.blindTicks < 1) {
+        pay(blind);
+        continue;
+      }
+      if (hurt && heal) {
+        pay(heal);
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + roll(heal.minVal, heal.maxVal) + healPowerBonus(h)) };
+        continue;
+      }
+      if (hurt && health > 0) {
+        health -= 1;
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + healthPerPotion) };
+        continue;
+      }
+      if (manaLeft > 0 && action === 1 && h.mana < thirsty && h.mana + manaPerPotion <= h.maxMana) {
+        manaLeft -= 1;
+        h = { ...h, mana: h.mana + manaPerPotion };
+        continue;
+      }
+      const weapon = h.equippedWeapon;
+      const power = spellPowerBonus(h, weapon);
+      const basic = basicHit(fx, basicAttackDamage(h, roll(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3), 0, basicAttackBonus(h)), weapon?.element, monsterId);
+      const worth = (spell: (typeof known)[number]) =>
+        spellHit(fx, spell, m, (spell.minVal + spell.maxVal) / 2, power) +
+        (spell.effect === "poison" && fx.poisonTicks < 1 ? 9 : 0) +
+        (spell.effect === "bleed" && fx.bleedTicks < 1 ? 12 : 0) +
+        (spell.effect === "burn" && fx.burnTicks < 1 ? 15 : 0) +
+        (spell.effect === "weaken" && fx.weakTicks < 1 ? 15 : 0) +
+        (spell.effect === "mark" && fx.markTicks < 1 ? 20 : 0) +
+        (spell.effect === "drain" && hurt ? 20 : 0) +
+        (spell.effect === "snare" && fx.snareTicks < 1 ? 30 : 0) +
+        (spell.effect === "stun" && fx.foeCharge > 0 ? 40 : 0) +
+        (spell.effect === "entangle" && fx.blindTicks < 1 ? 35 : 0) +
+        (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
+      const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
+      let dmg = basic;
+      if (best && worth(best) > basic) {
+        dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power);
+        pay(best);
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg) + sharedLight(h, best, dmg)) };
+      } else if (weapon?.stun) {
+        fx = dazeAfterHit(fx, h, monsterId, random);
+      }
+      h = { ...h, hp: Math.min(h.maxHp, h.hp + madnessHeal(h, dmg)) };
+      m = { ...m, hp: Math.max(0, m.hp - (dealt === 1 ? dmg : Math.max(1, Math.round(dmg * dealt)))) };
+      if (m.hp === 0) return end(true);
+    }
+    const ticked = tickCombatEffects({ player: h, monsters: [m], activeMonsterUid: "t", effects: fx } as unknown as GameState, "pt").state;
+    h = ticked.player;
+    m = ticked.monsters[0];
+    fx = ticked.effects;
+    if (!m || m.hp <= 0) return end(true);
+    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], effects: fx, rollAtk: (min, max) => Math.round(roll(min, max) * scale * taken) });
+    h = reply.player;
+    m = reply.monster;
+    fx = decayControlEffects(reply.effects);
+    if (h.dead || h.hp <= 0) return end(false);
+    if (m.hp <= 0) return end(true);
+  }
+  return end(false);
+}

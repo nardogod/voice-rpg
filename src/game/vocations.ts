@@ -234,6 +234,23 @@ export function drainedHealth(spell: SpellDef, damage: number): number {
   return spell.effect === "drain" ? Math.ceil(damage / 2) : 0;
 }
 
+/** The Berserker's madness starts by itself below this share of health, and ends above it. */
+export const MADNESS_BELOW = 0.4;
+/** Share of the damage it dealt that returns as health: from the first when it starts, to the second near death. */
+const MADNESS_SHARE: [number, number] = [0.15, 0.4];
+/** Healing from others counts for this much while it lasts. */
+export const MADNESS_HEALING = 0.5;
+
+export function inMadness(player: PlayerState): boolean {
+  return player.branch === "berserker" && !player.dead && player.hp > 0 && player.hp < player.maxHp * MADNESS_BELOW;
+}
+
+export function madnessHeal(player: PlayerState, damage: number): number {
+  if (!inMadness(player)) return 0;
+  const depth = 1 - player.hp / (player.maxHp * MADNESS_BELOW);
+  return Math.max(1, Math.round(damage * (MADNESS_SHARE[0] + (MADNESS_SHARE[1] - MADNESS_SHARE[0]) * depth)));
+}
+
 /** Share of the damage the vines give back. */
 export const VINE_SHARE = 0.4;
 /** Share of a Classic Healer's holy damage that returns as health, to whoever needs it most. */
@@ -426,6 +443,7 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
   if (markTicks > 0) badges.push(`${pt ? "Marcado" : "Marked"} ${markTicks}`);
   if (rageTicks > 0) badges.push(`${pt ? "Fúria" : "Rage"} ${rageTicks}`);
   if (regenTicks > 0) badges.push(`${pt ? "Curando" : "Healing"} ${regenTicks}`);
+  if (inMadness(state.player)) badges.push(pt ? "Insanidade: rouba vida" : "Madness: steals life");
   if (state.effects.snareTicks > 0) {
     badges.push(lang === "pt" ? `Armadilha ${state.effects.snareTicks}` : `Snare ${state.effects.snareTicks}`);
   }

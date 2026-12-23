@@ -2340,3 +2340,43 @@ input {
     transition: none;
   }
 }
+
+/* AFK dungeons: the mission map and the sheet of the chosen dungeon */
+.dungeon-map { position: relative; border: 2px solid var(--border); box-shadow: var(--sunken); line-height: 0; }
+.dungeon-map canvas { width: 100%; height: auto; image-rendering: pixelated; }
+.dungeon-node {
+  position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; border: 4px solid #1b1424; background: #e0563a; color: #fff;
+  font: inherit; font-weight: 800; font-size: 17px; line-height: 1; cursor: pointer;
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.35), inset 0 -5px 0 rgba(0, 0, 0, 0.28);
+}
+.dungeon-node.is-done { background: #2f9a5c; }
+.dungeon-node.is-locked { background: #6a6078; color: #d5cde2; }
+.dungeon-node.is-here { border-color: #ffe27a; }
+.dungeon-node:disabled { cursor: default; }
+.dungeon-hero { position: absolute; transform: translate(-50%, -118%); pointer-events: none; animation: dungeon-hop 0.9s steps(2) infinite; }
+.dungeon-hero img { image-rendering: pixelated; }
+@keyframes dungeon-hop { 50% { margin-top: -4px; } }
+@media (prefers-reduced-motion: reduce) { .dungeon-hero { animation: none; } }
+.dungeon-sheet { display: flex; flex-direction: column; gap: 10px; }
+.dungeon-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; align-items: baseline; }
+.dungeon-title strong { font-size: 17px; }
+.dungeon-title span { font-size: 13px; opacity: 0.85; }
+.dungeon-foes, .dungeon-loot { display: flex; gap: 6px; }
+.dungeon-foes > span, .dungeon-loot > span {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
+  text-align: center; font-size: 12px; line-height: 1.2;
+}
+.dungeon-foes img { image-rendering: pixelated; }
+.dungeon-loot > span { padding: 7px 4px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border); justify-content: flex-start; }
+.dungeon-loot b { font-size: 12.5px; }
+.is-rare { color: #ffd84a; }
+.dungeon-shard { width: 14px; height: 14px; margin: 7px; background: #ffd84a; transform: rotate(45deg); box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.25); }
+.dungeon-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dungeon-styles .btn { display: flex; align-items: center; flex-direction: column; gap: 2px; padding: 8px 2px; min-width: 0; font-size: 13px; }
+.dungeon-styles b { font-size: 19px; }
+.dungeon-styles .is-active { outline: 3px solid #ffe27a; outline-offset: -3px; }
+.dungeon-note { margin: 0; font-size: 14px; line-height: 1.4; }
+.dungeon-note.is-small { font-size: 12.5px; opacity: 0.85; }
+.hunt-report ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.hunt-report li { display: flex; align-items: center; gap: 6px; }

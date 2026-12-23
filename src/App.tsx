@@ -53,17 +53,8 @@ import {
 } from "./game/stats";
 import { nearbyGravestone, recoverGravestone } from "./game/gravestone";
 import { equipBlock } from "./game/weapons";
-import {
-  claimAfkHunt,
-  finishAfkHuntNow,
-  formatHuntClock,
-  formatHuntReport,
-  HUNT_DURATIONS,
-  HUNT_ZONES,
-  huntIsReady,
-  huntRemainingMs,
-  startAfkHunt,
-} from "./game/hunt";
+import { DungeonWindow, HuntReportCard } from "./game/DungeonWindow";
+import { claimHunt, dungeonById, formatHuntClock, huntIsOver, huntRemainingMs, startHunt } from "./game/dungeons";
 import {
   createCharacterProfile,
   createNamedCharacter,
@@ -137,6 +128,7 @@ import {
   cooldownLeft,
   decayControlEffects,
   drainedHealth,
+  madnessHeal,
   effectsAtStart,
   sharedLight,
   effectsAfterCast,
@@ -260,8 +252,6 @@ import type {
   BranchId,
   CombatFx,
   CombatFxKind,
-  HuntDurationId,
-  HuntZoneId,
   VocationDef,
   VocationId,
 } from "./game/types";
@@ -371,8 +361,6 @@ export default function App() {
   const [newProfileName, setNewProfileName] = useState<string>("");
   const [newProfileVoc, setNewProfileVoc] = useState<VocationId>("knight");
   const [newProfileBranch, setNewProfileBranch] = useState<BranchId>("guardian");
-  const [huntZone, setHuntZone] = useState<HuntZoneId>("meadows");
-  const [huntDuration, setHuntDuration] = useState<HuntDurationId>("1m");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [levelUpBanner, setLevelUpBanner] = useState<string>("");
   const [pulsedStats, setPulsedStats] = useState<{ atk: boolean; def: boolean; mag: boolean; arq: boolean }>({
@@ -1940,8 +1928,8 @@ export default function App() {
         if (prev.hunt) {
           const msg =
             curLang === "pt"
-              ? "REGRA BLOQUEADA: Caça AFK em andamento. Resgate o relatório quando terminar."
-              : "RULE BLOCKED: AFK hunt in progress. Claim the report when it finishes.";
+              ? "REGRA BLOQUEADA: Seu personagem está em uma masmorra AFK. Diga voltar da masmorra."
+              : "RULE BLOCKED: Your character is in an AFK dungeon. Say leave dungeon.";
           spokenSummary = msg;
           queueSfx(playBlockedSfx);
           return {
@@ -2066,7 +2054,7 @@ export default function App() {
               equipmentAttackBonus(movedPlayer),
             ), weapon?.element, activeMonster.templateId));
             const trained = trainWeaponSkill(movedPlayer, curLang);
-            trainedPlayer = trained.player;
+            trainedPlayer = { ...trained.player, hp: Math.min(trained.player.maxHp, trained.player.hp + madnessHeal(trained.player, dmg)) };
             if (trained.advanced) queueSfx(playSkillUpSfx);
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             nextEffects = dazeAfterHit(prev.effects, movedPlayer, activeMonster.templateId);
@@ -2106,7 +2094,7 @@ export default function App() {
             ));
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             nextEffects = effectsAfterCast(prev.effects, spell);
-            trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg)) };
+            trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg) + madnessHeal(trainedPlayer, dmg)) };
             hitText =
               (curLang === "pt"
                 ? `Kaitou e lançou ${spell.namePt} causando ${dmg} de dano.`
@@ -2846,6 +2834,11 @@ export default function App() {
             gearAtk,
           ), weapon?.element, activeMonster.templateId));
           const trainedAttack = trainWeaponSkill(prev.player, curLang);
+          const stolen = Math.min(prev.player.maxHp - prev.player.hp, madnessHeal(prev.player, dmg));
+          if (stolen > 0) {
+            trainedAttack.player = { ...trainedAttack.player, hp: trainedAttack.player.hp + stolen };
+            pushFx(prev.player.x, prev.player.y, `+${stolen}`, "#16a34a");
+          }
           if (trainedAttack.advanced) queueSfx(playSkillUpSfx);
           const nextMhp = Math.max(0, activeMonster.hp - dmg);
           const tpl = MONSTERS[activeMonster.templateId];
@@ -3092,7 +3085,7 @@ export default function App() {
             const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus));
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
             const nextEffects = effectsAfterCast(prev.effects, sp);
-            const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg));
+            const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg) + madnessHeal(nextPlayer, dmg));
             if (drained > 0) {
               nextPlayer.hp += drained;
               pushFx(nextPlayer.x, nextPlayer.y, `+${drained}`, "#16a34a");
@@ -3416,7 +3409,7 @@ export default function App() {
         return msg;
       };
       if (state.player.dead) return refuse(pt ? "Você está caído e não pode lançar magias." : "You are down and cannot cast.");
-      if (state.hunt) return refuse(pt ? "Você está numa caça AFK. Resgate o relatório primeiro." : "You are on an AFK hunt. Claim the report first.");
+      if (state.hunt) return refuse(pt ? "Você está em uma masmorra AFK. Volte primeiro." : "You are in an AFK dungeon. Come back first.");
       if (!hasLearnedSpell(state.player, spellId)) return refuse(unlearnedSpellMessage(def.spell, state.player, curLang));
       const now = Date.now();
       const readyAt = aidReadyAtRef.current[spellId] ?? 0;
@@ -3955,12 +3948,12 @@ export default function App() {
       }
       if (parsed.type === "hunt_open") {
         setShowHunt(true);
-        const msg = curLang === "pt" ? "Painel de caça AFK aberto." : "AFK hunt panel opened.";
+        const msg = curLang === "pt" ? "Mapa das masmorras aberto." : "Dungeon map opened.";
         speak(msg);
         return msg;
       }
       if (parsed.type === "hunt_claim") {
-        const claimed = claimAfkHunt(gameRef.current, curLang);
+        const claimed = claimHunt(gameRef.current, curLang);
         gameRef.current = claimed.state;
         setGame(claimed.state);
         setShowHunt(true);
@@ -4772,7 +4765,7 @@ export default function App() {
             {lang === "pt" ? "Conta" : "Account"}
           </button>
           <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
-            {lang === "pt" ? "Caçar AFK" : "AFK Hunt"}
+            {lang === "pt" ? "Masmorras AFK" : "AFK Dungeons"}
           </button>
           <button
             type="button"
@@ -5559,10 +5552,10 @@ export default function App() {
 
         {game.hunt && (
           <div className="hunt-banner">
-            <strong>{lang === "pt" ? "Caça AFK" : "AFK Hunt"}</strong>
+            <strong>{lang === "pt" ? "Masmorra AFK" : "AFK Dungeon"}</strong>
             <div>
-              {getZoneName(game.hunt.zone, lang)} ·{" "}
-              {huntIsReady(game.hunt, nowMs)
+              {lang === "pt" ? dungeonById(game.hunt.dungeon).namePt : dungeonById(game.hunt.dungeon).name} ·{" "}
+              {huntIsOver(game.hunt, nowMs)
                 ? lang === "pt"
                   ? "pronta para resgatar"
                   : "ready to claim"
@@ -5581,12 +5574,7 @@ export default function App() {
             </div>
           </div>
         )}
-        {game.huntReport && (
-          <div className="hunt-report">
-            <strong>{lang === "pt" ? "Relatório de Caça" : "Hunt Report"}</strong>
-            <div>{formatHuntReport(game.huntReport, lang)}</div>
-          </div>
-        )}
+        <HuntReportCard game={game} lang={lang} />
         {game.deathReport && (
           <div className="death-report">
             <strong>{lang === "pt" ? "Relatório de morte" : "Death report"}</strong>
@@ -6081,115 +6069,25 @@ export default function App() {
       ) : null}
 
       {showHunt && (
-        <div className="map-overlay">
-          <div className="map-modal hunt-modal">
-            <div className="map-head">
-              <PixelText text={lang === "pt" ? "Caçar AFK" : "AFK Hunt"} />
-              <button type="button" className="btn btn-compact" onClick={() => setShowHunt(false)}>
-                {lang === "pt" ? "Fechar" : "Close"}
-              </button>
-            </div>
-            {!game.hunt && (
-              <>
-                <div className="account-picks">
-                  {(Object.keys(HUNT_ZONES) as HuntZoneId[]).map((zone) => (
-                    <button
-                      key={zone}
-                      type="button"
-                      className={`btn${huntZone === zone ? " is-active" : ""}`}
-                      onClick={() => setHuntZone(zone)}
-                    >
-                      {getZoneName(zone, lang)} · {lang === "pt" ? HUNT_ZONES[zone].difficultyPt : HUNT_ZONES[zone].difficultyEn}
-                    </button>
-                  ))}
-                </div>
-                <div className="account-picks">
-                  {(Object.keys(HUNT_DURATIONS) as HuntDurationId[]).map((durationId) => (
-                    <button
-                      key={durationId}
-                      type="button"
-                      className={`btn btn-compact${huntDuration === durationId ? " is-active" : ""}`}
-                      onClick={() => setHuntDuration(durationId)}
-                    >
-                      {lang === "pt" ? HUNT_DURATIONS[durationId].labelPt : HUNT_DURATIONS[durationId].labelEn}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const started = startAfkHunt(gameRef.current, huntZone, huntDuration, lang);
-                    gameRef.current = started.state;
-                    setGame(started.state);
-                    setNowMs(Date.now());
-                    speak(started.message);
-                  }}
-                >
-                  {lang === "pt" ? "Iniciar caça" : "Start hunt"}
-                </button>
-              </>
-            )}
-            {game.hunt && (
-              <>
-                <div>
-                  {getZoneName(game.hunt.zone, lang)} ·{" "}
-                  {lang === "pt" ? HUNT_DURATIONS[game.hunt.durationId].labelPt : HUNT_DURATIONS[game.hunt.durationId].labelEn}
-                </div>
-                <div className="hunt-bar">
-                  <div
-                    className="hunt-bar-fill"
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        ((nowMs - game.hunt.startedAt) / Math.max(1, game.hunt.endsAt - game.hunt.startedAt)) * 100,
-                      )}%`,
-                    }}
-                  />
-                </div>
-                <div>
-                  {huntIsReady(game.hunt, nowMs)
-                    ? lang === "pt"
-                      ? "Caça concluída."
-                      : "Hunt finished."
-                    : `${lang === "pt" ? "Tempo restante" : "Time left"}: ${formatHuntClock(huntRemainingMs(game.hunt, nowMs))}`}
-                </div>
-                {!huntIsReady(game.hunt, nowMs) && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      const next = finishAfkHuntNow(gameRef.current);
-                      gameRef.current = next;
-                      setGame(next);
-                      setNowMs(Date.now());
-                    }}
-                  >
-                    {lang === "pt" ? "Concluir agora (teste)" : "Finish now (test)"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const claimed = claimAfkHunt(gameRef.current, lang);
-                    gameRef.current = claimed.state;
-                    setGame(claimed.state);
-                    speak(claimed.message);
-                  }}
-                >
-                  {lang === "pt" ? "Resgatar caça" : "Claim hunt"}
-                </button>
-              </>
-            )}
-            {game.huntReport && (
-              <div className="hunt-report">
-                <strong>{lang === "pt" ? "Relatório de Caça" : "Hunt Report"}</strong>
-                <div>{formatHuntReport(game.huntReport, lang)}</div>
-              </div>
-            )}
-          </div>
-        </div>
+        <DungeonWindow
+          game={game}
+          lang={lang}
+          nowMs={nowMs}
+          onClose={() => setShowHunt(false)}
+          onStart={(id, style) => {
+            const started = startHunt(gameRef.current, id, style, lang);
+            gameRef.current = started.state;
+            setGame(started.state);
+            setNowMs(Date.now());
+            speak(started.message);
+          }}
+          onClaim={() => {
+            const claimed = claimHunt(gameRef.current, lang);
+            gameRef.current = claimed.state;
+            setGame(claimed.state);
+            speak(claimed.message);
+          }}
+        />
       )}
     </div>
   );

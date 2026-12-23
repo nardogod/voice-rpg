@@ -88,8 +88,12 @@ export type ItemShape =
   | "tail"
   | "seal"
   | "heart"
-  | MaterialId;
-export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest";
+  | "hide"
+  | "ore"
+  | "tusk"
+  | "silk"
+  | "crest";
+export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale";
 export type TileType =
   | "grass"
   | "dark_grass"
@@ -405,6 +409,9 @@ export interface ProgressState {
   questItems: Record<string, number>;
   /** Spots on the ground already emptied for a running quest. */
   gathered: string[];
+  /** AFK dungeons cleared, by dungeon, and shards of each rare piece. */
+  dungeons: Partial<Record<DungeonId, number>>;
+  shards: Partial<Record<MaterialId, number>>;
 }
 
 export type JourneyAction =
@@ -477,38 +484,49 @@ export interface Gravestone {
   items: InventoryEntry[];
 }
 
-export type HuntZoneId = "meadows" | "caves" | "havoc";
-export type HuntDurationId = "1m" | "15m" | "30m" | "1h";
+export type DungeonId = "den" | "mine" | "tomb" | "warcamp" | "nest" | "abyss";
+export type HuntStyle = "aggressive" | "balanced" | "defensive";
 
-export interface HuntLootLine {
-  itemId: string;
-  name: string;
-  namePt: string;
-  qty: number;
+/** Worked out when the character leaves; it holds for the whole journey. */
+export interface DungeonOdds {
+  /** Chance of clearing it, in percent, with potions and once they run out. */
+  success: number;
+  successDry: number;
+  /** Potions one dungeon takes, on average. */
+  health: number;
+  mana: number;
+  runMs: number;
 }
 
 export interface AfkHunt {
   id: string;
-  zone: HuntZoneId;
-  durationId: HuntDurationId;
+  dungeon: DungeonId;
+  style: HuntStyle;
   startedAt: number;
   endsAt: number;
   seed: number;
+  odds: DungeonOdds;
 }
 
 export interface HuntReport {
-  zone: HuntZoneId;
-  durationId: HuntDurationId;
-  durationMs: number;
-  monstersDefeated: number;
-  xpGained: number;
-  died: boolean;
-  deathReport: DeathReport | null;
-  coinsCollected: number;
-  itemsCollected: HuntLootLine[];
-  leftBehind: HuntLootLine[];
-  coinsLeftBehind: number;
-  depotSafe: boolean;
+  dungeon: DungeonId;
+  style: HuntStyle;
+  hours: number;
+  runs: number;
+  wins: number;
+  /** Dungeons tried after the potions ran out. */
+  dryRuns: number;
+  healthPotions: number;
+  manaPotions: number;
+  gold: number;
+  goldLeft: number;
+  xp: number;
+  levels: number;
+  common: number;
+  rareDropped: number;
+  rareJoined: number;
+  shards: number;
+  skills: { id: SkillId; from: number; to: number }[];
 }
 
 export interface GameState {

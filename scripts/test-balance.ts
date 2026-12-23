@@ -1,3 +1,4 @@
+import { autoFight } from "../src/game/autoFight.ts";
 import { BRANCHES, MONSTERS } from "../src/game/data.ts";
 import { parseCommand } from "../src/game/parser.ts";
 import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
@@ -66,6 +67,17 @@ for (const branch of branches) {
     }),
   );
   assert(misheard.length === 0, `${branch} can say every spell in both languages ${misheard.map((spell) => spell.id).join()}`);
+}
+
+// The Berserker lives dangerously in his madness, and still the Guardian outlasts him.
+for (const level of [9, 12, 14]) {
+  const outlasts = (branch: BranchId) => {
+    let wins = 0;
+    for (let scale = 1; scale < 4.5; scale *= 1.12) for (let i = 0; i < 40; i += 1) if (autoFight(hero(branch, level, level < 12 ? 2 : 3, level < 12 ? true : "crafted"), "orc", { random: Math.random, healBelow: 0, healthPotions: 0, scale }).won) wins += 1;
+    return wins / 40;
+  };
+  const [guardian, berserker] = [outlasts("guardian"), outlasts("berserker")];
+  assert(guardian > berserker - 0.4, `the Guardian outlasts the Berserker at level ${level} (${guardian.toFixed(1)} and ${berserker.toFixed(1)})`);
 }
 
 const boss: MapMonster = { uid: "b", templateId: "orc_warlord", x: 6, y: 5, hp: MONSTERS.orc_warlord.maxHp, maxHp: MONSTERS.orc_warlord.maxHp };

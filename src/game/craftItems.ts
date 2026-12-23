@@ -6,6 +6,7 @@ const ORC: ItemPalette = { primary: "#8fa06a", secondary: "#4a3a2c", accent: "#e
 const SILK: ItemPalette = { primary: "#7d6bc4", secondary: "#3a2c5e", accent: "#dcd8ee" };
 const BRIAR: ItemPalette = { primary: "#7d9a4e", secondary: "#5e4028", accent: "#e9dfb8" };
 const VENOM: ItemPalette = { primary: "#4f9a5c", secondary: "#33403a", accent: "#c4f56a" };
+const ANCIENT: ItemPalette = { primary: "#3fb58a", secondary: "#17463c", accent: "#ffe27a" };
 const LORD: ItemPalette = { primary: "#d8574a", secondary: "#5a2024", accent: "#ffcf5a" };
 
 type Names = [en: string, pt: string];
@@ -62,6 +63,10 @@ function wear(
   ];
 }
 
+function ring(id: string, [name, namePt]: Names, minLevel: number, defBonus: number, power: number, palette: ItemPalette): [string, ItemDef] {
+  return [id, { id, name, namePt, kind: "ring", weight: 1, defBonus, power, minLevel, visual: { shape: "ring", palette }, value: 40 + minLevel * 15, aliases: [name.toLowerCase(), namePt.toLowerCase()] }];
+}
+
 function potion(id: string, [name, namePt]: Names, restores: Partial<ItemDef>, palette: ItemPalette): [string, ItemDef] {
   return [id, { id, name, namePt, kind: "consumable", weight: 3.1, visual: { shape: "potion", palette }, value: 40, aliases: [name.toLowerCase(), namePt.toLowerCase()], ...restores }];
 }
@@ -105,4 +110,19 @@ export const CRAFTED_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   wear("silk_robe", ["Silk Robe", "Manto de Seda"], "armor", 11, 22, SILK, 26, { manaRegen: 1 }, "robe"),
   wear("silk_legs", ["Silk Trousers", "Calça de Seda"], "legs", 7, 14, SILK, 20),
   wear("silk_boots", ["Silk Slippers", "Sapatos de Seda"], "boots", 5, 8, SILK, 16, { manaRegen: 1 }),
+
+  // Made with the pieces that only the AFK dungeons drop. The last ones also ask for boss crests.
+  ring("lunar_ring", ["Moon Ring", "Anel Lunar"], 4, 3, 8, { primary: "#d8f0ff", secondary: "#6a8fd0", accent: "#ffffff" }),
+  ring("iron_heart_ring", ["Iron Heart Ring", "Anel do Coração de Ferro"], 6, 6, 14, { primary: "#6d7288", secondary: "#3a3d50", accent: "#ff7a3c" }),
+  ring("ash_ring", ["Ashen Ring", "Anel das Cinzas"], 9, 8, 24, { primary: "#b7a7d8", secondary: "#4a3a63", accent: "#e8dcff" }),
+  wear("ancient_helmet", ["Ancient Helmet", "Elmo Ancestral"], "helmet", 10, 28, ANCIENT, 28, { minLevel: 12 }),
+  wear("ancient_hat", ["Ancient Hat", "Chapéu Ancestral"], "helmet", 9, 9, ANCIENT, 28, { minLevel: 12, manaRegen: 2 }, "hat"),
+  wear("ancient_armor", ["Ancient Cuirass", "Couraça Ancestral"], "armor", 17, 105, ANCIENT, 36, { minLevel: 13 }),
+  wear("ancient_robe", ["Ancient Robe", "Manto Ancestral"], "armor", 15, 22, ANCIENT, 36, { minLevel: 13, manaRegen: 2 }, "robe"),
+  weapon("ancient_mace", ["Ancient Mace", "Maça Ancestral"], 14, "club", "knight", [13, 19, 21], ANCIENT, { defense: 16, stun: 33, weight: 44 }),
+  weapon("ancient_sword", ["Ancient Sword", "Espada Ancestral"], 14, "sword", "knight", [31, 42, 52], ANCIENT, { defense: 14, weight: 44 }),
+  weapon("ancient_wand", ["Ancient Wand", "Varinha Ancestral"], 14, "wand", "mage", [28, 46, 36], ANCIENT, { range: 3, element: "energy", spellBonus: 17 }),
+  weapon("ancient_rod", ["Ancient Rod", "Cajado Ancestral"], 14, "rod", "healer", [28, 46, 36], ANCIENT, { range: 3, element: "holy", spellBonus: 20 }),
+  weapon("ancient_bow", ["Ancient Bow", "Arco Ancestral"], 14, "bow", "archer", [31, 43, 52], ANCIENT, { range: 6 }),
+  weapon("ancient_dagger", ["Ancient Dagger", "Adaga Ancestral"], 14, "dagger", "archer", [31, 43, 52], ANCIENT, { weight: 12 }),
 ]);

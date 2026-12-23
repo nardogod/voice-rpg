@@ -16,7 +16,15 @@ export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromP
   tusk: { name: "Orc Tusk", namePt: "Presa de Orc", from: "Orcs and Minotaurs", fromPt: "Orcs e Minotauros" },
   silk: { name: "Spider Silk", namePt: "Seda de Aranha", from: "Spiders and Ghouls", fromPt: "Aranhas e Carniçais" },
   crest: { name: "Warlord Crest", namePt: "Brasão do Senhor da Guerra", from: "the Warlord and the Dragon", fromPt: "Senhor da Guerra e Dragão" },
+  // One for each AFK dungeon (dungeons.ts), and nothing on the map drops them.
+  fang: { name: "Moon Fang", namePt: "Presa Lunar", from: "the Wolf Den, AFK", fromPt: "Toca dos Lobos, só no AFK" },
+  core: { name: "Iron Heart", namePt: "Coração de Ferro", from: "the Lost Mine, AFK", fromPt: "Mina Perdida, só no AFK" },
+  ash: { name: "Eternal Ash", namePt: "Cinza Eterna", from: "the Forgotten Tomb, AFK", fromPt: "Tumba Esquecida, só no AFK" },
+  rune: { name: "War Rune", namePt: "Runa de Guerra", from: "the War Camp, AFK", fromPt: "Acampamento de Guerra, só no AFK" },
+  eye: { name: "Widow's Eye", namePt: "Olho da Viúva", from: "the Widow's Nest, AFK", fromPt: "Ninho da Viúva, só no AFK" },
+  scale: { name: "Ancient Scale", namePt: "Escama Ancestral", from: "the Dragon Abyss, AFK", fromPt: "Abismo do Dragão, só no AFK" },
 };
+const DUNGEON_IDS = ["den", "mine", "tomb", "warcamp", "nest", "abyss"];
 
 const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   rat: ["hide", 1],
@@ -93,7 +101,7 @@ export const SHOP_ITEMS = [
 ];
 
 export function createProgress(): ProgressState {
-  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [] };
+  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [], dungeons: {}, shards: {} };
 }
 
 const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
@@ -123,6 +131,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     craftXp: count(source.craftXp),
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
     ...sanitizeStory(source),
+    dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
+    shards: pick(source.shards, (id) => id in MATERIALS, 1000),
   };
 }
 

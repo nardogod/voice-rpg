@@ -42,7 +42,14 @@ export const RECIPES: Recipe[] = [
   recipe("silk_legs", 4, 80, 140, { hide: 14, silk: 10 }),
   recipe("silk_robe", 5, 120, 240, { hide: 16, silk: 18 }),
   ...each(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
+  recipe("lunar_ring", 2, 60, 150, { hide: 20, fang: 2 }),
+  recipe("iron_heart_ring", 3, 80, 300, { ore: 24, core: 3 }),
+  recipe("ash_ring", 5, 120, 500, { silk: 22, ash: 3 }),
+  ...each(["ancient_helmet", "ancient_hat"], 7, 160, 700, { tusk: 34, ore: 24, rune: 3 }),
+  ...each(["ancient_armor", "ancient_robe"], 8, 200, 1000, { silk: 34, hide: 30, eye: 4 }),
+  ...each(["ancient_mace", "ancient_sword", "ancient_wand", "ancient_rod", "ancient_bow", "ancient_dagger"], 9, 250, 1500, { tusk: 40, silk: 30, crest: 5, scale: 4 }),
 ];
+const CASTER_WEAR = ["ancient_hat", "ancient_robe"];
 
 export const MAX_TRADE = 10;
 /** Total experience for each level of the trade. */
@@ -79,7 +86,8 @@ export function recipesFor(player: PlayerState): Recipe[] {
     const item = ITEMS[itemId];
     if (item.kind === "shield") return player.branch === "guardian";
     const caster = player.vocation === "mage" || player.vocation === "healer";
-    if (item.id.startsWith("silk_")) return caster;
+    if (item.kind === "ring") return true;
+    if (item.id.startsWith("silk_") || CASTER_WEAR.includes(item.id)) return caster;
     if (item.power) return !caster;
     if (player.branch === "assassin" && item.weaponFamily === "bow") return false;
     if (player.branch === "berserker" && item.weaponFamily === "club") return false;
@@ -151,6 +159,7 @@ export function craftableUpgrade(player: PlayerState): ItemDef | null {
   const better = (item: ItemDef) => {
     if (!hasQuality(item) || player.level < (item.minLevel ?? 1) || player.inventory.some((row) => row.item.id === item.id)) return false;
     if (item.kind === "weapon") return (item.attack ?? 0) > (player.equipment.weapon?.attack ?? 0);
+    if (item.kind === "ring") return (item.defBonus ?? 0) + (item.power ?? 0) > (player.equippedRing?.defBonus ?? 0) + (player.equippedRing?.atkBonus ?? 0) + (player.equippedRing?.power ?? 0);
     const slot = item.kind === "helmet" ? "head" : (item.kind as "armor" | "legs" | "boots" | "shield");
     const worth = (piece: ItemDef | null) => (piece?.defBonus ?? 0) + (piece?.power ?? 0);
     return worth(item) > worth(player.equipment[slot]);

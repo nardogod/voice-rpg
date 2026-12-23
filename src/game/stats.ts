@@ -80,7 +80,7 @@ function gearStats(player: PlayerState): CombatStats {
       0,
     );
   const { head, armor, legs, boots, shield } = player.equipment;
-  const power = [head, armor, legs, boots, shield].reduce((sum, item) => sum + gearPower(player, item), 0);
+  const power = [head, armor, legs, boots, shield, player.equippedRing].reduce((sum, item) => sum + gearPower(player, item), 0);
   const feeds = powerName(player);
   return {
     atk: (melee ? weapon?.attack ?? 0 : 0) + (player.equippedRing?.atkBonus ?? 0) + (feeds === "ATK" ? power : 0),

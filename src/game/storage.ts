@@ -1,3 +1,4 @@
+import { DUNGEONS, HUNT_STYLES, MAX_HOURS } from "./dungeons";
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
@@ -12,9 +13,7 @@ import type { LightState,
   EquipmentState,
   GameState,
   Gravestone,
-  HuntDurationId,
   HuntReport,
-  HuntZoneId,
   InventoryEntry,
   ItemDef,
   PlayerState,
@@ -190,28 +189,32 @@ function emptyAccount(): AccountSave {
   };
 }
 
-function isHuntZone(value: unknown): value is HuntZoneId {
-  return value === "meadows" || value === "caves" || value === "havoc";
-}
-
-function isHuntDuration(value: unknown): value is HuntDurationId {
-  return value === "1m" || value === "15m" || value === "30m" || value === "1h";
-}
-
+/** Hunts from before the dungeons have no dungeon and are dropped: the character is simply home. */
 function sanitizeHunt(raw: AfkHunt | null | undefined): AfkHunt | null {
-  if (!raw || typeof raw !== "object") return null;
-  if (!isHuntZone(raw.zone) || !isHuntDuration(raw.durationId)) return null;
+  if (!raw || typeof raw !== "object" || !raw.odds) return null;
+  if (!DUNGEONS.some((entry) => entry.id === raw.dungeon) || !(raw.style in HUNT_STYLES)) return null;
   const startedAt = Number(raw.startedAt);
-  const endsAt = Number(raw.endsAt);
-  if (!Number.isFinite(startedAt) || !Number.isFinite(endsAt)) return null;
+  const between = (value: unknown, min: number, max: number) => Math.max(min, Math.min(max, Number(value) || 0));
+  if (!Number.isFinite(startedAt)) return null;
   return {
     id: String(raw.id || `hunt-${startedAt}`),
-    zone: raw.zone,
-    durationId: raw.durationId,
+    dungeon: raw.dungeon,
+    style: raw.style,
     startedAt,
-    endsAt,
+    endsAt: startedAt + MAX_HOURS * 3_600_000,
     seed: Number(raw.seed) >>> 0,
+    odds: {
+      success: between(raw.odds.success, 2, 98),
+      successDry: between(raw.odds.successDry, 2, 98),
+      health: between(raw.odds.health, 0, 20),
+      mana: between(raw.odds.mana, 0, 20),
+      runMs: between(raw.odds.runMs, 12 * 60_000, 36 * 60_000),
+    },
   };
+}
+
+function sanitizeReport(raw: HuntReport | null | undefined): HuntReport | null {
+  return raw && DUNGEONS.some((entry) => entry.id === raw.dungeon) && Array.isArray(raw.skills) ? raw : null;
 }
 
 function defaultProfileName(vocation: VocationId, lang: "pt" | "en" = "pt"): string {
@@ -400,7 +403,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     gold: Math.max(0, Math.floor(Number(raw.gold) || 0)),
     depot: Array.isArray(raw.depot) ? raw.depot : serializeInv(createStarterDepot()),
     hunt: sanitizeHunt(raw.hunt),
-    huntReport: raw.huntReport ?? null,
+    huntReport: sanitizeReport(raw.huntReport),
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
     skills: sanitizeSkills(raw.skills),
     learnedSpells: sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : raw.learnedSpells),

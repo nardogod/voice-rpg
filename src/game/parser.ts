@@ -433,11 +433,11 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   ) {
     return { type: "account_open" };
   }
-  if (/\b(resgatar caca|resgatar caça|claim hunt|claim afk)\b/.test(norm) || norm === "resgatar caca") {
+  if (/\b(resgatar caca|resgatar caça|claim hunt|claim afk|voltar da masmorra|sair da masmorra|leave dungeon)\b/.test(norm) || norm === "resgatar caca") {
     return { type: "hunt_claim" };
   }
   if (
-    /\b(cacar afk|caçar afk|iniciar caca|iniciar caça|abrir caca|abrir caça|afk hunt|start hunt|hunt afk)\b/.test(norm) ||
+    /\b(cacar afk|caçar afk|iniciar caca|iniciar caça|abrir caca|abrir caça|afk hunt|start hunt|hunt afk|masmorra|masmorras|dungeon|dungeons|mapa de missoes|missoes afk|mission map)\b/.test(norm) ||
     norm === "afk" ||
     norm === "caca afk" ||
     norm === "caça afk"

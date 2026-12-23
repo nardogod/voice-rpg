@@ -43,7 +43,9 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/depot.ts` | Global Depot |
 | `src/game/death.ts` | XP loss and death drops |
 | `src/game/gravestone.ts` | Recoverable `lápide` loot |
-| `src/game/hunt.ts` | Timed AFK hunting |
+| `src/game/dungeons.ts` | AFK dungeons: odds, loot, journey |
+| `src/game/autoFight.ts` | A whole fight played by the real rules, for the odds and the balance tests |
+| `src/game/DungeonWindow.tsx` | Mission map, dungeon sheet and report |
 | `src/game/profiles.ts` | Conta character create / switch / rename |
 | `src/game/storage.ts` | `localStorage` account schema |
 | `src/game/saveCode.ts` | Base64 save export / import |
@@ -164,7 +166,7 @@ Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests i
 - **Bestiary:** 5, 25 and 75 kills give +5%, +10% and +20% damage against that monster.
 - **Shop:** steel and arcane gear are the gold sink; items sell for 40% of their price.
 - **Goal card:** `nextGoal` always returns something to do.
-- Everything is saved per profile in `progress`; saves without it load as empty. AFK hunts and shared party kills give no materials or kill credit.
+- Everything is saved per profile in `progress`; saves without it load as empty. Shared party kills give no materials or kill credit, and AFK dungeons give no kill credit.
 
 Item icons are drawn at 32x32 by `src/game/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
 
@@ -262,7 +264,7 @@ Account schema:
 
 Save export/import uses a base64 JSON code from the Conta panel.
 
-AFK hunting (`caçar afk`) runs a timed seeded simulation in Meadows, Caves, or Havoc for 1m / 15m / 30m / 1h. Claim with `resgatar caça`. Cap and death rules still apply. Learned spells and skill training are used during the simulation.
+AFK dungeons (`masmorras` or `caçar afk`; call back with `voltar da masmorra`): the character repeats one of six dungeons for up to 8 hours, even with the game closed. The odds of the three styles come from 80 simulated runs with the real combat rules, and are fixed when the character leaves. Potions in the bag are used; without them the odds drop. A defeat pays 20% of the gold and never costs items or XP. Each dungeon has a rare piece that only drops there (3%, or 25 shards), used by the ring and Ancient recipes; the Ancient weapons also need boss crests, which only active play gives.
 
 ## Real-time MMO
 
