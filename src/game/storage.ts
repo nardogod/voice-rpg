@@ -2,12 +2,14 @@ import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins"
 import { ITEMS, VOCATIONS } from "./data";
 import { statsForLevel } from "./death";
 import { createInitialState, createStarterDepot, unequipBerserkerShield } from "./helpers";
+import { unequipIllegalWeapon } from "./weapons";
 import { migrateBranchId, migrateVocationId } from "./vocations";
 import type {
   AfkHunt,
   BranchId,
   EquipmentState,
   GameState,
+  Gravestone,
   HuntDurationId,
   HuntReport,
   HuntZoneId,
@@ -24,6 +26,14 @@ export const VOICE_PREF_KEY = "voice-rpg-voice-minimized";
 export interface SavedStack {
   id: string;
   qty: number;
+}
+
+export interface SavedGravestone {
+  id: string;
+  x: number;
+  y: number;
+  diedAt: number;
+  items: SavedStack[];
 }
 
 export interface SavedEquipment {
@@ -58,6 +68,7 @@ export interface SavedProfile {
   depot: SavedStack[];
   hunt: AfkHunt | null;
   huntReport: HuntReport | null;
+  gravestones: SavedGravestone[];
 }
 
 export interface AccountSave {
@@ -218,6 +229,7 @@ function profileFromLegacyCharacter(
     depot,
     hunt: null,
     huntReport: null,
+    gravestones: [],
   };
 }
 
@@ -246,6 +258,36 @@ function migrateLegacySave(raw: LegacySaveData): AccountSave {
     activeProfileId: active?.id ?? "",
     profiles,
   };
+}
+
+export function serializeGravestones(stones: Gravestone[] | undefined): SavedGravestone[] {
+  if (!Array.isArray(stones)) return [];
+  return stones
+    .map((stone) => ({
+      id: String(stone.id || `grave-${stone.diedAt}-${stone.x}-${stone.y}`),
+      x: Math.floor(Number(stone.x) || 0),
+      y: Math.floor(Number(stone.y) || 0),
+      diedAt: Math.floor(Number(stone.diedAt) || 0),
+      items: serializeInv(stone.items ?? []),
+    }))
+    .filter((stone) => stone.items.length > 0);
+}
+
+export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gravestone[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Gravestone[] = [];
+  for (const row of rows) {
+    const items = deserializeInv(row?.items);
+    if (items.length === 0) continue;
+    out.push({
+      id: String(row?.id || `grave-${row?.diedAt}-${row?.x}-${row?.y}`),
+      x: Math.floor(Number(row?.x) || 0),
+      y: Math.floor(Number(row?.y) || 0),
+      diedAt: Math.floor(Number(row?.diedAt) || 0),
+      items,
+    });
+  }
+  return out;
 }
 
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
@@ -278,6 +320,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     depot: Array.isArray(raw.depot) ? raw.depot : serializeInv(createStarterDepot()),
     hunt: sanitizeHunt(raw.hunt),
     huntReport: raw.huntReport ?? null,
+    gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
   };
 }
 
@@ -297,6 +340,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     depot: serializeInv(state.depot),
     hunt: state.hunt,
     huntReport: state.huntReport,
+    gravestones: serializeGravestones(state.gravestones),
   };
 }
 
@@ -414,35 +458,41 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
   const restored = deserializeEquipment(profile.equipment, fresh.player.equipment);
   const stats = statsForLevel({ ...fresh.player, vocation: profile.vocation }, profile.level);
   const depot = convertCoinStacks(deserializeInv(profile.depot));
+  const restoredPlayer = unequipBerserkerShield({
+    ...fresh.player,
+    vocation: profile.vocation,
+    branch: profile.branch,
+    level: profile.level,
+    xp: profile.xp,
+    nextXp: stats.nextXp,
+    maxHp: stats.maxHp,
+    maxMana: stats.maxMana,
+    hp: Math.min(stats.maxHp, Math.max(profile.hp, 0) || stats.maxHp),
+    mana: Math.min(stats.maxMana, Math.max(profile.mana, 0)),
+    inventory,
+    gold: goldFromStacks(inventory),
+    equipment: restored.equipment,
+    equippedWeapon: restored.equipment.weapon,
+    equippedRing: restored.ring,
+    dead: false,
+    x: 5,
+    y: 8,
+  });
+  const cleaned = unequipIllegalWeapon(restoredPlayer, depot.length > 0 ? depot : fresh.depot);
   return {
     ...fresh,
     started: state.started,
     accountName: account.accountName,
     profileId: profile.id,
     profileName: profile.name,
-    depot: depot.length > 0 ? depot : fresh.depot,
+    depot: cleaned.depot,
     hunt: profile.hunt,
     huntReport: profile.huntReport,
-    player: unequipBerserkerShield({
-      ...fresh.player,
-      vocation: profile.vocation,
-      branch: profile.branch,
-      level: profile.level,
-      xp: profile.xp,
-      nextXp: stats.nextXp,
-      maxHp: stats.maxHp,
-      maxMana: stats.maxMana,
-      hp: Math.min(stats.maxHp, Math.max(profile.hp, 0) || stats.maxHp),
-      mana: Math.min(stats.maxMana, Math.max(profile.mana, 0)),
-      inventory,
-      gold: goldFromStacks(inventory),
-      equipment: restored.equipment,
-      equippedWeapon: restored.equipment.weapon,
-      equippedRing: restored.ring,
-      dead: false,
-      x: 5,
-      y: 8,
-    }),
+    gravestones: deserializeGravestones(profile.gravestones),
+    player: {
+      ...cleaned.player,
+      gold: goldFromStacks(cleaned.player.inventory),
+    },
   };
 }
 

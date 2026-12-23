@@ -212,6 +212,7 @@ export function simulateAfkHunt(state: GameState, lang: Lang, random?: () => num
   let leftBehind: HuntLootLine[] = [];
   let died = false;
   let deathReport = null as HuntReport["deathReport"];
+  let gravestones = state.gravestones;
 
   for (let i = 0; i < encounters; i++) {
     const monster = pickMonster(hunt.zone, rng);
@@ -232,6 +233,7 @@ export function simulateAfkHunt(state: GameState, lang: Lang, random?: () => num
         y: 8,
       };
       deathReport = penalty.report;
+      gravestones = penalty.state.gravestones;
       break;
     }
     monstersDefeated += 1;
@@ -281,6 +283,7 @@ export function simulateAfkHunt(state: GameState, lang: Lang, random?: () => num
       hunt: null,
       huntReport: report,
       deathReport: deathReport,
+      gravestones,
       activeMonsterUid: null,
       combatTurn: null,
     },
@@ -347,13 +350,25 @@ export function formatHuntReport(report: HuntReport, lang: Lang): string {
           .filter(Boolean)
           .join(", ");
   if (lang === "pt") {
+    const grave =
+      report.died && (report.deathReport?.drops.length ?? 0) > 0
+        ? ` Você morreu em (${report.deathReport?.x}, ${report.deathReport?.y})! Seus itens caídos ficaram na sua lápide — volte lá para recuperar.`
+        : report.died
+          ? ` Você morreu em (${report.deathReport?.x}, ${report.deathReport?.y}).`
+          : "";
     const death = report.died
-      ? ` Penalidade de morte: perdeu ${report.deathReport?.xpLost ?? 0} XP. O Depot permanece 100% seguro.`
+      ? ` Penalidade de morte: perdeu ${report.deathReport?.xpLost ?? 0} XP. O Depot permanece 100% seguro.${grave}`
       : ` XP ganho: ${report.xpGained}.`;
     return `Relatório de Caça: ${zone} · ${duration}. Monstros derrotados: ${report.monstersDefeated}.${death} Moedas na mochila: ${report.coinsCollected}. Itens: ${items}. Deixado para trás por falta de Cap: ${left}.`;
   }
+  const grave =
+    report.died && (report.deathReport?.drops.length ?? 0) > 0
+      ? ` You died at (${report.deathReport?.x}, ${report.deathReport?.y})! Your dropped items remain on your gravestone — return there to recover them.`
+      : report.died
+        ? ` You died at (${report.deathReport?.x}, ${report.deathReport?.y}).`
+        : "";
   const death = report.died
-    ? ` Death penalty: lost ${report.deathReport?.xpLost ?? 0} XP. The Depot remains 100% safe.`
+    ? ` Death penalty: lost ${report.deathReport?.xpLost ?? 0} XP. The Depot remains 100% safe.${grave}`
     : ` XP gained: ${report.xpGained}.`;
   return `Hunt Report: ${zone} · ${duration}. Monsters defeated: ${report.monstersDefeated}.${death} Coins in backpack: ${report.coinsCollected}. Items: ${items}. Left behind for lack of Cap: ${left}.`;
 }

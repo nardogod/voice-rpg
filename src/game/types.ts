@@ -150,6 +150,7 @@ export interface ItemDef {
   range?: number;
   weight: number;
   weaponFamily?: WeaponFamily;
+  allowedVocations?: VocationId[];
   visual: ItemVisual;
   value: number;
   aliases: string[];
@@ -313,6 +314,16 @@ export interface DeathReport {
   nextLevel: number;
   drops: DeathDrop[];
   depotSafe: boolean;
+  x: number;
+  y: number;
+}
+
+export interface Gravestone {
+  id: string;
+  x: number;
+  y: number;
+  diedAt: number;
+  items: InventoryEntry[];
 }
 
 export type HuntZoneId = "meadows" | "caves" | "havoc";
@@ -362,6 +373,7 @@ export interface GameState {
   combatTurn: CombatTurnState | null;
   effects: CombatEffects;
   deathReport: DeathReport | null;
+  gravestones: Gravestone[];
   hunt: AfkHunt | null;
   huntReport: HuntReport | null;
   logs: LogEntry[];
@@ -389,6 +401,7 @@ export type GameAction =
   | { type: "rest" }
   | { type: "buy"; itemId: "health_potion" | "mana_potion" }
   | { type: "respawn" }
+  | { type: "recover_gravestone" }
   | { type: "blocked"; reason: string }
   | { type: "class_switch"; vocation: VocationId; branch: BranchId };
 

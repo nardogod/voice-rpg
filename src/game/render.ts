@@ -4,6 +4,7 @@ import type {
   CombatFx,
   FloatingFx,
   GameState,
+  Gravestone,
   ItemDef,
   Lang,
   MapMonster,
@@ -11,6 +12,23 @@ import type {
   SpellFlash,
   TileType,
 } from "./types";
+
+export function drawGravestone(ctx: CanvasRenderingContext2D, stone: Gravestone) {
+  const px = stone.x * TILE_PX;
+  const py = stone.y * TILE_PX;
+  ctx.fillStyle = "#4e3b28";
+  ctx.fillRect(px + 5, py + 23, 22, 6);
+  ctx.fillStyle = "#8d969c";
+  ctx.fillRect(px + 10, py + 8, 12, 16);
+  ctx.fillRect(px + 12, py + 5, 8, 4);
+  ctx.fillStyle = "#cfd8dc";
+  ctx.fillRect(px + 11, py + 9, 10, 2);
+  ctx.fillStyle = "#eceff1";
+  ctx.fillRect(px + 15, py + 10, 2, 9);
+  ctx.fillRect(px + 13, py + 13, 6, 2);
+  ctx.fillStyle = "#546e7a";
+  ctx.fillRect(px + 10, py + 22, 12, 2);
+}
 
 export function drawTile(
   ctx: CanvasRenderingContext2D,
@@ -402,6 +420,10 @@ export function renderWorld(
   ctx.fillText(lang === "pt" ? "PLANÍCIES DO CAOS" : "PLAINS OF HAVOC", 392, 14);
   ctx.fillText(lang === "pt" ? "VILA SEGURA" : "SAFE VILLAGE", 10, 376);
   ctx.fillText(lang === "pt" ? "CAMPOS" : "MEADOWS", 308, 376);
+
+  for (const stone of state.gravestones ?? []) {
+    if (stone.items.length > 0) drawGravestone(ctx, stone);
+  }
 
   for (const m of state.monsters) {
     drawMonster(ctx, m, m.uid === state.activeMonsterUid, now);

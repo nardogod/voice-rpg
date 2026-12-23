@@ -117,6 +117,13 @@ assert(
 );
 assert(alwaysDrop.report.depotSafe, "death report confirms Depot safety");
 assert(alwaysDrop.state.player.dead && alwaysDrop.state.player.hp === 0, "death penalty leaves the player dead");
+assert(alwaysDrop.state.gravestones.length === 1, "dropped death loot is stored on a gravestone");
+assert(
+  alwaysDrop.report.drops.every((drop) =>
+    alwaysDrop.state.gravestones[0].items.some((entry) => entry.item.id === drop.itemId && entry.qty >= drop.qty),
+  ),
+  "gravestone keeps every dropped stack instead of deleting it",
+);
 assert(
   formatDeathReport(alwaysDrop.report, "pt").includes("Depot permanece 100% seguro"),
   "death report text confirms Depot safety",

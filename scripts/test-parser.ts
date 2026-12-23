@@ -435,6 +435,31 @@ const cases: Case[] = [
     expect: (cmd) => cmd?.type === "depot_withdraw" && /wand/i.test(cmd.itemQuery),
   },
   {
+    input: "recuperar lápide",
+    describe: "recuperar lapide recovers the gravestone",
+    expect: (cmd) => cmd?.type === "recover_gravestone",
+  },
+  {
+    input: "pegar lápide",
+    describe: "pegar lapide recovers the gravestone",
+    expect: (cmd) => cmd?.type === "recover_gravestone",
+  },
+  {
+    input: "abrir lápide",
+    describe: "abrir lapide recovers the gravestone",
+    expect: (cmd) => cmd?.type === "recover_gravestone",
+  },
+  {
+    input: "pegar itens",
+    describe: "pegar itens recovers gravestone loot",
+    expect: (cmd) => cmd?.type === "recover_gravestone",
+  },
+  {
+    input: "descansar",
+    describe: "descansar still rests at the fountain",
+    expect: (cmd) => cmd?.type === "rest",
+  },
+  {
     input: "equipar clava",
     ctx: { ...exploreCtx, vocation: "knight", inventory: knight.player.inventory },
     describe: "equipar clava equips the club",

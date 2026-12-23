@@ -169,6 +169,9 @@ assert(
   deathResult.state.depot,
 );
 assert(deathResult.report.depotSafe, "AFK death report confirms Depot safety");
+if ((deathResult.report.deathReport?.drops.length ?? 0) > 0) {
+  assert(deathResult.state.gravestones.length > 0, "AFK death leaves a recoverable gravestone", deathResult.state.gravestones);
+}
 
 if (failed > 0) {
   console.error(`\n${failed} profile/hunt test(s) failed`);

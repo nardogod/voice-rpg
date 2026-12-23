@@ -19,6 +19,7 @@ import type {
   SpellDef,
   VocationId,
 } from "./types";
+import { unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
 export const POISON_TICKS = 3;
@@ -324,7 +325,9 @@ export function switchClass(
     };
   }
   const hadShield = Boolean(state.player.equipment.shield);
-  const player = applyClassLoadout(state.player, vocation, branch);
+  const loaded = applyClassLoadout(state.player, vocation, branch);
+  const cleaned = unequipIllegalWeapon(loaded, state.depot);
+  const player = cleaned.player;
   const vocName = lang === "pt" ? voc.namePt : voc.name;
   const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
   const weaponName = lang === "pt" ? branchDef.starterWeapon.namePt : branchDef.starterWeapon.name;
@@ -339,6 +342,7 @@ export function switchClass(
     state: {
       ...state,
       player,
+      depot: cleaned.depot,
       effects: EMPTY_EFFECTS,
     },
     message:
