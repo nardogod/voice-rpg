@@ -389,6 +389,12 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "learn_spell", query: learnMatch[1].trim() };
   }
 
+  if (/^(?:entrar|entra|entre|entrar na (?:masmorra|dungeon|cripta)|usar (?:a )?chave|abrir (?:a )?porta|enter|enter (?:the )?dungeon|use (?:the )?key)$/.test(norm)) {
+    return { type: "crawl_enter" };
+  }
+  if (/^(?:desistir|desisto|desiste|desistir da (?:masmorra|dungeon)|sair da (?:masmorra|dungeon)|give up|leave dungeon)$/.test(norm)) {
+    return { type: "crawl_quit" };
+  }
   if (/^(?:retorno|retornar|retorna|retorne|return home|recall|voltar para (?:a )?(?:cidade|vila))$/.test(norm)) {
     return { type: "recall" };
   }

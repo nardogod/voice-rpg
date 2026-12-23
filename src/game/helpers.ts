@@ -237,6 +237,7 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   ashlands: ["Terras de Escória", "Slag Lands"],
   glacier: ["Geleira Muda", "Mute Glacier"],
   sanctum: ["Templo do Eclipse", "Temple of the Eclipse"],
+  belfry: ["Cripta do Sineiro", "The Ringer's Crypt"],
 };
 
 export function getZoneName(zone: ZoneId, lang: Lang): string {

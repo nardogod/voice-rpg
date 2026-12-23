@@ -70,6 +70,12 @@ export const TRACKS = {
     melody: `B4:2 D5 C#5|B4:1.5 A4:.5 G4:2|E4:2 G4 B4|A#4:3 -|D5:2 F#5 E5|D5:1.5 C#5:.5 A4:2|G4 B4 E5:2|C#5:3 -
       |B4:2 D5 G5|F#5:1.5 E5:.5 D5:2|E5:2 B4 G4|F#4:3 -|G4 B4 D5:2|E5 D5 B4 G4|A#4:2 C#5 F#4|B4:3 -`,
   },
+  belfry: {
+    name: "O Sino que Não Para", bpm: 66, meter: 4, lead: "bell", backing: "strings", pattern: "0...2.1.", drum: "heart", pad: true,
+    chords: "Cm Cm Ab G Cm Fm Ab G Eb Bb Ab Cm Fm Cm G Cm",
+    melody: `C5:3 G4|Eb5:2 D5 C5|C5:1.5 Eb5:.5 Ab4:2|G4:3 -|G5:2 Eb5 C5|Ab4:2 C5 F5|Eb5:1.5 D5:.5 C5 Ab4|B4:3 -
+      |G4:2 Bb4 Eb5|D5:1.5 F5:.5 Bb4:2|C5 Ab4 C5 Eb5|G5:3 -|F5:1.5 Eb5:.5 C5:2|Eb5 C5 G4:2|D5 B4 G4 B4|C5:3 -`,
+  },
   desert: {
     name: "Caravana de Salim", bpm: 104, meter: 4, lead: "reed", backing: "lute", pattern: "0.232.31", drum: "sand", pad: false,
     chords: "E E F E Am G F E Dm Am F E Dm F E E",

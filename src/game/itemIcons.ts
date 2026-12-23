@@ -308,6 +308,13 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
       .dots(mix(c.primary, LIGHT, 0.6), [18, 23], [20, 20], [15, 25]);
   },
   // A ring is the smallest thing in the bag, so it gets a third of the slot.
+  key(p, c) {
+    p.solid(line(16, 14, 16, 27, 2.8), c.primary, 1.4, "metal")
+      .solid(poly([17, 21], [22, 21], [22, 23.4], [17, 23.4]), c.primary, 1, "metal")
+      .solid(poly([17, 25], [21, 25], [21, 27.4], [17, 27.4]), c.secondary, 1, "metal")
+      .solid(ring(16, 9, 6, 6, 3), c.primary, 1.6, "metal")
+      .solid(oval(16, 9, 2), c.accent, 1.4, "gloss");
+  },
   ring(p, c) {
     p.solid(ring(16, 18.4, 4.3, 4.1, 2.3), c.primary, 1.2, "metal")
       .solid(line(14.2, 14.2, 17.8, 14.2, 1.9), c.secondary, 1, "metal")

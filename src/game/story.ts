@@ -1,3 +1,4 @@
+import { crawlBarrier, gateIsOpen } from "./crawl";
 import { MAX_LEVEL } from "./config";
 import { addGoldValue } from "./coins";
 import { canCarry, overweightMessage } from "./capacity";
@@ -355,10 +356,13 @@ export const hasGateKey = (player: PlayerState): boolean => player.progress.stor
 export function canStepOn(player: PlayerState, x: number, y: number): boolean {
   const tile = TILE_GRID[y]?.[x];
   if (tile === undefined) return false;
+  if (tile === "crawl_gate") return gateIsOpen(player, x);
   return isWalkable(tile) || (tile === "gate" && hasGateKey(player));
 }
 
-export function blockedBy(x: number, y: number, lang: Lang): string | null {
+export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang): string | null {
+  const crawl = crawlBarrier(player, x, y, lang);
+  if (crawl) return crawl;
   if (TILE_GRID[y]?.[x] === "gate") {
     return lang === "pt"
       ? "O portão da Fortaleza Orc está trancado. A chave faz parte da história: siga os capítulos no diário."
@@ -367,8 +371,8 @@ export function blockedBy(x: number, y: number, lang: Lang): string | null {
   return null;
 }
 
-/** Bosses behind the gate are no use as contracts for somebody who cannot get in. */
-export const canMeet = (player: PlayerState, templateId: string): boolean => !["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player);
+/** Bosses behind the gate or a dungeon key are no use as contracts for somebody who cannot get in. */
+export const canMeet = (player: PlayerState, templateId: string): boolean => templateId !== "bell_ringer" && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
 
 // ---------------------------------------------------------------- talking
 

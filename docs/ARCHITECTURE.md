@@ -363,3 +363,11 @@ GitHub Pages: pushes to `main` run `.github/workflows/deploy-pages.yml` (`npm ci
 ## Fleeing and the way home
 
 `escape.ts`: the chance to flee is 65% at equal levels, 4 points per level of difference, plus the class, the monster (swift, boss), whether it is held, and 15 for each failed try. It stays between 10% and 95%, and the Flee button shows it. "Retorno" takes everyone to the village outside a fight: all the mana (at least half must be there), 10 gold plus 10 per level, twenty minutes of wait saved in `progress.recallAt`.
+
+## Dungeons people walk through
+
+`crawl.ts` holds the rules and `CRAWL` the data of the first one, the Ringer's Crypt (level 8, one person). Its three rooms are the fifth row of the world grid (`ROOMS` in `world.ts`), off the world map. The run lives in `player.run` and is never saved: closing the game loses the key.
+
+A key (dropped in the crypt, tradeable, 150 gold at the merchant) opens the door. For ten seconds walking back returns it; then the door shuts. A room bars both its doors until it is clear. Gold, items and materials wait in the chest; experience is kept at once. Giving up and the spell home leave everything behind, and neither works in a fight. The boss cannot be fled. The dead leave their grave outside, by the door.
+
+Online, dungeon monsters are never announced and friends see the player waiting at the door.

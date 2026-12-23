@@ -1,4 +1,5 @@
 import { goldFromStacks } from "../src/game/coins.ts";
+import { CRAWL } from "../src/game/crawl.ts";
 import { GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/data.ts";
 import { LORE } from "../src/game/creatures.ts";
 import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
@@ -36,7 +37,7 @@ for (const quest of QUESTS) {
   }
 }
 assert(QUESTS.every((quest) => Object.keys(quest.reward.items ?? {}).every((id) => ITEMS[id])), "every reward exists");
-assert(Object.keys(MONSTERS).every((id) => LORE[id] && INITIAL_SPAWNS.some((spawn) => spawn.templateId === id)), "every creature has a page and a place in the world");
+assert(Object.keys(MONSTERS).every((id) => LORE[id] && [...INITIAL_SPAWNS, ...CRAWL.spawns].some((spawn) => spawn.templateId === id)), "every creature has a page and a place in the world");
 assert(QUESTS.every((quest) => Object.keys(quest.items).every((id) => (QUEST_ITEMS[id].from?.monsters ?? []).every((monster) => MONSTERS[monster].level <= quest.level + 1))), "no quest asks for a monster far above its level");
 
 // One errand from start to finish
@@ -69,7 +70,7 @@ assert(visibleSpots(cook).length === 0, "with enough of them, the rest is left a
 const gate = { x: 0, y: 0 };
 TILE_GRID.forEach((row, y) => row.forEach((tile, x) => tile === "gate" && Object.assign(gate, { x, y })));
 let hero = fresh(14);
-assert(!canStepOn(hero, gate.x, gate.y) && Boolean(blockedBy(gate.x, gate.y, "pt")) && !contractOffers(hero).some((offer) => ["orc_warlord", "dragon"].includes(offer.templateId)), "the gate is shut, and nobody hires you for what lies behind it");
+assert(!canStepOn(hero, gate.x, gate.y) && Boolean(blockedBy(hero, gate.x, gate.y, "pt")) && !contractOffers(hero).some((offer) => ["orc_warlord", "dragon"].includes(offer.templateId)), "the gate is shut, and nobody hires you for what lies behind it");
 for (const quest of QUESTS) {
   assert(questStatus(hero, quest) === "offer", `${quest.id} is on offer when its turn comes`, questStatus(hero, quest));
   assert(talkEntries(hero, quest.giver, "pt").some((entry) => entry.quest.id === quest.id && entry.status === "offer"), `${quest.id}: the giver tells it`);

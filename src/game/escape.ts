@@ -10,8 +10,9 @@ const PER_TRY = 15;
 
 /** Chance to flee in percent, or 0 in a web. A failed try makes the next one easier. */
 export function fleeChance(player: PlayerState, templateId: string, effects: CombatEffects): number {
-  if (effects.webTicks > 0) return 0;
   const monster = MONSTERS[templateId];
+  // The chamber of a dungeon boss is shut.
+  if (effects.webTicks > 0 || (player.run && monster.boss)) return 0;
   const held = effects.snareTicks > 0 || effects.blindTicks > 0 || effects.dazeActions > 0;
   const chance =
     EVEN_CHANCE +

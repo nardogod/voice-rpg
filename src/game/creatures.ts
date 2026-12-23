@@ -45,7 +45,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 118, minAtk: 17, maxAtk: 23, xp: 80, minGold: 18, maxGold: 28,
     weak: ["fire", "holy"], resist: ["death"],
     bodyColor: "#e4ddc8", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "torch", chance: 0.3 }, { itemId: "brass_shield", chance: 0.14 }, { itemId: "iron_sword", chance: 0.2 }],
+    drops: [{ itemId: "torch", chance: 0.3 }, { itemId: "brass_shield", chance: 0.14 }, { itemId: "iron_sword", chance: 0.2 }, { itemId: "ringer_key", chance: 0.03 }],
   },
   orc_spearman: {
     id: "orc_spearman", name: "Orc Spearman", namePt: "Orc Lanceiro", level: 6, zone: "warroad", wits: ["throw"],
@@ -60,7 +60,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 200, minAtk: 23, maxAtk: 30, xp: 148, minGold: 26, maxGold: 42,
     weak: ["fire", "holy"], resist: ["death"],
     bodyColor: "#7d8a78", eyeColor: "#ffd23f",
-    drops: [{ itemId: "mana_potion", chance: 0.4 }, { itemId: "runic_wand", chance: 0.18 }, { itemId: "dwarf_ring", chance: 0.1 }],
+    drops: [{ itemId: "mana_potion", chance: 0.4 }, { itemId: "runic_wand", chance: 0.18 }, { itemId: "dwarf_ring", chance: 0.1 }, { itemId: "ringer_key", chance: 0.05 }],
   },
   orc_shaman: {
     id: "orc_shaman", name: "Orc Shaman", namePt: "Orc Xamã", level: 8, zone: "warroad", wits: ["throw", "guard", "tend"], magic: { pt: "Reza de Guerra", en: "War Prayer", element: "energy" },
@@ -98,7 +98,14 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 390, minAtk: 33, maxAtk: 41, xp: 480, minGold: 120, maxGold: 200,
     weak: ["holy", "fire"], resist: ["death", "ice"],
     bodyColor: "#3a2a52", eyeColor: "#b8ff5a",
-    drops: [{ itemId: "strong_mana_potion", chance: 1 }, { itemId: "arcane_hat", chance: 0.2 }, { itemId: "arcane_robe", chance: 0.1 }],
+    drops: [{ itemId: "strong_mana_potion", chance: 1 }, { itemId: "arcane_hat", chance: 0.2 }, { itemId: "arcane_robe", chance: 0.1 }, { itemId: "ringer_key", chance: 0.25 }],
+  },
+  bell_ringer: {
+    id: "bell_ringer", name: "The Ringer", namePt: "O Sineiro", boss: true, level: 9, zone: "belfry", wits: ["charge", "summon", "freeze"], magic: { pt: "Dobre Fúnebre", en: "Funeral Toll", element: "death" },
+    maxHp: 380, minAtk: 27, maxAtk: 34, xp: 560, minGold: 90, maxGold: 140,
+    weak: ["holy", "energy"], resist: ["death", "earth"],
+    bodyColor: "#5a5468", eyeColor: "#8ff5d0",
+    drops: [{ itemId: "strong_health_potion", chance: 1 }, { itemId: "steel_helmet", chance: 0.2 }, { itemId: "arcane_hat", chance: 0.2 }],
   },
   dragon: {
     id: "dragon", name: "Dragon", namePt: "Dragão", boss: true, level: 14, zone: "lair", wits: ["charge", "throw", "rage"], magic: { pt: "Baforada", en: "Fire Breath", element: "fire" },
@@ -144,5 +151,6 @@ export const LORE: Record<string, { type: CreatureClass; pt: string; en: string 
   cyclops: { type: "giant", pt: "Enxerga mal de longe, mas acerta uma rocha em qualquer barulho.", en: "Sees poorly from afar, but can hit any noise with a boulder." },
   necromancer: { type: "humanoid", pt: "Prometeu um exército de mortos ao Senhor da Guerra. A cripta foi o adiantamento.", en: "Promised the Warlord an army of the dead. The crypt was the down payment." },
   orc_warlord: { type: "humanoid", pt: "Uniu as tribos com um chifre que não foi feito por orcs.", en: "United the tribes with a horn no orc ever made." },
+  bell_ringer: { type: "undead", pt: "Tocou o sino no enterro de Aldemar e ninguém lhe disse que podia parar. Quando ele ergue o martelo, proteja-se.", en: "Rang the bell at Aldemar's burial and nobody told him he could stop. When the hammer goes up, shield yourself." },
   dragon: { type: "dragon", pt: "Dormia sob a montanha havia trezentos anos. O chifre de guerra era o despertador.", en: "It slept under the mountain for three hundred years. The war horn was the alarm." },
 };

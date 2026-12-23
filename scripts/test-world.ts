@@ -1,4 +1,4 @@
-import { EXITS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/data.ts";
+import { EXITS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, WORLD_H, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/data.ts";
 import { chebyshev, findKiteStep, stepMonsterToward } from "../src/game/combat.ts";
 import { createInitialState, getZoneAt, isWalkable, sameScreen } from "../src/game/helpers.ts";
 import type { MapMonster } from "../src/game/types.ts";
@@ -11,9 +11,9 @@ function assert(ok: boolean, describe: string, detail?: unknown) {
   failed += 1;
   console.error(`FAIL  ${describe}`, detail === undefined ? "" : JSON.stringify(detail));
 }
-const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && (isWalkable(TILE_GRID[y][x]) || TILE_GRID[y][x] === "gate");
+const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < WORLD_H && (isWalkable(TILE_GRID[y][x]) || TILE_GRID[y][x] === "gate");
 
-assert(TILE_GRID.length === MAP_H && TILE_GRID.every((row) => row.length === MAP_W), "the world grid is complete");
+assert(TILE_GRID.length === MAP_H && MAP_H > WORLD_H && TILE_GRID.every((row) => row.length === MAP_W), "the world grid is complete");
 
 const { player } = createInitialState("knight", true, "pt", "guardian");
 const seen = new Set([`${player.x},${player.y}`]);

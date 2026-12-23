@@ -39,6 +39,8 @@ import {
 } from "./game/combat";
 import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capacity";
 import { COMBAT_FX_MS, LEVEL_UP_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
+import { CRAWL, dropRun, enterCrawl, isCrawlMonster, leaveInTime, openChest, quitCrawl, recordCrawlKill, sealCrawl, secondsLeft } from "./game/crawl";
+import { CrawlBar } from "./game/CrawlBar";
 import { RECALL_ID, castRecall, fleeChance, recallMana, recallMinutes, recallPrice } from "./game/escape";
 import { goldFromStacks, spendGoldValue } from "./game/coins";
 import { applyDeathPenalty, formatDeathReport, statsForLevel } from "./game/death";
@@ -591,6 +593,17 @@ export default function App() {
     peersRef.current = peers;
   }, [peers]);
 
+  // The dungeon door: a countdown on the screen, and then it shuts.
+  const doorOpen = Boolean(game.player.run && !game.player.run.sealed);
+  useEffect(() => {
+    if (!doorOpen) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+      if (secondsLeft(gameRef.current.player, Date.now()) === 0) runActionRef.current({ type: "crawl_seal" });
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [doorOpen]);
+
   // Grey life drains by itself while nobody is fighting; in a fight it drains by rounds.
   const fading = Boolean(game.player.overheal) && !game.activeMonsterUid;
   useEffect(() => {
@@ -722,7 +735,8 @@ export default function App() {
     const state = gameRef.current;
     if (!state.started) return;
     publishMmo(
-      presenceFromPlayer(state.player, {
+      // Friends see somebody in a dungeon waiting at its door.
+      presenceFromPlayer(state.player.run ? { ...state.player, ...CRAWL.outside } : state.player, {
         id: playerIdRef.current,
         name: state.profileName,
       }),
@@ -1348,7 +1362,7 @@ export default function App() {
       monster,
     );
     const xpGain = partyXpWithBonus(tpl.xp, partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
-    const journey = recordKill(player, tpl.id, curLang);
+    const journey = recordKill(player, tpl.id, curLang, !player.run);
     player = journey.player;
     let nextXp = player.xp + xpGain + journey.xp;
     let nextLevel = player.level;
@@ -1357,7 +1371,10 @@ export default function App() {
     let nextMaxMana = player.maxMana;
     let nextHp = player.hp;
     let nextMana = player.mana;
-    let nextGoldGain = goldGain + journey.gold;
+    /** In a dungeon the loot waits in the chest. */
+    const inRun = player.run !== undefined;
+    const forChest: ItemDef[] = [];
+    let nextGoldGain = (inRun ? 0 : goldGain) + journey.gold;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
 
@@ -1371,6 +1388,10 @@ export default function App() {
     for (const drop of tpl.drops) {
       if (Math.random() <= drop.chance) {
         const item = ITEMS[drop.itemId];
+        if (inRun) {
+          forChest.push(item);
+          continue;
+        }
         const loot = tryAddItem({ ...player, inventory: nextInv }, item, 1, curLang);
         nextInv = loot.player.inventory;
         const iName = curLang === "pt" ? item.namePt : item.name;
@@ -1382,6 +1403,11 @@ export default function App() {
     }
 
     lootLines.push(...journey.lines);
+    if (inRun) {
+      const counted = recordCrawlKill(player, monster, goldGain, forChest, curLang);
+      player = counted.player;
+      lootLines.push(...counted.lines);
+    }
 
     const nextQuests = quests.map((q: QuestState) => {
       if (q.completed || !q.targetIds.includes(tpl.id)) return q;
@@ -1520,6 +1546,8 @@ export default function App() {
     (monstersBefore: MapMonster[]) => {
       const afterMonsters = gameRef.current.monsters;
       for (const before of monstersBefore) {
+        // A dungeon belongs to whoever is in it.
+        if (isCrawlMonster(before.uid)) continue;
         const after = afterMonsters.find((monster) => monster.uid === before.uid);
         if (!after) {
           const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
@@ -2262,6 +2290,7 @@ export default function App() {
           let engaged: MapMonster | null = null;
           let hitWall = false;
           let barrier: string | null = null;
+          let doorway: string | null = null;
           let walker = prev.player;
           const found: string[] = [];
           bumped = null;
@@ -2273,8 +2302,9 @@ export default function App() {
             const ny = cy + dy;
             if (!canStepOn(walker, nx, ny)) {
               hitWall = true;
+              doorway = TILE_GRID[ny]?.[nx] === "chest" || (TILE_GRID[ny]?.[nx] === "crawl_door" && prev.player.run !== undefined) ? TILE_GRID[ny][nx] : null;
               bumped = npcAt(nx, ny)?.id ?? null;
-              barrier = blockedBy(nx, ny, curLang);
+              barrier = blockedBy(walker, nx, ny, curLang);
               break;
             }
             const mon = prev.monsters.find((m: MapMonster) => m.x === nx && m.y === ny);
@@ -2322,6 +2352,16 @@ export default function App() {
               exploreStepsRef.current -= 3;
               nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + 1);
               nextPlayer.mana = Math.min(nextPlayer.maxMana, nextPlayer.mana + 1);
+            }
+          }
+
+          if (doorway) {
+            const here = { ...prev, player: nextPlayer };
+            const left = doorway === "chest" ? openChest(here, curLang) : leaveInTime(here, curLang);
+            if (left?.ok) {
+              spokenSummary = left.message;
+              queueSfx(doorway === "chest" ? () => playVictorySfx(false) : playStepSfx);
+              return { ...left.state, logs: addLog(prev.logs, "loot", left.message), nextLogId: logId };
             }
           }
 
@@ -2771,6 +2811,14 @@ export default function App() {
           };
         }
 
+        if (action.type === "crawl_enter" || action.type === "crawl_seal" || action.type === "crawl_quit") {
+          const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
+          if (!result.message) return prev;
+          spokenSummary = result.message;
+          queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+          return { ...result.state, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: logId };
+        }
+
         if (action.type === "recall") {
           const result = castRecall(prev.player, prev.activeMonsterUid !== null, Date.now(), curLang);
           spokenSummary = result.message;
@@ -2779,7 +2827,12 @@ export default function App() {
             pushFx(4, 8, POWER_WORDS.recall, "#9fd0ff");
             pushFlash(4, 8, "#9fd0ff");
           }
-          return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: logId };
+          const lost = result.ok && prev.player.run ? (curLang === "pt" ? " A chave e o que estava no baú ficaram na masmorra." : " The key and the chest stay in the dungeon.") : "";
+          spokenSummary = result.message + lost;
+          // Leaving the dungeon first, so its monsters go with it; then the village.
+          const { x, y, facing } = result.player;
+          const out = result.ok ? dropRun({ ...prev, player: result.player }) : prev;
+          return { ...out, player: { ...out.player, x, y, facing }, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message + lost), nextLogId: logId };
         }
 
         if (action.type === "flee") {
@@ -2791,6 +2844,12 @@ export default function App() {
           }
           if (prev.effects.webTicks > 0) {
             const msg = webbedMessage(curLang);
+            spokenSummary = msg;
+            queueSfx(playBlockedSfx);
+            return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
+          }
+          if (prev.player.run && MONSTERS[activeMonster.templateId].boss) {
+            const msg = curLang === "pt" ? "REGRA BLOQUEADA: A sala do chefe está fechada. Daqui ninguém foge." : "RULE BLOCKED: The boss chamber is shut. Nobody flees from here.";
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
@@ -3545,6 +3604,22 @@ export default function App() {
     [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, scheduleCounterattack, speak],
   );
 
+  /** Giving up costs the key and the loot, so it has to be said twice. */
+  const quitAskedRef = useRef(0);
+  const askToQuitCrawl = useCallback((): string => {
+    const { player, activeMonsterUid } = gameRef.current;
+    const costly = player.run?.sealed && player.run.alive.length > 0 && !activeMonsterUid;
+    if (costly && Date.now() - quitAskedRef.current > 15_000) {
+      quitAskedRef.current = Date.now();
+      const msg = langRef.current === "pt" ? "Desistir perde a chave e tudo o que está no baú. Repita para confirmar." : "Giving up loses the key and everything in the chest. Repeat to confirm.";
+      speak(msg);
+      pushGameLog("system", msg);
+      return msg;
+    }
+    quitAskedRef.current = 0;
+    return runActionRef.current({ type: "crawl_quit" });
+  }, [pushGameLog, speak]);
+
   const castExetaRes = useCallback((): string => {
     const curLang = langRef.current;
     if (!hasLearnedSpell(gameRef.current.player, "exeta_res")) {
@@ -3952,6 +4027,7 @@ export default function App() {
       if (parsed.type === "party_leave") return leaveCurrentParty();
       if (parsed.type === "exura_sio") return castPartySpell(parsed.spellId, parsed.name);
       if (parsed.type === "exeta_res") return castExetaRes();
+      if (parsed.type === "crawl_quit") return askToQuitCrawl();
       if (parsed.type === "trade_request") return requestTrade(parsed.name);
       if (parsed.type === "trade_accept") return acceptTrade();
       if (parsed.type === "trade_decline" || parsed.type === "trade_cancel") return cancelCurrentTrade();
@@ -4147,6 +4223,7 @@ export default function App() {
       leaveCurrentParty,
       castPartySpell,
       castExetaRes,
+      askToQuitCrawl,
       requestTrade,
       acceptTrade,
       cancelCurrentTrade,
@@ -4193,6 +4270,7 @@ export default function App() {
       parsed.type === "attack" ||
       parsed.type === "flee" ||
       parsed.type === "recall" ||
+      parsed.type === "crawl_enter" ||
       parsed.type === "use_item" ||
       parsed.type === "map_open" ||
       parsed.type === "map_close" ||
@@ -5177,6 +5255,8 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      <CrawlBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
 
       <div className={`situation-bar${activeMonster && !game.player.dead ? " combat-bar" : ""}`} data-testid="situation-bar">
         {game.player.dead ? (

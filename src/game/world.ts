@@ -24,15 +24,27 @@ export const SCREENS = [
   { id: "ashlands", col: 2, row: 3, name: "Slag Lands", namePt: "Terras de Escória", level: "13–16", sky: true },
 ] as const;
 
+/** Rooms of the dungeons people walk through, below the world on the same grid and off its map. */
+export const ROOMS = [
+  { id: "belfry1", col: 0, row: 4 },
+  { id: "belfry2", col: 1, row: 4 },
+  { id: "belfry3", col: 2, row: 4 },
+] as const;
+type ScreenId = (typeof SCREENS)[number]["id"] | (typeof ROOMS)[number]["id"];
+const ALL_SCREENS: readonly { id: ScreenId; col: number; row: number }[] = [...SCREENS, ...ROOMS];
+
 /** The whole world is one grid, so distance, reach and collisions work the same everywhere. */
 export const MAP_W = VIEW_W * 3;
-export const MAP_H = VIEW_H * 4;
+/** Where the open world ends and the dungeon rooms begin. */
+export const WORLD_H = VIEW_H * 4;
+export const MAP_H = VIEW_H * 5;
 
 // Legend:
 // C cave_wall   f cave_floor  T torch      L lava        k crypt_floor  K tomb
 // g grass       t tree        d dirt       W water       h dark_grass   X dead_tree
 // # wall        . cobble      H house      F fountain    M merchant     B board
 // i snow         a basalt (cold lava)
+// O way into a dungeon   D barred door   $ chest
 // m mud         b bog         s sand       c cactus      P palisade     E tent   G gate
 const LEGEND: Record<string, TileType> = {
   C: "cave_wall", f: "cave_floor", T: "torch", L: "lava", k: "crypt_floor", K: "tomb",
@@ -40,10 +52,11 @@ const LEGEND: Record<string, TileType> = {
   "#": "wall", ".": "cobble", H: "house", F: "fountain", M: "merchant", B: "board",
   i: "snow", a: "basalt",
   m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", G: "gate",
+  O: "crawl_door", D: "crawl_gate", $: "chest",
 };
 export const charToTile = (ch: string): TileType => LEGEND[ch] ?? "grass";
 
-const MAPS: Record<(typeof SCREENS)[number]["id"], string[]> = {
+const MAPS: Record<ScreenId, string[]> = {
   /** Village in the southwest, dwarf caves above it, roads south to the forest and east to the mine. */
   vale: [
     "CCCCCCCCCtgdhhhhXh",
@@ -157,6 +170,49 @@ const MAPS: Record<(typeof SCREENS)[number]["id"], string[]> = {
     "kkkkkkkkkkkkkKkKkC",
     "CkKkKkCkkkkCkkkkkC",
     "CkkkkTCCKKCCTkkkkC",
+    "CCOCCCCCCCCCCCCCCC",
+  ],
+  /** The Ringer's crypt: a hall, the ossuary and the bell chamber. */
+  belfry1: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CkkkkTCCCCCCTkkkkC",
+    "CkKkkkkkkkkkkkkKkC",
+    "CkkkkkCkkkkCkkkkkC",
+    "CkkkkkCkKKkCkkkkkC",
+    "OkkkkkkkkkkkkkkkkD",
+    "CkkkkkkkkkkkkkkkkD",
+    "CkkkkkCkKKkCkkkkkC",
+    "CkkkkkCkkkkCkkkkkC",
+    "CkKkkkkkkkkkkkkKkC",
+    "CkkkkTCCCCCCTkkkkC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  belfry2: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CCCCkkkkkCCkkkkkCC",
+    "CCTkkKkkkkkkkKkkTC",
+    "CkkkkkkkCCkkkkkkkC",
+    "CkkCCkkkCCkkkCCkkC",
+    "DkkkCkkkkkkkkkCkkD",
+    "DkkkkkkkkkkkkkkkkD",
+    "CkkCCkkkCCkkkCCkkC",
+    "CkkkkkkkCCkkkkkkkC",
+    "CCTkkKkkkkkkkKkkTC",
+    "CCCCkkkkkCCkkkkkCC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  belfry3: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CCCCTkkkkkkkkTCCCC",
+    "CCkkkkkkkkkkkkkkCC",
+    "CkkKkkkkkkkkkkKkkC",
+    "CkkkkkkkkkkkkkkkkC",
+    "DkkkkkkkkkkkkkkT$C",
+    "DkkkkkkkkkkkkkkkkC",
+    "CkkkkkkkkkkkkkkkkC",
+    "CkkKkkkkkkkkkkKkkC",
+    "CCkkkkkkkkkkkkkkCC",
+    "CCCCTkkkkkkkkTCCCC",
     "CCCCCCCCCCCCCCCCCC",
   ],
   desert: [
@@ -231,8 +287,8 @@ export interface NpcDef {
   y: number;
 }
 
-const at = (screen: (typeof SCREENS)[number]["id"], x: number, y: number) => {
-  const { col, row } = SCREENS.find((entry) => entry.id === screen)!;
+export const at = (screen: ScreenId, x: number, y: number) => {
+  const { col, row } = ALL_SCREENS.find((entry) => entry.id === screen)!;
   return { x: col * VIEW_W + x, y: row * VIEW_H + y };
 };
 
@@ -252,17 +308,17 @@ export const npcAt = (x: number, y: number): NpcDef | null => npcTiles.get(`${x}
 /** What the ground is made of, also under people and torches. */
 export const GROUND_GRID: TileType[][] = Array.from({ length: MAP_H }, (_, y) =>
   Array.from({ length: MAP_W }, (_, x) => {
-    const screen = SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
+    const screen = ALL_SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
     const tile = charToTile(MAPS[screen.id][y % VIEW_H][x % VIEW_W]);
     if (tile !== "torch") return tile;
-    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" ? "crypt_floor" : "cave_floor";
+    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" || screen.id.startsWith("belfry") ? "crypt_floor" : "cave_floor";
   }),
 );
 
 /** What stands on each tile. A person takes up the whole tile, like a wall. */
 export const TILE_GRID: TileType[][] = GROUND_GRID.map((row, y) =>
   row.map((tile, x) => {
-    const screen = SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
+    const screen = ALL_SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
     if (MAPS[screen.id][y % VIEW_H][x % VIEW_W] === "T") return "torch";
     return npcAt(x, y) ? "npc" : tile;
   }),
@@ -271,6 +327,7 @@ export const TILE_GRID: TileType[][] = GROUND_GRID.map((row, y) =>
 export const hasSky = (col: number, row: number): boolean => SCREENS.some((screen) => screen.sky && screen.col === col && screen.row === row);
 
 export function zoneAt(x: number, y: number): ZoneId {
+  if (y >= WORLD_H) return "belfry";
   const screen = SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H));
   if (screen && screen.id !== "vale") return screen.id;
   if (x <= 9 && y >= 6) return "village";
@@ -287,12 +344,12 @@ export const EXITS: Exit[] = (() => {
   const open = (x: number, y: number) => TILE_GRID[y]?.[x] !== undefined && !solid.has(TILE_GRID[y][x]);
   const exits: Exit[] = [];
   for (let edge = VIEW_W; edge < MAP_W; edge += VIEW_W) {
-    for (let y = 0; y + 1 < MAP_H; y += 1) {
+    for (let y = 0; y + 1 < WORLD_H; y += 1) {
       if (![y, y + 1].every((row) => open(edge - 1, row) && open(edge, row))) continue;
       exits.push({ x: edge - 0.5, y: y + 1, dx: 1, dy: 0 }, { x: edge + 0.5, y: y + 1, dx: -1, dy: 0 });
     }
   }
-  for (let edge = VIEW_H; edge < MAP_H; edge += VIEW_H) {
+  for (let edge = VIEW_H; edge < WORLD_H; edge += VIEW_H) {
     for (let x = 0; x + 1 < MAP_W; x += 1) {
       if (![x, x + 1].every((col) => open(col, edge - 1) && open(col, edge))) continue;
       exits.push({ x: x + 1, y: edge - 0.5, dx: 0, dy: 1 }, { x: x + 1, y: edge + 0.5, dx: 0, dy: -1 });
@@ -302,7 +359,7 @@ export const EXITS: Exit[] = (() => {
 })();
 
 export interface Spawn { uid: string; templateId: string; x: number; y: number }
-const spawn = (uid: string, templateId: string, screen: (typeof SCREENS)[number]["id"], x: number, y: number): Spawn => ({ uid, templateId, ...at(screen, x, y) });
+export const spawn = (uid: string, templateId: string, screen: ScreenId, x: number, y: number): Spawn => ({ uid, templateId, ...at(screen, x, y) });
 
 export const INITIAL_SPAWNS: Spawn[] = [
   spawn("m1", "rat", "vale", 12, 9),
@@ -369,7 +426,7 @@ export const INITIAL_SPAWNS: Spawn[] = [
 
   spawn("c1", "skeleton", "crypt", 3, 3),
   spawn("c2", "skeleton", "crypt", 14, 2),
-  spawn("c3", "skeleton", "crypt", 3, 9),
+  spawn("c3", "skeleton", "crypt", 4, 7),
   spawn("c4", "skeleton", "crypt", 13, 7),
   spawn("c5", "ghoul", "crypt", 15, 9),
   spawn("c6", "ghoul", "crypt", 8, 4),

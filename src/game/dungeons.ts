@@ -137,6 +137,7 @@ export function startHunt(state: GameState, id: DungeonId, style: HuntStyle, lan
   const fail = (ptMsg: string, enMsg: string) => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptMsg}` : `RULE BLOCKED: ${enMsg}` });
   const { player } = state;
   if (player.dead) return fail("Reviva antes de partir.", "Respawn before leaving.");
+  if (player.run) return fail("Termine a masmorra em que você está.", "Finish the dungeon you are in.");
   if (state.hunt) return fail("Seu personagem já está em uma masmorra.", "Your character is already in a dungeon.");
   if (state.activeMonsterUid || getZoneAt(player.x, player.y) !== "village") return fail("As masmorras AFK começam na Vila Segura.", "AFK dungeons start in the Safe Village.");
   if (!dungeonUnlocked(player, id)) return fail("Vença a masmorra anterior primeiro.", "Clear the dungeon before it first.");

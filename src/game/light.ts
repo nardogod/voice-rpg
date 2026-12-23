@@ -26,7 +26,7 @@ export function skyName(now: number, lang: Lang): string {
   return (now % DAY_MS) / DAY_MS < NIGHT_FROM ? (pt ? "Entardecer" : "Dusk") : pt ? "Amanhecer" : "Dawn";
 }
 
-const UNDERGROUND: TileType[] = ["cave_floor", "cave_wall", "crypt_floor", "tomb", "lava"];
+const UNDERGROUND: TileType[] = ["cave_floor", "cave_wall", "crypt_floor", "crawl_gate", "tomb", "lava"];
 export const isUnderground = (tile: TileType) => UNDERGROUND.includes(tile);
 
 /** How well one can see on a tile that no lamp reaches, from 0 to 1. */

@@ -26,7 +26,7 @@ export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromP
 };
 const DUNGEON_IDS = ["den", "mine", "tomb", "warcamp", "nest", "abyss"];
 
-const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
+export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   rat: ["hide", 1],
   wolf: ["hide", 2],
   dwarf: ["ore", 1],
@@ -68,6 +68,7 @@ const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   elder_lantern: ["ore", 9],
   hollow_priest: ["silk", 9],
   eclipse_lord: ["crest", 4],
+  bell_ringer: ["silk", 5],
 };
 
 /** Level of each monster, weakest first: a character of the same level is a fair match. */
@@ -209,6 +210,8 @@ export function recordKill(
   player: PlayerState,
   templateId: string,
   lang: Lang,
+  /** Inside a dungeon the material goes to the chest instead. */
+  takeMaterial = true,
 ): { player: PlayerState; gold: number; xp: number; lines: string[] } {
   const pt = lang === "pt";
   const progress = player.progress;
@@ -223,7 +226,7 @@ export function recordKill(
     lines.push(pt ? `+${qty} ${MATERIALS[id].namePt} (material, na bolsa)` : `+${qty} ${MATERIALS[id].name} (material, in the bag)`);
   };
   const drop = MATERIAL_DROPS[templateId];
-  if (drop) give(...drop);
+  if (drop && takeMaterial) give(...drop);
 
   const stage = BESTIARY_STAGES.find((entry) => entry.kills === kills);
   if (stage) {

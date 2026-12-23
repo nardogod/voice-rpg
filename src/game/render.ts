@@ -10,7 +10,8 @@ import { MONSTER_LEVEL, threatColor } from "./progress";
 import { ART_SCALE, Pix } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
-import { gravestoneSprite, groundCanvas, objectSprite, showGateOpen } from "./pixelTiles";
+import { gravestoneSprite, groundCanvas, objectSprite, showGateOpen, showOpenDoors } from "./pixelTiles";
+import { CRAWL, gateIsOpen, isCleared } from "./crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "./helpers";
 import { activeLight } from "./light";
@@ -548,6 +549,7 @@ export function renderWorld(
 
   drawAmbience(ctx, view.x, view.y, now, wall, false);
   showGateOpen(hasGateKey(state.player));
+  showOpenDoors((x, y) => (TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
   const spots = visibleSpots(state.player).filter(onScreen);
   const people = NPCS.filter(onScreen);
 
@@ -590,6 +592,7 @@ export function renderWorld(
     const mark = npcMark(state.player, npc.id);
     if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
   }
+  if (onScreen(CRAWL.door)) drawPixelText(ctx, String(CRAWL.level), CRAWL.door.x * TILE_PX + 16, CRAWL.door.y * TILE_PX - 30, threatColor(CRAWL.level, state.player.level), 3);
   for (const { m, at } of monstersAt) {
     const px = snap(at.x * TILE_PX);
     const py = snap(at.y * TILE_PX);

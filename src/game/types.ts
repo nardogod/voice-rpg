@@ -30,7 +30,7 @@ export type SpellEffect =
   /** Holds back the magic of monsters. */
   | "prism";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum";
+export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -53,6 +53,7 @@ export interface SkillProgress {
 export type SkillsState = Record<SkillId, SkillProgress>;
 export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
 export type ItemShape =
+  | "key"
   | "dagger"
   | "helmet"
   | "hat"
@@ -124,7 +125,11 @@ export type TileType =
   | "palisade"
   | "gate"
   | "tent"
-  | "npc";
+  | "npc"
+  /** The way into a dungeon, the barred doors between its rooms and the chest at its end. */
+  | "crawl_door"
+  | "crawl_gate"
+  | "chest";
 
 export interface SpellDef {
   id: string;
@@ -471,7 +476,21 @@ export interface LightState {
   kind: "torch" | "spell";
 }
 
+/** A dungeon somebody is walking through. It is never saved: closing the game loses it. */
+export interface DungeonRun {
+  enteredAt: number;
+  /** The way out is shut. Before that, leaving gives the key back. */
+  sealed: boolean;
+  /** Monsters still standing. A room opens the next one when none of its own is left. */
+  alive: string[];
+  /** Everything found inside waits in the chest. */
+  gold: number;
+  loot: Record<string, number>;
+  materials: Partial<Record<MaterialId, number>>;
+}
+
 export interface PlayerState {
+  run?: DungeonRun;
   vocation: VocationId;
   branch: BranchId;
   level: number;
@@ -605,6 +624,9 @@ export type GameAction =
   | { type: "depot_deposit_all" }
   | { type: "flee" }
   | { type: "recall" }
+  | { type: "crawl_enter" }
+  | { type: "crawl_seal" }
+  | { type: "crawl_quit" }
   | { type: "kaitar" }
   | { type: "auto_attack" }
   | { type: "stop_auto" }

@@ -42,6 +42,9 @@ function groundOf(tile: TileType): Ground {
     case "bog":
       return "bog";
     case "crypt_floor":
+    case "crawl_door":
+    case "crawl_gate":
+    case "chest":
     case "tomb":
       return "crypt";
     case "lava":
@@ -480,6 +483,35 @@ function buildGate(open: boolean): Pix {
   return pix.outline(OUTLINE);
 }
 
+/** Stone arch: stairs going down on the way in, bars between the rooms. */
+function buildArch(kind: "stairs" | "bars" | "open"): Pix {
+  const pix = new Pix(18, 24);
+  pix.rect(1, 3, 16, 20, "#6d6a80");
+  pix.rect(3, 1, 12, 3, "#8d8aa0");
+  pix.rect(1, 3, 1, 20, "#a5a2b8");
+  for (const y of [8, 14, 20]) { pix.rect(1, y, 3, 1, "#4a475c"); pix.rect(14, y, 3, 1, "#4a475c"); }
+  pix.rect(4, 5, 10, 18, "#120f1c");
+  pix.rect(5, 4, 8, 1, "#120f1c");
+  if (kind === "stairs") for (let i = 0; i < 4; i += 1) { pix.rect(4 + i, 21 - i * 3, 10 - i * 2, 2, ["#6f6a86", "#565270", "#403c56", "#2c293e"][i]); }
+  if (kind === "bars") {
+    for (const x of [5, 8, 11]) { pix.rect(x, 5, 2, 18, "#8d95a3"); pix.rect(x, 5, 1, 18, "#c5cbd2"); }
+    for (const y of [9, 17]) pix.rect(4, y, 10, 1, "#5c6370");
+  }
+  if (kind === "stairs") pix.stamp([".yy.", "yyyy", "yyyy", ".dd."], 7, 0, { y: "#e0a83a", d: "#8a5a1c" });
+  return pix.outline(OUTLINE);
+}
+
+function buildChest(open: boolean): Pix {
+  const pix = new Pix(18, 16);
+  pix.rect(2, 7, 14, 7, "#7c5a40");
+  pix.rect(2, 13, 14, 1, "#4d311f");
+  if (open) { pix.rect(2, 1, 14, 3, "#a07045"); pix.rect(3, 4, 12, 3, "#ffe27a"); pix.stamp(["w..w..w"], 5, 5, { w: "#ffffff" }); }
+  else { pix.rect(2, 3, 14, 4, "#a07045"); pix.rect(3, 2, 12, 1, "#c08a55"); }
+  for (const x of [3, 13]) pix.rect(x, open ? 7 : 3, 2, open ? 7 : 11, "#e0a83a");
+  pix.rect(8, 7, 2, 3, open ? "#e0a83a" : "#c5cbd2");
+  return pix.outline(OUTLINE);
+}
+
 function buildGravestone(): Pix {
   const pix = new Pix(16, 16);
   pix.rect(2, 13, 12, 2, "#6b4d35");
@@ -695,6 +727,12 @@ export function gravestoneSprite(): HTMLCanvasElement {
 export const pineSprite = () => frames("pine", () => [buildPine(7)])[0];
 export const treeSprite = () => frames("oak", () => [buildTree(20)])[0];
 
+let openDoor: (x: number, y: number) => boolean = () => false;
+/** Dungeon doors and the chest follow the run of whoever is playing. */
+export function showOpenDoors(isOpen: (x: number, y: number) => boolean): void {
+  openDoor = isOpen;
+}
+
 let gateOpen = false;
 /** The gate opens for each character on their own, so the drawing follows whoever is playing. */
 export function showGateOpen(open: boolean): void {
@@ -723,6 +761,12 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
       return frames("tent", () => [buildTent()])[0];
     case "gate":
       return frames("gate", () => [buildGate(false), buildGate(true)])[gateOpen ? 1 : 0];
+    case "crawl_door":
+      return frames("stairs", () => [buildArch("stairs")])[0];
+    case "crawl_gate":
+      return frames("bars", () => [buildArch("bars"), buildArch("open")])[openDoor(x, y) ? 1 : 0];
+    case "chest":
+      return frames("chest", () => [buildChest(false), buildChest(true)])[openDoor(x, y) ? 1 : 0];
     case "dead_tree":
       return frames(`dead${(x + y) % 2}`, () => [buildDeadTree((x + y) % 2)])[0];
     case "torch":

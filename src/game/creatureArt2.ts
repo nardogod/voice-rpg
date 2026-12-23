@@ -2,6 +2,26 @@ import { creature, type MonsterArt } from "./creatureArt";
 
 /** Original art of the twenty creatures in creatures2.ts. Facing east; `e` is the eye. */
 export const WILD_ART: Record<string, MonsterArt> = {
+  bell_ringer: creature([
+    "........hhhhh.........",
+    ".......hhhhhhh........",
+    "......hhkkkkkhh.......",
+    "......hkkekekkh..rr...",
+    "......hkkkkkkkh..rr...",
+    "....mmhhkkwkkhh.bbbb..",
+    "...mmmmhhhhhhmmbbbbbb.",
+    "..mmdmmmmmmmmmmblbbbb.",
+    ".mmmdmmgmmmgmmmblbbbd.",
+    ".mmddmmmgmgmmm.blbbbd.",
+    ".wwm.mmmmgmmmmbblbbbdd",
+    ".wwm.mmmmmmmmmbbbbbbdd",
+    "..s..dmmmmmmmd..yyy...",
+    ".sss.dmmmmmmmd...y....",
+    ".sss.dmmmdmmmmd.......",
+    ".sss.dmmmdmmmmd.......",
+    "....ddmmmdmmmmdd......",
+    "....dddddddddddd......",
+  ], { h: "#6d6680", m: "#5a5468", d: "#3a3548", k: "#12101a", e: "#8ff5d0", w: "#d8d0c0", g: "#8a8298", r: "#8a6a48", b: "#c9a24a", l: "#ffe9a8", s: "#8d95a3", y: "#7a5a24" }),
   mire_toad: creature([
     "..........ee..ee..",
     ".........meemmeem.",

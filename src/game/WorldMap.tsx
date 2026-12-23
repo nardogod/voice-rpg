@@ -8,7 +8,7 @@ import type { GameState, Lang } from "./types";
 
 type Screen = (typeof SCREENS)[number];
 
-const LANDMARKS: Partial<Record<string, string>> = { fountain: "F", merchant: "M", board: "Q" };
+const LANDMARKS: Partial<Record<string, string>> = { fountain: "F", merchant: "M", board: "Q", crawl_door: "D" };
 
 function ScreenMap({ screen, game, lang }: { screen: Screen; game: GameState; lang: Lang }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -80,6 +80,7 @@ export function WorldMap({ game, lang, onClose }: { game: GameState; lang: Lang;
             <div><i className="world-mark is-spot" /> {pt ? "Item de missão" : "Quest item"}</div>
             <div><b className="world-quest">!</b> {pt ? "Missão" : "Quest"} · <b className="world-quest">?</b> {pt ? "Entregar" : "Deliver"}</div>
             <div>F {pt ? "Fonte" : "Fountain"} · M {pt ? "Mercador" : "Merchant"}</div>
+            <div>D {pt ? "Masmorra" : "Dungeon"}</div>
             <div>Q {pt ? "Contratos" : "Contracts"} · † {pt ? "Lápide" : "Gravestone"}</div>
           </div>
         </div>

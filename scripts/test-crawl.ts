@@ -1,0 +1,98 @@
+import { autoFight } from "../src/game/autoFight.ts";
+import { goldFromStacks } from "../src/game/coins.ts";
+import { CRAWL, DOOR_MS, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, monstersLeft, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/crawl.ts";
+import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/data.ts";
+import { applyDeathPenalty, seededRandom } from "../src/game/death.ts";
+import { castRecall, fleeChance } from "../src/game/escape.ts";
+import { createInitialState, getZoneAt, isWalkable } from "../src/game/helpers.ts";
+import { parseCommand } from "../src/game/parser.ts";
+import { sellPrice } from "../src/game/progress.ts";
+import { profileFromState } from "../src/game/storage.ts";
+import { canStepOn } from "../src/game/story.ts";
+import { EMPTY_EFFECTS } from "../src/game/vocations.ts";
+import type { BranchId, GameState } from "../src/game/types.ts";
+import { hero } from "./balance-sim.ts";
+
+let failed = 0;
+const check = (ok: boolean, name: string, got?: unknown) => {
+  if (!ok) failed += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
+};
+const now = 1_000_000;
+const base = createInitialState("knight", true, "pt", "guardian");
+const atDoor: GameState = { ...base, player: { ...base.player, level: 8, ...CRAWL.outside, inventory: [{ item: ITEMS.ringer_key, qty: 1 }] } };
+
+check(!enterCrawl({ ...atDoor, player: { ...atDoor.player, inventory: [] } }, "pt", now).ok, "no key, no entry");
+check(!enterCrawl({ ...atDoor, player: { ...atDoor.player, x: 5, y: 8 } }, "pt", now).ok, "only at the door");
+check(!canStepOn(atDoor.player, CRAWL.door.x, CRAWL.door.y) && crawlBarrier(atDoor.player, CRAWL.door.x, CRAWL.door.y, "pt")!.includes("8"), "the door says its level");
+const inside = enterCrawl(atDoor, "pt", now).state;
+check(getZoneAt(inside.player.x, inside.player.y) === "belfry" && keysOf(inside.player) === 0 && inside.monsters.length === INITIAL_SPAWNS.length + CRAWL.spawns.length, "going in takes the key and wakes the dungeon");
+check(CRAWL.spawns.every((entry) => isWalkable(TILE_GRID[entry.y][entry.x]) && getZoneAt(entry.x, entry.y) === "belfry"), "its monsters stand on free ground");
+const back = leaveInTime(inside, "pt", now + DOOR_MS - 1)!;
+check(keysOf(back.state.player) === 1 && back.state.monsters.length === INITIAL_SPAWNS.length && back.state.player.run === undefined, "ten seconds to change your mind");
+check(!sealCrawl(inside, "pt", now + DOOR_MS - 1).ok && leaveInTime(inside, "pt", now + DOOR_MS) === null, "after that there is no way back");
+const sealed = sealCrawl(inside, "pt", now + DOOR_MS).state;
+const quit = quitCrawl(sealed, "pt");
+check(quit.ok && keysOf(quit.state.player) === 0 && goldFromStacks(quit.state.player.inventory) === 0, "giving up loses the key and brings nothing");
+check(!quitCrawl({ ...sealed, activeMonsterUid: "crawl_1a" }, "pt").ok, "nobody gives up in the middle of a fight");
+
+const east = CRAWL.inside.x - 1 + 17;
+check(!canStepOn(sealed.player, east, CRAWL.inside.y), "the next room is barred");
+let state = sealed;
+const slay = (uid: string) => {
+  const monster = state.monsters.find((entry) => entry.uid === uid)!;
+  const counted = recordCrawlKill(state.player, monster, 30, uid === "crawl_1a" ? [ITEMS.health_potion] : [], "pt");
+  state = { ...state, player: counted.player, monsters: state.monsters.filter((entry) => entry.uid !== uid) };
+  return counted.lines.join(" ");
+};
+slay("crawl_1a"); slay("crawl_1b");
+check(monstersLeft(state.player) === 1 && !gateIsOpen(state.player, east), "one monster is enough to keep it shut");
+check(slay("crawl_1c").includes("abriu") && canStepOn(state.player, east, CRAWL.inside.y) && canStepOn(state.player, east + 1, CRAWL.inside.y), "a clear room opens the next");
+state = { ...state, player: { ...state.player, x: east + 2 } };
+check(!canStepOn(state.player, east + 1, CRAWL.inside.y), "and the next room shuts behind you");
+slay("crawl_2a"); slay("crawl_2b");
+state = { ...state, player: { ...state.player, x: 37 } };
+check(!canStepOn(state.player, 36, CRAWL.inside.y) && fleeChance(state.player, "bell_ringer", EMPTY_EFFECTS) === 0, "nobody leaves the chamber of the Ringer");
+check(!openChest(state, "pt").ok, "the chest waits for the Ringer");
+const poor = goldFromStacks(state.player.inventory);
+slay("crawl_3a");
+check(isCleared(state.player) && goldFromStacks(state.player.inventory) === poor, "nothing reaches the bag before the end");
+const won = openChest(state, "pt", () => 0);
+const goldWon = goldFromStacks(won.state.player.inventory);
+check(won.ok && goldWon === CRAWL.chest.gold[0] + 180 && won.state.player.inventory.some((entry) => entry.item.id === "health_potion") && won.state.player.progress.materials.silk! > 4, "the chest pays everything at once", [goldWon, won.message]);
+check(won.state.player.run === undefined && getZoneAt(won.state.player.x, won.state.player.y) === "crypt" && won.state.monsters.length === INITIAL_SPAWNS.length, "and leads back to the crypt");
+check(sellPrice(ITEMS.ringer_key) >= 100 && sellPrice(ITEMS.ringer_key) < CRAWL.chest.gold[0], "the key is worth good money, and the dungeon more", sellPrice(ITEMS.ringer_key));
+const packed = openChest({ ...state, player: { ...state.player, inventory: [{ item: ITEMS.steel_armor, qty: 40 }] } }, "pt", () => 0);
+check(packed.state.gravestones.length === 1, "what does not fit waits on the ground");
+
+const dead = applyDeathPenalty({ ...sealed, player: { ...sealed.player, inventory: [{ item: ITEMS.health_potion, qty: 3 }] } }, () => 0);
+check(dead.state.player.run === undefined && dead.state.gravestones.every((stone) => getZoneAt(stone.x, stone.y) === "crypt") && dead.state.monsters.length === INITIAL_SPAWNS.length, "whoever dies leaves the grave outside, where it can be reached");
+check(!castRecall({ ...sealed.player, mana: 99, inventory: [] }, true, now, "pt").ok, "the way home does not work in a fight");
+check(!("run" in profileFromState(sealed)), "closing the game loses the dungeon");
+const sources = Object.values(MONSTERS).filter((tpl) => tpl.drops.some((drop) => drop.itemId === "ringer_key"));
+check(sources.length >= 3 && sources.every((tpl) => tpl.zone === "crypt") && sources.filter((tpl) => !tpl.boss).every((tpl) => tpl.drops.find((drop) => drop.itemId === "ringer_key")!.chance <= 0.06), "the key is rare and comes from the crypt");
+for (const [text, type] of [["entrar", "crawl_enter"], ["Entrar na masmorra", "crawl_enter"], ["desistir", "crawl_quit"], ["sair da masmorra", "crawl_quit"]]) check(parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], inCombat: false })?.type === type, `"${text}" is understood`);
+
+/** The whole dungeon, room by room, with the bag of a prepared player. */
+function clears(branch: BranchId, gear: "crafted" | boolean, forge: number): number {
+  return Math.max(...[0.4, 0.55, 0.7].map((healBelow) => {
+    const random = seededRandom(9);
+    let wins = 0;
+    for (let i = 0; i < 40; i += 1) {
+      let player = hero(branch, CRAWL.level, forge, gear);
+      let [health, mana] = [8, 6];
+      wins += CRAWL.spawns.every((entry) => {
+        player = { ...player, hp: Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.15)), mana: Math.min(player.maxMana, player.mana + Math.round(player.maxMana * 0.3)), shieldTurns: 0 };
+        const fight = autoFight(player, entry.templateId, { random, healBelow, healthPotions: health, manaPotions: mana });
+        player = fight.player; health = fight.healthPotions; mana = fight.manaPotions;
+        return fight.won;
+      }) ? 1 : 0;
+    }
+    return wins / 40;
+  }));
+}
+for (const branch of Object.keys(BRANCHES) as BranchId[]) {
+  const [ready, bare] = [clears(branch, "crafted", 1), clears(branch, true, 0)];
+  check(ready >= 0.7 && bare <= 0.3, `${branch}: beats it in workshop gear at its level, and not in shop gear`, [ready, bare]);
+}
+if (failed) process.exit(1);
