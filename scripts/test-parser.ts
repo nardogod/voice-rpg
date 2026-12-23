@@ -595,6 +595,16 @@ const cases: Case[] = [
     expect: (cmd) => cmd?.type === "skills_open",
   },
   {
+    input: "abrir habilidades",
+    describe: "abrir habilidades opens the skill tree",
+    expect: (cmd) => cmd?.type === "skills_open",
+  },
+  {
+    input: "árvore de habilidades",
+    describe: "árvore de habilidades opens the skill tree",
+    expect: (cmd) => cmd?.type === "skills_open",
+  },
+  {
     input: "curar",
     describe: "plain curar casts the starter Exura heal",
     expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "exura",

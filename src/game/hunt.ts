@@ -135,9 +135,11 @@ function fightMonster(player: PlayerState, monster: MonsterTemplate, random: () 
       next = trainWeaponSkill(next, "pt").player;
     }
     if (monsterHp <= 0) break;
-    const raw = incomingDamage(next, randInt(random, monster.minAtk, monster.maxAtk));
-    next = { ...next, hp: Math.max(0, next.hp - raw) };
-    next = trainShielding(next, "pt").player;
+    for (let action = 0; action < 2 && next.hp > 0; action += 1) {
+      const raw = incomingDamage(next, Math.max(1, Math.round(randInt(random, monster.minAtk, monster.maxAtk) * 0.62)));
+      next = { ...next, hp: Math.max(0, next.hp - raw) };
+      next = trainShielding(next, "pt").player;
+    }
     if (next.branch === "naturalist" && next.hp > 0) {
       next = { ...next, hp: Math.min(next.maxHp, next.hp + NATURALIST_REGEN) };
     }

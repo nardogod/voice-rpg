@@ -55,10 +55,100 @@ export function renameProfile(state: GameState, profileName: string): GameState 
   return next;
 }
 
+export function validateCharacterName(
+  name: string,
+  lang: Lang,
+): { ok: true; name: string } | { ok: false; message: string } {
+  const trimmed = name.trim().slice(0, 24);
+  if (!trimmed) {
+    return {
+      ok: false,
+      message:
+        lang === "pt"
+          ? "Digite um nome para o personagem."
+          : "Enter a name for the character.",
+    };
+  }
+  return { ok: true, name: trimmed };
+}
+
+export function rosterScreenMode(profileCount: number, showCreateForm: boolean): "create" | "roster" {
+  if (profileCount <= 0) return "create";
+  return showCreateForm ? "create" : "roster";
+}
+
+export function createNamedCharacter(
+  state: GameState,
+  input: { name: string; vocation: VocationId; branch: BranchId; lang: Lang },
+): { ok: boolean; state: GameState; message: string } {
+  const checked = validateCharacterName(input.name, input.lang);
+  if (!checked.ok) {
+    return { ok: false, state, message: checked.message };
+  }
+  const account = loadAccount();
+  if (account.profiles.length === 0) {
+    const branch = BRANCHES[input.branch]?.vocation === input.vocation ? input.branch : VOCATIONS[input.vocation].defaultBranch;
+    const fresh = {
+      ...createInitialState(input.vocation, true, input.lang, branch),
+      accountName: state.accountName || "Conta Local",
+      profileId: "profile-1",
+      profileName: checked.name,
+    };
+    saveGameProgress(fresh);
+    const vocName = input.lang === "pt" ? VOCATIONS[input.vocation].namePt : VOCATIONS[input.vocation].name;
+    const branchName = input.lang === "pt" ? BRANCHES[branch].namePt : BRANCHES[branch].name;
+    return {
+      ok: true,
+      state: fresh,
+      message:
+        input.lang === "pt"
+          ? `Personagem criado: ${checked.name} (${vocName} · ${branchName}).`
+          : `Character created: ${checked.name} (${vocName} · ${branchName}).`,
+    };
+  }
+  const started = state.started
+    ? state
+    : (applyProfileById(createInitialState(input.vocation, true, input.lang, input.branch), account.activeProfileId) ?? state);
+  return createCharacterProfile(started, { ...input, name: checked.name });
+}
+
+export function playSavedProfile(profileId: string, lang: Lang): { ok: boolean; state: GameState | null; message: string } {
+  const account = loadAccount();
+  const profile = account.profiles.find((entry) => entry.id === profileId);
+  if (!profile) {
+    return {
+      ok: false,
+      state: null,
+      message: lang === "pt" ? "Personagem não encontrado." : "Character not found.",
+    };
+  }
+  saveAccount({ ...account, activeProfileId: profileId });
+  const loaded = applyProfileById(createInitialState(profile.vocation, true, lang, profile.branch), profileId);
+  if (!loaded) {
+    return {
+      ok: false,
+      state: null,
+      message: lang === "pt" ? "Não foi possível carregar o personagem." : "Could not load the character.",
+    };
+  }
+  return {
+    ok: true,
+    state: loaded,
+    message:
+      lang === "pt"
+        ? `Personagem ativo: ${loaded.profileName} (Nv. ${loaded.player.level}).`
+        : `Active character: ${loaded.profileName} (Lv. ${loaded.player.level}).`,
+  };
+}
+
 export function createCharacterProfile(
   state: GameState,
   input: { name: string; vocation: VocationId; branch: BranchId; lang: Lang },
 ): { ok: boolean; state: GameState; message: string } {
+  const checked = validateCharacterName(input.name, input.lang);
+  if (!checked.ok) {
+    return { ok: false, state, message: checked.message };
+  }
   if (state.hunt) {
     return {
       ok: false,
@@ -73,7 +163,7 @@ export function createCharacterProfile(
   saveGameProgress(state);
   const account = loadAccount();
   const id = nextProfileId(account.profiles);
-  const name = input.name.trim().slice(0, 24) || (input.lang === "pt" ? VOCATIONS[input.vocation].namePt : VOCATIONS[input.vocation].name);
+  const name = checked.name;
   const fresh = createInitialState(input.vocation, true, input.lang, branch);
   const profile = profileFromState(
     {
