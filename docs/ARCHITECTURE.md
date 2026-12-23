@@ -36,7 +36,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/index.css` | Mobile-first HUD, map, modals, skill bars |
 | `src/game/content/config.ts` | `TEST_ALLOW_VOCATION_SWITCH` |
 | `src/game/types.ts` | Shared game, item, combat, and action types |
-| `src/game/content/data.ts` | Items, vocations, branches, spells, the first monsters |
+| `src/game/content/data.ts` | The door to `items.ts`, `branches.ts`, `vocations.ts`, `spells.ts`, `monsters.ts` and `world.ts`; first monsters and quests of a new game |
 | `src/game/content/world.ts` | The nine maps, screens, zones, people, spawns, things on the ground, exits |
 | `src/game/content/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
 | `src/game/art/creatureArt.ts` | Pixel art of those monsters |
@@ -161,7 +161,7 @@ Live stats come from vocation base + branch offset + per-level growth + gear + t
 
 ### Class balance
 
-`scripts/balance-sim.ts` plays full fights with the real rules; `scripts/test-balance.ts` runs it for all 8 branches, with the spells of the level and with Exura only. It fails when a branch cannot hunt at the suggested level, when a dwarf soldier, orc or spider falls to a character without spells, when the boss is beatable at level 9 by most branches, or when a branch loses to it at 12. Change numbers in `stats.ts`, `spellList.ts` or `data.ts`, then run it.
+`scripts/balance-sim.ts` plays full fights with the real rules; `scripts/test-balance.ts` runs it for all 8 branches, with the spells of the level and with Exura only. It fails when a branch cannot hunt at the suggested level, when a dwarf soldier, orc or spider falls to a character without spells, when the boss is beatable at level 9 by most branches, or when a branch loses to it at 12. Change numbers in `stats.ts`, `spellList.ts`, `items.ts` or `monsters.ts`, then run it.
 
 `scripts/test-spell-value.ts` measures every spell alone and in the full kit, and fails when one is not worth casting (pass branch ids to check only those).
 
@@ -218,7 +218,7 @@ Monsters have a `level`, `weak` (+25%) and `resist` (-20%) elements. Free monste
 
 `daylight(Date.now())` gives everybody the same 24-minute day. Caves and the mine are always dark. `lighting.ts` colours a small map (8 px per tile) with the air of each tile, adds the lamps (torches, windows, crystals, spells, what players carry) and multiplies the scene with it; bars, names and damage are drawn afterwards, so they never go dark. Where `visibility` is under `DARK_BELOW`, a monster that is not being fought shows only its eyes. Darkness changes nothing in combat.
 
-Utevo Lux, Utevo Gran Lux and Utevo Vis Lux (`LIGHT_SPELLS` in `data.ts`; the last one for mages and healers) and the torch set `player.light`, which is saved in the profile and sent in the `presence` packet. A weaker light never replaces a stronger one. To see the night while testing, shift `Date.now` in the console. Tests: `scripts/test-light-thorns.ts`.
+Utevo Lux, Utevo Gran Lux and Utevo Vis Lux (`LIGHT_SPELLS` in `spells.ts`; the last one for mages and healers) and the torch set `player.light`, which is saved in the profile and sent in the `presence` packet. A weaker light never replaces a stronger one. To see the night while testing, shift `Date.now` in the console. Tests: `scripts/test-light-thorns.ts`.
 
 ## Skills and spell trainer
 
