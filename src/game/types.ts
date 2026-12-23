@@ -227,6 +227,8 @@ export interface ItemDef {
   weight: number;
   weaponFamily?: WeaponFamily;
   allowedVocations?: VocationId[];
+  /** Clothes: plate, leather or cloth. Each class wears its own. Without one, anybody can. */
+  make?: "plate" | "leather" | "cloth";
   /** Points for what the wearer is good at: strength, aim or magic. Only crafted gear has them. */
   power?: number;
   /** Extra mana that comes back every combat turn. */

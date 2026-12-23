@@ -69,6 +69,23 @@ export function weaponRestrictionMessage(
   return lang === "pt" ? VOCATION_WEAPON_MESSAGE[vocation].pt : VOCATION_WEAPON_MESSAGE[vocation].en;
 }
 
+/** Clothes come in three makes, and each class wears its own. The Elementalist wears two. */
+export type Make = NonNullable<ItemDef["make"]>;
+const WEARS: Record<BranchId, Make[]> = {
+  guardian: ["plate"], berserker: ["plate"], hunter: ["leather"], assassin: ["leather"],
+  elemental: ["cloth", "leather"], curse: ["cloth"], classic: ["cloth"], naturalist: ["cloth"],
+};
+export const MAKE_NAMES: Record<Make, Record<Lang, string>> = {
+  plate: { pt: "Placa", en: "Plate" }, leather: { pt: "Couro", en: "Leather" }, cloth: { pt: "Tecido", en: "Cloth" },
+};
+export const makesOf = (player: PlayerState): Make[] => WEARS[player.branch];
+
+/** Whether the item is made for this class at all, whatever its level. */
+export function gearFits(player: PlayerState, item: ItemDef): boolean {
+  if (item.kind === "shield") return player.branch === "guardian";
+  return weaponAllowedFor(player, item) && (!item.make || WEARS[player.branch].includes(item.make));
+}
+
 /** Why this character cannot wear the item, or null when they can. */
 export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
   if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return weaponRestrictionMessage(player, lang);

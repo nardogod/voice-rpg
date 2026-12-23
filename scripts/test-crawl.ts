@@ -1,6 +1,6 @@
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
-import { CRAWL, DOOR_MS, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, monstersLeft, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/adventure/crawl.ts";
+import { CRAWL, DOOR_MS, beaten, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/adventure/crawl.ts";
 import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { applyDeathPenalty, seededRandom } from "../src/game/player/death.ts";
 import { castRecall, fleeChance } from "../src/game/combat/escape.ts";
@@ -36,8 +36,6 @@ const quit = quitCrawl(sealed, "pt");
 check(quit.ok && keysOf(quit.state.player) === 0 && goldFromStacks(quit.state.player.inventory) === 0, "giving up loses the key and brings nothing");
 check(!quitCrawl({ ...sealed, activeMonsterUid: "crawl_1a" }, "pt").ok, "nobody gives up in the middle of a fight");
 
-const east = CRAWL.inside.x - 1 + 17;
-check(!canStepOn(sealed.player, east, CRAWL.inside.y), "the next room is barred");
 let state = sealed;
 const slay = (uid: string) => {
   const monster = state.monsters.find((entry) => entry.uid === uid)!;
@@ -45,12 +43,14 @@ const slay = (uid: string) => {
   state = { ...state, player: counted.player, monsters: state.monsters.filter((entry) => entry.uid !== uid) };
   return counted.lines.join(" ");
 };
-slay("crawl_1a"); slay("crawl_1b");
-check(monstersLeft(state.player) === 1 && !gateIsOpen(state.player, east), "one monster is enough to keep it shut");
-check(slay("crawl_1c").includes("abriu") && canStepOn(state.player, east, CRAWL.inside.y) && canStepOn(state.player, east + 1, CRAWL.inside.y), "a clear room opens the next");
-state = { ...state, player: { ...state.player, x: east + 2 } };
-check(!canStepOn(state.player, east + 1, CRAWL.inside.y), "and the next room shuts behind you");
-slay("crawl_2a"); slay("crawl_2b");
+const chamber = 35;
+const enter = (player = state.player) => canStepOn({ ...player, x: 34 }, chamber, CRAWL.inside.y);
+check(canStepOn(sealed.player, 17, CRAWL.inside.y) && canStepOn(sealed.player, 18, CRAWL.inside.y), "the first rooms are joined: pick your fights");
+check(CRAWL.spawns.slice(0, -1).reduce((sum, entry) => sum + CRAWL.worth[entry.templateId], 0) === 100, "the monsters add up to a hundred");
+for (const uid of ["crawl_1a", "crawl_1b", "crawl_1c", "crawl_2a"]) slay(uid);
+check(beaten(state.player) === 50 && !enter(), "half the dungeon does not open the chamber", beaten(state.player));
+slay("crawl_2b");
+check(slay("crawl_2c").includes("abriu") && beaten(state.player) === 80 && enter(), "eighty percent does");
 state = { ...state, player: { ...state.player, x: 37 } };
 check(!canStepOn(state.player, 36, CRAWL.inside.y) && fleeChance(state.player, "bell_ringer", EMPTY_EFFECTS) === 0, "nobody leaves the chamber of the Ringer");
 check(!openChest(state, "pt").ok, "the chest waits for the Ringer");
@@ -59,9 +59,15 @@ slay("crawl_3a");
 check(isCleared(state.player) && goldFromStacks(state.player.inventory) === poor, "nothing reaches the bag before the end");
 const won = openChest(state, "pt", () => 0);
 const goldWon = goldFromStacks(won.state.player.inventory);
-check(won.ok && goldWon === CRAWL.chest.gold[0] + 180 && won.state.player.inventory.some((entry) => entry.item.id === "health_potion") && won.state.player.progress.materials.silk! > 4, "the chest pays everything at once", [goldWon, won.message]);
+check(won.ok && !won.message.includes("dourado") && goldWon === CRAWL.chest.gold[0] + 210 && won.state.player.inventory.some((entry) => entry.item.id === "health_potion") && won.state.player.progress.materials.silk! > 4, "the chest pays everything at once", [goldWon, won.message]);
 check(won.state.player.run === undefined && getZoneAt(won.state.player.x, won.state.player.y) === "crypt" && won.state.monsters.length === INITIAL_SPAWNS.length, "and leads back to the crypt");
 check(sellPrice(ITEMS.ringer_key) >= 100 && sellPrice(ITEMS.ringer_key) < CRAWL.chest.gold[0], "the key is worth good money, and the dungeon more", sellPrice(ITEMS.ringer_key));
+check(canStepOn(state.player, 36, CRAWL.inside.y), "with the Ringer down, there is time to go back for the rest");
+const whole = { ...state };
+slay("crawl_2d");
+const golden = openChest(state, "pt", () => 0);
+check(beaten(state.player) === 100 && golden.message.includes("dourado") && goldFromStacks(golden.state.player.inventory) > goldWon + 150 && golden.state.player.inventory.length > won.state.player.inventory.length, "all of it makes the chest golden", golden.message);
+state = whole;
 const packed = openChest({ ...state, player: { ...state.player, inventory: [{ item: ITEMS.steel_armor, qty: 40 }] } }, "pt", () => 0);
 check(packed.state.gravestones.length === 1, "what does not fit waits on the ground");
 
@@ -81,7 +87,8 @@ function clears(branch: BranchId, gear: "crafted" | boolean, forge: number): num
     for (let i = 0; i < 40; i += 1) {
       let player = hero(branch, CRAWL.level, forge, gear);
       let [health, mana] = [8, 6];
-      wins += CRAWL.spawns.every((entry) => {
+      // The least it takes: one lantern may be left alone.
+      wins += CRAWL.spawns.filter((entry) => entry.uid !== "crawl_2d").every((entry) => {
         player = { ...player, hp: Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.15)), mana: Math.min(player.maxMana, player.mana + Math.round(player.maxMana * 0.3)), shieldTurns: 0 };
         const fight = autoFight(player, entry.templateId, { random, healBelow, healthPotions: health, manaPotions: mana });
         player = fight.player; health = fight.healthPotions; mana = fight.manaPotions;
