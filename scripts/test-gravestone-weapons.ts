@@ -15,6 +15,7 @@ import {
 } from "../src/game/storage.ts";
 import { switchClass } from "../src/game/vocations.ts";
 import {
+  ensureGuardianClub,
   unequipIllegalWeapon,
   weaponAllowedFor,
   weaponRestrictionMessage,
@@ -62,12 +63,18 @@ const vocationWeapons: Record<VocationId, string[]> = {
 for (const weapon of weapons) {
   for (const vocation of Object.keys(vocationWeapons) as VocationId[]) {
     const allowed = vocationWeapons[vocation].includes(weapon.weaponFamily ?? "");
-    const player = createInitialState(vocation, true, "pt").player;
+    const player = createInitialState(vocation, true, "pt", vocation === "knight" ? "berserker" : undefined).player;
     assert(
       weaponAllowedFor(player, weapon) === allowed,
       `${vocation} ${allowed ? "can" : "cannot"} use ${weapon.id}`,
     );
   }
+  const guardianPlayer = createInitialState("knight", true, "pt", "guardian").player;
+  const guardianAllowed = weapon.weaponFamily === "club";
+  assert(
+    weaponAllowedFor(guardianPlayer, weapon) === guardianAllowed,
+    `guardian ${guardianAllowed ? "can" : "cannot"} use ${weapon.id}`,
+  );
 }
 
 const mage = createInitialState("mage", true, "pt");
@@ -83,7 +90,13 @@ assert(
   "Espada Vorpal is restricted to knights",
 );
 assert(!weaponAllowedFor(mage.player, ITEMS.vorpal_sword), "mage cannot use Espada Vorpal");
-assert(weaponAllowedFor(knight.player, ITEMS.vorpal_sword), "knight can use Espada Vorpal");
+assert(weaponAllowedFor(berserker.player, ITEMS.vorpal_sword), "berserker can use Espada Vorpal");
+assert(!weaponAllowedFor(knight.player, ITEMS.vorpal_sword), "guardian cannot use Espada Vorpal");
+assert(!weaponAllowedFor(knight.player, ITEMS.iron_sword), "guardian cannot use Espada de Ferro");
+assert(!weaponAllowedFor(knight.player, ITEMS.hand_axe), "guardian cannot use Hand Axe");
+assert(weaponAllowedFor(knight.player, ITEMS.club), "guardian can use Club");
+assert(weaponAllowedFor(knight.player, ITEMS.studded_club), "guardian can use Studded Club");
+assert(weaponAllowedFor(knight.player, ITEMS.mace), "guardian can use Mace");
 
 assert(
   applyEquip(mage.player, ITEMS.iron_sword).equipment.weapon?.id === mage.player.equipment.weapon?.id,
@@ -103,7 +116,10 @@ assert(
 );
 assert(applyEquip(mage.player, ITEMS.wand_of_vortex).equipment.weapon?.id === "wand_of_vortex", "mage can equip a wand");
 assert(applyEquip(healer.player, ITEMS.moonlight_rod).equipment.weapon?.id === "moonlight_rod", "healer can equip a rod");
-assert(applyEquip(knight.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "knight can equip a sword");
+assert(applyEquip(berserker.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "berserker can equip a sword");
+assert(applyEquip(knight.player, ITEMS.iron_sword).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip a sword");
+assert(applyEquip(knight.player, ITEMS.hand_axe).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip an axe");
+assert(applyEquip(knight.player, ITEMS.mace).equipment.weapon?.id === "mace", "guardian can equip a mace");
 assert(applyEquip(archer.player, ITEMS.training_spear).equipment.weapon?.id === "training_spear", "archer can equip a spear");
 assert(applyEquip(berserker.player, ITEMS.brass_shield).equipment.shield == null, "berserker still cannot equip a shield");
 
@@ -112,9 +128,12 @@ assert(
   "mage restriction message is explicit",
 );
 assert(
-  weaponRestrictionMessage("knight", "pt") ===
-    "Cavaleiro só pode equipar armas corpo a corpo (espadas, machados e clavas).",
-  "knight restriction message is explicit",
+  weaponRestrictionMessage(knight.player, "pt") === "Guardião só pode equipar clavas (clubs).",
+  "guardian restriction message is explicit",
+);
+assert(
+  weaponRestrictionMessage(berserker.player, "pt").includes("espadas"),
+  "berserker restriction message still allows melee weapons",
 );
 assert(
   weaponRestrictionMessage("healer", "pt").includes("cajados"),
@@ -170,6 +189,44 @@ assert(
   illegalMage.player.inventory.some((entry) => entry.item.id === "iron_sword"),
   "stripped illegal weapon stays in the backpack",
 );
+
+const guardianWithSword = switchClass(
+  {
+    ...berserker,
+    player: {
+      ...berserker.player,
+      inventory: addInventoryItem(berserker.player.inventory, ITEMS.iron_sword, 1),
+      equipment: { ...berserker.player.equipment, weapon: ITEMS.iron_sword },
+      equippedWeapon: ITEMS.iron_sword,
+    },
+  },
+  "knight",
+  "guardian",
+  "pt",
+);
+assert(guardianWithSword.ok, "berserker can switch to guardian in the village");
+assert(guardianWithSword.state.player.equipment.weapon?.weaponFamily === "club", "switching to guardian equips a club", guardianWithSword.state.player.equipment.weapon?.id);
+assert(
+  guardianWithSword.state.player.inventory.some((entry) => entry.item.id === "iron_sword") ||
+    guardianWithSword.state.depot.some((entry) => entry.item.id === "iron_sword"),
+  "switching to guardian moves the sword off the weapon slot",
+);
+
+const strippedGuardian = unequipIllegalWeapon(
+  {
+    ...knight.player,
+    equipment: { ...knight.player.equipment, weapon: ITEMS.hand_axe },
+    equippedWeapon: ITEMS.hand_axe,
+    inventory: addInventoryItem(knight.player.inventory, ITEMS.hand_axe, 1),
+  },
+  knight.depot,
+);
+assert(strippedGuardian.player.equipment.weapon?.weaponFamily === "club", "reload-style cleanup re-equips a club for guardian");
+assert(
+  strippedGuardian.player.inventory.some((entry) => entry.item.id === "hand_axe"),
+  "guardian axe returns to the backpack",
+);
+assert(ensureGuardianClub({ ...knight.player, equipment: { ...knight.player.equipment, weapon: null }, equippedWeapon: null }).equipment.weapon?.weaponFamily === "club", "guardian with no weapon receives a starter club");
 
 const doomed: GameState = {
   ...knight,

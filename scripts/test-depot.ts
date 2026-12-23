@@ -206,7 +206,7 @@ assert(dump.state.depot.some((entry) => entry.item.id === "health_potion"), "dep
 assert(dump.state.depot.some((entry) => entry.item.id === "hand_axe"), "deposit all stores the spare axe");
 assert(goldFromStacks(dump.state.player.inventory) === 0, "deposit all stores the coin stacks");
 
-const equippedAxe = applyEquip(createInitialState("knight", true, "pt").player, ITEMS.hand_axe);
+const equippedAxe = applyEquip(createInitialState("knight", true, "pt", "berserker").player, ITEMS.hand_axe);
 assert(equippedAxe.equipment.weapon?.id === "hand_axe", "equipar machado updates the weapon layer");
 const bareHands = applyUnequip(equippedAxe, "weapon");
 assert(bareHands.equipment.weapon === null, "desequipar arma clears the weapon layer");

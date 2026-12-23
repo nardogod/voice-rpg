@@ -530,7 +530,7 @@ function renderActionBar({
       <div className="tibia-action-copy">
         <strong>{itemName(selectedItem, lang)}</strong>
         <span>{conciseItemStats(selectedItem)}</span>
-        {incompatible ? <span className="incompatible-tag">{weaponRestrictionMessage(player.vocation, lang)}</span> : null}
+        {incompatible ? <span className="incompatible-tag">{weaponRestrictionMessage(player, lang)}</span> : null}
       </div>
       <div className="tibia-action-btns">
         {showingDepot || selection.kind === "depot" ? (
