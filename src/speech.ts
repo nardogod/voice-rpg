@@ -1,6 +1,11 @@
+import { pickGuess } from "./game/powerWords";
+
 export interface SpeechRecognitionResultItem {
   readonly transcript: string;
 }
+
+/** How many guesses to ask for. Some phones give only one, whatever is asked. */
+export const SPEECH_GUESSES = 5;
 
 export interface SpeechRecognitionResultListLike {
   readonly length: number;
@@ -101,7 +106,7 @@ export function collectTranscript(event: SpeechRecognitionEventLike): {
   const finalPieces: string[] = [];
   for (let i = 0; i < event.results.length; i++) {
     const result = event.results[i];
-    const piece = (result?.[0]?.transcript ?? "").trim();
+    const piece = bestGuess(result);
     if (!piece) continue;
     if (result?.isFinal) finalPieces.push(piece);
     else interimPieces.push(piece);
@@ -110,6 +115,12 @@ export function collectTranscript(event: SpeechRecognitionEventLike): {
     interim: interimPieces.join(" ").replace(/\s+/g, " ").trim(),
     finalText: finalPieces.join(" ").replace(/\s+/g, " ").trim(),
   };
+}
+
+/** Every guess for one phrase goes through here; a power word wins over the browser's first choice. */
+function bestGuess(result: SpeechRecognitionResultListLike[number] | undefined): string {
+  if (!result) return "";
+  return pickGuess(Array.from({ length: Math.max(1, result.length || 0) }, (_, i) => (result[i]?.transcript ?? "").trim()).filter(Boolean));
 }
 
 export function normalizeSpeechCursorText(value: string): string {
@@ -130,7 +141,7 @@ export function buildContinuousTranscript(event: SpeechRecognitionEventLike): {
   let latestIsFinal = false;
   for (let i = 0; i < event.results.length; i++) {
     const result = event.results[i];
-    const piece = (result?.[0]?.transcript ?? "").trim();
+    const piece = bestGuess(result);
     if (!piece) continue;
     pieces.push(piece);
     latestIsFinal = Boolean(result?.isFinal);

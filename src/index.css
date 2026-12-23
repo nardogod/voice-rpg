@@ -1083,6 +1083,12 @@ input {
 }
 
 .skill-label small,
+.spell-words {
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .spell-note {
   color: var(--text-secondary);
   font-size: 12px;

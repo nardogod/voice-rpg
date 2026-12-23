@@ -36,6 +36,7 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/WorldMap.tsx` | World map window, one picture per screen |
 | `src/game/spellIcons.tsx` | Spell and skill icon components |
 | `src/game/monsterTurn.ts` | Monster 2-action turns, step/attack/specials |
+| `src/game/powerWords.ts` | The words that cast each spell, and matching them by sound |
 | `src/game/spells.ts` | Starter Exura, learned spells, Mestre de Magias |
 | `src/game/capacity.ts` | Cap weight |
 | `src/game/coins.ts` | Gold / Platinum / Crystal conversion |
@@ -48,7 +49,8 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/saveCode.ts` | Base64 save export / import |
 | `src/game/multiplayer.ts` | MQTT transport, packets, worlds |
 | `src/game/party.ts` | Co-op party roster and shared XP |
-| `src/game/coop.ts` | Exura Sio and Exeta Res |
+| `src/game/partySpells.ts` | The Healer's party spells: what they do, level, price, wait |
+| `src/game/coop.ts` | Who a party spell reaches and what it does to them; Exeta Res |
 | `src/game/trade.ts` | Two-sided safe trade state machine |
 | `src/game/render.ts` | 2D canvas: draw order, movement tweening, overlays, world map picture |
 | `src/game/pixelArt.ts` | `Pix` grid, colour helpers and noise; 1 art pixel = 2 canvas pixels |
@@ -286,7 +288,7 @@ A dropped room reconnects by itself, waiting 1s and doubling up to 30s, always t
 
 Presence heartbeats every 4s; peers older than 15s are pruned. Packet ids are deduped.
 
-Party: invite from the Online list or `convidar grupo <nome>`, accept/decline, shared XP with +15% when two members fight nearby. Healers cast `exura sio`. Guardians cast `exeta res` to taunt nearby monsters.
+Party: invite from the Online list or `convidar grupo <nome>`, accept/decline, shared XP with +15% when two members fight nearby. Healers cast the spells of `partySpells.ts` (Gênesis, Pureza, Baluarte, Glória, Harmonia, Milagre; the Naturalist has Primavera): the target is the most wounded friend within 6 tiles, each magic level adds 3%, and in a fight they use the spell of the turn. Heals travel as `party_heal`, everything else as `party_aid`, which old versions ignore. A quarter of a Classic Healer's holy damage heals whoever needs it most; the Naturalist's vines hold the monster for a turn and drain it. Guardians cast `exeta res` to taunt nearby monsters.
 
 Trade: `trocar com <nome>`. Offers carry a revision number and each confirm names the two revisions it agrees to, so a confirm for an older offer is ignored. A partner's edit resets both confirms. Confirming checks Cap/items, then locks your offer and inventory until the trade settles. Cancelling after confirming waits up to 10s for the partner's answer, because they may already have completed. Trade packets use MQTT QoS 1. There is no server, so a tab closed or a connection lost in the middle of the final confirm can still leave the two sides out of step.
 

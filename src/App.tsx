@@ -42,6 +42,8 @@ import { applyDeathPenalty, formatDeathReport, statsForLevel } from "./game/deat
 import { loadMusicPreference, playMusic, saveMusicPreference, setMusicEnabled, setMusicQuiet, trackFor } from "./game/music";
 import { applyQuestAction, blockedBy, canStepOn, findNpc, npcNear, pickUpAt, talkEntries } from "./game/story";
 import { TalkWindow } from "./game/TalkWindow";
+import { PARTY_SPELLS, partySpell } from "./game/partySpells";
+import { POWER_WORDS, hasLongerPower } from "./game/powerWords";
 import {
   combatStats,
   formatLevelUpSummary,
@@ -135,6 +137,8 @@ import {
   cooldownLeft,
   decayControlEffects,
   drainedHealth,
+  effectsAtStart,
+  sharedLight,
   effectsAfterCast,
   shieldHits,
   spellHit,
@@ -177,7 +181,9 @@ import {
   tauntAggroPoint,
   tickTaunts,
   tryCastExetaRes,
-  tryCastExuraSio,
+  lightTarget,
+  planAid,
+  receiveAid,
   type ActiveTaunt,
 } from "./game/coop";
 import {
@@ -201,6 +207,7 @@ import {
 import {
   EXTRA_TRAINER_SPELLS,
   hasLearnedSpell,
+  trainerCatalogFor,
   listTrainerLines,
   tryLearnSpell,
   unlearnedSpellMessage,
@@ -261,6 +268,7 @@ import type {
 import {
   buildContinuousTranscript,
   createContinuousSpeechCursor,
+  SPEECH_GUESSES,
   getSpeechRecognitionCtor,
   speechErrorMessage,
   type SpeechRecognitionLike,
@@ -401,6 +409,7 @@ export default function App() {
   const autoAttackTimerRef = useRef<number | null>(null);
   const autoWalkRef = useRef<{ dir: Direction; remaining: number | null } | null>(null);
   const openTalkRef = useRef<(id: NpcId) => string>(() => "");
+  const aidReadyAtRef = useRef<Record<string, number>>({});
   const runActionRef = useRef<(action: GameAction) => string>(() => "");
   const lastSavedRef = useRef<GameState | null>(null);
   /** Monsters another player is fighting, and until when they stay put. */
@@ -1069,11 +1078,12 @@ export default function App() {
         pushCombatFx("heal_sparkles", message.x, message.y, message.x, message.y);
         if (message.targetId === playerIdRef.current) {
           setGame((prev) => {
+            if (prev.player.dead) return prev;
             const applied = applyHealToPlayer(prev.player, message.amount);
             const text =
               langRef.current === "pt"
-                ? `${message.healerName} lançou Exura Sio em você: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`
-                : `${message.healerName} cast Exura Sio on you: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`;
+                ? `${message.healerName} curou você: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`
+                : `${message.healerName} healed you: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`;
             const next: GameState = {
               ...prev,
               player: applied.player,
@@ -1089,6 +1099,36 @@ export default function App() {
           const peer = peersRef.current[message.targetId];
           pushFx(peer?.x ?? message.x, peer?.y ?? message.y, `+${message.amount}`, "#16a34a");
         }
+        return;
+      }
+
+      if (message.type === "party_aid") {
+        pushCombatFx(message.aid === "ward" ? "shield_wave" : message.aid === "bless" ? "level_up" : "heal_sparkles", message.x, message.y, message.x, message.y);
+        if (message.targetId !== playerIdRef.current || !partyRef.current.memberIds.includes(message.id)) return;
+        const pt = langRef.current === "pt";
+        const said = {
+          ward: pt ? "protegeu você: metade do dano por 3 turnos." : "shields you: half damage for 3 turns.",
+          bless: pt ? "abençoou você: +50% de dano por 3 turnos." : "blesses you: +50% damage for 3 turns.",
+          cleanse: pt ? "tirou o veneno e a teia de você." : "clears poison and web from you.",
+          regen: pt ? "deixou você se curando por 3 turnos." : "leaves you healing for 3 turns.",
+          revive: pt ? "levantou você! O XP perdido voltou, e seus itens estão na lápide." : "raised you! Your lost XP is back, and your items are in the gravestone.",
+        }[message.aid];
+        const state = gameRef.current;
+        const got = receiveAid(state.player, state.effects, message.aid, message.amount, state.deathReport);
+        if (!got.ok) return;
+        const next: GameState = {
+          ...state,
+          player: got.player,
+          effects: got.effects,
+          deathReport: message.aid === "revive" ? null : state.deathReport,
+          logs: [{ id: state.nextLogId, kind: "loot" as const, text: `${message.healerName} ${said}` }, ...state.logs].slice(0, 40),
+          nextLogId: state.nextLogId + 1,
+        };
+        gameRef.current = next;
+        setGame(next);
+        if (got.healed > 0) pushFx(got.player.x, got.player.y, `+${got.healed}`, "#16a34a");
+        playHealSfx();
+        speak(`${message.healerName} ${said}`);
         return;
       }
 
@@ -2271,7 +2311,7 @@ export default function App() {
               player: nextPlayer,
               activeMonsterUid: engaged.uid,
               combatTurn: startCombatTurn(),
-              effects: EMPTY_EFFECTS,
+              effects: effectsAtStart(prev.effects),
               logs: addLog(prev.logs, "combat", msg),
               nextLogId: logId,
             };
@@ -2980,6 +3020,7 @@ export default function App() {
             logs = addLog(logs, "system", line);
           }
           queueSfx(() => playSpellSfx(sp.kind));
+          if (POWER_WORDS[sp.id]) pushFx(prev.player.x, prev.player.y - 1, POWER_WORDS[sp.id], "#ffb03a");
 
           if (sp.light) {
             pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
@@ -3055,6 +3096,18 @@ export default function App() {
             if (drained > 0) {
               nextPlayer.hp += drained;
               pushFx(nextPlayer.x, nextPlayer.y, `+${drained}`, "#16a34a");
+            }
+            const light = sharedLight(nextPlayer, sp, dmg);
+            if (light > 0) {
+              const friend = lightTarget(nextPlayer, playerIdRef.current, partyViewsFromWorld(playerIdRef.current, nextPlayer, prev.profileName, partyRef.current, peersRef.current));
+              if (friend) {
+                pushFx(friend.x, friend.y, `+${light}`, "#16a34a");
+                queueSfx(() => publishMmo({ type: "party_heal", packetId: nextPacketId(), id: playerIdRef.current, healerName: prev.profileName, targetId: friend.id, amount: light, x: friend.x, y: friend.y, updatedAt: Date.now() }));
+              } else if (nextPlayer.hp < nextPlayer.maxHp) {
+                const gained = Math.min(nextPlayer.maxHp - nextPlayer.hp, light);
+                nextPlayer.hp += gained;
+                pushFx(nextPlayer.x, nextPlayer.y, `+${gained}`, "#16a34a");
+              }
             }
             const tpl = MONSTERS[activeMonster.templateId];
             const mName = curLang === "pt" ? tpl.namePt : tpl.name;
@@ -3348,72 +3401,78 @@ export default function App() {
     return msg;
   }, [nextPacketId, publishMmo, speak]);
 
-  const castExuraSio = useCallback(
-    (name?: string): string => {
+  /** Party spells: who they reach is worked out in coop.ts; here they are paid for, sent and shown. */
+  const castPartySpell = useCallback(
+    (spellId = "exura_sio", name?: string): string => {
       const curLang = langRef.current;
-      const members = partyViewsFromWorld(
-        playerIdRef.current,
-        gameRef.current.player,
-        gameRef.current.profileName,
-        partyRef.current,
-        peersRef.current,
-      );
-      if (!hasLearnedSpell(gameRef.current.player, "exura_sio")) {
-        const sio = EXTRA_TRAINER_SPELLS.find((entry) => entry.spell.id === "exura_sio")!.spell;
-        const msg = unlearnedSpellMessage(sio, gameRef.current.player, curLang);
+      const pt = curLang === "pt";
+      const def = partySpell(spellId)!;
+      const spName = pt ? def.spell.namePt : def.spell.name;
+      const state = gameRef.current;
+      const refuse = (msg: string) => {
         speak(msg);
         pushGameLog("blocked", msg);
+        playBlockedSfx();
         return msg;
+      };
+      if (state.player.dead) return refuse(pt ? "Você está caído e não pode lançar magias." : "You are down and cannot cast.");
+      if (state.hunt) return refuse(pt ? "Você está numa caça AFK. Resgate o relatório primeiro." : "You are on an AFK hunt. Claim the report first.");
+      if (!hasLearnedSpell(state.player, spellId)) return refuse(unlearnedSpellMessage(def.spell, state.player, curLang));
+      const now = Date.now();
+      const readyAt = aidReadyAtRef.current[spellId] ?? 0;
+      const turn = state.activeMonsterUid ? (state.combatTurn ?? startCombatTurn()) : null;
+      const gate = canSpendAction(turn, "spell");
+      if (!gate.ok) {
+        return refuse(gate.reason === "spelled"
+          ? pt ? "Você já lançou uma magia neste turno." : "You already cast a spell this turn."
+          : pt ? "Aguarde o contra-ataque do monstro." : "Wait for the monster counterattack.");
       }
-      const result = tryCastExuraSio(gameRef.current.player, playerIdRef.current, members, name, Math.random());
-      if (!result.ok) {
-        const msg =
-          result.reason === "vocation"
-            ? curLang === "pt"
-              ? "REGRA BLOQUEADA: Exura Sio é exclusiva do Curandeiro."
-              : "RULE BLOCKED: Exura Sio is Healer-only."
-            : result.reason === "mana"
-              ? curLang === "pt"
-                ? "SEM MANA! Exura Sio precisa de 10 MP."
-                : "NO MANA! Exura Sio needs 10 MP."
-              : curLang === "pt"
-                ? "Nenhum membro do grupo próximo para curar."
-                : "No nearby party member to heal.";
-        speak(msg);
-        pushGameLog("blocked", msg);
-        return msg;
+      const members = partyViewsFromWorld(playerIdRef.current, state.player, state.profileName, partyRef.current, peersRef.current);
+      const plan = planAid(state.player, playerIdRef.current, state.profileName, members, def, now, readyAt, name, Math.random());
+      if (!plan.ok) {
+        const seconds = Math.ceil((readyAt - now) / 1000);
+        return refuse({
+          vocation: pt ? `REGRA BLOQUEADA: ${spName} é de outro tipo de Curandeiro.` : `RULE BLOCKED: ${spName} belongs to another kind of Healer.`,
+          mana: pt ? `SEM MANA! ${spName} precisa de ${def.spell.manaCost} MP.` : `NO MANA! ${spName} needs ${def.spell.manaCost} MP.`,
+          wait: pt ? `${spName} ainda não está pronta. Espere ${seconds}s.` : `${spName} is not ready. Wait ${seconds}s.`,
+          target: pt ? "Nenhum membro do grupo próximo." : "No party member nearby.",
+          fallen: pt ? "Ninguém do grupo está caído por perto." : "Nobody in the party has fallen nearby.",
+        }[plan.reason]);
       }
-      const trained = trainMagic(result.player, 10, curLang);
+      aidReadyAtRef.current[spellId] = now + def.waitMs;
+      const trained = trainMagic(plan.player, def.spell.manaCost, curLang);
       if (trained.advanced) playSkillUpSfx();
-      const next: GameState = { ...gameRef.current, player: trained.player };
+      let { player } = trained;
+      let { effects } = state;
+      pushFx(player.x, player.y - 1, POWER_WORDS[spellId], "#ffb03a");
+      const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "level_up" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
+      const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!" }[def.aid];
+      for (const target of plan.targets) {
+        pushCombatFx(fxKind, player.x, player.y, target.x, target.y);
+        pushFx(target.x, target.y, label, "#16a34a");
+        if (target.id === playerIdRef.current) {
+          const mine = receiveAid(player, effects, def.aid, plan.amount);
+          player = mine.player;
+          effects = mine.effects;
+          continue;
+        }
+        const packet = { packetId: nextPacketId(), id: playerIdRef.current, healerName: state.profileName, targetId: target.id, x: target.x, y: target.y, updatedAt: now };
+        publishMmo(def.aid === "heal" ? { type: "party_heal", ...packet, amount: Math.max(1, plan.amount) } : { type: "party_aid", ...packet, aid: def.aid, amount: plan.amount });
+      }
+      const spent = turn ? spendAction(turn, "spell") : null;
+      const next: GameState = { ...state, player, effects, combatTurn: spent ? { ...spent, autoAttack: false } : state.combatTurn };
       gameRef.current = next;
       setGame(next);
-      if (trained.messages.length > 0) {
-        for (const line of trained.messages) pushGameLog("system", line);
-      }
-      publishMmo({
-        type: "party_heal",
-        packetId: nextPacketId(),
-        id: playerIdRef.current,
-        healerName: gameRef.current.profileName,
-        targetId: result.target.id,
-        amount: result.amount,
-        x: result.target.x,
-        y: result.target.y,
-        updatedAt: Date.now(),
-      });
-      pushCombatFx("heal_sparkles", result.player.x, result.player.y, result.target.x, result.target.y);
-      pushFx(result.target.x, result.target.y, `+${result.amount}`, "#16a34a");
+      for (const line of trained.messages) pushGameLog("system", line);
+      if (spent?.waitingCounter && state.activeMonsterUid) scheduleCounterattack(state.activeMonsterUid, curLang);
       playHealSfx();
-      const msg =
-        curLang === "pt"
-          ? `Você lançou Exura Sio em ${result.target.name}: +${result.amount} HP (-10 MP).`
-          : `You cast Exura Sio on ${result.target.name}: +${result.amount} HP (-10 MP).`;
+      const who = plan.targets.map((target) => (target.id === playerIdRef.current ? (pt ? "você" : "you") : target.name)).join(", ");
+      const msg = `${spName} → ${who}: ${label} (-${def.spell.manaCost} MP).`;
       pushGameLog("loot", msg);
-      speak(msg);
+      speak(pt ? `${spName} em ${who}.` : `${spName} on ${who}.`);
       return msg;
     },
-    [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, speak],
+    [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, scheduleCounterattack, speak],
   );
 
   const castExetaRes = useCallback((): string => {
@@ -3821,7 +3880,7 @@ export default function App() {
       if (parsed.type === "party_accept") return acceptParty();
       if (parsed.type === "party_decline") return declineParty();
       if (parsed.type === "party_leave") return leaveCurrentParty();
-      if (parsed.type === "exura_sio") return castExuraSio(parsed.name);
+      if (parsed.type === "exura_sio") return castPartySpell(parsed.spellId, parsed.name);
       if (parsed.type === "exeta_res") return castExetaRes();
       if (parsed.type === "trade_request") return requestTrade(parsed.name);
       if (parsed.type === "trade_accept") return acceptTrade();
@@ -4016,7 +4075,7 @@ export default function App() {
       acceptParty,
       declineParty,
       leaveCurrentParty,
-      castExuraSio,
+      castPartySpell,
       castExetaRes,
       requestTrade,
       acceptTrade,
@@ -4038,6 +4097,7 @@ export default function App() {
     const ctx = {
       lang: langRef.current,
       vocation: state.player.vocation,
+      branch: state.player.branch,
       inventory: ownedEntries(state.player),
       inCombat: Boolean(state.activeMonsterUid),
       mapOpen: showMapRef.current,
@@ -4049,6 +4109,11 @@ export default function App() {
     };
     const parsed = parseCommand(tail, ctx);
     if (!parsed || parsed.type === "blocked") return null;
+    // "Flama" may be the start of "Flama Gran": give whoever knows it time to finish.
+    if (parsed.type === "spell") {
+      const known = trainerCatalogFor(state.player).map((entry) => entry.spell).filter((spell) => hasLearnedSpell(state.player, spell.id));
+      return hasLongerPower(known, parsed.spell.id) ? 800 : 350;
+    }
     const norm = normalizeText(tail);
     const numbered = parseNumberedOption(norm);
     if (numbered && numbered.steps === 1 && !/\b(passos?|steps?)\b/.test(norm)) {
@@ -4056,7 +4121,6 @@ export default function App() {
     }
     if (
       parsed.type === "attack" ||
-      parsed.type === "spell" ||
       parsed.type === "flee" ||
       parsed.type === "use_item" ||
       parsed.type === "map_open" ||
@@ -4085,6 +4149,7 @@ export default function App() {
     ) {
       return 350;
     }
+    if (parsed.type === "exura_sio") return 800;
     if (parsed.type === "move") return 550;
     return 350;
   }, []);
@@ -4185,7 +4250,7 @@ export default function App() {
         rec.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
         rec.interimResults = true;
         rec.continuous = true;
-        rec.maxAlternatives = 1;
+        rec.maxAlternatives = SPEECH_GUESSES;
         clearSilenceTimer();
 
         const scheduleTailDecision = (latestIsFinal: boolean) => {
@@ -4872,9 +4937,9 @@ export default function App() {
                   type="button"
                   className="btn btn-compact"
                   data-testid={`party-sio-${member.id}`}
-                  onClick={() => castExuraSio(member.name)}
+                  onClick={() => castPartySpell("exura_sio", member.name)}
                 >
-                  <SpellIcon spellId="exura_sio" size={16} /> Sio
+                  <SpellIcon spellId="exura_sio" size={16} /> {POWER_WORDS.exura_sio}
                 </button>
               ) : null}
             </div>
@@ -5124,7 +5189,7 @@ export default function App() {
             <kbd>2</kbd>
             <SpellIcon spellId="exura" size={24} />
             <span>
-              Exura
+              {POWER_WORDS.exura}
               <small>{STARTER_SPELL.manaCost} MP</small>
             </span>
           </button>
@@ -5173,7 +5238,11 @@ export default function App() {
         branch={branch}
         lang={lang}
         partySpells={[
-          ...(canCastExuraSio(game.player) && hasLearnedSpell(game.player, "exura_sio") ? [{ id: "exura_sio", name: "Exura Sio", manaCost: 10, cast: () => castExuraSio() }] : []),
+          ...(canCastExuraSio(game.player)
+            ? PARTY_SPELLS.filter((entry) => hasLearnedSpell(game.player, entry.spell.id) && (!entry.branch || entry.branch === game.player.branch)).map(({ spell }) => ({
+                id: spell.id, name: POWER_WORDS[spell.id], manaCost: spell.manaCost, cast: () => { castPartySpell(spell.id); },
+              }))
+            : []),
           ...(canCastExetaRes(game.player) && hasLearnedSpell(game.player, "exeta_res") ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
         ]}
         onCast={(spell) => {

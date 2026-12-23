@@ -4,7 +4,7 @@ import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
 import { trainerCatalogFor } from "../src/game/spells.ts";
 import { basicAttackBonus, healPowerBonus, spellPowerBonus, vocationPools } from "../src/game/stats.ts";
 import type { BranchId, CombatEffects, GameState, MapMonster, PlayerState, SpellDef } from "../src/game/types.ts";
-import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, effectsAfterCast, shieldHits, spellHit, tickCombatEffects } from "../src/game/vocations.ts";
+import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, sharedLight, effectsAfterCast, shieldHits, spellHit, tickCombatEffects } from "../src/game/vocations.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
 const FIGHTS = 100;
@@ -115,13 +115,14 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
         (spell.effect === "drain" && hurt ? 20 : 0) +
         (spell.effect === "snare" && fx.snareTicks < 1 ? 30 : 0) +
         (spell.effect === "stun" && fx.foeCharge > 0 ? 40 : 0) +
+        (spell.effect === "entangle" && fx.blindTicks < 1 ? 35 : 0) +
         (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
       const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
       let dmg = basic;
       if (best && worth(best) > basic) {
         dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power);
         pay(best);
-        h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg)) };
+        h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg) + sharedLight(h, best, dmg)) };
       } else if (weapon.stun) {
         fx = dazeAfterHit(fx, h, monsterId, random);
       }

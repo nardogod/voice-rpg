@@ -1,3 +1,4 @@
+import { spellByPower } from "./powerWords";
 import { createProgress } from "./progress";
 import {
   BRANCHES,
@@ -366,11 +367,11 @@ export function findSpellInList(spells: SpellDef[], rawQuery: string): SpellDef 
 export function findVocationSpell(voc: VocationDef, rawQuery: string, branchId?: BranchId): SpellDef | null {
   const lights = LIGHT_SPELLS.filter((entry) => entry.vocations.includes(voc.id)).map((entry) => entry.spell);
   const spells = [STARTER_SPELL, ...lights, ...(branchId && BRANCHES[branchId] ? BRANCHES[branchId].spells : voc.spells)];
-  return findSpellInList(spells, rawQuery);
+  return spellByPower(spells, rawQuery) ?? findSpellInList(spells, rawQuery);
 }
 
 export function findAnyKnownSpell(rawQuery: string): SpellDef | null {
-  return findSpellInList(ALL_SPELLS, rawQuery);
+  return spellByPower(ALL_SPELLS, rawQuery) ?? findSpellInList(ALL_SPELLS, rawQuery);
 }
 
 export function isNearTile(px: number, py: number, target: TileType): boolean {

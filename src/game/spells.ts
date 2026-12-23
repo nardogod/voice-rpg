@@ -1,6 +1,8 @@
 import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "./data";
 import { spendGoldValue, goldFromStacks } from "./coins";
 import { findSpellInList, getZoneAt, normalizeText } from "./helpers";
+import { PARTY_SPELLS } from "./partySpells";
+import { spellByPower } from "./powerWords";
 import type { BranchId, GameState, Lang, PlayerState, SpellDef, VocationId } from "./types";
 
 export const STARTER_SPELL_ID = STARTER_SPELL.id;
@@ -19,22 +21,7 @@ const BRANCH_COSTS: Array<{ requiredLevel: number; goldCost: number }> = [
 ];
 
 export const EXTRA_TRAINER_SPELLS: TrainerSpell[] = [
-  {
-    spell: {
-      id: "exura_sio",
-      name: "Exura Sio",
-      namePt: "Exura Sio",
-      manaCost: 10,
-      kind: "heal",
-      minVal: 12,
-      maxVal: 24,
-      fxColor: "#2ecc71",
-      aliases: ["exura sio", "sio", "curar amigo", "heal friend"],
-    },
-    vocation: "healer",
-    requiredLevel: 4,
-    goldCost: 100,
-  },
+  ...PARTY_SPELLS.map((entry) => ({ spell: entry.spell, vocation: "healer" as const, branch: entry.branch, requiredLevel: entry.level, goldCost: entry.gold })),
   {
     spell: {
       id: "exeta_res",
@@ -100,7 +87,8 @@ export function findTrainerSpell(player: PlayerState, query: string): TrainerSpe
   const q = normalizeText(query);
   if (!q) return null;
   const catalog = trainerCatalogFor(player);
-  const said = findSpellInList(catalog.map((entry) => entry.spell), q);
+  const offered = catalog.map((entry) => entry.spell);
+  const said = spellByPower(offered, q) ?? findSpellInList(offered, q);
   const match = said ?? catalog.find(({ spell }) => [spell.id, spell.name, spell.namePt, ...spell.aliases].some((name) => normalizeText(name).includes(q)))?.spell;
   return catalog.find((entry) => entry.spell === match) ?? null;
 }

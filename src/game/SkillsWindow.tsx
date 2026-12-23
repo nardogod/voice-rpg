@@ -1,3 +1,6 @@
+import { aidRange } from "./coop";
+import { partySpell } from "./partySpells";
+import { POWER_WORDS } from "./powerWords";
 import { useEffect } from "react";
 import { carriedWeight, maxCap } from "./capacity";
 import { goldFromStacks } from "./coins";
@@ -23,6 +26,11 @@ function training(player: PlayerState, skill: SkillId, pt: boolean): string {
 }
 
 function effect(player: PlayerState, spell: SpellDef, pt: boolean): string {
+  const aid = partySpell(spell.id);
+  if (aid && spell.maxVal > 0) {
+    const [low, high] = aidRange(player, aid);
+    return pt ? `Cura ${low}–${high}` : `Heals ${low}–${high}`;
+  }
   if (spell.kind === "heal") {
     const bonus = healPowerBonus(player);
     return pt ? `Cura ${spell.minVal + bonus}–${spell.maxVal + bonus}` : `Heals ${spell.minVal + bonus}–${spell.maxVal + bonus}`;
@@ -152,6 +160,7 @@ export function SkillsWindow({
           <SpellIcon spellId={spell.id} size={32} unknown={locked} />
           <div className="journey-copy">
             <strong>{pt ? spell.namePt : spell.name}</strong>
+            {POWER_WORDS[spell.id] ? <span className="spell-words">{pt ? "Diga" : "Say"}: “{POWER_WORDS[spell.id]}”</span> : null}
             <span className="spell-note">
               {[`${spell.manaCost} MP`, effect(player, spell, pt), isInstant(spell) && (pt ? "Não gasta ação" : "Takes no action"), spell.cooldown && (pt ? `Recarga: ${spell.cooldown} turnos` : `Wait: ${spell.cooldown} turns`)].filter(Boolean).join(" · ")}
             </span>

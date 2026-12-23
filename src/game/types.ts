@@ -24,7 +24,9 @@ export type SpellEffect =
   | "drain"
   | "execute"
   | "rage"
-  | "regen";
+  | "regen"
+  /** Holds the monster for a turn and feeds on it. */
+  | "entangle";
 export type Direction = "north" | "south" | "east" | "west";
 export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
@@ -563,7 +565,7 @@ export type GameAction =
   | { type: "party_accept" }
   | { type: "party_decline" }
   | { type: "party_leave" }
-  | { type: "exura_sio"; name?: string }
+  | { type: "exura_sio"; name?: string; /** Which party spell; Exura Sio when left out. */ spellId?: string }
   | { type: "exeta_res" }
   | { type: "trade_request"; name: string }
   | { type: "trade_accept" }

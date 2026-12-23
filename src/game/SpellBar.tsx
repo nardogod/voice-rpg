@@ -1,5 +1,6 @@
 import { LIGHT_SPELLS } from "./data";
 import { activeLight, minutesLeft } from "./light";
+import { wordsFor } from "./powerWords";
 import { hasLearnedSpell } from "./spells";
 import { SpellIcon } from "./spellIcons";
 import type { BranchDef, GameState, Lang, SpellDef } from "./types";
@@ -31,19 +32,20 @@ export function SpellBar({
 }) {
   const known = branch.spells.flatMap((spell, index) =>
     hasLearnedSpell(game.player, spell.id)
-      ? [{ id: spell.id, name: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], cast: () => onCast(spell) }]
+      ? [{ id: spell.id, name: wordsFor(spell, lang === "pt"), hint: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], cast: () => onCast(spell) }]
       : [],
   );
   const light = activeLight(game.player, Date.now());
   const lights = LIGHT_SPELLS.filter(({ spell }) => hasLearnedSpell(game.player, spell.id)).map(({ spell }) => ({
     id: spell.id,
-    name: spell.name,
+    name: wordsFor(spell, lang === "pt"),
+    hint: spell.name,
     manaCost: spell.manaCost,
     key: "",
     left: light?.kind === "spell" && light.radius === spell.light?.radius ? minutesLeft(light, Date.now()) : 0,
     cast: () => onCast(spell),
   }));
-  const slots: (PartySpell & { key: string; left?: number })[] = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" })), ...lights];
+  const slots: (PartySpell & { key: string; left?: number; hint?: string })[] = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" })), ...lights];
   if (slots.length === 0) return null;
   return (
     <div className="spell-bar" data-testid="spell-bar">
@@ -51,7 +53,7 @@ export function SpellBar({
         const wait = cooldownLeft(game.effects, slot.id);
         const dim = wait > 0 || game.player.mana < slot.manaCost;
         return (
-          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}`} data-testid={`cast-${slot.id}`} title={slot.name} onClick={slot.cast}>
+          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}`} data-testid={`cast-${slot.id}`} title={slot.hint ?? slot.name} onClick={slot.cast}>
             {slot.key ? <kbd>{slot.key.toUpperCase()}</kbd> : null}
             <span className="spell-art">
               <SpellIcon spellId={slot.id} size={32} />

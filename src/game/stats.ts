@@ -187,5 +187,6 @@ export function spellPowerBonus(player: PlayerState, weapon: ItemDef | null): nu
 }
 
 export function healPowerBonus(player: PlayerState): number {
-  return Math.floor(combatStats(player).mag / 7);
+  const trained = player.vocation === "healer" ? Math.floor(magicSkillBonus(player) * 0.6) : 0;
+  return Math.floor(combatStats(player).mag / 7) + trained;
 }

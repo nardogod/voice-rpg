@@ -9,6 +9,8 @@ import {
   normalizeText,
   slotForItem,
 } from "./helpers";
+import { PARTY_SPELLS } from "./partySpells";
+import { hearFriendHeal, spellByPower } from "./powerWords";
 import { findNpc } from "./story";
 import { parseClassSwitch } from "./vocations";
 import type {
@@ -390,6 +392,10 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:exeta res|provocar|taunt)$/.test(norm)) {
     return { type: "exeta_res" };
   }
+  const friendHeal = hearFriendHeal(cleaned);
+  if (friendHeal) return { type: "exura_sio", ...friendHeal };
+  const aid = PARTY_SPELLS.find((entry) => entry.spell.id !== "exura_sio" && entry.spell.aliases.includes(norm)) ?? PARTY_SPELLS.find((entry) => entry.spell === spellByPower(PARTY_SPELLS.map((found) => found.spell), cleaned));
+  if (aid) return { type: "exura_sio", spellId: aid.spell.id };
   const sioMatch =
     cleaned.match(/^(?:exura sio|sio)(?:\s+(.+))?$/i) ??
     cleaned.match(/^(?:curar amigo|heal friend|heal party)$/i) ??

@@ -1,9 +1,12 @@
 import { chebyshev } from "./combat";
 import { findMemberByName, PARTY_NEAR_RADIUS, type PartyMemberView } from "./party";
+import { gainXp } from "./story";
+import { PARTY_SPELLS, partySpell, type AidKind, type PartySpellDef } from "./partySpells";
+import { magicSkillBonus } from "./skills";
 import { combatStats, healPowerBonus } from "./stats";
-import type { MapMonster, PlayerState } from "./types";
+import type { CombatEffects, DeathReport, MapMonster, PlayerState } from "./types";
+import { EFFECT_TURNS } from "./vocations";
 
-export const SIO_MANA_COST = 10;
 export const SIO_RANGE = PARTY_NEAR_RADIUS;
 export const TAUNT_MANA_COST = 8;
 export const TAUNT_RADIUS = 5;
@@ -26,15 +29,90 @@ export function canCastExetaRes(player: PlayerState): boolean {
   return player.vocation === "knight" && player.branch === "guardian";
 }
 
-export function exuraSioHealAmount(player: PlayerState, roll = 0.5): number {
-  const mag = combatStats(player).mag;
-  const clamped = Math.max(0, Math.min(1, roll));
-  if (player.branch === "classic") {
-    const base = 18 + Math.round(clamped * 6);
-    return base + healPowerBonus(player) + Math.floor(mag / 6);
+/** Each magic level adds this much to what a healer gives to others. */
+export const AID_PER_MAGIC_LEVEL = 0.03;
+/** The Naturalist heals others for less, and lives longer alone. */
+const NATURALIST_AID = 0.8;
+
+/** The least and the most a party spell heals in the hands of this healer. */
+export function aidRange(player: PlayerState, def: PartySpellDef): [number, number] {
+  const { minVal, maxVal } = def.spell;
+  if (maxVal === 0) return [0, 0];
+  const classic = player.branch === "classic";
+  const flat = healPowerBonus(player) + (classic ? Math.floor(combatStats(player).mag / 6) : 0);
+  const scale = (classic ? 1 : NATURALIST_AID) * (1 + magicSkillBonus(player) * AID_PER_MAGIC_LEVEL);
+  return [Math.round((minVal + flat) * scale), Math.round((maxVal + flat) * scale)];
+}
+
+export function exuraSioHealAmount(player: PlayerState, roll = 0.5, spellId = "exura_sio"): number {
+  const [low, high] = aidRange(player, partySpell(spellId) ?? PARTY_SPELLS[0]);
+  return low + Math.round(Math.max(0, Math.min(1, roll)) * (high - low));
+}
+
+export type AidRefusal = "vocation" | "mana" | "wait" | "target" | "fallen";
+export interface AidTarget { id: string; name: string; x: number; y: number }
+
+/** Who a party spell reaches, and how much it gives them. Nothing is spent when it is refused. */
+export function planAid(
+  player: PlayerState,
+  casterId: string,
+  casterName: string,
+  members: PartyMemberView[],
+  def: PartySpellDef,
+  now: number,
+  readyAt: number,
+  rawName?: string | null,
+  roll = 0.5,
+): { ok: true; player: PlayerState; targets: AidTarget[]; amount: number } | { ok: false; reason: AidRefusal } {
+  if (!canCastExuraSio(player) || (def.branch && def.branch !== player.branch)) return { ok: false, reason: "vocation" };
+  if (now < readyAt) return { ok: false, reason: "wait" };
+  if (player.mana < def.spell.manaCost) return { ok: false, reason: "mana" };
+  const caster = { id: casterId, name: casterName, x: player.x, y: player.y };
+  const near = members.filter((member) => member.id !== casterId && chebyshev(player.x, player.y, member.x, member.y) <= SIO_RANGE);
+  let targets: AidTarget[];
+  if (def.aid === "revive") {
+    targets = near.filter((member) => member.hp <= 0).slice(0, 1);
+    if (targets.length === 0) return { ok: false, reason: "fallen" };
+  } else if (def.everyone) {
+    targets = [caster, ...near.filter((member) => member.hp > 0)];
+  } else {
+    const chosen = selectSioTarget(caster, members, rawName);
+    targets = chosen ? [chosen] : def.selfToo ? [caster] : [];
+    if (targets.length === 0) return { ok: false, reason: "target" };
   }
-  const base = 12 + Math.round(clamped * 4);
-  return base + healPowerBonus(player);
+  return { ok: true, targets, amount: exuraSioHealAmount(player, roll, def.spell.id), player: { ...player, mana: player.mana - def.spell.manaCost } };
+}
+
+export const WARD_HITS = 6;
+export const REVIVED_HEALTH = 0.4;
+
+/** What a party spell does to the one who receives it. */
+export function receiveAid(
+  player: PlayerState,
+  effects: CombatEffects,
+  aid: AidKind,
+  amount: number,
+  report: DeathReport | null = null,
+): { player: PlayerState; effects: CombatEffects; healed: number; ok: boolean } {
+  if (aid === "revive") {
+    if (!player.dead) return { player, effects, healed: 0, ok: false };
+    const whole = gainXp({ ...player, dead: false }, report?.xpLost ?? 0, "en").player;
+    const hp = Math.max(1, Math.round(whole.maxHp * REVIVED_HEALTH));
+    return { player: { ...whole, hp, mana: Math.min(whole.maxMana, player.mana), dead: false, shieldTurns: 2 }, effects, healed: hp, ok: true };
+  }
+  if (player.dead) return { player, effects, healed: 0, ok: false };
+  const { player: healedPlayer, healed } = applyHealToPlayer(player, amount);
+  if (aid === "ward") return { player: { ...player, shieldTurns: Math.max(player.shieldTurns, WARD_HITS) }, effects, healed: 0, ok: true };
+  if (aid === "bless") return { player, effects: { ...effects, rageTicks: EFFECT_TURNS }, healed: 0, ok: true };
+  if (aid === "cleanse") return { player: healedPlayer, effects: { ...effects, venomTicks: 0, webTicks: 0 }, healed, ok: true };
+  if (aid === "regen") return { player: healedPlayer, effects: { ...effects, regenTicks: EFFECT_TURNS }, healed, ok: true };
+  return { player: healedPlayer, effects, healed, ok: true };
+}
+
+/** Who gets the light a Classic Healer's attack gives back: the most wounded, the healer included. */
+export function lightTarget(player: PlayerState, casterId: string, members: PartyMemberView[]): PartyMemberView | null {
+  const friend = selectSioTarget({ id: casterId, x: player.x, y: player.y }, members);
+  return friend && friend.hp / Math.max(1, friend.maxHp) < player.hp / Math.max(1, player.maxHp) ? friend : null;
 }
 
 export function applyHealToPlayer(player: PlayerState, amount: number): { player: PlayerState; healed: number } {
@@ -51,35 +129,15 @@ export function selectSioTarget(
   rawName?: string | null,
 ): PartyMemberView | null {
   const nearby = members.filter(
-    (member) => member.id !== caster.id && chebyshev(caster.x, caster.y, member.x, member.y) <= SIO_RANGE,
+    (member) => member.id !== caster.id && member.hp > 0 && chebyshev(caster.x, caster.y, member.x, member.y) <= SIO_RANGE,
   );
   if (nearby.length === 0) return null;
   const name = rawName?.trim() ?? "";
   if (!name || /^(amigo|amiga|friend|party|grupo)$/i.test(name)) {
     return [...nearby].sort((a, b) => a.hp / Math.max(1, a.maxHp) - b.hp / Math.max(1, b.maxHp) || a.hp - b.hp)[0] ?? null;
   }
-  return findMemberByName(nearby, name);
-}
-
-export function tryCastExuraSio(
-  player: PlayerState,
-  casterId: string,
-  members: PartyMemberView[],
-  rawName?: string | null,
-  roll = 0.5,
-):
-  | { ok: true; player: PlayerState; target: PartyMemberView; amount: number }
-  | { ok: false; reason: "vocation" | "mana" | "target" } {
-  if (!canCastExuraSio(player)) return { ok: false, reason: "vocation" };
-  if (player.mana < SIO_MANA_COST) return { ok: false, reason: "mana" };
-  const target = selectSioTarget({ id: casterId, x: player.x, y: player.y }, members, rawName);
-  if (!target) return { ok: false, reason: "target" };
-  return {
-    ok: true,
-    player: { ...player, mana: player.mana - SIO_MANA_COST },
-    target,
-    amount: exuraSioHealAmount(player, roll),
-  };
+  // With a single friend around, a misheard name can only mean them.
+  return findMemberByName(nearby, name) ?? (nearby.length === 1 ? nearby[0] : null);
 }
 
 export function tryCastExetaRes(

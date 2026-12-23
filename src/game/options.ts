@@ -1,4 +1,5 @@
 import { BRANCHES, VOCATIONS } from "./data";
+import { wordsFor } from "./powerWords";
 import type { BranchId, Lang, VocationId } from "./types";
 
 export interface VoiceOptionView {
@@ -34,7 +35,7 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
         .slice(0, 2)
         .map((spell, index) => ({ spell, n: index + 2 }))
         .filter(({ spell }) => ctx.learnedSpells.includes(spell.id))
-        .map(({ spell, n }) => ({ n, label: `${pt ? spell.namePt : spell.name} (${spell.manaCost} MP)`, say: String(n) })),
+        .map(({ spell, n }) => ({ n, label: `${wordsFor(spell, pt)} (${spell.manaCost} MP)`, say: String(n) })),
       { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
       { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },
       { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },

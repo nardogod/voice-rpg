@@ -29,7 +29,6 @@ const SPELL_BLURBS: Record<string, { pt: string; en: string }> = {
   envenom: { pt: "Fere e envenena o alvo por 3 turnos.", en: "Wounds and poisons the target for 3 turns." },
   double_shot: { pt: "Duas flechas em uma ação.", en: "Two arrows in one action." },
   snare: { pt: "Prende o monstro: ele ataca só uma vez por turno, por 2 turnos.", en: "Traps the monster: it strikes only once a turn, for 2 turns." },
-  exura_sio: { pt: "Cura um aliado do grupo.", en: "Heals a party ally." },
   exeta_res: { pt: "Provoca os monstros para o Guardião.", en: "Taunts monsters onto the Guardian." },
 };
 

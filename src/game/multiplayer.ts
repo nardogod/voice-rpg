@@ -1,4 +1,5 @@
 import { activeLight, sanitizeLight } from "./light";
+import type { AidKind } from "./partySpells";
 import { createProgress } from "./progress";
 import mqtt, { type MqttClient } from "mqtt";
 import { MAP_H, MAP_W, ITEMS } from "./data";
@@ -177,6 +178,20 @@ export interface PartyHealPacket {
   updatedAt: number;
 }
 
+/** Everything a healer does for a friend besides plain healing. */
+export interface PartyAidPacket {
+  type: "party_aid";
+  packetId: string;
+  id: string;
+  healerName: string;
+  targetId: string;
+  aid: Exclude<AidKind, "heal">;
+  amount: number;
+  x: number;
+  y: number;
+  updatedAt: number;
+}
+
 export interface TauntPacket {
   type: "taunt";
   packetId: string;
@@ -264,6 +279,7 @@ export type MultiplayerMessage =
   | PartyDeclinePacket
   | PartyLeavePacket
   | PartyHealPacket
+  | PartyAidPacket
   | TauntPacket
   | TradeRequestPacket
   | TradeAcceptPacket
@@ -606,6 +622,17 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const y = asInt(row.y, 0, MAP_H - 1);
       if (!healerName || !targetId || amount == null || x == null || y == null) return null;
       return { type: "party_heal", packetId, id, healerName, targetId, amount, x, y, updatedAt };
+    }
+
+    if (row.type === "party_aid") {
+      const healerName = asString(row.healerName, 24);
+      const targetId = asString(row.targetId, 64);
+      const amount = asInt(row.amount, 0, 9999);
+      const x = asInt(row.x, 0, MAP_W - 1);
+      const y = asInt(row.y, 0, MAP_H - 1);
+      const aid = (["ward", "bless", "cleanse", "regen", "revive"] as const).find((kind) => kind === row.aid);
+      if (!healerName || !targetId || !aid || amount == null || x == null || y == null) return null;
+      return { type: "party_aid", packetId, id, healerName, targetId, aid, amount, x, y, updatedAt };
     }
 
     if (row.type === "taunt") {

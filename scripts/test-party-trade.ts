@@ -1,3 +1,4 @@
+import { partySpell } from "../src/game/partySpells.ts";
 import { createInitialState } from "../src/game/helpers.ts";
 import { parseCommand, type ParseContext } from "../src/game/parser.ts";
 import {
@@ -17,7 +18,7 @@ import {
   selectSioTarget,
   shouldSkipCounterattack,
   tryCastExetaRes,
-  tryCastExuraSio,
+  planAid,
 } from "../src/game/coop.ts";
 import {
   addOfferStack,
@@ -75,26 +76,10 @@ assert(canCastExuraSio(healer.player) && canCastExuraSio(naturalist.player), "cl
 assert(!canCastExuraSio(guardian.player), "guardian cannot cast Exura Sio");
 assert(exuraSioHealAmount(healer.player, 1) > exuraSioHealAmount(naturalist.player, 1), "classic Exura Sio heals more than naturalist");
 const wounded = { ...guardian.player, hp: 10 };
-const sio = tryCastExuraSio(
-  healer.player,
-  "p_a",
-  [
-    {
-      id: "p_b",
-      name: "Nardo",
-      vocation: "knight",
-      branch: "guardian",
-      hp: 10,
-      maxHp: wounded.maxHp,
-      x: healer.player.x,
-      y: healer.player.y,
-    },
-  ],
-  "Nardo",
-  0.5,
-);
+const nardo = { id: "p_b", name: "Nardo", vocation: "knight" as const, branch: "guardian" as const, hp: 10, maxHp: wounded.maxHp, x: healer.player.x, y: healer.player.y };
+const sio = planAid(healer.player, "p_a", "Lia", [nardo], partySpell("exura_sio")!, 0, 0, "Nardo");
 assert(sio.ok && sio.player.mana === healer.player.mana - 10, "Exura Sio spends 10 MP");
-assert(Boolean(sio.ok && sio.target.id === "p_b"), "Exura Sio can target a named party member");
+assert(sio.ok && sio.targets[0].id === "p_b", "Exura Sio can target a named party member");
 const autoTarget = selectSioTarget(
   { id: "p_a", x: 5, y: 8 },
   [
@@ -105,7 +90,7 @@ const autoTarget = selectSioTarget(
 assert(autoTarget?.id === "p_b", "Exura Sio auto-targets the lowest-HP nearby party member");
 const healed = applyHealToPlayer(wounded, 12);
 assert(healed.player.hp === 22 && healed.healed === 12, "party heal raises the target HP");
-const noMana = tryCastExuraSio({ ...healer.player, mana: 3 }, "p_a", [], null);
+const noMana = planAid({ ...healer.player, mana: 3 }, "p_a", "Lia", [nardo], partySpell("exura_sio")!, 0, 0);
 assert(!noMana.ok && noMana.reason === "mana", "Exura Sio fails without enough MP");
 
 assert(canCastExetaRes(guardian.player), "guardian can cast Exeta Res");

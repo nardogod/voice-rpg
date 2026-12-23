@@ -151,7 +151,7 @@ export function applySpellEffects(effects: CombatEffects, spell: SpellDef): Comb
   if (spell.effect === "bleed") return { ...effects, bleedTicks: BLEED_TICKS };
   if (spell.effect === "blind") return { ...effects, blindTicks: BLIND_TURNS };
   if (spell.effect === "snare") return { ...effects, snareTicks: SNARE_TURNS };
-  if (spell.effect === "stun") return { ...effects, blindTicks: Math.max(1, effects.blindTicks) };
+  if (spell.effect === "stun" || spell.effect === "entangle") return { ...effects, blindTicks: Math.max(1, effects.blindTicks) };
   if (spell.effect === "burn") return { ...effects, burnTicks: EFFECT_TURNS };
   if (spell.effect === "weaken") return { ...effects, weakTicks: WEAKEN_TURNS };
   if (spell.effect === "mark") return { ...effects, markTicks: EFFECT_TURNS };
@@ -230,7 +230,22 @@ export function spellHit(
 }
 
 export function drainedHealth(spell: SpellDef, damage: number): number {
+  if (spell.effect === "entangle") return Math.ceil(damage * VINE_SHARE);
   return spell.effect === "drain" ? Math.ceil(damage / 2) : 0;
+}
+
+/** Share of the damage the vines give back. */
+export const VINE_SHARE = 0.4;
+/** Share of a Classic Healer's holy damage that returns as health, to whoever needs it most. */
+export const LIGHT_SHARE = 0.25;
+
+export function sharedLight(player: PlayerState, spell: SpellDef, damage: number): number {
+  return player.branch === "classic" && spell.kind === "damage" && spellElement(spell) === "holy" ? Math.ceil(damage * LIGHT_SHARE) : 0;
+}
+
+/** A party buff cast before the fight is still there when it starts. */
+export function effectsAtStart(before: CombatEffects): CombatEffects {
+  return { ...EMPTY_EFFECTS, rageTicks: before.rageTicks, regenTicks: before.regenTicks };
 }
 
 /** Strongest direct hit ready right now, for actions that pick a spell on their own. */

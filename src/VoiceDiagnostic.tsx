@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "./game/types";
+import { POWER_WORDS, hearPower } from "./game/powerWords";
 import {
+  SPEECH_GUESSES,
   collectTranscript,
   getSpeechRecognitionApiName,
   getSpeechRecognitionCtor,
@@ -13,6 +15,13 @@ import {
 import { unlockAudio } from "./game/sfx";
 
 type MicState = "idle" | "listening" | "ok" | "error" | "unsupported";
+
+/** The power words the game takes from what was heard. */
+function spokenSpell(heard: string): string | null {
+  const power = hearPower(heard);
+  if (!power) return null;
+  return Object.values(POWER_WORDS).find((words) => hearPower(words)?.root === power.root && hearPower(words)?.tier === power.tier) ?? null;
+}
 
 interface VoiceDiagnosticProps {
   lang: Lang;
@@ -147,7 +156,7 @@ export function VoiceDiagnostic({
       rec.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
       rec.interimResults = true;
       rec.continuous = false;
-      rec.maxAlternatives = 1;
+      rec.maxAlternatives = SPEECH_GUESSES;
       heardRef.current = "";
 
       rec.onstart = () => {
@@ -285,6 +294,12 @@ export function VoiceDiagnostic({
                   : "Listening... speak now."}
             </div>
           )}
+
+          {micState === "ok" && heard ? (
+            <div className="diag-row">
+              {lang === "pt" ? "Magia:" : "Spell:"} {spokenSpell(heard) ?? (lang === "pt" ? "nenhuma reconhecida" : "none recognized")}
+            </div>
+          ) : null}
 
           <div className="btn-row">
             <button

@@ -32,7 +32,7 @@ const MAGE = [
   spell("arcane_burst", 8, ["Explosão Arcana", "Arcane Burst"], ["Energia pura que explode no alvo.", "Raw energy that bursts on the target."], 20, "damage", [44, 56], "energy_bolt", "#b48cf2", { cooldown: 2 }),
 ];
 const HEALER = [
-  spell("divine_light", 5, ["Luz Divina", "Divine Light"], ["Queima o alvo com luz sagrada.", "Sears the target with holy light."], 9, "damage", [22, 30], "lightning", "#ffe08a"),
+  spell("divine_light", 5, ["Luz Divina", "Divine Light"], ["Queima com luz sagrada. Nas mãos do Clássico, um quarto do dano vira cura.", "Sears with holy light. In Classic hands, a quarter of the damage becomes healing."], 9, "damage", [22, 30], "lightning", "#ffe08a"),
   spell("ward", 8, ["Proteção Divina", "Divine Ward"], ["Metade do dano recebido por 3 turnos.", "Halves incoming damage for 3 turns."], 14, "shield", [0, 0], "shield_wave", "#ffe08a", { turns: 3, cooldown: 6 }),
 ];
 const ARCHER = [
@@ -70,17 +70,17 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     ...MAGE,
   ],
   classic: [
-    spell("holy_bolt", 4, ["Raio Sagrado", "Holy Bolt"], ["Seta de luz contra um monstro.", "A dart of light at one monster."], 7, "damage", [18, 25], "energy_bolt", "#fff0a8"),
+    spell("holy_bolt", 4, ["Raio Sagrado", "Holy Bolt"], ["Fere, e um quarto do dano cura quem do grupo mais precisa. Sozinho, cura você.", "Wounds, and a quarter of the damage heals whoever in the party needs it most. Alone, it heals you."], 7, "damage", [18, 25], "energy_bolt", "#fff0a8"),
     spell("renew", 6, ["Renovação", "Renew"], ["Cura agora e mais um pouco por 3 turnos.", "Heals now and a little more for 3 turns."], 11, "heal", [14, 18], "regen_sparkles", "#7ff0c0", { effect: "regen", cooldown: 3 }),
     spell("salvation", 10, ["Salvação", "Salvation"], ["A maior cura do jogo.", "The strongest heal in the game."], 20, "heal", [78, 96], "heal_sparkles", "#ffd84a", { cooldown: 3, aliases: ["exura gran mas res"] }),
     spell("judgement", 12, ["Julgamento", "Judgement"], ["O monstro recebe 30% mais dano por 3 turnos.", "The monster takes 30% more damage for 3 turns."], 24, "damage", [56, 72], "lightning", "#ffc94a", { effect: "mark", cooldown: 4 }),
     ...HEALER,
   ],
   naturalist: [
-    spell("vine_grip", 4, ["Cipó Constritor", "Vine Grip"], ["Aperta o monstro: ele causa 35% menos dano por 2 turnos.", "Squeezes the monster: it deals 35% less damage for 2 turns."], 8, "damage", [13, 18], "earth_bolt", "#4f9e4a", { effect: "weaken", cooldown: 3, aliases: ["cipo"] }),
+    spell("vine_grip", 4, ["Cipó Constritor", "Vine Grip"], ["Vinhas prendem o monstro por 1 turno e sugam um pouco da vida dele para você.", "Vines hold the monster for 1 turn and feed some of its life to you."], 8, "damage", [14, 18], "earth_bolt", "#4f9e4a", { effect: "entangle", cooldown: 6, aliases: ["cipo"] }),
     spell("bloom", 6, ["Florescer", "Bloom"], ["Cura agora e mais um pouco por 3 turnos.", "Heals now and a little more for 3 turns."], 9, "heal", [10, 14], "regen_sparkles", "#ff9ec7", { effect: "regen", cooldown: 5 }),
     spell("wild_storm", 10, ["Fúria da Natureza", "Wild Storm"], ["Vento, folhas e pedras contra o alvo.", "Wind, leaves and stones against the target."], 20, "damage", [72, 92], "earth_bolt", "#7ed957", { cooldown: 3 }),
-    spell("ancient_roots", 12, ["Raízes Ancestrais", "Ancient Roots"], ["Raízes que atordoam o monstro por 1 turno.", "Roots that stun the monster for 1 turn."], 24, "damage", [42, 54], "earth_bolt", "#a8713f", { effect: "stun", cooldown: 4, aliases: ["raizes"] }),
+    spell("ancient_roots", 12, ["Raízes Ancestrais", "Ancient Roots"], ["Raízes que prendem o monstro por 1 turno e devolvem vida a você.", "Roots that hold the monster for 1 turn and return life to you."], 24, "damage", [42, 54], "earth_bolt", "#a8713f", { effect: "entangle", cooldown: 4, aliases: ["raizes"] }),
     ...HEALER,
   ],
   assassin: [
