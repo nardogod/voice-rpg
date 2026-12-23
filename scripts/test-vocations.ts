@@ -95,8 +95,8 @@ assert(createInitialState("knight", true, "pt", "berserker").player.equippedWeap
 
 const guardian = createInitialState("knight", true, "pt", "guardian");
 const berserker = createInitialState("knight", true, "pt", "berserker");
-assert(equipmentDefense(guardian.player) === equipmentDefense({ ...guardian.player, branch: "berserker" }) + 3, "guardian adds 3 defense");
-assert(equipmentAttackBonus(berserker.player) === 2, "berserker adds 2 attack");
+assert(equipmentDefense(guardian.player) > equipmentDefense(berserker.player), "guardian DEF is higher than berserker DEF");
+assert(equipmentAttackBonus(berserker.player) > equipmentAttackBonus(guardian.player), "berserker attack bonus is higher than guardian");
 assert(BRANCHES.guardian.spells.some((spell) => spell.id === "shield_slam"), "guardian has Shield Slam");
 assert(BRANCHES.guardian.spells.some((spell) => spell.kind === "shield"), "guardian has Guard");
 assert(BRANCHES.berserker.spells.some((spell) => spell.effect === "bleed"), "berserker has Bleed");

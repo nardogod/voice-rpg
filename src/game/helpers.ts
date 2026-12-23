@@ -9,6 +9,7 @@ import {
   createInitialMonsters,
   createInitialQuests,
 } from "./data";
+import { basicAttackBonus, combatStats, vocationPools } from "./stats";
 import { weaponAllowedFor } from "./weapons";
 import type {
   BranchId,
@@ -139,25 +140,11 @@ export function createStarterInventory(voc: VocationDef, weapon: ItemDef = voc.s
 }
 
 export function equipmentDefense(player: PlayerState): number {
-  const eq = player.equipment;
-  return (
-    (eq.head?.defBonus ?? 0) +
-    (eq.armor?.defBonus ?? 0) +
-    (eq.legs?.defBonus ?? 0) +
-    (eq.boots?.defBonus ?? 0) +
-    (eq.shield?.defBonus ?? 0) +
-    (eq.weapon?.defBonus ?? eq.weapon?.defense ?? 0) +
-    (player.equippedRing?.defBonus ?? 0) +
-    (player.branch === "guardian" ? 3 : 0)
-  );
+  return combatStats(player).def;
 }
 
 export function equipmentAttackBonus(player: PlayerState): number {
-  return (
-    (player.equippedRing?.atkBonus ?? 0) +
-    (player.equipment.shield?.atkBonus ?? 0) +
-    (player.branch === "berserker" ? 2 : 0)
-  );
+  return basicAttackBonus(player);
 }
 
 export function isItemEquipped(player: PlayerState, itemId: string): boolean {
@@ -255,10 +242,11 @@ export function createInitialState(
   const branchDef = BRANCHES[branch];
   const weapon = branchDef.starterWeapon;
   const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
+  const pools = vocationPools({ vocation: vocId, branch, level: 1 } as PlayerState, 1);
   const intro =
     lang === "pt"
-      ? `Você começou como ${voc.namePt} · ${branchName} na Vila Segura (HP ${voc.maxHp}, Mana ${voc.maxMana}). Diga "leste 5" para sair para os Campos Verdes ou teste "atacar com Espada Vorpal".`
-      : `You spawned as a ${voc.name} · ${branchName} in Safe Village (HP ${voc.maxHp}, Mana ${voc.maxMana}). Say "east 5" to head to Green Meadows, or try "attack with Vorpal Sword".`;
+      ? `Você começou como ${voc.namePt} · ${branchName} na Vila Segura (HP ${pools.maxHp}, Mana ${pools.maxMana}). Diga "leste 5" para sair para os Campos Verdes ou teste "atacar com Espada Vorpal".`
+      : `You spawned as a ${voc.name} · ${branchName} in Safe Village (HP ${pools.maxHp}, Mana ${pools.maxMana}). Say "east 5" to head to Green Meadows, or try "attack with Vorpal Sword".`;
   return {
     started,
     player: {
@@ -267,10 +255,10 @@ export function createInitialState(
       level: 1,
       xp: 0,
       nextXp: 50,
-      hp: voc.maxHp,
-      maxHp: voc.maxHp,
-      mana: voc.maxMana,
-      maxMana: voc.maxMana,
+      hp: pools.maxHp,
+      maxHp: pools.maxHp,
+      mana: pools.maxMana,
+      maxMana: pools.maxMana,
       gold: 20,
       x: 5,
       y: 8,
