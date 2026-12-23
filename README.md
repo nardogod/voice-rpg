@@ -31,6 +31,8 @@ Each item has its own icon. The map sprite is a paper doll: a fixed base body pl
 
 Online mode is on by default. The game joins `mundo-1` over free public MQTT WebSockets, shows other players on the 2D map, and supports world chat with `chat`, `falar`, or `dizer`. Use `?mundo=<slug>` or **Convidar** to share a room. The Conta panel can export and import a save code.
 
+Co-op parties use `convidar grupo <nome>`, `aceitar grupo`, and `sair do grupo`. Healers can cast `exura sio` on a party member, Guardians can `exeta res` to taunt nearby monsters, and two players can open a safe trade with `trocar com <nome>`.
+
 In combat you get 2 actions per turn, then the monster counterattacks after 1.3s. `kaitar` / `kite` steps 1 SQM away and attacks. `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends. `corre leste` / `corre norte 5` walks tile by tile. Say `para`, `parar`, or `chega` to stop auto-walk or auto-attack.
 
 ## GitHub Pages

@@ -435,7 +435,19 @@ function drawSpeechBubble(
   ctx.textBaseline = "alphabetic";
 }
 
-function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number) {
+function drawPartyBadge(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const px = x * TILE_PX;
+  const py = y * TILE_PX;
+  ctx.fillStyle = "#f5c542";
+  ctx.strokeStyle = "#14532d";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(px + 27, py + 6, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false) {
   const px = peer.x * TILE_PX;
   const py = peer.y * TILE_PX;
   const ratio = Math.max(0, peer.hp / Math.max(1, peer.maxHp));
@@ -455,6 +467,7 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
+  if (inParty) drawPartyBadge(ctx, peer.x, peer.y);
   if (peer.speech && peer.speechUntil) {
     drawSpeechBubble(ctx, peer.x, peer.y, peer.speech, peer.speechUntil, nowMs);
   }
@@ -470,6 +483,7 @@ export function renderWorld(
   combatFx: CombatFx[] = [],
   remotes: RemotePeer[] = [],
   localSpeech?: { text: string; until: number; x: number; y: number } | null,
+  partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
   ctx.clearRect(0, 0, MAP_W * TILE_PX, MAP_H * TILE_PX);
 
@@ -497,10 +511,13 @@ export function renderWorld(
   const overlayNow = Date.now();
   for (const peer of remotes) {
     drawPlayer(ctx, peerToPlayerState(peer), now);
-    drawFriendOverlay(ctx, peer, overlayNow);
+    drawFriendOverlay(ctx, peer, overlayNow, partyIds.includes(peer.id));
   }
 
   drawPlayer(ctx, state.player, now);
+  if (partyIds.length >= 2) {
+    drawPartyBadge(ctx, state.player.x, state.player.y);
+  }
   if (localSpeech) {
     drawSpeechBubble(ctx, localSpeech.x, localSpeech.y, localSpeech.text, localSpeech.until, Date.now());
   }

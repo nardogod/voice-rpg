@@ -124,6 +124,120 @@ export interface MonsterRespawnPacket {
   updatedAt: number;
 }
 
+export interface PartyInvitePacket {
+  type: "party_invite";
+  packetId: string;
+  id: string;
+  fromName: string;
+  toId: string;
+  updatedAt: number;
+}
+
+export interface PartyAcceptPacket {
+  type: "party_accept";
+  packetId: string;
+  id: string;
+  toId: string;
+  memberIds: string[];
+  updatedAt: number;
+}
+
+export interface PartyDeclinePacket {
+  type: "party_decline";
+  packetId: string;
+  id: string;
+  toId: string;
+  updatedAt: number;
+}
+
+export interface PartyLeavePacket {
+  type: "party_leave";
+  packetId: string;
+  id: string;
+  updatedAt: number;
+}
+
+export interface PartyHealPacket {
+  type: "party_heal";
+  packetId: string;
+  id: string;
+  healerName: string;
+  targetId: string;
+  amount: number;
+  x: number;
+  y: number;
+  updatedAt: number;
+}
+
+export interface TauntPacket {
+  type: "taunt";
+  packetId: string;
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  turns: number;
+  updatedAt: number;
+}
+
+export interface TradeStackWire {
+  itemId: string;
+  qty: number;
+}
+
+export interface TradeRequestPacket {
+  type: "trade_request";
+  packetId: string;
+  id: string;
+  fromName: string;
+  toId: string;
+  tradeId: string;
+  updatedAt: number;
+}
+
+export interface TradeAcceptPacket {
+  type: "trade_accept";
+  packetId: string;
+  id: string;
+  toId: string;
+  tradeId: string;
+  updatedAt: number;
+}
+
+export interface TradeDeclinePacket {
+  type: "trade_decline";
+  packetId: string;
+  id: string;
+  toId: string;
+  tradeId: string;
+  updatedAt: number;
+}
+
+export interface TradeOfferPacket {
+  type: "trade_offer";
+  packetId: string;
+  id: string;
+  tradeId: string;
+  stacks: TradeStackWire[];
+  updatedAt: number;
+}
+
+export interface TradeConfirmPacket {
+  type: "trade_confirm";
+  packetId: string;
+  id: string;
+  tradeId: string;
+  updatedAt: number;
+}
+
+export interface TradeCancelPacket {
+  type: "trade_cancel";
+  packetId: string;
+  id: string;
+  tradeId: string;
+  updatedAt: number;
+}
+
 export type MultiplayerMessage =
   | PresencePacket
   | LeavePacket
@@ -131,7 +245,19 @@ export type MultiplayerMessage =
   | FxPacket
   | MonsterHitPacket
   | MonsterKillPacket
-  | MonsterRespawnPacket;
+  | MonsterRespawnPacket
+  | PartyInvitePacket
+  | PartyAcceptPacket
+  | PartyDeclinePacket
+  | PartyLeavePacket
+  | PartyHealPacket
+  | TauntPacket
+  | TradeRequestPacket
+  | TradeAcceptPacket
+  | TradeDeclinePacket
+  | TradeOfferPacket
+  | TradeConfirmPacket
+  | TradeCancelPacket;
 
 export interface MultiplayerTransport {
   connect(worldId: string): Promise<void>;
@@ -417,6 +543,88 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const maxHp = asInt(row.maxHp, 1, 99999);
       if (!uid || !templateId || x == null || y == null || hp == null || maxHp == null) return null;
       return { type: "monster_respawn", packetId, id, uid, templateId, x, y, hp, maxHp, updatedAt };
+    }
+
+    if (row.type === "party_invite") {
+      const fromName = asString(row.fromName, 24);
+      const toId = asString(row.toId, 64);
+      if (!fromName || !toId) return null;
+      return { type: "party_invite", packetId, id, fromName, toId, updatedAt };
+    }
+
+    if (row.type === "party_accept") {
+      const toId = asString(row.toId, 64);
+      const memberIds = Array.isArray(row.memberIds)
+        ? row.memberIds.map((entry) => asString(entry, 64)).filter((entry): entry is string => Boolean(entry))
+        : [];
+      if (!toId || memberIds.length < 2) return null;
+      return { type: "party_accept", packetId, id, toId, memberIds, updatedAt };
+    }
+
+    if (row.type === "party_decline") {
+      const toId = asString(row.toId, 64);
+      if (!toId) return null;
+      return { type: "party_decline", packetId, id, toId, updatedAt };
+    }
+
+    if (row.type === "party_leave") {
+      return { type: "party_leave", packetId, id, updatedAt };
+    }
+
+    if (row.type === "party_heal") {
+      const healerName = asString(row.healerName, 24);
+      const targetId = asString(row.targetId, 64);
+      const amount = asInt(row.amount, 1, 9999);
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      if (!healerName || !targetId || amount == null || x == null || y == null) return null;
+      return { type: "party_heal", packetId, id, healerName, targetId, amount, x, y, updatedAt };
+    }
+
+    if (row.type === "taunt") {
+      const x = asInt(row.x, 0, 17);
+      const y = asInt(row.y, 0, 11);
+      const radius = asInt(row.radius, 1, 12);
+      const turns = asInt(row.turns, 1, 12);
+      if (x == null || y == null || radius == null || turns == null) return null;
+      return { type: "taunt", packetId, id, x, y, radius, turns, updatedAt };
+    }
+
+    if (row.type === "trade_request") {
+      const fromName = asString(row.fromName, 24);
+      const toId = asString(row.toId, 64);
+      const tradeId = asString(row.tradeId, 80);
+      if (!fromName || !toId || !tradeId) return null;
+      return { type: "trade_request", packetId, id, fromName, toId, tradeId, updatedAt };
+    }
+
+    if (row.type === "trade_accept" || row.type === "trade_decline") {
+      const toId = asString(row.toId, 64);
+      const tradeId = asString(row.tradeId, 80);
+      if (!toId || !tradeId) return null;
+      return { type: row.type, packetId, id, toId, tradeId, updatedAt };
+    }
+
+    if (row.type === "trade_offer") {
+      const tradeId = asString(row.tradeId, 80);
+      const stacks = Array.isArray(row.stacks)
+        ? row.stacks
+            .map((entry) => {
+              const stack = asRecord(entry);
+              const itemId = stack ? asString(stack.itemId, 40) : null;
+              const qty = stack ? asInt(stack.qty, 1, 9999) : null;
+              return itemId && qty != null ? { itemId, qty } : null;
+            })
+            .filter((entry): entry is { itemId: string; qty: number } => Boolean(entry))
+        : [];
+      if (!tradeId) return null;
+      return { type: "trade_offer", packetId, id, tradeId, stacks, updatedAt };
+    }
+
+    if (row.type === "trade_confirm" || row.type === "trade_cancel") {
+      const tradeId = asString(row.tradeId, 80);
+      if (!tradeId) return null;
+      return { type: row.type, packetId, id, tradeId, updatedAt };
     }
 
     return null;

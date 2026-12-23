@@ -130,6 +130,48 @@ import {
 } from "./game/multiplayer";
 import { exportCurrentSaveCode, importSaveCode } from "./game/saveCode";
 import {
+  applyHealToPlayer,
+  applyTaunt,
+  canCastExetaRes,
+  canCastExuraSio,
+  shouldSkipCounterattack,
+  TAUNT_MANA_COST,
+  TAUNT_RADIUS,
+  TAUNT_TURNS,
+  tauntAggroPoint,
+  tickTaunts,
+  tryCastExetaRes,
+  tryCastExuraSio,
+  type ActiveTaunt,
+} from "./game/coop";
+import {
+  acceptPartyInvite,
+  applyPartyRoster,
+  declinePartyInvite,
+  emptyPartyState,
+  findMemberByName,
+  inviteToParty,
+  leaveParty,
+  nearbyPartyCount,
+  partyViewsFromWorld,
+  partyXpWithBonus,
+  receivePartyInvite,
+  type PartyState,
+} from "./game/party";
+import {
+  addOfferStack,
+  bothConfirmed,
+  cancelTrade,
+  confirmLocal,
+  confirmRemote,
+  executeTradeSwap,
+  openTrade,
+  pendingTrade,
+  setLocalOffer,
+  setRemoteOffer,
+  type TradeSession,
+} from "./game/trade";
+import {
   playAttackSfx,
   playBattleStartSfx,
   playBlockedSfx,
@@ -247,6 +289,9 @@ export default function App() {
   const [inviteToast, setInviteToast] = useState<string>("");
   const [saveCodeDraft, setSaveCodeDraft] = useState<string>("");
   const [exportedSaveCode, setExportedSaveCode] = useState<string>("");
+  const [party, setParty] = useState<PartyState>(() => emptyPartyState());
+  const [trade, setTrade] = useState<TradeSession | null>(null);
+  const [incomingTrade, setIncomingTrade] = useState<{ tradeId: string; fromId: string; fromName: string } | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -294,6 +339,13 @@ export default function App() {
   const pendingSpeechRef = useRef<Record<string, { text: string; until: number }>>({});
   const localSpeechRef = useRef<{ text: string; until: number; x: number; y: number } | null>(null);
   const packetSeqRef = useRef<number>(1);
+  const partyRef = useRef<PartyState>(emptyPartyState());
+  const tradeRef = useRef<TradeSession | null>(null);
+  const tauntsRef = useRef<ActiveTaunt[]>([]);
+  const lastTauntAtRef = useRef<number>(0);
+  const completedTradesRef = useRef<Set<string>>(new Set());
+  partyRef.current = party;
+  tradeRef.current = trade;
 
   const clearSilenceTimer = useCallback(() => {
     if (silenceTimerRef.current !== null) {
@@ -487,6 +539,66 @@ export default function App() {
       }),
     );
   }, [publishMmo]);
+
+  const pushGameLog = useCallback((kind: LogEntry["kind"], text: string) => {
+    setGame((prev) => {
+      const next: GameState = {
+        ...prev,
+        logs: [{ id: prev.nextLogId, kind, text }, ...prev.logs].slice(0, 40),
+        nextLogId: prev.nextLogId + 1,
+      };
+      gameRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const finishTradeIfReady = useCallback(
+    (session: TradeSession) => {
+      if (!bothConfirmed(session) || completedTradesRef.current.has(session.tradeId)) return;
+      const result = executeTradeSwap(gameRef.current.player, session.myOffer, session.theirOffer);
+      if (!result.ok) {
+        publishMmo({
+          type: "trade_cancel",
+          packetId: nextPacketId(),
+          id: playerIdRef.current,
+          tradeId: session.tradeId,
+          updatedAt: Date.now(),
+        });
+        tradeRef.current = null;
+        setTrade(null);
+        const msg =
+          langRef.current === "pt"
+            ? "Troca cancelada: Cap ou itens insuficientes. Nada foi perdido."
+            : "Trade cancelled: not enough Cap or items. Nothing was lost.";
+        pushGameLog("blocked", msg);
+        speak(msg);
+        return;
+      }
+      completedTradesRef.current.add(session.tradeId);
+      const next: GameState = {
+        ...gameRef.current,
+        player: result.player,
+        logs: [
+          {
+            id: gameRef.current.nextLogId,
+            kind: "loot" as const,
+            text:
+              langRef.current === "pt"
+                ? `Troca concluída com ${session.partnerName}.`
+                : `Trade completed with ${session.partnerName}.`,
+          },
+          ...gameRef.current.logs,
+        ].slice(0, 40),
+        nextLogId: gameRef.current.nextLogId + 1,
+      };
+      gameRef.current = next;
+      setGame(next);
+      tradeRef.current = null;
+      setTrade(null);
+      speak(langRef.current === "pt" ? `Troca concluída com ${session.partnerName}.` : `Trade completed with ${session.partnerName}.`);
+    },
+    [nextPacketId, publishMmo, pushGameLog, speak],
+  );
 
   const pushCombatFx = useCallback(
     (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number, durationMs = COMBAT_FX_MS) => {
@@ -685,12 +797,25 @@ export default function App() {
           let logs = prev.logs;
           let nextLogId = prev.nextLogId;
           if (award && message.killerId !== playerIdRef.current) {
-            const shared = applySharedXp(player, message.xp);
+            const partyMembers = partyRef.current.memberIds
+              .filter((id) => id !== playerIdRef.current)
+              .map((id) => peersRef.current[id])
+              .filter((peer): peer is RemotePeer => Boolean(peer));
+            const partyCount = nearbyPartyCount(
+              { id: playerIdRef.current, x: prev.player.x, y: prev.player.y },
+              partyMembers,
+              { x: message.x, y: message.y },
+            );
+            const sharedXp = partyXpWithBonus(
+              message.xp,
+              partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount,
+            );
+            const shared = applySharedXp(player, sharedXp);
             player = shared.player;
             const text =
               langRef.current === "pt"
-                ? `XP compartilhado: +${message.xp} XP pela caçada em grupo.`
-                : `Shared XP: +${message.xp} XP from the group hunt.`;
+                ? `XP compartilhado: +${sharedXp} XP pela caçada em grupo.`
+                : `Shared XP: +${sharedXp} XP from the group hunt.`;
             const lootLog: LogEntry = { id: nextLogId, kind: "loot", text };
             logs = [lootLog, ...logs].slice(0, 40);
             nextLogId += 1;
@@ -733,6 +858,135 @@ export default function App() {
           gameRef.current = next;
           return next;
         });
+        return;
+      }
+
+      if (message.type === "party_invite") {
+        if (message.toId !== playerIdRef.current) return;
+        setParty((prev) => {
+          const next = receivePartyInvite(prev, { fromId: message.id, fromName: message.fromName, toId: message.toId }, playerIdRef.current);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_accept") {
+        if (message.id !== playerIdRef.current && message.toId !== playerIdRef.current && !message.memberIds.includes(playerIdRef.current)) {
+          return;
+        }
+        setParty(() => {
+          const next = applyPartyRoster(message.memberIds, playerIdRef.current);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_decline") {
+        if (message.toId !== playerIdRef.current) return;
+        setParty((prev) => {
+          const next = declinePartyInvite(prev);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_leave") {
+        setParty((prev) => {
+          const next = leaveParty(prev, message.id, playerIdRef.current);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_heal") {
+        const local = gameRef.current;
+        pushCombatFx("heal_sparkles", message.x, message.y, message.x, message.y);
+        if (message.targetId === playerIdRef.current) {
+          setGame((prev) => {
+            const applied = applyHealToPlayer(prev.player, message.amount);
+            const text =
+              langRef.current === "pt"
+                ? `${message.healerName} lançou Exura Sio em você: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`
+                : `${message.healerName} cast Exura Sio on you: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`;
+            const next: GameState = {
+              ...prev,
+              player: applied.player,
+              logs: [{ id: prev.nextLogId, kind: "loot" as const, text }, ...prev.logs].slice(0, 40),
+              nextLogId: prev.nextLogId + 1,
+            };
+            gameRef.current = next;
+            return next;
+          });
+          pushFx(local.player.x, local.player.y, `+${message.amount}`, "#16a34a");
+          playHealSfx();
+        } else {
+          const peer = peersRef.current[message.targetId];
+          pushFx(peer?.x ?? message.x, peer?.y ?? message.y, `+${message.amount}`, "#16a34a");
+        }
+        return;
+      }
+
+      if (message.type === "taunt") {
+        if (message.id === playerIdRef.current) return;
+        tauntsRef.current = applyTaunt(tauntsRef.current, {
+          guardianId: message.id,
+          x: message.x,
+          y: message.y,
+          turnsLeft: message.turns,
+          radius: message.radius,
+        });
+        pushCombatFx("shield_wave", message.x, message.y, message.x, message.y, 700);
+        pushFx(message.x, message.y, "EXETA RES", "#f5c542");
+        return;
+      }
+
+      if (message.type === "trade_request") {
+        if (message.toId !== playerIdRef.current) return;
+        setIncomingTrade({ tradeId: message.tradeId, fromId: message.id, fromName: message.fromName });
+        return;
+      }
+
+      if (message.type === "trade_accept") {
+        if (message.toId !== playerIdRef.current && message.id !== playerIdRef.current) return;
+        const current = tradeRef.current;
+        if (!current || current.tradeId !== message.tradeId) return;
+        const next = { ...current, status: "open" as const };
+        tradeRef.current = next;
+        setTrade(next);
+        setIncomingTrade(null);
+        return;
+      }
+
+      if (message.type === "trade_decline" || message.type === "trade_cancel") {
+        const current = tradeRef.current;
+        if (current && current.tradeId === message.tradeId) {
+          tradeRef.current = null;
+          setTrade(null);
+        }
+        setIncomingTrade((prev) => (prev?.tradeId === message.tradeId ? null : prev));
+        return;
+      }
+
+      if (message.type === "trade_offer") {
+        const current = tradeRef.current;
+        if (!current || current.tradeId !== message.tradeId || message.id === playerIdRef.current) return;
+        const next = setRemoteOffer(current, { stacks: message.stacks });
+        tradeRef.current = next;
+        setTrade(next);
+        return;
+      }
+
+      if (message.type === "trade_confirm") {
+        const current = tradeRef.current;
+        if (!current || current.tradeId !== message.tradeId || message.id === playerIdRef.current) return;
+        const next = confirmRemote(current);
+        tradeRef.current = next;
+        setTrade(next);
+        finishTradeIfReady(next);
       }
     });
 
@@ -777,7 +1031,7 @@ export default function App() {
       transport.disconnect();
       if (transportRef.current === transport) transportRef.current = null;
     };
-  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence]);
+  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence, finishTradeIfReady]);
 
   useEffect(() => {
     if (!game.started || !onlineEnabled || mmoStatus !== "online") return;
@@ -805,12 +1059,38 @@ export default function App() {
       status: mmoStatus,
       worldId,
       onlineCount: 1 + Object.keys(peers).length,
-      peers: Object.values(peers).map((peer) => ({ id: peer.id, name: peer.name, x: peer.x, y: peer.y })),
+      peers: Object.values(peers).map((peer) => ({ id: peer.id, name: peer.name, x: peer.x, y: peer.y, hp: peer.hp })),
       chat: chatMessages.map((entry) => ({ name: entry.name, text: entry.text })),
-      player: { x: game.player.x, y: game.player.y, name: game.profileName },
+      player: {
+        x: game.player.x,
+        y: game.player.y,
+        name: game.profileName,
+        hp: game.player.hp,
+        maxHp: game.player.maxHp,
+        gold: game.player.gold,
+        inventory: game.player.inventory.map((entry) => ({ id: entry.item.id, qty: entry.qty })),
+      },
+      party: party.memberIds,
+      pendingParty: party.pendingInvite,
+      trade: trade
+        ? {
+            status: trade.status,
+            myConfirmed: trade.myConfirmed,
+            theirConfirmed: trade.theirConfirmed,
+            myOffer: trade.myOffer.stacks,
+            theirOffer: trade.theirOffer.stacks,
+          }
+        : null,
+      wound: (amount: number) => {
+        setGame((prev) => {
+          const next = { ...prev, player: { ...prev.player, hp: Math.max(1, prev.player.hp - Math.max(1, amount)) } };
+          gameRef.current = next;
+          return next;
+        });
+      },
     };
     (window as Window & { __voiceRpgMmo?: typeof snapshot }).__voiceRpgMmo = snapshot;
-  }, [mmoStatus, worldId, peers, chatMessages, game.player.x, game.player.y, game.profileName]);
+  }, [mmoStatus, worldId, peers, chatMessages, game.player, game.profileName, party, trade]);
 
   const resolveMonsterCounterattack = (
     player: PlayerState,
@@ -880,7 +1160,17 @@ export default function App() {
     const tpl = MONSTERS[monster.templateId];
     const goldGain = randInt(tpl.minGold, tpl.maxGold);
     const startLevel = player.level;
-    let nextXp = player.xp + tpl.xp;
+    const partyMembers = partyRef.current.memberIds
+      .filter((id) => id !== playerIdRef.current)
+      .map((id) => peersRef.current[id])
+      .filter((peer): peer is RemotePeer => Boolean(peer));
+    const partyCount = nearbyPartyCount(
+      { id: playerIdRef.current, x: player.x, y: player.y },
+      partyMembers,
+      monster,
+    );
+    const xpGain = partyXpWithBonus(tpl.xp, partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
+    let nextXp = player.xp + xpGain;
     let nextLevel = player.level;
     let nextXpCap = player.nextXp;
     let nextMaxHp = player.maxHp;
@@ -894,8 +1184,8 @@ export default function App() {
     const mName = curLang === "pt" ? tpl.namePt : tpl.name;
     lootLines.push(
       curLang === "pt"
-        ? `${mName} derrotado! +${tpl.xp} XP, +${goldGain} ouro.`
-        : `${mName} defeated! +${tpl.xp} XP, +${goldGain} gold.`,
+        ? `${mName} derrotado! +${xpGain} XP, +${goldGain} ouro.`
+        : `${mName} defeated! +${xpGain} XP, +${goldGain} gold.`,
     );
 
     for (const drop of tpl.drops) {
@@ -1115,13 +1405,43 @@ export default function App() {
               return working;
             }
             const snared = monsterIsSnared(working.effects);
-            const chased = snared ? monster : stepMonsterToward(monster, working.player, working.monsters);
+            const guardianPeer = tauntsRef.current[0] ? peersRef.current[tauntsRef.current[0].guardianId] : null;
+            const aggro = tauntAggroPoint(
+              working.player,
+              playerIdRef.current,
+              monster,
+              tauntsRef.current,
+              guardianPeer,
+            );
+            const chased = snared
+              ? monster
+              : stepMonsterToward(monster, { ...working.player, x: aggro.x, y: aggro.y }, working.monsters);
             const chasedMonsters = working.monsters.map((m: MapMonster) =>
               m.uid === chased.uid ? chased : m,
             );
             const inMelee = chebyshev(working.player.x, working.player.y, chased.x, chased.y) <= 1;
             const autoAttack = Boolean(working.combatTurn?.autoAttack);
             const nextEffects = decayControlEffects(working.effects);
+            if (shouldSkipCounterattack(playerIdRef.current, chased, tauntsRef.current)) {
+              tauntsRef.current = tickTaunts(tauntsRef.current);
+              const skipText =
+                curLang === "pt"
+                  ? `${MONSTERS[chased.templateId].namePt} está provocado e ignora você para atacar o Guardião.`
+                  : `${MONSTERS[chased.templateId].name} is taunted and ignores you to attack the Guardian.`;
+              counterVoice = [...ticked.notes, skipText].join(" ");
+              const entry: LogEntry = { id: nextLogId++, kind: "combat", text: skipText };
+              const next: GameState = {
+                ...working,
+                monsters: chasedMonsters,
+                combatTurn: startCombatTurn(autoAttack),
+                effects: nextEffects,
+                logs: [entry, ...nextLogs].slice(0, 30),
+                nextLogId,
+              };
+              gameRef.current = next;
+              return next;
+            }
+            tauntsRef.current = tickTaunts(tauntsRef.current);
             if (monsterMissesFromControl(working.effects)) {
               const missText =
                 curLang === "pt"
@@ -2505,6 +2825,336 @@ export default function App() {
 
   runActionRef.current = runAction;
 
+  const onlinePeers = useCallback(() => Object.values(peersRef.current), []);
+
+  const invitePartyByName = useCallback(
+    (name: string): string => {
+      const curLang = langRef.current;
+      const peer = findMemberByName(onlinePeers(), name);
+      if (!peer) {
+        const msg = curLang === "pt" ? `Nenhum jogador online chamado ${name}.` : `No online player named ${name}.`;
+        speak(msg);
+        return msg;
+      }
+      const invited = inviteToParty(
+        partyRef.current,
+        { fromId: playerIdRef.current, fromName: gameRef.current.profileName, toId: peer.id },
+        onlinePeers().map((entry) => entry.id),
+      );
+      if (!invited.ok) {
+        const msg = curLang === "pt" ? "Não foi possível convidar para o grupo." : "Could not invite that player to the party.";
+        speak(msg);
+        return msg;
+      }
+      partyRef.current = invited.party;
+      setParty(invited.party);
+      publishMmo({
+        type: "party_invite",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        fromName: gameRef.current.profileName,
+        toId: peer.id,
+        updatedAt: Date.now(),
+      });
+      const msg = curLang === "pt" ? `Convite de grupo enviado para ${peer.name}.` : `Party invite sent to ${peer.name}.`;
+      speak(msg);
+      return msg;
+    },
+    [nextPacketId, onlinePeers, publishMmo, speak],
+  );
+
+  const acceptParty = useCallback((): string => {
+    const curLang = langRef.current;
+    const invite = partyRef.current.pendingInvite;
+    if (!invite) {
+      const msg = curLang === "pt" ? "Nenhum convite de grupo pendente." : "No pending party invite.";
+      speak(msg);
+      return msg;
+    }
+    const accepted = acceptPartyInvite(partyRef.current, playerIdRef.current);
+    partyRef.current = accepted.party;
+    setParty(accepted.party);
+    publishMmo({
+      type: "party_accept",
+      packetId: nextPacketId(),
+      id: playerIdRef.current,
+      toId: invite.fromId,
+      memberIds: accepted.memberIds,
+      updatedAt: Date.now(),
+    });
+    const msg = curLang === "pt" ? `Você entrou no grupo de ${invite.fromName}.` : `You joined ${invite.fromName}'s party.`;
+    speak(msg);
+    return msg;
+  }, [nextPacketId, publishMmo, speak]);
+
+  const declineParty = useCallback((): string => {
+    const invite = partyRef.current.pendingInvite;
+    const next = declinePartyInvite(partyRef.current);
+    partyRef.current = next;
+    setParty(next);
+    if (invite) {
+      publishMmo({
+        type: "party_decline",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        toId: invite.fromId,
+        updatedAt: Date.now(),
+      });
+    }
+    const msg = langRef.current === "pt" ? "Convite de grupo recusado." : "Party invite declined.";
+    speak(msg);
+    return msg;
+  }, [nextPacketId, publishMmo, speak]);
+
+  const leaveCurrentParty = useCallback((): string => {
+    publishMmo({
+      type: "party_leave",
+      packetId: nextPacketId(),
+      id: playerIdRef.current,
+      updatedAt: Date.now(),
+    });
+    const next = emptyPartyState();
+    partyRef.current = next;
+    setParty(next);
+    const msg = langRef.current === "pt" ? "Você saiu do grupo." : "You left the party.";
+    speak(msg);
+    return msg;
+  }, [nextPacketId, publishMmo, speak]);
+
+  const castExuraSio = useCallback(
+    (name?: string): string => {
+      const curLang = langRef.current;
+      const members = partyViewsFromWorld(
+        playerIdRef.current,
+        gameRef.current.player,
+        gameRef.current.profileName,
+        partyRef.current,
+        peersRef.current,
+      );
+      const result = tryCastExuraSio(gameRef.current.player, playerIdRef.current, members, name, Math.random());
+      if (!result.ok) {
+        const msg =
+          result.reason === "vocation"
+            ? curLang === "pt"
+              ? "REGRA BLOQUEADA: Exura Sio é exclusiva do Curandeiro."
+              : "RULE BLOCKED: Exura Sio is Healer-only."
+            : result.reason === "mana"
+              ? curLang === "pt"
+                ? "SEM MANA! Exura Sio precisa de 10 MP."
+                : "NO MANA! Exura Sio needs 10 MP."
+              : curLang === "pt"
+                ? "Nenhum membro do grupo próximo para curar."
+                : "No nearby party member to heal.";
+        speak(msg);
+        pushGameLog("blocked", msg);
+        return msg;
+      }
+      const next: GameState = { ...gameRef.current, player: result.player };
+      gameRef.current = next;
+      setGame(next);
+      publishMmo({
+        type: "party_heal",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        healerName: gameRef.current.profileName,
+        targetId: result.target.id,
+        amount: result.amount,
+        x: result.target.x,
+        y: result.target.y,
+        updatedAt: Date.now(),
+      });
+      pushCombatFx("heal_sparkles", result.player.x, result.player.y, result.target.x, result.target.y);
+      pushFx(result.target.x, result.target.y, `+${result.amount}`, "#16a34a");
+      playHealSfx();
+      const msg =
+        curLang === "pt"
+          ? `Você lançou Exura Sio em ${result.target.name}: +${result.amount} HP (-10 MP).`
+          : `You cast Exura Sio on ${result.target.name}: +${result.amount} HP (-10 MP).`;
+      pushGameLog("loot", msg);
+      speak(msg);
+      return msg;
+    },
+    [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, speak],
+  );
+
+  const castExetaRes = useCallback((): string => {
+    const curLang = langRef.current;
+    const result = tryCastExetaRes(gameRef.current.player, Date.now(), lastTauntAtRef.current);
+    if (!result.ok) {
+      const msg =
+        result.reason === "vocation"
+          ? curLang === "pt"
+            ? "REGRA BLOQUEADA: Exeta Res é exclusiva do Guardião."
+            : "RULE BLOCKED: Exeta Res is Guardian-only."
+          : result.reason === "cooldown"
+            ? curLang === "pt"
+              ? "Exeta Res ainda está em recarga."
+              : "Exeta Res is still on cooldown."
+            : curLang === "pt"
+              ? `SEM MANA! Exeta Res precisa de ${TAUNT_MANA_COST} MP.`
+              : `NO MANA! Exeta Res needs ${TAUNT_MANA_COST} MP.`;
+      speak(msg);
+      pushGameLog("blocked", msg);
+      return msg;
+    }
+    lastTauntAtRef.current = Date.now();
+    const next: GameState = { ...gameRef.current, player: result.player };
+    gameRef.current = next;
+    setGame(next);
+    tauntsRef.current = applyTaunt(tauntsRef.current, {
+      guardianId: playerIdRef.current,
+      x: result.player.x,
+      y: result.player.y,
+      turnsLeft: TAUNT_TURNS,
+      radius: TAUNT_RADIUS,
+    });
+    publishMmo({
+      type: "taunt",
+      packetId: nextPacketId(),
+      id: playerIdRef.current,
+      x: result.player.x,
+      y: result.player.y,
+      radius: TAUNT_RADIUS,
+      turns: TAUNT_TURNS,
+      updatedAt: Date.now(),
+    });
+    pushCombatFx("shield_wave", result.player.x, result.player.y, result.player.x, result.player.y, 700);
+    pushFx(result.player.x, result.player.y, "EXETA RES", "#f5c542");
+    const msg =
+      curLang === "pt"
+        ? `Você provocou os monstros próximos com Exeta Res (-${TAUNT_MANA_COST} MP).`
+        : `You taunted nearby monsters with Exeta Res (-${TAUNT_MANA_COST} MP).`;
+    pushGameLog("combat", msg);
+    speak(msg);
+    return msg;
+  }, [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, speak]);
+
+  const requestTrade = useCallback(
+    (name: string): string => {
+      const curLang = langRef.current;
+      const peer = findMemberByName(onlinePeers(), name);
+      if (!peer) {
+        const msg = curLang === "pt" ? `Nenhum jogador online chamado ${name}.` : `No online player named ${name}.`;
+        speak(msg);
+        return msg;
+      }
+      const tradeId = nextPacketId();
+      const session = pendingTrade(tradeId, peer.id, peer.name);
+      tradeRef.current = session;
+      setTrade(session);
+      publishMmo({
+        type: "trade_request",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        fromName: gameRef.current.profileName,
+        toId: peer.id,
+        tradeId,
+        updatedAt: Date.now(),
+      });
+      const msg = curLang === "pt" ? `Pedido de troca enviado para ${peer.name}.` : `Trade request sent to ${peer.name}.`;
+      speak(msg);
+      return msg;
+    },
+    [nextPacketId, onlinePeers, publishMmo, speak],
+  );
+
+  const acceptTrade = useCallback((): string => {
+    const incoming = incomingTrade;
+    if (!incoming) {
+      const msg = langRef.current === "pt" ? "Nenhum pedido de troca pendente." : "No pending trade request.";
+      speak(msg);
+      return msg;
+    }
+    const session = openTrade(incoming.tradeId, incoming.fromId, incoming.fromName);
+    tradeRef.current = session;
+    setTrade(session);
+    setIncomingTrade(null);
+    publishMmo({
+      type: "trade_accept",
+      packetId: nextPacketId(),
+      id: playerIdRef.current,
+      toId: incoming.fromId,
+      tradeId: incoming.tradeId,
+      updatedAt: Date.now(),
+    });
+    const msg = langRef.current === "pt" ? `Troca aberta com ${incoming.fromName}.` : `Trade opened with ${incoming.fromName}.`;
+    speak(msg);
+    return msg;
+  }, [incomingTrade, nextPacketId, publishMmo, speak]);
+
+  const cancelCurrentTrade = useCallback((): string => {
+    const current = tradeRef.current;
+    if (current) {
+      publishMmo({
+        type: "trade_cancel",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        tradeId: current.tradeId,
+        updatedAt: Date.now(),
+      });
+      tradeRef.current = cancelTrade(current);
+    } else if (incomingTrade) {
+      publishMmo({
+        type: "trade_decline",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        toId: incomingTrade.fromId,
+        tradeId: incomingTrade.tradeId,
+        updatedAt: Date.now(),
+      });
+    }
+    tradeRef.current = null;
+    setTrade(null);
+    setIncomingTrade(null);
+    const msg = langRef.current === "pt" ? "Troca cancelada. Nenhum item foi perdido." : "Trade cancelled. No items were lost.";
+    speak(msg);
+    return msg;
+  }, [incomingTrade, nextPacketId, publishMmo, speak]);
+
+  const updateLocalTradeOffer = useCallback(
+    (itemId: string, delta: number) => {
+      const current = tradeRef.current;
+      if (!current || current.status !== "open") return;
+      const owned = gameRef.current.player.inventory.find((entry) => entry.item.id === itemId)?.qty ?? 0;
+      const nextOffer = addOfferStack(current.myOffer, itemId, delta, owned);
+      const next = setLocalOffer(current, nextOffer);
+      tradeRef.current = next;
+      setTrade(next);
+      publishMmo({
+        type: "trade_offer",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        tradeId: current.tradeId,
+        stacks: next.myOffer.stacks,
+        updatedAt: Date.now(),
+      });
+    },
+    [nextPacketId, publishMmo],
+  );
+
+  const confirmCurrentTrade = useCallback((): string => {
+    const current = tradeRef.current;
+    if (!current || current.status !== "open") {
+      const msg = langRef.current === "pt" ? "Nenhuma troca aberta." : "No open trade.";
+      speak(msg);
+      return msg;
+    }
+    const next = confirmLocal(current);
+    tradeRef.current = next;
+    setTrade(next);
+    publishMmo({
+      type: "trade_confirm",
+      packetId: nextPacketId(),
+      id: playerIdRef.current,
+      tradeId: current.tradeId,
+      updatedAt: Date.now(),
+    });
+    finishTradeIfReady(next);
+    const msg = langRef.current === "pt" ? "Você confirmou a troca." : "You confirmed the trade.";
+    speak(msg);
+    return msg;
+  }, [finishTradeIfReady, nextPacketId, publishMmo, speak]);
+
   const stopAutoWalk = useCallback(() => {
     autoWalkRef.current = null;
     if (autoWalkTimerRef.current !== null) {
@@ -2614,6 +3264,16 @@ export default function App() {
       if (parsed.type === "world_chat") {
         return sendWorldChat(parsed.message);
       }
+      if (parsed.type === "party_invite") return invitePartyByName(parsed.name);
+      if (parsed.type === "party_accept") return acceptParty();
+      if (parsed.type === "party_decline") return declineParty();
+      if (parsed.type === "party_leave") return leaveCurrentParty();
+      if (parsed.type === "exura_sio") return castExuraSio(parsed.name);
+      if (parsed.type === "exeta_res") return castExetaRes();
+      if (parsed.type === "trade_request") return requestTrade(parsed.name);
+      if (parsed.type === "trade_accept") return acceptTrade();
+      if (parsed.type === "trade_decline" || parsed.type === "trade_cancel") return cancelCurrentTrade();
+      if (parsed.type === "trade_confirm") return confirmCurrentTrade();
       if (parsed.type === "account_open") {
         setShowAccount(true);
         setAccountDraft(gameRef.current.accountName);
@@ -2734,7 +3394,23 @@ export default function App() {
       playBlockedSfx();
       return curLang === "pt" ? "Comando não reconhecido" : "Unrecognized command";
     },
-    [runAction, scheduleAutoWalkStep, speak, stopAutoWalk, sendWorldChat],
+    [
+      runAction,
+      scheduleAutoWalkStep,
+      speak,
+      stopAutoWalk,
+      sendWorldChat,
+      invitePartyByName,
+      acceptParty,
+      declineParty,
+      leaveCurrentParty,
+      castExuraSio,
+      castExetaRes,
+      requestTrade,
+      acceptTrade,
+      cancelCurrentTrade,
+      confirmCurrentTrade,
+    ],
   );
 
   parseAndExecuteCommandRef.current = parseAndExecuteCommand;
@@ -3108,6 +3784,7 @@ export default function App() {
             combatFxRef.current,
             Object.values(peersRef.current),
             localSpeechRef.current,
+            partyRef.current.memberIds,
           );
           flashRef.current = next.flashes;
           fxRef.current = next.fxList;
@@ -3401,9 +4078,145 @@ export default function App() {
           </div>
           {Object.values(peers).map((peer) => (
             <div key={peer.id} className="mmo-peer">
-              {peer.name} · {lang === "pt" ? VOCATIONS[peer.vocation].namePt : VOCATIONS[peer.vocation].name} · Lv.{peer.level} · ({peer.x}, {peer.y})
+              <div>
+                {peer.name} · {lang === "pt" ? VOCATIONS[peer.vocation].namePt : VOCATIONS[peer.vocation].name} · Lv.{peer.level} · ({peer.x}, {peer.y})
+              </div>
+              <div className="mmo-peer-actions">
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  data-testid={`party-invite-${peer.id}`}
+                  onClick={() => invitePartyByName(peer.name)}
+                >
+                  {lang === "pt" ? "Grupo" : "Party"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  data-testid={`trade-invite-${peer.id}`}
+                  onClick={() => requestTrade(peer.name)}
+                >
+                  {lang === "pt" ? "🤝 Trocar" : "🤝 Trade"}
+                </button>
+              </div>
             </div>
           ))}
+        </div>
+      ) : null}
+      {party.pendingInvite && party.pendingInvite.toId === playerIdRef.current ? (
+        <div className="party-toast" data-testid="party-invite-toast">
+          <span>
+            {lang === "pt"
+              ? `${party.pendingInvite.fromName} convidou você para o grupo.`
+              : `${party.pendingInvite.fromName} invited you to the party.`}
+          </span>
+          <button type="button" className="btn btn-compact" data-testid="party-accept" onClick={() => acceptParty()}>
+            {lang === "pt" ? "Aceitar" : "Accept"}
+          </button>
+          <button type="button" className="btn btn-compact" data-testid="party-decline" onClick={() => declineParty()}>
+            {lang === "pt" ? "Recusar" : "Decline"}
+          </button>
+        </div>
+      ) : null}
+      {incomingTrade ? (
+        <div className="party-toast" data-testid="trade-invite-toast">
+          <span>
+            {lang === "pt" ? `${incomingTrade.fromName} quer trocar com você.` : `${incomingTrade.fromName} wants to trade.`}
+          </span>
+          <button type="button" className="btn btn-compact" data-testid="trade-accept" onClick={() => acceptTrade()}>
+            {lang === "pt" ? "Aceitar" : "Accept"}
+          </button>
+          <button type="button" className="btn btn-compact" data-testid="trade-decline" onClick={() => cancelCurrentTrade()}>
+            {lang === "pt" ? "Recusar" : "Decline"}
+          </button>
+        </div>
+      ) : null}
+      {party.memberIds.length >= 2 ? (
+        <div className="party-hud" data-testid="party-hud">
+          {partyViewsFromWorld(playerIdRef.current, game.player, game.profileName, party, peers).map((member) => (
+            <div key={member.id} className="party-member" data-testid={`party-member-${member.id}`}>
+              <span>
+                {member.vocation === "healer" ? "💚" : member.vocation === "knight" ? "🛡️" : member.vocation === "mage" ? "🔮" : "🏹"}{" "}
+                {member.name}
+              </span>
+              <div className="party-hp">
+                <div className="party-hp-fill" style={{ width: `${Math.max(0, Math.min(100, (member.hp / Math.max(1, member.maxHp)) * 100))}%` }} />
+              </div>
+              {canCastExuraSio(game.player) && member.id !== playerIdRef.current ? (
+                <button
+                  type="button"
+                  className="btn btn-compact"
+                  data-testid={`party-sio-${member.id}`}
+                  onClick={() => castExuraSio(member.name)}
+                >
+                  💚 Sio
+                </button>
+              ) : null}
+            </div>
+          ))}
+          <button type="button" className="btn btn-compact" data-testid="party-leave" onClick={() => leaveCurrentParty()}>
+            {lang === "pt" ? "Sair do Grupo" : "Leave Party"}
+          </button>
+        </div>
+      ) : null}
+      {trade ? (
+        <div className="map-overlay">
+          <div className="map-modal trade-modal" data-testid="trade-modal">
+            <div className="map-head">
+              <strong>{lang === "pt" ? "Troca Segura" : "Safe Trade"}</strong>
+              <button type="button" className="btn btn-compact" data-testid="trade-cancel" onClick={() => cancelCurrentTrade()}>
+                {lang === "pt" ? "Cancelar" : "Cancel"}
+              </button>
+            </div>
+            <div className="trade-cols">
+              <div>
+                <strong>{lang === "pt" ? "Sua oferta" : "Your offer"}</strong>
+                {trade.myOffer.stacks.length === 0 ? <div className="faint">{lang === "pt" ? "Nada ainda." : "Nothing yet."}</div> : null}
+                {trade.myOffer.stacks.map((stack) => (
+                  <div key={stack.itemId} className="trade-line">
+                    {(lang === "pt" ? ITEMS[stack.itemId]?.namePt : ITEMS[stack.itemId]?.name) ?? stack.itemId} x{stack.qty}
+                  </div>
+                ))}
+                <div className="faint">{trade.myConfirmed ? (lang === "pt" ? "Você confirmou." : "You confirmed.") : lang === "pt" ? "Aguardando sua confirmação." : "Waiting for your confirm."}</div>
+              </div>
+              <div>
+                <strong>{lang === "pt" ? "Oferta do amigo" : "Friend's offer"}</strong>
+                {trade.theirOffer.stacks.length === 0 ? <div className="faint">{lang === "pt" ? "Nada ainda." : "Nothing yet."}</div> : null}
+                {trade.theirOffer.stacks.map((stack) => (
+                  <div key={stack.itemId} className="trade-line">
+                    {(lang === "pt" ? ITEMS[stack.itemId]?.namePt : ITEMS[stack.itemId]?.name) ?? stack.itemId} x{stack.qty}
+                  </div>
+                ))}
+                <div className="faint">{trade.theirConfirmed ? (lang === "pt" ? "Amigo confirmou." : "Friend confirmed.") : lang === "pt" ? "Aguardando o amigo." : "Waiting for friend."}</div>
+              </div>
+            </div>
+            {trade.status === "open" ? (
+              <div className="trade-bag">
+                {game.player.inventory.map((entry) => (
+                  <button
+                    key={entry.item.id}
+                    type="button"
+                    className="btn btn-compact"
+                    data-testid={`trade-add-${entry.item.id}`}
+                    onClick={() => updateLocalTradeOffer(entry.item.id, 1)}
+                  >
+                    + {lang === "pt" ? entry.item.namePt : entry.item.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="faint">{lang === "pt" ? "Aguardando o amigo aceitar..." : "Waiting for friend to accept..."}</div>
+            )}
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-testid="trade-confirm"
+              disabled={trade.status !== "open"}
+              onClick={() => confirmCurrentTrade()}
+            >
+              {lang === "pt" ? "Confirmar Troca" : "Confirm Trade"}
+            </button>
+          </div>
         </div>
       ) : null}
       {chatOpen ? (
@@ -3953,6 +4766,16 @@ export default function App() {
           <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
             {lang === "pt" ? "Fugir" : "Flee"}
           </button>
+          {canCastExuraSio(game.player) ? (
+            <button type="button" className="btn" data-testid="exura-sio" onClick={() => castExuraSio()}>
+              💚 Exura Sio (10 MP)
+            </button>
+          ) : null}
+          {canCastExetaRes(game.player) ? (
+            <button type="button" className="btn" data-testid="exeta-res" onClick={() => castExetaRes()}>
+              🛡️ Exeta Res ({TAUNT_MANA_COST} MP)
+            </button>
+          ) : null}
           {inVillage && (
             <>
               <button type="button" className="btn" onClick={() => runAction({ type: "rest" })}>
