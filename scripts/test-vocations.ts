@@ -288,6 +288,9 @@ assert(spellHit(EMPTY_EFFECTS, execution, wounded, 30, 0) === 2 * spellHit(EMPTY
 const raging = (share: number) => { const { player } = createInitialState("knight", true, "pt", "berserker"); return { ...player, maxHp: 200, hp: Math.round(200 * share) }; };
 assert(madnessHeal(raging(0.5), 40) === 0 && madnessHeal(raging(0.35), 40) > 0 && madnessHeal(raging(0.05), 40) > madnessHeal(raging(0.35), 40), "madness starts by itself on low health and steals more the closer to death");
 assert(applyHealToPlayer(raging(0.2), 40).healed === 20 && applyHealToPlayer(raging(0.5), 40).healed === 40, "a friend's healing is halved only during madness");
+const madBlow = (id: string, share: number, branch: "berserker" | "curse" = "berserker") => spellHit(EMPTY_EFFECTS, spellOf(branch, id), { hp: 100, maxHp: 100 }, 40, 0, { ...raging(share), branch });
+assert(madBlow("heavy_strike", 0.2) === 60 && madBlow("heavy_strike", 0.6) === 40 && madBlow("execute", 0.2) === 60 && madBlow("reckless_swing", 0.2) === 40, "madness makes Heavy Strike and Execute hit harder, and only them");
+assert(madBlow("death_strike", 0.2, "curse") === 40, "nobody else gains from it");
 assert(madnessHeal({ ...raging(0.1), branch: "guardian" }, 40) === 0, "madness belongs to the Berserker");
 assert(drainedHealth(spellOf("curse", "life_drain"), 21) === 11 && drainedHealth(execution, 21) === 0, "only draining spells heal");
 const cried = effectsAfterCast(EMPTY_EFFECTS, spellOf("berserker", "battle_cry"));

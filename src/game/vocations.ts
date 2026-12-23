@@ -224,9 +224,10 @@ export function spellHit(
   monster: { hp: number; maxHp: number; templateId?: string },
   rolled: number,
   bonus: number,
+  caster?: PlayerState,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId));
+  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * madnessBlow(caster, spell) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId));
 }
 
 export function drainedHealth(spell: SpellDef, damage: number): number {
@@ -237,12 +238,19 @@ export function drainedHealth(spell: SpellDef, damage: number): number {
 /** The Berserker's madness starts by itself below this share of health, and ends above it. */
 export const MADNESS_BELOW = 0.4;
 /** Share of the damage it dealt that returns as health: from the first when it starts, to the second near death. */
-const MADNESS_SHARE: [number, number] = [0.15, 0.4];
+const MADNESS_SHARE: [number, number] = [0.06, 0.2];
 /** Healing from others counts for this much while it lasts. */
 export const MADNESS_HEALING = 0.5;
 
 export function inMadness(player: PlayerState): boolean {
   return player.branch === "berserker" && !player.dead && player.hp > 0 && player.hp < player.maxHp * MADNESS_BELOW;
+}
+
+/** These two are made for the madness: outside it they are ordinary. */
+export const MADNESS_BLOWS: Partial<Record<string, number>> = { heavy_strike: 1.5, execute: 1.5 };
+
+export function madnessBlow(player: PlayerState | undefined, spell: SpellDef): number {
+  return player && inMadness(player) ? (MADNESS_BLOWS[spell.id] ?? 1) : 1;
 }
 
 export function madnessHeal(player: PlayerState, damage: number): number {

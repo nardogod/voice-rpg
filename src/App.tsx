@@ -2091,6 +2091,7 @@ export default function App() {
               activeMonster,
               randInt(spell.minVal, spell.maxVal),
               spellPowerBonus(movedPlayer, movedPlayer.equippedWeapon),
+              movedPlayer,
             ));
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             nextEffects = effectsAfterCast(prev.effects, spell);
@@ -3082,7 +3083,7 @@ export default function App() {
 
           if (activeMonster) {
             const spellBonus = spellPowerBonus(prev.player, prev.player.equippedWeapon);
-            const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus));
+            const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus, prev.player));
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
             const nextEffects = effectsAfterCast(prev.effects, sp);
             const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg) + madnessHeal(nextPlayer, dmg));

@@ -15,7 +15,7 @@ const SPELL_BLURBS: Record<string, { pt: string; en: string }> = {
   exura: { pt: "Cura leve. Todo personagem já começa com ela.", en: "Light heal. Every character starts with it." },
   shield_slam: { pt: "Golpe de escudo que fere o alvo.", en: "Shield strike that batters the target." },
   guard: { pt: "Levanta a guarda: metade do dano por alguns turnos.", en: "Raises guard: half damage for a few turns." },
-  heavy_strike: { pt: "Golpe corpo a corpo pesado.", en: "Heavy melee strike." },
+  heavy_strike: { pt: "Golpe pesado. Na insanidade, bate 50% mais forte.", en: "Heavy strike. In madness it hits 50% harder." },
   bleed: { pt: "Corta o alvo, que sangra por 3 turnos.", en: "Cuts the target, which bleeds for 3 turns." },
   fireball: { pt: "Explosão de fogo à distância.", en: "Ranged fire burst." },
   energy_beam: { pt: "Rajada de energia, a magia mais forte do mago.", en: "Energy bolt, the mage's strongest spell." },

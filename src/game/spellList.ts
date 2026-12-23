@@ -51,7 +51,7 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
   berserker: [
     spell("reckless_swing", 4, ["Golpe Insano", "Reckless Swing"], ["Todo o peso do corpo em um golpe.", "The whole body behind one swing."], 8, "damage", [28, 37], "slash", "#f08a3c", { cooldown: 2 }),
     spell("blood_thirst", 6, ["Sede de Sangue", "Blood Thirst"], ["Fere e cura você em metade do dano.", "Wounds and heals you for half the damage."], 10, "damage", [26, 35], "bleed_slash", "#e8364a", { effect: "drain", cooldown: 3 }),
-    spell("execute", 10, ["Execução", "Execute"], ["Dano dobrado se o monstro estiver com pouca vida.", "Double damage when the monster is low on health."], 15, "damage", [56, 72], "bleed_slash", "#b3123a", { effect: "execute", cooldown: 3 }),
+    spell("execute", 10, ["Execução", "Execute"], ["Dano dobrado se o monstro estiver com pouca vida. Na insanidade, bate 50% mais forte.", "Double damage when the monster is low on health. In madness it hits 50% harder."], 15, "damage", [60, 77], "bleed_slash", "#b3123a", { effect: "execute", cooldown: 3 }),
     spell("rampage", 12, ["Fúria Total", "Rampage"], ["Dois golpes brutais em uma ação.", "Two brutal hits in one action."], 20, "damage", [32, 42], "slash", "#ff5a2c", { effect: "double_shot", cooldown: 4 }),
     ...KNIGHT,
   ],

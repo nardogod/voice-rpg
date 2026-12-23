@@ -88,7 +88,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
       const power = spellPowerBonus(h, weapon);
       const basic = basicHit(fx, basicAttackDamage(h, roll(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3), 0, basicAttackBonus(h)), weapon?.element, monsterId);
       const worth = (spell: (typeof known)[number]) =>
-        spellHit(fx, spell, m, (spell.minVal + spell.maxVal) / 2, power) +
+        spellHit(fx, spell, m, (spell.minVal + spell.maxVal) / 2, power, h) +
         (spell.effect === "poison" && fx.poisonTicks < 1 ? 9 : 0) +
         (spell.effect === "bleed" && fx.bleedTicks < 1 ? 12 : 0) +
         (spell.effect === "burn" && fx.burnTicks < 1 ? 15 : 0) +
@@ -102,7 +102,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
       const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
       let dmg = basic;
       if (best && worth(best) > basic) {
-        dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power);
+        dmg = spellHit(fx, best, m, roll(best.minVal, best.maxVal), power, h);
         pay(best);
         h = { ...h, hp: Math.min(h.maxHp, h.hp + drainedHealth(best, dmg) + sharedLight(h, best, dmg)) };
       } else if (weapon?.stun) {
