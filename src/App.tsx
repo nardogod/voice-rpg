@@ -2676,7 +2676,7 @@ export default function App() {
   const xpPct = Math.round((game.player.xp / game.player.nextXp) * 100);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
       <div className="header-bar">
         <div>
           <div className="header-title">
