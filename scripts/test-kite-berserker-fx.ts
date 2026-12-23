@@ -115,8 +115,8 @@ assert(
 
 const guardian = createInitialState("knight", true, "pt", "guardian");
 assert(guardian.player.equipment.shield?.id === "wooden_shield", "guardian still starts with a shield");
-const switched = switchClass(guardian, "knight", "berserker", "pt");
-assert(!switched.ok, "guardian cannot switch to berserker after creation", switched.message);
+const switched = switchClass(guardian, "knight", "berserker", "pt", false);
+assert(!switched.ok, "guardian cannot switch to berserker when the test flag is off", switched.message);
 assert(berserker.player.equipment.shield === null, "new Berserker characters start without a worn shield");
 assert(
   berserker.player.inventory.some((entry) => entry.item.id === "wooden_shield") ||

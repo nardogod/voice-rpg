@@ -1274,6 +1274,16 @@ input {
   flex: 1 1 180px;
 }
 
+.voc-switch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
 .log-title {
   color: var(--text-tertiary);
   font-size: 11px;

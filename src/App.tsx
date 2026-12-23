@@ -178,6 +178,7 @@ import {
   unlearnedSpellMessage,
 } from "./game/spells";
 import { STARTER_SPELL } from "./game/data";
+import { TEST_ALLOW_VOCATION_SWITCH } from "./game/config";
 import {
   addOfferStack,
   bothConfirmed,
@@ -282,6 +283,7 @@ export default function App() {
   const [showHunt, setShowHunt] = useState<boolean>(false);
   const [showSkills, setShowSkills] = useState<boolean>(false);
   const [showTrainer, setShowTrainer] = useState<boolean>(false);
+  const [showVocSwitch, setShowVocSwitch] = useState<boolean>(false);
   const [accountDraft, setAccountDraft] = useState<string>("");
   const [profileDraft, setProfileDraft] = useState<string>("");
   const [newProfileName, setNewProfileName] = useState<string>("");
@@ -3969,9 +3971,13 @@ export default function App() {
             {lang === "pt" ? "RPG 2D por Voz (Estilo Tibia)" : "Tibia-Style 2D Voice RPG"}
           </h1>
           <p className="caption">
-            {lang === "pt"
-              ? "Escolha uma vocação e uma especialização. A vocação fica permanente. Para outra classe, crie outro personagem em Conta."
-              : "Pick a vocation and a specialization. The vocation stays permanent. Create another character in Account to play another class."}
+            {TEST_ALLOW_VOCATION_SWITCH
+              ? lang === "pt"
+                ? "Escolha uma vocação e uma especialização. No Modo Teste, troque de vocação na Vila Segura."
+                : "Pick a vocation and a specialization. In Test Mode, switch vocations inside Safe Village."
+              : lang === "pt"
+                ? "Escolha uma vocação e uma especialização. A vocação fica permanente. Para outra classe, crie outro personagem em Conta."
+                : "Pick a vocation and a specialization. The vocation stays permanent. Create another character in Account to play another class."}
           </p>
         </div>
         <div className="row-end picker-tools">
@@ -4716,8 +4722,12 @@ export default function App() {
           {!activeMonster && inVillage ? (
             <div className="voice-hint">
               {lang === "pt"
-                ? 'Vila: "abrir depot", "mestre de magias", "aprender bola de fogo", "habilidades".'
-                : 'Village: "open depot", "spell trainer", "learn fireball", "skills".'}
+                ? TEST_ALLOW_VOCATION_SWITCH
+                  ? 'Vila: "abrir depot", "mestre de magias", "mudar para mago", "escolher berserker", "habilidades".'
+                  : 'Vila: "abrir depot", "mestre de magias", "aprender bola de fogo", "habilidades".'
+                : TEST_ALLOW_VOCATION_SWITCH
+                  ? 'Village: "open depot", "spell trainer", "switch to mage", "choose berserker", "skills".'
+                  : 'Village: "open depot", "spell trainer", "learn fireball", "skills".'}
             </div>
           ) : null}
           <div className="voice-option-grid">
@@ -4938,6 +4948,16 @@ export default function App() {
               >
                 {lang === "pt" ? "🧙 Mestre de Magias" : "🧙 Spell Trainer"}
               </button>
+              {TEST_ALLOW_VOCATION_SWITCH ? (
+                <button
+                  type="button"
+                  className="btn"
+                  data-testid="test-vocation-switch"
+                  onClick={() => setShowVocSwitch((open) => !open)}
+                >
+                  {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
+                </button>
+              ) : null}
               <button type="button" className="btn" onClick={() => runAction({ type: "rest" })}>
                 {lang === "pt" ? "Fonte (Curar)" : "Fountain (Rest)"}
               </button>
@@ -4959,6 +4979,42 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {TEST_ALLOW_VOCATION_SWITCH && inVillage && showVocSwitch ? (
+        <div className="voc-switch-panel" data-testid="voc-switch-panel">
+          <div className="log-title">
+            {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
+          </div>
+          <div className="account-picks">
+            {(
+              [
+                ["knight", "guardian"],
+                ["knight", "berserker"],
+                ["mage", "elemental"],
+                ["mage", "curse"],
+                ["healer", "classic"],
+                ["healer", "naturalist"],
+                ["archer", "sniper"],
+                ["archer", "hunter"],
+              ] as Array<[VocationId, BranchId]>
+            ).map(([vocation, branchId]) => (
+              <button
+                key={branchId}
+                type="button"
+                className={`btn btn-compact${game.player.branch === branchId ? " is-active" : ""}`}
+                data-testid={`switch-${branchId}`}
+                onClick={() => {
+                  unlockAudio();
+                  runAction({ type: "class_switch", vocation, branch: branchId });
+                }}
+              >
+                {lang === "pt" ? VOCATIONS[vocation].namePt : VOCATIONS[vocation].name}{" "}
+                {lang === "pt" ? BRANCHES[branchId].namePt : BRANCHES[branchId].name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="panel">
         <div className="log-title">
