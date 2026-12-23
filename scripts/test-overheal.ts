@@ -1,8 +1,8 @@
-import { BRANCHES } from "../src/game/data.ts";
-import { applyHealToPlayer } from "../src/game/coop.ts";
+import { BRANCHES } from "../src/game/content/data.ts";
+import { applyHealToPlayer } from "../src/game/combat/coop.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { absorb, fadeOverheal, healOver, overhealCap } from "../src/game/overheal.ts";
-import { detonation, EMPTY_EFFECTS, effectsAfterCast, lacksCurses, layCurse } from "../src/game/vocations.ts";
+import { absorb, fadeOverheal, healOver, overhealCap } from "../src/game/combat/overheal.ts";
+import { detonation, EMPTY_EFFECTS, effectsAfterCast, lacksCurses, layCurse } from "../src/game/combat/vocations.ts";
 
 let failed = 0;
 function check(ok: boolean, name: string, got?: unknown) {

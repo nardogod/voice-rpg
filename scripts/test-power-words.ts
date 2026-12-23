@@ -1,7 +1,7 @@
-import { ALL_SPELLS, BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../src/game/data.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { POWER_WORDS, hasLongerPower, hearPower, pickGuess, soundKey } from "../src/game/powerWords.ts";
-import { buildContinuousTranscript } from "../src/speech.ts";
+import { ALL_SPELLS, BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../src/game/content/data.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { POWER_WORDS, hasLongerPower, hearPower, pickGuess, soundKey } from "../src/game/voice/powerWords.ts";
+import { buildContinuousTranscript } from "../src/game/voice/speech.ts";
 import type { BranchId, SpellDef } from "../src/game/types.ts";
 
 let failed = 0;

@@ -15,7 +15,7 @@ import {
   resumeAudioContext,
   setSfxEnabled,
   unlockAudio,
-} from "../src/game/sfx.ts";
+} from "../src/game/audio/sfx.ts";
 
 let failed = 0;
 

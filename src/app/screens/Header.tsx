@@ -1,0 +1,171 @@
+import { goldFromStacks } from "../../game/player/coins";
+import { getZoneName } from "../../game/helpers";
+import { skyName } from "../../game/player/light";
+import { inviteUrlForWorld } from "../../game/online/multiplayer";
+import { setSfxEnabled, unlockAudio } from "../../game/audio/sfx";
+import type { Lang } from "../../game/types";
+import type { App } from "../useGame";
+
+/** Name, place and the menu. */
+export function Header({ app }: { app: App }) {
+  const {
+    game, lang, setShowMap, setChatOpen, showMenu, setShowMenu, mmoStatus, setAccountDraft, setProfileDraft,
+    setShowAccount, setShowHunt, setLang, setTtsEnabled, ttsEnabled, setSfxEnabledState, sfxEnabled, musicEnabled,
+    setOnlineEnabled, setWorldDraft, worldId, setShowWorldPicker, setShowOnlineList, peers, setInviteToast, voc, branch,
+    currentZone, switchMusic,
+  } = app;
+
+  return (
+    <>
+      <div className="header-bar">
+        <div className="header-info">
+          <div className="header-title">
+            {game.profileName} · {lang === "pt" ? voc.namePt : voc.name} · {lang === "pt" ? branch.namePt : branch.name} Lv.
+            {game.player.level}
+          </div>
+          <div className="muted">
+            {getZoneName(currentZone, lang)} · {skyName(Date.now(), lang)} ·{" "}
+            {game.player.equippedWeapon
+              ? lang === "pt"
+                ? game.player.equippedWeapon.namePt
+                : game.player.equippedWeapon.name
+              : lang === "pt"
+                ? "Mãos"
+                : "Fists"}
+            {game.player.equippedRing
+              ? ` · ${lang === "pt" ? game.player.equippedRing.namePt : game.player.equippedRing.name}`
+              : ""}
+            {" · "}
+            {goldFromStacks(game.player.inventory)}g
+          </div>
+        </div>
+
+        <div className="header-actions">
+          <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
+            {lang === "pt" ? "Mapa" : "Map"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-chat-toggle"
+            onClick={() => setChatOpen((value) => !value)}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className={`btn btn-compact${showMenu ? " is-active" : ""}`}
+            data-testid="menu-toggle"
+            aria-expanded={showMenu}
+            onClick={() => setShowMenu((open) => !open)}
+          >
+            <span className={`status-dot is-${mmoStatus}`} />
+            Menu
+          </button>
+        </div>
+      </div>
+      {showMenu ? (
+        <div className="game-menu" data-testid="mmo-bar">
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => {
+              setAccountDraft(game.accountName);
+              setProfileDraft(game.profileName);
+              setShowAccount(true);
+            }}
+          >
+            {lang === "pt" ? "Conta" : "Account"}
+          </button>
+          <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
+            {lang === "pt" ? "Masmorras AFK" : "AFK Dungeons"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => setLang((l: Lang) => (l === "pt" ? "en" : "pt"))}
+          >
+            {lang === "pt" ? "PT-BR" : "EN"}
+          </button>
+          <button type="button" className="btn btn-compact" onClick={() => setTtsEnabled((v) => !v)}>
+            {ttsEnabled
+              ? lang === "pt"
+                ? "Narrador: ON"
+                : "Narrator: ON"
+              : lang === "pt"
+                ? "Narrador: OFF"
+                : "Narrator: OFF"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            onClick={() => {
+              unlockAudio();
+              setSfxEnabledState((v) => {
+                const next = !v;
+                setSfxEnabled(next);
+                return next;
+              });
+            }}
+          >
+            {sfxEnabled ? "SFX: ON" : "SFX: OFF"}
+          </button>
+          <button type="button" className="btn btn-compact" data-testid="music-toggle" onClick={() => switchMusic(!musicEnabled)}>
+            {lang === "pt" ? "Música" : "Music"}: {musicEnabled ? "ON" : "OFF"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact mmo-status"
+            data-testid="mmo-status"
+            onClick={() => setOnlineEnabled((value) => !value)}
+          >
+            <span className={`status-dot is-${mmoStatus}`} />
+            {mmoStatus === "online"
+              ? "Online"
+              : mmoStatus === "connecting"
+                ? lang === "pt"
+                  ? "Conectando..."
+                  : "Connecting..."
+                : "Offline"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-world"
+            onClick={() => {
+              setWorldDraft(worldId);
+              setShowWorldPicker(true);
+            }}
+          >
+            {worldId}
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-online-count"
+            onClick={() => setShowOnlineList((value) => !value)}
+          >
+            Online ({1 + Object.keys(peers).length})
+          </button>
+          <button
+            type="button"
+            className="btn btn-compact"
+            data-testid="mmo-invite"
+            onClick={async () => {
+              const url = inviteUrlForWorld(worldId);
+              try {
+                await navigator.clipboard.writeText(url);
+                setInviteToast(lang === "pt" ? "Convite copiado!" : "Invite copied!");
+              } catch {
+                setInviteToast(url);
+              }
+              window.setTimeout(() => setInviteToast(""), 2200);
+            }}
+          >
+            {lang === "pt" ? "Convidar" : "Invite"}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}

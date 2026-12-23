@@ -1,10 +1,10 @@
-import { applyHealToPlayer } from "../src/game/coop.ts";
-import { madnessHeal } from "../src/game/vocations.ts";
-import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
-import { BRANCHES, ITEMS, VOCATIONS } from "../src/game/data.ts";
+import { applyHealToPlayer } from "../src/game/combat/coop.ts";
+import { madnessHeal } from "../src/game/combat/vocations.ts";
+import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
+import { BRANCHES, ITEMS, VOCATIONS } from "../src/game/content/data.ts";
 import { createInitialState, equipmentAttackBonus, equipmentDefense } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { applyPersistedProgress, loadSaveData, SAVE_KEY, saveGameProgress } from "../src/game/storage.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { applyPersistedProgress, loadSaveData, SAVE_KEY, saveGameProgress } from "../src/game/player/storage.ts";
 import {
   BLEED_DAMAGE,
   BLEED_TICKS,
@@ -31,7 +31,7 @@ import {
   switchClass,
   tickCombatEffects,
   poisonBite,
-} from "../src/game/vocations.ts";
+} from "../src/game/combat/vocations.ts";
 import type { BranchId, GameState, MapMonster, VocationId } from "../src/game/types.ts";
 
 let failed = 0;

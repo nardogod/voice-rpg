@@ -1,5 +1,5 @@
-import { spellByPower } from "./powerWords";
-import { createProgress } from "./progress";
+import { spellByPower } from "./voice/powerWords";
+import { createProgress } from "./player/progress";
 import {
   BRANCHES,
   ITEMS, LIGHT_SPELLS,
@@ -14,11 +14,11 @@ import {
   createInitialMonsters,
   createInitialQuests,
   zoneAt,
-} from "./data";
-import { starterLearnedSpells } from "./spells";
-import { starterSkills } from "./skills";
-import { basicAttackBonus, combatStats, vocationPools } from "./stats";
-import { equipBlock } from "./weapons";
+} from "./content/data";
+import { starterLearnedSpells } from "./player/spells";
+import { starterSkills } from "./player/skills";
+import { basicAttackBonus, combatStats, vocationPools } from "./combat/stats";
+import { equipBlock } from "./combat/weapons";
 import type {
   BranchId,
   CombatEffects,

@@ -1,13 +1,13 @@
 import { createInitialState } from "../src/game/helpers.ts";
-import { claimHunt, startHunt } from "../src/game/dungeons.ts";
-import { createCharacterProfile, listProfiles, switchCharacterProfile } from "../src/game/profiles.ts";
+import { claimHunt, startHunt } from "../src/game/adventure/dungeons.ts";
+import { createCharacterProfile, listProfiles, switchCharacterProfile } from "../src/game/player/profiles.ts";
 import {
   applyPersistedProgress,
   loadAccount,
   loadSaveData,
   SAVE_KEY,
   saveGameProgress,
-} from "../src/game/storage.ts";
+} from "../src/game/player/storage.ts";
 import type { GameState } from "../src/game/types.ts";
 
 let failed = 0;

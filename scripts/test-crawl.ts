@@ -1,15 +1,15 @@
-import { autoFight } from "../src/game/autoFight.ts";
-import { goldFromStacks } from "../src/game/coins.ts";
-import { CRAWL, DOOR_MS, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, monstersLeft, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/crawl.ts";
-import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/data.ts";
-import { applyDeathPenalty, seededRandom } from "../src/game/death.ts";
-import { castRecall, fleeChance } from "../src/game/escape.ts";
+import { autoFight } from "../src/game/combat/autoFight.ts";
+import { goldFromStacks } from "../src/game/player/coins.ts";
+import { CRAWL, DOOR_MS, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, monstersLeft, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/adventure/crawl.ts";
+import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
+import { applyDeathPenalty, seededRandom } from "../src/game/player/death.ts";
+import { castRecall, fleeChance } from "../src/game/combat/escape.ts";
 import { createInitialState, getZoneAt, isWalkable } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { sellPrice } from "../src/game/progress.ts";
-import { profileFromState } from "../src/game/storage.ts";
-import { canStepOn } from "../src/game/story.ts";
-import { EMPTY_EFFECTS } from "../src/game/vocations.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { sellPrice } from "../src/game/player/progress.ts";
+import { profileFromState } from "../src/game/player/storage.ts";
+import { canStepOn } from "../src/game/adventure/story.ts";
+import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";
 import type { BranchId, GameState } from "../src/game/types.ts";
 import { hero } from "./balance-sim.ts";
 

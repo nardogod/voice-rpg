@@ -1,7 +1,7 @@
-import { addGoldValue, goldFromStacks } from "../src/game/coins.ts";
-import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/data.ts";
+import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
+import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { createInitialState, createStarterDepot, isWalkable } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
 import {
   FORGE_ATK,
   FORGE_DEF,
@@ -18,11 +18,11 @@ import {
   sanitizeProgress,
   sellPrice,
   withBestiaryBonus,
-} from "../src/game/progress.ts";
-import { basicAttackBonus, combatStats, vocationPools } from "../src/game/stats.ts";
-import { basicAttackDamage } from "../src/game/vocations.ts";
-import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
-import { applyProfileById, saveGameProgress } from "../src/game/storage.ts";
+} from "../src/game/player/progress.ts";
+import { basicAttackBonus, combatStats, vocationPools } from "../src/game/combat/stats.ts";
+import { basicAttackDamage } from "../src/game/combat/vocations.ts";
+import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
+import { applyProfileById, saveGameProgress } from "../src/game/player/storage.ts";
 import type { BranchId, PlayerState, VocationId } from "../src/game/types.ts";
 
 let failed = 0;

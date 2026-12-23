@@ -1,0 +1,239 @@
+import { useCallback } from "react";
+import { CRAWL } from "../../game/adventure/crawl";
+import { COMBAT_FX_MS, LEVEL_UP_FX_MS } from "../../game/art/fx";
+import { type MultiplayerTransport, presenceFromPlayer } from "../../game/online/multiplayer";
+import { playLevelUpSfx, resumeAudioContext } from "../../game/audio/sfx";
+import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
+import { bothConfirmed, executeTradeSwap, type TradeSession } from "../../game/online/trade";
+import type { CombatFxKind, GameState, Lang, LogEntry, PlayerState } from "../../game/types";
+import type { State } from "./useGameState";
+
+/** How the game answers: voice, effects on the map, the log and messages to other players. */
+export function useFeedback(app: State) {
+  const {
+    ttsEnabled, speakGenRef, langRef, ttsFallbackRef, speakingRef, fxRef, fxIdRef, flashRef, packetSeqRef, playerIdRef,
+    onlineEnabledRef, transportRef, cancelTradeTimerRef, tradeRef, setTrade, gameRef, setGame, completedTradesRef,
+    combatFxRef, setLevelUpBanner, setPulsedStats,
+  } = app;
+
+  const speak = useCallback(
+    (text: string) => {
+      // iOS Safari switches the audio session for speechSynthesis and kills webkitSpeechRecognition.
+      // Keep the narrator off while hands-free listening is active unless the player turns it on.
+      if (!ttsEnabled) return;
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      try {
+        const speakGen = ++speakGenRef.current;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
+        utter.rate = 1.06;
+        utter.volume = 1;
+
+        const finishSpeech = () => {
+          if (speakGen !== speakGenRef.current) return;
+          if (ttsFallbackRef.current !== null) {
+            window.clearTimeout(ttsFallbackRef.current);
+            ttsFallbackRef.current = null;
+          }
+          speakingRef.current = false;
+        };
+
+        utter.onstart = () => {
+          speakingRef.current = true;
+        };
+        utter.onend = finishSpeech;
+        utter.onerror = finishSpeech;
+        ttsFallbackRef.current = window.setTimeout(
+          finishSpeech,
+          Math.max(1400, text.length * 90),
+        );
+        window.speechSynthesis.speak(utter);
+        resumeAudioContext();
+      } catch {
+        speakingRef.current = false;
+      }
+    },
+    [ttsEnabled],
+  );
+
+  const pushFx = useCallback((x: number, y: number, text: string, color: string) => {
+    fxRef.current.push({
+      id: fxIdRef.current++,
+      x,
+      y,
+      text,
+      color,
+      bornAt: Date.now(),
+      durationMs: 1150,
+    });
+  }, []);
+
+  const pushFlash = useCallback((x: number, y: number, color: string) => {
+    flashRef.current.push({
+      id: fxIdRef.current++,
+      x,
+      y,
+      color,
+      bornAt: Date.now(),
+      durationMs: 360,
+    });
+  }, []);
+
+  const nextPacketId = useCallback(() => {
+    packetSeqRef.current += 1;
+    return `${playerIdRef.current}-${Date.now()}-${packetSeqRef.current}`;
+  }, []);
+
+  const publishMmo = useCallback((message: Parameters<MultiplayerTransport["publish"]>[0]): boolean => {
+    if (!onlineEnabledRef.current) return false;
+    return transportRef.current?.publish(message) ?? false;
+  }, []);
+
+  const closeTrade = useCallback(() => {
+    if (cancelTradeTimerRef.current !== null) {
+      window.clearTimeout(cancelTradeTimerRef.current);
+      cancelTradeTimerRef.current = null;
+    }
+    tradeRef.current = null;
+    setTrade(null);
+  }, []);
+
+  const publishPresence = useCallback(() => {
+    const state = gameRef.current;
+    if (!state.started) return;
+    publishMmo(
+      // Friends see somebody in a dungeon waiting at its door.
+      presenceFromPlayer(state.player.run ? { ...state.player, ...CRAWL.outside } : state.player, {
+        id: playerIdRef.current,
+        name: state.profileName,
+      }),
+    );
+  }, [publishMmo]);
+
+  const pushGameLog = useCallback((kind: LogEntry["kind"], text: string) => {
+    setGame((prev) => {
+      const next: GameState = {
+        ...prev,
+        logs: [{ id: prev.nextLogId, kind, text }, ...prev.logs].slice(0, 40),
+        nextLogId: prev.nextLogId + 1,
+      };
+      gameRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const finishTradeIfReady = useCallback(
+    (session: TradeSession) => {
+      if (!bothConfirmed(session) || completedTradesRef.current.has(session.tradeId)) return;
+      const result = executeTradeSwap(gameRef.current.player, session.myOffer, session.theirOffer);
+      if (!result.ok) {
+        publishMmo({
+          type: "trade_cancel",
+          packetId: nextPacketId(),
+          id: playerIdRef.current,
+          tradeId: session.tradeId,
+          updatedAt: Date.now(),
+        });
+        closeTrade();
+        const msg =
+          langRef.current === "pt"
+            ? "Troca cancelada: Cap ou itens insuficientes. Nada foi perdido."
+            : "Trade cancelled: not enough Cap or items. Nothing was lost.";
+        pushGameLog("blocked", msg);
+        speak(msg);
+        return;
+      }
+      completedTradesRef.current.add(session.tradeId);
+      const next: GameState = {
+        ...gameRef.current,
+        player: result.player,
+        logs: [
+          {
+            id: gameRef.current.nextLogId,
+            kind: "loot" as const,
+            text:
+              langRef.current === "pt"
+                ? `Troca concluída com ${session.partnerName}.`
+                : `Trade completed with ${session.partnerName}.`,
+          },
+          ...gameRef.current.logs,
+        ].slice(0, 40),
+        nextLogId: gameRef.current.nextLogId + 1,
+      };
+      gameRef.current = next;
+      setGame(next);
+      closeTrade();
+      speak(langRef.current === "pt" ? `Troca concluída com ${session.partnerName}.` : `Trade completed with ${session.partnerName}.`);
+    },
+    [closeTrade, nextPacketId, publishMmo, pushGameLog, speak],
+  );
+
+  const pushCombatFx = useCallback(
+    (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number, durationMs = COMBAT_FX_MS) => {
+      combatFxRef.current.push({
+        id: fxIdRef.current++,
+        kind,
+        fromX,
+        fromY,
+        toX,
+        toY,
+        bornAt: Date.now(),
+        durationMs,
+      });
+      publishMmo({
+        type: "fx",
+        packetId: nextPacketId(),
+        id: nextPacketId(),
+        attackerId: playerIdRef.current,
+        fromX,
+        fromY,
+        toX,
+        toY,
+        kind,
+        damage: 0,
+        updatedAt: Date.now(),
+      });
+    },
+    [nextPacketId, publishMmo],
+  );
+
+  const presentLevelUp = useCallback(
+    (player: PlayerState, fromLevel: number, toLevel: number, curLang: Lang) => {
+      if (toLevel <= fromLevel) return;
+      const delta = levelUpDelta(player, fromLevel, toLevel);
+      const summary = formatLevelUpSummary(delta, curLang);
+      setLevelUpBanner(summary);
+      setPulsedStats({
+        atk: delta.atk > 0,
+        def: delta.def > 0,
+        mag: delta.mag > 0,
+        arq: delta.arq > 0,
+      });
+      window.setTimeout(() => {
+        setPulsedStats({ atk: false, def: false, mag: false, arq: false });
+      }, 1200);
+      window.setTimeout(() => setLevelUpBanner(""), 4200);
+      pushFx(player.x, player.y, "LEVEL UP!", "#fbbf24");
+      pushCombatFx("level_up", player.x, player.y, player.x, player.y, LEVEL_UP_FX_MS);
+      playLevelUpSfx();
+    },
+    [pushCombatFx, pushFx],
+  );
+
+  return {
+    presentLevelUp,
+    pushCombatFx,
+    pushFx,
+    speak,
+    publishMmo,
+    nextPacketId,
+    closeTrade,
+    finishTradeIfReady,
+    publishPresence,
+    pushFlash,
+    pushGameLog,
+  };
+}
+
+export type Feedback = ReturnType<typeof useFeedback>;

@@ -1,9 +1,9 @@
-import { actionsPerTurn, canSpendAction, chebyshev, clearShot, findKiteStep, spendAction, startCombatTurn, stepMonsterToward, targetFromAfar } from "../src/game/combat.ts";
-import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/data.ts";
+import { actionsPerTurn, canSpendAction, chebyshev, clearShot, findKiteStep, spendAction, startCombatTurn, stepMonsterToward, targetFromAfar } from "../src/game/combat/combat.ts";
+import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { isWalkable } from "../src/game/helpers.ts";
-import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
+import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
 import type { MapMonster, PlayerState } from "../src/game/types.ts";
-import { EMPTY_EFFECTS } from "../src/game/vocations.ts";
+import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";
 import { hero } from "./balance-sim.ts";
 
 let failed = 0;

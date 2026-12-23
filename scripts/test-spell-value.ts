@@ -1,5 +1,5 @@
-import { BRANCHES } from "../src/game/data.ts";
-import { trainerCatalogFor } from "../src/game/spells.ts";
+import { BRANCHES } from "../src/game/content/data.ts";
+import { trainerCatalogFor } from "../src/game/player/spells.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 import { hero, strength } from "./balance-sim.ts";
 

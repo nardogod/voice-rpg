@@ -2,8 +2,8 @@ import {
   loadVoiceMinimized,
   saveVoiceMinimized,
   VOICE_PREF_KEY,
-} from "../src/game/storage.ts";
-import { parseCommand } from "../src/game/parser.ts";
+} from "../src/game/player/storage.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
 import { createInitialState } from "../src/game/helpers.ts";
 
 let failed = 0;

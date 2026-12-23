@@ -1,14 +1,14 @@
-import { BRANCHES } from "../src/game/data.ts";
-import { WARD_HITS, exuraSioHealAmount, lightTarget, planAid, receiveAid, type PartyMemberView } from "../src/game/coop.ts";
-import { applyDeathPenalty } from "../src/game/death.ts";
+import { BRANCHES } from "../src/game/content/data.ts";
+import { WARD_HITS, exuraSioHealAmount, lightTarget, planAid, receiveAid, type PartyMemberView } from "../src/game/combat/coop.ts";
+import { applyDeathPenalty } from "../src/game/player/death.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { parseMessage } from "../src/game/multiplayer.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { PARTY_SPELLS, partySpell } from "../src/game/partySpells.ts";
-import { POWER_WORDS } from "../src/game/powerWords.ts";
-import { hasLearnedSpell, trainerCatalogFor } from "../src/game/spells.ts";
+import { parseMessage } from "../src/game/online/multiplayer.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { PARTY_SPELLS, partySpell } from "../src/game/content/partySpells.ts";
+import { POWER_WORDS } from "../src/game/voice/powerWords.ts";
+import { hasLearnedSpell, trainerCatalogFor } from "../src/game/player/spells.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
-import { EMPTY_EFFECTS, drainedHealth, effectsAfterCast, effectsAtStart, sharedLight } from "../src/game/vocations.ts";
+import { EMPTY_EFFECTS, drainedHealth, effectsAfterCast, effectsAtStart, sharedLight } from "../src/game/combat/vocations.ts";
 import { hero, outcome } from "./balance-sim.ts";
 
 let failed = 0;

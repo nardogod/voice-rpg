@@ -1,4 +1,4 @@
-import { ITEMS } from "../src/game/data.ts";
+import { ITEMS } from "../src/game/content/data.ts";
 import {
   canReach,
   canSpendAction,
@@ -6,7 +6,7 @@ import {
   spendAction,
   startCombatTurn,
   weaponRange,
-} from "../src/game/combat.ts";
+} from "../src/game/combat/combat.ts";
 import { createInitialState } from "../src/game/helpers.ts";
 import type { MapMonster } from "../src/game/types.ts";
 

@@ -6,80 +6,101 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 
 ## Repo structure
 
+The rules know nothing about React. `src/game` holds them by subject, and `src/app` shows them.
+
+| Folder | What lives there |
+| --- | --- |
+| `src/app/useGame.ts` | Joins the hooks in order; each one only sees those above it |
+| `src/app/hooks/` | State, saving, feedback, online, monsters, party, trade, commands, microphone |
+| `src/app/actions/` | One file per kind of player action; `perform.ts` sends each action to its handler |
+| `src/app/screens/` | The start screen and the panels and windows of the game |
+| `src/game/combat/` | Turns, stats, classes, monsters' wits, fleeing, curses, grey life |
+| `src/game/content/` | Data: items, spells, creatures, the world |
+| `src/game/player/` | Bag, coins, crafting, skills, light, death, saving |
+| `src/game/adventure/` | Story, AFK dungeons and the dungeons people walk through |
+| `src/game/online/` | Network messages, party, trade |
+| `src/game/voice/` | Speech, commands and power words |
+| `src/game/art/`, `src/game/audio/` | Drawing and sound |
+| `src/game/ui/` | Windows that only need props |
+
+To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/app/actions/` and its line in `perform.ts`. `npm test` runs every `scripts/test-*.ts`, and the site is only published when all pass.
+
+
 | Path | Role |
 | --- | --- |
-| `src/App.tsx` | React shell: start screen, map, HUD, voice dispatch, combat loop, MMO, party, trade, trainer, test vocation picker |
+| `src/App.tsx` | Picks the start screen or the game screen |
+| `src/app/` | The React side; see below |
 | `src/main.tsx` | Vite entry |
-| `src/speech.ts` | `webkitSpeechRecognition` / `SpeechRecognition` wrapper and hands-free turn helper |
-| `src/VoiceDiagnostic.tsx` | Test Voice card for TTS + mic |
+| `src/game/voice/speech.ts` | `webkitSpeechRecognition` / `SpeechRecognition` wrapper and hands-free turn helper |
+| `src/game/ui/VoiceDiagnostic.tsx` | Test Voice card for TTS + mic |
 | `src/index.css` | Mobile-first HUD, map, modals, skill bars |
-| `src/game/config.ts` | `TEST_ALLOW_VOCATION_SWITCH` |
+| `src/game/content/config.ts` | `TEST_ALLOW_VOCATION_SWITCH` |
 | `src/game/types.ts` | Shared game, item, combat, and action types |
-| `src/game/data.ts` | Items, vocations, branches, spells, the first monsters |
-| `src/game/world.ts` | The nine maps, screens, zones, people, spawns, things on the ground, exits |
-| `src/game/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
-| `src/game/creatureArt.ts` | Pixel art of those monsters |
-| `src/game/story.ts` | Quests, quest items, the fortress gate, dialogue, rewards |
-| `src/game/TalkWindow.tsx`, `src/game/npcArt.ts` | Talking to people, and what they look like |
-| `src/game/tracks.ts` | The soundtrack, as text |
-| `src/game/music.ts` | Plays the tracks with Web Audio, with fades |
+| `src/game/content/data.ts` | Items, vocations, branches, spells, the first monsters |
+| `src/game/content/world.ts` | The nine maps, screens, zones, people, spawns, things on the ground, exits |
+| `src/game/content/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
+| `src/game/art/creatureArt.ts` | Pixel art of those monsters |
+| `src/game/adventure/story.ts` | Quests, quest items, the fortress gate, dialogue, rewards |
+| `src/game/ui/TalkWindow.tsx`, `src/game/art/npcArt.ts` | Talking to people, and what they look like |
+| `src/game/audio/tracks.ts` | The soundtrack, as text |
+| `src/game/audio/music.ts` | Plays the tracks with Web Audio, with fades |
 | `src/game/helpers.ts` | Map zones, inventory, starter state, spell lookup |
-| `src/game/parser.ts` | Voice/text command parser |
-| `src/game/options.ts` | Numbered voice options |
-| `src/game/combat.ts` | 2-action turns, range, kite path, monster step |
-| `src/game/vocations.ts` | Branch spells, combat effects, class loadout, `switchClass` |
-| `src/game/weapons.ts` | Weapon/shield vocation locks |
-| `src/game/stats.ts` | Live ATK / DEF / MAG / ARQ and pools |
-| `src/game/skills.ts` | Use-based Tibia skill bars |
-| `src/game/skillTree.ts` | Spell book: known spells and spells to learn |
-| `src/game/SkillsWindow.tsx` | Skills and Spells window (also the trainer) |
-| `src/game/WorldMap.tsx` | World map window, one picture per screen |
-| `src/game/spellIcons.tsx` | Spell and skill icon components |
-| `src/game/monsterTurn.ts` | Monster 2-action turns, step/attack/specials |
-| `src/game/powerWords.ts` | The words that cast each spell, and matching them by sound |
-| `src/game/spells.ts` | Starter Exura, learned spells, Mestre de Magias |
-| `src/game/capacity.ts` | Cap weight |
-| `src/game/coins.ts` | Gold / Platinum / Crystal conversion |
-| `src/game/depot.ts` | Global Depot |
-| `src/game/death.ts` | XP loss and death drops |
-| `src/game/gravestone.ts` | Recoverable `lápide` loot |
-| `src/game/creatures2.ts`, `creatureArt2.ts` | The twenty wild creatures: numbers, wits, spell, lore and art. All original |
-| `src/game/dungeons.ts` | AFK dungeons: odds, loot, journey |
-| `src/game/autoFight.ts` | A whole fight played by the real rules, for the odds and the balance tests |
-| `src/game/DungeonWindow.tsx` | Mission map, dungeon sheet and report |
-| `src/game/profiles.ts` | Conta character create / switch / rename |
-| `src/game/storage.ts` | `localStorage` account schema |
-| `src/game/saveCode.ts` | Base64 save export / import |
-| `src/game/multiplayer.ts` | MQTT transport, packets, worlds |
-| `src/game/party.ts` | Co-op party roster and shared XP |
-| `src/game/partySpells.ts` | The Healer's party spells: what they do, level, price, wait |
-| `src/game/coop.ts` | Who a party spell reaches and what it does to them; Exeta Res |
-| `src/game/trade.ts` | Two-sided safe trade state machine |
-| `src/game/render.ts` | 2D canvas: draw order, movement tweening, overlays, world map picture |
-| `src/game/pixelArt.ts` | `Pix` grid, colour helpers and noise; 1 art pixel = 2 canvas pixels |
-| `src/game/pixelTiles.ts` | Generated ground and standing map objects |
-| `src/game/pixelSprites.ts` | Paper doll with equipment, and `MONSTER_ART` (every monster needs an entry) |
-| `src/game/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
-| `src/game/spellArt.ts` | 32x32 picture of every spell (a new spell needs an entry) |
-| `src/game/pixelIcons.ts` | Slot and skill icon grids |
-| `src/game/elements.ts` | Element of each spell, monster weaknesses |
-| `src/game/elementFx.ts` | What an element leaves on a monster's body |
-| `src/game/light.ts` | Rules of day, night, torches and light spells |
-| `src/game/lighting.ts` | Light map, lamps and vignette over the finished picture |
-| `src/game/ambience.ts` | Fireflies, leaves, embers, dust, chimney smoke |
-| `src/game/TitleScene.tsx` | Animated opening picture and logo |
-| `src/game/heldWalk.ts` | Walking while a key or arrow is held |
-| `src/game/crafting.ts` | Recipes, the crafting trade, quality |
-| `src/game/craftItems.ts` | Gear and potions that only crafting makes |
-| `src/game/spellList.ts` | The spells past the two signature ones: level, price, wait, effect |
-| `src/game/SpellBar.tsx` | Learned spells under the controls, with waits and hotkeys |
-| `src/game/wander.ts` | Monsters strolling near their spawn |
-| `src/game/pixelFont.ts` | Pixel capitals with Portuguese accents, for titles and map text |
-| `src/game/pixelSvg.tsx` | Draws a `Pix` as SVG: icons, headings, portraits |
-| `src/game/fx.ts` | Combat FX kinds and drawing helpers |
-| `src/game/sfx.ts` | Web Audio SFX and iOS playback session |
-| `src/game/TibiaHud.tsx` | Side-by-side equipment + backpack / depot |
-| `src/game/icons.tsx` | Item icons |
+| `src/game/voice/parser.ts` | Voice/text command parser |
+| `src/game/voice/options.ts` | Numbered voice options |
+| `src/game/combat/combat.ts` | 2-action turns, range, kite path, monster step |
+| `src/game/combat/vocations.ts` | Branch spells, combat effects, class loadout, `switchClass` |
+| `src/game/combat/weapons.ts` | Weapon/shield vocation locks |
+| `src/game/combat/stats.ts` | Live ATK / DEF / MAG / ARQ and pools |
+| `src/game/player/skills.ts` | Use-based Tibia skill bars |
+| `src/game/player/skillTree.ts` | Spell book: known spells and spells to learn |
+| `src/game/ui/SkillsWindow.tsx` | Skills and Spells window (also the trainer) |
+| `src/game/ui/WorldMap.tsx` | World map window, one picture per screen |
+| `src/game/art/spellIcons.tsx` | Spell and skill icon components |
+| `src/game/combat/monsterTurn.ts` | Monster 2-action turns, step/attack/specials |
+| `src/game/voice/powerWords.ts` | The words that cast each spell, and matching them by sound |
+| `src/game/player/spells.ts` | Starter Exura, learned spells, Mestre de Magias |
+| `src/game/player/capacity.ts` | Cap weight |
+| `src/game/player/coins.ts` | Gold / Platinum / Crystal conversion |
+| `src/game/player/depot.ts` | Global Depot |
+| `src/game/player/death.ts` | XP loss and death drops |
+| `src/game/player/gravestone.ts` | Recoverable `lápide` loot |
+| `src/game/content/creatures2.ts`, `creatureArt2.ts` | The twenty wild creatures: numbers, wits, spell, lore and art. All original |
+| `src/game/adventure/dungeons.ts` | AFK dungeons: odds, loot, journey |
+| `src/game/combat/autoFight.ts` | A whole fight played by the real rules, for the odds and the balance tests |
+| `src/game/ui/DungeonWindow.tsx` | Mission map, dungeon sheet and report |
+| `src/game/player/profiles.ts` | Conta character create / switch / rename |
+| `src/game/player/storage.ts` | `localStorage` account schema |
+| `src/game/player/saveCode.ts` | Base64 save export / import |
+| `src/game/online/multiplayer.ts` | MQTT transport, packets, worlds |
+| `src/game/online/party.ts` | Co-op party roster and shared XP |
+| `src/game/content/partySpells.ts` | The Healer's party spells: what they do, level, price, wait |
+| `src/game/combat/coop.ts` | Who a party spell reaches and what it does to them; Exeta Res |
+| `src/game/online/trade.ts` | Two-sided safe trade state machine |
+| `src/game/art/render.ts` | 2D canvas: draw order, movement tweening, overlays, world map picture |
+| `src/game/art/pixelArt.ts` | `Pix` grid, colour helpers and noise; 1 art pixel = 2 canvas pixels |
+| `src/game/art/pixelTiles.ts` | Generated ground and standing map objects |
+| `src/game/art/pixelSprites.ts` | Paper doll with equipment, and `MONSTER_ART` (every monster needs an entry) |
+| `src/game/art/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
+| `src/game/art/spellArt.ts` | 32x32 picture of every spell (a new spell needs an entry) |
+| `src/game/art/pixelIcons.ts` | Slot and skill icon grids |
+| `src/game/combat/elements.ts` | Element of each spell, monster weaknesses |
+| `src/game/art/elementFx.ts` | What an element leaves on a monster's body |
+| `src/game/player/light.ts` | Rules of day, night, torches and light spells |
+| `src/game/art/lighting.ts` | Light map, lamps and vignette over the finished picture |
+| `src/game/art/ambience.ts` | Fireflies, leaves, embers, dust, chimney smoke |
+| `src/game/ui/TitleScene.tsx` | Animated opening picture and logo |
+| `src/game/ui/heldWalk.ts` | Walking while a key or arrow is held |
+| `src/game/player/crafting.ts` | Recipes, the crafting trade, quality |
+| `src/game/content/craftItems.ts` | Gear and potions that only crafting makes |
+| `src/game/content/spellList.ts` | The spells past the two signature ones: level, price, wait, effect |
+| `src/game/ui/SpellBar.tsx` | Learned spells under the controls, with waits and hotkeys |
+| `src/game/combat/wander.ts` | Monsters strolling near their spawn |
+| `src/game/art/pixelFont.ts` | Pixel capitals with Portuguese accents, for titles and map text |
+| `src/game/art/pixelSvg.tsx` | Draws a `Pix` as SVG: icons, headings, portraits |
+| `src/game/art/fx.ts` | Combat FX kinds and drawing helpers |
+| `src/game/audio/sfx.ts` | Web Audio SFX and iOS playback session |
+| `src/game/ui/TibiaHud.tsx` | Side-by-side equipment + backpack / depot |
+| `src/game/art/icons.tsx` | Item icons |
 | `scripts/test-*.ts` | Deterministic unit tests run by `npm test` |
 | `.github/workflows/deploy-pages.yml` | GitHub Pages deploy on `main` |
 | `vite.config.ts` | `base: "/voice-rpg/"` |
@@ -136,7 +157,7 @@ Weapon locks:
 - Guardian: clubs only
 - Berserker: swords, axes, clubs, never a shield
 
-Live stats come from vocation base + branch offset + per-level growth + gear + trained skills. See `src/game/stats.ts`.
+Live stats come from vocation base + branch offset + per-level growth + gear + trained skills. See `src/game/combat/stats.ts`.
 
 ### Class balance
 
@@ -148,7 +169,7 @@ Shields and war cries are instant (`isInstant`): they take neither an action nor
 
 ### `TEST_ALLOW_VOCATION_SWITCH`
 
-Defined in `src/game/config.ts`.
+Defined in `src/game/content/config.ts`.
 
 - `true` (current playtest default): in Safe Village, outside combat, the player can switch among all 8 branches with voice (`mudar para mago`, `virar naturalista`, `escolher berserker`, `escolher guardião`, `escolher maldição`, `escolher arqueiro`, `escolher assassino`, `escolher caçador`) or the compact `[Modo Teste] Trocar Vocação` picker. Illegal weapons/shields return to the backpack, or to the Global Depot if Cap is full, and a legal starter weapon is equipped.
 - `false`: permanent-vocation lock. Switch attempts answer `Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.`
@@ -157,7 +178,7 @@ Set the flag to `false` before a production release that should keep vocations p
 
 ## Progression loop
 
-Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests in `scripts/test-progress.ts`.
+Rules live in `src/game/player/progress.ts`, screens in `src/game/ui/Journey.tsx`, tests in `scripts/test-progress.ts`.
 
 - **Loop:** hunt → materials and gold → forge → deeper zone → bosses (Necromancer, Orc Warlord, Dragon), which return after 3 minutes.
 - **Contracts:** three rotating offers, one active at a time, taken in the village. They never run out.
@@ -169,7 +190,7 @@ Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests i
 - **Goal card:** `nextGoal` always returns something to do.
 - Everything is saved per profile in `progress`; saves without it load as empty. Shared party kills give no materials or kill credit, and AFK dungeons give no kill credit.
 
-Item icons are drawn at 32x32 by `src/game/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
+Item icons are drawn at 32x32 by `src/game/art/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
 
 The Assassin replaced the Sniper: `migrateBranchId` and `sniperSpells` in `storage.ts` turn old saves over, spell for spell, and add a dagger to the bag.
 
@@ -189,7 +210,7 @@ A track is a melody, a chord per bar, a backing pattern and a drum. `music.ts` q
 
 Club hits can stun (`dazeAfterHit` in `vocations.ts`): the monster loses one or, in 35% of the stuns, both actions of its next turn, and any heavy blow it was winding up. The chance is `stun` on the weapon (6% to 28%) plus 1 per forge level and star; a boss halves it and loses one action at most.
 
-Thorn shields (`thorns` on the item, craft-only, levels 3, 7 and 11) answer every adjacent attack that lands with earth damage, when the wearer is a Guardian. `thornDamage` adds forge levels and stars. `executeMonsterAction` returns the amount in `thorns`; the monster can die of it, and `settleThorns` in `App.tsx` then collects the victory.
+Thorn shields (`thorns` on the item, craft-only, levels 3, 7 and 11) answer every adjacent attack that lands with earth damage, when the wearer is a Guardian. `thornDamage` adds forge levels and stars. `executeMonsterAction` returns the amount in `thorns`; the monster can die of it, and `settleThorns` in `useMonsterTurn.ts` then collects the victory.
 
 Monsters have a `level`, `weak` (+25%) and `resist` (-20%) elements. Free monsters recover 4% of their health every 2.8 s (`restMonsters`), unless somebody is fighting them. `scripts/test-monster-wits.ts` covers all of this.
 
@@ -269,7 +290,7 @@ AFK dungeons (`masmorras` or `caçar afk`; call back with `voltar da masmorra`):
 
 ## Real-time MMO
 
-Online mode is on by default. `MultiplayerTransport` in `src/game/multiplayer.ts` connects over public MQTT WebSockets and fails over in order:
+Online mode is on by default. `MultiplayerTransport` in `src/game/online/multiplayer.ts` connects over public MQTT WebSockets and fails over in order:
 
 1. `wss://broker.emqx.io:8084/mqtt`
 2. `wss://broker.hivemq.com:8884/mqtt`

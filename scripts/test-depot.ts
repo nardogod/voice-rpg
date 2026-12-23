@@ -1,12 +1,12 @@
-import { goldFromStacks } from "../src/game/coins.ts";
-import { ITEMS } from "../src/game/data.ts";
+import { goldFromStacks } from "../src/game/player/coins.ts";
+import { ITEMS } from "../src/game/content/data.ts";
 import {
   depositAllToDepot,
   depositCoinsToDepot,
   depositToDepot,
   withdrawCoinsFromDepot,
   withdrawFromDepot,
-} from "../src/game/depot.ts";
+} from "../src/game/player/depot.ts";
 import {
   addInventoryItem,
   applyEquip,
@@ -22,7 +22,7 @@ import {
   saveGameProgress,
   saveHudMinimized,
   SAVE_KEY,
-} from "../src/game/storage.ts";
+} from "../src/game/player/storage.ts";
 import type { GameState } from "../src/game/types.ts";
 
 let failed = 0;

@@ -1,12 +1,12 @@
-import { ITEMS } from "../src/game/data.ts";
-import { carriedWeight } from "../src/game/capacity.ts";
-import { applyDeathPenalty } from "../src/game/death.ts";
-import { depositAllToDepot, depositToDepot } from "../src/game/depot.ts";
+import { ITEMS } from "../src/game/content/data.ts";
+import { carriedWeight } from "../src/game/player/capacity.ts";
+import { applyDeathPenalty } from "../src/game/player/death.ts";
+import { depositAllToDepot, depositToDepot } from "../src/game/player/depot.ts";
 import { addInventoryItem, applyEquip, applyUnequip, createInitialState, inventoryQty, ownedEntries, wornItems } from "../src/game/helpers.ts";
-import { applyJourneyAction } from "../src/game/progress.ts";
-import { SAVE_KEY, applyPersistedProgress, loadAccount, saveGameProgress } from "../src/game/storage.ts";
-import { BRANCH_IDS, switchClass } from "../src/game/vocations.ts";
-import { BRANCHES } from "../src/game/data.ts";
+import { applyJourneyAction } from "../src/game/player/progress.ts";
+import { SAVE_KEY, applyPersistedProgress, loadAccount, saveGameProgress } from "../src/game/player/storage.ts";
+import { BRANCH_IDS, switchClass } from "../src/game/combat/vocations.ts";
+import { BRANCHES } from "../src/game/content/data.ts";
 import type { GameState, PlayerState } from "../src/game/types.ts";
 
 let failed = 0;

@@ -1,26 +1,26 @@
-import { ITEMS } from "../src/game/data.ts";
-import { applyDeathPenalty, formatDeathReport } from "../src/game/death.ts";
-import { nearbyGravestone, recoverGravestone } from "../src/game/gravestone.ts";
+import { ITEMS } from "../src/game/content/data.ts";
+import { applyDeathPenalty, formatDeathReport } from "../src/game/player/death.ts";
+import { nearbyGravestone, recoverGravestone } from "../src/game/player/gravestone.ts";
 import {
   addInventoryItem,
   applyEquip,
   createInitialState,
 } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
 import {
   applyPersistedProgress,
   loadAccount,
   SAVE_KEY,
   saveGameProgress,
-} from "../src/game/storage.ts";
-import { switchClass } from "../src/game/vocations.ts";
+} from "../src/game/player/storage.ts";
+import { switchClass } from "../src/game/combat/vocations.ts";
 import {
   ensureGuardianClub,
   unequipIllegalWeapon,
   weaponAllowedFor,
   weaponRestrictionMessage,
-} from "../src/game/weapons.ts";
-import { freeCap } from "../src/game/capacity.ts";
+} from "../src/game/combat/weapons.ts";
+import { freeCap } from "../src/game/player/capacity.ts";
 import type { GameState, VocationId } from "../src/game/types.ts";
 
 let failed = 0;

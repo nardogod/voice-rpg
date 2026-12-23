@@ -1,8 +1,8 @@
-import { autoFight } from "../src/game/autoFight.ts";
-import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/data.ts";
+import { autoFight } from "../src/game/combat/autoFight.ts";
+import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/content/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { trainerCatalogFor } from "../src/game/spells.ts";
-import { vocationPools } from "../src/game/stats.ts";
+import { trainerCatalogFor } from "../src/game/player/spells.ts";
+import { vocationPools } from "../src/game/combat/stats.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */

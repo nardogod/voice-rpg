@@ -1,9 +1,9 @@
-import { autoFight } from "../src/game/autoFight.ts";
-import { BRANCHES, MONSTERS } from "../src/game/data.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
+import { autoFight } from "../src/game/combat/autoFight.ts";
+import { BRANCHES, MONSTERS } from "../src/game/content/data.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
 import type { BranchId, MapMonster } from "../src/game/types.ts";
-import { EMPTY_EFFECTS } from "../src/game/vocations.ts";
+import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";
 import { ANCIENT, type Gear, hero, outcome } from "./balance-sim.ts";
 
 const LADDER: [name: string, monsterId: string, level: number, forge: number, geared: Gear][] = [

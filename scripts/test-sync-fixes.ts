@@ -6,9 +6,9 @@ import {
   parseMessage,
   reconnectDelayMs,
   type ConnectionStatus,
-} from "../src/game/multiplayer.ts";
-import { createCharacterProfile, switchCharacterProfile } from "../src/game/profiles.ts";
-import { applyProfileById, deserializeQuests, saveGameProgress } from "../src/game/storage.ts";
+} from "../src/game/online/multiplayer.ts";
+import { createCharacterProfile, switchCharacterProfile } from "../src/game/player/profiles.ts";
+import { applyProfileById, deserializeQuests, saveGameProgress } from "../src/game/player/storage.ts";
 import {
   bothConfirmed,
   confirmLocal,
@@ -18,7 +18,7 @@ import {
   setRemoteOffer,
   type TradeOffer,
   type TradeSession,
-} from "../src/game/trade.ts";
+} from "../src/game/online/trade.ts";
 import type { GameState } from "../src/game/types.ts";
 
 let failed = 0;

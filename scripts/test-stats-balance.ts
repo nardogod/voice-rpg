@@ -1,5 +1,5 @@
-import { CURSE_DIRECT } from "../src/game/vocations.ts";
-import { BRANCHES, ITEMS } from "../src/game/data.ts";
+import { CURSE_DIRECT } from "../src/game/combat/vocations.ts";
+import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import { applyEquip, createInitialState } from "../src/game/helpers.ts";
 import {
   BRANCH_GROWTH,
@@ -10,8 +10,8 @@ import {
   levelUpDelta,
   spellPowerBonus,
   vocationPools,
-} from "../src/game/stats.ts";
-import { basicAttackDamage, NATURALIST_REGEN, spellHitDamage } from "../src/game/vocations.ts";
+} from "../src/game/combat/stats.ts";
+import { basicAttackDamage, NATURALIST_REGEN, spellHitDamage } from "../src/game/combat/vocations.ts";
 import type { BranchId, PlayerState, VocationId } from "../src/game/types.ts";
 
 let failed = 0;

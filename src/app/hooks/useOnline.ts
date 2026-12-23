@@ -1,0 +1,504 @@
+import { useEffect } from "react";
+import { applyHealToPlayer, applyTaunt, receiveAid } from "../../game/combat/coop";
+import {
+  applyRemoteMonsterHit, applySharedXp, createMqttTransport, PRESENCE_HEARTBEAT_MS, pruneStalePeers, type RemotePeer,
+  shouldAwardSharedXp, SPEECH_BUBBLE_MS,
+} from "../../game/online/multiplayer";
+import { applyPartyRoster, declinePartyInvite, leaveParty, nearbyPartyCount, partyXpWithBonus, receivePartyInvite } from "../../game/online/party";
+import { playHealSfx } from "../../game/audio/sfx";
+import { confirmRemote, setRemoteOffer } from "../../game/online/trade";
+import type { GameState, LogEntry } from "../../game/types";
+import type { State } from "./useGameState";
+import type { Feedback } from "./useFeedback";
+
+/** The connection to the room: what arrives from other players and what is announced to them. */
+export function useOnline(app: State & Feedback) {
+  const {
+    game, onlineEnabled, transportRef, setMmoStatus, setPeers, peersRef, playerIdRef, seenPacketsRef, pendingSpeechRef,
+    setChatMessages, setChatOpen, localSpeechRef, combatFxRef, fxIdRef, fxRef, contributorsRef, heldMonstersRef,
+    setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, tauntsRef, setIncomingTrade, tradeRef, setTrade,
+    worldId, mmoStatus, peers, chatMessages, party, trade, presentLevelUp, pushCombatFx, pushFx, speak, publishMmo,
+    nextPacketId, closeTrade, finishTradeIfReady, publishPresence,
+  } = app;
+
+  useEffect(() => {
+    if (!game.started || !onlineEnabled) {
+      transportRef.current?.disconnect();
+      transportRef.current = null;
+      setMmoStatus("offline");
+      setPeers({});
+      peersRef.current = {};
+      return;
+    }
+
+    const transport = createMqttTransport(playerIdRef.current);
+    transportRef.current = transport;
+    transport.onStatus((status) => setMmoStatus(status));
+    transport.onMessage((message) => {
+      if (seenPacketsRef.current.has(message.packetId)) return;
+      seenPacketsRef.current.add(message.packetId);
+      if (seenPacketsRef.current.size > 400) {
+        seenPacketsRef.current = new Set([...seenPacketsRef.current].slice(-200));
+      }
+
+      if (message.type === "presence") {
+        if (message.id === playerIdRef.current) return;
+        const pending = pendingSpeechRef.current[message.id];
+        setPeers((prev) => {
+          const current = prev[message.id];
+          const next = {
+            ...prev,
+            [message.id]: {
+              ...current,
+              ...message,
+              speech: pending && pending.until > Date.now() ? pending.text : current?.speech,
+              speechUntil: pending && pending.until > Date.now() ? pending.until : current?.speechUntil,
+            },
+          };
+          peersRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "leave") {
+        if (message.id === playerIdRef.current) return;
+        setPeers((prev) => {
+          const next = { ...prev };
+          delete next[message.id];
+          peersRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "chat") {
+        setChatMessages((prev) => [...prev.slice(-39), message]);
+        setChatOpen(true);
+        if (message.id === playerIdRef.current) {
+          localSpeechRef.current = {
+            text: message.text,
+            until: Date.now() + SPEECH_BUBBLE_MS,
+            x: message.x,
+            y: message.y,
+          };
+          return;
+        }
+        const speechUntil = Date.now() + SPEECH_BUBBLE_MS;
+        pendingSpeechRef.current[message.id] = { text: message.text, until: speechUntil };
+        setPeers((prev) => {
+          const current = prev[message.id];
+          if (!current) return prev;
+          const next = {
+            ...prev,
+            [message.id]: {
+              ...current,
+              speech: message.text,
+              speechUntil,
+              x: message.x,
+              y: message.y,
+            },
+          };
+          peersRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "fx") {
+        if (message.attackerId === playerIdRef.current) return;
+        combatFxRef.current.push({
+          id: fxIdRef.current++,
+          kind: message.kind,
+          fromX: message.fromX,
+          fromY: message.fromY,
+          toX: message.toX,
+          toY: message.toY,
+          bornAt: Date.now(),
+          durationMs: message.kind === "level_up" ? 1400 : 420,
+        });
+        if (message.damage > 0) {
+          fxRef.current.push({
+            id: fxIdRef.current++,
+            x: message.toX,
+            y: message.toY,
+            text: `-${message.damage}`,
+            color: "#f87171",
+            bornAt: Date.now(),
+            durationMs: 1150,
+          });
+        }
+        return;
+      }
+
+      if (message.type === "monster_hit") {
+        if (message.attackerId === playerIdRef.current) return;
+        const bucket = contributorsRef.current[message.uid] ?? new Set<string>();
+        bucket.add(message.attackerId);
+        contributorsRef.current[message.uid] = bucket;
+        heldMonstersRef.current.set(message.uid, Date.now() + 8000);
+        setGame((prev) => {
+          const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, message) };
+          gameRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "monster_kill") {
+        // Respawned monsters reuse their uid, so only the packet id identifies a kill.
+        if (creditedKillsRef.current.has(message.packetId)) return;
+        creditedKillsRef.current.add(message.packetId);
+        const local = gameRef.current;
+        const award = shouldAwardSharedXp({
+          localId: playerIdRef.current,
+          localX: local.player.x,
+          localY: local.player.y,
+          monsterX: message.x,
+          monsterY: message.y,
+          killerId: message.killerId,
+          contributors: [...message.contributors, ...(contributorsRef.current[message.uid] ?? [])],
+        });
+        delete contributorsRef.current[message.uid];
+        setGame((prev) => {
+          let player = prev.player;
+          let logs = prev.logs;
+          let nextLogId = prev.nextLogId;
+          if (award && message.killerId !== playerIdRef.current) {
+            const partyMembers = partyRef.current.memberIds
+              .filter((id) => id !== playerIdRef.current)
+              .map((id) => peersRef.current[id])
+              .filter((peer): peer is RemotePeer => Boolean(peer));
+            const partyCount = nearbyPartyCount(
+              { id: playerIdRef.current, x: prev.player.x, y: prev.player.y },
+              partyMembers,
+              { x: message.x, y: message.y },
+            );
+            const sharedXp = partyXpWithBonus(
+              message.xp,
+              partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount,
+            );
+            const shared = applySharedXp(player, sharedXp);
+            player = shared.player;
+            const text =
+              langRef.current === "pt"
+                ? `XP compartilhado: +${sharedXp} XP pela caçada em grupo.`
+                : `Shared XP: +${sharedXp} XP from the group hunt.`;
+            const lootLog: LogEntry = { id: nextLogId, kind: "loot", text };
+            logs = [lootLog, ...logs].slice(0, 40);
+            nextLogId += 1;
+            if (shared.leveledUp) {
+              presentLevelUp(player, shared.fromLevel, shared.toLevel, langRef.current);
+            }
+          }
+          const next: GameState = {
+            ...prev,
+            player,
+            monsters: prev.monsters.filter((monster) => monster.uid !== message.uid),
+            activeMonsterUid: prev.activeMonsterUid === message.uid ? null : prev.activeMonsterUid,
+            combatTurn: prev.activeMonsterUid === message.uid ? null : prev.combatTurn,
+            logs,
+            nextLogId,
+          };
+          gameRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "monster_respawn") {
+        setGame((prev) => {
+          if (prev.monsters.some((monster) => monster.uid === message.uid)) return prev;
+          const next: GameState = {
+            ...prev,
+            monsters: [
+              ...prev.monsters,
+              {
+                uid: message.uid,
+                templateId: message.templateId,
+                x: message.x,
+                y: message.y,
+                hp: message.hp,
+                maxHp: message.maxHp,
+              },
+            ],
+          };
+          gameRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_invite") {
+        if (message.toId !== playerIdRef.current) return;
+        setParty((prev) => {
+          const next = receivePartyInvite(prev, { fromId: message.id, fromName: message.fromName, toId: message.toId }, playerIdRef.current);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_accept") {
+        if (message.id !== playerIdRef.current && message.toId !== playerIdRef.current && !message.memberIds.includes(playerIdRef.current)) {
+          return;
+        }
+        setParty(() => {
+          const next = applyPartyRoster(message.memberIds, playerIdRef.current);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_decline") {
+        if (message.toId !== playerIdRef.current) return;
+        setParty((prev) => {
+          const next = declinePartyInvite(prev);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_leave") {
+        setParty((prev) => {
+          const next = leaveParty(prev, message.id, playerIdRef.current);
+          partyRef.current = next;
+          return next;
+        });
+        return;
+      }
+
+      if (message.type === "party_heal") {
+        const local = gameRef.current;
+        pushCombatFx("heal_sparkles", message.x, message.y, message.x, message.y);
+        if (message.targetId === playerIdRef.current) {
+          setGame((prev) => {
+            if (prev.player.dead) return prev;
+            const applied = applyHealToPlayer(prev.player, message.amount);
+            const text =
+              langRef.current === "pt"
+                ? `${message.healerName} curou você: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`
+                : `${message.healerName} healed you: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`;
+            const next: GameState = {
+              ...prev,
+              player: applied.player,
+              logs: [{ id: prev.nextLogId, kind: "loot" as const, text }, ...prev.logs].slice(0, 40),
+              nextLogId: prev.nextLogId + 1,
+            };
+            gameRef.current = next;
+            return next;
+          });
+          pushFx(local.player.x, local.player.y, `+${message.amount}`, "#16a34a");
+          playHealSfx();
+        } else {
+          const peer = peersRef.current[message.targetId];
+          pushFx(peer?.x ?? message.x, peer?.y ?? message.y, `+${message.amount}`, "#16a34a");
+        }
+        return;
+      }
+
+      if (message.type === "party_aid") {
+        pushCombatFx(message.aid === "ward" ? "shield_wave" : message.aid === "bless" ? "level_up" : "heal_sparkles", message.x, message.y, message.x, message.y);
+        if (message.targetId !== playerIdRef.current || !partyRef.current.memberIds.includes(message.id)) return;
+        const pt = langRef.current === "pt";
+        const said = {
+          ward: pt ? "protegeu você: metade do dano por 3 turnos." : "shields you: half damage for 3 turns.",
+          bless: pt ? "abençoou você: +50% de dano por 3 turnos." : "blesses you: +50% damage for 3 turns.",
+          cleanse: pt ? "tirou o veneno e a teia de você." : "clears poison and web from you.",
+          regen: pt ? "deixou você se curando por 3 turnos." : "leaves you healing for 3 turns.",
+          prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 10 turnos.` : `covered you with a Prism: ${message.amount}% less magic for 10 turns.`,
+          revive: pt ? "levantou você! O XP perdido voltou, e seus itens estão na lápide." : "raised you! Your lost XP is back, and your items are in the gravestone.",
+        }[message.aid];
+        const state = gameRef.current;
+        const got = receiveAid(state.player, state.effects, message.aid, message.amount, state.deathReport);
+        if (!got.ok) return;
+        const next: GameState = {
+          ...state,
+          player: got.player,
+          effects: got.effects,
+          deathReport: message.aid === "revive" ? null : state.deathReport,
+          logs: [{ id: state.nextLogId, kind: "loot" as const, text: `${message.healerName} ${said}` }, ...state.logs].slice(0, 40),
+          nextLogId: state.nextLogId + 1,
+        };
+        gameRef.current = next;
+        setGame(next);
+        if (got.healed > 0) pushFx(got.player.x, got.player.y, `+${got.healed}`, "#16a34a");
+        playHealSfx();
+        speak(`${message.healerName} ${said}`);
+        return;
+      }
+
+      if (message.type === "taunt") {
+        if (message.id === playerIdRef.current) return;
+        tauntsRef.current = applyTaunt(tauntsRef.current, {
+          guardianId: message.id,
+          x: message.x,
+          y: message.y,
+          turnsLeft: message.turns,
+          radius: message.radius,
+        });
+        pushCombatFx("shield_wave", message.x, message.y, message.x, message.y, 700);
+        pushFx(message.x, message.y, "EXETA RES", "#f5c542");
+        return;
+      }
+
+      if (message.type === "trade_request") {
+        if (message.toId !== playerIdRef.current) return;
+        setIncomingTrade({ tradeId: message.tradeId, fromId: message.id, fromName: message.fromName });
+        return;
+      }
+
+      if (message.type === "trade_accept") {
+        const current = tradeRef.current;
+        if (!current || current.tradeId !== message.tradeId || message.id !== current.partnerId) return;
+        if (current.status !== "pending") return;
+        const next = { ...current, status: "open" as const };
+        tradeRef.current = next;
+        setTrade(next);
+        setIncomingTrade(null);
+        return;
+      }
+
+      if (message.type === "trade_decline" || message.type === "trade_cancel") {
+        const current = tradeRef.current;
+        if (current && current.tradeId === message.tradeId && message.id === current.partnerId) {
+          // Answer, so a partner who cancelled after confirming knows it did not complete here.
+          if (!current.cancelling) {
+            publishMmo({
+              type: "trade_cancel",
+              packetId: nextPacketId(),
+              id: playerIdRef.current,
+              tradeId: current.tradeId,
+              updatedAt: Date.now(),
+            });
+          }
+          closeTrade();
+        }
+        setIncomingTrade((prev) => (prev?.tradeId === message.tradeId && prev.fromId === message.id ? null : prev));
+        return;
+      }
+
+      if (message.type === "trade_offer") {
+        const current = tradeRef.current;
+        if (!current || current.tradeId !== message.tradeId || message.id !== current.partnerId) return;
+        const next = setRemoteOffer(current, { stacks: message.stacks }, message.rev);
+        tradeRef.current = next;
+        setTrade(next);
+        return;
+      }
+
+      if (message.type === "trade_confirm") {
+        const current = tradeRef.current;
+        if (!current || current.tradeId !== message.tradeId || message.id !== current.partnerId) return;
+        const next = confirmRemote(current, message.senderRev, message.receiverRev);
+        tradeRef.current = next;
+        setTrade(next);
+        finishTradeIfReady(next);
+      }
+    });
+
+    let cancelled = false;
+    const connect = async () => {
+      try {
+        await transport.connect(worldId);
+        if (cancelled) return;
+        publishPresence();
+      } catch {
+        if (!cancelled) setMmoStatus("offline");
+      }
+    };
+    void connect();
+
+    const heartbeat = window.setInterval(() => {
+      publishPresence();
+      setPeers((prev) => {
+        const next = pruneStalePeers(prev);
+        peersRef.current = next;
+        return next;
+      });
+    }, PRESENCE_HEARTBEAT_MS);
+
+    const leave = () => {
+      transport.publish({
+        type: "leave",
+        packetId: nextPacketId(),
+        id: playerIdRef.current,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("pagehide", leave);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(heartbeat);
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("pagehide", leave);
+      leave();
+      transport.disconnect();
+      if (transportRef.current === transport) transportRef.current = null;
+    };
+  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence, finishTradeIfReady, closeTrade]);
+
+  useEffect(() => {
+    if (!game.started || !onlineEnabled || mmoStatus !== "online") return;
+    publishPresence();
+  }, [
+    game.started,
+    onlineEnabled,
+    mmoStatus,
+    game.player.x,
+    game.player.y,
+    game.player.facing,
+    game.player.hp,
+    game.player.maxHp,
+    game.player.level,
+    game.player.vocation,
+    game.player.branch,
+    game.player.equipment,
+    game.player.light,
+    game.profileName,
+    publishPresence,
+  ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const snapshot = {
+      status: mmoStatus,
+      worldId,
+      onlineCount: 1 + Object.keys(peers).length,
+      peers: Object.values(peers).map((peer) => ({ id: peer.id, name: peer.name, x: peer.x, y: peer.y, hp: peer.hp })),
+      chat: chatMessages.map((entry) => ({ name: entry.name, text: entry.text })),
+      player: {
+        x: game.player.x,
+        y: game.player.y,
+        name: game.profileName,
+        hp: game.player.hp,
+        maxHp: game.player.maxHp,
+        gold: game.player.gold,
+        inventory: game.player.inventory.map((entry) => ({ id: entry.item.id, qty: entry.qty })),
+      },
+      party: party.memberIds,
+      pendingParty: party.pendingInvite,
+      trade: trade
+        ? {
+            status: trade.status,
+            myConfirmed: trade.myConfirmed,
+            theirConfirmed: trade.theirConfirmed,
+            myOffer: trade.myOffer.stacks,
+            theirOffer: trade.theirOffer.stacks,
+          }
+        : null,
+      wound: (amount: number) => {
+        setGame((prev) => {
+          const next = { ...prev, player: { ...prev.player, hp: Math.max(1, prev.player.hp - Math.max(1, amount)) } };
+          gameRef.current = next;
+          return next;
+        });
+      },
+    };
+    (window as Window & { __voiceRpgMmo?: typeof snapshot }).__voiceRpgMmo = snapshot;
+  }, [mmoStatus, worldId, peers, chatMessages, game.player, game.profileName, party, trade]);
+}

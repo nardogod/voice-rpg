@@ -1,6 +1,6 @@
-import { partySpell } from "../src/game/partySpells.ts";
+import { partySpell } from "../src/game/content/partySpells.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { parseCommand, type ParseContext } from "../src/game/parser.ts";
+import { parseCommand, type ParseContext } from "../src/game/voice/parser.ts";
 import {
   acceptPartyInvite,
   emptyPartyState,
@@ -9,7 +9,7 @@ import {
   nearbyPartyCount,
   partyXpWithBonus,
   receivePartyInvite,
-} from "../src/game/party.ts";
+} from "../src/game/online/party.ts";
 import {
   applyHealToPlayer,
   canCastExetaRes,
@@ -19,7 +19,7 @@ import {
   shouldSkipCounterattack,
   tryCastExetaRes,
   planAid,
-} from "../src/game/coop.ts";
+} from "../src/game/combat/coop.ts";
 import {
   addOfferStack,
   bothConfirmed,
@@ -31,8 +31,8 @@ import {
   openTrade,
   setLocalOffer,
   setRemoteOffer,
-} from "../src/game/trade.ts";
-import { parseMessage, serializeMessage } from "../src/game/multiplayer.ts";
+} from "../src/game/online/trade.ts";
+import { parseMessage, serializeMessage } from "../src/game/online/multiplayer.ts";
 
 let failed = 0;
 

@@ -1,0 +1,190 @@
+import { canCarry, overweightMessage } from "../../game/player/capacity";
+import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
+import { ITEMS } from "../../game/content/data";
+import { depositAllToDepot, depositCoinsToDepot, depositToDepot, withdrawCoinsFromDepot, withdrawFromDepot } from "../../game/player/depot";
+import { addInventoryItem, findOwnedItemByQuery, getZoneAt, isNearTile } from "../../game/helpers";
+import { applyJourneyAction } from "../../game/player/progress";
+import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
+import { applyQuestAction } from "../../game/adventure/story";
+import type { GameState } from "../../game/types";
+import type { ActionContext, ActionOf } from "./context";
+
+/** The village: resting, the workshop, quests, the merchant and the depot. */
+export function rest(ctx: ActionContext): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const { pushFx } = ctx.app;
+
+  if (!isNearTile(prev.player.x, prev.player.y, "fountain")) {
+    const msg =
+      curLang === "pt"
+        ? "REGRA BLOQUEADA: Você precisa estar perto da Fonte da Vila Segura para descansar."
+        : "RULE BLOCKED: You must be next to the Safe Village Fountain to rest.";
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return {
+      ...prev,
+      logs: addLog(prev.logs, "blocked", msg),
+      nextLogId: ctx.logId,
+    };
+  }
+  pushFx(prev.player.x, prev.player.y, "FULL REST", "#2ecc71");
+  const msg =
+    curLang === "pt"
+      ? "A água da Fonte restaurou 100% da sua Vida e Mana!"
+      : "The Village Fountain restored your HP and Mana to full!";
+  ctx.spoken = msg;
+  queueSfx(playHealSfx);
+  return {
+    ...prev,
+    player: { ...prev.player, hp: prev.player.maxHp, mana: prev.player.maxMana },
+    logs: addLog(prev.logs, "loot", msg),
+    nextLogId: ctx.logId,
+  };
+}
+
+export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "shop_buy" | "shop_sell">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+
+  const inTown = getZoneAt(prev.player.x, prev.player.y) === "village";
+  const result =
+    inTown || action.type === "contract_drop"
+      ? applyJourneyAction(prev.player, action, curLang)
+      : {
+          ok: false,
+          player: prev.player,
+          message:
+            curLang === "pt" ? "REGRA BLOQUEADA: Volte para a Vila Segura." : "RULE BLOCKED: Return to Safe Village.",
+        };
+  ctx.spoken = result.message;
+  queueSfx(result.ok ? (action.type === "forge" || action.type === "craft" ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
+  return {
+    ...prev,
+    player: result.player,
+    logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
+    nextLogId: ctx.logId,
+  };
+}
+
+export function answerQuest(ctx: ActionContext, action: ActionOf<"quest_accept" | "quest_deliver">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const { presentLevelUp } = ctx.app;
+
+  const result = applyQuestAction(prev.player, action, curLang);
+  ctx.spoken = result.message;
+  queueSfx(result.ok ? (action.type === "quest_deliver" ? () => playVictorySfx(false) : playUiSfx) : playBlockedSfx);
+  if (result.player.level > prev.player.level) presentLevelUp(result.player, prev.player.level, result.player.level, curLang);
+  return {
+    ...prev,
+    player: result.player,
+    logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
+    nextLogId: ctx.logId,
+  };
+}
+
+export function buy(ctx: ActionContext, action: ActionOf<"buy">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+
+  if (
+    !isNearTile(prev.player.x, prev.player.y, "merchant") &&
+    getZoneAt(prev.player.x, prev.player.y) !== "village"
+  ) {
+    const msg =
+      curLang === "pt"
+        ? "REGRA BLOQUEADA: Volte para a Vila Segura para comprar do Mercador."
+        : "RULE BLOCKED: Return to Safe Village to buy from the Merchant.";
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return {
+      ...prev,
+      logs: addLog(prev.logs, "blocked", msg),
+      nextLogId: ctx.logId,
+    };
+  }
+  const item = ITEMS[action.itemId];
+  const carriedGold = goldFromStacks(prev.player.inventory);
+  if (carriedGold < item.value) {
+    const msg =
+      curLang === "pt"
+        ? `REGRA BLOQUEADA: Ouro insuficiente (${carriedGold}g). ${item.namePt} custa ${item.value}g.`
+        : `RULE BLOCKED: Not enough gold (${carriedGold}g). ${item.name} costs ${item.value}g.`;
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return {
+      ...prev,
+      logs: addLog(prev.logs, "blocked", msg),
+      nextLogId: ctx.logId,
+    };
+  }
+  const paid = spendGoldValue(prev.player, item.value);
+  if (!paid) {
+    const msg =
+      curLang === "pt"
+        ? `REGRA BLOQUEADA: Ouro insuficiente (${carriedGold}g). ${item.namePt} custa ${item.value}g.`
+        : `RULE BLOCKED: Not enough gold (${carriedGold}g). ${item.name} costs ${item.value}g.`;
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return {
+      ...prev,
+      logs: addLog(prev.logs, "blocked", msg),
+      nextLogId: ctx.logId,
+    };
+  }
+  if (!canCarry(paid, item, 1)) {
+    const msg = overweightMessage(item, 1, paid, curLang);
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return {
+      ...prev,
+      logs: addLog(prev.logs, "blocked", msg),
+      nextLogId: ctx.logId,
+    };
+  }
+  const nextInv = addInventoryItem(paid.inventory, item);
+  const iName = curLang === "pt" ? item.namePt : item.name;
+  const msg =
+    curLang === "pt"
+      ? `Comprou ${iName} por ${item.value}g (restam ${paid.gold}g).`
+      : `Bought ${iName} for ${item.value}g (${paid.gold}g left).`;
+  ctx.spoken = msg;
+  return {
+    ...prev,
+    player: {
+      ...paid,
+      inventory: nextInv,
+    },
+    logs: addLog(prev.logs, "loot", msg),
+    nextLogId: ctx.logId,
+  };
+}
+
+export function useDepot(ctx: ActionContext, action: ActionOf<"depot_deposit" | "depot_withdraw" | "depot_deposit_coins" | "depot_withdraw_coins" | "depot_deposit_all">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+
+  const result =
+    action.type === "depot_deposit"
+      ? depositToDepot(
+          prev,
+          action.itemQuery,
+          action.qty ?? findOwnedItemByQuery(prev.player.inventory, action.itemQuery)?.qty ?? 1,
+          curLang,
+        )
+      : action.type === "depot_withdraw"
+        ? withdrawFromDepot(
+            prev,
+            action.itemQuery,
+            action.qty ?? findOwnedItemByQuery(prev.depot, action.itemQuery)?.qty ?? 1,
+            curLang,
+          )
+        : action.type === "depot_deposit_coins"
+          ? depositCoinsToDepot(prev, curLang)
+          : action.type === "depot_withdraw_coins"
+            ? withdrawCoinsFromDepot(prev, curLang)
+            : depositAllToDepot(prev, curLang);
+  ctx.spoken = result.message;
+  queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  return {
+    ...result.state,
+    logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
+    nextLogId: ctx.logId,
+  };
+}

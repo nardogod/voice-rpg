@@ -1,8 +1,8 @@
-import { BRANCHES } from "../src/game/data.ts";
-import { addGoldValue } from "../src/game/coins.ts";
+import { BRANCHES } from "../src/game/content/data.ts";
+import { addGoldValue } from "../src/game/player/coins.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { createCharacterProfile } from "../src/game/profiles.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { createCharacterProfile } from "../src/game/player/profiles.ts";
 import {
   skillProgressPct,
   skillRate,
@@ -12,20 +12,20 @@ import {
   trainSkill,
   trainWeaponSkill,
   triesForNextSkill,
-} from "../src/game/skills.ts";
+} from "../src/game/player/skills.ts";
 import {
   hasLearnedSpell,
   tryLearnSpell,
   unlearnedSpellMessage,
-} from "../src/game/spells.ts";
-import { combatStats } from "../src/game/stats.ts";
+} from "../src/game/player/spells.ts";
+import { combatStats } from "../src/game/combat/stats.ts";
 import {
   applyPersistedProgress,
   loadAccount,
   SAVE_KEY,
   saveGameProgress,
-} from "../src/game/storage.ts";
-import { PERMANENT_VOCATION_MESSAGE_PT, switchClass } from "../src/game/vocations.ts";
+} from "../src/game/player/storage.ts";
+import { PERMANENT_VOCATION_MESSAGE_PT, switchClass } from "../src/game/combat/vocations.ts";
 import type { BranchId, GameState, VocationId } from "../src/game/types.ts";
 
 let failed = 0;

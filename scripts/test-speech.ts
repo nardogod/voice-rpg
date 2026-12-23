@@ -4,7 +4,7 @@ import {
   createContinuousSpeechCursor,
   createSpeechTurn,
   speechErrorDiagnostic,
-} from "../src/speech.ts";
+} from "../src/game/voice/speech.ts";
 
 const cases: { error: string; lang: "pt" | "en"; code: string; includes: string }[] = [
   { error: "not-allowed", lang: "pt", code: "not-allowed", includes: "Permissão do microfone negada" },

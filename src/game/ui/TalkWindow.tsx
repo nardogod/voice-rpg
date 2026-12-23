@@ -1,0 +1,90 @@
+import { useEffect } from "react";
+import type { NpcId } from "../content/data";
+import { MaterialIcon, PixImage } from "../art/icons";
+import { buildItemIcon } from "../art/itemIcons";
+import { buildNpc } from "../art/npcArt";
+import { QUEST_ITEMS, npcName, questParts, rewardText, smallTalk, talkEntries } from "../adventure/story";
+import type { Lang, MaterialId, PlayerState, QuestAction } from "../types";
+
+export function QuestPartIcon({ id, size }: { id: string; size: number }) {
+  const item = QUEST_ITEMS[id];
+  return item ? <PixImage pix={buildItemIcon(item.visual).trimmed()} size={size} className="item-icon" /> : null;
+}
+
+/** Talking to somebody on the map: what they need, and one button for each thing you can do. */
+export function TalkWindow({
+  npcId,
+  lang,
+  player,
+  notice,
+  onAction,
+  onClose,
+}: {
+  npcId: NpcId;
+  lang: Lang;
+  player: PlayerState;
+  notice: string;
+  onAction: (action: QuestAction) => void;
+  onClose: () => void;
+}) {
+  const pt = lang === "pt";
+  const entries = talkEntries(player, npcId, lang);
+
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="map-overlay talk-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="map-modal talk-modal" data-testid="talk-window" role="dialog" aria-modal="true" aria-label={npcName(npcId, lang)}>
+        <div className="talk-head">
+          <PixImage pix={buildNpc(npcId, 0)} size={64} className="monster-portrait" />
+          <strong>{npcName(npcId, lang)}</strong>
+          <button type="button" className="btn btn-compact" data-testid="talk-close" onClick={onClose}>
+            {pt ? "Fechar" : "Close"}
+          </button>
+        </div>
+        {notice ? <div className="talk-text" role="status">{notice}</div> : null}
+        {entries.length === 0 && !notice ? <p className="talk-text">{smallTalk(npcId, lang)}</p> : null}
+        {entries.map(({ quest, status, text }) => (
+          <section key={quest.id} className="talk-quest">
+            <div className="talk-title">
+              {quest.chapter ? `${pt ? "Capítulo" : "Chapter"} ${quest.chapter}: ` : ""}
+              {quest.title[lang]}
+            </div>
+            <p className="talk-text">{text}</p>
+            <div className="quest-parts">
+              {questParts(player, quest, lang).map((part) => (
+                <span key={part.id} className={part.have >= part.need ? "is-complete" : undefined}>
+                  <QuestPartIcon id={part.id} size={26} /> {part.label} {part.have}/{part.need}
+                </span>
+              ))}
+            </div>
+            <div className="journey-reward">
+              {pt ? "Recompensa" : "Reward"}: {rewardText(quest, lang)}
+              {Object.entries(quest.reward.materials ?? {}).map(([id, qty]) => (
+                <span key={id}>
+                  <MaterialIcon id={id as MaterialId} size={18} /> x{qty}
+                </span>
+              ))}
+            </div>
+            {status === "active" ? null : (
+              <button
+                type="button"
+                className="btn btn-primary"
+                data-testid={`talk-${status === "ready" ? "deliver" : "accept"}-${quest.id}`}
+                onClick={() => onAction({ type: status === "ready" ? "quest_deliver" : "quest_accept", questId: quest.id })}
+              >
+                {status === "ready" ? (pt ? "Entregar" : "Deliver") : pt ? "Aceitar missão" : "Accept quest"}
+              </button>
+            )}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

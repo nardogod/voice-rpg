@@ -1,13 +1,13 @@
-import { isInstant } from "../src/game/combat.ts";
-import { BRANCHES, ITEMS, LIGHT_SPELLS, MONSTERS } from "../src/game/data.ts";
+import { isInstant } from "../src/game/combat/combat.ts";
+import { BRANCHES, ITEMS, LIGHT_SPELLS, MONSTERS } from "../src/game/content/data.ts";
 import { findAnyKnownSpell } from "../src/game/helpers.ts";
-import { DARK_BELOW, DAY_MS, activeLight, ambientLight, daylight, lightUp, sanitizeLight, skyName } from "../src/game/light.ts";
-import { simulateMonsterTurn } from "../src/game/monsterTurn.ts";
-import { parseMessage, presenceFromPlayer } from "../src/game/multiplayer.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { spellBook } from "../src/game/skillTree.ts";
+import { DARK_BELOW, DAY_MS, activeLight, ambientLight, daylight, lightUp, sanitizeLight, skyName } from "../src/game/player/light.ts";
+import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
+import { parseMessage, presenceFromPlayer } from "../src/game/online/multiplayer.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { spellBook } from "../src/game/player/skillTree.ts";
 import type { BranchId, MapMonster, PlayerState } from "../src/game/types.ts";
-import { EMPTY_EFFECTS, thornDamage } from "../src/game/vocations.ts";
+import { EMPTY_EFFECTS, thornDamage } from "../src/game/combat/vocations.ts";
 import { hero } from "./balance-sim.ts";
 
 let failed = 0;

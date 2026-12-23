@@ -1,12 +1,12 @@
-import { chebyshev } from "../src/game/combat.ts";
-import { BRANCHES, ITEMS, MONSTERS } from "../src/game/data.ts";
-import { elementFactor, elementTips, spellElement } from "../src/game/elements.ts";
-import { WALK_STEP_MS, createHeldWalk } from "../src/game/heldWalk.ts";
-import { chooseWit, foeIntent, simulateMonsterTurn } from "../src/game/monsterTurn.ts";
-import { MONSTER_LEVEL, threatColor } from "../src/game/progress.ts";
+import { chebyshev } from "../src/game/combat/combat.ts";
+import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
+import { elementFactor, elementTips, spellElement } from "../src/game/combat/elements.ts";
+import { WALK_STEP_MS, createHeldWalk } from "../src/game/ui/heldWalk.ts";
+import { chooseWit, foeIntent, simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
+import { MONSTER_LEVEL, threatColor } from "../src/game/player/progress.ts";
 import type { CombatEffects, GameState, MapMonster, PlayerState } from "../src/game/types.ts";
-import { EMPTY_EFFECTS, basicHit, dazeAfterHit, decayControlEffects, foeFactor, spellHit, stunChance, tickCombatEffects } from "../src/game/vocations.ts";
-import { MONSTER_REST, restMonsters } from "../src/game/wander.ts";
+import { EMPTY_EFFECTS, basicHit, dazeAfterHit, decayControlEffects, foeFactor, spellHit, stunChance, tickCombatEffects } from "../src/game/combat/vocations.ts";
+import { MONSTER_REST, restMonsters } from "../src/game/combat/wander.ts";
 import { hero } from "./balance-sim.ts";
 
 let failed = 0;

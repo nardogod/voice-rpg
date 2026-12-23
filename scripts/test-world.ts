@@ -1,9 +1,9 @@
-import { EXITS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, WORLD_H, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/data.ts";
-import { chebyshev, findKiteStep, stepMonsterToward } from "../src/game/combat.ts";
+import { EXITS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, WORLD_H, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/content/data.ts";
+import { chebyshev, findKiteStep, stepMonsterToward } from "../src/game/combat/combat.ts";
 import { createInitialState, getZoneAt, isWalkable, sameScreen } from "../src/game/helpers.ts";
 import type { MapMonster } from "../src/game/types.ts";
-import { WANDER_TICK_MS, wanderMonsters } from "../src/game/wander.ts";
-import { parseMessage } from "../src/game/multiplayer.ts";
+import { WANDER_TICK_MS, wanderMonsters } from "../src/game/combat/wander.ts";
+import { parseMessage } from "../src/game/online/multiplayer.ts";
 
 let failed = 0;
 function assert(ok: boolean, describe: string, detail?: unknown) {

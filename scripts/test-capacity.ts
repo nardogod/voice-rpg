@@ -1,6 +1,6 @@
-import { ITEMS } from "../src/game/data.ts";
-import { withdrawFromDepot } from "../src/game/depot.ts";
-import { applyDeathPenalty, applyXpLoss, formatDeathReport, totalXp } from "../src/game/death.ts";
+import { ITEMS } from "../src/game/content/data.ts";
+import { withdrawFromDepot } from "../src/game/player/depot.ts";
+import { applyDeathPenalty, applyXpLoss, formatDeathReport, totalXp } from "../src/game/player/death.ts";
 import {
   canCarry,
   carriedWeight,
@@ -8,7 +8,7 @@ import {
   maxCap,
   tryAddGold,
   tryAddItem,
-} from "../src/game/capacity.ts";
+} from "../src/game/player/capacity.ts";
 import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
 import type { GameState } from "../src/game/types.ts";
 

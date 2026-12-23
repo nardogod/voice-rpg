@@ -1,0 +1,36 @@
+import { useActions } from "./hooks/useActions";
+import { useCommands } from "./hooks/useCommands";
+import { useControls } from "./hooks/useControls";
+import { useFeedback } from "./hooks/useFeedback";
+import { useGameLoop } from "./hooks/useGameLoop";
+import { useGameState } from "./hooks/useGameState";
+import { useMicrophone } from "./hooks/useMicrophone";
+import { useMonsterLife } from "./hooks/useMonsterLife";
+import { useMonsterTurn } from "./hooks/useMonsterTurn";
+import { useOnline } from "./hooks/useOnline";
+import { useParty } from "./hooks/useParty";
+import { useScene } from "./hooks/useScene";
+import { useTrade } from "./hooks/useTrade";
+import { useWalking } from "./hooks/useWalking";
+import { useWindows } from "./hooks/useWindows";
+
+/** The whole game in the order its parts build on each other. Each hook only sees the ones above it. */
+export function useGame() {
+  const state = useGameState();
+  const loop = useGameLoop(state);
+  const feedback = { ...state, ...loop, ...useFeedback(state) };
+  useOnline(feedback);
+  const life = { ...feedback, ...useMonsterLife(feedback) };
+  const monster = { ...life, ...useMonsterTurn(life) };
+  const actions = { ...monster, ...useActions(monster) };
+  const walking = { ...actions, ...useWalking(actions) };
+  const party = { ...walking, ...useParty(walking) };
+  const trade = { ...party, ...useTrade(party) };
+  const windows = { ...trade, ...useWindows(trade) };
+  const commands = { ...windows, ...useCommands(windows) };
+  const microphone = { ...commands, ...useMicrophone(commands) };
+  useControls(microphone);
+  return { ...microphone, ...useScene(microphone) };
+}
+
+export type App = ReturnType<typeof useGame>;

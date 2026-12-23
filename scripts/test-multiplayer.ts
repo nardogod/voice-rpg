@@ -1,4 +1,4 @@
-import { parseCommand, type ParseContext } from "../src/game/parser.ts";
+import { parseCommand, type ParseContext } from "../src/game/voice/parser.ts";
 import { createInitialState } from "../src/game/helpers.ts";
 import {
   applyRemoteMonsterHit,
@@ -11,9 +11,9 @@ import {
   serializeMessage,
   shouldAwardSharedXp,
   worldTopic,
-} from "../src/game/multiplayer.ts";
-import { decodeSaveCode, encodeSaveCode } from "../src/game/saveCode.ts";
-import type { AccountSave } from "../src/game/storage.ts";
+} from "../src/game/online/multiplayer.ts";
+import { decodeSaveCode, encodeSaveCode } from "../src/game/player/saveCode.ts";
+import type { AccountSave } from "../src/game/player/storage.ts";
 
 let failed = 0;
 

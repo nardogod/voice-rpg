@@ -1,6 +1,6 @@
 import { createInitialState } from "../src/game/helpers.ts";
-import { parseCommand, type ParseContext } from "../src/game/parser.ts";
-import { createSpeechTurn } from "../src/speech.ts";
+import { parseCommand, type ParseContext } from "../src/game/voice/parser.ts";
+import { createSpeechTurn } from "../src/game/voice/speech.ts";
 import type { ParsedCommand } from "../src/game/types.ts";
 
 const mage = createInitialState("mage", true, "pt");

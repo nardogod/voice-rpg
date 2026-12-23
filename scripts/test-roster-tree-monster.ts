@@ -1,24 +1,24 @@
-import { BRANCHES } from "../src/game/data.ts";
+import { BRANCHES } from "../src/game/content/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";
-import { chebyshev, findKiteStep } from "../src/game/combat.ts";
+import { chebyshev, findKiteStep } from "../src/game/combat/combat.ts";
 import {
   createCharacterProfile,
   createNamedCharacter,
   listProfiles,
   rosterScreenMode,
   validateCharacterName,
-} from "../src/game/profiles.ts";
-import { SAVE_KEY, saveGameProgress } from "../src/game/storage.ts";
-import { getVoiceOptions } from "../src/game/options.ts";
-import { allGameSpells, spellBook } from "../src/game/skillTree.ts";
-import { SPELL_ART_IDS } from "../src/game/spellArt.ts";
+} from "../src/game/player/profiles.ts";
+import { SAVE_KEY, saveGameProgress } from "../src/game/player/storage.ts";
+import { getVoiceOptions } from "../src/game/voice/options.ts";
+import { allGameSpells, spellBook } from "../src/game/player/skillTree.ts";
+import { SPELL_ART_IDS } from "../src/game/art/spellArt.ts";
 import {
   MONSTER_ACTIONS_PER_TURN,
   scaledMonsterAttack,
   simulateMonsterTurn,
-} from "../src/game/monsterTurn.ts";
-import { incomingDamage } from "../src/game/stats.ts";
-import { parseCommand } from "../src/game/parser.ts";
+} from "../src/game/combat/monsterTurn.ts";
+import { incomingDamage } from "../src/game/combat/stats.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
 import type { MapMonster } from "../src/game/types.ts";
 
 let failed = 0;

@@ -1,5 +1,5 @@
-import { recipesFor } from "../src/game/crafting.ts";
-import { BRANCHES, ITEMS } from "../src/game/data.ts";
+import { recipesFor } from "../src/game/player/crafting.ts";
+import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 import { BUILDS, hero, strength } from "./balance-sim.ts";
 

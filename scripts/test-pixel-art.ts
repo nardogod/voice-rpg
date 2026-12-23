@@ -1,11 +1,11 @@
-import { ITEMS, MONSTERS, SCREENS } from "../src/game/data.ts";
+import { ITEMS, MONSTERS, SCREENS } from "../src/game/content/data.ts";
 import { createInitialState, slotForItem } from "../src/game/helpers.ts";
-import { MONSTER_ART, buildCharacter, buildMonster } from "../src/game/pixelSprites.ts";
-import { textPix } from "../src/game/pixelFont.ts";
-import { buildItemIcon } from "../src/game/itemIcons.ts";
-import { SPELL_ART_IDS, buildSpellIcon } from "../src/game/spellArt.ts";
-import { buildGround } from "../src/game/pixelTiles.ts";
-import { allGameSpells } from "../src/game/skillTree.ts";
+import { MONSTER_ART, buildCharacter, buildMonster } from "../src/game/art/pixelSprites.ts";
+import { textPix } from "../src/game/art/pixelFont.ts";
+import { buildItemIcon } from "../src/game/art/itemIcons.ts";
+import { SPELL_ART_IDS, buildSpellIcon } from "../src/game/art/spellArt.ts";
+import { buildGround } from "../src/game/art/pixelTiles.ts";
+import { allGameSpells } from "../src/game/player/skillTree.ts";
 import type { Direction, EquipmentState } from "../src/game/types.ts";
 
 let failed = 0;

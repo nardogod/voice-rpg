@@ -1,0 +1,127 @@
+import type { ChangeEvent } from "react";
+import { claimHunt, startHunt } from "../../game/adventure/dungeons";
+import { DungeonWindow } from "../../game/ui/DungeonWindow";
+import { JourneyModal } from "../../game/ui/Journey";
+import { normalizeWorldSlug } from "../../game/online/multiplayer";
+import { PixelText } from "../../game/art/pixelSvg";
+import { SkillsWindow } from "../../game/ui/SkillsWindow";
+import { tryLearnSpell } from "../../game/player/spells";
+import { TalkWindow } from "../../game/ui/TalkWindow";
+import { WorldMap } from "../../game/ui/WorldMap";
+import type { App } from "../useGame";
+import { AccountWindow } from "./AccountWindow";
+
+/** Windows over the map. */
+export function Windows({ app }: { app: App }) {
+  const {
+    journeyTab, lang, game, journeyNotice, setJourneyNotice, talkTo, talkNotice, setTalkNotice, showMap, setShowMap,
+    showWorldPicker, setShowWorldPicker, worldDraft, setWorldDraft, setWorldId, skillsTab, skillsNotice, gameRef,
+    setGame, setSkillsNotice, showHunt, nowMs, setShowHunt, setNowMs, inVillage, openJourney, closeJourney, closeTalk,
+    openSkills, closeSkills, runAction, speak,
+  } = app;
+
+  return (
+    <>
+      {journeyTab ? (
+        <JourneyModal
+          tab={journeyTab}
+          lang={lang}
+          player={game.player}
+          quests={game.quests}
+          inVillage={inVillage}
+          notice={journeyNotice}
+          onTab={openJourney}
+          onClose={closeJourney}
+          onAction={(action) => setJourneyNotice(runAction(action))}
+        />
+      ) : null}
+      {talkTo ? (
+        <TalkWindow
+          npcId={talkTo}
+          lang={lang}
+          player={game.player}
+          notice={talkNotice}
+          onAction={(action) => setTalkNotice(runAction(action))}
+          onClose={closeTalk}
+        />
+      ) : null}
+      {showMap ? <WorldMap game={game} lang={lang} onClose={() => setShowMap(false)} /> : null}
+      {showWorldPicker && (
+        <div className="map-overlay">
+          <div className="map-modal">
+            <div className="map-head">
+              <PixelText text={lang === "pt" ? "Mundo / Sala" : "World / Room"} />
+              <button type="button" className="btn btn-compact" onClick={() => setShowWorldPicker(false)}>
+                {lang === "pt" ? "Fechar" : "Close"}
+              </button>
+            </div>
+            <label className="account-field">
+              {lang === "pt" ? "Nome do mundo" : "World name"}
+              <input
+                className="cmd-input"
+                data-testid="mmo-world-input"
+                value={worldDraft}
+                onChange={(e: ChangeEvent<HTMLInputElement>) => setWorldDraft(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-testid="mmo-world-join"
+              onClick={() => {
+                const next = normalizeWorldSlug(worldDraft);
+                setWorldId(next);
+                setShowWorldPicker(false);
+                const url = new URL(window.location.href);
+                url.searchParams.set("mundo", next);
+                window.history.replaceState({}, "", url);
+              }}
+            >
+              {lang === "pt" ? "Entrar neste mundo" : "Join this world"}
+            </button>
+          </div>
+        </div>
+      )}
+      <AccountWindow app={app} />
+      {skillsTab ? (
+        <SkillsWindow
+          tab={skillsTab}
+          lang={lang}
+          player={game.player}
+          inVillage={inVillage}
+          notice={skillsNotice}
+          onTab={openSkills}
+          onClose={closeSkills}
+          onLearn={(spell) => {
+            const result = tryLearnSpell(gameRef.current, spell.id, lang);
+            gameRef.current = result.state;
+            setGame(result.state);
+            setSkillsNotice(result.message);
+            speak(result.message);
+          }}
+        />
+      ) : null}
+      {showHunt && (
+        <DungeonWindow
+          game={game}
+          lang={lang}
+          nowMs={nowMs}
+          onClose={() => setShowHunt(false)}
+          onStart={(id, style) => {
+            const started = startHunt(gameRef.current, id, style, lang);
+            gameRef.current = started.state;
+            setGame(started.state);
+            setNowMs(Date.now());
+            speak(started.message);
+          }}
+          onClaim={() => {
+            const claimed = claimHunt(gameRef.current, lang);
+            gameRef.current = claimed.state;
+            setGame(claimed.state);
+            speak(claimed.message);
+          }}
+        />
+      )}
+    </>
+  );
+}

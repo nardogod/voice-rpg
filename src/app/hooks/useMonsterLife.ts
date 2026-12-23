@@ -1,0 +1,288 @@
+import { useCallback } from "react";
+import { tryAddGold, tryAddItem } from "../../game/player/capacity";
+import { MAX_LEVEL } from "../../game/content/config";
+import { isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
+import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/data";
+import { statsForLevel } from "../../game/player/death";
+import { isWalkable, randInt } from "../../game/helpers";
+import type { RemotePeer } from "../../game/online/multiplayer";
+import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
+import { recordKill } from "../../game/player/progress";
+import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
+import type { GameState, ItemDef, Lang, MapMonster, PlayerState, QuestState } from "../../game/types";
+import type { State } from "./useGameState";
+import type { Feedback } from "./useFeedback";
+
+/** What happens when a monster falls, and how it comes back. */
+export function useMonsterLife(app: State & Feedback) {
+  const {
+    partyRef, playerIdRef, peersRef, counterTimerRef, monsterActionTimerRef, respawnTimersRef, gameRef, setGame,
+    contributorsRef, creditedKillsRef, pushFx, publishMmo, nextPacketId,
+  } = app;
+
+  const handleVictory = (
+    player: PlayerState,
+    monster: MapMonster,
+    monsters: MapMonster[],
+    quests: QuestState[],
+    curLang: Lang,
+  ): {
+    player: PlayerState;
+    monsters: MapMonster[];
+    quests: QuestState[];
+    lootLines: string[];
+    leveledUp: boolean;
+    fromLevel: number;
+    toLevel: number;
+  } => {
+    const tpl = MONSTERS[monster.templateId];
+    const goldGain = randInt(tpl.minGold, tpl.maxGold);
+    const startLevel = player.level;
+    const partyMembers = partyRef.current.memberIds
+      .filter((id) => id !== playerIdRef.current)
+      .map((id) => peersRef.current[id])
+      .filter((peer): peer is RemotePeer => Boolean(peer));
+    const partyCount = nearbyPartyCount(
+      { id: playerIdRef.current, x: player.x, y: player.y },
+      partyMembers,
+      monster,
+    );
+    const xpGain = partyXpWithBonus(tpl.xp, partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
+    const journey = recordKill(player, tpl.id, curLang, !player.run);
+    player = journey.player;
+    let nextXp = player.xp + xpGain + journey.xp;
+    let nextLevel = player.level;
+    let nextXpCap = player.nextXp;
+    let nextMaxHp = player.maxHp;
+    let nextMaxMana = player.maxMana;
+    let nextHp = player.hp;
+    let nextMana = player.mana;
+    /** In a dungeon the loot waits in the chest. */
+    const inRun = player.run !== undefined;
+    const forChest: ItemDef[] = [];
+    let nextGoldGain = (inRun ? 0 : goldGain) + journey.gold;
+    let nextInv = [...player.inventory];
+    const lootLines: string[] = [];
+
+    const mName = curLang === "pt" ? tpl.namePt : tpl.name;
+    lootLines.push(
+      curLang === "pt"
+        ? `${mName} derrotado! +${xpGain} XP, +${goldGain} ouro.`
+        : `${mName} defeated! +${xpGain} XP, +${goldGain} gold.`,
+    );
+
+    for (const drop of tpl.drops) {
+      if (Math.random() <= drop.chance) {
+        const item = ITEMS[drop.itemId];
+        if (inRun) {
+          forChest.push(item);
+          continue;
+        }
+        const loot = tryAddItem({ ...player, inventory: nextInv }, item, 1, curLang);
+        nextInv = loot.player.inventory;
+        const iName = curLang === "pt" ? item.namePt : item.name;
+        if (loot.taken > 0) {
+          lootLines.push(curLang === "pt" ? `Loot obtido: ${iName}!` : `Loot drop: ${iName}!`);
+        }
+        if (loot.note) lootLines.push(loot.note);
+      }
+    }
+
+    lootLines.push(...journey.lines);
+    if (inRun) {
+      const counted = recordCrawlKill(player, monster, goldGain, forChest, curLang);
+      player = counted.player;
+      lootLines.push(...counted.lines);
+    }
+
+    const nextQuests = quests.map((q: QuestState) => {
+      if (q.completed || !q.targetIds.includes(tpl.id)) return q;
+      const np = q.progress + 1;
+      if (np >= q.required) {
+        nextGoldGain += q.rewardGold;
+        nextXp += q.rewardXp;
+        lootLines.push(
+          curLang === "pt"
+            ? `Missão concluída: ${q.titlePt} (+${q.rewardGold}g, +${q.rewardXp} XP)!`
+            : `Quest complete: ${q.title} (+${q.rewardGold}g, +${q.rewardXp} XP)!`,
+        );
+        return { ...q, progress: np, completed: true };
+      }
+      return { ...q, progress: np };
+    });
+
+    while (nextXp >= nextXpCap && nextLevel < MAX_LEVEL) {
+      nextXp -= nextXpCap;
+      nextLevel += 1;
+      const pools = statsForLevel({ ...player, level: nextLevel }, nextLevel);
+      nextXpCap = pools.nextXp;
+      nextMaxHp = pools.maxHp;
+      nextMaxMana = pools.maxMana;
+      nextHp = Math.min(nextMaxHp, nextHp + Math.ceil(nextMaxHp * 0.5));
+      nextMana = Math.min(nextMaxMana, nextMana + Math.ceil(nextMaxMana * 0.5));
+      lootLines.push(formatLevelUpSummary(levelUpDelta(player, nextLevel - 1, nextLevel), curLang));
+    }
+
+    nextHp = Math.min(nextMaxHp, nextHp + 4);
+    nextMana = Math.min(nextMaxMana, nextMana + 4);
+
+    const origSpawn = INITIAL_SPAWNS.find(
+      (s) => monster.uid === s.uid || monster.uid.startsWith(`${s.uid}_`),
+    );
+    const nextMonsters = monsters.filter((m: MapMonster) => m.uid !== monster.uid);
+    pushFx(
+      monster.x,
+      monster.y,
+      curLang === "pt" ? `VITÓRIA! +${tpl.xp}XP +${goldGain}G` : `VICTORY! +${tpl.xp}XP +${goldGain}G`,
+      "#fbbf24",
+    );
+    if (origSpawn) {
+      scheduleMonsterRespawn(origSpawn, tpl.boss ? 180000 : undefined);
+    }
+
+    const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);
+    if (goldLoot.note) lootLines.push(goldLoot.note);
+    const paidPlayer = goldLoot.player;
+
+    return {
+      player: {
+        ...paidPlayer,
+        level: nextLevel,
+        xp: nextLevel >= MAX_LEVEL ? Math.min(nextXp, nextXpCap) : nextXp,
+        nextXp: nextXpCap,
+        hp: nextHp,
+        maxHp: nextMaxHp,
+        mana: nextMana,
+        maxMana: nextMaxMana,
+      },
+      monsters: nextMonsters,
+      quests: nextQuests,
+      lootLines,
+      leveledUp: nextLevel > startLevel,
+      fromLevel: startLevel,
+      toLevel: nextLevel,
+    };
+  };
+
+  const clearCombatTimers = () => {
+    if (counterTimerRef.current !== null) {
+      window.clearTimeout(counterTimerRef.current);
+      counterTimerRef.current = null;
+    }
+    if (monsterActionTimerRef.current !== null) {
+      window.clearTimeout(monsterActionTimerRef.current);
+      monsterActionTimerRef.current = null;
+    }
+  };
+
+  const scheduleMonsterRespawn = (
+    spawn: { uid: string; templateId: string; x: number; y: number },
+    delayMs = 20000,
+  ) => {
+    const timerId = window.setTimeout(() => {
+      respawnTimersRef.current = respawnTimersRef.current.filter((id) => id !== timerId);
+      const state = gameRef.current;
+      const dist = Math.abs(state.player.x - spawn.x) + Math.abs(state.player.y - spawn.y);
+      const occupied = state.monsters.some((monster) => monster.x === spawn.x && monster.y === spawn.y);
+      if (dist < 3 || occupied || !isWalkable(TILE_GRID[spawn.y][spawn.x])) {
+        scheduleMonsterRespawn(spawn, 4000);
+        return;
+      }
+      const tpl = MONSTERS[spawn.templateId];
+      setGame((prev: GameState) => {
+        if (prev.monsters.some((monster) => monster.uid === spawn.uid || (monster.x === spawn.x && monster.y === spawn.y))) {
+          gameRef.current = prev;
+          return prev;
+        }
+        const next: GameState = {
+          ...prev,
+          monsters: [
+            ...prev.monsters,
+            {
+              uid: spawn.uid,
+              templateId: spawn.templateId,
+              x: spawn.x,
+              y: spawn.y,
+              hp: tpl.maxHp,
+              maxHp: tpl.maxHp,
+            },
+          ],
+        };
+        gameRef.current = next;
+        publishMmo({
+          type: "monster_respawn",
+          packetId: nextPacketId(),
+          id: nextPacketId(),
+          uid: spawn.uid,
+          templateId: spawn.templateId,
+          x: spawn.x,
+          y: spawn.y,
+          hp: tpl.maxHp,
+          maxHp: tpl.maxHp,
+          updatedAt: Date.now(),
+        });
+        return next;
+      });
+    }, delayMs);
+    respawnTimersRef.current.push(timerId);
+  };
+
+  /** Tells the room about damage and kills since `monstersBefore`, whatever caused them. */
+  const publishMonsterChanges = useCallback(
+    (monstersBefore: MapMonster[]) => {
+      const afterMonsters = gameRef.current.monsters;
+      for (const before of monstersBefore) {
+        // A dungeon belongs to whoever is in it.
+        if (isCrawlMonster(before.uid)) continue;
+        const after = afterMonsters.find((monster) => monster.uid === before.uid);
+        if (!after) {
+          const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
+          contributorsRef.current[before.uid] = new Set(contributors);
+          const killId = nextPacketId();
+          creditedKillsRef.current.add(killId);
+          publishMmo({
+            type: "monster_kill",
+            packetId: killId,
+            id: killId,
+            killerId: playerIdRef.current,
+            uid: before.uid,
+            contributors,
+            xp: MONSTERS[before.templateId]?.xp ?? 0,
+            x: before.x,
+            y: before.y,
+            updatedAt: Date.now(),
+          });
+          delete contributorsRef.current[before.uid];
+          continue;
+        }
+        if (after.hp < before.hp) {
+          const damage = before.hp - after.hp;
+          const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
+          bucket.add(playerIdRef.current);
+          contributorsRef.current[before.uid] = bucket;
+          publishMmo({
+            type: "monster_hit",
+            packetId: nextPacketId(),
+            id: nextPacketId(),
+            attackerId: playerIdRef.current,
+            uid: before.uid,
+            damage,
+            hp: after.hp,
+            x: after.x,
+            y: after.y,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+    },
+    [nextPacketId, publishMmo],
+  );
+
+  return {
+    handleVictory,
+    publishMonsterChanges,
+    clearCombatTimers,
+  };
+}
+
+export type MonsterLife = ReturnType<typeof useMonsterLife>;

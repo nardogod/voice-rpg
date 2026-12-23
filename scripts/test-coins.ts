@@ -1,8 +1,8 @@
-import { addGoldValue, coinStacksFromGold, convertCoinStacks, goldFromStacks, spendGoldValue } from "../src/game/coins.ts";
-import { ITEMS } from "../src/game/data.ts";
-import { depositToDepot, withdrawFromDepot } from "../src/game/depot.ts";
+import { addGoldValue, coinStacksFromGold, convertCoinStacks, goldFromStacks, spendGoldValue } from "../src/game/player/coins.ts";
+import { ITEMS } from "../src/game/content/data.ts";
+import { depositToDepot, withdrawFromDepot } from "../src/game/player/depot.ts";
 import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
-import { applyPersistedProgress, saveGameProgress, SAVE_KEY } from "../src/game/storage.ts";
+import { applyPersistedProgress, saveGameProgress, SAVE_KEY } from "../src/game/player/storage.ts";
 import type { GameState } from "../src/game/types.ts";
 
 let failed = 0;

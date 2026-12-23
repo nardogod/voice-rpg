@@ -1,13 +1,13 @@
-import { goldFromStacks } from "../src/game/coins.ts";
-import { CRAWL } from "../src/game/crawl.ts";
-import { GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/data.ts";
-import { LORE } from "../src/game/creatures.ts";
+import { goldFromStacks } from "../src/game/player/coins.ts";
+import { CRAWL } from "../src/game/adventure/crawl.ts";
+import { GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
+import { LORE } from "../src/game/content/creatures.ts";
 import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { contractOffers, nextGoal, recordKill, sanitizeProgress } from "../src/game/progress.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { contractOffers, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import {
   GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoal, talkEntries, visibleSpots,
-} from "../src/game/story.ts";
+} from "../src/game/adventure/story.ts";
 import type { PlayerState } from "../src/game/types.ts";
 
 let failed = 0;

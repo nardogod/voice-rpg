@@ -1,13 +1,13 @@
-import { addGoldValue, goldFromStacks } from "../src/game/coins.ts";
-import { MAX_QUALITY, RECIPES, craftItem, craftableUpgrade, qualityOdds, recipesFor, tradeLevel } from "../src/game/crafting.ts";
-import { BRANCHES, ITEMS } from "../src/game/data.ts";
+import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
+import { MAX_QUALITY, RECIPES, craftItem, craftableUpgrade, qualityOdds, recipesFor, tradeLevel } from "../src/game/player/crafting.ts";
+import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import { applyEquip, createInitialState, quickPotion } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { applyJourneyAction, createProgress, forgedName, gearBonus, nextGoal, sanitizeProgress, sellPrice } from "../src/game/progress.ts";
-import { combatStats } from "../src/game/stats.ts";
-import { SAVE_KEY, applyProfileById, loadAccount } from "../src/game/storage.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { applyJourneyAction, createProgress, forgedName, gearBonus, nextGoal, sanitizeProgress, sellPrice } from "../src/game/player/progress.ts";
+import { combatStats } from "../src/game/combat/stats.ts";
+import { SAVE_KEY, applyProfileById, loadAccount } from "../src/game/player/storage.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
-import { equipBlock } from "../src/game/weapons.ts";
+import { equipBlock } from "../src/game/combat/weapons.ts";
 
 let failed = 0;
 function assert(ok: boolean, describe: string, got?: unknown) {

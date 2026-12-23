@@ -1,7 +1,7 @@
-import { SCREENS } from "../src/game/data.ts";
-import { songOf, trackFor } from "../src/game/music.ts";
-import { TRACKS, type Track, type TrackId } from "../src/game/tracks.ts";
-import { MAP_H, MAP_W, zoneAt } from "../src/game/world.ts";
+import { SCREENS } from "../src/game/content/data.ts";
+import { songOf, trackFor } from "../src/game/audio/music.ts";
+import { TRACKS, type Track, type TrackId } from "../src/game/audio/tracks.ts";
+import { MAP_H, MAP_W, zoneAt } from "../src/game/content/world.ts";
 
 let failed = 0;
 function assert(ok: boolean, describe: string, got?: unknown) {

@@ -1,10 +1,10 @@
-import { BRANCHES, ITEMS, MONSTERS } from "../src/game/data.ts";
-import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/dungeons.ts";
-import { RECIPES } from "../src/game/crafting.ts";
+import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
+import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
+import { RECIPES } from "../src/game/player/crafting.ts";
 import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
-import { parseCommand } from "../src/game/parser.ts";
-import { MATERIALS } from "../src/game/progress.ts";
-import { combatStats } from "../src/game/stats.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import { MATERIALS } from "../src/game/player/progress.ts";
+import { combatStats } from "../src/game/combat/stats.ts";
 import type { BranchId, GameState, HuntStyle } from "../src/game/types.ts";
 import { type Gear, hero } from "./balance-sim.ts";
 
