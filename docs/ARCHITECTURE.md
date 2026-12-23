@@ -392,3 +392,13 @@ GitHub Pages: pushes to `main` run `.github/workflows/deploy-pages.yml` (`npm ci
 A key (dropped in the crypt, tradeable, 150 gold at the merchant) opens the door. For ten seconds walking back returns it; then the door shuts. A room bars both its doors until it is clear. Gold, items and materials wait in the chest; experience is kept at once. Giving up and the spell home leave everything behind, and neither works in a fight. The boss cannot be fled. The dead leave their grave outside, by the door.
 
 Online, dungeon monsters are never announced and friends see the player waiting at the door.
+
+## Gathering, crafts and capes
+
+`player/gathering.ts`: spots (`GATHER_NODES`), the four gathering crafts plus Hunting (level 50 at most), the load (`progress.haul`) that becomes material in the village and is lost on death, skinning, and bundles of ten to trade. `useGathering` works the spot one unit at a time after a single word. Each mastered craft, the workshop included, joins one more cape (`capeTier`); friends see it through `cape` in the presence.
+
+Clothes have a `make`: plate (knights), leather (archers), cloth (mages and healers); the Elementalist wears cloth and leather (`gearFits`). `retailor` swaps what old saves wear for the same piece of the right make. `content/foundItems.ts` holds the pieces that only fall from one creature.
+
+`combat/paths.ts`: the Elementalist's fire, lightning and ice. The first spell of each element is free for all; the stronger ones need the path. Changing costs Elemental Dust. Contracts are the Hunt Master's tasks: they train Hunting, and from level 10 there is an elite one.
+
+The Ringer's Crypt counts how much of it is beaten: 80% opens the boss, 100% turns the chest to gold.

@@ -15,7 +15,8 @@ export function VillageActions({ app }: { app: App }) {
           {(
             [
               ["story", "História", "Story"],
-              ["contracts", "Contratos", "Contracts"],
+              ["contracts", "Caça", "Hunt"],
+              ["gather", "Coleta", "Gather"],
               ["craft", "Criar Itens", "Craft"],
               ["forge", "Forja", "Forge"],
               ["shop", "Mercador", "Merchant"],

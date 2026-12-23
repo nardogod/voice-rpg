@@ -151,7 +151,15 @@ function weaponArt(item: ItemDef) {
   return WEAPONS[key] ?? WEAPONS.sword;
 }
 
-export function buildCharacter(equipment: EquipmentState, facing: Direction, pose: Pose): Pix {
+/** One colour for each mastered craft; the last is the Max Cape, trimmed in gold. */
+const CAPES = ["#6b5a4a", "#4f7a4a", "#3f6fa8", "#7a4a9a", "#a8364a", "#1f1a2e"];
+const CAPE: Record<View, string[]> = {
+  north: ["....yyyyyyyy....", "...cccccccccc...", "...cCcccccCcc...", "...cCcccccCcc...", "...ccCcccCccc...", "..cccCcccCcccc..", "..cCccccccccCc..", "..cCccccccccCc..", "..yyyyyyyyyyyy.."],
+  south: ["...cy......yc...", "...c........c...", "...c........c...", "...c........c...", "..cc........cc..", "..cc........cc..", "..cc........cc..", "..cc........cc..", "..yy........yy.."],
+  east: ["....yyy.........", "...cccc.........", "...ccCc.........", "..cccCc.........", "..ccCcc.........", ".cccCcc.........", ".ccCccc.........", ".ccCccc.........", ".yyyyyy........."],
+};
+
+export function buildCharacter(equipment: EquipmentState, facing: Direction, pose: Pose, cape = 0): Pix {
   const view: View = facing === "west" ? "east" : facing;
   const { head, armor, legs, boots, shield, weapon } = equipment;
   const torso = armor?.visual.palette.primary ?? "#b9b2a6";
@@ -188,6 +196,9 @@ export function buildCharacter(equipment: EquipmentState, facing: Direction, pos
   });
 
   const top = OY + upperDrop;
+  const cloak = cape > 0 ? CAPES[Math.min(cape, CAPES.length) - 1] : null;
+  const capeColors = cloak ? { c: cloak, C: darker(cloak, 0.3), y: cape >= CAPES.length ? "#ffd84a" : lighter(cloak, 0.3) } : null;
+  if (capeColors && view !== "north") pix.stamp(CAPE[view], OX, top + 8, capeColors);
   pix.stamp(body.slice(0, 14), OX, top, colors);
   if (armor) {
     const gear = gearColors(armor.visual.palette);
@@ -199,6 +210,7 @@ export function buildCharacter(equipment: EquipmentState, facing: Direction, pos
       pix.stamp([".....666666....."], OX, top + 13, gear);
     }
   }
+  if (capeColors && view === "north") pix.stamp(CAPE.north, OX, top + 8, capeColors);
   if (head) {
     const gear = gearColors(head.visual.palette);
     if (head.visual.shape === "hat") pix.stamp(HAT, OX, top - 2, gear);
@@ -229,13 +241,13 @@ export function buildCharacter(equipment: EquipmentState, facing: Direction, pos
 
 const characterCache = new Map<string, HTMLCanvasElement>();
 
-export function characterSprite(equipment: EquipmentState, facing: Direction, pose: Pose): HTMLCanvasElement {
+export function characterSprite(equipment: EquipmentState, facing: Direction, pose: Pose, cape = 0): HTMLCanvasElement {
   const { head, armor, legs, boots, shield, weapon } = equipment;
-  const key = [head, armor, legs, boots, shield, weapon].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}`;
+  const key = [head, armor, legs, boots, shield, weapon].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}|${cape}`;
   let sprite = characterCache.get(key);
   if (!sprite) {
     if (characterCache.size > 400) characterCache.clear();
-    sprite = buildCharacter(equipment, facing, pose).toCanvas();
+    sprite = buildCharacter(equipment, facing, pose, cape).toCanvas();
     characterCache.set(key, sprite);
   }
   return sprite;

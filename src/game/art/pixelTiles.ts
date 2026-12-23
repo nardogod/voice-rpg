@@ -1,6 +1,6 @@
 import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W } from "../content/data";
 import { ART_TILE, Pix, darker, hash, lighter, mix, smoothNoise } from "./pixelArt";
-import type { TileType } from "../types";
+import type { MaterialId, TileType } from "../types";
 
 const OUTLINE = "#1b1424";
 type Ground = "grass" | "dirt" | "cobble" | "wall" | "cave" | "rock" | "ash" | "water" | "sand" | "mud" | "bog" | "crypt" | "lava" | "palisade" | "snow" | "basalt";
@@ -510,6 +510,30 @@ function buildChest(open: boolean): Pix {
   for (const x of [3, 13]) pix.rect(x, open ? 7 : 3, 2, open ? 7 : 11, "#e0a83a");
   pix.rect(8, 7, 2, 3, open ? "#e0a83a" : "#c5cbd2");
   return pix.outline(OUTLINE);
+}
+
+/** What can be gathered: veins in the rock, logs on the ground and flax in flower. */
+const NODE_ART: Partial<Record<MaterialId, { rows: string[]; colors: Record<string, string> }>> = (() => {
+  const VEIN = ["....rrrr......", "..rrrrrrrr....", ".rrRoorrrrrr..", ".rRooRrrrorr..", "rrrRRrrroorrr.", "rrrrrrrrRRrrr.", "rRrroorrrrrRr.", "RRrooRrrrorRR.", ".RRRRRRRRRRR.."];
+  const LOG = ["..........ww..", "..bbbbbbbwllw.", ".bbbbbbbbwlhlw", "bbBbbbBbbwllw.", "bbbbBbbbbbww..", ".BBBBBBBBBB..."];
+  const FLAX = [".f...f....f...", "fyf.fyf..fyf..", ".f...f.f..f...", ".s..s.fyf.s...", ".s..s..f..s...", ".ss.s..s.ss...", "..s.ss.s.s....", "..ssgsssgs....", "...gggggg....."];
+  return {
+    ore: { rows: VEIN, colors: { r: "#7d7a88", R: "#55525f", o: "#d88a4a" } },
+    blackore: { rows: VEIN, colors: { r: "#4a4456", R: "#2c2836", o: "#a86af0" } },
+    wood: { rows: LOG, colors: { b: "#8a5f3a", B: "#5e4028", w: "#a87446", l: "#e8c98a", h: "#a87446" } },
+    ironwood: { rows: LOG, colors: { b: "#5a4a58", B: "#372c36", w: "#7a6a78", l: "#b7a7d8", h: "#5a4a58" } },
+    fiber: { rows: FLAX, colors: { f: "#8fb0f0", y: "#ffe27a", s: "#6fae4a", g: "#3f7a34" } },
+    moonfiber: { rows: FLAX, colors: { f: "#eaffff", y: "#8fe3ff", s: "#7a9ad8", g: "#4a5a9a" } },
+  };
+})();
+
+export function nodeSprite(material: MaterialId): HTMLCanvasElement {
+  const { rows, colors } = NODE_ART[material]!;
+  return frames(`node_${material}`, () => {
+    const pix = new Pix(16, rows.length + 2);
+    pix.stamp(rows, 1, 1, colors);
+    return [pix.outline(OUTLINE)];
+  })[0];
 }
 
 function buildGravestone(): Pix {

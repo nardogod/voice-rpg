@@ -10,7 +10,8 @@ import { MONSTER_LEVEL, threatColor } from "../player/progress";
 import { ART_SCALE, Pix } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
-import { gravestoneSprite, groundCanvas, objectSprite, showGateOpen, showOpenDoors } from "./pixelTiles";
+import { GATHER_NODES, capeTier, nodeReady, type GatherNode } from "../player/gathering";
+import { gravestoneSprite, groundCanvas, nodeSprite, objectSprite, showGateOpen, showOpenDoors } from "./pixelTiles";
 import { CRAWL, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
@@ -248,7 +249,7 @@ function drawPlayer(
       ? "idle"
       : "breathe";
   drawShadow(ctx, px, py, 22);
-  const sprite = characterSprite(player.equipment, player.facing, pose);
+  const sprite = characterSprite(player.equipment, player.facing, pose, player.cape ?? capeTier(player));
   drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
   if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
@@ -469,6 +470,17 @@ function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: n
   }
 }
 
+/** A vein, a fallen log or flax. Spent ones are pale; the one being worked shakes. */
+function drawNode(ctx: CanvasRenderingContext2D, node: GatherNode, ready: boolean, worked: boolean, now: number): void {
+  const sprite = nodeSprite(node.material);
+  const shake = worked && Math.floor(now / 90) % 6 === 0 ? 2 : 0;
+  ctx.fillStyle = "rgba(18, 8, 30, 0.3)";
+  ctx.fillRect(node.x * TILE_PX + 5, node.y * TILE_PX + 26, 22, 4);
+  ctx.globalAlpha = ready ? 1 : 0.4;
+  drawSprite(ctx, sprite, node.x * TILE_PX + 16 - sprite.width + shake, (node.y + 1) * TILE_PX - 2 - sprite.height * ART_SCALE);
+  ctx.globalAlpha = 1;
+}
+
 /** Still picture of one screen and its landmarks, for the world map window. */
 export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
   const ctx = canvas.getContext("2d");
@@ -552,6 +564,7 @@ export function renderWorld(
   showOpenDoors((x, y) => (TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
   const spots = visibleSpots(state.player).filter(onScreen);
   const people = NPCS.filter(onScreen);
+  const nodes = GATHER_NODES.filter(onScreen);
 
   // Row by row from the north, so whoever stands further south covers what is behind.
   for (let y = view.y; y < bottom; y++) {
@@ -562,6 +575,7 @@ export function renderWorld(
       drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
       ctx.globalAlpha = 1;
     }
+    for (const node of nodes) if (node.y === y) drawNode(ctx, node, nodeReady(state.player, node, wall), state.player.dig?.node === node.id, now);
     for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
     for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
     for (const stone of state.gravestones ?? []) {

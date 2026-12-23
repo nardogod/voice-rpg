@@ -1,3 +1,4 @@
+import { GatherBar } from "../../game/ui/GatherBar";
 import { CrawlBar } from "../../game/ui/CrawlBar";
 import type { App } from "../useGame";
 import { Header } from "./Header";
@@ -32,6 +33,7 @@ export function GameScreen({ app }: { app: App }) {
           <WorldView app={app} />
           <Bars app={app} />
           <CrawlBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
+          <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           <SituationBar app={app} />
           <Controls app={app} />
           <SpellPanel app={app} />

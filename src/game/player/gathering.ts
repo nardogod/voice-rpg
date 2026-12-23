@@ -21,7 +21,7 @@ export const TRADE_IDS = Object.keys(TRADES) as TradeId[];
 export interface GatherNode { id: string; trade: TradeId; material: MaterialId; needs: number; x: number; y: number }
 const nodes = (trade: TradeId, material: MaterialId, needs: number, spots: { x: number; y: number }[]): GatherNode[] => spots.map((spot, i) => ({ id: `${material}_${i + 1}`, trade, material, needs, ...spot }));
 export const GATHER_NODES: GatherNode[] = [
-  ...nodes("mining", "ore", 1, [at("vale", 5, 5), at("mine", 12, 9), at("mine", 3, 5), at("desert", 3, 5), at("lair", 9, 8)]),
+  ...nodes("mining", "ore", 1, [at("vale", 5, 5), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
   ...nodes("woodcutting", "wood", 1, [at("forest", 1, 2), at("forest", 1, 4), at("forest", 9, 1), at("warroad", 1, 9), at("warroad", 15, 4)]),
   ...nodes("harvesting", "fiber", 1, [at("vale", 13, 6), at("vale", 15, 6), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
   ...nodes("mining", "blackore", 15, [at("ashlands", 15, 2), at("ashlands", 3, 6), at("sanctum", 4, 9)]),

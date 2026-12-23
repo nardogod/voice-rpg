@@ -1,0 +1,108 @@
+import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/combat/paths.ts";
+import { castRecall, recallPrice } from "../src/game/combat/escape.ts";
+import { equipBlock } from "../src/game/combat/weapons.ts";
+import { BRANCHES, GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
+import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
+import { createInitialState, isWalkable } from "../src/game/helpers.ts";
+import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
+import { applyDeathPenalty } from "../src/game/player/death.ts";
+import { BUNDLED, GATHER_NODES, HAUL, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, bundleId, capeTier, gatherOnce, haulCount, haulSize, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs, unload } from "../src/game/player/gathering.ts";
+import { ELITE_HUNTING, contractOffers, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
+import { retailor } from "../src/game/player/retailor.ts";
+import { hasLearnedSpell, trainerCatalogFor } from "../src/game/player/spells.ts";
+import { parseCommand } from "../src/game/voice/parser.ts";
+import type { BranchId, MaterialId, PlayerState } from "../src/game/types.ts";
+import { hero, strength } from "./balance-sim.ts";
+
+let failed = 0;
+const check = (ok: boolean, name: string, got?: unknown) => {
+  if (!ok) failed += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
+};
+const someone = (branch: BranchId = "guardian"): PlayerState => createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player;
+const master = (player: PlayerState, ...trades: (typeof TRADE_IDS)[number][]): PlayerState => ({ ...player, progress: { ...player.progress, trades: Object.fromEntries(trades.map((trade) => [trade, 9_000_000])) } });
+
+// Where
+const far = (node: { x: number; y: number }, list: { x: number; y: number }[], tiles: number) => list.every((entry) => Math.max(Math.abs(entry.x - node.x), Math.abs(entry.y - node.y)) >= tiles);
+const badNodes = GATHER_NODES.filter((node) => !isWalkable(TILE_GRID[node.y][node.x]) || !far(node, INITIAL_SPAWNS, 2) || !far(node, NPCS, 1) || !far(node, GATHER_SPOTS, 1));
+check(badNodes.length === 0, "every spot is on open ground, away from where monsters are born", badNodes.map((node) => node.id));
+
+// Work
+const node = GATHER_NODES.find((entry) => entry.id === "ore_1")!;
+const miner = { ...someone(), x: node.x, y: node.y };
+const begun = startGathering(miner, false, "pt", 0);
+check(begun.ok && begun.player.dig?.node === "ore_1" && !startGathering(miner, true, "pt", 0).ok && !startGathering({ ...miner, x: 5, y: 8 }, false, "pt", 0).ok, "one word starts it, beside a spot and out of a fight");
+let worker = begun.player;
+let turns = 0;
+let done: string | null = null;
+while (!done && turns < 200) { const work = gatherOnce(worker, false, "pt", () => 0.99, 0); worker = work.player; done = work.done; turns += 1; }
+check(haulCount(worker) === HAUL && Boolean(done?.includes("Carga cheia")) && worker.dig === undefined, "it goes on alone until the load is full", [haulCount(worker), done]);
+check((worker.progress.materials.ore ?? 0) === 0 && !startGathering(worker, false, "pt", 0).ok, "the load is not material yet");
+const home = unload({ ...worker, x: 5, y: 8 }, "pt");
+check(home?.player.progress.materials.ore === HAUL && haulCount(home.player) === 0 && unload(worker, "pt") === null, "the village turns it into material");
+const fallen = applyDeathPenalty({ ...createInitialState("knight", true, "pt", "guardian"), player: worker }, () => 1);
+check(haulCount(fallen.state.player) === 0 && fallen.report.haulLost === HAUL, "dying on the way loses it");
+check(gatherOnce({ ...begun.player, x: 1 }, false, "pt").done !== null && gatherOnce(begun.player, true, "pt").done !== null, "moving or fighting stops the work");
+const dark = GATHER_NODES.find((entry) => entry.needs === 15)!;
+const at15 = { ...someone(), x: dark.x, y: dark.y };
+check(!startGathering(at15, false, "pt", 0).ok && startGathering(master(at15, dark.trade), false, "pt", 0).ok, "the far lands ask for a trained hand");
+check(unitMs(master(miner, "mining"), node) < unitMs(miner, node) * 0.6, "training makes it faster");
+let hours = 0;
+for (let level = 1; level < MAX_TRADE_SKILL; level += 1) hours += (tradeSkillXp(level) / (level < 15 ? 5 : 18)) * (2600 / (1 + level / 50)) / 3_600_000;
+check(hours > 8 && hours < 25, "a cape takes many hours of one craft", hours);
+
+// Beasts
+check(skin(someone(), "skeleton", "pt").got === null && skin(someone(), "wolf", "pt", () => 0).got?.[0] === "hide" && skin(master(someone(), "skinning"), "dragon", "pt").got?.[0] === "thickhide", "hides come from beasts, and thick ones from the great");
+
+// Capes
+check(MASTERIES === 6 && capeTier(someone()) === 0 && capeTier(master(someone(), "mining", "hunting")) === 2, "each mastered craft joins a cape");
+const maxed = { ...master(someone(), ...TRADE_IDS), progress: { ...master(someone(), ...TRADE_IDS).progress, craftXp: 99_999 } };
+check(capeTier(maxed) === MASTERIES && haulSize(maxed) > HAUL && recallPrice(maxed) === 0 && castRecall({ ...maxed, inventory: [], mana: maxed.maxMana }, false, 9e9, "pt").ok, "the Max Cape carries more and pays the way home");
+check(trainTrade(someone(), "mining", 40, "pt").line?.includes("2") === true && tradeSkill(master(someone(), "mining"), "mining").next === 0, "levels are announced and stop at the top");
+
+// Hunt Master
+const hunter = { ...someone("hunter"), level: 8 };
+const task = contractOffers(hunter)[0];
+let tracked: PlayerState = { ...hunter, progress: { ...hunter.progress, contract: { templateId: task.templateId, required: task.required, progress: 0 } } };
+for (let i = 0; i < task.required; i += 1) tracked = recordKill(tracked, task.templateId, "pt").player;
+check(tradeSkill(tracked, "hunting").level > 1 && tracked.progress.contract === null, "tasks train Hunting");
+check(recordKill(hunter, "wolf", "pt").player.progress.trades?.hunting === undefined, "and only tasks do");
+const seasoned = { ...hunter, progress: { ...hunter.progress, trades: { hunting: Array.from({ length: ELITE_HUNTING }, (_, i) => tradeSkillXp(i + 1)).reduce((a, b) => a + b, 0) } } };
+const elite = contractOffers(seasoned).find((offer) => offer.elite);
+check(contractOffers(hunter).length === 3 && contractOffers(seasoned).length === 4 && elite !== undefined && new Set(contractOffers(seasoned).map((offer) => offer.templateId)).size === 4, "a trained hunter is offered an elite hunt");
+
+// Gear
+for (const branch of Object.keys(BRANCHES) as BranchId[]) {
+  const top = { ...someone(branch), level: 30 };
+  const kinds = recipesFor(top).filter((row) => (ITEMS[row.itemId].minLevel ?? 0) >= 21).map((row) => ITEMS[row.itemId]);
+  check(["helmet", "armor", "legs", "boots", "weapon"].every((kind) => kinds.some((item) => item.kind === kind)), `${branch}: a whole set waits past the last boss`);
+}
+const wearable = (branch: BranchId, id: string) => equipBlock({ ...someone(branch), level: 30 }, ITEMS[id], "pt") === null;
+check(!wearable("classic", "orc_armor") && !wearable("hunter", "orc_armor") && wearable("hunter", "stalker_coat") && wearable("elemental", "stalker_coat") && wearable("elemental", "silk_robe") && !wearable("curse", "stalker_coat"), "each class wears its own make, and only the Elementalist wears two");
+const old = someone("hunter");
+const dressed = retailor({ ...old, equipment: { ...old.equipment, armor: ITEMS.orc_armor }, progress: { ...old.progress, forge: { orc_armor: 4 } } });
+check(dressed.equipment.armor?.id === "stalker_coat" && dressed.progress.forge.stalker_coat === 4, "old saves keep the worth of what they wore");
+const falls = new Set(Object.values(MONSTERS).flatMap((tpl) => tpl.drops.map((drop) => drop.itemId)));
+check(Object.keys(FOUND_ITEMS).filter((id) => !id.startsWith("bundle_")).every((id) => falls.has(id)), "every found piece falls from somebody");
+check(RECIPES.every((row) => Object.keys(row.materials).length > 0) && RECIPES.some((row) => row.materials.wood) && RECIPES.some((row) => row.materials.fiber), "the workshop uses what is gathered");
+check(BUNDLED.every((id) => ITEMS[bundleId(id)]?.kind === "consumable"), "materials can be tied to trade with friends");
+
+// Paths
+const mage = { ...hero("elemental", 12, 2, true), x: 5, y: 8, progress: { ...hero("elemental", 12, 2, true).progress, path: undefined, materials: {} as Partial<Record<MaterialId, number>> } };
+const fire = choosePath(mage, "fire", "pt");
+check(fire.ok && !choosePath(fire.player, "ice", "pt").ok && !choosePath({ ...mage, x: 30 }, "fire", "pt").ok && !choosePath(someone("curse"), "fire", "pt").ok, "the first path is free, in the village, for the Elementalist");
+const turned = choosePath({ ...fire.player, progress: { ...fire.player.progress, materials: { dust: PATH_DUST } } }, "ice", "pt");
+check(turned.ok && turned.player.progress.materials.dust === 0, "changing takes dust");
+const all = { ...fire.player, learnedSpells: BRANCHES.elemental.spells.map((spell) => spell.id) };
+check(hasLearnedSpell(all, "meteor") && !hasLearnedSpell(all, "white_silence") && hasLearnedSpell(all, "ice_spike"), "the path decides the strong spells, not the first ones");
+check(PATH_IDS.every((path) => PATHS[path].spells.length === 4 && PATHS[path].spells.every((id) => BRANCHES.elemental.spells.some((spell) => spell.id === id))), "four spells on each path");
+check(!trainerCatalogFor(all).some((entry) => entry.spell.id === "winter_crown"), "the trainer only offers what can be used");
+const power = PATH_IDS.map((path) => strength(hero("elemental", 12, 2, true, true, path)));
+check(Math.max(...power) / Math.min(...power) < 1.35, "no path leaves the others behind", power.map((value) => value.toFixed(2)));
+check(dustFrom(3, false, () => 0).length === 0 && dustFrom(9, false, () => 0).length === 1 && dustFrom(20, true)[0][1] === 3, "dust falls from the strong");
+
+// Voice and saves
+for (const [text, type] of [["minerar", "gather"], ["cortar lenha", "gather"], ["colher linho", "gather"], ["caminho do gelo", "choose_path"], ["capas", "journey_open"], ["tarefas", "journey_open"]]) check(parseCommand(text, { lang: "pt", vocation: "mage", branch: "elemental", inventory: [], inCombat: false, inVillage: true } as Parameters<typeof parseCommand>[1])?.type === type, `"${text}" is understood`);
+const saved = sanitizeProgress({ trades: { mining: 500, magic: 9 } as never, haul: { ore: 7 }, path: "ice" });
+check(saved.trades?.mining === 500 && saved.haul?.ore === 7 && saved.path === "ice" && !("magic" in saved.trades), "crafts, load and path are saved");
+if (failed) process.exit(1);

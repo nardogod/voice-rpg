@@ -447,7 +447,7 @@ export interface ProgressState {
   kills: Record<string, number>;
   materials: Partial<Record<MaterialId, number>>;
   forge: Record<string, number>;
-  contract: { templateId: string; required: number; progress: number } | null;
+  contract: { templateId: string; required: number; progress: number; elite?: boolean } | null;
   contractsDone: number;
   /** Total experience in the crafting trade. */
   craftXp: number;

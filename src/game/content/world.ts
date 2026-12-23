@@ -368,7 +368,7 @@ export const INITIAL_SPAWNS: Spawn[] = [
   spawn("m4", "snake", "vale", 14, 11),
   spawn("m5", "wolf", "vale", 10, 2),
   spawn("m6", "wolf", "vale", 10, 4),
-  spawn("m7", "rotworm", "vale", 4, 4),
+  spawn("m7", "rotworm", "vale", 2, 4),
   spawn("m8", "rotworm", "vale", 2, 2),
   spawn("m9", "dwarf", "vale", 6, 1),
   spawn("m10", "dwarf", "vale", 6, 3),

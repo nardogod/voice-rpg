@@ -3,6 +3,7 @@ import { activeLight, sanitizeLight } from "../player/light";
 import type { AidKind } from "../content/partySpells";
 import { createProgress } from "../player/progress";
 import mqtt, { type MqttClient } from "mqtt";
+import { capeTier } from "../player/gathering";
 import { MAP_H, MAP_W, ITEMS } from "../content/data";
 import { statsForLevel } from "../player/death";
 import type { LightState,
@@ -60,6 +61,8 @@ export interface PresencePacket {
   maxHp: number;
   equipment: EquipmentIds;
   light?: LightState | null;
+  /** Mastered crafts. Older versions do not send it. */
+  cape?: number;
   updatedAt: number;
 }
 
@@ -420,6 +423,7 @@ export function presenceFromPlayer(
     maxHp: player.maxHp,
     equipment: equipmentIdsFromPlayer(player),
     light: activeLight(player, now),
+    cape: capeTier(player),
     updatedAt: now,
   };
 }
@@ -427,6 +431,7 @@ export function presenceFromPlayer(
 export function peerToPlayerState(peer: PresencePacket): PlayerState {
   const equipment = equipmentFromIds(peer.equipment);
   return {
+    cape: peer.cape ?? 0,
     vocation: peer.vocation,
     branch: peer.branch,
     level: peer.level,
@@ -530,7 +535,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, updatedAt };
     }
 
     if (row.type === "chat") {

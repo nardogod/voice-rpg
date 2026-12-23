@@ -10,10 +10,14 @@ import { buildMonster } from "../art/pixelSprites";
 import { getZoneAt, getZoneName } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
 import { QUESTS, STORY_TITLE, npcName, questParts, questStatus, rewardText, type QuestDef } from "../adventure/story";
+import { TRADES, tradeSkill } from "../player/gathering";
+import { GatherTab } from "./GatherTab";
 import { QuestPartIcon } from "./TalkWindow";
+import { MAKE_NAMES, gearFits } from "../combat/weapons";
 import { canCraft, hasQuality, qualityOdds, recipesFor, tradeLevel } from "../player/crafting";
 import {
   BESTIARY_STAGES,
+  ELITE_HUNTING,
   MATERIALS,
   MONSTER_LEVEL,
   SHOP_ITEMS,
@@ -32,11 +36,12 @@ import {
   sellableQty,
   type Goal,
 } from "../player/progress";
-import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, QuestState } from "../types";
+import type { GameAction, ItemDef, JourneyTab, Lang, MaterialId, PlayerState, QuestState } from "../types";
 
 const TABS: { id: JourneyTab; pt: string; en: string }[] = [
   { id: "story", pt: "História", en: "Story" },
-  { id: "contracts", pt: "Contratos", en: "Contracts" },
+  { id: "contracts", pt: "Caça", en: "Hunt" },
+  { id: "gather", pt: "Coleta", en: "Gather" },
   { id: "craft", pt: "Criar", en: "Craft" },
   { id: "forge", pt: "Forja", en: "Forge" },
   { id: "shop", pt: "Mercador", en: "Merchant" },
@@ -45,7 +50,9 @@ const TABS: { id: JourneyTab; pt: string; en: string }[] = [
 
 const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
   [
+    item.make ? MAKE_NAMES[item.make][lang] : "",
     item.maxDmg ? `${item.minDmg}–${item.maxDmg}` : "",
+    item.magicLevel ? `${lang === "pt" ? "Magia" : "Magic"} +${item.magicLevel}` : "",
     item.defBonus ? `DEF +${item.defBonus}` : "",
     item.atkBonus ? `ATK +${item.atkBonus}` : "",
     item.spellBonus ? `MAG +${item.spellBonus}` : "",
@@ -105,7 +112,7 @@ export function JourneyModal({
   notice: string;
   onTab: (tab: JourneyTab) => void;
   onClose: () => void;
-  onAction: (action: JourneyAction) => void;
+  onAction: (action: GameAction) => void;
 }) {
   const pt = lang === "pt";
   const { progress } = player;
@@ -169,16 +176,26 @@ export function JourneyModal({
 
   const contracts = () => {
     const active = progress.contract;
-    const reward = (templateId: string, required: number) => {
-      const offer = contractFor(templateId, required);
+    const reward = (templateId: string, required: number, elite?: boolean) => {
+      const offer = contractFor(templateId, required, elite);
       return (
         <span className="journey-reward">
-          {offer.gold}g · {offer.xp} XP · <MaterialIcon id={offer.material} size={18} /> x{offer.materialQty}
+          {offer.gold}g · {offer.xp} XP · {TRADES.hunting[lang]} +{offer.hunting}{offer.elite ? (pt ? " · 5 poeiras" : " · 5 dust") : ""} · <MaterialIcon id={offer.material} size={18} /> x{offer.materialQty}
         </span>
       );
     };
+    const hunting = tradeSkill(player, "hunting");
     return (
       <>
+        <div className="journey-row is-slim">
+          <div className="journey-copy">
+            <strong>{pt ? "Mestre de Caça" : "Hunt Master"} · {TRADES.hunting[lang]} {hunting.level}</strong>
+            <Meter value={hunting.next ? hunting.xp : 1} max={hunting.next || 1} />
+            <span className="journey-reward">
+              {hunting.level < ELITE_HUNTING ? (pt ? `No nível ${ELITE_HUNTING}, ele libera a caçada de elite: presa mais forte, prêmio em dobro.` : `At level ${ELITE_HUNTING} he opens the elite hunt: stronger prey, double prize.`) : pt ? "A tarefa com estrela é a caçada de elite." : "The task with a star is the elite hunt."}
+            </span>
+          </div>
+        </div>
         {active ? (
           <div className="journey-row is-active">
             <MonsterPortrait id={active.templateId} />
@@ -187,7 +204,7 @@ export function JourneyModal({
                 {monsterName(active.templateId)} {active.progress}/{active.required}
               </strong>
               <Meter value={active.progress} max={active.required} />
-              {reward(active.templateId, active.required)}
+              {reward(active.templateId, active.required, active.elite)}
             </div>
             <button type="button" className="btn btn-compact" onClick={() => onAction({ type: "contract_drop" })}>
               {pt ? "Largar" : "Drop"}
@@ -199,9 +216,9 @@ export function JourneyModal({
               <MonsterPortrait id={offer.templateId} />
               <div className="journey-copy">
                 <strong>
-                  {pt ? "Derrotar" : "Defeat"} {offer.required}x {monsterName(offer.templateId)}
+                  {offer.elite ? "★ " : ""}{pt ? "Derrotar" : "Defeat"} {offer.required}x {monsterName(offer.templateId)}
                 </strong>
-                {reward(offer.templateId, offer.required)}
+                {reward(offer.templateId, offer.required, offer.elite)}
               </div>
               <button
                 type="button"
@@ -216,7 +233,7 @@ export function JourneyModal({
           ))
         )}
         <div className="faint">
-          {pt ? `Contratos cumpridos: ${progress.contractsDone}` : `Contracts completed: ${progress.contractsDone}`}
+          {pt ? `Tarefas cumpridas: ${progress.contractsDone}` : `Contracts completed: ${progress.contractsDone}`}
         </div>
         <div className="log-title">{pt ? "MISSÕES DA VILA" : "VILLAGE QUESTS"}</div>
         {quests.map((quest) => (
@@ -233,7 +250,7 @@ export function JourneyModal({
 
   const materialRow = () => (
     <div className="material-row">
-      {(Object.keys(MATERIALS) as MaterialId[]).map((id) => (
+      {(Object.keys(MATERIALS) as MaterialId[]).filter((id) => progress.materials[id] || ["hide", "ore", "tusk", "silk", "wood", "fiber"].includes(id)).map((id) => (
         <div key={id} className="material-chip" title={pt ? `Vem de: ${MATERIALS[id].fromPt}` : `From: ${MATERIALS[id].from}`}>
           <MaterialIcon id={id} />
           <strong>{progress.materials[id] ?? 0}</strong>
@@ -357,7 +374,7 @@ export function JourneyModal({
   const shop = () => (
     <>
       {SHOP_ITEMS.map((id) => ITEMS[id])
-        .filter((item) => !item.allowedVocations || item.allowedVocations.includes(player.vocation))
+        .filter((item) => (!item.allowedVocations || item.allowedVocations.includes(player.vocation)) && (!item.make || gearFits(player, item)))
         .map((item) => (
           <div key={item.id} className="journey-row is-slim">
             <ItemIcon item={item} />
@@ -493,11 +510,11 @@ export function JourneyModal({
             {notice}
           </div>
         ) : null}
-        {!inVillage && tab !== "bestiary" && tab !== "story" ? (
+        {!inVillage && tab !== "bestiary" && tab !== "story" && tab !== "gather" ? (
           <div className="journey-notice">{pt ? "Volte à Vila Segura para negociar." : "Return to Safe Village to do business."}</div>
         ) : null}
         <div className="journey-list">
-          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : bestiary()}
+          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : bestiary()}
         </div>
       </div>
     </div>

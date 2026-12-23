@@ -319,7 +319,7 @@ function resolveNumberedOption(
 const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
   [/^(?:abrir |ver )?(?:o |a )?(?:historia|diario|missoes|missao|story|journal|quests?|quest log)$/, "story"],
   [/^(?:abrir |ver )?(?:oficios?|coletas|capas?|maestrias?|gathering|crafts|capes?)$/, "gather"],
-  [/^(?:abrir |ver )?(?:contratos?|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
+  [/^(?:abrir |ver )?(?:contratos?|cacadas?|tarefas?|mestre de caca|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
   [/^(?:abrir |ver )?(?:oficina|criar|criar itens?|criacao|criacao de itens|craft|crafting|workshop)$/, "craft"],
   [/^(?:abrir |ver )?(?:forja|forjar|ferreiro|forge|blacksmith)$/, "forge"],
   [/^(?:abrir |ver )?(?:mercador|loja|vender|shop|merchant|sell)$/, "shop"],

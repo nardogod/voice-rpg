@@ -2,6 +2,7 @@ import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coin
 import { canCarry, overweightMessage } from "./capacity";
 import { MAX_QUALITY, craftItem, craftableUpgrade } from "./crafting";
 import { ITEMS, MONSTERS } from "../content/data";
+import { tradeSkill, trainTrade } from "./gathering";
 import { canMeet, questDrops, sanitizeStory, storyGoal } from "../adventure/story";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
 
@@ -160,7 +161,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     forge: pick(source.forge, (id) => canForge(ITEMS[id]), MAX_FORGE),
     contract:
       saved && saved.templateId in MONSTERS && required > 0
-        ? { templateId: saved.templateId, required, progress: count(saved.progress, required - 1) }
+        ? { templateId: saved.templateId, required, progress: count(saved.progress, required - 1), ...(saved.elite ? { elite: true } : {}) }
         : null,
     contractsDone: count(source.contractsDone),
     craftXp: count(source.craftXp),
@@ -197,18 +198,24 @@ export interface ContractOffer {
   xp: number;
   material: MaterialId;
   materialQty: number;
+  /** Only for a trained hunter: harder, and it pays double and in dust. */
+  elite?: boolean;
+  /** Experience in Hunting. */
+  hunting: number;
 }
 
-export function contractFor(templateId: string, required: number): ContractOffer {
+export function contractFor(templateId: string, required: number, elite = false): ContractOffer {
   const tpl = MONSTERS[templateId];
   const [material] = MATERIAL_DROPS[templateId];
   return {
     templateId,
     required,
-    gold: Math.round(((tpl.minGold + tpl.maxGold) / 2) * required),
-    xp: Math.round(tpl.xp * required * 0.5),
+    ...(elite ? { elite } : {}),
+    hunting: Math.round(tpl.level * (tpl.boss ? 6 : 1) * required * (elite ? 24 : 12)),
+    gold: Math.round(((tpl.minGold + tpl.maxGold) / 2) * required * (elite ? 2 : 1)),
+    xp: Math.round(tpl.xp * required * (elite ? 1 : 0.5)),
     material,
-    materialQty: Math.ceil(required / 2),
+    materialQty: Math.ceil(required / 2) * (elite ? 2 : 1),
   };
 }
 
@@ -217,10 +224,23 @@ export function contractOffers(player: PlayerState): ContractOffer[] {
   const done = player.progress.contractsDone;
   const ids = Object.keys(MONSTER_LEVEL).filter((id) => MONSTER_LEVEL[id] <= player.level + 1 && canMeet(player, id));
   const recent = ids.slice(-5);
-  return Array.from({ length: Math.min(3, recent.length) }, (_, i) => {
+  const offers = Array.from({ length: Math.min(3, recent.length) }, (_, i) => {
     const templateId = recent[(done + i) % recent.length];
     return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 3 + ((done + i) % 3));
   });
+  const elite = eliteFor(player, offers.map((offer) => offer.templateId));
+  return elite ? [...offers, elite] : offers;
+}
+
+/** From this level of Hunting on, the Hunt Master has a fourth task: stronger prey, or a boss. */
+export const ELITE_HUNTING = 10;
+function eliteFor(player: PlayerState, taken: string[]): ContractOffer | null {
+  const { level } = tradeSkill(player, "hunting");
+  if (level < ELITE_HUNTING) return null;
+  const reach = player.level + 1 + Math.floor(level / 10);
+  const prey = Object.keys(MONSTER_LEVEL).filter((id) => MONSTER_LEVEL[id] <= reach && canMeet(player, id) && !taken.includes(id)).slice(-4);
+  const templateId = prey[player.progress.contractsDone % prey.length];
+  return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 6 + (player.progress.contractsDone % 4), true);
 }
 
 export function recordKill(
@@ -253,17 +273,20 @@ export function recordKill(
     );
   }
 
+  let hunted = 0;
   let { contract, contractsDone } = progress;
   if (contract?.templateId === templateId) {
     contract = { ...contract, progress: contract.progress + 1 };
     if (contract.progress >= contract.required) {
-      const reward = contractFor(templateId, contract.required);
+      const reward = contractFor(templateId, contract.required, contract.elite);
+      hunted = reward.hunting;
+      if (reward.elite) give("dust", 5);
       gold += reward.gold;
       xp += reward.xp;
       lines.push(
         pt
-          ? `Contrato cumprido! +${reward.gold}g, +${reward.xp} XP. Há novos contratos na vila.`
-          : `Contract complete! +${reward.gold}g, +${reward.xp} XP. New contracts await in the village.`,
+          ? `Tarefa de caça cumprida! +${reward.gold}g, +${reward.xp} XP. O Mestre de Caça tem novas tarefas na vila.`
+          : `Hunt task complete! +${reward.gold}g, +${reward.xp} XP. The Hunt Master has new tasks in the village.`,
       );
       give(reward.material, reward.materialQty);
       contract = null;
@@ -272,11 +295,14 @@ export function recordKill(
   }
   const found = questDrops({ ...player, progress: { ...progress, kills: { ...progress.kills, [templateId]: kills } } }, templateId, lang);
   lines.push(...found.lines);
+  const paid: PlayerState = {
+    ...found.player,
+    progress: { ...found.player.progress, kills: { ...progress.kills, [templateId]: kills }, materials, contract, contractsDone },
+  };
+  const trained = hunted > 0 ? trainTrade(paid, "hunting", hunted, lang) : { player: paid, line: null };
+  if (trained.line) lines.push(trained.line);
   return {
-    player: {
-      ...found.player,
-      progress: { ...found.player.progress, kills: { ...progress.kills, [templateId]: kills }, materials, contract, contractsDone },
-    },
+    player: trained.player,
     gold,
     xp,
     lines,
@@ -362,18 +388,18 @@ export function applyJourneyAction(
   const progress = player.progress;
 
   if (action.type === "contract_take") {
-    if (progress.contract) return fail("Termine ou largue o contrato atual primeiro.", "Finish or drop your current contract first.");
+    if (progress.contract) return fail("Termine ou largue a tarefa atual primeiro.", "Finish or drop your current contract first.");
     const offer = contractOffers(player).find((entry) => entry.templateId === action.templateId);
-    if (!offer) return fail("Esse contrato não está disponível.", "That contract is not available.");
+    if (!offer) return fail("Essa tarefa não está disponível.", "That contract is not available.");
     const monster = MONSTERS[offer.templateId];
     return {
       ok: true,
       player: {
         ...player,
-        progress: { ...progress, contract: { templateId: offer.templateId, required: offer.required, progress: 0 } },
+        progress: { ...progress, contract: { templateId: offer.templateId, required: offer.required, progress: 0, ...(offer.elite ? { elite: true } : {}) } },
       },
       message: pt
-        ? `Contrato aceito: derrote ${offer.required}x ${monster.namePt}.`
+        ? `Tarefa aceita: derrote ${offer.required}x ${monster.namePt}.`
         : `Contract accepted: defeat ${offer.required}x ${monster.name}.`,
     };
   }

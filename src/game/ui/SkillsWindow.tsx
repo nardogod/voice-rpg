@@ -1,3 +1,4 @@
+import { PATHS, PATH_DUST, PATH_IDS, PATH_LEVEL } from "../combat/paths";
 import { aidRange } from "../combat/coop";
 import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
@@ -12,7 +13,7 @@ import { SKILL_IDS, SKILL_LABELS, skillProgressPct, triesForNextSkill, weaponSki
 import { SkillIcon, SpellIcon } from "../art/spellIcons";
 import { spellBlurb, spellBook, type SpellBookEntry } from "../player/skillTree";
 import { healPowerBonus, spellPowerBonus } from "../combat/stats";
-import type { Lang, PlayerState, SkillId, SpellDef } from "../types";
+import type { Lang, PathId, PlayerState, SkillId, SpellDef } from "../types";
 import { spellHitDamage } from "../combat/vocations";
 
 export type SkillsTab = "skills" | "spells";
@@ -53,6 +54,7 @@ export function SkillsWindow({
   onTab,
   onClose,
   onLearn,
+  onPath,
 }: {
   tab: SkillsTab;
   lang: Lang;
@@ -62,6 +64,7 @@ export function SkillsWindow({
   onTab: (tab: SkillsTab) => void;
   onClose: () => void;
   onLearn: (spell: SpellDef) => void;
+  onPath: (path: PathId) => void;
 }) {
   const pt = lang === "pt";
   const gold = goldFromStacks(player.inventory);
@@ -170,8 +173,31 @@ export function SkillsWindow({
         </div>
       );
     };
+    const paths = player.branch === "elemental" && player.level >= PATH_LEVEL ? (
+      <>
+        <h3 className="skill-section">{player.progress.path ? (pt ? `Seu caminho: ${PATHS[player.progress.path].pt}` : `Your path: ${PATHS[player.progress.path].en}`) : pt ? "Escolha o seu caminho" : "Choose your path"}</h3>
+        {PATH_IDS.map((id) => (
+          <div key={id} className="journey-row is-slim" data-testid={`path-${id}`}>
+            <SpellIcon spellId={PATHS[id].spells[0]} size={32} />
+            <div className="journey-copy">
+              <strong>{PATHS[id][lang]}</strong>
+              <span className="spell-note">{PATHS[id].gift[lang]}</span>
+            </div>
+            {player.progress.path === id ? (
+              <span className="spell-note">{pt ? "Escolhido" : "Chosen"}</span>
+            ) : (
+              <button type="button" className="btn btn-primary btn-compact" disabled={!inVillage || (Boolean(player.progress.path) && (player.progress.materials.dust ?? 0) < PATH_DUST)} onClick={() => onPath(id)}>
+                {!inVillage ? (pt ? "Só na vila" : "Village only") : player.progress.path ? (pt ? "Trocar" : "Change") : pt ? "Seguir" : "Walk"}
+                <small>{player.progress.path ? `${player.progress.materials.dust ?? 0}/${PATH_DUST} ${pt ? "poeira" : "dust"}` : pt ? "Grátis" : "Free"}</small>
+              </button>
+            )}
+          </div>
+        ))}
+      </>
+    ) : null;
     return (
       <>
+        {paths}
         <h3 className="skill-section">{pt ? "Suas magias" : "Your spells"}</h3>
         {known.map(row)}
         <h3 className="skill-section">{pt ? "Para aprender com o Mestre de Magias" : "To learn from the Spell Trainer"}</h3>

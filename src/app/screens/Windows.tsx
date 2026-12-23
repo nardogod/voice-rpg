@@ -92,6 +92,7 @@ export function Windows({ app }: { app: App }) {
           notice={skillsNotice}
           onTab={openSkills}
           onClose={closeSkills}
+          onPath={(path) => setSkillsNotice(runAction({ type: "choose_path", path }))}
           onLearn={(spell) => {
             const result = tryLearnSpell(gameRef.current, spell.id, lang);
             gameRef.current = result.state;
