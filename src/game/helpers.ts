@@ -16,7 +16,7 @@ import {
 import { starterLearnedSpells } from "./spells";
 import { starterSkills } from "./skills";
 import { basicAttackBonus, combatStats, vocationPools } from "./stats";
-import { weaponAllowedFor } from "./weapons";
+import { equipBlock } from "./weapons";
 import type {
   BranchId,
   CombatEffects,
@@ -183,7 +183,7 @@ export function applyEquip(player: PlayerState, item: ItemDef): PlayerState {
   const slot = slotForItem(item);
   if (!slot) return player;
   if (berserkerCannotUseShield(player, item)) return player;
-  if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return player;
+  if (equipBlock(player, item, "pt")) return player;
   const current = slot === "ring" ? player.equippedRing : player.equipment[slot];
   if (current?.id === item.id) return player;
   // The new piece leaves the bag and the old one takes its place there.
@@ -393,4 +393,13 @@ export function isNearTile(px: number, py: number, target: TileType): boolean {
     }
   }
   return false;
+}
+
+/** The potion a quick button drinks: a strong one only when it would not go to waste. */
+export function quickPotion(player: PlayerState, restores: "healHp" | "healMana"): { item: ItemDef; qty: number } {
+  const [plain, strong] = restores === "healHp" ? [ITEMS.health_potion, ITEMS.strong_health_potion] : [ITEMS.mana_potion, ITEMS.strong_mana_potion];
+  const missing = restores === "healHp" ? player.maxHp - player.hp : player.maxMana - player.mana;
+  const plainQty = inventoryQty(player.inventory, plain.id);
+  const strongQty = inventoryQty(player.inventory, strong.id);
+  return { item: strongQty > 0 && (missing > 30 || plainQty === 0) ? strong : plain, qty: plainQty + strongQty };
 }

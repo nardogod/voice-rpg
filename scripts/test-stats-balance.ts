@@ -32,7 +32,7 @@ const branches: Array<{ vocation: VocationId; branch: BranchId }> = [
   { vocation: "mage", branch: "curse" },
   { vocation: "healer", branch: "classic" },
   { vocation: "healer", branch: "naturalist" },
-  { vocation: "archer", branch: "sniper" },
+  { vocation: "archer", branch: "assassin" },
   { vocation: "archer", branch: "hunter" },
 ];
 
@@ -74,8 +74,8 @@ const mage = createInitialState("mage", true, "pt", "elemental").player;
 const withVortex = applyEquip(mage, ITEMS.wand_of_vortex);
 assert(combatStats(withVortex).mag > combatStats(mage).mag, "equipping Wand of Vortex raises live MAG");
 
-const sniper = createInitialState("archer", true, "pt", "sniper").player;
-assert(combatStats(sniper).arq >= 14, "sniper live ARQ includes the Sniper Bow", combatStats(sniper).arq);
+const assassin = createInitialState("archer", true, "pt", "assassin").player;
+assert(combatStats(assassin).arq >= 14, "assassin live ARQ includes the dagger", combatStats(assassin).arq);
 
 const berserker = createInitialState("knight", true, "pt", "berserker").player;
 const guardianDelta = levelUpDelta(guardian, 2, 3);
@@ -147,9 +147,9 @@ assert(averageHit(guardian) < spellPeak(elemental), "guardian average hit is low
   guardian: averageHit(guardian),
   elemental: spellPeak(elemental),
 });
-assert(averageHit(guardian) < meleePeak(sniper), "guardian average hit is lower than sniper peak", {
+assert(averageHit(guardian) < meleePeak(assassin), "guardian average hit is lower than assassin peak", {
   guardian: averageHit(guardian),
-  sniper: meleePeak(sniper),
+  assassin: meleePeak(assassin),
 });
 assert((ITEMS.club.maxDmg ?? 0) < (ITEMS.iron_sword.maxDmg ?? 0), "clubs deal less damage than swords");
 assert((ITEMS.mace.maxDmg ?? 0) < (ITEMS.hand_axe.maxDmg ?? 0), "even the best club stays below Hand Axe damage");
@@ -159,12 +159,12 @@ assert(spellPeak(elemental) > spellPeak(curse), "elemental spell burst beats cur
 });
 assert(healPeak(classic) > healPeak(naturalist), "classic healer has stronger direct heals than naturalist");
 assert(NATURALIST_REGEN > 0, "naturalist keeps combat regen");
-assert(meleePeak(sniper) > meleePeak(hunter), "sniper ranged peak beats hunter", {
-  sniper: meleePeak(sniper),
+assert(meleePeak(assassin) > meleePeak(hunter), "assassin ranged peak beats hunter", {
+  assassin: meleePeak(assassin),
   hunter: meleePeak(hunter),
 });
-assert(incomingDamage(sniper, 8) > incomingDamage(hunter, 8), "sniper is frailer in melee than hunter", {
-  sniper: incomingDamage(sniper, 8),
+assert(incomingDamage(assassin, 8) > incomingDamage(hunter, 8), "assassin is frailer in melee than hunter", {
+  assassin: incomingDamage(assassin, 8),
   hunter: incomingDamage(hunter, 8),
 });
 assert(elemental.maxHp < classic.maxHp, "elemental mage is frailer than classic healer");

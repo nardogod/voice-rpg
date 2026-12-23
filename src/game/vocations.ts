@@ -35,10 +35,10 @@ export const EFFECT_TURNS = 3;
 export const WEAKEN_TURNS = 2;
 /** Skills with a weapon carry a fight; plain swings alone do not. */
 export const BASIC_SCALE = 0.7;
-export const RAGE_BONUS = 1.6;
+export const RAGE_BONUS = 1.5;
 export const MARK_BONUS = 1.3;
 /** Below this share of its health, a monster takes double damage from finishing blows. */
-export const EXECUTE_BELOW = 0.35;
+export const EXECUTE_BELOW = 0.4;
 export const GUARDIAN_DEFENSE = 3;
 export const BERSERKER_ATTACK = 2;
 
@@ -63,7 +63,7 @@ export const BRANCH_IDS: BranchId[] = [
   "curse",
   "classic",
   "naturalist",
-  "sniper",
+  "assassin",
   "hunter",
 ];
 
@@ -91,7 +91,7 @@ const BRANCH_ALIASES: Array<{ branch: BranchId; names: string[] }> = [
   { branch: "curse", names: ["curse", "maldicao"] },
   { branch: "classic", names: ["classic healer", "classic", "curandeiro classico"] },
   { branch: "naturalist", names: ["naturalist", "naturalista"] },
-  { branch: "sniper", names: ["sniper", "atirador"] },
+  { branch: "assassin", names: ["assassin", "assassino", "assassina"] },
   { branch: "hunter", names: ["hunter", "cacador"] },
 ];
 
@@ -113,6 +113,8 @@ export function defaultBranchFor(vocation: VocationId): BranchId {
 }
 
 export function migrateBranchId(vocation: VocationId, value: string | null | undefined): BranchId {
+  // The Assassin took the place of the Sniper.
+  if (value === "sniper") return migrateBranchId(vocation, "assassin");
   if (isBranchId(value) && BRANCHES[value].vocation === vocation) return value;
   return defaultBranchFor(vocation);
 }
@@ -180,7 +182,7 @@ export function spellHit(
   bonus: number,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * (effects.markTicks > 0 ? MARK_BONUS : 1));
+  return Math.round(spellHitDamage(spell, rolled, bonus) * finishing * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1));
 }
 
 export function drainedHealth(spell: SpellDef, damage: number): number {
@@ -213,9 +215,9 @@ export function basicAttackDamage(
   _levelBonus = 0,
   gearAtk = 0,
 ): number {
-  const precise = player.branch === "sniper" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
+  const precise = player.branch === "assassin" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
   const raw = (precise + gearAtk) * BASIC_SCALE;
-  return Math.max(1, player.branch === "guardian" ? Math.floor(raw * 0.75) : Math.round(raw));
+  return Math.max(1, Math.round(raw));
 }
 
 export function monsterMissesFromControl(effects: CombatEffects): boolean {
@@ -243,7 +245,7 @@ export function manaPerTurn(player: PlayerState): number {
   return MANA_PER_TURN[player.vocation] + Math.floor(player.level / 4);
 }
 
-const MANA_PER_TURN: Record<VocationId, number> = { knight: 1, archer: 2, mage: 3, healer: 3 };
+const MANA_PER_TURN: Record<VocationId, number> = { knight: 2, archer: 2, mage: 3, healer: 3 };
 
 export function tickCombatEffects(
   state: GameState,

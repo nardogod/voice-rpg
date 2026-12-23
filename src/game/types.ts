@@ -7,7 +7,7 @@ export type BranchId =
   | "curse"
   | "classic"
   | "naturalist"
-  | "sniper"
+  | "assassin"
   | "hunter";
 export type SpellEffect =
   | "shield_slam"
@@ -38,7 +38,7 @@ export type ItemKind =
   | "boots"
   | "shield"
   | "coin";
-export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow";
+export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow" | "dagger";
 export type SkillId = "sword" | "axe" | "club" | "distance" | "shielding" | "magic";
 
 export interface SkillProgress {
@@ -49,6 +49,7 @@ export interface SkillProgress {
 export type SkillsState = Record<SkillId, SkillProgress>;
 export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" | "ice" | "holy";
 export type ItemShape =
+  | "dagger"
   | "helmet"
   | "hat"
   | "armor"
@@ -184,6 +185,8 @@ export interface ItemDef {
   weight: number;
   weaponFamily?: WeaponFamily;
   allowedVocations?: VocationId[];
+  /** Character level needed to wear it. */
+  minLevel?: number;
   visual: ItemVisual;
   value: number;
   aliases: string[];
@@ -332,16 +335,21 @@ export interface ProgressState {
   forge: Record<string, number>;
   contract: { templateId: string; required: number; progress: number } | null;
   contractsDone: number;
+  /** Total experience in the crafting trade. */
+  craftXp: number;
+  /** Best quality crafted so far, by item id. */
+  quality: Record<string, number>;
 }
 
 export type JourneyAction =
   | { type: "contract_take"; templateId: string }
   | { type: "contract_drop" }
   | { type: "forge"; itemId: string }
+  | { type: "craft"; itemId: string }
   | { type: "shop_buy"; itemId: string }
   | { type: "shop_sell"; itemId: string };
 
-export type JourneyTab = "contracts" | "forge" | "shop" | "bestiary";
+export type JourneyTab = "contracts" | "craft" | "forge" | "shop" | "bestiary";
 
 export interface PlayerState {
   vocation: VocationId;

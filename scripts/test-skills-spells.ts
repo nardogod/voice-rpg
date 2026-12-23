@@ -64,7 +64,7 @@ const branches: Array<{ vocation: VocationId; branch: BranchId }> = [
   { vocation: "mage", branch: "curse" },
   { vocation: "healer", branch: "classic" },
   { vocation: "healer", branch: "naturalist" },
-  { vocation: "archer", branch: "sniper" },
+  { vocation: "archer", branch: "assassin" },
   { vocation: "archer", branch: "hunter" },
 ];
 
@@ -130,8 +130,8 @@ const swordKnight = {
 };
 assert(trainWeaponSkill(swordKnight, "pt").player.skills.sword.tries === 1, "sword attacks advance Sword Fighting");
 
-const archer = createInitialState("archer", true, "pt", "sniper");
-assert(trainWeaponSkill(archer.player, "pt").player.skills.distance.tries === 1, "bow attacks advance Distance Fighting");
+const archer = createInitialState("archer", true, "pt", "assassin");
+assert(trainWeaponSkill(archer.player, "pt").player.skills.distance.tries === 1, "dagger attacks advance Distance Fighting");
 
 const shielded = trainShielding(knight.player, "pt");
 assert(shielded.player.skills.shielding.tries === 1, "blocking with a shield advances Shielding");

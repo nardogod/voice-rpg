@@ -68,7 +68,7 @@ const branches: BranchId[] = [
   "curse",
   "classic",
   "naturalist",
-  "sniper",
+  "assassin",
   "hunter",
 ];
 
@@ -96,7 +96,7 @@ for (const vocation of vocations) {
 assert(createInitialState("mage", true, "pt").player.equippedWeapon?.id === "apprentice_wand", "mage starter is the low-damage wand");
 assert((ITEMS.apprentice_wand.maxDmg ?? 0) < (ITEMS.wand_of_vortex.maxDmg ?? 0), "apprentice wand hits softer than Vortex");
 assert(createInitialState("healer", true, "pt").player.equippedWeapon?.weaponFamily === "rod", "healer starts with a rod");
-assert(createInitialState("archer", true, "pt", "sniper").player.equippedWeapon?.weaponFamily === "bow", "sniper starts with a bow");
+assert(createInitialState("archer", true, "pt", "assassin").player.equippedWeapon?.weaponFamily === "dagger", "assassin starts with a dagger");
 assert(createInitialState("archer", true, "pt", "hunter").player.equippedWeapon?.id === "hunter_bow", "hunter starts with Hunter Bow");
 assert(createInitialState("knight", true, "pt", "berserker").player.equippedWeapon?.id === "hand_axe", "berserker starts with Hand Axe");
 
@@ -112,17 +112,17 @@ assert(BRANCHES.curse.spells.some((spell) => spell.effect === "poison"), "curse 
 assert(BRANCHES.curse.spells.some((spell) => spell.effect === "blind"), "curse has Blind/Mute");
 assert(BRANCHES.classic.spells.slice(0, 2).every((spell) => spell.kind === "heal"), "classic healer has direct heals");
 assert(BRANCHES.naturalist.spells.some((spell) => spell.kind === "damage"), "naturalist has nature damage");
-assert(BRANCHES.sniper.spells.some((spell) => spell.effect === "precision"), "sniper has Precision Shot");
+assert(BRANCHES.assassin.spells.some((spell) => spell.effect === "precision"), "assassin has Shadow Strike");
 assert(BRANCHES.hunter.spells.some((spell) => spell.effect === "snare"), "hunter has Snare");
 assert(BRANCHES.hunter.spells.some((spell) => spell.effect === "double_shot"), "hunter has Double Shot");
 
-const precision = BRANCHES.sniper.spells[0];
+const precision = BRANCHES.assassin.spells[0];
 assert(spellHitDamage(precision, 1, 0) === precision.maxVal * 2, "precision shot always crits for double max");
 assert(spellHitDamage(BRANCHES.hunter.spells[0], 6, 0) === 12, "double shot deals two hits");
 assert(
-  basicAttackDamage(createInitialState("archer", true, "pt", "sniper").player, 1, 0, 0) ===
-    Math.round((ITEMS.sniper_bow.maxDmg ?? 0) * BASIC_SCALE),
-  "sniper basic shots use max weapon damage",
+  basicAttackDamage(createInitialState("archer", true, "pt", "assassin").player, 1, 0, 0) ===
+    Math.round((ITEMS.assassin_dagger.maxDmg ?? 0) * BASIC_SCALE),
+  "assassin basic shots use max weapon damage",
 );
 
 let poisonState = withMonster(createInitialState("mage", true, "pt", "curse"));
@@ -187,7 +187,7 @@ assert(
   parseCommand("escolher cacador", {
     lang: "pt",
     vocation: "archer",
-    branch: "sniper",
+    branch: "assassin",
     inventory: createInitialState("archer", true, "pt").player.inventory,
     inVillage: true,
   })?.type === "class_switch",
@@ -285,7 +285,7 @@ const execution = spellOf("berserker", "execute");
 assert(spellHit(EMPTY_EFFECTS, execution, wounded, 30, 0) === 2 * spellHit(EMPTY_EFFECTS, execution, { hp: 90, maxHp: 100 }, 30, 0), "finishing blows double on a weak monster");
 assert(drainedHealth(spellOf("curse", "life_drain"), 21) === 11 && drainedHealth(execution, 21) === 0, "only draining spells heal");
 const cried = effectsAfterCast(EMPTY_EFFECTS, spellOf("berserker", "battle_cry"));
-assert(basicHit(cried, 10) === 16 && cooldownLeft(cried, "battle_cry") === 5, "battle cry strengthens attacks and has to recharge");
+assert(basicHit(cried, 10) === 15 && cooldownLeft(cried, "battle_cry") === 5, "battle cry strengthens attacks and has to recharge");
 let resting = cried;
 for (let turn = 0; turn < 5; turn += 1) resting = decayControlEffects(resting);
 assert(cooldownLeft(resting, "battle_cry") === 0 && resting.rageTicks === 0, "buffs and waits run out");

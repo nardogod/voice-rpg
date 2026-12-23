@@ -24,6 +24,7 @@ import {
 import {
   canReach,
   canSpendAction,
+  isInstant,
   findKiteStep,
   spendAction,
   startCombatTurn,
@@ -40,7 +41,7 @@ import {
   spellPowerBonus,
 } from "./game/stats";
 import { nearbyGravestone, recoverGravestone } from "./game/gravestone";
-import { weaponAllowedFor, weaponRestrictionMessage } from "./game/weapons";
+import { equipBlock } from "./game/weapons";
 import {
   claimAfkHunt,
   finishAfkHuntNow,
@@ -87,6 +88,7 @@ import {
   applyEquip,
   applyUnequip,
   createInitialState,
+  quickPotion,
   equipmentAttackBonus,
   findInBag,
   findOwnedItemByQuery,
@@ -2234,6 +2236,7 @@ export default function App() {
           action.type === "contract_take" ||
           action.type === "contract_drop" ||
           action.type === "forge" ||
+          action.type === "craft" ||
           action.type === "shop_buy" ||
           action.type === "shop_sell"
         ) {
@@ -2248,7 +2251,7 @@ export default function App() {
                     curLang === "pt" ? "REGRA BLOQUEADA: Volte para a Vila Segura." : "RULE BLOCKED: Return to Safe Village.",
                 };
           spokenSummary = result.message;
-          queueSfx(result.ok ? (action.type === "forge" ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
+          queueSfx(result.ok ? (action.type === "forge" || action.type === "craft" ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
           return {
             ...prev,
             player: result.player,
@@ -2360,8 +2363,9 @@ export default function App() {
               nextLogId: logId,
             };
           }
-          if (found.item.kind === "weapon" && !weaponAllowedFor(prev.player, found.item)) {
-            const msg = weaponRestrictionMessage(prev.player, curLang);
+          const blocked = equipBlock(prev.player, found.item, curLang);
+          if (blocked) {
+            const msg = blocked;
             spokenSummary = msg;
             queueSfx(playBlockedSfx);
             return {
@@ -2772,7 +2776,7 @@ export default function App() {
           }
 
           if (activeMonster) {
-            const gate = canSpendAction(prev.combatTurn ?? startCombatTurn(), "spell");
+            const gate = canSpendAction(prev.combatTurn ?? startCombatTurn(), isInstant(sp) ? "other" : "spell");
             const wait = cooldownLeft(prev.effects, sp.id);
             if (!gate.ok || wait > 0) {
               const pt = curLang === "pt";
@@ -2865,16 +2869,7 @@ export default function App() {
             logs = addLog(logs, "system", shMsg);
             spokenSummary = shMsg;
             if (activeMonster) {
-              const turn = spendAction(prev.combatTurn ?? startCombatTurn(), "spell");
-              if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
-              return {
-                ...prev,
-                player: nextPlayer,
-                combatTurn: { ...turn, autoAttack: false },
-                effects: effectsAfterCast(prev.effects, sp),
-                logs,
-                nextLogId: logId,
-              };
+              return { ...prev, player: nextPlayer, effects: effectsAfterCast(prev.effects, sp), logs, nextLogId: logId };
             }
             return {
               ...prev,
@@ -3045,6 +3040,11 @@ export default function App() {
   );
 
   runActionRef.current = runAction;
+
+  const drink = useCallback(
+    (restores: "healHp" | "healMana") => runAction({ type: "use_item", itemQuery: quickPotion(gameRef.current.player, restores).item.name }),
+    [runAction],
+  );
 
   const onlinePeers = useCallback(() => Object.values(peersRef.current), []);
 
@@ -4137,8 +4137,8 @@ export default function App() {
         const hotkeys: Record<string, () => void> = {
           "1": () => runAction({ type: "attack" }),
           "2": () => runAction({ type: "spell", spell: STARTER_SPELL }),
-          "5": () => runAction({ type: "use_item", itemQuery: "health potion" }),
-          "6": () => runAction({ type: "use_item", itemQuery: "mana potion" }),
+          "5": () => drink("healHp"),
+          "6": () => drink("healMana"),
           "7": () => runAction({ type: "flee" }),
           j: () => openJourney("contracts"),
           b: () => openJourney("bestiary"),
@@ -4900,25 +4900,25 @@ export default function App() {
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "use_item", itemQuery: "health potion" })}
+            onClick={() => drink("healHp")}
           >
             <kbd>5</kbd>
-            <ItemIcon item={ITEMS.health_potion} size={24} />
+            <ItemIcon item={quickPotion(game.player, "healHp").item} size={24} />
             <span>
               {lang === "pt" ? "Poção HP" : "HP Potion"}
-              <small>x{game.player.inventory.find((entry) => entry.item.id === "health_potion")?.qty ?? 0}</small>
+              <small>x{quickPotion(game.player, "healHp").qty}</small>
             </span>
           </button>
           <button
             type="button"
             className="btn"
-            onClick={() => runAction({ type: "use_item", itemQuery: "mana potion" })}
+            onClick={() => drink("healMana")}
           >
             <kbd>6</kbd>
-            <ItemIcon item={ITEMS.mana_potion} size={24} />
+            <ItemIcon item={quickPotion(game.player, "healMana").item} size={24} />
             <span>
               {lang === "pt" ? "Poção MP" : "MP Potion"}
-              <small>x{game.player.inventory.find((entry) => entry.item.id === "mana_potion")?.qty ?? 0}</small>
+              <small>x{quickPotion(game.player, "healMana").qty}</small>
             </span>
           </button>
           <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
@@ -4960,6 +4960,7 @@ export default function App() {
           {(
             [
               ["contracts", "Contratos", "Contracts"],
+              ["craft", "Criar Itens", "Craft"],
               ["forge", "Forja", "Forge"],
               ["shop", "Mercador", "Merchant"],
             ] as const
@@ -5020,7 +5021,7 @@ export default function App() {
                 ["mage", "curse"],
                 ["healer", "classic"],
                 ["healer", "naturalist"],
-                ["archer", "sniper"],
+                ["archer", "assassin"],
                 ["archer", "hunter"],
               ] as Array<[VocationId, BranchId]>
             ).map(([vocation, branchId]) => (
@@ -5431,7 +5432,7 @@ export default function App() {
           <div className="inv-list">
             {game.player.inventory.map((entry: InventoryEntry) => {
               const incompatible =
-                entry.item.kind === "weapon" && !weaponAllowedFor(game.player, entry.item);
+                equipBlock(game.player, entry.item, lang) !== null;
               const label = lang === "pt" ? entry.item.namePt : entry.item.name;
               return (
                 <div key={entry.item.id} className={`inv-row${incompatible ? " is-incompatible" : ""}`}>
@@ -5649,7 +5650,7 @@ export default function App() {
                       ["mage", "curse"],
                       ["healer", "classic"],
                       ["healer", "naturalist"],
-                      ["archer", "sniper"],
+                      ["archer", "assassin"],
                       ["archer", "hunter"],
                     ] as Array<[VocationId, BranchId]>
                   ).map(([vocation, branchId]) => (

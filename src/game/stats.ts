@@ -1,6 +1,6 @@
 import { maxCap } from "./capacity";
 import { VOCATIONS } from "./data";
-import { FORGE_DEF, forgeLevel } from "./progress";
+import { gearBonus } from "./progress";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, shieldingSkillBonus } from "./skills";
 import type { BranchId, ItemDef, Lang, PlayerState, VocationId } from "./types";
 
@@ -36,7 +36,7 @@ const BRANCH_BASE: Record<BranchId, CombatStats> = {
   curse: { atk: 0, def: -1, mag: 2, arq: 0 },
   classic: { atk: 0, def: 1, mag: 2, arq: 0 },
   naturalist: { atk: 1, def: 0, mag: 1, arq: 0 },
-  sniper: { atk: 0, def: -2, mag: 0, arq: 3 },
+  assassin: { atk: 0, def: -2, mag: 0, arq: 3 },
   hunter: { atk: 1, def: 1, mag: 0, arq: 2 },
 };
 
@@ -47,7 +47,7 @@ export const BRANCH_GROWTH: Record<BranchId, LevelGrowth> = {
   curse: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 6, cap: 10 },
   classic: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 5, cap: 10 },
   naturalist: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 5, cap: 10 },
-  sniper: { atk: 1, def: 2, mag: 1, arq: 3, hp: 6, mp: 4, cap: 20 },
+  assassin: { atk: 1, def: 2, mag: 1, arq: 3, hp: 6, mp: 4, cap: 20 },
   hunter: { atk: 1, def: 2, mag: 1, arq: 2, hp: 5, mp: 4, cap: 20 },
 };
 
@@ -58,7 +58,7 @@ const BRANCH_POOL: Record<BranchId, { hp: number; mp: number }> = {
   curse: { hp: -2, mp: 2 },
   classic: { hp: 2, mp: 2 },
   naturalist: { hp: 0, mp: 0 },
-  sniper: { hp: -2, mp: 0 },
+  assassin: { hp: -2, mp: 0 },
   hunter: { hp: 0, mp: 0 },
 };
 
@@ -66,7 +66,7 @@ function gearStats(player: PlayerState): CombatStats {
   const weapon = player.equipment.weapon;
   const family = weapon?.weaponFamily;
   const melee = family === "sword" || family === "axe" || family === "club";
-  const ranged = family === "bow" || family === "spear";
+  const ranged = family === "bow" || family === "spear" || family === "dagger";
   const magic = family === "wand" || family === "rod";
   const armorDef =
     (player.equipment.head?.defBonus ?? 0) +
@@ -76,7 +76,7 @@ function gearStats(player: PlayerState): CombatStats {
     (player.equipment.shield?.defBonus ?? 0) +
     (player.equippedRing?.defBonus ?? 0) +
     [player.equipment.head, player.equipment.armor, player.equipment.legs, player.equipment.boots, player.equipment.shield].reduce(
-      (sum, item) => sum + forgeLevel(player, item) * FORGE_DEF,
+      (sum, item) => sum + gearBonus(player, item),
       0,
     );
   return {
@@ -154,7 +154,7 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
     dmg = Math.max(2, Math.ceil(dmg * 1.2));
   } else if (player.branch === "guardian") {
     dmg = Math.max(1, dmg - 1);
-  } else if (player.branch === "sniper") {
+  } else if (player.branch === "assassin") {
     dmg += 1;
   }
   if (player.shieldTurns > 0) {
@@ -166,8 +166,8 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
 export function basicAttackBonus(player: PlayerState): number {
   const stats = combatStats(player);
   const family = player.equipment.weapon?.weaponFamily;
-  const forged = forgeLevel(player, player.equipment.weapon) * 2;
-  if (family === "bow" || family === "spear") return forged + Math.floor(stats.arq / 4);
+  const forged = gearBonus(player, player.equipment.weapon);
+  if (family === "bow" || family === "spear" || family === "dagger") return forged + Math.floor(stats.arq / 4);
   if (family === "wand" || family === "rod") return forged + Math.floor(stats.mag / 5);
   return forged + Math.floor(stats.atk / 4);
 }
@@ -180,7 +180,7 @@ function spellStat(player: PlayerState): number {
 }
 
 export function spellPowerBonus(player: PlayerState, weapon: ItemDef | null): number {
-  return (weapon?.spellBonus ?? 0) + forgeLevel(player, weapon) * 2 + Math.floor(spellStat(player) / 4);
+  return (weapon?.spellBonus ?? 0) + gearBonus(player, weapon) + Math.floor(spellStat(player) / 4);
 }
 
 export function healPowerBonus(player: PlayerState): number {

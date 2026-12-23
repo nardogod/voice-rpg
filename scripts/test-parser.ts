@@ -357,7 +357,7 @@ const cases: Case[] = [
     input: "escolher arqueiro",
     ctx: { ...exploreCtx, inVillage: true },
     describe: "escolher arqueiro is recognized as a class switch",
-    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "sniper",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "hunter",
   },
   {
     input: "escolher guardião",
@@ -366,14 +366,14 @@ const cases: Case[] = [
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "knight" && cmd.branch === "guardian",
   },
   {
-    input: "escolher sniper",
+    input: "escolher assassino",
     ctx: { ...exploreCtx, vocation: "archer", branch: "hunter", inVillage: true },
-    describe: "escolher sniper switches to sniper",
-    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "sniper",
+    describe: "escolher assassino switches to assassin",
+    expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "assassin",
   },
   {
     input: "escolher caçador",
-    ctx: { ...exploreCtx, vocation: "archer", branch: "sniper", inVillage: true },
+    ctx: { ...exploreCtx, vocation: "archer", branch: "assassin", inVillage: true },
     describe: "escolher caçador switches to hunter",
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "hunter",
   },

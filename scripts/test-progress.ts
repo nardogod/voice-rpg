@@ -108,7 +108,7 @@ const BUILDS: [VocationId, BranchId, string[], string][] = [
   ["mage", "curse", ARCANE, "wand_of_dragonbreath"],
   ["healer", "classic", ARCANE, "moonlight_rod"],
   ["healer", "naturalist", ARCANE, "moonlight_rod"],
-  ["archer", "sniper", STEEL, "elven_bow"],
+  ["archer", "assassin", STEEL, "assassin_dagger"],
   ["archer", "hunter", STEEL, "elven_bow"],
 ];
 function winRate([vocation, branch, armor, weapon]: (typeof BUILDS)[number], level: number, forge: number, geared: boolean, monsterId: string) {

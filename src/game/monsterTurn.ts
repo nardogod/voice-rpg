@@ -126,6 +126,18 @@ export function executeMonsterAction(input: {
     };
   }
 
+  if (input.snared && input.actionIndex > 0) {
+    return {
+      player,
+      monster,
+      monsters,
+      text: lang === "pt" ? `${name} luta contra a armadilha e perde a ação 2/2.` : `${name} struggles in the trap and loses action 2/2.`,
+      dmg: 0,
+      kind: "blocked",
+      died: false,
+    };
+  }
+
   const target = { ...player, x: input.aggro.x, y: input.aggro.y };
   const dist = chebyshev(player.x, player.y, monster.x, monster.y);
   const inMelee = dist <= 1;

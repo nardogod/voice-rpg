@@ -20,7 +20,7 @@ export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   curse: { gear: ARCANE, weapon: "wand_of_dragonbreath" },
   classic: { gear: ARCANE, weapon: "moonlight_rod" },
   naturalist: { gear: ARCANE, weapon: "moonlight_rod" },
-  sniper: { gear: STEEL, weapon: "elven_bow" },
+  assassin: { gear: STEEL, weapon: "wolf_dagger" },
   hunter: { gear: STEEL, weapon: "elven_bow" },
 };
 
@@ -50,16 +50,22 @@ export function hero(branch: BranchId, level: number, forge: number, geared: boo
 }
 
 /** Health left in percent, or -1 for a defeat. */
-function fight(start: PlayerState, monsterId: string, healBelow: number, potions: number): number {
+function fight(start: PlayerState, monsterId: string, healBelow: number, potions: number, scale = 1): number {
   let h = start;
   let left = potions;
-  const { maxHp } = MONSTERS[monsterId];
+  const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale);
   let m: MapMonster = { uid: "t", templateId: monsterId, x: 6, y: 5, hp: maxHp, maxHp };
   let fx: CombatEffects = EMPTY_EFFECTS;
   const known: SpellDef[] = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => h.learnedSpells.includes(spell.id));
 
   for (let turn = 0; turn < 200; turn += 1) {
     let spelled = false;
+    for (const spell of known) {
+      const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && fx.rageTicks <= 0;
+      if (!wanted || m.hp < m.maxHp * 0.25 || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
+      h = { ...h, mana: h.mana - spell.manaCost, shieldTurns: spell.kind === "shield" ? shieldHits(spell) : h.shieldTurns };
+      fx = effectsAfterCast(fx, spell);
+    }
     for (let action = 0; action < 2; action += 1) {
       const ready = known.filter((spell) => !spelled && h.mana >= spell.manaCost && cooldownLeft(fx, spell.id) === 0);
       const pay = (spell: SpellDef) => {
@@ -69,6 +75,11 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
       };
       const heal = ready.filter((spell) => spell.kind === "heal").sort((a, b) => b.maxVal - a.maxVal)[0];
       const hurt = h.hp < h.maxHp * healBelow;
+      const blind = ready.find((spell) => spell.effect === "blind");
+      if (blind && fx.blindTicks < 1) {
+        pay(blind);
+        continue;
+      }
       if (hurt && heal) {
         pay(heal);
         h = { ...h, hp: Math.min(h.maxHp, h.hp + roll(heal.minVal, heal.maxVal) + healPowerBonus(h)) };
@@ -77,17 +88,6 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
       if (hurt && left > 0) {
         left -= 1;
         h = { ...h, hp: Math.min(h.maxHp, h.hp + 20) };
-        continue;
-      }
-      const guard = ready.find((spell) => spell.kind === "shield");
-      if (guard && h.shieldTurns <= 0) {
-        pay(guard);
-        h = { ...h, shieldTurns: shieldHits(guard) };
-        continue;
-      }
-      const buff = ready.find((spell) => spell.kind === "buff");
-      if (buff && action === 0 && m.hp > m.maxHp * 0.5) {
-        pay(buff);
         continue;
       }
       const weapon = h.equippedWeapon!;
@@ -101,6 +101,7 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
         (spell.effect === "weaken" && fx.weakTicks < 1 ? 15 : 0) +
         (spell.effect === "mark" && fx.markTicks < 1 ? 20 : 0) +
         (spell.effect === "drain" && hurt ? 20 : 0) +
+        (spell.effect === "snare" && fx.snareTicks < 1 ? 30 : 0) +
         (spell.effect === "blind" && fx.blindTicks < 1 ? 60 : 0);
       const best = ready.filter((spell) => spell.kind === "damage").sort((a, b) => worth(b) - worth(a))[0];
       let dmg = basic;
@@ -118,7 +119,7 @@ function fight(start: PlayerState, monsterId: string, healBelow: number, potions
     m = ticked.monsters[0];
     fx = ticked.effects;
     if (!m || m.hp <= 0) return Math.round((h.hp / h.maxHp) * 100);
-    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], rollAtk: roll, blinded: fx.blindTicks > 0, weakened: fx.weakTicks > 0, snared: fx.snareTicks > 0 });
+    const reply = simulateMonsterTurn({ player: h, monster: m, monsters: [m], rollAtk: (min, max) => Math.round(roll(min, max) * scale), blinded: fx.blindTicks > 0, weakened: fx.weakTicks > 0, snared: fx.snareTicks > 0 });
     h = reply.player;
     m = reply.monster;
     fx = decayControlEffects(fx);
@@ -147,4 +148,15 @@ export function outcome(branch: BranchId, monsterId: string, level: number, forg
       left: wins.length > 0 ? Math.round(wins.reduce((sum, left) => sum + left, 0) / wins.length) : 0,
     };
   }).sort((a, b) => b.win - a.win || b.left - a.left)[0];
+}
+
+/** Share of fights won against an orc made stronger or weaker by `scale`: a yardstick for single spells. */
+export function winShare(start: PlayerState, scale: number): number {
+  return Math.max(
+    ...HEAL_BELOW.map((limit) => {
+      let won = 0;
+      for (let i = 0; i < 40; i += 1) if (fight(start, "orc", limit, 1, scale) >= 0) won += 1;
+      return won / 40;
+    }),
+  );
 }

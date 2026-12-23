@@ -16,7 +16,6 @@ export function weaponFxKind(weapon: ItemDef | null, branch: BranchId): CombatFx
     return "earth_bolt";
   }
   if (weapon.weaponFamily === "bow") {
-    if (branch === "sniper") return "crit_arrow";
     if (branch === "hunter") return "snare_arrow";
     return "arrow";
   }
@@ -31,7 +30,7 @@ export function spellFxKind(spell: SpellDef): CombatFxKind {
   if (spell.effect === "bleed") return "bleed_slash";
   if (spell.effect === "poison" || spell.id === "thorn_lash") return "poison_bubbles";
   if (spell.effect === "blind") return "sigil";
-  if (spell.effect === "precision" || spell.id === "aimed_shot") return "crit_arrow";
+  if (spell.effect === "precision") return "crit_arrow";
   if (spell.effect === "snare") return "snare_arrow";
   if (spell.effect === "double_shot") return "arrow";
   if (spell.id === "fireball") return "fire_burst";

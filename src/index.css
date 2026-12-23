@@ -1131,10 +1131,6 @@ input {
   grid-template-columns: 1fr 1fr;
 }
 
-.journey-row.is-locked .spell-icon {
-  opacity: 0.45;
-}
-
 .stat-pills {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1840,13 +1836,13 @@ input {
 
 .journey-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 3px;
 }
 
 .journey-tabs .btn {
-  padding-inline: 2px;
-  font-size: 12px;
+  padding-inline: 1px;
+  font-size: 11.5px;
 }
 
 .journey-notice {
@@ -1925,6 +1921,10 @@ input {
 
 .journey-reward {
   gap: 3px 8px;
+}
+
+.journey-row.is-far {
+  opacity: 0.62;
 }
 
 .journey-reward > .is-missing {

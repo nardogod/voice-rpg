@@ -5,8 +5,7 @@ import type {
   Direction,
   ItemDef,
   MapMonster,
-  PlayerState,
-} from "./types";
+  PlayerState, SpellDef } from "./types";
 
 export const ACTIONS_PER_TURN = 2;
 
@@ -110,6 +109,11 @@ export function stepMonsterToward(
 }
 
 export type CombatActionKind = "walk" | "attack" | "spell" | "other";
+
+/** Shields and war cries are instant: they take neither an action nor the spell of the turn. */
+export function isInstant(spell: SpellDef): boolean {
+  return spell.kind === "shield" || spell.kind === "buff";
+}
 
 export function canSpendAction(
   turn: CombatTurnState | null,

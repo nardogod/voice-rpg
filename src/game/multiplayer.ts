@@ -292,7 +292,7 @@ const BRANCHES: BranchId[] = [
   "curse",
   "classic",
   "naturalist",
-  "sniper",
+  "assassin",
   "hunter",
 ];
 const FX_KINDS: CombatFxKind[] = [
@@ -499,7 +499,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const y = asInt(row.y, 0, MAP_H - 1);
       const facing = DIRECTIONS.includes(row.facing as Direction) ? (row.facing as Direction) : null;
       const vocation = VOCATIONS.includes(row.vocation as VocationId) ? (row.vocation as VocationId) : null;
-      const branch = BRANCHES.includes(row.branch as BranchId) ? (row.branch as BranchId) : null;
+      const sent = (row.branch as string) === "sniper" ? "assassin" : (row.branch as BranchId);
+      const branch = BRANCHES.includes(sent) ? sent : null;
       const level = asInt(row.level, 1, 999);
       const hp = asInt(row.hp, 0, 99999);
       const maxHp = asInt(row.maxHp, 1, 99999);

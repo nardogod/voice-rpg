@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { carriedWeight, maxCap } from "./capacity";
 import { goldFromStacks } from "./coins";
+import { isInstant } from "./combat";
 import { ITEMS } from "./data";
 import { ItemIcon } from "./icons";
 import { PixelText } from "./pixelSvg";
@@ -147,11 +148,11 @@ export function SkillsWindow({
       const locked = entry.status !== "learned";
       return (
         <div key={spell.id} className={`journey-row${locked ? " is-locked" : ""}`} data-testid={`spell-${spell.id}`}>
-          <SpellIcon spellId={spell.id} size={32} />
+          <SpellIcon spellId={spell.id} size={32} unknown={locked} />
           <div className="journey-copy">
             <strong>{pt ? spell.namePt : spell.name}</strong>
             <span className="spell-note">
-              {[`${spell.manaCost} MP`, effect(player, spell, pt), spell.cooldown && (pt ? `Recarga: ${spell.cooldown} turnos` : `Wait: ${spell.cooldown} turns`)].filter(Boolean).join(" · ")}
+              {[`${spell.manaCost} MP`, effect(player, spell, pt), isInstant(spell) && (pt ? "Não gasta ação" : "Takes no action"), spell.cooldown && (pt ? `Recarga: ${spell.cooldown} turnos` : `Wait: ${spell.cooldown} turns`)].filter(Boolean).join(" · ")}
             </span>
             <span className="spell-note">{spellBlurb(spell)[lang]}</span>
           </div>

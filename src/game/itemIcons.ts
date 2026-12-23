@@ -148,6 +148,14 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
       .solid(oval(7, 25, 1.5), c.accent, 1.5, "gloss");
     if (build === "heavy") p.solid(oval(8.4, 18.4, 1.3), c.accent, 1.3).solid(oval(13.6, 23.6, 1.3), c.accent, 1.3);
   },
+  dagger(p, c, _metal, { build }) {
+    const wide = build === "heavy" ? 1.25 : 1;
+    p.solid(poly([14.4, 17.6], [12.8 - wide, 15.6], [19.4, 8], [25, 5.4], [23, 11.4], [16.2, 18.8 + wide]), c.primary, 1.9, "metal")
+      .solid(line(14, 18, 21.6, 9.6, 1), mix(c.primary, SHADOW, 0.35), 0.6)
+      .solid(line(10.4, 15.2, 16.8, 21.4, 2.2), c.accent, 1.1, "metal")
+      .solid(line(13, 19, 8.8, 23.6, 2.4), c.secondary, 1.2)
+      .solid(oval(8, 24.4, 1.8), c.accent, 1.8, "gloss");
+  },
   axe(p, c, _metal, { build }) {
     const size = build === "light" ? 0.78 : 1;
     // Offsets from the head: `up` runs along the haft, `out` towards the cutting edge.

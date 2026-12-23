@@ -50,6 +50,8 @@ Play: [https://nardogod.github.io/voice-rpg/](https://nardogod.github.io/voice-r
 | `src/game/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
 | `src/game/spellArt.ts` | 32x32 picture of every spell (a new spell needs an entry) |
 | `src/game/pixelIcons.ts` | Slot and skill icon grids |
+| `src/game/crafting.ts` | Recipes, the crafting trade, quality |
+| `src/game/craftItems.ts` | Gear and potions that only crafting makes |
 | `src/game/spellList.ts` | The spells past the two signature ones: level, price, wait, effect |
 | `src/game/SpellBar.tsx` | Learned spells under the controls, with waits and hotkeys |
 | `src/game/wander.ts` | Monsters strolling near their spawn |
@@ -92,14 +94,16 @@ Base vocations: Knight (`Cavaleiro`), Mage (`Mago`), Healer (`Curandeiro`), Arch
 | Curse | Apprentice Wand | Poison, Blind | Damage over time and control. |
 | Classic Healer | Snakebite Rod | Exura Heal, Greater Heal | Strong direct heals. |
 | Naturalist | Snakebite Rod | Thorn Lash, Regrowth | Combat regen. |
-| Sniper | Sniper Bow | Precision Shot, Aimed Shot | Long range, fragile. |
+| Assassin | Assassin Dagger | Shadow Strike, Envenom | Melee daggers (family `dagger`, trains Distance), always max weapon damage, frail. |
 | Hunter | Hunter Bow | Double Shot, Snare | Kite + trap. |
 
 Weapon locks:
 
 - Mage: wands only
 - Healer: rods only
-- Archer: bows / spears
+- Hunter: bows / spears
+- Assassin: daggers, and bows kept from an old save
+- Some gear also has a `minLevel` (`equipBlock` in `weapons.ts`)
 - Knight: swords, axes, clubs
 - Guardian: clubs only
 - Berserker: swords, axes, clubs, never a shield
@@ -110,13 +114,15 @@ Live stats come from vocation base + branch offset + per-level growth + gear + t
 
 `scripts/balance-sim.ts` plays full fights with the real rules; `scripts/test-balance.ts` runs it for all 8 branches, with the spells of the level and with Exura only. It fails when a branch cannot hunt at the suggested level, when a dwarf soldier, orc or spider falls to a character without spells, when the boss is beatable at level 9 by most branches, or when a branch loses to it at 12. Change numbers in `stats.ts`, `spellList.ts` or `data.ts`, then run it.
 
-Basic attacks deal 70% of weapon damage (`BASIC_SCALE`), so spells carry a fight. Mana comes back every turn (`manaPerTurn`), and only one spell can be cast per turn. Blind takes both actions from a normal monster and only the second one from a `boss`.
+`scripts/test-spell-value.ts` measures every spell alone and in the full kit, and fails when one is not worth casting (pass branch ids to check only those).
+
+Shields and war cries are instant (`isInstant`): they take neither an action nor the spell of the turn. Basic attacks deal 70% of weapon damage (`BASIC_SCALE`), so spells carry a fight. Mana comes back every turn (`manaPerTurn`), and only one spell can be cast per turn. Blind takes both actions from a normal monster and only the second one from a `boss`.
 
 ### `TEST_ALLOW_VOCATION_SWITCH`
 
 Defined in `src/game/config.ts`.
 
-- `true` (current playtest default): in Safe Village, outside combat, the player can switch among all 8 branches with voice (`mudar para mago`, `virar naturalista`, `escolher berserker`, `escolher guardião`, `escolher maldição`, `escolher arqueiro`, `escolher sniper`, `escolher caçador`) or the compact `[Modo Teste] Trocar Vocação` picker. Illegal weapons/shields return to the backpack, or to the Global Depot if Cap is full, and a legal starter weapon is equipped.
+- `true` (current playtest default): in Safe Village, outside combat, the player can switch among all 8 branches with voice (`mudar para mago`, `virar naturalista`, `escolher berserker`, `escolher guardião`, `escolher maldição`, `escolher arqueiro`, `escolher assassino`, `escolher caçador`) or the compact `[Modo Teste] Trocar Vocação` picker. Illegal weapons/shields return to the backpack, or to the Global Depot if Cap is full, and a legal starter weapon is equipped.
 - `false`: permanent-vocation lock. Switch attempts answer `Sua vocação é permanente! Crie outro personagem em Conta para jogar com outra classe.`
 
 Set the flag to `false` before a production release that should keep vocations permanent.
@@ -128,12 +134,15 @@ Rules live in `src/game/progress.ts`, screens in `src/game/Journey.tsx`, tests i
 - **Loop:** hunt → materials and gold → forge → deeper zone → Orc Warlord (boss, northeast, returns after 3 minutes).
 - **Contracts:** three rotating offers, one active at a time, taken in the village. They never run out.
 - **Forge:** worn weapon and armour go up to +5. Each level needs materials from a deeper monster. The level belongs to the character and the item id, so it does not move in a trade.
+- **Crafting:** recipes turn materials and gold into gear for levels 3, 7 and 11, armour and strong potions. Each craft trains the trade (`craftXp`, up to 10), which opens recipes and raises the odds of quality ★ to ★★★ (+1 each, kept per item id, never lost). `scripts/test-craft.ts` also checks that nothing can be crafted and sold for a profit.
 - **Bestiary:** 5, 25 and 75 kills give +5%, +10% and +20% damage against that monster.
 - **Shop:** steel and arcane gear are the gold sink; items sell for 40% of their price.
 - **Goal card:** `nextGoal` always returns something to do.
 - Everything is saved per profile in `progress`; saves without it load as empty. AFK hunts and shared party kills give no materials or kill credit.
 
 Item icons are drawn at 32x32 by `src/game/itemIcons.ts`. From 1000px wide, `.game-columns` becomes a three-column desktop screen; below that its wrappers use `display: contents`, so phones keep a single column in source order.
+
+The Assassin replaced the Sniper: `migrateBranchId` and `sniperSpells` in `storage.ts` turn old saves over, spell for spell, and add a dagger to the bag.
 
 ## Skills and spell trainer
 
@@ -167,7 +176,7 @@ Every character starts knowing only `Exura`. Other branch spells, plus Healer `E
 - Exeta Res: level 3, 60g
 - Exura Sio: level 4, 100g
 
-Strong spells wait some turns before the next cast (`cooldown`). Effects: burn, poison and bleed (damage per turn), weaken (monster deals 35% less), mark (takes 30% more), stun, drain (heals half the damage), execute (double under 35% health), rage (basic attacks +60%), regen and shields. Desktop hotkeys are 3, 4, Q, E, R, T, F and G, in the order of the bar.
+Strong spells wait some turns before the next cast (`cooldown`). Effects: burn, poison and bleed (damage per turn), weaken (monster deals 35% less), mark (takes 30% more), stun, drain (heals half the damage), execute (double under 40% health), rage (attacks and spells +50%), snare (the monster loses its second action), regen and shields. Desktop hotkeys are 3, 4, Q, E, R, T, F and G, in the order of the bar.
 
 Voice: `mestre de magias` / `ver magias`, `aprender <magia>` / `comprar magia <magia>`. Casting an unlearned spell is blocked with the trainer hint. Learned spells persist on the character.
 

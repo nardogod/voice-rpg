@@ -342,6 +342,21 @@ function bagWithoutWorn(bag: SavedStack[], equipment: SavedEquipment | undefined
   return rows.filter((row) => row.qty > 0);
 }
 
+const SNIPER_SPELLS: Record<string, string> = {
+  precision_shot: "shadow_strike",
+  aimed_shot: "envenom",
+  piercing_shot: "expose_weakness",
+  eagle_eye: "shadow_veil",
+  crippling_shot: "smoke_bomb",
+  arrow_rain: "fan_of_knives",
+  headshot: "assassinate",
+  perfect_shot: "death_dance",
+};
+
+function sniperSpells(raw: unknown): unknown {
+  return Array.isArray(raw) ? raw.map((id) => SNIPER_SPELLS[String(id)] ?? id) : raw;
+}
+
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
   if (!raw) return null;
   const vocation = migrateVocationId(raw.vocation);
@@ -351,9 +366,12 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
   const fresh = createInitialState(vocation, true, "pt", branch).player;
   const stats = statsForLevel(fresh, level);
   let inventory = Array.isArray(raw.inventory) ? raw.inventory : [];
+  // Snipers became Assassins: they keep what they paid for and get a dagger to go with it.
+  const wasSniper = (raw.branch as string) === "sniper";
   if (!raw.gearApart) {
     inventory = inventory.length > 0 ? bagWithoutWorn(inventory, raw.equipment) : serializeInv(fresh.inventory);
   }
+  if (wasSniper) inventory = [...inventory, ...serializeInv([{ item: ITEMS.assassin_dagger, qty: 1 }])];
   return {
     id: String(raw.id || `profile-${vocation}`),
     name: String(raw.name || defaultProfileName(vocation)).slice(0, 24),
@@ -379,7 +397,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     huntReport: raw.huntReport ?? null,
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
     skills: sanitizeSkills(raw.skills),
-    learnedSpells: sanitizeLearnedSpells(raw.learnedSpells),
+    learnedSpells: sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : raw.learnedSpells),
     quests: serializeQuests(deserializeQuests(raw.quests)),
     progress: sanitizeProgress(raw.progress),
     gearApart: true,

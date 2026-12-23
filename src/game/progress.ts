@@ -1,5 +1,6 @@
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
 import { canCarry, overweightMessage } from "./capacity";
+import { MAX_QUALITY, craftItem, craftableUpgrade } from "./crafting";
 import { ITEMS, MONSTERS } from "./data";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "./types";
 
@@ -70,7 +71,7 @@ export const SHOP_ITEMS = [
 ];
 
 export function createProgress(): ProgressState {
-  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0 };
+  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {} };
 }
 
 const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
@@ -97,6 +98,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
         ? { templateId: saved.templateId, required, progress: count(saved.progress, required - 1) }
         : null,
     contractsDone: count(source.contractsDone),
+    craftXp: count(source.craftXp),
+    quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
   };
 }
 
@@ -163,7 +166,7 @@ export function recordKill(
   const monster = pt ? MONSTERS[templateId].namePt : MONSTERS[templateId].name;
   const give = (id: MaterialId, qty: number) => {
     materials[id] = (materials[id] ?? 0) + qty;
-    lines.push(pt ? `+${qty} ${MATERIALS[id].namePt} (material de forja, na bolsa)` : `+${qty} ${MATERIALS[id].name} (forge material, in the bag)`);
+    lines.push(pt ? `+${qty} ${MATERIALS[id].namePt} (material, na bolsa)` : `+${qty} ${MATERIALS[id].name} (material, in the bag)`);
   };
   const drop = MATERIAL_DROPS[templateId];
   if (drop) give(...drop);
@@ -214,6 +217,11 @@ export function forgeLevel(player: PlayerState, item: ItemDef | null | undefined
   return item ? (player.progress?.forge[item.id] ?? 0) : 0;
 }
 
+/** Points that forging and crafting quality add to the attack or defence of a piece. */
+export function gearBonus(player: PlayerState, item: ItemDef | null | undefined): number {
+  return item ? forgeLevel(player, item) * FORGE_DEF + (player.progress?.quality[item.id] ?? 0) : 0;
+}
+
 export function forgeCost(level: number) {
   return FORGE_COSTS[level] ?? null;
 }
@@ -233,7 +241,8 @@ export function canAffordForge(player: PlayerState, item: ItemDef): boolean {
 
 export function forgedName(player: PlayerState, item: ItemDef, lang: Lang): string {
   const level = forgeLevel(player, item);
-  return `${lang === "pt" ? item.namePt : item.name}${level > 0 ? ` +${level}` : ""}`;
+  const stars = player.progress.quality[item.id] ?? 0;
+  return `${lang === "pt" ? item.namePt : item.name}${level > 0 ? ` +${level}` : ""}${stars > 0 ? ` ${"★".repeat(stars)}` : ""}`;
 }
 
 // ---------------------------------------------------------------- shop
@@ -287,6 +296,8 @@ export function applyJourneyAction(
       message: pt ? "Contrato abandonado." : "Contract dropped.",
     };
   }
+
+  if (action.type === "craft") return craftItem(player, action.itemId, lang);
 
   const item = ITEMS[action.itemId];
   if (!item) return fail("Item desconhecido.", "Unknown item.");
@@ -350,6 +361,17 @@ export interface Goal {
 export function nextGoal(player: PlayerState, quests: QuestState[], lang: Lang): Goal {
   const pt = lang === "pt";
   const { contract, kills } = player.progress;
+  const upgrade = craftableUpgrade(player);
+  if (upgrade) {
+    return {
+      title: pt ? `Crie: ${upgrade.namePt}` : `Craft: ${upgrade.name}`,
+      detail: pt ? "É melhor do que o que você usa. Volte à vila." : "It beats what you are wearing. Head back to the village.",
+      value: 0,
+      max: 0,
+      tab: "craft",
+      ready: true,
+    };
+  }
   const worn = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item));
   const forgeable = worn.find((item) => canAffordForge(player, item));
   if (forgeable) {

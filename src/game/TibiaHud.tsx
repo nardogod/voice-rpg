@@ -2,7 +2,7 @@ import { capTone, carriedWeight, freeCap, maxCap } from "./capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "./coins";
 import { MATERIALS, forgeLevel, forgedName } from "./progress";
 import { ItemIcon, MaterialIcon, SlotIcon } from "./icons";
-import { weaponAllowedFor, weaponRestrictionMessage } from "./weapons";
+import { equipBlock } from "./weapons";
 import type { EquipSlot, InventoryEntry, ItemDef, Lang, MaterialId, PlayerState } from "./types";
 
 export type HudContainer = "bag" | "depot";
@@ -334,7 +334,7 @@ export function TibiaHud({
                   return <div key={`empty-${index}`} className="tibia-slot tibia-slot-empty" />;
                 }
                 const incompatible =
-                  !showingDepot && entry.item.kind === "weapon" && !weaponAllowedFor(player, entry.item);
+                  !showingDepot && equipBlock(player, entry.item, lang) !== null;
                 const selected =
                   (selection?.kind === "bag" && !showingDepot && selection.itemId === entry.item.id) ||
                   (selection?.kind === "depot" && showingDepot && selection.itemId === entry.item.id);
@@ -553,13 +553,13 @@ function renderActionBar({
   }
 
   const equipped = selection.kind === "equip";
-  const incompatible = selectedItem.kind === "weapon" && !weaponAllowedFor(player, selectedItem);
+  const blocked = equipBlock(player, selectedItem, lang);
   return (
     <>
       <div className="tibia-action-copy">
         <strong>{forgedName(player, selectedItem, lang)}</strong>
         <span>{conciseItemStats(selectedItem)}</span>
-        {incompatible ? <span className="incompatible-tag">{weaponRestrictionMessage(player, lang)}</span> : null}
+        {blocked ? <span className="incompatible-tag">{blocked}</span> : null}
       </div>
       <div className="tibia-action-btns">
         {showingDepot || selection.kind === "depot" ? (

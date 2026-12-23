@@ -32,6 +32,15 @@ const blade = (p: Painter, x0: number, y0: number, x1: number, y1: number, color
     .solid(line(...at(5, -3.4), ...at(5, 3.4), 2), "#e0b04a", 1, "metal");
 };
 
+const knife = (p: Painter, x0: number, y0: number, x1: number, y1: number, color: string, grip: string, width = 3.4) => {
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const [ux, uy] = [(x1 - x0) / length, (y1 - y0) / length];
+  const at = (t: number, side: number): [number, number] => [x0 + ux * length * t - uy * side, y0 + uy * length * t + ux * side];
+  p.solid(poly(at(0.36, -width / 2), at(0.78, -width / 2), at(1, 0), at(0.78, width / 2), at(0.36, width / 2)), color, 1.6, "metal")
+    .solid(line(...at(0, 0), ...at(0.34, 0), 2.4), "#3a2a4a", 1.2)
+    .solid(line(...at(0.35, -width * 0.9), ...at(0.35, width * 0.9), 1.9), grip, 1);
+};
+
 const arc = (cx: number, cy: number, r: number, width: number, from: number, to: number): Shape => (x, y) => {
   const angle = (Math.atan2(y - cy, x - cx) + TAU) % TAU;
   const span = (to - from + TAU) % TAU;
@@ -165,12 +174,14 @@ const SPELLS: Record<string, [tile: string, main: string, accent: string, draw: 
   vine_grip: ["#2f5a34", "#6cc25a", "#c0f08a", (p, c, a) => { for (const y of [9, 16, 23]) p.solid(line(6, y + 2, 26, y - 2, 4), c, 2); p.solid(line(12, 4, 12, 28, 3), shade(c, -0.3), 1.5); leaf(p, 22, 14, 29, 8, 2.6, a); leaf(p, 9, 20, 3, 27, 2.6, a); }],
   wild_storm: ["#2f6a5a", "#dff7ea", "#9be86a", (p, c, a) => { p.solid(arc(15, 14, 9.6, 4, 2.6, 1.2), c, 1.7).solid(arc(17, 17, 4.8, 3, 5.6, 4.2), c, 1.4); leaf(p, 21, 27, 28, 21, 2.6, a); leaf(p, 4, 9, 10, 4, 2.4, a); leaf(p, 6, 27, 11, 23, 2, a); }],
   ancient_roots: ["#4f3a22", "#b98652", "#b7f07a", (p, c, a) => { roots(p, c); leaf(p, 15, 7, 21, 3, 2, a); }],
-  precision_shot: ["#7a6416", "#ff5a5a", "#ffe27a", (p, c, a) => { target(p, c); arrow(p, 7, 25, 17, 15, "#a8713f", a, 1.1); }],
-  aimed_shot: ["#6b4626", "#d9964e", "#e8edf2", (p, c, a) => { p.solid(line(8, 5, 27, 24, 0.9), "#efe8d4", 0.5).solid(both(ring(8, 24, 18, 18, 3), poly([7, 4], [29, 3], [28, 25], [8, 5])), c, 1.6); arrow(p, 8, 24, 23, 9, "#a8713f", a, 1); }],
-  piercing_shot: ["#4c5a6e", "#ffb0a0", "#f0f5fa", (p, c, a) => { p.solid(ring(18, 14, 5, 9, 3), c, 1.5, "metal"); arrow(p, 5, 25, 25, 7, "#a8713f", a, 1.2); }],
-  crippling_shot: ["#285a86", "#8fd0ff", "#f0f5fa", (p, c, a) => { p.solid(poly([11, 3], [19, 3], [18, 19], [27, 23], [27, 28], [11, 28]), c, 4); arrow(p, 29, 8, 14, 18, "#a8713f", a, 1); }],
-  headshot: ["#6e1a2a", "#f3ead6", "#e3ebf2", (p, c, a) => { skull(p, c, "#3a1420"); arrow(p, 29, 4, 18, 10.6, "#a8713f", a, 1); }],
-  perfect_shot: ["#94701a", "#ffe27a", "#ffffff", (p, c, a) => { star(p, 20, 12, 11, 4, 8, c); arrow(p, 5, 27, 20, 12, "#a8713f", a, 1.3); }],
+  shadow_strike: ["#3a2468", "#d9e0ee", "#a45cf0", (p, c, a) => { p.solid(arc(15, 17, 12, 5, 3.4, 0.4), a, 2.2); knife(p, 7, 26, 25, 6, c, a); }],
+  envenom: ["#3a5a1c", "#c9d6c0", "#a8f04a", (p, c, a) => { knife(p, 6, 24, 24, 5, c, "#5f8a2c"); p.solid(drop(23, 20, 0.6), a, 3, "gloss").solid(oval(16, 25, 1.8), a, 1.8, "gloss"); }],
+  expose_weakness: ["#7a2f1c", "#ff7a54", "#e8eef5", (p, c, a) => { target(p, c); knife(p, 27, 27, 15, 15, a, "#ffd45a"); }],
+  shadow_veil: ["#241a44", "#6a4fb0", "#ffd45a", (p, c, a) => { p.solid(poly([16, 3], [24, 9], [27, 28], [5, 28], [8, 9]), c, 6).solid(oval(16, 14, 5.4, 6.4), "#140d26", 8).solid(oval(13.8, 14, 1.4, 1), a, 1.2, "gloss").solid(oval(18.2, 14, 1.4, 1), a, 1.2, "gloss"); }],
+  smoke_bomb: ["#3c4354", "#aab3c4", "#ffb04a", (p, c, a) => { for (const [x, y, r] of [[9, 12, 5.6], [22, 11, 6.4], [15, 8, 5.6]] as const) p.solid(oval(x, y, r), c, r * 0.8); p.solid(oval(16, 21, 7), "#2b2f3c", 6, "gloss").solid(line(20, 16, 23, 12.6, 1.8), "#8a5a36", 0.9); star(p, 24, 11.6, 4.4, 1.6, 6, a); }],
+  fan_of_knives: ["#44506a", "#e8eef5", "#ff9a5a", (p, c, a) => { for (const [x, y] of [[4, 13], [9, 6], [16, 3.4], [23, 6], [28, 13]] as const) knife(p, 16 + (x - 16) * 0.12, 27, x, y, c, a, 2.4); }],
+  assassinate: ["#4a0f22", "#f3ead6", "#e3ebf2", (p, c, a) => { skull(p, c, "#3a1420"); knife(p, 28, 3, 13, 20, a, "#ff4a5e"); }],
+  death_dance: ["#4c1f6e", "#e8dcff", "#ff5ac8", (p, c, a) => { p.solid(ring(16, 16, 12.6, 12.6, 1.8), a, 0.9); knife(p, 7, 26, 25, 6, c, a); knife(p, 25, 26, 7, 6, c, a); }],
   eagle_eye: ["#80641a", "#ffb82e", "#2a1a0c", (p, c, a) => { eye(p, c, a); p.solid(poly([2, 11], [16, 5], [30, 11], [30, 7], [16, 1.6], [2, 7]), "#8a5a36", 2); }],
   arrow_rain: ["#5e4426", "#e3ebf2", "#ffd45a", (p, c) => { for (const [x, y] of [[8, 4], [17, 7], [26, 3]] as const) arrow(p, x, y, x - 3, y + 15, "#c08a52", c, 0.95); }],
   double_shot: ["#2a626c", "#ffd98a", "#ffffff", (p, c) => { arrow(p, 5, 21, 19, 7, "#a8713f", c, 1); arrow(p, 13, 27, 27, 13, "#a8713f", c, 1); }],
@@ -185,10 +196,16 @@ export const SPELL_ART_IDS = Object.keys(SPELLS);
 
 const cache = new Map<string, Pix>();
 
+const MARK = [".###.", "#...#", "....#", "...#.", "..#..", "..#..", ".....", "..#.."];
+const UNKNOWN = "???";
+
+/** Stands for any spell the character has not learned: the picture is part of the reward. */
+export const buildUnknownSpellIcon = () => buildSpellIcon(UNKNOWN);
+
 export function buildSpellIcon(spellId: string): Pix {
   const known = cache.get(spellId);
   if (known) return known;
-  const [tile, main, accent, draw] = SPELLS[spellId] ?? ["#5c5470", "#cfc6df", "#ffffff", (p: Painter, c: string) => p.solid(oval(16, 16, 6), c, 5, "gloss")];
+  const [tile, main, accent, draw] = (spellId === UNKNOWN ? null : SPELLS[spellId]) ?? ["#5c5470", "#cfc6df", "#ffffff", (p: Painter, c: string) => p.solid(oval(16, 16, 6), c, 5, "gloss")];
   const pix = new Pix(S, S);
   const inside = (x: number, y: number, inset: number) => {
     const [dx, dy] = [Math.min(x, S - 1 - x) - inset, Math.min(y, S - 1 - y) - inset];
@@ -205,6 +222,19 @@ export function buildSpellIcon(spellId: string): Pix {
         pix.set(x, y, shade(tile, glow < 7 ? 0.1 : glow < 11 ? -0.12 : glow < 15 ? -0.32 : -0.5));
       }
     }
+  }
+  if (spellId === UNKNOWN) {
+    for (let i = 0; i < 3; i += 1) {
+      MARK.forEach((row, y) =>
+        [...row].forEach((bit, x) => {
+          if (bit !== "#") return;
+          pix.set(5 + i * 8 + x, 12 + y, "#120c1b");
+          pix.set(4 + i * 8 + x, 11 + y, y < 4 ? "#ffe9a8" : "#e0b04a");
+        }),
+      );
+    }
+    cache.set(spellId, pix);
+    return pix;
   }
   const painter = new Painter(0.86);
   draw(painter, main, accent);

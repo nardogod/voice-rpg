@@ -17,8 +17,8 @@ const VOCATION_WEAPON_MESSAGE: Record<VocationId, { pt: string; en: string }> = 
     en: "Knight can only equip melee weapons (swords, axes, and clubs).",
   },
   archer: {
-    pt: "Arqueiro só pode equipar armas de longo alcance (arcos, bestas e lanças).",
-    en: "Archer can only equip ranged weapons (bows, crossbows, and spears).",
+    pt: "Arqueiro só pode equipar armas de longo alcance (arcos e lanças). Adagas são do Assassino.",
+    en: "Archer can only equip ranged weapons (bows and spears). Daggers belong to the Assassin.",
   },
 };
 
@@ -37,6 +37,7 @@ export function weaponAllowedFor(player: PlayerState, item: ItemDef): boolean {
   if (player.vocation === "knight" && player.branch === "guardian") {
     return item.weaponFamily === "club";
   }
+  if (item.weaponFamily === "dagger") return player.branch === "assassin";
   if (item.allowedVocations && item.allowedVocations.length > 0) {
     return item.allowedVocations.includes(player.vocation);
   }
@@ -66,6 +67,15 @@ export function weaponRestrictionMessage(
     return lang === "pt" ? BERSERKER_WEAPON_MESSAGE.pt : BERSERKER_WEAPON_MESSAGE.en;
   }
   return lang === "pt" ? VOCATION_WEAPON_MESSAGE[vocation].pt : VOCATION_WEAPON_MESSAGE[vocation].en;
+}
+
+/** Why this character cannot wear the item, or null when they can. */
+export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
+  if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return weaponRestrictionMessage(player, lang);
+  if (item.minLevel && player.level < item.minLevel) {
+    return lang === "pt" ? `${item.namePt} exige nível ${item.minLevel}.` : `${item.name} needs level ${item.minLevel}.`;
+  }
+  return null;
 }
 
 export function ensureGuardianClub(player: PlayerState): PlayerState {

@@ -40,7 +40,7 @@ for (const { branch, win } of trained) {
 }
 const average = (rows: typeof trained, name: string) => rows.reduce((sum, row) => sum + row.win[name], 0) / rows.length;
 for (const name of ["soldier6", "orc7", "spider9"]) {
-  assert(average(untrained, name) <= 60 && average(trained, name) - average(untrained, name) >= 30, `spells decide the fight at ${name}`);
+  assert(average(untrained, name) <= 25 && average(trained, name) - average(untrained, name) >= 60, `spells decide the fight at ${name}`);
 }
 assert(average(trained, "boss9") <= 20, "the boss is out of reach at level 9");
 

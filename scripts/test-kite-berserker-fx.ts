@@ -153,7 +153,7 @@ assert(weaponFxKind(ITEMS.moonlight_rod, "naturalist") === "ice_bolt", "Moonligh
 assert(weaponFxKind(ITEMS.necrotic_rod, "classic") === "death_bolt", "Necrotic Rod maps to a death bolt");
 assert(weaponFxKind(ITEMS.hand_axe, "berserker") === "slash", "axes map to a slash arc");
 assert(weaponFxKind(ITEMS.club, "guardian") === "blunt", "clubs map to a blunt shockwave");
-assert(weaponFxKind(ITEMS.sniper_bow, "sniper") === "crit_arrow", "Sniper bow shots get a critical arrow");
+assert(weaponFxKind(ITEMS.assassin_dagger, "assassin") === "slash", "daggers slash");
 assert(weaponFxKind(ITEMS.hunter_bow, "hunter") === "snare_arrow", "Hunter bow shots get a snare arrow");
 
 const spellById = Object.fromEntries(
@@ -168,7 +168,7 @@ assert(spellFxKind(spellById.guard) === "shield_wave", "Guard maps to a shield w
 assert(spellFxKind(spellById.exura_heal) === "heal_sparkles", "heals map to golden sparkles");
 assert(spellFxKind(spellById.regrowth) === "regen_sparkles", "Regrowth maps to emerald sparkles");
 assert(spellFxKind(spellById.bleed) === "bleed_slash", "Bleed maps to crimson slashes");
-assert(spellFxKind(spellById.precision_shot) === "crit_arrow", "Precision Shot maps to a critical arrow");
+assert(spellFxKind(spellById.shadow_strike) === "slash", "Shadow Strike maps to a slash");
 assert(spellFxKind(spellById.snare) === "snare_arrow", "Snare maps to a snare arrow");
 assert(spellFxKind(spellById.thorn_lash) === "poison_bubbles", "Thorn Lash maps to nature bubbles");
 

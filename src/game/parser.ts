@@ -1,6 +1,7 @@
+import { RECIPES } from "./crafting";
 import { isCoinItem } from "./coins";
 import { isDepositAllQuery, isAllCoinsQuery } from "./depot";
-import { BRANCHES, VOCATIONS } from "./data";
+import { BRANCHES, ITEMS, VOCATIONS } from "./data";
 import {
   findAnyKnownSpell,
   findOwnedItemByQuery,
@@ -314,6 +315,7 @@ function resolveNumberedOption(
 
 const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
   [/^(?:abrir |ver )?(?:contratos?|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
+  [/^(?:abrir |ver )?(?:oficina|criar|criar itens?|criacao|criacao de itens|craft|crafting|workshop)$/, "craft"],
   [/^(?:abrir |ver )?(?:forja|forjar|ferreiro|forge|blacksmith)$/, "forge"],
   [/^(?:abrir |ver )?(?:mercador|loja|vender|shop|merchant|sell)$/, "shop"],
   [/^(?:abrir |ver )?(?:bestiario|bestiary)$/, "bestiary"],
@@ -356,6 +358,11 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
 
   const journeyTab = JOURNEY_COMMANDS.find(([pattern]) => pattern.test(norm))?.[1];
   if (journeyTab) return { type: "journey_open", tab: journeyTab };
+  const craftName = norm.match(/^(?:criar|fabricar|craft|make) (?:uma? |an? )?(.+)$/)?.[1];
+  if (craftName) {
+    const made = RECIPES.map((entry) => ITEMS[entry.itemId]).find((item) => [item.name, item.namePt].some((name) => normalizeText(name) === craftName));
+    if (made) return { type: "craft", itemId: made.id };
+  }
 
   if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {
     return { type: "spell_trainer_open" };

@@ -1,13 +1,13 @@
 import { buildSkillIcon } from "./pixelIcons";
-import { buildSpellIcon } from "./spellArt";
+import { buildSpellIcon, buildUnknownSpellIcon } from "./spellArt";
 import { PixSvg } from "./pixelSvg";
 import type { SkillId } from "./types";
 
-export function SpellIcon({ spellId, size = 22 }: { spellId: string; size?: number }) {
+export function SpellIcon({ spellId, size = 22, unknown = false }: { spellId: string; size?: number; unknown?: boolean }) {
   const id = spellId || "unknown";
   return (
     <PixSvg
-      pix={buildSpellIcon(id)}
+      pix={unknown ? buildUnknownSpellIcon() : buildSpellIcon(id)}
       className="spell-icon"
       data-testid={`spell-icon-${id}`}
       data-spell-icon={id}

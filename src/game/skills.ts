@@ -71,7 +71,7 @@ export function weaponSkillId(weapon: ItemDef | null | undefined): SkillId | nul
   if (family === "sword") return "sword";
   if (family === "axe") return "axe";
   if (family === "club") return "club";
-  if (family === "bow" || family === "spear") return "distance";
+  if (family === "bow" || family === "spear" || family === "dagger") return "distance";
   return null;
 }
 
@@ -150,7 +150,7 @@ export function meleeSkillBonus(player: PlayerState): number {
 
 export function distanceSkillBonus(player: PlayerState): number {
   const family = player.equipment.weapon?.weaponFamily;
-  if (family !== "bow" && family !== "spear") return 0;
+  if (family !== "bow" && family !== "spear" && family !== "dagger") return 0;
   return Math.max(0, skillsOf(player).distance.level - 10);
 }
 
