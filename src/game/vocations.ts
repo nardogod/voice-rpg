@@ -19,6 +19,7 @@ import type {
   SpellDef,
   VocationId,
 } from "./types";
+import { vocationPools } from "./stats";
 import { unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
@@ -134,11 +135,11 @@ export function spellHitDamage(spell: SpellDef, rolled: number, spellBonus: numb
 export function basicAttackDamage(
   player: PlayerState,
   rolled: number,
-  levelBonus: number,
-  gearAtk: number,
+  _levelBonus = 0,
+  gearAtk = 0,
 ): number {
   const precise = player.branch === "sniper" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
-  return precise + levelBonus + gearAtk + branchAttackBonus(player.branch);
+  return precise + gearAtk;
 }
 
 export function monsterMissesFromControl(effects: CombatEffects): boolean {
@@ -266,14 +267,15 @@ export function applyClassLoadout(player: PlayerState, vocation: VocationId, bra
       inventory = addInventoryItem(inventory, piece);
     }
   }
+  const pools = vocationPools({ ...player, vocation, branch, level: player.level });
   let next: PlayerState = {
     ...player,
     vocation,
     branch,
-    maxHp: voc.maxHp,
-    maxMana: voc.maxMana,
-    hp: voc.maxHp,
-    mana: voc.maxMana,
+    maxHp: pools.maxHp,
+    maxMana: pools.maxMana,
+    hp: pools.maxHp,
+    mana: pools.maxMana,
     inventory,
     equipment: createStarterEquipment({ ...voc, starterWeapon: weapon }),
     equippedWeapon: weapon,

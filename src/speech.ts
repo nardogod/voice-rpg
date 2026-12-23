@@ -83,6 +83,7 @@ export function speakDiagnosticPhrase(
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang === "pt" ? "pt-BR" : "en-US";
     utter.rate = 1.04;
+    utter.volume = 1;
     const voice = pickSpeechVoice(lang);
     if (voice) utter.voice = voice;
     window.speechSynthesis.speak(utter);

@@ -259,7 +259,8 @@ export type CombatFxKind =
   | "sigil"
   | "shield_wave"
   | "heal_sparkles"
-  | "regen_sparkles";
+  | "regen_sparkles"
+  | "level_up";
 
 export interface CombatFx {
   id: number;

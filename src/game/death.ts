@@ -1,7 +1,7 @@
-import { VOCATIONS } from "./data";
 import { goldFromStacks } from "./coins";
 import { spawnGravestone } from "./gravestone";
 import { applyUnequip, equippedCount, removeInventoryItem, slotForItem } from "./helpers";
+import { vocationPools } from "./stats";
 import type { DeathDrop, DeathReport, GameState, Lang, PlayerState } from "./types";
 
 
@@ -20,12 +20,7 @@ export function totalXp(player: PlayerState): number {
 }
 
 export function statsForLevel(player: PlayerState, level: number): { maxHp: number; maxMana: number; nextXp: number } {
-  const voc = VOCATIONS[player.vocation];
-  return {
-    maxHp: voc.maxHp + (level - 1) * 5,
-    maxMana: voc.maxMana + (level - 1) * 4,
-    nextXp: level * 50,
-  };
+  return vocationPools(player, level);
 }
 
 export function applyXpLoss(player: PlayerState, ratio = XP_LOSS_RATIO): { player: PlayerState; xpLost: number } {

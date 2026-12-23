@@ -1,6 +1,7 @@
 import type { BranchId, CombatFxKind, ItemDef, SpellDef } from "./types";
 
 export const COMBAT_FX_MS = 420;
+export const LEVEL_UP_FX_MS = 1400;
 
 export function weaponFxKind(weapon: ItemDef | null, branch: BranchId): CombatFxKind {
   if (!weapon) return "blunt";
@@ -340,6 +341,41 @@ export function drawCombatFx(
         const y = to.cy + 8 - p * 18 - (i % 2) * 4;
         ctx.fillRect(x, y, 2, 2);
       }
+      break;
+    }
+    case "level_up": {
+      const ring = 8 + p * 28;
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = (p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2) * (1 - p * 0.35);
+      ctx.beginPath();
+      ctx.arc(to.cx, to.cy, ring, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(to.cx, to.cy, ring * 0.62, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(251, 191, 36, 0.18)";
+      ctx.beginPath();
+      ctx.arc(to.cx, to.cy, 10 + p * 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fde68a";
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2 + p * 1.4;
+        const rise = p * 26 + (i % 3) * 3;
+        const x = to.cx + Math.cos(angle) * (8 + p * 14);
+        const y = to.cy + 8 - rise;
+        ctx.fillRect(x, y, 2, 2);
+      }
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fef3c7";
+      ctx.strokeStyle = "#92400e";
+      ctx.lineWidth = 3;
+      const labelY = to.cy - 18 - p * 16;
+      ctx.strokeText("LEVEL UP!", to.cx, labelY);
+      ctx.fillText("LEVEL UP!", to.cx, labelY);
       break;
     }
   }

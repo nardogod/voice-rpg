@@ -1,0 +1,174 @@
+import { maxCap } from "./capacity";
+import { VOCATIONS } from "./data";
+import type { BranchId, ItemDef, Lang, PlayerState, VocationId } from "./types";
+
+export interface CombatStats {
+  atk: number;
+  def: number;
+  mag: number;
+  arq: number;
+}
+
+export interface LevelGrowth extends CombatStats {
+  hp: number;
+  mp: number;
+  cap: number;
+}
+
+export interface LevelUpDelta extends LevelGrowth {
+  fromLevel: number;
+  toLevel: number;
+}
+
+const VOCATION_BASE: Record<VocationId, CombatStats> = {
+  knight: { atk: 7, def: 6, mag: 1, arq: 1 },
+  mage: { atk: 2, def: 2, mag: 8, arq: 1 },
+  healer: { atk: 3, def: 3, mag: 7, arq: 1 },
+  archer: { atk: 3, def: 3, mag: 2, arq: 8 },
+};
+
+const BRANCH_BASE: Record<BranchId, CombatStats> = {
+  guardian: { atk: 0, def: 3, mag: 0, arq: 0 },
+  berserker: { atk: 3, def: -2, mag: 0, arq: 0 },
+  elemental: { atk: 0, def: -1, mag: 3, arq: 0 },
+  curse: { atk: 0, def: -1, mag: 2, arq: 0 },
+  classic: { atk: 0, def: 1, mag: 2, arq: 0 },
+  naturalist: { atk: 1, def: 0, mag: 1, arq: 0 },
+  sniper: { atk: 0, def: -2, mag: 0, arq: 3 },
+  hunter: { atk: 1, def: 1, mag: 0, arq: 2 },
+};
+
+export const BRANCH_GROWTH: Record<BranchId, LevelGrowth> = {
+  guardian: { atk: 2, def: 3, mag: 1, arq: 1, hp: 6, mp: 3, cap: 25 },
+  berserker: { atk: 3, def: 1, mag: 1, arq: 1, hp: 4, mp: 3, cap: 25 },
+  elemental: { atk: 1, def: 1, mag: 3, arq: 1, hp: 3, mp: 6, cap: 10 },
+  curse: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 6, cap: 10 },
+  classic: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 5, cap: 10 },
+  naturalist: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 5, cap: 10 },
+  sniper: { atk: 1, def: 1, mag: 1, arq: 3, hp: 3, mp: 4, cap: 20 },
+  hunter: { atk: 1, def: 2, mag: 1, arq: 2, hp: 4, mp: 4, cap: 20 },
+};
+
+const BRANCH_POOL: Record<BranchId, { hp: number; mp: number }> = {
+  guardian: { hp: 4, mp: 0 },
+  berserker: { hp: 0, mp: 0 },
+  elemental: { hp: -2, mp: 2 },
+  curse: { hp: -2, mp: 2 },
+  classic: { hp: 2, mp: 2 },
+  naturalist: { hp: 0, mp: 0 },
+  sniper: { hp: -2, mp: 0 },
+  hunter: { hp: 0, mp: 0 },
+};
+
+function gearStats(player: PlayerState): CombatStats {
+  const weapon = player.equipment.weapon;
+  const family = weapon?.weaponFamily;
+  const melee = family === "sword" || family === "axe" || family === "club";
+  const ranged = family === "bow" || family === "spear";
+  const magic = family === "wand" || family === "rod";
+  const armorDef =
+    (player.equipment.head?.defBonus ?? 0) +
+    (player.equipment.armor?.defBonus ?? 0) +
+    (player.equipment.legs?.defBonus ?? 0) +
+    (player.equipment.boots?.defBonus ?? 0) +
+    (player.equipment.shield?.defBonus ?? 0) +
+    (player.equippedRing?.defBonus ?? 0);
+  return {
+    atk: (melee ? weapon?.attack ?? 0 : 0) + (player.equippedRing?.atkBonus ?? 0),
+    def: armorDef,
+    mag: magic ? (weapon?.spellBonus ?? 0) + Math.floor((weapon?.attack ?? 0) / 4) : 0,
+    arq: ranged ? weapon?.attack ?? 0 : 0,
+  };
+}
+
+export function combatStats(player: PlayerState): CombatStats {
+  const levels = Math.max(0, player.level - 1);
+  const growth = BRANCH_GROWTH[player.branch];
+  const base = VOCATION_BASE[player.vocation];
+  const branch = BRANCH_BASE[player.branch];
+  const gear = gearStats(player);
+  return {
+    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk),
+    def: Math.max(0, base.def + branch.def + growth.def * levels + gear.def),
+    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag),
+    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq),
+  };
+}
+
+export function vocationPools(player: PlayerState, level = player.level): { maxHp: number; maxMana: number; nextXp: number } {
+  const voc = VOCATIONS[player.vocation];
+  const growth = BRANCH_GROWTH[player.branch];
+  const pool = BRANCH_POOL[player.branch];
+  const steps = Math.max(0, level - 1);
+  return {
+    maxHp: voc.maxHp + pool.hp + steps * growth.hp,
+    maxMana: voc.maxMana + pool.mp + steps * growth.mp,
+    nextXp: level * 50,
+  };
+}
+
+export function levelUpDelta(player: PlayerState, fromLevel: number, toLevel: number): LevelUpDelta {
+  const growth = BRANCH_GROWTH[player.branch];
+  const steps = Math.max(0, toLevel - fromLevel);
+  const beforeCap = maxCap({ ...player, level: fromLevel });
+  const afterCap = maxCap({ ...player, level: toLevel });
+  return {
+    fromLevel,
+    toLevel,
+    hp: growth.hp * steps,
+    mp: growth.mp * steps,
+    atk: growth.atk * steps,
+    def: growth.def * steps,
+    mag: growth.mag * steps,
+    arq: growth.arq * steps,
+    cap: afterCap - beforeCap,
+  };
+}
+
+export function formatLevelUpSummary(delta: LevelUpDelta, lang: Lang): string {
+  const bits = [
+    `+${delta.hp} HP`,
+    `+${delta.mp} MP`,
+    `+${delta.atk} ATK`,
+    `+${delta.def} DEF`,
+    `+${delta.mag} MAG`,
+    `+${delta.arq} ARQ`,
+    `+${delta.cap} Cap`,
+  ];
+  if (lang === "pt") {
+    return `⭐ LEVEL UP! Nível ${delta.fromLevel} → ${delta.toLevel}: ${bits.join(", ")}`;
+  }
+  return `⭐ LEVEL UP! Level ${delta.fromLevel} → ${delta.toLevel}: ${bits.join(", ")}`;
+}
+
+export function incomingDamage(player: PlayerState, rawAtk: number): number {
+  const def = combatStats(player).def;
+  let dmg = Math.max(1, rawAtk - Math.floor(def / 6));
+  if (player.branch === "berserker") {
+    dmg = Math.max(2, Math.ceil(dmg * 1.4));
+  } else if (player.branch === "guardian") {
+    dmg = Math.max(1, dmg - 1);
+  } else if (player.branch === "sniper") {
+    dmg += 1;
+  }
+  if (player.shieldTurns > 0) {
+    dmg = Math.max(1, Math.floor(dmg * 0.5));
+  }
+  return dmg;
+}
+
+export function basicAttackBonus(player: PlayerState): number {
+  const stats = combatStats(player);
+  const family = player.equipment.weapon?.weaponFamily;
+  if (family === "bow" || family === "spear") return Math.floor(stats.arq / 4);
+  if (family === "wand" || family === "rod") return Math.floor(stats.mag / 5);
+  return Math.floor(stats.atk / 4);
+}
+
+export function spellPowerBonus(player: PlayerState, weapon: ItemDef | null): number {
+  return (weapon?.spellBonus ?? 0) + Math.floor(combatStats(player).mag / 4);
+}
+
+export function healPowerBonus(player: PlayerState): number {
+  return Math.floor(combatStats(player).mag / 5);
+}

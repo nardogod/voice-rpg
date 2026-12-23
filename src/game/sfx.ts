@@ -9,6 +9,53 @@ let masterGain: GainNode | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let sfxEnabled = true;
 let unlocked = false;
+let silentUnlockEl: HTMLAudioElement | null = null;
+
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQEAAIA=";
+
+export function promotePlaybackSession(): boolean {
+  try {
+    if (typeof navigator === "undefined") return false;
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (!session) return false;
+    session.type = "playback";
+    return session.type === "playback";
+  } catch {
+    return false;
+  }
+}
+
+export function resumeAudioContext(): boolean {
+  try {
+    promotePlaybackSession();
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function playSilentUnlockWav(): void {
+  try {
+    if (typeof Audio === "undefined") return;
+    if (!silentUnlockEl) {
+      silentUnlockEl = new Audio(SILENT_WAV);
+      silentUnlockEl.setAttribute("playsinline", "true");
+      silentUnlockEl.setAttribute("webkit-playsinline", "true");
+      silentUnlockEl.preload = "auto";
+      silentUnlockEl.volume = 0.01;
+    }
+    silentUnlockEl.currentTime = 0;
+    void silentUnlockEl.play();
+  } catch {
+    // Silent WAV unlock is best-effort on browsers without HTMLAudio.
+  }
+}
 
 function getAudioContextCtor(): AudioContextCtor | null {
   if (typeof window === "undefined") return null;
@@ -119,11 +166,9 @@ function noiseBurst(
 function withAudio(play: (ctx: AudioContext, dest: GainNode, now: number) => void) {
   try {
     if (!sfxEnabled) return;
+    resumeAudioContext();
     const ctx = ensureContext();
     if (!ctx || !masterGain) return;
-    if (ctx.state === "suspended") {
-      void ctx.resume();
-    }
     play(ctx, masterGain, ctx.currentTime);
   } catch {
     // Headless browsers, autoplay locks, and Node must never throw.
@@ -140,6 +185,8 @@ export function isSfxEnabled(): boolean {
 
 export function unlockAudio() {
   try {
+    promotePlaybackSession();
+    playSilentUnlockWav();
     const ctx = ensureContext();
     if (!ctx) return;
     if (ctx.state === "suspended") {
@@ -211,10 +258,23 @@ export function playVictorySfx(leveledUp = false) {
       tone(ctx, dest, "square", freq, now + i * 0.09, 0.12, 0.22);
     });
     if (leveledUp) {
-      tone(ctx, dest, "triangle", 1318.5, now + 0.38, 0.1, 0.2);
-      tone(ctx, dest, "square", 1568, now + 0.48, 0.16, 0.22);
-      tone(ctx, dest, "triangle", 2093, now + 0.58, 0.18, 0.16);
+      playLevelUpFanfare(ctx, dest, now + 0.36);
     }
+  });
+}
+
+function playLevelUpFanfare(ctx: AudioContext, dest: GainNode, now: number) {
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093];
+  notes.forEach((freq, i) => {
+    tone(ctx, dest, i % 2 === 0 ? "square" : "triangle", freq, now + i * 0.08, 0.14, 0.24);
+  });
+  tone(ctx, dest, "sawtooth", 196, now + 0.52, 0.22, 0.16, 392);
+  tone(ctx, dest, "sine", 2093, now + 0.62, 0.28, 0.18);
+}
+
+export function playLevelUpSfx() {
+  withAudio((ctx, dest, now) => {
+    playLevelUpFanfare(ctx, dest, now);
   });
 }
 

@@ -76,7 +76,7 @@ assert(start.player.x === 5 && start.player.y === 8, "starts in Safe Village");
 assert(start.player.equipment.head?.id === "leather_helmet", "knight starts with leather helmet");
 assert(start.player.equipment.armor?.id === "leather_armor", "knight starts with leather armor");
 assert(start.player.equipment.weapon?.id === "club", "knight starts with Club");
-assert(equipmentDefense(start.player) === 17, "starter guardian defense includes Club Def 7 and Guardian +3", equipmentDefense(start.player));
+assert(equipmentDefense(start.player) === 16, "starter guardian DEF includes vocation, branch, leather, and shield", equipmentDefense(start.player));
 assert(start.depot.some((entry) => entry.item.id === "wand_of_decay"), "starter depot seeds Wand of Decay");
 assert(start.player.inventory.some((entry) => entry.item.id === "hand_axe"), "knight backpack seeds Hand Axe");
 assert(

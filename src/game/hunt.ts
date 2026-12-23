@@ -4,11 +4,11 @@ import { BRANCHES, ITEMS, MONSTERS } from "./data";
 import { applyDeathPenalty, seededRandom, statsForLevel } from "./death";
 import {
   equipmentAttackBonus,
-  equipmentDefense,
   getZoneName,
   inventoryQty,
   removeInventoryItem,
 } from "./helpers";
+import { incomingDamage, spellPowerBonus } from "./stats";
 import { basicAttackDamage, NATURALIST_REGEN, spellHitDamage } from "./vocations";
 import type {
   AfkHunt,
@@ -120,7 +120,7 @@ function fightMonster(player: PlayerState, monster: MonsterTemplate, random: () 
     const damageSpell = spells.find((spell) => spell.kind === "damage" && next.mana >= spell.manaCost);
     if (damageSpell && rounds % 2 === 0) {
       next = { ...next, mana: next.mana - damageSpell.manaCost };
-      const bonus = (next.equippedWeapon?.spellBonus ?? 0) + (next.level - 1);
+      const bonus = spellPowerBonus(next, next.equippedWeapon);
       monsterHp = Math.max(0, monsterHp - spellHitDamage(damageSpell, randInt(random, damageSpell.minVal, damageSpell.maxVal), bonus));
     } else {
       const weapon = next.equippedWeapon;
@@ -129,8 +129,7 @@ function fightMonster(player: PlayerState, monster: MonsterTemplate, random: () 
       monsterHp = Math.max(0, monsterHp - dmg);
     }
     if (monsterHp <= 0) break;
-    let raw = randInt(random, monster.minAtk, monster.maxAtk);
-    raw = Math.max(1, raw - equipmentDefense(next));
+    const raw = incomingDamage(next, randInt(random, monster.minAtk, monster.maxAtk));
     next = { ...next, hp: Math.max(0, next.hp - raw) };
     if (next.branch === "naturalist" && next.hp > 0) {
       next = { ...next, hp: Math.min(next.maxHp, next.hp + NATURALIST_REGEN) };

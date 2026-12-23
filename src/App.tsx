@@ -28,9 +28,17 @@ import {
   chebyshev,
 } from "./game/combat";
 import { canCarry, overweightMessage, tryAddGold, tryAddItem } from "./game/capacity";
-import { COMBAT_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
+import { COMBAT_FX_MS, LEVEL_UP_FX_MS, spellFxKind, weaponFxKind } from "./game/fx";
 import { goldFromStacks, spendGoldValue } from "./game/coins";
-import { applyDeathPenalty, formatDeathReport } from "./game/death";
+import { applyDeathPenalty, formatDeathReport, statsForLevel } from "./game/death";
+import {
+  combatStats,
+  formatLevelUpSummary,
+  healPowerBonus,
+  incomingDamage,
+  levelUpDelta,
+  spellPowerBonus,
+} from "./game/stats";
 import { nearbyGravestone, recoverGravestone } from "./game/gravestone";
 import { weaponAllowedFor, weaponRestrictionMessage } from "./game/weapons";
 import {
@@ -66,7 +74,6 @@ import {
   applyUnequip,
   createInitialState,
   equipmentAttackBonus,
-  equipmentDefense,
   findOwnedItemByQuery,
   getZoneAt,
   getZoneName,
@@ -108,10 +115,12 @@ import {
   playDeathSfx,
   playEnemyHitSfx,
   playHealSfx,
+  playLevelUpSfx,
   playSpellSfx,
   playStepSfx,
   playUiSfx,
   playVictorySfx,
+  resumeAudioContext,
   setSfxEnabled,
   unlockAudio,
 } from "./game/sfx";
@@ -195,6 +204,13 @@ export default function App() {
   const [huntZone, setHuntZone] = useState<HuntZoneId>("meadows");
   const [huntDuration, setHuntDuration] = useState<HuntDurationId>("1m");
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [levelUpBanner, setLevelUpBanner] = useState<string>("");
+  const [pulsedStats, setPulsedStats] = useState<{ atk: boolean; def: boolean; mag: boolean; arq: boolean }>({
+    atk: false,
+    def: false,
+    mag: false,
+    arq: false,
+  });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -315,6 +331,18 @@ export default function App() {
     setSfxEnabled(sfxEnabled);
   }, [sfxEnabled]);
 
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("touchstart", unlock, { passive: true });
+    window.addEventListener("click", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("click", unlock);
+    };
+  }, []);
+
   const speak = useCallback(
     (text: string) => {
       // iOS Safari switches the audio session for speechSynthesis and kills webkitSpeechRecognition.
@@ -327,6 +355,7 @@ export default function App() {
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = langRef.current === "pt" ? "pt-BR" : "en-US";
         utter.rate = 1.06;
+        utter.volume = 1;
 
         const finishSpeech = () => {
           if (speakGen !== speakGenRef.current) return;
@@ -347,6 +376,7 @@ export default function App() {
           Math.max(1400, text.length * 90),
         );
         window.speechSynthesis.speak(utter);
+        resumeAudioContext();
       } catch {
         speakingRef.current = false;
       }
@@ -378,7 +408,7 @@ export default function App() {
   }, []);
 
   const pushCombatFx = useCallback(
-    (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number) => {
+    (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number, durationMs = COMBAT_FX_MS) => {
       combatFxRef.current.push({
         id: fxIdRef.current++,
         kind,
@@ -387,10 +417,33 @@ export default function App() {
         toX,
         toY,
         bornAt: Date.now(),
-        durationMs: COMBAT_FX_MS,
+        durationMs,
       });
     },
     [],
+  );
+
+  const presentLevelUp = useCallback(
+    (player: PlayerState, fromLevel: number, toLevel: number, curLang: Lang) => {
+      if (toLevel <= fromLevel) return;
+      const delta = levelUpDelta(player, fromLevel, toLevel);
+      const summary = formatLevelUpSummary(delta, curLang);
+      setLevelUpBanner(summary);
+      setPulsedStats({
+        atk: delta.atk > 0,
+        def: delta.def > 0,
+        mag: delta.mag > 0,
+        arq: delta.arq > 0,
+      });
+      window.setTimeout(() => {
+        setPulsedStats({ atk: false, def: false, mag: false, arq: false });
+      }, 1200);
+      window.setTimeout(() => setLevelUpBanner(""), 4200);
+      pushFx(player.x, player.y, "LEVEL UP!", "#fbbf24");
+      pushCombatFx("level_up", player.x, player.y, player.x, player.y, LEVEL_UP_FX_MS);
+      playLevelUpSfx();
+    },
+    [pushCombatFx, pushFx],
   );
 
   const resolveMonsterCounterattack = (
@@ -399,11 +452,9 @@ export default function App() {
     curLang: Lang,
   ): { player: PlayerState; text: string; dmg: number } => {
     const tpl = MONSTERS[monster.templateId];
-    let rawDmg = randInt(tpl.minAtk, tpl.maxAtk);
-    rawDmg = Math.max(1, rawDmg - equipmentDefense(player));
+    let rawDmg = incomingDamage(player, randInt(tpl.minAtk, tpl.maxAtk));
     let nextShield = player.shieldTurns;
     if (nextShield > 0) {
-      rawDmg = Math.max(1, Math.floor(rawDmg * 0.5));
       nextShield -= 1;
     }
     const nextHp = Math.max(0, player.hp - rawDmg);
@@ -457,6 +508,8 @@ export default function App() {
     quests: QuestState[];
     lootLines: string[];
     leveledUp: boolean;
+    fromLevel: number;
+    toLevel: number;
   } => {
     const tpl = MONSTERS[monster.templateId];
     const goldGain = randInt(tpl.minGold, tpl.maxGold);
@@ -511,16 +564,13 @@ export default function App() {
     while (nextXp >= nextXpCap) {
       nextXp -= nextXpCap;
       nextLevel += 1;
-      nextXpCap = nextLevel * 50;
-      nextMaxHp += 5;
-      nextMaxMana += 4;
+      const pools = statsForLevel({ ...player, level: nextLevel }, nextLevel);
+      nextXpCap = pools.nextXp;
+      nextMaxHp = pools.maxHp;
+      nextMaxMana = pools.maxMana;
       nextHp = Math.min(nextMaxHp, nextHp + Math.ceil(nextMaxHp * 0.5));
       nextMana = Math.min(nextMaxMana, nextMana + Math.ceil(nextMaxMana * 0.5));
-      lootLines.push(
-        curLang === "pt"
-          ? `LEVEL UP! Nível ${nextLevel} (HP máx ${nextMaxHp}, Mana máx ${nextMaxMana}).`
-          : `LEVEL UP! Level ${nextLevel} (Max HP ${nextMaxHp}, Max Mana ${nextMaxMana}).`,
-      );
+      lootLines.push(formatLevelUpSummary(levelUpDelta(player, nextLevel - 1, nextLevel), curLang));
     }
 
     nextHp = Math.min(nextMaxHp, nextHp + 4);
@@ -559,6 +609,8 @@ export default function App() {
       quests: nextQuests,
       lootLines,
       leveledUp: nextLevel > startLevel,
+      fromLevel: startLevel,
+      toLevel: nextLevel,
     };
   };
 
@@ -663,6 +715,10 @@ export default function App() {
                   lootLogs = [entry, ...lootLogs].slice(0, 30);
                 }
                 counterVoice = [...ticked.notes, ...victory.lootLines].join(" ");
+                playVictorySfx(victory.leveledUp);
+                if (victory.leveledUp) {
+                  presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
+                }
                 const next: GameState = {
                   ...working,
                   player: victory.player,
@@ -1036,7 +1092,7 @@ export default function App() {
             const dmg = spellHitDamage(
               spell,
               randInt(spell.minVal, spell.maxVal),
-              movedPlayer.level - 1,
+              spellPowerBonus(movedPlayer, movedPlayer.equippedWeapon),
             );
             nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
             nextEffects = applySpellEffects(prev.effects, spell);
@@ -1065,6 +1121,9 @@ export default function App() {
             );
             clearCombatTimers();
             queueSfx(() => playVictorySfx(victory.leveledUp));
+            if (victory.leveledUp) {
+              presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
+            }
             return {
               ...prev,
               player: victory.player,
@@ -1719,6 +1778,9 @@ export default function App() {
             spokenSummary = victory.lootLines.join(" ");
             clearCombatTimers();
             queueSfx(() => playVictorySfx(victory.leveledUp));
+            if (victory.leveledUp) {
+              presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
+            }
             return {
               ...prev,
               player: victory.player,
@@ -1790,7 +1852,7 @@ export default function App() {
           queueSfx(() => playSpellSfx(sp.kind));
 
           if (sp.kind === "heal") {
-            const healAmt = randInt(sp.minVal, sp.maxVal) + (prev.player.level - 1);
+            const healAmt = randInt(sp.minVal, sp.maxVal) + healPowerBonus(prev.player);
             nextPlayer.hp = Math.min(nextPlayer.maxHp, nextPlayer.hp + healAmt);
             pushFx(nextPlayer.x, nextPlayer.y, `+${healAmt}`, "#16a34a");
             pushFlash(nextPlayer.x, nextPlayer.y, "#16a34a");
@@ -1865,8 +1927,7 @@ export default function App() {
               queueSfx(playBlockedSfx);
               return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: logId };
             }
-            const spellBonus =
-              (prev.player.equippedWeapon?.spellBonus ?? 0) + (prev.player.level - 1);
+            const spellBonus = spellPowerBonus(prev.player, prev.player.equippedWeapon);
             const dmg = spellHitDamage(sp, randInt(sp.minVal, sp.maxVal), spellBonus);
             const nextMhp = Math.max(0, activeMonster.hp - dmg);
             const nextEffects = applySpellEffects(prev.effects, sp);
@@ -1901,6 +1962,9 @@ export default function App() {
               spokenSummary = victory.lootLines.join(" ");
               clearCombatTimers();
               queueSfx(() => playVictorySfx(victory.leveledUp));
+              if (victory.leveledUp) {
+                presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
+              }
               return {
                 ...prev,
                 player: victory.player,
@@ -1971,7 +2035,7 @@ export default function App() {
       }
       return spokenSummary;
     },
-    [pushFx, pushFlash, pushCombatFx, scheduleCounterattack, speak],
+    [pushFx, pushFlash, pushCombatFx, presentLevelUp, scheduleCounterattack, speak],
   );
 
   runActionRef.current = runAction;
@@ -2445,6 +2509,7 @@ export default function App() {
         };
 
         rec.onend = () => {
+          resumeAudioContext();
           clearSilenceTimer();
           setListening(false);
           setInterimHeard("");
@@ -2475,6 +2540,7 @@ export default function App() {
         setInterimHeard("");
         setListening(true);
         rec.start();
+        resumeAudioContext();
       } catch (err) {
         setListening(false);
         const name = err instanceof Error ? err.name : "";
@@ -2913,6 +2979,20 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {(() => {
+        const stats = combatStats(game.player);
+        return (
+          <div className="stat-pills" aria-label={lang === "pt" ? "Atributos de combate" : "Combat stats"}>
+            <div className={`stat-pill${pulsedStats.atk ? " stat-pill-pulse" : ""}`}>⚔️ ATK {stats.atk}</div>
+            <div className={`stat-pill${pulsedStats.def ? " stat-pill-pulse" : ""}`}>🛡️ DEF {stats.def}</div>
+            <div className={`stat-pill${pulsedStats.mag ? " stat-pill-pulse" : ""}`}>✨ MAG {stats.mag}</div>
+            <div className={`stat-pill${pulsedStats.arq ? " stat-pill-pulse" : ""}`}>🏹 ARQ {stats.arq}</div>
+          </div>
+        );
+      })()}
+
+      {levelUpBanner ? <div className="level-up-banner">{levelUpBanner}</div> : null}
 
       {activeMonster && activeMonsterTpl && (
         <div className="combat-bar">
