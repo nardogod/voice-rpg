@@ -131,15 +131,14 @@ for (const list of Object.values(MORE_SPELLS)) list.sort((a, b) => (a.level ?? 1
 
 /** Added after the others, at the end of each list, so nobody's keys move. Each brings a rule of its own. */
 const MIRROR: [string, string] = ["Por 4 turnos, metade de cada golpe volta para o monstro.", "For 4 turns, half of every blow goes back to the monster."];
-const OATH: [string, string] = ["Por 2 turnos nenhum golpe derruba você: a vida para em 1.", "For 2 turns no blow can bring you down: your health stops at 1."];
 const HASTE: [string, string] = ["Um ataque básico a mais por turno, por 3 turnos, a partir do próximo.", "One more basic attack a turn, for 3 turns, starting on the next."];
 const LATER: Record<BranchId, SpellDef[]> = {
   guardian: [
     spell("mirror_wall", 11, ["Muralha de Espelhos", "Mirror Wall"], ["Por 4 turnos, cada golpe volta inteiro para o monstro.", "For 4 turns, every blow goes back whole to the monster."], 5, "buff", [0, 0], "shield_wave", "#dfe7ef", { effect: "reflect", cooldown: 7 }),
-    spell("final_oath", 18, ["Voto Final", "Final Vow"], ["Por 3 turnos nenhum golpe derruba você e os seus batem 50% mais forte. Devolve 25% da sua vida.", "For 3 turns no blow can bring you down and yours hit 50% harder. Returns 25% of your health."], 14, "buff", [0, 0], "shield_wave", "#ffe08a", { effect: "undying", cooldown: 12 }),
+    spell("final_oath", 18, ["Voto Final", "Final Vow"], ["Por 3 turnos nenhum golpe derruba você e os seus batem 50% mais forte. Devolve 25% da sua vida.", "For 3 turns no blow can bring you down and yours hit 50% harder. Returns 25% of your health."], 0, "buff", [0, 0], "shield_wave", "#ffe08a", { effect: "undying", cooldown: 12 }),
   ],
   berserker: [
-    spell("blood_price", 7, ["Preço de Sangue", "Blood Price"], ["Custa 10% da sua vida e quase nenhuma mana. Bate muito forte.", "Costs 10% of your health and hardly any mana. Hits very hard."], 5, "damage", [40, 52], "bleed_slash", "#ff3b4a", { effect: "sacrifice", cooldown: 3 }),
+    spell("blood_price", 7, ["Preço de Sangue", "Blood Price"], ["Custa 12% da sua vida e quase nenhuma mana. Bate muito forte.", "Costs 12% of your health and hardly any mana. Hits very hard."], 5, "damage", [42, 54], "bleed_slash", "#ff3b4a", { effect: "sacrifice", cooldown: 3 }),
     spell("frenzy", 14, ["Mãos em Frenesi", "Frenzied Hands"], HASTE, 16, "buff", [0, 0], "level_up", "#ff5a2c", { effect: "haste", cooldown: 8 }),
   ],
   elemental: [
@@ -152,7 +151,7 @@ const LATER: Record<BranchId, SpellDef[]> = {
   ],
   classic: [
     spell("absolution", 7, ["Absolvição", "Absolution"], ["Cura e tira veneno, teia, lentidão e fraqueza.", "Heals and takes away venom, web, slowness and weakness."], 13, "heal", [24, 32], "heal_sparkles", "#eaffff", { effect: "cleanse", cooldown: 3 }),
-    spell("guardian_light", 18, ["Luz Guardiã", "Guardian Light"], OATH, 30, "buff", [0, 0], "heal_sparkles", "#ffe9a8", { effect: "undying", cooldown: 12 }),
+    spell("guardian_light", 18, ["Luz Guardiã", "Guardian Light"], ["Devolve metade da sua vida, e por 3 turnos nenhum golpe derruba você.", "Returns half of your health, and for 3 turns no blow can bring you down."], 0, "buff", [0, 0], "heal_sparkles", "#ffe9a8", { effect: "undying", cooldown: 12 }),
   ],
   naturalist: [
     spell("bark_skin", 11, ["Casca Viva", "Living Bark"], MIRROR, 5, "buff", [0, 0], "shield_wave", "#8a6a3c", { effect: "reflect", cooldown: 7 }),

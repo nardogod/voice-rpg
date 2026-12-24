@@ -183,7 +183,7 @@ export function applySpellEffects(effects: CombatEffects, spell: SpellDef): Comb
   if (spell.effect === "rage") return { ...effects, rageTicks: EFFECT_TURNS };
   if (spell.effect === "reflect") return { ...effects, mirrorTicks: EFFECT_TURNS + 1 };
   if (spell.id === "final_oath") return { ...effects, undyingTicks: 3, rageTicks: 3 };
-  if (spell.effect === "undying") return { ...effects, undyingTicks: 2 };
+  if (spell.effect === "undying") return { ...effects, undyingTicks: 3 };
   // The turn it is cast in does not count.
   if (spell.effect === "haste") return { ...effects, hasteTicks: EFFECT_TURNS + 1 };
   if (spell.effect === "ally") return { ...effects, allyTicks: ALLY_TURNS };
@@ -213,10 +213,11 @@ export const spendFocus = (effects: CombatEffects): CombatEffects => (effects.fo
 export function ownPrice(player: PlayerState, spell: SpellDef): PlayerState {
   const pay = (share: number) => Math.max(1, player.hp - Math.ceil(player.maxHp * share));
   const fill = (share: number) => Math.min(player.maxMana, player.mana + Math.round(player.maxMana * share));
-  if (spell.effect === "sacrifice") return { ...player, hp: pay(0.1) };
+  if (spell.effect === "sacrifice") return { ...player, hp: pay(0.12) };
   if (spell.effect === "tap") return { ...player, hp: pay(0.12), mana: fill(0.3) };
   if (spell.effect === "meditate") return { ...player, mana: fill(0.3) };
   if (spell.id === "final_oath") return { ...player, hp: Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.25)) };
+  if (spell.effect === "undying") return { ...player, hp: Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.5)) };
   return player;
 }
 

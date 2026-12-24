@@ -1,9 +1,9 @@
 import { actionsPerTurn, shootsFromAfar, weaponRange } from "./combat";
 import { BRANCHES, MONSTERS, STARTER_SPELL } from "../content/data";
-import { simulateMonsterTurn } from "./monsterTurn";
+import { scaledMonsterAttack, simulateMonsterTurn } from "./monsterTurn";
 import { healOver } from "./overheal";
 import { hasLearnedSpell } from "../player/spells";
-import { basicAttackBonus, healPowerBonus, spellPowerBonus } from "./stats";
+import { basicAttackBonus, healPowerBonus, incomingDamage, spellPowerBonus } from "./stats";
 import type { CombatEffects, GameState, MapMonster, PlayerState } from "../types";
 import { EMPTY_EFFECTS, basicAttackDamage, basicHit, cooldownLeft, dazeAfterHit, decayControlEffects, drainedHealth, effectsAfterCast, DETONATOR, MAX_CURSES, curseDamage, lacksCurses, layCurse, madnessHeal, ownPrice, spendFocus, sharedLight, shieldHits, spellHit, tickCombatEffects } from "./vocations";
 
@@ -65,7 +65,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
     const wantsBuff = (spell: (typeof known)[number]) => {
       if (spell.effect === "prism") return fx.prismTicks <= 0 && Boolean(MONSTERS[monsterId].magic);
       if (spell.effect === "reflect") return fx.mirrorTicks <= 0;
-      if (spell.effect === "undying") return h.hp < h.maxHp * 0.3;
+      if (spell.effect === "undying") return h.hp <= incomingDamage(h, scaledMonsterAttack(MONSTERS[monsterId].maxAtk * scale * taken)) * 2.4;
       if (spell.effect === "haste") return fx.hasteTicks <= 0;
       if (spell.effect === "ally") return fx.allyTicks <= 0;
       if (spell.effect === "focus" || spell.effect === "vanish") return fx.focus <= 0 && fx.blindTicks <= 0;
@@ -75,7 +75,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
     };
     for (const spell of known) {
       const wanted = spell.kind === "shield" ? h.shieldTurns <= 0 : spell.kind === "buff" && wantsBuff(spell);
-      if (!wanted || fx.muteTicks > 0 || m.hp < m.maxHp * 0.25 || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
+      if (!wanted || fx.muteTicks > 0 || (m.hp < m.maxHp * 0.25 && spell.effect !== "undying") || h.mana < spell.manaCost || cooldownLeft(fx, spell.id) > 0) continue;
       h = { ...h, mana: h.mana - spell.manaCost, shieldTurns: spell.kind === "shield" ? shieldHits(spell) : h.shieldTurns };
       h = ownPrice(h, spell);
       fx = effectsAfterCast(fx, spell, h, monsterId);
