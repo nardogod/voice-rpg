@@ -70,7 +70,7 @@ function small(text: string, color: number): Figure {
 
 /** A crescent of three flat tones. */
 function slash(out: Figure, cx: number, cy: number, p: number): void {
-  const R = 17;
+  const R = 15;
   const [a0, a1] = [-1.9 + Math.max(0, p - 0.35) * 3.4, -1.9 + Math.min(1, p * 1.8) * 3.4];
   for (let y = -26; y <= 26; y += 1) for (let x = -26; x <= 26; x += 1) {
     const angle = Math.atan2(y, x);
@@ -162,14 +162,14 @@ export function frame(n: number): Uint8ClampedArray {
 
   const struck = [...HIT, CAST + 9].find((h) => n >= h && n < h + 4);
   const dead = n >= CAST + 14;
-  if (!dead || (n < CAST + 22 && n % 2 === 0)) add(keep(`orc${breath(1)}`, () => orc("axe", 0, breath(1))), 14.2 * T + (struck !== undefined ? 3 : 0), 6.05 * T, { ring: 0xb03830, flash: struck !== undefined && n - struck < 2, wide: 13, lv: 7 });
-  add(keep(`spear${breath(5)}`, () => orc("spear", 0, breath(5))), 16.2 * T, 3.85 * T, { ring: 0, wide: 13, lv: 6 });
-  add(keep(`orc${breath(3)}`, () => orc("axe", 0, breath(3))), 13.5 * T, 3.1 * T, { ring: 0, wide: 13, lv: 7 });
+  if (!dead || (n < CAST + 22 && n % 2 === 0)) add(keep(`orc${breath(1)}`, () => orc("axe", 0, breath(1))), 14.2 * T + (struck !== undefined ? 3 : 0), 6.05 * T, { ring: 0xb03830, flash: struck !== undefined && n - struck < 2, wide: 11, lv: 7 });
+  add(keep(`spear${breath(5)}`, () => orc("spear", 0, breath(5))), 16.2 * T, 3.85 * T, { ring: 0, wide: 11, lv: 6 });
+  add(keep(`orc${breath(3)}`, () => orc("axe", 0, breath(3))), 13.5 * T, 3.1 * T, { ring: 0, wide: 11, lv: 7 });
   const wt = (n % 80) / 80;
   const wx = wt < 0.5 ? 12.4 - wt * 3.2 : 10.8 + (wt - 0.5) * 3.2;
   const wf = keep(`w-${Math.floor(n / 2) % 4}`, () => wolf(Math.floor(n / 2) % 4));
-  add(wt < 0.5 ? wf : wf.mirror(), wx * T, 4.4 * T, { ring: 0, wide: 13, lv: 2 });
-  add(keep(`wi${breath(2)}`, () => wolf(0, breath(2)).mirror()), 11.2 * T, 2.1 * T, { ring: 0, wide: 13, lv: 2 });
+  add(wt < 0.5 ? wf : wf.mirror(), wx * T, 4.4 * T, { ring: 0, wide: 11, lv: 2 });
+  add(keep(`wi${breath(2)}`, () => wolf(0, breath(2)).mirror()), 11.2 * T, 2.1 * T, { ring: 0, wide: 11, lv: 2 });
   const sw = [0, 1, 0, -1][Math.floor(n / 5) % 4];
   add(keep(`v${sw}${n % 20 < 4}`, () => viper(sw, n % 20 < 4)), 15.6 * T, 10.5 * T, { ring: 0, wide: 12, lv: 1 });
   add(keep(`rat${n % 30 < 8 ? Math.floor(n / 2) % 2 : 0}`, () => rat(n % 30 < 8 ? Math.floor(n / 2) % 2 : 0)), 11.3 * T, 7.6 * T - 0, { ring: 0, wide: 11, lv: 1 });
@@ -199,7 +199,7 @@ export function frame(n: number): Uint8ClampedArray {
   const soft = new Float32Array(W * H);
   for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { let sum = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) sum += mask[Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]; soft[y * W + x] = sum / 9; }
   for (const t of things) if (t.ring !== undefined) {
-    const [cx, rx] = [t.x + t.f.w / 2, t.wide ?? 9];
+    const [cx, rx] = [t.x + t.f.w / 2, t.wide ?? 8];
     for (let y = -9; y <= 9; y += 1) for (let x = -20; x <= 20; x += 1) {
       const [px, py] = [Math.round(cx + x), Math.round(t.foot - 1 + y)];
       const far = Math.hypot((x + 0.5) / rx, (y + 0.5) / (rx * 0.42));
@@ -220,7 +220,7 @@ export function frame(n: number): Uint8ClampedArray {
   }
   // The marks of the fight lie on the floor
   const marks = new Figure(W, H);
-  for (const t of things) if (t.ring) for (let a = 0; a < 6.29; a += 0.02) for (const k of [1, 0.9]) marks.dot(t.x + t.f.w / 2 + Math.cos(a) * (t.wide ?? 9) * 1.12 * k, t.foot - 1 + Math.sin(a) * (t.wide ?? 9) * 0.48 * k, t.ring);
+  for (const t of things) if (t.ring) for (let a = 0; a < 6.29; a += 0.02) for (const k of [1, 0.9]) marks.dot(t.x + t.f.w / 2 + Math.cos(a) * (t.wide ?? 8) * 1.12 * k, t.foot - 1 + Math.sin(a) * (t.wide ?? 8) * 0.48 * k, t.ring);
   if (casting) runes(marks, Math.round(hx * T), Math.round(hy * T) - 1, 20 * Math.min(1, (n - CAST + 1) / 4), n * 0.12);
   plain(big, marks);
 
@@ -235,7 +235,7 @@ export function frame(n: number): Uint8ClampedArray {
   }
 
   // Bars, blows, numbers
-  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 36];
+  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 32];
   if (n >= 28 && !dead) {
     const life = n < HIT[0] ? 1 : n < HIT[1] ? 0.72 : n < CAST + 9 ? 0.45 : 0;
     out.rect(ox - 15, oy, 30, 5, 0x1a1420); out.rect(ox - 14, oy + 1, 28, 3, 0x5c2434);
@@ -243,10 +243,10 @@ export function frame(n: number): Uint8ClampedArray {
   }
   for (const h of HIT) {
     if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.35 * T), Math.round(5.4 * T), (n - h + 1) / 5);
-    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 20, (n - h) / 5, 0xfff8c0, 0xffb040);
+    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 16, (n - h) / 5, 0xfff8c0, 0xffb040);
   }
-  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 33, Math.floor(n / 2));
-  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 28, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
+  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 29, Math.floor(n / 2));
+  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 24, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
   [[HIT[0], "24"], [HIT[1], "31"], [CAST + 9, "58"]].forEach(([at, text], i) => {
     const t = (n - (at as number)) / 13;
     if (t < 0 || t >= 1) return;

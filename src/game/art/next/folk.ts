@@ -56,10 +56,10 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
   const b = y + breath;
   const stride = step === 1 ? 1 : step === 3 ? -1 : 0;
   // Short and broad: the body is pressed towards the feet, the head keeps its size.
-  const [KX, KY] = [0.92, 0.47];
+  const [KX, KY] = [0.88, 0.39];
   const NECK = 9;
   f.squeeze(KX, KY, cx, 56);
-  const headOnly = (paint: () => void) => { const neck = NECK + 16; f.squeeze(1.1, 1.02, cx, neck, (56 - neck) * (1 - KY) + 1); paint(); f.squeeze(KX, KY, cx, 56); };
+  const headOnly = (paint: () => void) => { const neck = NECK + 16; f.squeeze(1.04, 0.98, cx, neck, (56 - neck) * (1 - KY) + 1.5); paint(); f.squeeze(KX, KY, cx, 56); };
   const metal = look.metal ?? IRON;
   const wide = side ? 4.6 : look.girl ? 6.2 : look.heavy ? 8.4 : 7.4;
   const waist = side ? 3.4 : look.girl ? 3.8 : 5;
@@ -149,7 +149,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     let [ex, ey] = side ? [sx - 0.8 + sway * 0.6, 17 + b] : [cx + s * (wide + 2.2), 17 + b];
     let [hx, hy] = side ? [sx + 1.8 + sway, 23 + b] : [cx + s * (wide + 2.4), 23 + b];
     const holds = right && look.tool;
-    if (side && (holds === "staff" || holds === "spear")) { hx += 6; ex += 2.4; hy -= 3; }
+    if (side && (holds === "staff" || holds === "spear")) { hx += 10; ex += 4; hy -= 5; }
     let aim: [number, number] = side ? [0.62, -0.78] : [0.36, -0.93];
     if (holds && swing >= 0) {
       const a = (side ? -2.2 : -1.9) + swing * 2.9;
@@ -157,7 +157,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
       hx = sx + aim[0] * 9; hy = sy + aim[1] * 8 + 2; ex = (sx + hx) / 2; ey = (sy + hy) / 2 + 1.5;
     }
     const along = (d: number, across = 0): [number, number] => [hx + aim[0] * d - aim[1] * across, hy + aim[1] * d + aim[0] * across];
-    if (holds === "sword" || holds === "axe" || holds === "bow") f.hold(hx, hy, holds === "bow" ? 0.62 : 0.8);
+    if (holds === "sword" || holds === "axe" || holds === "bow") f.hold(hx, hy, holds === "bow" ? 0.54 : 0.72);
     if (holds === "sword") {
       f.flat([along(3, -1.5), along(19, -1.1), along(22, 0), along(19, 1.1), along(3, 1.5)], STEEL, { bias: 0.3 });
       for (let d = 4; d < 18; d += 1) f.dot(...along(d, 0.4), STEEL[2]);
@@ -191,7 +191,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     f.ball(hx, hy + 0.6, 1.8, 1.7, look.torso === "plate" ? metal : robe || bare ? SKIN : LEATHER);
     if (!right && look.shield && !back) {
       const [px, py] = side ? [hx + 1.4, hy - 1] : [hx - 0.6, hy - 0.5];
-      f.squeeze(KX, KY * 1.5, px, py, (56 - py) * (1 - KY));
+      f.squeeze(KX, KY * 1.6, px, py, (56 - py) * (1 - KY));
       const w = side ? 4 : 5.4;
       f.flat([[px - w, py - 7], [px, py - 8.6], [px + w, py - 7], [px + w, py + 1], [px + w * 0.5, py + 6.4], [px, py + 9.4], [px - w * 0.5, py + 6.4], [px - w, py + 1]], metal, { bias: 0.05 });
       f.flat([[px - w + 1.3, py - 5.8], [px, py - 7], [px + w - 1.3, py - 5.8], [px + w - 1.3, py + 0.6], [px, py + 7.4], [px - w + 1.3, py + 0.6]], look.cloth, { bias: 0.02 });
