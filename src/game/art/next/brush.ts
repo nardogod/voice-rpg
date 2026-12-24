@@ -12,7 +12,9 @@ export interface PartOptions { bias?: number; turn?: number; clip?: (x: number, 
 
 export class Figure {
   readonly c: Int32Array;
-  constructor(readonly w: number, readonly h: number) { this.c = new Int32Array(w * h).fill(EMPTY); }
+  readonly w: number;
+  readonly h: number;
+  constructor(w: number, h: number) { this.w = w; this.h = h; this.c = new Int32Array(w * h).fill(EMPTY); }
 
   at(x: number, y: number): number { return x < 0 || y < 0 || x >= this.w || y >= this.h ? EMPTY : this.c[y * this.w + x]; }
   dot(x: number, y: number, color: number): void {
