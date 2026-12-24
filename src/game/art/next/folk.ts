@@ -33,11 +33,11 @@ export interface Look {
 export const HEROES: Record<string, { boy: Look; girl: Look }> = {
   guardian: pair({ hair: BROWN_HAIR, cloth: BLUE, trim: BRASS, legs: STEEL, boots: STEEL, metal: STEEL, head: "bare", torso: "plate", cape: RED, shield: true, tool: "sword", beard: true }, FAIR),
   berserker: pair({ hair: RUST, cloth: LEATHER, trim: IRON, legs: HIDE, boots: LEATHER, metal: IRON, head: "bare", torso: "harness", cape: FUR, fur: true, tool: "axe", beard: true, paint: true, heavy: true }, ASH),
-  hunter: pair({ hair: BROWN_HAIR, cloth: GREEN, trim: LEATHER, legs: LEATHER, boots: LEATHER, head: "hood", hat: GREEN, torso: "tunic", cape: GREEN, tool: "bow" }, RUST),
-  elemental: pair({ hair: BLACK_HAIR, cloth: VIOLET, trim: BRASS, legs: LEATHER, boots: LEATHER, head: "hat", hat: VIOLET, torso: "robe", tool: "staff", orb: ramp("40100c a03018 e06428 ffac48 fff0b0"), beard: true }, BLACK_HAIR),
-  healer: pair({ hair: FAIR, cloth: LINEN, trim: GREEN, legs: LEATHER, boots: LEATHER, head: "hood", hat: LINEN, torso: "robe", cape: GREEN, tool: "staff", orb: ramp("0c3430 1c7060 38ac88 80dcb0 e0ffe8") }, RUST),
+  hunter: pair({ hair: BROWN_HAIR, cloth: GREEN, trim: LEATHER, legs: LEATHER, boots: LEATHER, head: "hood", hat: GREEN, torso: "tunic", cape: GREEN, tool: "bow" }, RUST, { head: "bare", cape: LEATHER }),
+  elemental: pair({ hair: BLACK_HAIR, cloth: VIOLET, trim: BRASS, legs: LEATHER, boots: LEATHER, head: "hat", hat: VIOLET, torso: "robe", tool: "staff", orb: ramp("40100c a03018 e06428 ffac48 fff0b0"), beard: true }, FAIR, { cloth: RED, hat: RED }),
+  healer: pair({ hair: FAIR, cloth: LINEN, trim: GREEN, legs: LEATHER, boots: LEATHER, head: "hood", hat: LINEN, torso: "robe", cape: GREEN, tool: "staff", orb: ramp("0c3430 1c7060 38ac88 80dcb0 e0ffe8") }, RUST, { head: "bare" }),
 };
-function pair(boy: Look, hair: Ramp): { boy: Look; girl: Look } { return { boy, girl: { ...boy, hair, beard: false, heavy: false, girl: true } }; }
+function pair(boy: Look, hair: Ramp, more: Partial<Look> = {}): { boy: Look; girl: Look } { return { boy, girl: { ...boy, hair, beard: false, heavy: false, girl: true, ...more } }; }
 
 export const TOWNSFOLK: Record<string, Look> = {
   maren: { hair: ASH, cloth: GREEN, trim: LINEN, legs: LEATHER, boots: LEATHER, head: "bare", torso: "robe", tool: "staff", girl: true },
@@ -55,6 +55,11 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
   const y = 16 - (step % 2);
   const b = y + breath;
   const stride = step === 1 ? 1 : step === 3 ? -1 : 0;
+  // Short and broad: the body is pressed towards the feet, the head keeps its size.
+  const [KX, KY] = [0.84, 0.56];
+  const NECK = 9;
+  f.squeeze(KX, KY, cx, 56);
+  const headOnly = (paint: () => void) => { const neck = NECK + 16; f.squeeze(0.94, 0.92, cx, neck, (56 - neck) * (1 - KY)); paint(); f.squeeze(KX, KY, cx, 56); };
   const metal = look.metal ?? IRON;
   const wide = side ? 4.6 : look.girl ? 6.2 : look.heavy ? 8.4 : 7.4;
   const waist = side ? 3.4 : look.girl ? 3.8 : 5;
@@ -96,7 +101,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
       const t = (yy - 20 - y) / 26;
       f.dot(cx + u * (waist + ((side ? 6 : 8.4) - waist) * t) + sway * t, yy, look.cloth[tone]);
     }
-    for (let x = cx - 12; x < cx + 13; x += 1) { const yy = Math.round(44 + y * 0.5); if (f.at(x, yy) !== -1) { f.dot(x, yy, look.trim[2]); f.dot(x, yy + 1, look.trim[1]); } }
+    for (let x = cx - 12; x < cx + 13; x += 1) { const yy = Math.round(44 + y * 0.5); if (f.see(x, yy) !== -1) { f.dot(x, yy, look.trim[2]); f.dot(x, yy + 1, look.trim[1]); } }
     if (!back && !side) { f.rect(cx - 1, 24 + b, 3, 13, look.trim[1]); f.rect(cx - 1, 24 + b, 1, 13, look.trim[3]); }
   };
 
@@ -180,12 +185,14 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     if (bare && !right) { f.ball(sx, sy - 0.4, 3.8, 3.1, metal, { bias: 0.05 }); f.limb(sx - 1, sy - 2, sx - 3, sy - 6, 1.1, 0.4, metal); }
     f.ball(hx, hy + 0.6, 1.8, 1.7, look.torso === "plate" ? metal : robe || bare ? SKIN : LEATHER);
     if (!right && look.shield && !back) {
-      const [px, py] = side ? [hx + 1.4, hy - 3] : [hx - 0.6, hy - 2];
-      const w = side ? 4 : 5.6;
+      const [px, py] = side ? [hx + 1.4, hy - 1] : [hx - 0.6, hy - 0.5];
+      f.squeeze(KX, KY * 1.28, px, py, (56 - py) * (1 - KY));
+      const w = side ? 4 : 5.4;
       f.flat([[px - w, py - 7], [px, py - 8.6], [px + w, py - 7], [px + w, py + 1], [px + w * 0.5, py + 6.4], [px, py + 9.4], [px - w * 0.5, py + 6.4], [px - w, py + 1]], metal, { bias: 0.05 });
       f.flat([[px - w + 1.3, py - 5.8], [px, py - 7], [px + w - 1.3, py - 5.8], [px + w - 1.3, py + 0.6], [px, py + 7.4], [px - w + 1.3, py + 0.6]], look.cloth, { bias: 0.02 });
       f.flat([[px, py - 7], [px + w - 1.3, py - 5.8], [px + w - 1.3, py + 0.6], [px, py + 7.4]], look.cloth, { bias: -0.45, seam: false });
       f.rect(px - 0.5, py - 6, 1, 12, look.trim[3]); f.row(px - w + 1.6, py - 2, w * 2 - 3, look.trim[3]); f.ball(px, py - 1.6, 1.6, 1.6, BRASS, { bias: 0.1 });
+      f.squeeze(KX, KY, cx, 56);
     }
   };
 
@@ -239,6 +246,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     if (look.head === "hat" && look.hat) {
       const t = look.hat;
       if (look.girl || side || back) f.ball(hx - (side ? 1.6 : 0), h, side ? 4.6 : 5.4, 5.6, look.hair, { clip: (x, yy) => yy < h + 5 && (back || (side ? x < hx - 0.4 : Math.abs(x + 0.5 - hx) > 3.4)) });
+      if (look.girl && !side && !back) for (const k of [-1, 1]) f.limb(hx + k * 4.6, h, hx + k * 5.6, h + 11, 1.8, 0.8, look.hair, { bias: k > 0 ? -0.12 : 0.04 });
       f.flat([[hx - 5, h - 3], [hx - 2.6, h - 9], [hx + 1, h - 14], [hx + 7, h - 15], [hx + 3.6, h - 11], [hx + 5, h - 3]], t, { bias: 0.05 });
       f.flat([[hx + 1.4, h - 3], [hx + 1.4, h - 10], [hx + 3.6, h - 11], [hx + 5, h - 3]], t, { bias: -0.45, seam: false });
       f.row(hx - 3, h - 8, 4, t[1]); f.row(hx - 2, h - 9, 3, t[3]);
@@ -248,8 +256,8 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
 
   if (!back) cape();
   if (robe) skirt(); else legs();
-  if (back) { arm(false); arm(true); torso(); cape(); head(); }
-  else if (side) { arm(false); torso(); head(); arm(true); }
-  else { torso(); arm(false); arm(true); head(); }
+  if (back) { arm(false); arm(true); torso(); cape(); headOnly(head); }
+  else if (side) { arm(false); torso(); headOnly(head); arm(true); }
+  else { torso(); arm(false); arm(true); headOnly(head); }
   return f.outline(INK);
 }

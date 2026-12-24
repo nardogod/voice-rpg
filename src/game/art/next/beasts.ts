@@ -14,7 +14,7 @@ const HAIRY = ramp("0c0c10 1c1c22 30303a 4a4a56 70707c");
 
 /** Faces west. */
 export function wolf(step = 0, breath = 0): Figure {
-  const f = new Figure(60, 44);
+  const f = new Figure(60, 44).squeeze(0.74, 0.74, 28, 40);
   const s = step === 1 ? 1 : step === 3 ? -1 : 0;
   const b = breath * 0.6;
   const front = (x: number, swing: number, far: boolean) => {
@@ -55,6 +55,7 @@ export function orc(tool: "axe" | "spear", step = 0, breath = 0): Figure {
   const s = step === 1 ? 1 : step === 3 ? -1 : 0;
   const y = -(step % 2);
   const b = y + breath;
+  f.squeeze(0.76, 0.62, cx, 56);
   for (const k of [-1, 1]) {
     const lift = k * s > 0 ? 2.4 : 0;
     f.limb(cx + k * 4, 36 + y, cx + k * 7, 43 + y, 4.4, 3.4, ORC, { bias: k > 0 ? -0.15 : 0 }).limb(cx + k * 7, 43 + y, cx + k * 7, 52 - lift, 3.2, 2.6, ORC, { bias: k > 0 ? -0.15 : 0 });
@@ -64,16 +65,15 @@ export function orc(tool: "axe" | "spear", step = 0, breath = 0): Figure {
   // Back and chest: wide shoulders over a narrow waist
   f.flat([[cx - 13, 17 + b], [cx + 13, 17 + b], [cx + 10, 27 + b], [cx + 6.4, 37 + y], [cx - 6.4, 37 + y], [cx - 10, 27 + b]], ORC, { bias: -0.12 });
   f.ball(cx - 5, 21.6 + b, 6.2, 5.2, ORC, { bias: 0.03 }).ball(cx + 5, 21.6 + b, 6.2, 5.2, ORC, { bias: -0.12 });
-  for (const [yy, w] of [[28, 3.2], [31.4, 2.9]] as const) f.ball(cx - 2.8, yy + b, w, 2, ORC, { bias: 0 }).ball(cx + 2.8, yy + b, w, 2, ORC, { bias: -0.12 });
-  f.row(cx + 2, 20 + b, 5, 0x8c5c50); f.dot(cx + 7, 21 + b, 0x8c5c50); f.dot(cx + 1, 19 + b, 0x8c5c50);
+  f.rect(cx - 1, 24 + b, 1, 9, ORC[1]); f.row(cx - 4, 29 + b, 3, ORC[1]); f.row(cx + 1, 29 + b, 3, ORC[1]);
+  f.limb(cx + 3, 19 + b, cx + 7, 22 + b, 0.7, 0.7, ramp("5c3830 74483c 8c5c50 a87868 c09080"), { seam: false });
   // Hide and iron round the waist
   f.flat([[cx - 8, 34 + y], [cx + 8, 34 + y], [cx + 9, 43 + y], [cx + 5, 41 + y], [cx + 2, 46 + y], [cx - 2, 42 + y], [cx - 5, 45 + y], [cx - 9, 42 + y]], FUR, { bias: -0.03 });
   for (const [x, l] of [[-6, 5], [-1, 7], [4, 4], [7, 5]] as const) f.limb(cx + x, 36 + y, cx + x - 0.6, 36 + l + y, 0.7, 0.4, FUR, { bias: 0.4, seam: false });
   f.rect(cx - 8, 33 + y, 17, 3, LEATHER[1]); f.row(cx - 8, 33 + y, 17, LEATHER[3]);
-  for (const x of [-7, -4, 5, 8]) f.dot(cx + x, 34 + y, IRON[4]);
-  f.stamp(cx - 2, 32 + y, [".www.", "wwwww", "wkwkw", ".www.", ".wkw."], { w: 0xd8ccac, k: 0x2a2018 });
+    f.ball(cx, 34.6 + y, 3, 3.6, LINEN, { bias: 0.1 }); f.dot(cx - 1.4, 34 + y, INK); f.dot(cx + 1.4, 34 + y, INK);
   // Strap with spikes
-  f.limb(cx - 10, 17 + b, cx + 6, 33 + b, 1.5, 1.5, LEATHER); for (const t of [0.2, 0.45, 0.7]) f.dot(cx - 10 + 16 * t, 17 + 16 * t + b, IRON[4]);
+  f.limb(cx - 10, 17 + b, cx + 6, 33 + b, 1.5, 1.5, LEATHER);
 
   const [hx, hy] = [cx + 17, 36 + b - (s > 0 ? 1 : 0)];
   if (tool === "axe") {
@@ -97,8 +97,9 @@ export function orc(tool: "axe" | "spear", step = 0, breath = 0): Figure {
   // One iron plate on the shoulder, with a horn
   f.ball(cx - 13.4, 16.6 + b, 5.6, 4.2, IRON, { bias: 0.06 }); f.row(cx - 18, 19 + b, 9, IRON[1]);
   for (const x of [-16, -12]) f.limb(cx + x, 14 + b, cx + x - 1.4, 8.6 + b, 1.4, 0.3, LINEN);
-  // Head low between the shoulders
+  // Head low between the shoulders, not pressed as much as the body
   const h = 12 + b;
+  f.squeeze(1, 0.94, cx, 18, (56 - 18) * (1 - 0.62) - 1);
   f.limb(cx - 5, h, cx - 12, h - 3.4, 1.9, 0.4, ORC).limb(cx + 5, h, cx + 12, h - 3.4, 1.9, 0.4, ORC, { bias: -0.2 }); f.dot(cx - 10, h - 1, BRASS[3]); f.dot(cx - 10, h, BRASS[2]);
   f.ball(cx, h - 1.4, 5.8, 6, ORC, { bias: 0.03 });
   f.ball(cx, h + 3.4, 5.2, 3.8, ORC, { bias: 0.02 });
@@ -112,7 +113,7 @@ export function orc(tool: "axe" | "spear", step = 0, breath = 0): Figure {
 
 /** Faces west. */
 export function viper(sway = 0, tongue = false): Figure {
-  const f = new Figure(50, 36);
+  const f = new Figure(50, 36).squeeze(0.78, 0.82, 26, 32);
   f.limb(38, 27, 46, 30, 1.9, 0.5, VIPER);
   f.ball(26, 27.6, 14, 4.4, VIPER, { bias: -0.05 }).ball(27, 24, 11, 3.8, VIPER, { bias: 0 }).ball(27.6, 21, 7.6, 3, VIPER, { bias: 0.04 });
   for (const [y, rx, n] of [[27.6, 12, 7], [24, 9, 5], [21, 5, 3]] as const) for (let i = 0; i < n; i += 1) {
@@ -131,13 +132,13 @@ export function viper(sway = 0, tongue = false): Figure {
 }
 
 export function dwarf(step = 0, breath = 0): Figure {
-  const f = new Figure(52, 46);
+  const f = new Figure(52, 46).squeeze(0.82, 0.74, 24, 42);
   const cx = 24;
   const y = -(step % 2);
   const b = y + breath;
   for (const k of [-1, 1]) { f.limb(cx + k * 4, 30 + y, cx + k * 5, 38, 3.8, 3, LEATHER); f.ball(cx + k * 5.6, 40.4, 3.8, 1.9, IRON); }
   f.ball(cx, 24 + b, 9.6, 9, IRON, { bias: -0.08 });
-  for (let yy = 18; yy < 31; yy += 2) for (let x = -8; x < 9; x += 2) if (f.at(cx + x + ((yy / 2) % 2), yy + b) !== -1) f.dot(cx + x + ((yy / 2) % 2), yy + b, IRON[1]);
+  for (let yy = 18; yy < 31; yy += 2) for (let x = -8; x < 9; x += 2) if (f.see(cx + x + ((yy / 2) % 2), yy + b) !== -1) f.dot(cx + x + ((yy / 2) % 2), yy + b, IRON[1]);
   f.rect(cx - 9, 29 + b, 18, 2, LEATHER[2]); f.rect(cx - 2, 28 + b, 4, 4, BRASS[2]); f.dot(cx - 2, 28 + b, BRASS[4]);
   const [hx, hy] = [cx + 13, 28 + b];
   f.limb(hx, hy + 8, hx + 1, hy - 15, 1.1, 1.1, WOOD);
@@ -156,7 +157,7 @@ export function dwarf(step = 0, breath = 0): Figure {
 
 /** Faces west: a tube of flesh with a ring of teeth. */
 export function rotworm(sway = 0): Figure {
-  const f = new Figure(52, 40);
+  const f = new Figure(52, 40).squeeze(0.76, 0.78, 28, 37);
   const path: [number, number, number][] = [];
   for (let i = 0; i <= 13; i += 1) { const t = i / 13; path.push([47 - t * 33 + Math.sin(t * 5 + sway * 0.4) * 1.4, 33 - Math.sin(t * Math.PI * 1.15) * 3 - Math.max(0, t - 0.55) ** 1.4 * 46, 1.6 + Math.min(1, t * 2.4) * 5]); }
   path.forEach(([x, y, r], i) => { f.ball(x, y, r, r * 0.94, WORM, { bias: i % 2 ? -0.05 : 0.04 }); if (i > 2 && i % 3 === 0) f.dot(x + 1, y - r * 0.5, 0x3c4a28); });
@@ -170,7 +171,7 @@ export function rotworm(sway = 0): Figure {
 
 /** Faces west. */
 export function rat(step = 0): Figure {
-  const f = new Figure(46, 28);
+  const f = new Figure(46, 28).squeeze(0.78, 0.84, 23, 24);
   const s = step % 2;
   f.limb(31, 20, 38, 22, 1.2, 0.9, WORM).limb(38, 22, 44, 18, 0.9, 0.4, WORM);
   for (const [x, k] of [[13, s], [27, 1 - s]] as const) f.limb(x, 19, x - 1 + k * 2, 23, 1.5, 1.1, FUR, { bias: -0.2 }).limb(x - 1 + k * 2, 23.2, x - 3.4 + k * 2, 23.4, 0.9, 0.6, WORM);

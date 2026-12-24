@@ -21,7 +21,7 @@ function cloud(x: number, y: number, size: number, seed: number): number {
 
 /** An old broadleaf: a leaning trunk that forks, and heavy boughs with gaps between them. */
 export function oak(seed = 0, sway = 0): Figure {
-  const f = new Figure(66, 78);
+  const f = new Figure(66, 78).squeeze(0.72, 0.68, 33, 75);
   f.limb(33, 72, 32, 52, 5, 3.8, BARK).limb(32, 53, 20, 38, 3, 2, BARK).limb(33, 53, 45, 36, 3, 2, BARK);
   for (const [x, tx] of [[30, 23], [36, 43], [33, 34]]) f.limb(x, 71, tx, 75, 2.4, 0.7, BARK);
   for (let i = 0; i < 9; i += 1) f.rect(29 + rand(i, seed) * 8, 54 + i * 2, 1, 3, BARK[i % 2]);
@@ -38,7 +38,7 @@ export function oak(seed = 0, sway = 0): Figure {
     }
     for (let i = 0; i < 26; i += 1) {
       const [x, y] = [Math.round(bx + dx + (rand(i, bx, seed + 7) - 0.5) * rx * 1.9), Math.round(by + (rand(i, by, seed + 8) - 0.5) * ry * 1.7)];
-      const tone = LEAF.indexOf(f.at(x, y));
+      const tone = LEAF.indexOf(f.see(x, y));
       if (tone > 0) { f.dot(x, y, LEAF[Math.min(4, tone + 1)]); f.dot(x + 1, y + 1, LEAF[Math.max(0, tone - 1)]); }
     }
   }
@@ -46,7 +46,7 @@ export function oak(seed = 0, sway = 0): Figure {
 }
 
 export function spruce(seed = 0, sway = 0): Figure {
-  const f = new Figure(52, 88);
+  const f = new Figure(52, 88).squeeze(0.72, 0.62, 26, 84);
   f.limb(26, 70, 26, 83, 2.8, 3.6, BARK); f.rect(27, 74, 1, 9, BARK[0]);
   for (let tier = 8; tier >= 0; tier -= 1) {
     const top = 5 + tier * 7.8;
@@ -64,7 +64,7 @@ export function spruce(seed = 0, sway = 0): Figure {
 }
 
 export function deadTree(seed = 0): Figure {
-  const f = new Figure(58, 72);
+  const f = new Figure(58, 72).squeeze(0.72, 0.68, 29, 69);
   const grow = (x: number, y: number, a: number, long: number, r: number, depth: number) => {
     const [tx, ty] = [x + Math.cos(a) * long, y + Math.sin(a) * long];
     if (depth > 0) for (const [k, turn] of [[1, 0.42], [2, -0.5]] as const) grow(tx, ty, a + turn + (rand(k, depth, seed + (x | 0)) - 0.5) * 0.5, long * (0.66 + rand(depth, k, seed) * 0.16), r * 0.62, depth - 1);
@@ -78,19 +78,19 @@ export function deadTree(seed = 0): Figure {
 }
 
 export function boulder(s: number, seed = 0): Figure {
-  const f = new Figure(40, 32);
+  const f = new Figure(40, 32).squeeze(0.85, 0.85, 20, 29);
   const p = (x: number, y: number) => [20 + x * s, 29 + y * s] as const;
   f.flat([p(-15, 0), p(-14, -8), p(-8, -17), p(2, -21), p(11, -15), p(15, -5), p(14, 0)], ROCK, { bias: -0.02 });
   f.flat([p(-14, -8), p(-8, -17), p(2, -21), p(4, -14), p(-5, -9)], ROCK, { bias: 0.36, gloss: false, seam: false });
   f.flat([p(2, -21), p(11, -15), p(15, -5), p(14, 0), p(7, 0), p(4, -14)], ROCK, { bias: -0.46, seam: false });
   for (const [x, y, x2, y2] of [[-5, -9, -2, 0], [4, -14, 1, -7], [-11, -9, -12, -3]]) for (let t = 0; t <= 1; t += 0.06) f.dot(...p(x + (x2 - x) * t + Math.sin(t * 9) * 0.8, y + (y2 - y) * t), ROCK[0]);
-  for (let i = 0; i < 14; i += 1) { const [x, y] = p(-12 + rand(i, seed) * 22, -2 - rand(seed, i) * 14); if (f.at(Math.round(x), Math.round(y)) !== -1) f.dot(x, y, i % 3 ? ROCK[3] : 0x4c5a34); }
+  for (let i = 0; i < 14; i += 1) { const [x, y] = p(-12 + rand(i, seed) * 22, -2 - rand(seed, i) * 14); if (f.see(Math.round(x), Math.round(y)) !== -1) f.dot(x, y, i % 3 ? ROCK[3] : 0x4c5a34); }
   return f.outline(INK);
 }
 
 /** Timber and plaster over a stone foot, with a worn roof. */
 export function cottage(color: keyof typeof ROOFS): Figure {
-  const f = new Figure(84, 98);
+  const f = new Figure(84, 98).squeeze(0.68, 0.64, 42, 96);
   const roof = ROOFS[color];
   const [l, r, floor] = [10, 74, 94];
   for (let y = 46; y < floor; y += 1) for (let x = l; x < r; x += 1) { const n = cloud(x, y, 5, 3) + (y - 46) * -0.004; f.dot(x, y, n > 0.62 ? LINEN[3] : n > 0.3 ? LINEN[2] : LINEN[1]); }
@@ -124,7 +124,7 @@ export function cottage(color: keyof typeof ROOFS): Figure {
 }
 
 export function torch(phase = 0): Figure {
-  const f = new Figure(20, 46);
+  const f = new Figure(20, 46).squeeze(0.85, 0.72, 10, 43);
   f.limb(10, 20, 10, 42, 1.4, 1.6, WOOD); f.ball(10, 42, 3.6, 1.6, ROCK);
   f.flat([[6, 16], [14, 16], [12.4, 22], [7.6, 22]], IRON); f.row(6, 16, 8, IRON[4]);
   const k = [0, 1, 0, -1][phase % 4];
@@ -135,7 +135,7 @@ export function torch(phase = 0): Figure {
 }
 
 export function well(phase = 0): Figure {
-  const f = new Figure(56, 56);
+  const f = new Figure(56, 56).squeeze(0.74, 0.74, 28, 53);
   const WATER = ramp("101c2c 20405c 34688a 6098b0 b0d4d8");
   f.ball(28, 41, 24, 11.6, ROCK, { bias: -0.2 }); f.ball(28, 35.6, 24, 10.6, ROCK, { bias: 0.26, gloss: false });
   for (let i = 0; i < 13; i += 1) { const a = (i / 13) * Math.PI; f.limb(28 + Math.cos(a) * 23.4, 37 + Math.sin(a) * 10, 28 + Math.cos(a) * 23.4, 42 + Math.sin(a) * 10, 0.6, 0.6, ROCK, { bias: -1, seam: false }); }
@@ -148,7 +148,7 @@ export function well(phase = 0): Figure {
 }
 
 export function board(): Figure {
-  const f = new Figure(40, 42);
+  const f = new Figure(40, 42).squeeze(0.8, 0.76, 20, 40);
   for (const x of [7, 30]) { f.rect(x, 8, 4, 32, WOOD[2]); f.rect(x, 8, 1, 32, WOOD[3]); f.rect(x + 3, 8, 1, 32, WOOD[0]); }
   f.flat([[2, 9], [20, 2], [38, 9], [38, 12], [2, 12]], WOOD, { bias: 0.1 });
   for (let j = 0; j < 4; j += 1) { f.rect(4, 12 + j * 5, 32, 5, WOOD[j % 2 ? 2 : 1]); f.row(4, 12 + j * 5, 32, WOOD[3]); f.row(4, 16 + j * 5, 32, WOOD[0]); }
@@ -159,7 +159,7 @@ export function board(): Figure {
 }
 
 export function crate(): Figure {
-  const f = new Figure(26, 28);
+  const f = new Figure(26, 28).squeeze(0.8, 0.8, 13, 25);
   f.rect(3, 4, 20, 7, WOOD[3]); f.rect(3, 11, 20, 14, WOOD[2]); for (const x of [3, 21]) f.rect(x, 4, 2, 21, WOOD[3]); f.row(3, 11, 20, WOOD[1]); f.row(3, 23, 20, WOOD[3]);
   for (let i = 0; i < 12; i += 1) { f.rect(6 + i, 12 + i * 0.85, 2, 1, WOOD[1]); } f.row(5, 7, 16, WOOD[2]); f.rect(12, 4, 1, 7, WOOD[2]);
   return f.outline(INK);
@@ -172,7 +172,7 @@ export function bones(): Figure {
 }
 
 export function reeds(sway = 0): Figure {
-  const f = new Figure(30, 34);
+  const f = new Figure(30, 34).squeeze(0.78, 0.72, 15, 31);
   for (let i = 0; i < 9; i += 1) f.limb(8 + i * 1.8, 31, 4 + i * 2.7 + sway, 13 - (i % 3) * 4, 1.1, 0.4, LEAF, { bias: -(i - 4) * 0.05 });
   for (const [x, y] of [[9, 9], [17, 5], [23, 11]]) f.limb(x + sway, y, x + sway, y + 5, 1.3, 1.3, LEATHER);
   return f.outline(INK);

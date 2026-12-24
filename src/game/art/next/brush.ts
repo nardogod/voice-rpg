@@ -16,13 +16,23 @@ export class Figure {
   readonly h: number;
   constructor(w: number, h: number) { this.w = w; this.h = h; this.c = new Int32Array(w * h).fill(EMPTY); }
 
+  /** The squeeze in force: everything drawn is pulled towards (cx, cy), then moved down by dy. */
+  private pull = { kx: 1, ky: 1, cx: 0, cy: 0, dy: 0 };
+  squeeze(kx: number, ky: number, cx: number, cy: number, dy = 0): this { this.pull = { kx, ky, cx, cy, dy }; return this; }
+  private px(x: number): number { return this.pull.cx + (x - this.pull.cx) * this.pull.kx; }
+  private py(y: number): number { return this.pull.cy + (y - this.pull.cy) * this.pull.ky + this.pull.dy; }
+  /** What is painted at a place given in the coordinates of the drawing. */
+  see(x: number, y: number): number { return this.at(Math.round(this.px(x)), Math.round(this.py(y))); }
+
   at(x: number, y: number): number { return x < 0 || y < 0 || x >= this.w || y >= this.h ? EMPTY : this.c[y * this.w + x]; }
-  dot(x: number, y: number, color: number): void {
-    x = Math.round(x); y = Math.round(y);
-    if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y * this.w + x] = color;
+  private set(x: number, y: number, color: number): void { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y * this.w + x] = color; }
+  dot(x: number, y: number, color: number): void { this.set(Math.round(this.px(x)), Math.round(this.py(y)), color); }
+  row(x: number, y: number, count: number, color: number): void { this.rect(x, y, count, 1, color); }
+  rect(x: number, y: number, w: number, h: number, color: number): void {
+    const [x0, y0] = [Math.round(this.px(Math.round(x))), Math.round(this.py(Math.round(y)))];
+    const [x1, y1] = [Math.max(x0 + 1, Math.round(this.px(Math.round(x) + Math.ceil(w)))), Math.max(y0 + 1, Math.round(this.py(Math.round(y) + Math.ceil(h))))];
+    for (let j = y0; j < y1; j += 1) for (let i = x0; i < x1; i += 1) this.set(i, j, color);
   }
-  row(x: number, y: number, count: number, color: number): void { for (let i = 0; i < count; i += 1) this.dot(x + i, y, color); }
-  rect(x: number, y: number, w: number, h: number, color: number): void { for (let j = 0; j < h; j += 1) this.row(x, y + j, w, color); }
   /** Rows of keys, each key a colour; a dot is left alone. */
   stamp(x: number, y: number, rows: string[], colors: Record<string, number>): void {
     rows.forEach((row, j) => [...row].forEach((key, i) => { if (key !== ".") this.dot(x + i, y + j, colors[key]); }));
@@ -30,6 +40,7 @@ export class Figure {
 
   /** Paints wherever `normal` answers, then draws the seam on the side away from the light. */
   private part(x0: number, y0: number, x1: number, y1: number, tones: Ramp, o: PartOptions, normal: (x: number, y: number) => readonly [number, number, number] | null): void {
+    const { kx, ky, cx, cy, dy } = this.pull;
     const [ax, ay] = [Math.max(0, Math.floor(x0)), Math.max(0, Math.floor(y0))];
     const [bx, by] = [Math.min(this.w - 1, Math.ceil(x1)), Math.min(this.h - 1, Math.ceil(y1))];
     const w = bx - ax + 1;
@@ -38,7 +49,7 @@ export class Figure {
     const mine = new Uint8Array(w * h);
     const under = this.c.slice();
     for (let y = ay; y <= by; y += 1) for (let x = ax; x <= bx; x += 1) {
-      if (o.clip && !o.clip(x, y)) continue;
+      if (o.clip && !o.clip(cx + (x + 0.5 - cx) / kx - 0.5, cy + (y + 0.5 - dy - cy) / ky - 0.5)) continue;
       const n = normal(x + 0.5, y + 0.5);
       if (!n) continue;
       const lit = n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2] + (o.bias ?? 0);
@@ -57,6 +68,7 @@ export class Figure {
   }
 
   ball(cx: number, cy: number, rx: number, ry: number, tones: Ramp, o: PartOptions = {}): this {
+    [cx, cy, rx, ry] = [this.px(cx), this.py(cy), rx * this.pull.kx, ry * this.pull.ky];
     const [cos, sin] = [Math.cos(o.turn ?? 0), Math.sin(o.turn ?? 0)];
     const reach = Math.max(rx, ry) + 1;
     this.part(cx - reach, cy - reach, cx + reach, cy + reach, tones, o, (x, y) => {
@@ -71,6 +83,8 @@ export class Figure {
 
   /** A limb: thick at one end, thin at the other. */
   limb(x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, tones: Ramp, o: PartOptions = {}): this {
+    const thin = Math.sqrt(this.pull.kx * this.pull.ky);
+    [x0, y0, x1, y1, r0, r1] = [this.px(x0), this.py(y0), this.px(x1), this.py(y1), Math.max(Math.min(r0, 0.7), r0 * thin), r1 * thin];
     const reach = Math.max(r0, r1) + 1;
     const [dx, dy] = [x1 - x0, y1 - y0];
     const long = dx * dx + dy * dy || 1;
@@ -87,6 +101,7 @@ export class Figure {
 
   /** A flat piece. `lean` is the way it faces. */
   flat(points: readonly (readonly [number, number])[], tones: Ramp, o: PartOptions & { lean?: readonly [number, number] } = {}): this {
+    points = points.map((p) => [this.px(p[0]), this.py(p[1])] as const);
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
     const [nx, ny] = o.lean ?? [0, 0];
@@ -110,7 +125,7 @@ export class Figure {
     for (let y = 0; y < this.h; y += 1) for (let x = 0; x < this.w; x += 1) {
       if (at(x, y) !== EMPTY) continue;
       const near = [at(x + 1, y), at(x, y + 1), at(x - 1, y), at(x, y - 1)].find((c) => c !== EMPTY);
-      if (near !== undefined) this.dot(x, y, blend(ink, near, 0.13));
+      if (near !== undefined) this.set(x, y, blend(ink, near, 0.13));
     }
     return this;
   }
@@ -122,9 +137,10 @@ export class Figure {
   }
 
   put(other: Figure, x: number, y: number): void {
+    [x, y] = [Math.round(x), Math.round(y)];
     for (let j = 0; j < other.h; j += 1) for (let i = 0; i < other.w; i += 1) {
       const color = other.c[j * other.w + i];
-      if (color !== EMPTY) this.dot(x + i, y + j, color);
+      if (color !== EMPTY) this.set(x + i, y + j, color);
     }
   }
 }

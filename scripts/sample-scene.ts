@@ -46,13 +46,14 @@ function small(text: string, color: number): Figure {
 
 /** A crescent of three flat tones. */
 function slash(out: Figure, cx: number, cy: number, p: number): void {
+  const R = 17;
   const [a0, a1] = [-1.9 + Math.max(0, p - 0.35) * 3.4, -1.9 + Math.min(1, p * 1.8) * 3.4];
   for (let y = -26; y <= 26; y += 1) for (let x = -26; x <= 26; x += 1) {
     const angle = Math.atan2(y, x);
     if (angle < a0 || angle > a1) continue;
     const u = (angle - a0) / Math.max(0.01, a1 - a0);
-    const thick = Math.sin(u * Math.PI) * 8;
-    const far = 22 - Math.hypot(x, y * 1.15);
+    const thick = Math.sin(u * Math.PI) * 6;
+    const far = R - Math.hypot(x, y * 1.15);
     if (far >= 0 && far <= thick) out.dot(cx + x, cy + y, far < 2 ? 0xffffff : far < thick * 0.6 ? 0xc8f0ff : 0x68b8f8);
   }
 }
@@ -101,7 +102,7 @@ export function frame(n: number): Uint32Array {
   const spruce = (i: number, x: number, y: number) => add(keep(`s${i}${sway(i)}`, () => S.spruce(i, sway(i))), x * T, y * T, { still: true });
   oak(1, 9.6, 1.1); oak(2, 9.7, 3.2); spruce(1, 9.6, 5.9); spruce(2, 17.4, 11.9); oak(3, 10.2, 12.4);
   [[16.5, 1.2, 1], [15, 2.9, 2], [17.5, 4.3, 4], [17.4, 8.4, 5], [16.4, 11, 7]].forEach(([x, y, k]) => add(keep(`d${k}`, () => S.deadTree(k)), x * T, y * T, { still: true }));
-  add(keep("red", () => S.cottage("red")), 2.35 * T, 9 * T); add(keep("blue", () => S.cottage("blue")), 7.35 * T, 9.05 * T);
+  add(keep("red", () => S.cottage("red")), 1.95 * T, 9 * T); add(keep("blue", () => S.cottage("blue")), 7.75 * T, 9 * T);
   add(keep(`w${phase}`, () => S.well(phase)), 5 * T, 9.7 * T);
   add(keep("board", S.board), 8.1 * T, 10.8 * T);
   add(keep("crate", S.crate), 4.4 * T, 7.4 * T);
@@ -117,8 +118,8 @@ export function frame(n: number): Uint32Array {
   // The hero walks up the path, turns to the orc and fights
   let [hx, hy, way, step, swing] = [11.4, 10.9, "north" as Way, 0, -1];
   if (n < T1) { hy = 10.9 - (n / T1) * 4.9; step = Math.floor(n / 2) % 4; }
-  else if (n < T2) { hy = 6; hx = 11.4 + ((n - T1) / (T2 - T1)) * 1; way = "east"; step = Math.floor(n / 2) % 4; }
-  else { hx = 12.4; hy = 6; way = n > 80 ? "south" : "east"; }
+  else if (n < T2) { hy = 6; hx = 11.4 + ((n - T1) / (T2 - T1)) * 1.4; way = "east"; step = Math.floor(n / 2) % 4; }
+  else { hx = 12.8; hy = 6; way = n > 80 ? "south" : "east"; }
   const HIT = [36, 44];
   for (const h of HIT) if (n >= h - 2 && n < h + 5) { swing = Math.min(1, (n - h + 2) / 4); hx += Math.sin(((n - h + 2) / 7) * Math.PI) * 0.25; }
   const CAST = 52;
@@ -128,16 +129,16 @@ export function frame(n: number): Uint32Array {
 
   const struck = [...HIT, CAST + 9].find((h) => n >= h && n < h + 4);
   const dead = n >= CAST + 14;
-  if (!dead || (n < CAST + 22 && n % 2 === 0)) add(keep(`orc${breath(1)}`, () => orc("axe", 0, breath(1))), 14.2 * T + (struck !== undefined ? 3 : 0), 6.05 * T, { ring: 0xb03830, flash: struck !== undefined && n - struck < 2, wide: 16, lv: 7 });
-  add(keep(`spear${breath(5)}`, () => orc("spear", 0, breath(5))), 16.2 * T, 3.85 * T, { ring: 0, wide: 16, lv: 6 });
-  add(keep(`orc${breath(3)}`, () => orc("axe", 0, breath(3))), 13.5 * T, 3.1 * T, { ring: 0, wide: 16, lv: 7 });
+  if (!dead || (n < CAST + 22 && n % 2 === 0)) add(keep(`orc${breath(1)}`, () => orc("axe", 0, breath(1))), 14.2 * T + (struck !== undefined ? 3 : 0), 6.05 * T, { ring: 0xb03830, flash: struck !== undefined && n - struck < 2, wide: 13, lv: 7 });
+  add(keep(`spear${breath(5)}`, () => orc("spear", 0, breath(5))), 16.2 * T, 3.85 * T, { ring: 0, wide: 13, lv: 6 });
+  add(keep(`orc${breath(3)}`, () => orc("axe", 0, breath(3))), 13.5 * T, 3.1 * T, { ring: 0, wide: 13, lv: 7 });
   const wt = (n % 80) / 80;
   const wx = wt < 0.5 ? 12.4 - wt * 3.2 : 10.8 + (wt - 0.5) * 3.2;
   const wf = keep(`w-${Math.floor(n / 2) % 4}`, () => wolf(Math.floor(n / 2) % 4));
-  add(wt < 0.5 ? wf : wf.mirror(), wx * T, 4.4 * T, { ring: 0, wide: 16, lv: 2 });
-  add(keep(`wi${breath(2)}`, () => wolf(0, breath(2)).mirror()), 11.2 * T, 2.1 * T, { ring: 0, wide: 16, lv: 2 });
+  add(wt < 0.5 ? wf : wf.mirror(), wx * T, 4.4 * T, { ring: 0, wide: 13, lv: 2 });
+  add(keep(`wi${breath(2)}`, () => wolf(0, breath(2)).mirror()), 11.2 * T, 2.1 * T, { ring: 0, wide: 13, lv: 2 });
   const sw = [0, 1, 0, -1][Math.floor(n / 5) % 4];
-  add(keep(`v${sw}${n % 20 < 4}`, () => viper(sw, n % 20 < 4)), 15.6 * T, 10.5 * T, { ring: 0, wide: 14, lv: 1 });
+  add(keep(`v${sw}${n % 20 < 4}`, () => viper(sw, n % 20 < 4)), 15.6 * T, 10.5 * T, { ring: 0, wide: 12, lv: 1 });
   add(keep(`rat${n % 30 < 8 ? Math.floor(n / 2) % 2 : 0}`, () => rat(n % 30 < 8 ? Math.floor(n / 2) % 2 : 0)), 11.3 * T, 7.6 * T - 0, { ring: 0, wide: 11, lv: 1 });
   add(keep(`dw${breath(4)}`, () => dwarf(0, breath(4))), 6.6 * T, 2.5 * T, { ring: 0, wide: 12, lv: 4 }); add(keep(`dw${breath(6)}`, () => dwarf(0, breath(6))), 7.2 * T, 4.1 * T, { ring: 0, wide: 12, lv: 4 });
   add(keep(`ro${sw}`, () => rotworm(sw)), 2.3 * T, 2.7 * T, { ring: 0, wide: 15, lv: 4 }); add(keep(`ro${-sw}`, () => rotworm(-sw)), 2.8 * T, 4.5 * T, { ring: 0, wide: 15, lv: 4 });
@@ -166,7 +167,7 @@ export function frame(n: number): Uint32Array {
   // Feet: a patch, and a ring for whoever matters in the fight
   for (const t of things) if (t.ring !== undefined) {
     const cx = t.x + t.f.w / 2;
-    const [rx, ry] = [t.wide ?? 11, (t.wide ?? 11) * 0.42];
+    const [rx, ry] = [t.wide ?? 9, (t.wide ?? 9) * 0.42];
     for (let y = -8; y <= 8; y += 1) for (let x = -18; x <= 18; x += 1) {
       const far = ((x + 0.5) / rx) ** 2 + ((y + 0.5) / ry) ** 2;
       const [px, py] = [Math.round(cx + x), Math.round(t.foot - 1 + y)];
@@ -192,18 +193,18 @@ export function frame(n: number): Uint32Array {
   }
 
   // Bars, blows, numbers
-  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 58];
+  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 41];
   if (n >= 28 && !dead) {
     const life = n < HIT[0] ? 1 : n < HIT[1] ? 0.72 : n < CAST + 9 ? 0.45 : 0;
     out.rect(ox - 15, oy, 30, 5, 0x1a1420); out.rect(ox - 14, oy + 1, 28, 3, 0x5c2434);
     out.rect(ox - 14, oy + 1, 28 * life, 3, life > 0.5 ? 0x58d858 : 0xf0b838); out.row(ox - 14, oy + 1, 28 * life, life > 0.5 ? 0xb8f898 : 0xffe890);
   }
   for (const h of HIT) {
-    if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.4 * T), Math.round(5.1 * T), (n - h + 1) / 5);
-    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 30, (n - h) / 5, 0xfff8c0, 0xffb040);
+    if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.35 * T), Math.round(5.4 * T), (n - h + 1) / 5);
+    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 22, (n - h) / 5, 0xfff8c0, 0xffb040);
   }
-  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 54, Math.floor(n / 2));
-  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 40, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
+  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 38, Math.floor(n / 2));
+  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 32, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
   [[HIT[0], "24"], [HIT[1], "31"], [CAST + 9, "58"]].forEach(([at, text], i) => {
     const t = (n - (at as number)) / 13;
     if (t < 0 || t >= 1) return;
