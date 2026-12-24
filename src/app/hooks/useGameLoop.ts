@@ -16,7 +16,7 @@ import type { State } from "./useGameState";
 /** What runs by itself: saving, music, resting, wandering monsters and clocks. */
 export function useGameLoop(app: State) {
   const {
-    silenceTimerRef, restartTimerRef, counterTimerRef, monsterActionTimerRef, autoWalkTimerRef, autoAttackTimerRef,
+    silenceTimerRef, userStoppedMicRef, restartTimerRef, counterTimerRef, monsterActionTimerRef, autoWalkTimerRef, autoAttackTimerRef,
     respawnTimersRef, ttsFallbackRef, recognitionRef, gameRef, game, langRef, lang, setMicNote, showMapRef, showMap,
     bagOpenRef, bagOpen, hudMinimizedRef, hudMinimized, voiceMinimizedRef, voiceMinimized, lastSavedRef,
     heldMonstersRef, setGame, peersRef, worldIdRef, worldId, onlineEnabledRef, onlineEnabled, peers, setNowMs,
@@ -64,6 +64,8 @@ export function useGameLoop(app: State) {
       if (ttsFallbackRef.current !== null) {
         window.clearTimeout(ttsFallbackRef.current);
       }
+      // Or it would start listening again by itself when it hears the end.
+      userStoppedMicRef.current = true;
       recognitionRef.current?.abort();
     };
   }, []);

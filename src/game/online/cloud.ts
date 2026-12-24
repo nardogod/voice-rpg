@@ -1,4 +1,5 @@
 import { SAVE_KEY, loadAccount, saveAccount, type AccountSave, type SavedProfile } from "../player/storage";
+import { ownsTab } from "../player/tab";
 import { CLOUD_KEY, CLOUD_URL } from "./cloudConfig";
 
 /**
@@ -145,6 +146,7 @@ export async function resumeAccount(): Promise<void> {
   if (!cloudReady() || !link) return;
   become({ phase: "opening", name: link.name });
   const answer = await ask("open", { p_token: link.token });
+  if (!ownsTab()) return;
   if (answer.error === "gone") {
     write(LINK_KEY, "");
     return become({ phase: "out", safe: true });
@@ -162,13 +164,15 @@ export async function resumeAccount(): Promise<void> {
 let busy = false;
 export async function pushSave(closing = false): Promise<void> {
   const link = readLink();
-  if (!link || state.phase !== "in" || (busy && !closing)) return;
+  if (!link || state.phase !== "in" || (busy && !closing) || !ownsTab()) return;
   const text = read(SAVE_KEY);
   const news = dirty(link);
   busy = true;
   // Browsers refuse large bodies while a page closes; the next visit sends them.
   const answer = await ask("save", { p_token: link.token, p_data: news ? JSON.parse(text) : null }, closing && text.length < 60_000);
   busy = false;
+  // Another tab took the game meanwhile, and keeps the account from here on.
+  if (!ownsTab()) return;
   if (answer.error === "elsewhere") return become({ phase: "elsewhere" });
   if (answer.error === "gone") {
     write(LINK_KEY, "");

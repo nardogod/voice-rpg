@@ -1,3 +1,4 @@
+import { ownsTab } from "./tab";
 import { retailor } from "./retailor";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
@@ -518,7 +519,7 @@ let frozen = false;
 export const freezeSaves = (): void => void (frozen = true);
 
 export function saveAccount(account: AccountSave): void {
-  if (!storageAvailable() || frozen) return;
+  if (!storageAvailable() || frozen || !ownsTab()) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(account));
   } catch {

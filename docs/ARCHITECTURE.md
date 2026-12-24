@@ -476,3 +476,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 ## Strength, groups and rare monsters
 
 `content/monsters.ts` toughens every common monster from level 12 on (`hardship`). `combat/might.ts` holds what makes one monster stronger than its kind: `pack`, the number of party members near when the fight starts (`actions/pack.ts` calls `rally`), and `rare`, rolled when it respawns. Both live on the `MapMonster` and travel in `monster_hit` and `monster_respawn`, optional for older versions. When a friend strikes the last blow, the action `pack_fallen` runs the whole victory for each party member near. `xpPace` in `content/config.ts` is the pace of the levels; quests are written for the old pace and pass through `questXp`.
+
+## One tab at a time
+
+`player/tab.ts`: a tab writes its name in `voice-rpg-tab` when it loads (`claimTab` in `main.tsx`). `saveAccount` and the cloud ask `ownsTab()` right before writing, so an older tab stops at once, and `App` swaps its whole game for `TabTaken`. Another browser or device is the job of the account (`elsewhere` in `online/cloud.ts`).
