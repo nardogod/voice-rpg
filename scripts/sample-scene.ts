@@ -1,8 +1,9 @@
-/** Paints the sample of the new look: `npx tsx scripts/sample-scene.ts out.raw [frame]`. 432x288 frames of 0xRRGGBB. */
+/** Paints the sample of the new look: `npx tsx scripts/sample-scene.ts out.raw [frame]`. 1296x864 RGB frames. */
 import { openSync, writeSync } from "node:fs";
-import { blend, EMPTY, Figure, rand } from "../src/game/art/next/brush.ts";
+import { EMPTY, Figure, rand } from "../src/game/art/next/brush.ts";
 import { dwarf, orc, rat, rotworm, viper, wolf } from "../src/game/art/next/beasts.ts";
 import { HEROES, person, TOWNSFOLK, type Way } from "../src/game/art/next/folk.ts";
+import { DETAIL as K, reliefPixels, type Relief } from "../src/game/art/next/relief.ts";
 import * as S from "../src/game/art/next/land.ts";
 
 const MAP = [
@@ -22,7 +23,30 @@ const MAP = [
 const [W, H] = [18 * S.T, 12 * S.T];
 const TORCHES = [[1.6, 2.2], [3.9, 4.2], [4.6, 7.6 + 3.1], [10.4, 9.6]];
 export const FRAMES = 132;
-const floors = [0, 1, 2, 3].map((p) => S.terrain(MAP, p * 4));
+/** The finished picture: K pixels for every pixel of the drawings. */
+const [BW, BH] = [W * K, H * K];
+const shaped = new Map<Figure, ReturnType<typeof reliefPixels>>();
+function shape(f: Figure, kind: Relief = "body") {
+  let done = shaped.get(f);
+  if (done) return done;
+  const data = new Uint8ClampedArray(f.w * f.h * 4);
+  f.c.forEach((c, i) => { if (c !== EMPTY) data.set([c >> 16, (c >> 8) & 255, c & 255, 255], i * 4); });
+  done = reliefPixels({ data, w: f.w, h: f.h }, kind);
+  shaped.set(f, done);
+  return done;
+}
+function lay(big: Uint8ClampedArray, f: Figure, x: number, y: number, white = false): void {
+  const p = shape(f);
+  for (let j = 0; j < p.h; j += 1) for (let i = 0; i < p.w; i += 1) {
+    const [bx, by] = [x * K + i, y * K + j];
+    const at = (j * p.w + i) * 4;
+    const a = p.data[at + 3] / 255;
+    if (a === 0 || bx < 0 || by < 0 || bx >= BW || by >= BH) continue;
+    const to = (by * BW + bx) * 3;
+    for (let k = 0; k < 3; k += 1) big[to + k] = big[to + k] * (1 - a) + (white ? 255 : p.data[at + k]) * a;
+  }
+}
+const floors = [0, 1, 2, 3].map((p) => { const { data } = shape(S.terrain(MAP, p * 4), "ground"); const rgb = new Uint8ClampedArray(BW * BH * 3); for (let i = 0; i < BW * BH; i += 1) rgb.set(data.subarray(i * 4, i * 4 + 3), i * 3); return rgb; });
 const cache = new Map<string, Figure>();
 const keep = (key: string, make: () => Figure) => { let f = cache.get(key); if (!f) cache.set(key, (f = make())); return f; };
 
@@ -86,11 +110,20 @@ function bolt(out: Figure, x: number, y: number, seed: number): void {
   for (const [w, color] of [[4, 0x5868e8], [2.4, 0xa8c8ff], [1, 0xffffff]] as const) for (const [bx, by] of path) out.row(bx - w, by, w * 2 + 1, color);
 }
 
-export function frame(n: number): Uint32Array {
+/** Light, bars and numbers go on top as hard pixels. */
+function plain(big: Uint8ClampedArray, f: Figure): void {
+  f.c.forEach((c, i) => {
+    if (c === EMPTY) return;
+    const [x, y] = [(i % W) * K, Math.floor(i / W) * K];
+    for (let j = 0; j < K; j += 1) for (let k = 0; k < K; k += 1) big.set([c >> 16, (c >> 8) & 255, c & 255], ((y + j) * BW + x + k) * 3);
+  });
+}
+
+export function frame(n: number): Uint8ClampedArray {
   const phase = Math.floor(n / 4) % 4;
   const dusk = Math.max(0, Math.min(1, (n - 74) / 34));
   const out = new Figure(W, H);
-  out.c.set(floors[phase].c);
+  const big = floors[phase].slice();
   const things: Thing[] = [];
   const add = (f: Figure, x: number, y: number, more: Partial<Thing> = {}) => things.push({ f, x: Math.round(x - f.w / 2), y: Math.round(y - f.h + 2), foot: y, ...more });
   const sway = (seed: number) => [0, 1, 0, -1][(phase + seed) % 4] * 0.8;
@@ -162,28 +195,37 @@ export function frame(n: number): Uint32Array {
     const [x, y] = [Math.round(t.x + i + tall * dusk * 1.1), Math.round(t.foot - 1 + tall * drop * dusk)];
     if (x < W && y >= 0 && y < H) mask[y * W + x] = 1;
   }
-  for (let i = 0; i < mask.length; i += 1) if (mask[i]) out.c[i] = blend(out.c[i], 0x0c0c1c, 0.34 + dusk * 0.1);
-
-  // Feet: a patch, and a ring for whoever matters in the fight
+  // Soft edges: the mask is read between its pixels
+  const soft = new Float32Array(W * H);
+  for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { let sum = 0; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) sum += mask[Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]; soft[y * W + x] = sum / 9; }
   for (const t of things) if (t.ring !== undefined) {
-    const cx = t.x + t.f.w / 2;
-    const [rx, ry] = [t.wide ?? 9, (t.wide ?? 9) * 0.42];
-    for (let y = -8; y <= 8; y += 1) for (let x = -18; x <= 18; x += 1) {
-      const far = ((x + 0.5) / rx) ** 2 + ((y + 0.5) / ry) ** 2;
+    const [cx, rx] = [t.x + t.f.w / 2, t.wide ?? 9];
+    for (let y = -9; y <= 9; y += 1) for (let x = -20; x <= 20; x += 1) {
       const [px, py] = [Math.round(cx + x), Math.round(t.foot - 1 + y)];
-      if (far > 1 || px < 0 || px >= W || py < 0 || py >= H) continue;
-      out.dot(px, py, t.ring && far > 0.7 ? t.ring : blend(out.at(px, py), 0x18142c, 0.5));
+      const far = Math.hypot((x + 0.5) / rx, (y + 0.5) / (rx * 0.42));
+      if (px >= 0 && px < W && py >= 0 && py < H) soft[py * W + px] = Math.max(soft[py * W + px], Math.min(1.25, (1.25 - far) * 2.4));
     }
   }
-  if (casting) runes(out, Math.round(hx * T), Math.round(hy * T) - 1, 20 * Math.min(1, (n - CAST + 1) / 4), n * 0.12);
+  const deep = 0.36 + dusk * 0.1;
+  for (let y = 0; y < BH; y += 1) for (let x = 0; x < BW; x += 1) {
+    const [u, v] = [Math.max(0, x / K - 0.34), Math.max(0, y / K - 0.34)];
+    const [i, j] = [Math.min(W - 2, u | 0), Math.min(H - 2, v | 0)];
+    const [p, q] = [Math.min(1, u - i), Math.min(1, v - j)];
+    const s0 = soft[j * W + i] * (1 - p) + soft[j * W + i + 1] * p;
+    const s1 = soft[(j + 1) * W + i] * (1 - p) + soft[(j + 1) * W + i + 1] * p;
+    const a = (s0 * (1 - q) + s1 * q) * deep;
+    if (a <= 0) continue;
+    const to = (y * BW + x) * 3;
+    big[to] = big[to] * (1 - a) + 14 * a; big[to + 1] = big[to + 1] * (1 - a) + 10 * a; big[to + 2] = big[to + 2] * (1 - a) + 26 * a;
+  }
+  // The marks of the fight lie on the floor
+  const marks = new Figure(W, H);
+  for (const t of things) if (t.ring) for (let a = 0; a < 6.29; a += 0.02) for (const k of [1, 0.9]) marks.dot(t.x + t.f.w / 2 + Math.cos(a) * (t.wide ?? 9) * 1.12 * k, t.foot - 1 + Math.sin(a) * (t.wide ?? 9) * 0.48 * k, t.ring);
+  if (casting) runes(marks, Math.round(hx * T), Math.round(hy * T) - 1, 20 * Math.min(1, (n - CAST + 1) / 4), n * 0.12);
+  plain(big, marks);
 
   things.sort((a, b) => a.foot - b.foot);
-  for (const t of things) {
-    if (!t.flash) { out.put(t.f, t.x, t.y); continue; }
-    const white = new Figure(t.f.w, t.f.h);
-    t.f.c.forEach((c, i) => { if (c !== EMPTY) white.c[i] = 0xffffff; });
-    out.put(white, t.x, t.y);
-  }
+  for (const t of things) lay(big, t.f, t.x, t.y, t.flash);
 
   // Level and life of the others
   for (const t of things) if (t.lv && (n < 28 || t.ring === 0)) {
@@ -193,7 +235,7 @@ export function frame(n: number): Uint32Array {
   }
 
   // Bars, blows, numbers
-  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 48];
+  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 36];
   if (n >= 28 && !dead) {
     const life = n < HIT[0] ? 1 : n < HIT[1] ? 0.72 : n < CAST + 9 ? 0.45 : 0;
     out.rect(ox - 15, oy, 30, 5, 0x1a1420); out.rect(ox - 14, oy + 1, 28, 3, 0x5c2434);
@@ -201,17 +243,18 @@ export function frame(n: number): Uint32Array {
   }
   for (const h of HIT) {
     if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.35 * T), Math.round(5.4 * T), (n - h + 1) / 5);
-    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 29, (n - h) / 5, 0xfff8c0, 0xffb040);
+    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 20, (n - h) / 5, 0xfff8c0, 0xffb040);
   }
-  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 45, Math.floor(n / 2));
-  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 39, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
+  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 33, Math.floor(n / 2));
+  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 28, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
   [[HIT[0], "24"], [HIT[1], "31"], [CAST + 9, "58"]].forEach(([at, text], i) => {
     const t = (n - (at as number)) / 13;
     if (t < 0 || t >= 1) return;
     const f = i === 2 ? number(text as string, 0xffffff, 0xffd840) : number(text as string, 0xffffff, 0xf4f0e0);
     out.put(f, Math.round(ox - f.w / 2 + (i % 2 ? -1 : 1) * t * 16), Math.round(oy - 15 - 4 * 18 * t * (1 - t * 0.9)));
   });
-  return new Uint32Array(out.c);
+  plain(big, out);
+  return big;
 }
 
 

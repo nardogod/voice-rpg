@@ -56,10 +56,10 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
   const b = y + breath;
   const stride = step === 1 ? 1 : step === 3 ? -1 : 0;
   // Short and broad: the body is pressed towards the feet, the head keeps its size.
-  const [KX, KY] = [0.84, 0.56];
+  const [KX, KY] = [0.92, 0.47];
   const NECK = 9;
   f.squeeze(KX, KY, cx, 56);
-  const headOnly = (paint: () => void) => { const neck = NECK + 16; f.squeeze(0.94, 0.92, cx, neck, (56 - neck) * (1 - KY)); paint(); f.squeeze(KX, KY, cx, 56); };
+  const headOnly = (paint: () => void) => { const neck = NECK + 16; f.squeeze(1.1, 1.02, cx, neck, (56 - neck) * (1 - KY) + 1); paint(); f.squeeze(KX, KY, cx, 56); };
   const metal = look.metal ?? IRON;
   const wide = side ? 4.6 : look.girl ? 6.2 : look.heavy ? 8.4 : 7.4;
   const waist = side ? 3.4 : look.girl ? 3.8 : 5;
@@ -149,6 +149,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     let [ex, ey] = side ? [sx - 0.8 + sway * 0.6, 17 + b] : [cx + s * (wide + 2.2), 17 + b];
     let [hx, hy] = side ? [sx + 1.8 + sway, 23 + b] : [cx + s * (wide + 2.4), 23 + b];
     const holds = right && look.tool;
+    if (side && (holds === "staff" || holds === "spear")) { hx += 6; ex += 2.4; hy -= 3; }
     let aim: [number, number] = side ? [0.62, -0.78] : [0.36, -0.93];
     if (holds && swing >= 0) {
       const a = (side ? -2.2 : -1.9) + swing * 2.9;
@@ -156,6 +157,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
       hx = sx + aim[0] * 9; hy = sy + aim[1] * 8 + 2; ex = (sx + hx) / 2; ey = (sy + hy) / 2 + 1.5;
     }
     const along = (d: number, across = 0): [number, number] => [hx + aim[0] * d - aim[1] * across, hy + aim[1] * d + aim[0] * across];
+    if (holds === "sword" || holds === "axe" || holds === "bow") f.hold(hx, hy, holds === "bow" ? 0.62 : 0.8);
     if (holds === "sword") {
       f.flat([along(3, -1.5), along(19, -1.1), along(22, 0), along(19, 1.1), along(3, 1.5)], STEEL, { bias: 0.3 });
       for (let d = 4; d < 18; d += 1) f.dot(...along(d, 0.4), STEEL[2]);
@@ -167,12 +169,15 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
       f.flat([along(7, 7), along(12, 8.6), along(17, 6.4), along(12, 6.6)], STEEL, { bias: 0.5 });
       f.flat([along(10, 0), along(9, -4.6), along(15, -4.6), along(15, 0)], IRON, { bias: -0.1 });
     }
-    if (holds === "spear") { f.limb(hx, 55, hx, b - 5, 0.9, 0.9, WOOD); f.flat([[hx - 2, b - 4], [hx + 0.3, b - 12], [hx + 2.6, b - 4], [hx + 0.3, b - 2]], STEEL, { bias: 0.3 }); }
+    if (holds !== "bow") f.squeeze(KX, KY, cx, 56);
+    if (holds === "spear") { f.limb(hx, 55, hx, b - 9, 1.1, 1.1, WOOD); f.hold(hx, b - 7, 0.9); f.flat([[hx - 2.4, b - 8], [hx + 0.3, b - 16], [hx + 3, b - 8], [hx + 0.3, b - 6]], STEEL, { bias: 0.3 }); f.squeeze(KX, KY, cx, 56); }
     if (holds === "staff") {
-      f.limb(hx, 55, hx, b - 1, 1, 1, WOOD); f.limb(hx, b, hx - 3, b - 5, 0.9, 0.7, WOOD).limb(hx, b, hx + 3, b - 5, 0.9, 0.7, WOOD);
+      f.limb(hx, 55, hx, b - 5, 1.2, 1.2, WOOD); f.hold(hx, b - 5, 0.95); f.limb(hx, b, hx - 3, b - 5, 0.9, 0.7, WOOD).limb(hx, b, hx + 3, b - 5, 0.9, 0.7, WOOD);
       f.ball(hx, b - 4, 2.2, 2.2, look.orb ?? GREEN, { bias: 0.25 });
+      f.squeeze(KX, KY, cx, 56);
     }
     if (holds === "bow") { f.limb(hx - 2, hy - 15, hx + 2, hy - 7, 0.7, 1.1, WOOD).limb(hx + 2, hy - 7, hx + 1.4, hy, 1.1, 1.3, WOOD).limb(hx + 1.4, hy, hx + 2, hy + 7, 1.3, 1.1, WOOD).limb(hx + 2, hy + 7, hx - 2, hy + 15, 1.1, 0.7, WOOD); for (let k = -14; k <= 14; k += 1) f.dot(hx - 2.4, hy + k, LINEN[3]); }
+    f.squeeze(KX, KY, cx, 56);
     const bare = look.torso === "harness";
     const thick = look.girl ? 0.82 : look.heavy ? 1.18 : 1;
     if (robe) f.limb(sx, sy, ex, ey, 2.5, 2.4, look.cloth).limb(ex, ey, hx, hy - 1.4, 2.4, 3, look.cloth);
@@ -186,7 +191,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     f.ball(hx, hy + 0.6, 1.8, 1.7, look.torso === "plate" ? metal : robe || bare ? SKIN : LEATHER);
     if (!right && look.shield && !back) {
       const [px, py] = side ? [hx + 1.4, hy - 1] : [hx - 0.6, hy - 0.5];
-      f.squeeze(KX, KY * 1.28, px, py, (56 - py) * (1 - KY));
+      f.squeeze(KX, KY * 1.5, px, py, (56 - py) * (1 - KY));
       const w = side ? 4 : 5.4;
       f.flat([[px - w, py - 7], [px, py - 8.6], [px + w, py - 7], [px + w, py + 1], [px + w * 0.5, py + 6.4], [px, py + 9.4], [px - w * 0.5, py + 6.4], [px - w, py + 1]], metal, { bias: 0.05 });
       f.flat([[px - w + 1.3, py - 5.8], [px, py - 7], [px + w - 1.3, py - 5.8], [px + w - 1.3, py + 0.6], [px, py + 7.4], [px - w + 1.3, py + 0.6]], look.cloth, { bias: 0.02 });

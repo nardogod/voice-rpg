@@ -19,6 +19,8 @@ export class Figure {
   /** The squeeze in force: everything drawn is pulled towards (cx, cy), then moved down by dy. */
   private pull = { kx: 1, ky: 1, cx: 0, cy: 0, dy: 0 };
   squeeze(kx: number, ky: number, cx: number, cy: number, dy = 0): this { this.pull = { kx, ky, cx, cy, dy }; return this; }
+  /** Another scale around one point, which stays where the squeeze in force puts it: for a thing held in a hand. */
+  hold(x: number, y: number, k: number): this { const [a, b] = [this.px(x), this.py(y)]; return this.squeeze(k, k, (a - x * k) / (1 - k), (b - y * k) / (1 - k)); }
   private px(x: number): number { return this.pull.cx + (x - this.pull.cx) * this.pull.kx; }
   private py(y: number): number { return this.pull.cy + (y - this.pull.cy) * this.pull.ky + this.pull.dy; }
   /** What is painted at a place given in the coordinates of the drawing. */

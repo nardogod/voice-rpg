@@ -3,8 +3,8 @@ import { BRASS, INK, IRON, LEATHER, LINEN, RED, WOOD } from "./folk";
 
 /** The world in the grown-up palette: worn stone, dry earth, dark leaves. */
 export const T = 24;
-const LEAF = ramp("0e1a14 1c3420 34542a 547434 829c48");
-const NEEDLE = ramp("0a1614 142c24 24483a 3c664a 648c60");
+const LEAF = ramp("0e2014 1c4020 327030 58983c 94c050");
+const NEEDLE = ramp("0a1c18 14382a 22603e 40845a 70ac70");
 const BARK = ramp("140e0c 30221a 4e3a2a 70563c 947654");
 const DEAD = ramp("120e10 2c2422 483c34 685a4c 8c7e6a");
 const ROCK = ramp("16161c 34363e 565a62 7e828a aaaeb0");
@@ -179,9 +179,9 @@ export function reeds(sway = 0): Figure {
 }
 
 export type Soil = "g" | "d" | "p" | "c" | "w" | "k" | "K" | "W";
-const G = [0x24381e, 0x324a24, 0x425c2c, 0x567036, 0x708844];
-const D = [0x1e1a18, 0x2e2822, 0x3e372e, 0x50473a, 0x665c4a];
-const P = [0x3a281c, 0x5a4230, 0x785a3e, 0x947250, 0xae8c66];
+const G = [0x20401c, 0x2f5a26, 0x3f7430, 0x588f3a, 0x7cae4c];
+const D = [0x221b1a, 0x342b26, 0x463b32, 0x594c3f, 0x705f4d];
+const P = [0x50301c, 0x7c5230, 0xa87440, 0xc08c50, 0xd8a868];
 const C = [0x24262c, 0x3e424a, 0x5a5e66, 0x767a80, 0x969a9c];
 const K = [0x18141c, 0x28222e, 0x3a323e, 0x4e4452, 0x665a68];
 
@@ -243,7 +243,7 @@ export function terrain(map: string[], phase = 0): Figure {
     }
     if (kind === "w") {
       const wave = Math.sin((x + phase * 1.5) * 0.17 + Math.sin(y * 0.31) * 2.1) + Math.sin(y * 0.5 - phase * 0.2) + (cloud(x + phase, y, 6, 12) - 0.5) * 1.2;
-      color = wave > 1.25 ? 0x4c7c94 : wave > 0.9 ? 0x386880 : wave < -1.1 ? 0x18344c : 0x264e68;
+      color = wave > 1.25 ? 0x68a8d0 : wave > 0.9 ? 0x4488b8 : wave < -1.1 ? 0x1c4478 : 0x2c6498;
     }
     out.c[y * w + x] = color;
   }
