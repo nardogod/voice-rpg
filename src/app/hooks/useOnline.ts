@@ -1,4 +1,5 @@
 import { isCrawlMonster } from "../../game/adventure/crawl";
+import { useCloud } from "./useCloud";
 import { fxDuration } from "../../game/art/fx";
 import { addThreat, healThreat } from "../../game/adventure/groupLoot";
 import { TAUNT_HOLD_MS } from "../../game/combat/coop";
@@ -26,8 +27,11 @@ export function useOnline(app: State & Feedback) {
     nextPacketId, closeTrade, finishTradeIfReady, publishPresence,
   } = app;
 
+  // Once another device has the account, the character here leaves the world: it would stand there as a double.
+  const away = useCloud().phase === "elsewhere";
+
   useEffect(() => {
-    if (!game.started || !onlineEnabled) {
+    if (!game.started || !onlineEnabled || away) {
       transportRef.current?.disconnect();
       transportRef.current = null;
       setMmoStatus("offline");
@@ -461,7 +465,7 @@ export function useOnline(app: State & Feedback) {
       transport.disconnect();
       if (transportRef.current === transport) transportRef.current = null;
     };
-  }, [game.started, onlineEnabled, worldId, presentLevelUp, publishPresence, finishTradeIfReady, closeTrade]);
+  }, [game.started, onlineEnabled, away, worldId, presentLevelUp, publishPresence, finishTradeIfReady, closeTrade]);
 
   useEffect(() => {
     if (!game.started || !onlineEnabled || mmoStatus !== "online") return;
