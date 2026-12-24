@@ -494,8 +494,12 @@ export function loadAccount(): AccountSave {
   }
 }
 
+let frozen = false;
+/** After leaving an account the page reloads: until then nothing may write the old characters back. */
+export const freezeSaves = (): void => void (frozen = true);
+
 export function saveAccount(account: AccountSave): void {
-  if (!storageAvailable()) return;
+  if (!storageAvailable() || frozen) return;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(account));
   } catch {

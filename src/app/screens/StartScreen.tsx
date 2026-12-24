@@ -8,6 +8,8 @@ import { unlockAudio } from "../../game/audio/sfx";
 import { TitleScene } from "../../game/ui/TitleScene";
 import type { BranchId, GameState, Lang, VocationDef, VocationId } from "../../game/types";
 import { VoiceDiagnostic } from "../../game/ui/VoiceDiagnostic";
+import { useCloud } from "../hooks/useCloud";
+import { AccountDoor } from "./AccountDoor";
 import type { App } from "../useGame";
 
 /** Choosing or creating a character. */
@@ -59,6 +61,7 @@ export function StartScreen({ app }: { app: App }) {
     enterGame(result.state);
   };
 
+  const cloud = useCloud();
   const profiles = listProfiles();
   const screenMode = rosterScreenMode(profiles.length, showCreateForm);
 
@@ -93,7 +96,13 @@ export function StartScreen({ app }: { app: App }) {
         </button>
       </div>
 
-      {screenMode === "roster" ? (
+      <AccountDoor lang={lang} />
+
+      {cloud.phase === "opening" ? (
+        <div className="panel" data-testid="account-opening">
+          {lang === "pt" ? `Abrindo a conta de ${cloud.name}...` : `Opening the account of ${cloud.name}...`}
+        </div>
+      ) : screenMode === "roster" ? (
         <div className="character-roster" data-testid="character-roster">
           {profiles.map((profile) => (
             <div key={profile.id} className="roster-card" data-testid={`roster-${profile.id}`}>

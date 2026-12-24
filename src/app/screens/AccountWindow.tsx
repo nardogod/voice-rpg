@@ -2,8 +2,11 @@ import type { ChangeEvent } from "react";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
 import { PixelText } from "../../game/art/pixelSvg";
 import { createCharacterProfile, listProfiles, renameAccount, renameProfile, switchCharacterProfile } from "../../game/player/profiles";
+import { freezeSaves } from "../../game/player/storage";
 import { exportCurrentSaveCode, importSaveCode } from "../../game/player/saveCode";
 import type { BranchId, VocationId } from "../../game/types";
+import { cloudReady, leaveAccount } from "../../game/online/cloud";
+import { useCloud } from "../hooks/useCloud";
 import type { App } from "../useGame";
 
 /** Account, characters and the save code. */
@@ -14,6 +17,8 @@ export function AccountWindow({ app }: { app: App }) {
     setNewProfileBranch, newProfileVoc, setExportedSaveCode, setSaveCodeDraft, exportedSaveCode, saveCodeDraft, speak,
   } = app;
 
+  const cloud = useCloud();
+
   return showAccount && (
     <div className="map-overlay">
       <div className="map-modal account-modal">
@@ -23,6 +28,32 @@ export function AccountWindow({ app }: { app: App }) {
             {lang === "pt" ? "Fechar" : "Close"}
           </button>
         </div>
+        {cloudReady() ? (
+          <div className="account-create">
+            <span>
+              {cloud.phase === "out"
+                ? lang === "pt" ? "Sem conta: o personagem está só neste aparelho." : "No account: the character is only on this device."
+                : <>{lang === "pt" ? "Conta" : "Account"}: <strong>{cloud.name}</strong> · {cloud.safe ? (lang === "pt" ? "progresso salvo" : "progress saved") : lang === "pt" ? "sem conexão, ainda não salvo" : "offline, not saved yet"}</>}
+            </span>
+            <button
+              type="button"
+              className="btn"
+              data-testid="account-leave"
+              onClick={async () => {
+                if (cloud.phase === "out") window.location.reload();
+                else if (await leaveAccount()) {
+                  freezeSaves();
+                  window.location.reload();
+                }
+                else speak(lang === "pt" ? "Sem conexão. Saia quando o progresso estiver salvo." : "Offline. Leave once the progress is saved.");
+              }}
+            >
+              {cloud.phase === "out" ? (lang === "pt" ? "Entrar ou criar conta" : "Log in or create an account") : lang === "pt" ? "Sair da conta" : "Log Out"}
+            </button>
+          </div>
+        ) : null}
+        {cloudReady() ? null : (
+          <>
         <label className="account-field">
           {lang === "pt" ? "Nome da conta" : "Account name"}
           <input
@@ -42,6 +73,8 @@ export function AccountWindow({ app }: { app: App }) {
         >
           {lang === "pt" ? "Salvar conta" : "Save account"}
         </button>
+          </>
+        )}
         <label className="account-field">
           {lang === "pt" ? "Nome do personagem ativo" : "Active character name"}
           <input

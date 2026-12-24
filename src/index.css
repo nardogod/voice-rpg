@@ -2292,3 +2292,8 @@ input {
 .crawl-track i { position: absolute; inset: 0 auto 0 0; background: #a86ad8; transition: width 0.3s; }
 .crawl-track b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--gold); }
 .crawl-track.is-golden i { background: var(--gold); }
+
+.account-door { display: grid; gap: 8px; }
+.account-door.is-in { display: block; color: var(--text-secondary); font-size: 13px; }
+.account-door-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.account-elsewhere { z-index: 90; }

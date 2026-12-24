@@ -430,3 +430,14 @@ From 1000 px of width on (`useWide`, `src/desktop.css`) the game fills the windo
 - `useMouse.ts` plays with the mouse only (never touch): a click walks (`player/pathing.ts`), bumps into people to talk, starts gathering on the spot itself and, in a fight, strikes or takes one step. Any key stops the walk.
 - Enter goes to the command box, sends and gives the keys back. J, K, B, M open the windows and Esc closes them.
 - `MiniMap.tsx` paints each screen once and keeps it.
+
+## Accounts
+
+A name and a password bring the characters to any device. `supabase/accounts.sql` is the whole server: two closed tables and five functions that the public key may call. `online/cloudConfig.ts` holds the address and the public key; while they are empty the login does not show and saves stay on the device.
+
+- The game keeps saving in `localStorage`; `online/cloud.ts` copies that save up every 15 seconds and when the page goes away, and brings it down on opening.
+- One device is active at a time. An old screen gets `elsewhere` instead of writing over newer progress, and offers to continue there.
+- Characters made without an account join it on the first login. Somebody else's stay out.
+- Five wrong passwords close the account for two minutes. There is no e-mail: when a friend forgets, run `select voice_reset('Name', 'new password');` in the SQL editor.
+- The server keeps what the browser sends, so it does not stop cheating.
+- `scripts/cloud-server.ts` runs the real SQL in a local Postgres: `npx tsx scripts/cloud-server.ts serve 4300`, then build with `VITE_CLOUD_URL=http://localhost:4300 VITE_CLOUD_KEY=k`.

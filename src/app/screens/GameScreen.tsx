@@ -4,6 +4,7 @@ import { GoalCard } from "../../game/ui/Journey";
 import { MiniMap } from "../../game/ui/MiniMap";
 import { nextGoal } from "../../game/player/progress";
 import { useWide } from "../hooks/useWide";
+import { useCloud } from "../hooks/useCloud";
 import type { App } from "../useGame";
 import { Header } from "./Header";
 import { OnlinePanels } from "./OnlinePanels";
@@ -29,6 +30,7 @@ import { Windows } from "./Windows";
 export function GameScreen({ app }: { app: App }) {
   const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, activeMonster, runAction, askToQuitCrawl, setShowMap, openJourney } = app;
   const wide = useWide();
+  const cloud = useCloud();
 
   return (
     <div className={`app-shell game-shell${!wide && hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
@@ -74,6 +76,17 @@ export function GameScreen({ app }: { app: App }) {
         </div>
       </div>
       <Windows app={app} />
+      {cloud.phase === "elsewhere" ? (
+        <div className="map-overlay account-elsewhere" data-testid="account-elsewhere">
+          <div className="map-modal">
+            <strong>{lang === "pt" ? "Sua conta foi aberta em outro aparelho" : "Your account was opened on another device"}</strong>
+            <span className="muted">{lang === "pt" ? "Só um joga por vez, para um não apagar o progresso do outro." : "Only one plays at a time, so that one does not erase the progress of the other."}</span>
+            <button type="button" className="btn btn-primary" data-testid="account-here" onClick={() => window.location.reload()}>
+              {lang === "pt" ? "Continuar aqui" : "Continue here"}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
