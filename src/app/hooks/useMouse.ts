@@ -7,6 +7,7 @@ import { MONSTERS, npcAt } from "../../game/content/data";
 import { unlockAudio } from "../../game/audio/sfx";
 import { WALK_STEP_MS } from "../../game/ui/heldWalk";
 import type { Direction } from "../../game/types";
+import { windowInTheWay } from "./useWide";
 import type { State } from "./useGameState";
 import type { Walking } from "./useWalking";
 
@@ -93,7 +94,7 @@ export function useMouse(app: State & Walking) {
       timer.current = null;
       const before = gameRef.current;
       const dir = path.shift();
-      if (!dir || before.activeMonsterUid || before.player.dead || document.querySelector(".map-overlay")) return;
+      if (!dir || before.activeMonsterUid || before.player.dead || windowInTheWay()) return;
       runActionRef.current({ type: "move", dir, steps: 1, quiet: path.length > 0 });
       const { player: now, activeMonsterUid: foe } = gameRef.current;
       const moved = now.x !== before.player.x || now.y !== before.player.y;

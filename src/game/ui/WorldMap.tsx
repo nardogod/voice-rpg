@@ -69,7 +69,7 @@ export function WorldMap({ game, lang, onClose }: { game: GameState; lang: Lang;
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="map-overlay">
+    <div className="map-overlay is-center">
       <div className="map-modal world-modal">
         <div className="map-head">
           <PixelText text={pt ? "Mapa do Mundo" : "World Map"} />

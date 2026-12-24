@@ -77,7 +77,7 @@ export function GameScreen({ app }: { app: App }) {
       </div>
       <Windows app={app} />
       {cloud.phase === "elsewhere" ? (
-        <div className="map-overlay account-elsewhere" data-testid="account-elsewhere">
+        <div className="map-overlay is-center account-elsewhere" data-testid="account-elsewhere">
           <div className="map-modal">
             <strong>{lang === "pt" ? "Sua conta foi aberta em outro aparelho" : "Your account was opened on another device"}</strong>
             <span className="muted">{lang === "pt" ? "Só um joga por vez, para um não apagar o progresso do outro." : "Only one plays at a time, so that one does not erase the progress of the other."}</span>

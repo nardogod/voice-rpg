@@ -9,4 +9,6 @@ const listen = (onChange: () => void) => {
 };
 
 export const isWide = (): boolean => query?.matches ?? false;
+/** On a phone a window covers the game. On a computer it opens at the side and one keeps playing, unless it is in the centre. */
+export const windowInTheWay = (): boolean => document.querySelector(isWide() ? ".map-overlay.is-center" : ".map-overlay") !== null;
 export const useWide = (): boolean => useSyncExternalStore(listen, isWide, () => false);

@@ -429,6 +429,7 @@ From 1000 px of width on (`useWide`, `src/desktop.css`) the game fills the windo
 - The world is as large as `.game-stage` allows (container units), so whatever is added under it makes it smaller. Notices go over the world, in `.game-notes` or `.game-notices`.
 - `useMouse.ts` plays with the mouse only (never touch): a click walks (`player/pathing.ts`), bumps into people to talk, starts gathering on the spot itself and, in a fight, strikes or takes one step. Any key stops the walk.
 - Enter goes to the command box, sends and gives the keys back. J, K, B, M open the windows and Esc closes them.
+- Windows open over the left side and the game goes on beside them (`useSideWindow.ts`: one at a time; the key that opened one closes it). A `map-overlay` with `is-center`, like the world map, covers the game and stops the keys: ask `windowInTheWay()`.
 - `MiniMap.tsx` paints each screen once and keeps it.
 
 ## Accounts

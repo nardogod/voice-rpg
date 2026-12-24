@@ -222,7 +222,23 @@
   /* While one chats, the list of things to say gives its room. */
   .game-side-right:has(.mmo-chat) .voice-options { display: none; }
 
-  .journey-modal { max-width: 760px; }
+  /* Windows open over the left side, and the world stays in sight and in play. Only the map takes the centre. */
+  .game-shell .map-overlay:not(.is-center) {
+    inset: 42px auto 8px 8px;
+    z-index: 35;
+    width: max(var(--side), 340px);
+    padding: 0;
+    align-items: stretch;
+    background: none;
+  }
+  .game-shell .map-overlay:not(.is-center) .map-modal {
+    max-width: none;
+    max-height: none;
+    padding: 10px;
+    box-shadow: 0 0 0 1px var(--bronze), 6px 0 18px rgba(0, 0, 0, 0.45);
+    animation: side-in 0.14s ease-out;
+  }
+  .game-shell .map-overlay:not(.is-center) .map-head { position: sticky; top: -10px; z-index: 2; margin: -10px -10px 0; padding: 10px; background: var(--bg); }
   .world-modal { max-width: clamp(620px, calc((100dvh - 250px) * 1.12), 1100px); }
 }
 
@@ -253,4 +269,11 @@
     opacity: 0.85;
   }
   .hotbar .dpad .btn { width: auto; min-height: 0; padding: 0; justify-content: center; }
+}
+
+@keyframes side-in {
+  from { transform: translateX(-16px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-modal { animation: none !important; }
 }

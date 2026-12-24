@@ -3,6 +3,7 @@ import { createHeldWalk } from "../../game/ui/heldWalk";
 import { quickPotion } from "../../game/helpers";
 import { PixSvg } from "../../game/art/pixelSvg";
 import { unlockAudio } from "../../game/audio/sfx";
+import { windowInTheWay } from "./useWide";
 import type { Direction } from "../../game/types";
 import { ARROW } from "../shared";
 import type { State } from "./useGameState";
@@ -16,7 +17,7 @@ export function useWalking(app: State & Actions) {
 
   const [heldWalk] = useState(() =>
     createHeldWalk((dir, repeat) => {
-      if (repeat && document.querySelector(".map-overlay")) return false;
+      if (repeat && windowInTheWay()) return false;
       runActionRef.current({ type: "move", dir, steps: 1, quiet: repeat });
       // A fight takes over the controls: from there on, one press is one step.
       return !gameRef.current.activeMonsterUid && !gameRef.current.player.dead;

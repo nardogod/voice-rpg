@@ -7,17 +7,19 @@ import { isNearTile } from "../../game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "../../game/voice/options";
 import { unlockAudio } from "../../game/audio/sfx";
 import { VoiceDiagnostic } from "../../game/ui/VoiceDiagnostic";
-import { isWide } from "../hooks/useWide";
+import { isWide, useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** Microphone, typing and the options to say. */
 export function VoicePanel({ app }: { app: App }) {
   const {
-    voiceMinimized, lang, listening, handsFree, voiceMinimizedRef, setVoiceMinimized, cmdText, setCmdText,
+    voiceMinimized: folded, lang, listening, handsFree, voiceMinimizedRef, setVoiceMinimized, cmdText, setCmdText,
     setVoiceStatus, interimHeard, voiceStatus, lastHeard, micNote, game, showMap, bagOpen, hudMinimized, needsMicTap,
     nowMs, toggleMic, pauseGameMicForDiagnostic, resumeMicFromDiagnostic, startGameMic, parseAndExecuteCommand,
     activeMonster, inVillage,
   } = app;
+  const wide = useWide();
+  const voiceMinimized = folded && !wide;
 
   return (
     <div className={`panel voice-panel${voiceMinimized ? " voice-panel-min" : ""}`}>
@@ -194,7 +196,10 @@ export function VoicePanel({ app }: { app: App }) {
             inVillage,
             bagOpen,
             hudMinimized,
-          }).map((option) => (
+          })
+            // Nothing folds on a computer, so that option has no use there.
+            .filter((option) => !wide || Boolean(activeMonster) || option.n !== 2)
+            .map((option) => (
             <button
               key={option.n}
               type="button"

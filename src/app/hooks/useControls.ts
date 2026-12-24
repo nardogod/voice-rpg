@@ -5,7 +5,7 @@ import { SPELL_KEYS } from "../../game/ui/SpellBar";
 import { hasLearnedSpell } from "../../game/player/spells";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
-import { isWide } from "./useWide";
+import { isWide, windowInTheWay } from "./useWide";
 import type { State } from "./useGameState";
 import type { Actions } from "./useActions";
 import type { Walking } from "./useWalking";
@@ -15,7 +15,7 @@ import type { Windows } from "./useWindows";
 export function useControls(app: State & Actions & Walking & Windows) {
   const {
     game, gameRef, openTalkRef, setShowMap, canvasRef, langRef, flashRef, fxRef, combatFxRef, peersRef, localSpeechRef,
-    partyRef, heldWalk, drink, runAction, openJourney, openSkills,
+    partyRef, heldWalk, drink, runAction, openJourney, closeJourney, journeyTab, skillsTab, closeSkills, openSkills,
   } = app;
 
   useEffect(() => {
@@ -23,8 +23,8 @@ export function useControls(app: State & Actions & Walking & Windows) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector(".journey-overlay")) return;
-      if (e.key === "Enter" && tag !== "BUTTON" && isWide() && !document.querySelector(".map-overlay")) {
+      if (windowInTheWay() && document.querySelector(".journey-overlay")) return;
+      if (e.key === "Enter" && tag !== "BUTTON" && isWide() && !windowInTheWay()) {
         e.preventDefault();
         document.getElementById("command")?.focus();
         return;
@@ -33,7 +33,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
       if (dir) {
         e.preventDefault();
         if (!e.repeat) heldWalk.press(dir);
-      } else if (!e.repeat && !document.querySelector(".map-overlay")) {
+      } else if (!e.repeat && !windowInTheWay()) {
         const { player } = gameRef.current;
         const spell = BRANCHES[player.branch].spells[SPELL_KEYS.indexOf(e.key.toLowerCase())];
         if (spell) {
@@ -47,14 +47,15 @@ export function useControls(app: State & Actions & Walking & Windows) {
           "6": () => drink("healMana"),
           "7": () => runAction({ type: "flee" }),
           "8": () => runAction({ type: "use_item", itemQuery: "torch" }),
-          j: () => openJourney("story"),
+          // The same key closes the window it opened.
+          j: () => (journeyTab === "story" ? closeJourney() : openJourney("story")),
           l: () => {
             const npc = npcNear(player.x, player.y);
             if (npc) openTalkRef.current(npc.id);
           },
-          b: () => openJourney("bestiary"),
+          b: () => (journeyTab === "bestiary" ? closeJourney() : openJourney("bestiary")),
           m: () => setShowMap(true),
-          k: () => openSkills("skills"),
+          k: () => (skillsTab ? closeSkills() : openSkills("skills")),
         };
         hotkeys[e.key.toLowerCase()]?.();
       }
@@ -71,7 +72,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", heldWalk.stop);
     };
-  }, [game.started, heldWalk, openJourney, runAction]);
+  }, [game.started, heldWalk, journeyTab, skillsTab, openJourney, runAction]);
   useEffect(() => heldWalk.stop, [heldWalk]);
 
   useEffect(() => {

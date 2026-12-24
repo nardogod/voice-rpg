@@ -9,6 +9,7 @@ import { tryLearnSpell } from "../../game/player/spells";
 import { TalkWindow } from "../../game/ui/TalkWindow";
 import { WorldMap } from "../../game/ui/WorldMap";
 import { GroupChest } from "../../game/ui/GroupChest";
+import { useSideWindow } from "../hooks/useSideWindow";
 import type { App } from "../useGame";
 import { AccountWindow } from "./AccountWindow";
 
@@ -20,6 +21,7 @@ export function Windows({ app }: { app: App }) {
     setGame, setSkillsNotice, showHunt, nowMs, setShowHunt, setNowMs, inVillage, openJourney, closeJourney, closeTalk,
     openSkills, closeSkills, runAction, speak,
   } = app;
+  useSideWindow(app);
 
   return (
     <>
