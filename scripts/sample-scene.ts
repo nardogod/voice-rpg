@@ -1,30 +1,32 @@
 /** Paints the sample of the new look: `npx tsx scripts/sample-scene.ts out.raw [frame]`. 432x288 frames of 0xRRGGBB. */
 import { openSync, writeSync } from "node:fs";
 import { blend, EMPTY, Figure, rand } from "../src/game/art/next/brush.ts";
-import { HERO, orc, PEOPLE, person, snake, wolf, type Way } from "../src/game/art/next/cast.ts";
-import * as S from "../src/game/art/next/scenery.ts";
+import { dwarf, orc, rat, rotworm, viper, wolf } from "../src/game/art/next/beasts.ts";
+import { HEROES, person, TOWNSFOLK, type Way } from "../src/game/art/next/folk.ts";
+import * as S from "../src/game/art/next/land.ts";
 
 const MAP = [
-  "hhhhhhhhhggpgfffff",
-  "hhhhhhhhhggpgfffff",
-  "gggggggggggppgffff",
-  "ggccccccccgppgffff",
-  "gcccccccccgpppgfff",
-  "gcccccccccpppppppp",
-  "gcccccccccpppppppp",
-  "gcccccccccgppggfff",
-  "gcccccccccgpgggggf",
-  "ggggggggggppgwwwgg",
-  "ggggggggggppgwwwwg",
-  "gggggggggggppgwwgg",
+  "KKKKKKKKKggpgddddd",
+  "KkkkkkkkKggpgddddd",
+  "KkkkkkkkKggpdddddd",
+  "KkkkkkkkKggpdddddd",
+  "KkkkkkkkKggppddddd",
+  "KKKkkkKKKggppppppp",
+  "WWWkkkWWWWgppppppp",
+  "WccccccccWgpgwwgdd",
+  "Wccccccccppppwwwgd",
+  "WccccccccWppgwwwgd",
+  "WccccccccWppgwwggd",
+  "WWWWWWWWWWppgggddd",
 ];
 const [W, H] = [18 * S.T, 12 * S.T];
+const TORCHES = [[1.6, 2.2], [3.9, 4.2], [4.6, 7.6 + 3.1], [10.4, 9.6]];
 export const FRAMES = 132;
-const floors = [0, 1, 2, 3].map((p) => S.ground(MAP, p * 4));
+const floors = [0, 1, 2, 3].map((p) => S.terrain(MAP, p * 4));
 const cache = new Map<string, Figure>();
 const keep = (key: string, make: () => Figure) => { let f = cache.get(key); if (!f) cache.set(key, (f = make())); return f; };
 
-interface Thing { f: Figure; x: number; y: number; foot: number; ring?: number; flash?: boolean; wide?: number; still?: boolean }
+interface Thing { f: Figure; x: number; y: number; foot: number; ring?: number; flash?: boolean; wide?: number; still?: boolean; lv?: number }
 const DIGITS: Record<string, string[]> = {
   "0": ["###", "#.#", "#.#", "#.#", "###"], "1": [".#.", "##.", ".#.", ".#.", "###"], "2": ["###", "..#", "###", "#..", "###"], "3": ["###", "..#", ".##", "..#", "###"], "4": ["#.#", "#.#", "###", "..#", "..#"],
   "5": ["###", "#..", "###", "..#", "###"], "6": ["###", "#..", "###", "#.#", "###"], "7": ["###", "..#", ".#.", ".#.", ".#."], "8": ["###", "#.#", "###", "#.#", "###"], "9": ["###", "#.#", "###", "..#", "###"],
@@ -33,6 +35,13 @@ function number(text: string, top: number, low: number): Figure {
   const f = new Figure(text.length * 8 + 2, 14);
   [...text].forEach((d, i) => DIGITS[d].forEach((row, y) => [...row].forEach((k, x) => { if (k === "#") f.rect(1 + i * 8 + x * 2, 2 + y * 2, 2, 2, y < 2 ? top : low); })));
   return f.outline(0x201020);
+}
+
+const topOf = (f: Figure) => Math.floor(f.c.findIndex((c) => c !== EMPTY) / f.w);
+function small(text: string, color: number): Figure {
+  const f = new Figure(text.length * 4 + 3, 7);
+  [...text].forEach((d, i) => DIGITS[d].forEach((row, y) => [...row].forEach((k, x) => { if (k === "#") f.dot(1 + i * 4 + x, 1 + y, color); })));
+  return f.outline(0x0e0c12);
 }
 
 /** A crescent of three flat tones. */
@@ -86,57 +95,52 @@ export function frame(n: number): Uint32Array {
   const sway = (seed: number) => [0, 1, 0, -1][(phase + seed) % 4] * 0.8;
   const T = S.T;
 
-  // Plateau and forest
-  [[0.1, 1.3, 0], [2, 0.9, 1], [3.6, 1.55, 0], [5.3, 1, 1], [7, 1.6, 0], [8.6, 0.9, 1], [12.9, 1.5, 1], [14.3, 1.1, 1], [15.7, 1.9, 1], [17.2, 1.2, 1], [14.7, 3.1, 0], [17.3, 3.6, 1], [17.6, 9.2, 1]].forEach(([x, y, kind], i) => {
-    const f = kind ? keep(`p${i % 3}${sway(i)}`, () => S.pine(i % 3, sway(i))) : keep(`t${i % 3}${sway(i)}`, () => S.tree(i % 3, sway(i)));
-    add(f, x * T, y * T, { still: true });
-  });
-  add(keep("t9" + sway(1), () => S.tree(7, sway(1))), 0.6 * T, 11.9 * T);
-  add(keep("t8" + sway(2), () => S.tree(8, sway(2))), 8.4 * T, 12.2 * T);
-  add(keep("red", () => S.house("red")), 2.8 * T, 4.95 * T);
-  add(keep("blue", () => S.house("blue")), 7.4 * T, 4.95 * T);
-  add(keep(`f${phase}`, () => S.fountain(phase)), 5 * T, 8.05 * T);
-  add(keep("sign", S.sign), 9 * T, 6.5 * T);
-  for (const [x, y] of LAMPS) add(keep("lamp", S.lamp), x * T, y * T);
-  add(keep("barrel", S.barrel), 0.75 * T, 5.1 * T); add(keep("barrel", S.barrel), 1.35 * T, 5.45 * T);
-  for (let i = 0; i < 10; i += 1) if (i !== 4 && i !== 5) add(keep("fence", S.fence), (i + 0.5) * T, 9.85 * T);
-  add(keep("r1", () => S.rock(1, 1)), 13.3 * T, 4.45 * T); add(keep("r2", () => S.rock(0.6, 2)), 9.9 * T, 2.9 * T); add(keep("r3", () => S.rock(0.7, 3)), 17.3 * T, 11.3 * T);
-  add(keep("b1", () => S.bush(true)), 12.7 * T, 8.1 * T); add(keep("b2", () => S.bush()), 5 * T, 10.9 * T); add(keep("b3", () => S.bush(true)), 10 * T, 1.7 * T);
-  const FLOWERS: [number, number, number][] = [[2.2, 10.7, 0xff7a98], [2.7, 11.2, 0xffffff], [3.3, 10.6, 0xff7a98], [6.3, 11.3, 0xffb050], [6.9, 10.8, 0xffffff], [15.3, 8.4, 0xff7a98], [14.7, 8.1, 0xffffff], [12.5, 11.2, 0xffb050], [0.4, 8.3, 0xff7a98], [9.7, 3.9, 0xffffff]];
-  FLOWERS.forEach(([x, y, c], i) => add(keep(`fl${c}${sway(i) > 0}`, () => S.flower(c, sway(i) > 0 ? 1 : 0)), x * T, y * T, { still: true }));
-
-  // People of the village
-  const breath = (seed: number) => Math.floor((n + seed * 5) / 6) % 2;
-  const folk = (id: string, x: number, y: number, way: Way, seed: number) => add(keep(`${id}${way}${breath(seed)}`, () => person(PEOPLE[id], way, 0, breath(seed))), x * T, y * T, { ring: 0 });
-  folk("maren", 2.6, 7.3, "south", 1); folk("ines", 7.5, 8.2, "west", 2); folk("tilda", 6, 5.9, "south", 3); folk("rurik", 10.1, 7.95, "south", 4);
-
-  // The hero walks up the path, turns to the orc and fights
   const T1 = 22;
   const T2 = 32;
-  let [hx, hy, way, step, swing] = [11, 10.9, "north" as Way, 0, -1];
-  if (n < T1) { hy = 10.9 - (n / T1) * 4.8; step = Math.floor(n / 2) % 4; }
-  else if (n < T2) { hy = 6.1; hx = 11 + ((n - T1) / (T2 - T1)) * 1.75; way = "east"; step = Math.floor(n / 2) % 4; }
-  else { hx = 12.75; hy = 6.1; way = n > 80 ? "south" : "east"; }
+  const oak = (i: number, x: number, y: number) => add(keep(`o${i}${sway(i)}`, () => S.oak(i, sway(i))), x * T, y * T, { still: true });
+  const spruce = (i: number, x: number, y: number) => add(keep(`s${i}${sway(i)}`, () => S.spruce(i, sway(i))), x * T, y * T, { still: true });
+  oak(1, 9.6, 1.1); oak(2, 9.7, 3.2); spruce(1, 9.6, 5.9); spruce(2, 17.4, 11.9); oak(3, 10.2, 12.4);
+  [[16.5, 1.2, 1], [15, 2.9, 2], [17.5, 4.3, 4], [17.4, 8.4, 5], [16.4, 11, 7]].forEach(([x, y, k]) => add(keep(`d${k}`, () => S.deadTree(k)), x * T, y * T, { still: true }));
+  add(keep("red", () => S.cottage("red")), 2.35 * T, 9 * T); add(keep("blue", () => S.cottage("blue")), 7.35 * T, 9.05 * T);
+  add(keep(`w${phase}`, () => S.well(phase)), 5 * T, 9.7 * T);
+  add(keep("board", S.board), 8.1 * T, 10.8 * T);
+  add(keep("crate", S.crate), 4.4 * T, 7.4 * T);
+  add(keep("r1", () => S.boulder(0.9, 1)), 5.6 * T, 5.5 * T); add(keep("r2", () => S.boulder(0.55, 2)), 12.5 * T, 6.95 * T); add(keep("r3", () => S.boulder(0.7, 3)), 13.2 * T, 1.1 * T);
+  add(keep("bones", S.bones), 16.4 * T, 5 * T); add(keep("bones", S.bones), 6.9 * T, 4.7 * T);
+  add(keep(`re${sway(1) > 0}`, () => S.reeds(sway(1))), 15.8 * T, 8 * T); add(keep(`re${sway(2) > 0}`, () => S.reeds(sway(2))), 12.9 * T, 10.9 * T);
+  for (const [i, [x, y]] of TORCHES.entries()) add(keep(`to${(Math.floor(n / 2) + i) % 4}`, () => S.torch((Math.floor(n / 2) + i) % 4)), x * T, y * T, { still: true });
+
+  const breath = (seed: number) => Math.floor((n + seed * 5) / 7) % 2;
+  const folk = (id: string, x: number, y: number, way: Way, seed: number) => add(keep(`${id}${way}${breath(seed)}`, () => person(TOWNSFOLK[id], way, 0, breath(seed))), x * T, y * T, { ring: 0 });
+  folk("maren", 3.4, 10.6, "south", 1); folk("ines", 6.4, 10.75, "west", 2); folk("tilda", 1.5, 10.4, "south", 3); folk("rurik", 9.75, 9, "south", 4);
+
+  // The hero walks up the path, turns to the orc and fights
+  let [hx, hy, way, step, swing] = [11.4, 10.9, "north" as Way, 0, -1];
+  if (n < T1) { hy = 10.9 - (n / T1) * 4.9; step = Math.floor(n / 2) % 4; }
+  else if (n < T2) { hy = 6; hx = 11.4 + ((n - T1) / (T2 - T1)) * 1; way = "east"; step = Math.floor(n / 2) % 4; }
+  else { hx = 12.4; hy = 6; way = n > 80 ? "south" : "east"; }
   const HIT = [36, 44];
   for (const h of HIT) if (n >= h - 2 && n < h + 5) { swing = Math.min(1, (n - h + 2) / 4); hx += Math.sin(((n - h + 2) / 7) * Math.PI) * 0.25; }
   const CAST = 52;
   const casting = n >= CAST && n < CAST + 20;
   if (casting) swing = 0.18;
-  const hb = step ? 0 : breath(0);
-  const hero = person(HERO, way, step, hb, swing);
-  add(hero, hx * T, hy * T, { ring: 0xffd850 });
+  add(person(HEROES.guardian.boy, way, step, step ? 0 : breath(0), swing), hx * T, hy * T, { ring: 0xd8b050 });
 
-  // Monsters
   const struck = [...HIT, CAST + 9].find((h) => n >= h && n < h + 4);
   const dead = n >= CAST + 14;
-  if (!dead || (n < CAST + 22 && n % 2 === 0)) add(keep(`orc${breath(1)}`, () => orc("axe", 0, breath(1))), 14.5 * T + (struck !== undefined ? 3 : 0), 6.15 * T, { ring: 0xe84848, flash: struck !== undefined && n - struck < 2, wide: 15 });
-  add(keep(`spear${breath(5)}`, () => orc("spear", 0, breath(5))), 16.3 * T, 5 * T, { ring: 0, wide: 15 });
-  const wt = (n % 66) / 66;
-  const wx = wt < 0.5 ? 16.3 - wt * 4 : 14.3 + (wt - 0.5) * 4;
-  const wf = keep(`w${Math.floor(n / 2) % 4}`, () => wolf(Math.floor(n / 2) % 4));
-  add(wt < 0.5 ? wf : wf.mirror(), wx * T, 7.7 * T, { ring: 0, wide: 15 });
+  if (!dead || (n < CAST + 22 && n % 2 === 0)) add(keep(`orc${breath(1)}`, () => orc("axe", 0, breath(1))), 14.2 * T + (struck !== undefined ? 3 : 0), 6.05 * T, { ring: 0xb03830, flash: struck !== undefined && n - struck < 2, wide: 16, lv: 7 });
+  add(keep(`spear${breath(5)}`, () => orc("spear", 0, breath(5))), 16.2 * T, 3.85 * T, { ring: 0, wide: 16, lv: 6 });
+  add(keep(`orc${breath(3)}`, () => orc("axe", 0, breath(3))), 13.5 * T, 3.1 * T, { ring: 0, wide: 16, lv: 7 });
+  const wt = (n % 80) / 80;
+  const wx = wt < 0.5 ? 12.4 - wt * 3.2 : 10.8 + (wt - 0.5) * 3.2;
+  const wf = keep(`w-${Math.floor(n / 2) % 4}`, () => wolf(Math.floor(n / 2) % 4));
+  add(wt < 0.5 ? wf : wf.mirror(), wx * T, 4.4 * T, { ring: 0, wide: 16, lv: 2 });
+  add(keep(`wi${breath(2)}`, () => wolf(0, breath(2)).mirror()), 11.2 * T, 2.1 * T, { ring: 0, wide: 16, lv: 2 });
   const sw = [0, 1, 0, -1][Math.floor(n / 5) % 4];
-  add(keep(`s${sw}${n % 20 < 4}`, () => snake(sw, n % 20 < 4)), 12.4 * T, 10.5 * T, { ring: 0, wide: 12 });
+  add(keep(`v${sw}${n % 20 < 4}`, () => viper(sw, n % 20 < 4)), 15.6 * T, 10.5 * T, { ring: 0, wide: 14, lv: 1 });
+  add(keep(`rat${n % 30 < 8 ? Math.floor(n / 2) % 2 : 0}`, () => rat(n % 30 < 8 ? Math.floor(n / 2) % 2 : 0)), 11.3 * T, 7.6 * T - 0, { ring: 0, wide: 11, lv: 1 });
+  add(keep(`dw${breath(4)}`, () => dwarf(0, breath(4))), 6.6 * T, 2.5 * T, { ring: 0, wide: 12, lv: 4 }); add(keep(`dw${breath(6)}`, () => dwarf(0, breath(6))), 7.2 * T, 4.1 * T, { ring: 0, wide: 12, lv: 4 });
+  add(keep(`ro${sw}`, () => rotworm(sw)), 2.3 * T, 2.7 * T, { ring: 0, wide: 15, lv: 4 }); add(keep(`ro${-sw}`, () => rotworm(-sw)), 2.8 * T, 4.5 * T, { ring: 0, wide: 15, lv: 4 });
 
   // Shadows: everything on one mask, so two of them never add up
   const mask = new Uint8Array(W * H);
@@ -157,7 +161,7 @@ export function frame(n: number): Uint32Array {
     const [x, y] = [Math.round(t.x + i + tall * dusk * 1.1), Math.round(t.foot - 1 + tall * drop * dusk)];
     if (x < W && y >= 0 && y < H) mask[y * W + x] = 1;
   }
-  for (let i = 0; i < mask.length; i += 1) if (mask[i]) out.c[i] = blend(out.c[i], 0x20204c, 0.3 + dusk * 0.12);
+  for (let i = 0; i < mask.length; i += 1) if (mask[i]) out.c[i] = blend(out.c[i], 0x0c0c1c, 0.34 + dusk * 0.1);
 
   // Feet: a patch, and a ring for whoever matters in the fight
   for (const t of things) if (t.ring !== undefined) {
@@ -180,18 +184,25 @@ export function frame(n: number): Uint32Array {
     out.put(white, t.x, t.y);
   }
 
+  // Level and life of the others
+  for (const t of things) if (t.lv && (n < 28 || t.ring === 0)) {
+    const [lx, ly] = [Math.round(t.x + t.f.w / 2), t.y + topOf(t.f) - 5];
+    out.rect(lx - 11, ly, 22, 4, 0x0e0c12); out.rect(lx - 10, ly + 1, 20, 2, 0x3c8c50); out.row(lx - 10, ly + 1, 20, 0x74bc74);
+    out.put(small(String(t.lv), t.lv > 5 ? 0xe07858 : t.lv > 3 ? 0xe0b060 : 0xd8d4c4), lx - 3, ly - 8);
+  }
+
   // Bars, blows, numbers
-  const [ox, oy] = [Math.round(14.5 * T), Math.round(6.15 * T) - 52];
+  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 58];
   if (n >= 28 && !dead) {
     const life = n < HIT[0] ? 1 : n < HIT[1] ? 0.72 : n < CAST + 9 ? 0.45 : 0;
     out.rect(ox - 15, oy, 30, 5, 0x1a1420); out.rect(ox - 14, oy + 1, 28, 3, 0x5c2434);
     out.rect(ox - 14, oy + 1, 28 * life, 3, life > 0.5 ? 0x58d858 : 0xf0b838); out.row(ox - 14, oy + 1, 28 * life, life > 0.5 ? 0xb8f898 : 0xffe890);
   }
   for (const h of HIT) {
-    if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.7 * T), Math.round(5.35 * T), (n - h + 1) / 5);
+    if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.4 * T), Math.round(5.1 * T), (n - h + 1) / 5);
     if (n >= h && n < h + 5) burst(out, ox - 4, oy + 30, (n - h) / 5, 0xfff8c0, 0xffb040);
   }
-  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 48, Math.floor(n / 2));
+  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 54, Math.floor(n / 2));
   if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 40, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
   [[HIT[0], "24"], [HIT[1], "31"], [CAST + 9, "58"]].forEach(([at, text], i) => {
     const t = (n - (at as number)) / 13;
@@ -201,7 +212,7 @@ export function frame(n: number): Uint32Array {
   });
   return new Uint32Array(out.c);
 }
-export const LAMPS = [[4.95, 4.95], [0.7, 8.6], [9.6, 9.1], [12.15, 4.5]];
+
 
 const [, , target, only] = process.argv;
 const file = openSync(target, "w");

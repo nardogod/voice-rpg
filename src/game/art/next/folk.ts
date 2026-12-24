@@ -1,0 +1,255 @@
+import { Figure, ramp, type Ramp } from "./brush";
+
+/** People with grown-up proportions: a head is a fourth of the height, faces are a few dots, gear carries the detail. */
+export const SKIN = ramp("4a2a24 94603f c08a62 dcae84 f0d0a8");
+export const STEEL = ramp("1c2230 414c60 6e7c92 a2b0c0 e4ecf2");
+export const IRON = ramp("16181f 30343f 50565f 7c838a b4babc");
+export const RED = ramp("2c0c14 5c1820 8c2828 b44838 d87858");
+export const BLUE = ramp("101830 20345c 34548a 5480b0 90b4d4");
+export const GREEN = ramp("101e18 22402c 3c6440 608a54 98b478");
+export const VIOLET = ramp("180e28 341f50 54347a 7c58a0 b090cc");
+export const LEATHER = ramp("1a100e 3e261c 64422c 8c643e b8905c");
+export const LINEN = ramp("38302e 74685c a89a84 cec2a8 ece4d0");
+export const BRASS = ramp("2e1c0c 6a4418 a47828 d4ac48 f4dc90");
+export const WOOD = ramp("1c120e 46301e 6e4e30 946e44 bc9864");
+export const INK = 0x0e0c12;
+const BROWN_HAIR = ramp("180e0c 38221a 583a28 7c583a a4805a");
+const BLACK_HAIR = ramp("0c0c14 1e2030 343a4c 545e70 848ea0");
+const FAIR = ramp("38220e 7a5424 ac8040 d0aa64 ecd49c");
+const RUST = ramp("240c08 5a2214 8c3c1c b4602c d88c50");
+const ASH = ramp("26262e 585a66 8a8c98 b8bac2 e4e4e6");
+const HIDE = ramp("16161a 34343a 54545a 7c7c7e a8a8a6");
+const FUR = ramp("201c1c 4a423e 72665c 9a8c7c c4b8a4");
+
+export type Way = "south" | "north" | "east" | "west";
+export interface Look {
+  hair: Ramp; cloth: Ramp; trim: Ramp; legs: Ramp; boots: Ramp; metal?: Ramp;
+  head: "bare" | "helm" | "hood" | "hat" | "cap" | "bald"; hat?: Ramp;
+  torso: "plate" | "harness" | "tunic" | "robe";
+  cape?: Ramp; fur?: boolean; shield?: boolean; beard?: boolean; paint?: boolean; girl?: boolean;
+  tool?: "sword" | "axe" | "spear" | "staff" | "bow"; orb?: Ramp; heavy?: boolean;
+}
+
+export const HEROES: Record<string, { boy: Look; girl: Look }> = {
+  guardian: pair({ hair: BROWN_HAIR, cloth: BLUE, trim: BRASS, legs: STEEL, boots: STEEL, metal: STEEL, head: "bare", torso: "plate", cape: RED, shield: true, tool: "sword", beard: true }, FAIR),
+  berserker: pair({ hair: RUST, cloth: LEATHER, trim: IRON, legs: HIDE, boots: LEATHER, metal: IRON, head: "bare", torso: "harness", cape: FUR, fur: true, tool: "axe", beard: true, paint: true, heavy: true }, ASH),
+  hunter: pair({ hair: BROWN_HAIR, cloth: GREEN, trim: LEATHER, legs: LEATHER, boots: LEATHER, head: "hood", hat: GREEN, torso: "tunic", cape: GREEN, tool: "bow" }, RUST),
+  elemental: pair({ hair: BLACK_HAIR, cloth: VIOLET, trim: BRASS, legs: LEATHER, boots: LEATHER, head: "hat", hat: VIOLET, torso: "robe", tool: "staff", orb: ramp("40100c a03018 e06428 ffac48 fff0b0"), beard: true }, BLACK_HAIR),
+  healer: pair({ hair: FAIR, cloth: LINEN, trim: GREEN, legs: LEATHER, boots: LEATHER, head: "hood", hat: LINEN, torso: "robe", cape: GREEN, tool: "staff", orb: ramp("0c3430 1c7060 38ac88 80dcb0 e0ffe8") }, RUST),
+};
+function pair(boy: Look, hair: Ramp): { boy: Look; girl: Look } { return { boy, girl: { ...boy, hair, beard: false, heavy: false, girl: true } }; }
+
+export const TOWNSFOLK: Record<string, Look> = {
+  maren: { hair: ASH, cloth: GREEN, trim: LINEN, legs: LEATHER, boots: LEATHER, head: "bare", torso: "robe", tool: "staff", girl: true },
+  ines: { hair: BLACK_HAIR, cloth: VIOLET, trim: BRASS, legs: LEATHER, boots: LEATHER, head: "hat", hat: VIOLET, torso: "robe", girl: true },
+  tilda: { hair: RUST, cloth: LINEN, trim: RED, legs: LEATHER, boots: LEATHER, head: "cap", hat: LINEN, torso: "robe", girl: true },
+  rurik: { hair: BROWN_HAIR, cloth: RED, trim: LEATHER, legs: IRON, boots: LEATHER, metal: STEEL, head: "helm", torso: "plate", tool: "spear", shield: true, beard: true },
+};
+
+/** Canvas 56x60; the feet stand at y 56. `step` 0-3 walks, `breath` 0-1, `swing` 0-1 brings the weapon down. */
+export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): Figure {
+  if (way === "west") return person(look, "east", step, breath, swing).mirror();
+  const f = new Figure(56, 60);
+  const [side, back] = [way === "east", way === "north"];
+  const cx = 28;
+  const y = 16 - (step % 2);
+  const b = y + breath;
+  const stride = step === 1 ? 1 : step === 3 ? -1 : 0;
+  const metal = look.metal ?? IRON;
+  const wide = side ? 4.6 : look.girl ? 6.2 : look.heavy ? 8.4 : 7.4;
+  const waist = side ? 3.4 : look.girl ? 3.8 : 5;
+  const robe = look.torso === "robe";
+
+  const cape = () => {
+    if (!look.cape) return;
+    const c = look.cape;
+    if (side) f.flat([[26, 9 + b], [30, 9 + b], [27, 30 + y], [19 - Math.abs(stride) * 3, 36 + y - Math.abs(stride)], [22, 20 + b]], c, { bias: -0.05 });
+    else {
+      f.flat([[cx - wide, 9 + b], [cx + wide, 9 + b], [cx + wide + 2 + stride, 35 + y], [cx + 4, 37 + y], [cx, 35 + y], [cx - 5, 37 + y], [cx - wide - 2 + stride, 35 + y]], c, { bias: back ? 0 : -0.5 });
+      if (back) for (const [dx, tone, from] of [[-6, 3, 13], [-5, 1, 15], [-2, 1, 18], [-1, 3, 19], [3, 1, 14], [6, 0, 16]] as const) f.rect(cx + dx, from + b, 1, 35 + y - from - b, c[tone]);
+    }
+    if (look.fur) for (let i = 0; i < 7; i += 1) f.limb(cx - wide + i * wide * 0.33, 9 + b, cx - wide + i * wide * 0.33 - 0.5, 14 + b + (i % 2) * 2, 2.4, 0.6, FUR);
+  };
+
+  const legs = () => {
+    const plated = look.torso === "plate";
+    for (const k of side ? [1, -1] : [-1, 1]) {
+      const fore = k * stride;
+      const far = side && k > 0 ? -0.4 : 0;
+      const hipX = side ? cx : cx + k * 3;
+      const footX = side ? cx + fore * 6 : cx + k * 4.2;
+      const footY = 39.4 - (side ? Math.max(0, -fore) * 2 : Math.max(0, fore) * 2.6) + 16;
+      const kneeX = side ? cx + fore * 3.4 + 1 : cx + k * 3.9;
+      f.limb(hipX, 24 + y, kneeX, 31.5 + y, 3.2, 2.6, look.legs, { bias: far });
+      f.limb(kneeX, 31.5 + y, footX, footY - 3, 2.5, 1.9, plated ? metal : look.boots, { bias: far });
+      if (plated) f.ball(kneeX, 31 + y, 2.3, 2.1, metal, { bias: far + 0.15 });
+      else f.row(kneeX - 2, 34 + y, 5, look.boots[3]);
+      f.ball(footX + (side ? 1.4 : k * 0.4), footY - 0.6, side ? 3.4 : 2.6, 1.8, look.boots, { bias: far });
+    }
+  };
+  const skirt = () => {
+    const sway = stride * 1.6;
+    f.ball(cx - (side ? stride * 3 : 3), 54.6, 2.8, 1.7, look.boots).ball(cx + (side ? stride * 3 : 3), 54.6, 2.8, 1.7, look.boots);
+    f.flat([[cx - waist, 20 + b], [cx + waist, 20 + b], [cx + (side ? 6 : 8.4) + sway, 38 + y * 0.5 + 8], [cx + 2, 46.4 + y * 0.5], [cx - (side ? 6 : 8.4) + sway, 38 + y * 0.5 + 8]], look.cloth, { bias: -0.02 });
+    // Folds
+    for (const [u, tone, from] of [[-0.62, 3, 27], [-0.4, 1, 25], [-0.1, 1, 30], [0.05, 3, 31], [0.4, 1, 24], [0.6, 1, 26], [0.8, 0, 28]] as const) for (let yy = from + y; yy < 45 + y * 0.5; yy += 1) {
+      const t = (yy - 20 - y) / 26;
+      f.dot(cx + u * (waist + ((side ? 6 : 8.4) - waist) * t) + sway * t, yy, look.cloth[tone]);
+    }
+    for (let x = cx - 12; x < cx + 13; x += 1) { const yy = Math.round(44 + y * 0.5); if (f.at(x, yy) !== -1) { f.dot(x, yy, look.trim[2]); f.dot(x, yy + 1, look.trim[1]); } }
+    if (!back && !side) { f.rect(cx - 1, 24 + b, 3, 13, look.trim[1]); f.rect(cx - 1, 24 + b, 1, 13, look.trim[3]); }
+  };
+
+  const torso = () => {
+    const t = look.torso;
+    f.flat([[cx - wide, 10 + b], [cx - 2, 7.6 + b], [cx + 2, 7.6 + b], [cx + wide, 10 + b], [cx + wide - 1.4, 15 + b], [cx + waist, 21 + b], [cx + waist + 0.6, 25 + y], [cx - waist - 0.6, 25 + y], [cx - waist, 21 + b], [cx - wide + 1.4, 15 + b]], look.torso === "harness" ? SKIN : look.cloth, { bias: -0.06 });
+    if (t === "plate") {
+      f.ball(cx - (side ? -0.6 : 2.6), 13.4 + b, side ? 4.4 : 4, 4.8, metal, { bias: 0.02 });
+      if (!side) f.ball(cx + 2.6, 13.4 + b, 4, 4.8, metal, { bias: -0.12 });
+      f.flat([[cx - waist - 0.6, 18 + b], [cx + waist + 0.6, 18 + b], [cx + waist, 22 + b], [cx - waist, 22 + b]], metal, { bias: -0.15 });
+      f.row(cx - waist, 19 + b, waist * 2, metal[3]);
+      if (!side && !back) { f.dot(cx - 0, 11 + b, look.trim[3]); f.rect(cx - 1, 12 + b, 2, 2, look.trim[2]); f.dot(cx, 14 + b, look.trim[1]); }
+      // Tassets over the thighs
+      f.flat([[cx - waist - 1.6, 24 + b], [cx - 0.4, 24 + b], [cx - 1.4, 30 + y], [cx - waist - 2, 29 + y]], metal, { bias: 0 });
+      f.flat([[cx + 0.4, 24 + b], [cx + waist + 1.6, 24 + b], [cx + waist + 2, 29 + y], [cx + 1.4, 30 + y]], metal, { bias: -0.2 });
+      f.flat([[cx - 1.6, 24 + b], [cx + 1.8, 24 + b], [cx + 1.4, 32 + y], [cx - 1.2, 32 + y]], look.cloth);
+    } else if (t === "harness") {
+      if (!back) {
+        if (look.girl) { f.flat([[cx - wide, 10 + b], [cx + wide, 10 + b], [cx + waist + 0.6, 19.6 + b], [cx - waist - 0.6, 19.6 + b]], look.cloth, { bias: -0.04 }); f.row(cx - 4, 10 + b, 9, look.cloth[3]); f.rect(cx, 11 + b, 1, 8, look.cloth[0]); f.row(cx - 4, 18 + b, 9, look.cloth[1]); }
+        else {
+          f.ball(cx - (side ? -1 : 3), 13 + b, 3.6, 3.2, SKIN, { bias: 0.04 }); if (!side) f.ball(cx + 3, 13 + b, 3.6, 3.2, SKIN, { bias: -0.12 });
+          for (const yy of [18, 20]) for (const dx of side ? [1] : [-2, 1]) f.row(cx + dx, yy + b, 2, SKIN[3]);
+          f.rect(cx, 16 + b, 1, 7, SKIN[1]);
+        }
+      }
+      f.limb(cx - wide + 1.6, 10 + b, cx + waist, 22 + b, 1.2, 1.2, look.cloth);
+      f.ball(cx, 16 + b, 1.8, 1.8, metal, { bias: 0.2 });
+      f.flat([[cx - waist - 1.6, 24 + y], [cx + waist + 1.6, 24 + y], [cx + waist + 1, 31 + y], [cx + 2, 30 + y], [cx, 33 + y], [cx - 3, 30 + y], [cx - waist - 1, 32 + y]], FUR, { bias: -0.05 });
+    } else if (t === "tunic") {
+      f.flat([[cx - waist - 1, 23 + b], [cx + waist + 1, 23 + b], [cx + waist + 2.4, 31 + y], [cx, 29 + y], [cx - waist - 2.4, 31 + y]], look.cloth, { bias: -0.05 });
+      if (!back) { f.limb(cx - wide + 2, 9.6 + b, cx + waist, 21 + b, 1.1, 1.1, look.trim); f.rect(cx - 1, 10 + b, 1, 5, LINEN[2]); f.dot(cx - 2, 11 + b, LINEN[3]); f.dot(cx, 13 + b, LINEN[3]); }
+    } else if (!back) {
+      f.flat([[cx - 3, 8 + b], [cx + 3, 8 + b], [cx + 0.6, 17 + b], [cx - 0.6, 17 + b]], look.trim, { bias: -0.1 });
+    }
+    // Belt, buckle, pouch
+    f.row(cx - waist - 0.6, 22 + b, waist * 2 + 1.4, LEATHER[3]); f.row(cx - waist - 0.6, 23 + b, waist * 2 + 1.4, LEATHER[1]);
+    if (!back) { f.rect(cx - 1, 22 + b, 2, 2, BRASS[3]); f.dot(cx, 23 + b, BRASS[1]); f.rect(cx + waist - 1, 24 + b, 3, 3, LEATHER[2]); f.row(cx + waist - 1, 24 + b, 3, LEATHER[3]); }
+    if (back && look.tool === "bow") { f.limb(cx + 5, 6 + b, cx - 2, 20 + b, 2.4, 1.8, LEATHER); for (const k of [0, 1, 2]) f.rect(cx + 4 + k * 2, 2 + b + k, 1, 4, k % 2 ? RED[3] : LINEN[3]); }
+  };
+
+  const arm = (right: boolean) => {
+    const s = right ? 1 : -1;
+    const sway = side ? -stride * s * 3 : 0;
+    const [sx, sy] = side ? [cx - 0.4, 11 + b] : [cx + s * wide, 11.4 + b];
+    let [ex, ey] = side ? [sx - 0.8 + sway * 0.6, 17 + b] : [cx + s * (wide + 2.2), 17 + b];
+    let [hx, hy] = side ? [sx + 1.8 + sway, 23 + b] : [cx + s * (wide + 2.4), 23 + b];
+    const holds = right && look.tool;
+    let aim: [number, number] = side ? [0.62, -0.78] : [0.36, -0.93];
+    if (holds && swing >= 0) {
+      const a = (side ? -2.2 : -1.9) + swing * 2.9;
+      aim = [Math.cos(a), Math.sin(a)];
+      hx = sx + aim[0] * 9; hy = sy + aim[1] * 8 + 2; ex = (sx + hx) / 2; ey = (sy + hy) / 2 + 1.5;
+    }
+    const along = (d: number, across = 0): [number, number] => [hx + aim[0] * d - aim[1] * across, hy + aim[1] * d + aim[0] * across];
+    if (holds === "sword") {
+      f.flat([along(3, -1.5), along(19, -1.1), along(22, 0), along(19, 1.1), along(3, 1.5)], STEEL, { bias: 0.3 });
+      for (let d = 4; d < 18; d += 1) f.dot(...along(d, 0.4), STEEL[2]);
+      f.limb(...along(2.4, -3.4), ...along(2.4, 3.4), 0.9, 0.9, BRASS); f.limb(...along(-3), ...along(2), 0.8, 0.8, LEATHER); f.ball(...along(-3.6), 1.2, 1.2, BRASS);
+    }
+    if (holds === "axe") {
+      f.limb(...along(-9), ...along(17), 1, 1, WOOD);
+      f.flat([along(9, 0), along(7, 7), along(12, 8.6), along(17, 6.4), along(16, 0)], IRON, { bias: 0.1 });
+      f.flat([along(7, 7), along(12, 8.6), along(17, 6.4), along(12, 6.6)], STEEL, { bias: 0.5 });
+      f.flat([along(10, 0), along(9, -4.6), along(15, -4.6), along(15, 0)], IRON, { bias: -0.1 });
+    }
+    if (holds === "spear") { f.limb(hx, 55, hx, b - 5, 0.9, 0.9, WOOD); f.flat([[hx - 2, b - 4], [hx + 0.3, b - 12], [hx + 2.6, b - 4], [hx + 0.3, b - 2]], STEEL, { bias: 0.3 }); }
+    if (holds === "staff") {
+      f.limb(hx, 55, hx, b - 1, 1, 1, WOOD); f.limb(hx, b, hx - 3, b - 5, 0.9, 0.7, WOOD).limb(hx, b, hx + 3, b - 5, 0.9, 0.7, WOOD);
+      f.ball(hx, b - 4, 2.2, 2.2, look.orb ?? GREEN, { bias: 0.25 });
+    }
+    if (holds === "bow") { f.limb(hx - 2, hy - 15, hx + 2, hy - 7, 0.7, 1.1, WOOD).limb(hx + 2, hy - 7, hx + 1.4, hy, 1.1, 1.3, WOOD).limb(hx + 1.4, hy, hx + 2, hy + 7, 1.3, 1.1, WOOD).limb(hx + 2, hy + 7, hx - 2, hy + 15, 1.1, 0.7, WOOD); for (let k = -14; k <= 14; k += 1) f.dot(hx - 2.4, hy + k, LINEN[3]); }
+    const bare = look.torso === "harness";
+    const thick = look.girl ? 0.82 : look.heavy ? 1.18 : 1;
+    if (robe) f.limb(sx, sy, ex, ey, 2.5, 2.4, look.cloth).limb(ex, ey, hx, hy - 1.4, 2.4, 3, look.cloth);
+    else {
+      f.limb(sx, sy, ex, ey, 2.6 * thick, 2.1 * thick, bare ? SKIN : look.cloth, { bias: right && !side ? -0.12 : 0 });
+      f.limb(ex, ey, hx, hy, 2.1 * thick, 1.7 * thick, bare ? SKIN : look.torso === "plate" ? metal : LEATHER, { bias: right && !side ? -0.1 : 0.04 });
+      if (bare) f.limb(ex, ey + 1.5, hx, hy - 1, 2, 1.8, LEATHER);
+    }
+    if (look.torso === "plate") { f.ball(sx + (side ? 0 : s * 0.4), sy - 0.2, 3.8, 3.3, metal, { bias: right && !side ? -0.05 : 0.1 }); f.row(sx - 3, sy + 1.6, 6, metal[1]); f.row(sx - 2, sy - 2, 3, look.trim[3]); }
+    if (bare && !right) { f.ball(sx, sy - 0.4, 3.8, 3.1, metal, { bias: 0.05 }); f.limb(sx - 1, sy - 2, sx - 3, sy - 6, 1.1, 0.4, metal); }
+    f.ball(hx, hy + 0.6, 1.8, 1.7, look.torso === "plate" ? metal : robe || bare ? SKIN : LEATHER);
+    if (!right && look.shield && !back) {
+      const [px, py] = side ? [hx + 1.4, hy - 3] : [hx - 0.6, hy - 2];
+      const w = side ? 4 : 5.6;
+      f.flat([[px - w, py - 7], [px, py - 8.6], [px + w, py - 7], [px + w, py + 1], [px + w * 0.5, py + 6.4], [px, py + 9.4], [px - w * 0.5, py + 6.4], [px - w, py + 1]], metal, { bias: 0.05 });
+      f.flat([[px - w + 1.3, py - 5.8], [px, py - 7], [px + w - 1.3, py - 5.8], [px + w - 1.3, py + 0.6], [px, py + 7.4], [px - w + 1.3, py + 0.6]], look.cloth, { bias: 0.02 });
+      f.flat([[px, py - 7], [px + w - 1.3, py - 5.8], [px + w - 1.3, py + 0.6], [px, py + 7.4]], look.cloth, { bias: -0.45, seam: false });
+      f.rect(px - 0.5, py - 6, 1, 12, look.trim[3]); f.row(px - w + 1.6, py - 2, w * 2 - 3, look.trim[3]); f.ball(px, py - 1.6, 1.6, 1.6, BRASS, { bias: 0.1 });
+    }
+  };
+
+  const head = () => {
+    const h = 1 + b;
+    const hx = side ? cx + 0.8 : cx;
+    f.limb(hx - (side ? 0.6 : 0), h + 3, hx - (side ? 0.6 : 0), h + 7, 2.2, 2.4, SKIN, { bias: -0.35 });
+    if (look.girl && look.head !== "hat" && look.head !== "cap" && !back) f.limb(hx - (side ? 3 : 4), h, hx - (side ? 4 : 5.4), h + 12, 3, 1.4, look.hair, { bias: -0.05 });
+    f.ball(hx, h, side ? 4.8 : 4.6, 5.4, SKIN, { bias: 0.16, gloss: false });
+    if (!back) {
+      // A jaw, eyes in the shade of the brow, a nose
+      if (side) {
+        f.row(hx + 1.4, h - 1.6, 3, SKIN[1]); f.dot(hx + 2, h - 0.4, 0xe8e0d4); f.dot(hx + 3, h - 0.4, INK); f.dot(hx + 5, h + 1, SKIN[3]); f.dot(hx + 4, h + 1.6, SKIN[1]); f.row(hx + 2.4, h + 3, 2, 0x6e3a30);
+      } else {
+        for (const k of [-1, 1]) { const x = hx + (k < 0 ? -3 : 1); f.row(x, h - 1.4, 2, look.girl ? SKIN[1] : look.hair[1]); f.dot(x, h - 0.4, k < 0 ? 0xe8e0d4 : INK); f.dot(x + 1, h - 0.4, k < 0 ? INK : 0xe8e0d4); }
+        f.rect(hx, h, 1, 2, SKIN[1]); f.row(hx - 1, h + 3, 3, look.girl ? 0x8c3c38 : 0x6e3a30);
+      }
+      if (look.paint) { f.rect(hx - (side ? -2 : 3), h + 1, 1, 2, 0x8c2020); if (!side) f.rect(hx + 3, h + 1, 1, 2, 0x8c2020); }
+      if (look.beard) {
+        const mouth = (x: number, yy: number) => yy > h + 1.4 && !(yy < h + 3.4 && Math.abs(x + 0.5 - hx - (side ? 3.4 : 0)) < 1.6);
+        f.ball(hx + (side ? 0.8 : 0), h + 1.6, side ? 4.4 : 4.6, look.heavy ? 6.6 : 4.8, look.hair, { clip: (x, yy) => mouth(x, yy) && (!side || x > hx - 3), bias: 0 });
+      }
+    }
+    if (look.head === "bare" || look.head === "cap") {
+      const edge = (x: number) => (back ? h + 3 : side ? (x < hx - 0.6 ? h + 3 : h - 2.6) : Math.abs(x + 0.5 - hx) > 3.4 ? h + 2 : h - 2.4);
+      f.ball(hx - (side ? 0.8 : 0), h - 1, 5.6, 6, look.hair, { clip: (x, yy) => yy < edge(x) });
+      const lock = (a: number, c: number, d: number, e: number, r: number) => f.limb(hx + a, h + c, hx + d, h + e, r, 0.5, look.hair);
+      if (look.girl) {
+        if (back) f.limb(hx, h, hx + stride, h + 14, 4, 1.4, look.hair); else if (side) lock(1, -4.6, 4.4, -1.8, 1.8); else { lock(-1, -5, -4.4, -0.6, 1.9); lock(0, -5, 4.4, -0.6, 1.9); }
+        if (!back && !side) f.limb(hx + 4.4, h, hx + 5.4, h + 10, 1.7, 0.8, look.hair, { bias: -0.15 });
+      } else {
+        if (look.heavy) {
+          // A mane to the shoulders, swept back
+          for (const [a, c, d, e, r] of side ? [[-3, -3, -6, 6, 2.6], [-4, 1, -7, 11, 2.2], [0, -5, -5, -5, 2.4]] : [[-4.4, -2, -6.6, 7, 2], [4.4, -2, 6.6, 7, 2], [-5, 2, -7.4, 10, 1.5], [5, 2, 7.4, 10, 1.5], [-1, -6, -4.6, -4, 1.8], [1, -6, 4.6, -4, 1.8]]) lock(a, c, d, e, r);
+          if (back) lock(0, 0, 0, 12, 4);
+        }
+        else if (!back) { if (side) lock(1, -5, 5, -3, 1.9); else { lock(-1, -5, -4, -2, 1.9); lock(0, -5, 3.4, -2.4, 1.9); } }
+      }
+      if (look.head === "cap" && look.hat) f.ball(hx - (side ? 1 : 0), h - 3.4, 6, 4, look.hat, { clip: (_x, yy) => yy < h - 2 }).row(hx - 5, h - 3, 11, look.hat[1]);
+    }
+    if (look.head === "helm") {
+      f.ball(hx, h - 1, 5.8, 6.2, metal, { clip: (x, yy) => yy < h - 1.6 || (back && yy < h + 4) || (!side && Math.abs(x + 0.5 - hx) > 3.8 && yy < h + 3) || (side && x < hx - 1 && yy < h + 4) });
+      f.row(hx - 5, h - 2, 11, metal[1]); if (!back) f.rect(hx + (side ? 4 : 0), h - 2, 1, 4, metal[3]);
+      f.limb(hx, h - 7, hx - (side ? 6 : 3), h - 8, 1.8, 0.8, RED);
+    }
+    if (look.head === "hood" && look.hat) {
+      f.ball(hx - (side ? 0.8 : 0), h - 0.2, 6.6, 7.2, look.hat, { clip: (x, yy) => back || (side ? x < hx + 0.6 || yy < h - 3.6 : ((x + 0.5 - hx) / 4.4) ** 2 + ((yy + 0.5 - h - 1) / 5) ** 2 > 1), bias: -0.05 });
+      if (!back) f.row(hx - (side ? -1 : 3), h - 3, side ? 3 : 7, SKIN[0]);
+      f.flat([[hx - 7, h + 6], [hx + 7, h + 6], [hx + 5, h + 10], [hx, h + 11], [hx - 5, h + 10]], look.hat, { bias: 0.02 });
+    }
+    if (look.head === "hat" && look.hat) {
+      const t = look.hat;
+      if (look.girl || side || back) f.ball(hx - (side ? 1.6 : 0), h, side ? 4.6 : 5.4, 5.6, look.hair, { clip: (x, yy) => yy < h + 5 && (back || (side ? x < hx - 0.4 : Math.abs(x + 0.5 - hx) > 3.4)) });
+      f.flat([[hx - 5, h - 3], [hx - 2.6, h - 9], [hx + 1, h - 14], [hx + 7, h - 15], [hx + 3.6, h - 11], [hx + 5, h - 3]], t, { bias: 0.05 });
+      f.flat([[hx + 1.4, h - 3], [hx + 1.4, h - 10], [hx + 3.6, h - 11], [hx + 5, h - 3]], t, { bias: -0.45, seam: false });
+      f.row(hx - 3, h - 8, 4, t[1]); f.row(hx - 2, h - 9, 3, t[3]);
+      f.ball(hx, h - 2.6, 9.4, 2.1, t, { bias: 0.02 }); f.row(hx - 5, h - 5, 10, look.trim[2]); f.rect(hx - 1, h - 6, 2, 2, look.trim[4]);
+    }
+  };
+
+  if (!back) cape();
+  if (robe) skirt(); else legs();
+  if (back) { arm(false); arm(true); torso(); cape(); head(); }
+  else if (side) { arm(false); torso(); head(); arm(true); }
+  else { torso(); arm(false); arm(true); head(); }
+  return f.outline(INK);
+}
