@@ -7,6 +7,7 @@ import { MONSTERS } from "../content/data";
 import { MaterialIcon } from "../art/icons";
 import { hash, mix, smoothNoise } from "../art/pixelArt";
 import { characterSprite, monsterSprite } from "../art/pixelSprites";
+import { solidUrl } from "../art/solid";
 import { PixelText } from "../art/pixelSvg";
 import { MATERIALS } from "../player/progress";
 import { SKILL_LABELS } from "../player/skills";
@@ -93,8 +94,7 @@ function paintIsland(canvas: HTMLCanvasElement, reached: number): void {
 }
 
 function Sprite({ make, size }: { make: () => HTMLCanvasElement; size: number }) {
-  const url = useMemo(() => make().toDataURL(), [make]);
-  return <img src={url} alt="" height={size} draggable={false} />;
+  return <img src={solidUrl(make())} alt="" height={size} draggable={false} />;
 }
 
 const chanceColor = (chance: number) => (chance >= 85 ? "#7be08a" : chance >= 60 ? "#ffd84a" : chance >= 35 ? "#ff9f43" : "#ff5a4a");

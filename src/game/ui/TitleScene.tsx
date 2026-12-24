@@ -4,6 +4,9 @@ import { darker, hash, mix } from "../art/pixelArt";
 import { textPix } from "../art/pixelFont";
 import { characterSprite, monsterEyes } from "../art/pixelSprites";
 import { pineSprite, treeSprite } from "../art/pixelTiles";
+import { glow as blob } from "../art/glow";
+import { DETAIL } from "../art/relief";
+import { solid } from "../art/solid";
 import type { EquipmentState } from "../types";
 
 /** The opening picture: four heroes around a fire, and something looking back from the dark. */
@@ -27,13 +30,6 @@ const HEROES = [
   { x: 171, look: wear("arcane_hat", "arcane_robe", "silk_legs", "silk_boots", "lord_rod"), facing: "west" },
   { x: 196, look: wear("leather_helmet", "leather_armor", "leather_legs", "leather_boots", "hunter_bow"), facing: "west" },
 ] as const;
-
-const FLAMES = [
-  ["....r....", "...ror...", "..royor..", ".roywyor.", ".oywwwyo.", "..oywyo.."],
-  ["...r.....", "..ror.r..", "..royro..", ".rooywor.", ".oywwwyo.", "..oywyo.."],
-  [".....r...", "..r.ror..", "..oryor..", ".royywor.", ".oywwwyo.", "..oywyo.."],
-];
-const FLAME_COLORS: Record<string, string> = { r: "#e8482f", o: "#ff8a2e", y: "#ffd04a", w: "#fff6cf" };
 
 function backdrop(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -92,19 +88,22 @@ export function TitleScene({ tagline }: { tagline: string }) {
     const small = textPix(tagline, "#e8dcf5").toCanvas();
     const pine = pineSprite();
     const tree = treeSprite();
-    const fires = FLAMES.map((rows) => rows.map((row) => [...row]));
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const began = performance.now();
     let raf = 0;
+    /** The drawing with its volume, at the size it has in this small scene. */
+    const put = (sprite: HTMLCanvasElement, x: number, y: number) => ctx.drawImage(solid(sprite), x, y, sprite.width, sprite.height);
     const paint = (now: number) => {
+      ctx.setTransform(DETAIL, 0, 0, DETAIL, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.drawImage(back, 0, 0);
+      ctx.drawImage(solid(back, "ground"), 0, 0, W, H);
       for (let i = 0; i < 46; i += 1) {
         ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(now / 1400 + i * 1.7));
         ctx.fillStyle = i % 5 ? "#cfc4f0" : "#fff6d8";
         ctx.fillRect(Math.floor(hash(i, 1, 21) * W), Math.floor(hash(i, 2, 22) * 56), 1, 1);
       }
       ctx.globalAlpha = 1;
-      for (const [x, y, kind] of [[2, 60, 1], [30, 66, 0], [58, 64, 1], [216, 65, 1], [240, 68, 0], [264, 62, 1], [-14, 70, 0]] as const) ctx.drawImage(kind ? pine : tree, x, y);
+      for (const [x, y, kind] of [[2, 60, 1], [30, 66, 0], [58, 64, 1], [216, 65, 1], [240, 68, 0], [264, 62, 1], [-14, 70, 0]] as const) put(kind ? pine : tree, x, y);
       // Shade over the wood, so the fire is the one bright spot.
       ctx.globalCompositeOperation = "multiply";
       const dark = ctx.createRadialGradient(FIRE.x, FIRE.y, 14, FIRE.x, FIRE.y, 118);
@@ -129,26 +128,25 @@ export function TitleScene({ tagline }: { tagline: string }) {
         ctx.fillStyle = "rgba(8, 6, 18, 0.45)";
         ctx.fillRect(hero.x - 7, GROUND + 9 + (i % 3 ? 4 : 0), 14, 3);
         const sprite = characterSprite(hero.look, hero.facing, breath);
-        ctx.drawImage(sprite, Math.round(hero.x - sprite.width / 2), GROUND + 12 + (i % 3 ? 4 : 0) - sprite.height);
+        put(sprite, Math.round(hero.x - sprite.width / 2), GROUND + 12 + (i % 3 ? 4 : 0) - sprite.height);
       });
 
       ctx.fillStyle = "#4d311f";
       ctx.fillRect(FIRE.x - 7, FIRE.y + 9, 14, 3);
       ctx.fillStyle = "#7d5434";
       ctx.fillRect(FIRE.x - 5, FIRE.y + 7, 10, 3);
-      fires[Math.floor(now / 130) % 3].forEach((row, y) =>
-        row.forEach((key, x) => {
-          if (key === ".") return;
-          ctx.fillStyle = FLAME_COLORS[key];
-          ctx.fillRect(FIRE.x - 9 + x * 2, FIRE.y - 3 + y * 2, 2, 2);
-        }),
-      );
+      ctx.globalCompositeOperation = "lighter";
+      // The fire and its embers are light, like every flame in the game.
+      for (let i = 0; i < 26; i += 1) {
+        const t = (now / 760 + hash(i, 6, 33)) % 1;
+        const x = FIRE.x + (hash(i, 7, 34) - 0.5) * 15 * (1 - t * 0.7) + Math.sin(t * 6 + i) * 1.4;
+        blob(ctx, x, FIRE.y + 8 - t * 22, 6.5 - t * 4.5, t < 0.25 ? "#ffd866" : t < 0.6 ? "#ff8a2a" : "#d83a1a", (1 - t) * 0.75, 1.4);
+      }
       for (let i = 0; i < 12; i += 1) {
         const t = (now / 2600 + hash(i, 4, 31)) % 1;
-        ctx.globalAlpha = 1 - t;
-        ctx.fillStyle = t < 0.4 ? "#ffd04a" : "#ff7a3a";
-        ctx.fillRect(Math.round(FIRE.x + (hash(i, 5, 32) - 0.5) * 16 + Math.sin(t * 7 + i) * 5), Math.round(FIRE.y - t * 50), 1, 1);
+        blob(ctx, FIRE.x + (hash(i, 5, 32) - 0.5) * 16 + Math.sin(t * 7 + i) * 5, FIRE.y - t * 50, 1.6, t < 0.4 ? "#ffd04a" : "#ff7a3a", 1 - t);
       }
+      ctx.globalCompositeOperation = "source-over";
       const glow = ctx.createRadialGradient(FIRE.x, FIRE.y + 2, 2, FIRE.x, FIRE.y + 2, 74 + Math.sin(now / 110) * 3);
       glow.addColorStop(0, "rgba(255, 170, 80, 0.42)");
       glow.addColorStop(1, "rgba(255, 120, 50, 0)");
@@ -161,13 +159,14 @@ export function TitleScene({ tagline }: { tagline: string }) {
       const scale = 4;
       const left = Math.round((W - logo.width * scale) / 2);
       const top = -4;
-      ctx.drawImage(logo, left, top, logo.width * scale, logo.height * scale);
+      ctx.drawImage(solid(logo), left, top, logo.width * scale, logo.height * scale);
       ctx.drawImage(small, Math.round((W - small.width) / 2), 46);
-      if (!still) raf = requestAnimationFrame(paint);
+      // Someone who wants no motion still waits for the shaped pictures to arrive.
+      if (!still || performance.now() - began < 1500) raf = requestAnimationFrame(paint);
     };
     raf = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(raf);
   }, [tagline]);
 
-  return <canvas ref={ref} width={W} height={H} className="title-scene" role="img" aria-label="Voice RPG" style={{ backgroundColor: darker("#19133a") }} />;
+  return <canvas ref={ref} width={W * DETAIL} height={H * DETAIL} className="title-scene" role="img" aria-label="Voice RPG" style={{ backgroundColor: darker("#19133a") }} />;
 }

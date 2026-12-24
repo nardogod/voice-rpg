@@ -1,20 +1,27 @@
 import { MATERIAL_VISUALS, buildItemIcon, buildSlotIcon } from "./itemIcons";
+import { buildMonster } from "./pixelSprites";
+import { solidUrl } from "./solid";
 import type { Pix } from "./pixelArt";
 import type { ItemDef, MaterialId } from "../types";
 
-const urls = new WeakMap<Pix, string>();
+const flat = new WeakMap<Pix, string>();
 
-function pixUrl(pix: Pix): string {
-  let url = urls.get(pix);
-  if (!url) {
-    url = pix.toCanvas().toDataURL();
-    urls.set(pix, url);
-  }
+/** The empty slot outlines stay flat: they are marks, not things. */
+function flatUrl(pix: Pix): string {
+  let url = flat.get(pix);
+  if (!url) flat.set(pix, (url = pix.toCanvas().toDataURL()));
   return url;
 }
 
+const portraits = new Map<string, string>();
+export function MonsterPicture({ id, size }: { id: string; size: number }) {
+  let url = portraits.get(id);
+  if (!url) portraits.set(id, (url = solidUrl(buildMonster(id, 0, false))));
+  return <img src={url} className="monster-portrait" width={size} height={size} alt="" draggable={false} />;
+}
+
 export function PixImage({ pix, size, className, item }: { pix: Pix; size: number; className: string; item?: string }) {
-  return <img data-item={item} src={pixUrl(pix)} className={className} width={size} height={size} alt="" draggable={false} />;
+  return <img data-item={item} src={className === "slot-silhouette" ? flatUrl(pix) : solidUrl(pix)} className={className} width={size} height={size} alt="" draggable={false} />;
 }
 
 export function ItemIcon({ item, size = 32, qty = 1 }: { item: ItemDef; size?: number; qty?: number }) {

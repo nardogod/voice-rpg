@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-24-relief",
+    date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
+    title: { pt: "Volume e Luz", en: "Volume and Light" },
+    groups: [
+      {
+        title: { pt: "O mundo ganhou corpo", en: "The world has a body now" },
+        lines: {
+          pt: ["Personagens, monstros, itens, casas e chão agora têm volume, brilho e sombra suave.", "A água reflete a luz e a lava respira."],
+          en: ["Characters, monsters, items, houses and the ground now have volume, shine and soft shadows.", "Water catches the light and lava breathes."],
+        },
+      },
+      {
+        title: { pt: "Magias e golpes novos de se ver", en: "Spells and blows look new" },
+        lines: {
+          pt: ["Círculo de runas no chão de quem conjura, raio que cai do céu, gelo que sai da terra e fogo que sobe.", "Os números de dano saltam do corpo.", "Subir de nível acende uma coluna de luz."],
+          en: ["A circle of runes under the caster, lightning from the sky, ice out of the ground and fire that rises.", "Damage numbers jump out of the body.", "A new level lights a pillar of light."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-24-realm",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
     title: { pt: "Além do Templo", en: "Past the Temple" },

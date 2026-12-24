@@ -546,7 +546,6 @@ input {
   min-width: 0;
   flex: 1 1 auto;
   height: auto;
-  image-rendering: pixelated;
   touch-action: pan-y;
   border: 2px solid var(--border);
 }
@@ -955,7 +954,6 @@ input {
 
 .item-icon {
   flex-shrink: 0;
-  image-rendering: pixelated;
 }
 
 .item-icon-empty {
@@ -1906,9 +1904,7 @@ input {
 }
 
 /* Goals, contracts, forge, shop and bestiary */
-.item-icon,
-.slot-silhouette,
-.monster-portrait {
+.slot-silhouette {
   image-rendering: pixelated;
   flex-shrink: 0;
 }
@@ -2173,7 +2169,6 @@ input {
   display: block;
   width: 100%;
   height: auto;
-  image-rendering: pixelated;
   border: 2px solid var(--border);
   box-shadow: 0 0 0 2px var(--bronze), 0 0 0 4px var(--border), 0 10px 26px rgba(0, 0, 0, 0.5);
   margin: 4px 0 12px;
@@ -2257,7 +2252,6 @@ input {
 .dungeon-node.is-here { border-color: var(--gold); }
 .dungeon-node:disabled { cursor: default; }
 .dungeon-hero { position: absolute; transform: translate(-50%, -118%); pointer-events: none; animation: dungeon-hop 0.9s steps(2) infinite; }
-.dungeon-hero img { image-rendering: pixelated; }
 @keyframes dungeon-hop { 50% { margin-top: -4px; } }
 @media (prefers-reduced-motion: reduce) { .dungeon-hero { animation: none; } }
 .dungeon-sheet { display: flex; flex-direction: column; gap: 10px; }
@@ -2269,7 +2263,6 @@ input {
   flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px;
   text-align: center; font-size: 12px; line-height: 1.2;
 }
-.dungeon-foes img { image-rendering: pixelated; }
 .dungeon-loot > span { padding: 7px 4px; background: rgba(0, 0, 0, 0.25); border: 2px solid var(--border); justify-content: flex-start; }
 .dungeon-loot b { font-size: 13px; }
 .is-rare { color: var(--gold); }

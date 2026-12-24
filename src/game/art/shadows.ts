@@ -7,7 +7,7 @@ import { ART_SCALE } from "./pixelArt";
 const LEAN = 0.5;
 const DROP = 0.3;
 const COLOR = "#140c20";
-const ALPHA = 0.3;
+const ALPHA = 0.36;
 
 const cast = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 
@@ -32,6 +32,21 @@ function shadowOf(sprite: HTMLCanvasElement): HTMLCanvasElement {
 
 let layer: HTMLCanvasElement | null = null;
 
+let softer: HTMLCanvasElement | null = null;
+function soften(hard: HTMLCanvasElement): HTMLCanvasElement {
+  softer ??= document.createElement("canvas");
+  if (softer.width !== hard.width || softer.height !== hard.height) {
+    softer.width = hard.width;
+    softer.height = hard.height;
+  }
+  const ctx = softer.getContext("2d");
+  if (!ctx) return hard;
+  ctx.clearRect(0, 0, softer.width, softer.height);
+  ctx.globalAlpha = 0.42;
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) ctx.drawImage(hard, x, y);
+  return softer;
+}
+
 export interface Standing {
   sprite: HTMLCanvasElement;
   /** Left edge and feet, in canvas pixels of the screen on show. */
@@ -50,7 +65,11 @@ export function drawShadows(ctx: CanvasRenderingContext2D, standing: Standing[],
   if (!flat) return;
   flat.clearRect(0, 0, layer.width, layer.height);
   for (const { sprite, x, feet } of standing) flat.drawImage(shadowOf(sprite), Math.round(x / ART_SCALE), Math.round(feet / ART_SCALE) - 2);
+  // Laid down a few times a little apart and stretched smoothly: a soft edge without a blur filter.
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
   ctx.globalAlpha = ALPHA;
-  ctx.drawImage(layer, 0, 0, width, height);
+  ctx.drawImage(soften(layer), 0, 0, width, height);
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
