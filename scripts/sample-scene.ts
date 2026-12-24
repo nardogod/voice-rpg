@@ -193,7 +193,7 @@ export function frame(n: number): Uint32Array {
   }
 
   // Bars, blows, numbers
-  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 41];
+  const [ox, oy] = [Math.round(14.2 * T), Math.round(6.05 * T) - 48];
   if (n >= 28 && !dead) {
     const life = n < HIT[0] ? 1 : n < HIT[1] ? 0.72 : n < CAST + 9 ? 0.45 : 0;
     out.rect(ox - 15, oy, 30, 5, 0x1a1420); out.rect(ox - 14, oy + 1, 28, 3, 0x5c2434);
@@ -201,10 +201,10 @@ export function frame(n: number): Uint32Array {
   }
   for (const h of HIT) {
     if (n >= h - 1 && n < h + 4) slash(out, Math.round(13.35 * T), Math.round(5.4 * T), (n - h + 1) / 5);
-    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 22, (n - h) / 5, 0xfff8c0, 0xffb040);
+    if (n >= h && n < h + 5) burst(out, ox - 4, oy + 29, (n - h) / 5, 0xfff8c0, 0xffb040);
   }
-  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 38, Math.floor(n / 2));
-  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 32, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
+  if (n >= CAST + 8 && n < CAST + 14 && n % 3 !== 1) bolt(out, ox, oy + 45, Math.floor(n / 2));
+  if (n >= CAST + 9 && n < CAST + 15) burst(out, ox, oy + 39, (n - CAST - 9) / 6, 0xe8f0ff, 0x7890ff);
   [[HIT[0], "24"], [HIT[1], "31"], [CAST + 9, "58"]].forEach(([at, text], i) => {
     const t = (n - (at as number)) / 13;
     if (t < 0 || t >= 1) return;
