@@ -310,24 +310,25 @@ function meteor(ctx: CanvasRenderingContext2D, to: Spot, t: number, size: number
 function cracks(ctx: CanvasRenderingContext2D, at: Spot, q: number, reach: number, color: string, seed: number): void {
   if (q <= 0 || q >= 1) return;
   const far = reach * out(Math.min(1, q * 4));
-  for (let i = 0; i < 9; i += 1) {
-    const angle = (i / 9) * Math.PI * 2 + hash(i, seed, 31) * 0.5;
+  for (let i = 0; i < 11; i += 1) {
+    const angle = (i / 11) * Math.PI * 2 + hash(i, seed, 31) * 0.5;
     const long = far * (0.6 + hash(i, seed, 32) * 0.5);
-    const path = () => {
-      ctx.moveTo(at.cx, at.cy + 10);
-      for (let k = 1; k <= 3; k += 1) {
-        const bend = angle + (hash(i * 7 + k, seed, 33) - 0.5) * 0.6;
-        ctx.lineTo(at.cx + Math.cos(bend) * long * (k / 3), at.cy + 10 + Math.sin(bend) * long * 0.55 * (k / 3));
-      }
-    };
-    solidly(ctx, () => {
-      ctx.globalAlpha = (1 - q) * 0.8;
-      ctx.strokeStyle = "#140c10";
-      ctx.lineWidth = 3.4 * (1 - q * 0.5);
-      ctx.beginPath(); path(); ctx.stroke();
-      ctx.globalAlpha = 1;
-    });
-    beam(ctx, path, color, 1.1, (1 - q) * 0.9);
+    let [x, y] = [at.cx + Math.cos(angle) * 7, at.cy + 11 + Math.sin(angle) * 4];
+    // Each stretch is thinner than the last, so the crack ends in a point.
+    for (let k = 1; k <= 4; k += 1) {
+      const bend = angle + (hash(i * 7 + k, seed, 33) - 0.5) * 0.75;
+      const [nx, ny] = [at.cx + Math.cos(bend) * long * (0.2 + k * 0.2), at.cy + 11 + Math.sin(bend) * long * 0.55 * (0.2 + k * 0.2)];
+      const path = () => { ctx.moveTo(x, y); ctx.lineTo(nx, ny); };
+      solidly(ctx, () => {
+        ctx.globalAlpha = Math.min(1, (1 - q) * 1.6) * 0.75;
+        ctx.strokeStyle = "#0e080c";
+        ctx.lineWidth = (5 - k) * 0.85;
+        ctx.beginPath(); path(); ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+      beam(ctx, path, color, (5 - k) * 0.24, Math.max(0, 1 - q * 1.7), color);
+      [x, y] = [nx, ny];
+    }
   }
 }
 
@@ -434,8 +435,8 @@ function grandeur(ctx: CanvasRenderingContext2D, fx: Fx, from: Spot, to: Spot, a
     case "earth_bolt":
     case "poison_bubbles": {
       const poison = fx.kind === "poison_bubbles";
+      cracks(ctx, to, q, 22 + power * 9, poison ? "#8aea5a" : "#c8b45a", seed);
       for (let k = 0; k < power; k += 1) thicket(ctx, to, between(q, k * 0.12, 1), 6 + k * 5, 17 + k * 14, seed + k, poison ? "#9ade5a" : "#b08a52", poison ? "#2f6a34" : "#4a3420");
-      if (power >= 2) cracks(ctx, to, q, 30 + power * 9, poison ? "#8aea5a" : "#c8b45a", seed);
       if (poison) for (let i = 0; i < power * 5; i += 1) glow(ctx, to.cx + (hash(i, seed, 26) - 0.5) * 60 * out(q), to.cy + 6 - hash(i, seed, 27) * 26 * q, 14, "#5fc83c", Math.sin(q * Math.PI) * 0.35);
       break;
     }
@@ -481,9 +482,9 @@ function grandeur(ctx: CanvasRenderingContext2D, fx: Fx, from: Spot, to: Spot, a
     case "shield_wave": {
       // A dome of light over whoever is protected.
       const rise = out(Math.min(1, p * 3)) * (1 - between(p, 0.7, 1));
-      const wide = 17 + power * 3;
-      glow(ctx, to.cx, to.cy - 4, wide * 1.5, "#ffd070", rise * 0.35);
-      beam(ctx, () => ctx.ellipse(to.cx, to.cy + 12, wide, wide * 1.7, 0, Math.PI, Math.PI * 2), "#ffd070", 1.6, rise);
+      const wide = 21 + power * 4;
+      glow(ctx, to.cx, to.cy - 4, wide * 1.4, "#ffd070", rise * 0.3);
+      for (const lean of power === 1 ? [1] : [1, 0.5]) beam(ctx, () => ctx.ellipse(to.cx, to.cy + 11, wide * lean, wide * 1.45, 0, Math.PI, Math.PI * 2), "#ffd070", 1.1, rise * lean);
       for (let i = 0; i < power * 3; i += 1) {
         const angle = (i / (power * 3)) * Math.PI * 2 + p * 5;
         const x = to.cx + Math.cos(angle) * wide * 1.2;

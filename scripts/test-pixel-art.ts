@@ -1,6 +1,10 @@
 import { ITEMS, MONSTERS, SCREENS } from "../src/game/content/data.ts";
 import { createInitialState, slotForItem } from "../src/game/helpers.ts";
-import { MONSTER_ART, buildCharacter, buildMonster } from "../src/game/art/pixelSprites.ts";
+import { CREATURES, creature } from "../src/game/art/figures/creatures.ts";
+import { dressed, type Pose } from "../src/game/art/figures/dress.ts";
+import { EMPTY } from "../src/game/art/figures/brush.ts";
+import { screenFloor } from "../src/game/art/figures/scene.ts";
+import { fxDuration, spellPower } from "../src/game/art/fx.ts";
 import { PALETTE, onPalette } from "../src/game/art/palette.ts";
 import { textPix } from "../src/game/art/pixelFont.ts";
 import { buildItemIcon } from "../src/game/art/itemIcons.ts";
@@ -22,6 +26,8 @@ function assert(ok: boolean, describe: string, detail?: unknown) {
 }
 
 const same = (a: { data: unknown[] }, b: { data: unknown[] }) => a.data.every((entry, i) => entry === b.data[i]);
+const look = (gear: EquipmentState, facing: Direction, pose: Pose, girl = false) => { const { w, h, c } = dressed(gear, facing, pose, 0, { branch: "guardian", girl }); return `${w},${h},${c.join()}`; };
+const seen = (id: string, frame: number, west: boolean) => { const { w, h, c } = creature(id, frame, west); return `${w},${h},${c.join()}`; };
 const bare: EquipmentState = { head: null, armor: null, legs: null, boots: null, weapon: null, shield: null };
 const directions: Direction[] = ["south", "north", "east", "west"];
 
@@ -30,8 +36,7 @@ for (const item of Object.values(ITEMS)) {
   const slot = slotForItem(item);
   if (!slot || slot === ("ring" as string)) continue;
   for (const facing of directions) {
-    const worn = buildCharacter({ ...bare, [slot]: item }, facing, "idle");
-    if (same(worn, buildCharacter(bare, facing, "idle"))) invisible.push(`${item.id}:${facing}`);
+    if (look({ ...bare, [slot]: item }, facing, "idle") === look(bare, facing, "idle")) invisible.push(`${item.id}:${facing}`);
   }
 }
 assert(invisible.length === 0, "every wearable item shows on the character in all four directions", invisible);
@@ -39,18 +44,16 @@ assert(invisible.length === 0, "every wearable item shows on the character in al
 const gear = createInitialState("knight", true, "pt", "guardian").player.equipment;
 for (const facing of directions) {
   assert(
-    !same(buildCharacter(gear, facing, "stepA"), buildCharacter(gear, facing, "idle")),
+    look(gear, facing, "stepA") !== look(gear, facing, "idle"),
     `walking ${facing} changes the sprite`,
   );
 }
 
-const uneven = Object.entries(MONSTER_ART).filter(([, art]) =>
-  art.frames.some((rows) => rows.length !== art.frames[0].length || rows.some((row) => row.length !== art.frames[0][0].length)),
-);
-assert(uneven.length === 0, "monster frames share one size", uneven.map(([id]) => id));
-assert(!same(buildMonster("rat", 0, false), buildMonster("rat", 0, true)), "monsters turn to face the player");
-assert(Object.keys(MONSTERS).every((id) => MONSTER_ART[id]), "every monster has its own art");
-assert(buildMonster("not_a_monster", 0, false).w > 0, "an unknown monster from the network still draws");
+assert(directions.every((facing) => look(gear, facing, "swing1") !== look(gear, facing, "swing3")), "a blow swings the weapon");
+assert(directions.every((facing) => look(bare, facing, "idle", true) !== look(bare, facing, "idle")), "a girl and a boy look different from every side");
+assert(seen("rat", 0, false) !== seen("rat", 0, true), "monsters turn to face the player");
+assert(Object.keys(MONSTERS).every((id) => CREATURES[id]), "every monster has its own art");
+assert(creature("not_a_monster", 0, false).w > 0, "an unknown monster from the network still draws");
 const ground = buildGround();
 assert(same(ground, buildGround()), "the ground is the same for every player and visit");
 assert(SCREENS.every(({ col, row }) => buildGround(col, row).data.every((color) => color !== null)), "no screen has holes in the ground");
@@ -59,10 +62,15 @@ const icons = Object.values(ITEMS).map((item) => ({ id: item.id, pix: buildItemI
 const painted = (pix: Pix) => pix.data.filter(Boolean).length;
 assert(icons.every(({ id, pix }) => painted(pix) > (id.endsWith("_coin") || id.endsWith("_ring") ? 30 : 80)), "every item has an icon");
 assert(new Set(PALETTE).size === 64 && PALETTE.every((color) => onPalette(color) === color), "the shared palette has 64 colours and keeps its own");
-const paintedLook = (pix: { data: (string | null)[] }) => pix.data.map((color) => (color ? onPalette(color) : "")).join();
 const beasts = Object.keys(MONSTERS);
-assert(new Set(beasts.map((id) => paintedLook(buildMonster(id, 0, false)))).size === beasts.length, "no two monsters look the same on the shared palette");
-assert(beasts.every((id) => paintedLook(buildMonster(id, 0, false)) !== paintedLook(buildMonster(id, 1, false))), "every monster moves while it stands");
+assert(new Set(beasts.map((id) => seen(id, 0, false))).size === beasts.length, "no two monsters look the same");
+assert(beasts.every((id) => creature(id, 0, false).eyes.length > 0), "every monster has eyes to show in the dark", beasts.filter((id) => creature(id, 0, false).eyes.length === 0));
+const floor = screenFloor(0, 0);
+assert(floor.c.every((color) => color !== EMPTY), "the painted floor has no holes");
+assert(screenFloor(0, 0).c.join() === floor.c.join(), "the painted floor is the same for everybody");
+const tiers = [1, 6, 12, 22].map((level) => spellPower({ level }));
+assert(tiers.join() === "0,1,2,3" && tiers.every((tier, i) => i === 0 || fxDuration("fire_burst", tier) > fxDuration("fire_burst", tiers[i - 1])), "stronger spells look stronger", tiers);
+assert(beasts.every((id) => seen(id, 0, false) !== seen(id, 1, false) && seen(id, 2, false) !== seen(id, 3, false)), "every monster moves while it stands and while it walks");
 const area = (id: string) => painted(buildItemIcon(ITEMS[id].visual));
 assert(area("dwarf_ring") * 3 < area("leather_boots") && area("health_potion") < area("steel_armor"), "items keep their proportions");
 const coins = [1, 5, 50, 100].map((qty) => painted(buildItemIcon(ITEMS.gold_coin.visual, qty)));

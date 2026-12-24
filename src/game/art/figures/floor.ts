@@ -97,12 +97,12 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
     if (kind === "grass") { color = pick(G, (cloud(wx, wy, 4, 4) - 0.5) * 0.35, (cloud(wx, wy, 4, 5) - 0.5) * 0.3, 0.36, 0.6); if (glassy) color = blend(color, 0x58a8a8, 0.45); }
     else if (kind === "dirt") color = pick(P, (cloud(wx, wy * 1.6, 6, 6) - 0.5) * 0.5, (cloud(wx, wy * 1.6, 5, 7) - 0.5) * 0.4, 0.36, 0.62);
     else if (kind === "sand") {
-      const wave = Math.sin(wy * 0.62 + Math.sin(wx * 0.07 + cloud(wx, wy, 26, 14) * 7) * 2.4 + cloud(wx, wy, 18, 15) * 6);
-      color = wave > 0.9 ? S[4] : wave < -0.94 ? blend(S[1], S[2], 0.35) : big > 0.6 ? S[3] : S[2];
+      const wave = Math.sin(wy * 0.44 + Math.sin(wx * 0.05 + cloud(wx, wy, 30, 14) * 5) * 2 + cloud(wx, wy, 24, 15) * 5) * (0.8 + cloud(wx, wy, 34, 18) * 0.32);
+      color = wave > 0.93 ? blend(S[4], S[3], 0.45) : wave < -0.95 ? blend(S[1], S[2], 0.35) : big > 0.6 ? S[3] : S[2];
       if (glassy) color = blend(color, wave > 0.86 ? 0xe0ffff : 0x7cc4cc, 0.42);
     } else if (kind === "snow") {
-      const wave = Math.sin(wy * 0.3 + cloud(wx, wy, 30, 16) * 9);
-      color = wave > 0.93 ? N[4] : wave < -0.965 ? blend(N[1], N[2], 0.4) : big > 0.5 ? N[3] : blend(N[2], N[3], 0.4);
+      const wave = Math.sin(wy * 0.2 + cloud(wx, wy, 36, 16) * 7) * (0.76 + cloud(wx, wy, 30, 19) * 0.36);
+      color = wave > 0.93 ? N[4] : wave < -0.95 ? blend(N[1], N[2], 0.72) : big > 0.5 ? N[3] : blend(N[2], N[3], 0.4);
       if (glassy) color = blend(color, wave > 0.93 ? 0xf0ffff : 0x6cc8d0, 0.5);
     } else if (kind === "mud") { color = pick(M, (cloud(wx, wy * 1.5, 5, 17) - 0.5) * 0.5, (cloud(wx, wy * 1.5, 5, 18) - 0.5) * 0.5, 0.4, 0.6); if (cloud(wx, wy * 1.7, 11, 19) > 0.78) color = cloud(wx, wy * 1.7, 11, 19) > 0.8 ? 0x2c3a38 : 0x1c1810; }
     else if (kind === "ash") {

@@ -5,22 +5,29 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-24-relief",
+    id: "2026-12-24-look",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
-    title: { pt: "Volume e Luz", en: "Volume and Light" },
+    title: { pt: "Visual Novo", en: "A New Look" },
     groups: [
       {
-        title: { pt: "O mundo ganhou corpo", en: "The world has a body now" },
+        title: { pt: "Tudo redesenhado", en: "Everything drawn again" },
         lines: {
-          pt: ["Personagens, monstros, itens, casas e chão agora têm volume, brilho e sombra suave.", "A água reflete a luz e a lava respira."],
-          en: ["Characters, monsters, items, houses and the ground now have volume, shine and soft shadows.", "Water catches the light and lava breathes."],
+          pt: ["Heróis, 67 criaturas, casas, árvores e o chão de todas as regiões, com mais detalhe e luz de verdade.", "Cada roupa e cada arma aparece no personagem. As armas raras são maiores e brilham.", "Seu herói agora balança a arma quando ataca."],
+          en: ["Heroes, 67 creatures, houses, trees and the ground of every region, with more detail and real light.", "Every piece of clothing and every weapon shows on the character. Rare weapons are larger and gleam.", "Your hero now swings the weapon when attacking."],
         },
       },
       {
-        title: { pt: "Magias e golpes novos de se ver", en: "Spells and blows look new" },
+        title: { pt: "Menino ou menina", en: "Boy or girl" },
         lines: {
-          pt: ["Círculo de runas no chão de quem conjura, raio que cai do céu, gelo que sai da terra e fogo que sobe.", "Os números de dano saltam do corpo.", "Subir de nível acende uma coluna de luz."],
-          en: ["A circle of runes under the caster, lightning from the sky, ice out of the ground and fire that rises.", "Damage numbers jump out of the body.", "A new level lights a pillar of light."],
+          pt: ["Escolha ao criar o personagem.", "Quem já joga troca em Conta, na parte Aparência. Só muda o desenho."],
+          en: ["Choose when you create the character.", "Current players can switch in Account, under Looks. It changes the picture only."],
+        },
+      },
+      {
+        title: { pt: "Magias que crescem com o nível", en: "Spells that grow with the level" },
+        lines: {
+          pt: ["As primeiras são simples. As de nível 12 chamam meteoros, tempestades e espinhos de gelo.", "As de nível 22 escurecem a tela e fazem o chão tremer.", "Os efeitos dos amigos agora aparecem em todas as regiões."],
+          en: ["The first ones are plain. At level 12 they call meteors, storms and spikes of ice.", "At level 22 the screen darkens and the ground shakes.", "The effects of your friends now show in every region."],
         },
       },
     ],

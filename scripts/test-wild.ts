@@ -6,7 +6,7 @@ import { LORE } from "../src/game/content/creatures.ts";
 import { WILD_MONSTERS } from "../src/game/content/creatures2.ts";
 import { FAR_MONSTERS } from "../src/game/content/creatures3.ts";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../src/game/content/data.ts";
-import { MONSTER_ART } from "../src/game/art/pixelSprites.ts";
+import { CREATURES } from "../src/game/art/figures/creatures.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { startCombatTurn } from "../src/game/combat/combat.ts";
@@ -23,7 +23,7 @@ function assert(ok: boolean, describe: string, got?: unknown) {
   console.error(`FAIL  ${describe}`, got === undefined ? "" : JSON.stringify(got));
 }
 const wild = [...Object.values(WILD_MONSTERS), ...Object.values(FAR_MONSTERS)];
-assert(wild.length === 44 && wild.every((tpl) => MONSTERS[tpl.id] && MONSTER_ART[tpl.id] && LORE[tpl.id] && tpl.magic), "forty-four creatures, each with art, a page in the bestiary and a spell");
+assert(wild.length === 44 && wild.every((tpl) => MONSTERS[tpl.id] && CREATURES[tpl.id] && LORE[tpl.id] && tpl.magic), "forty-four creatures, each with art, a page in the bestiary and a spell");
 assert(wild.every((tpl) => INITIAL_SPAWNS.some((spawn) => spawn.templateId === tpl.id)), "all of them live somewhere", wild.filter((tpl) => !INITIAL_SPAWNS.some((spawn) => spawn.templateId === tpl.id)).map((tpl) => tpl.id));
 assert(wild.every((tpl) => tpl.drops.every((drop) => ITEMS[drop.itemId])), "they drop real items");
 assert(new Set(wild.map((tpl) => [...(tpl.wits ?? [])].sort().join())).size === 44, "no two of them fight alike");

@@ -46,6 +46,13 @@ const roundTrip = parseMessage(serializeMessage(presence));
 assert(roundTrip?.type === "presence" && roundTrip.x === knight.player.x && roundTrip.name === "Nardo", "presence packets round-trip");
 const laterPresence = presenceFromPlayer({ ...knight.player, x: knight.player.x + 1 }, { id: "p_a", name: "Nardo" }, 1400);
 assert(laterPresence.packetId !== presence.packetId, "later presence packets get a fresh packet id");
+const heroine = parseMessage(serializeMessage(presenceFromPlayer({ ...knight.player, girl: true }, { id: "p_b", name: "Bia" }, 1000)));
+assert(heroine?.type === "presence" && heroine.girl === true && roundTrip?.type === "presence" && !roundTrip.girl, "friends see who chose a girl");
+const spark = { type: "fx" as const, packetId: "f1", id: "f1", attackerId: "p_b", fromX: 40, fromY: 54, toX: 41, toY: 54, kind: "fire_burst" as const, damage: 0, power: 3, updatedAt: 1000 };
+const seenFx = parseMessage(serializeMessage(spark));
+assert(seenFx?.type === "fx" && seenFx.toX === 41 && seenFx.toY === 54 && seenFx.power === 3, "a friend's spell shows in every region, at its own size", seenFx);
+const oldFx = parseMessage(JSON.stringify({ ...spark, power: undefined }));
+assert(oldFx?.type === "fx" && oldFx.power === 0, "effects from an older version still work");
 assert(parseMessage("{nope") === null, "invalid JSON is rejected");
 assert(parseMessage(JSON.stringify({ type: "presence", id: "x" })) === null, "incomplete presence packets are rejected");
 

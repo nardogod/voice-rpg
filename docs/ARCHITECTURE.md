@@ -39,7 +39,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/content/data.ts` | The door to `items.ts`, `branches.ts`, `vocations.ts`, `spells.ts`, `monsters.ts` and `world.ts`; first monsters and quests of a new game |
 | `src/game/content/world.ts` | The nine maps, screens, zones, people, spawns, things on the ground, exits |
 | `src/game/content/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
-| `src/game/art/creatureArt.ts` | Pixel art of those monsters |
+| `src/game/art/figures/creatures.ts` | How every monster is painted (`CREATURES`, one entry each) |
 | `src/game/adventure/story.ts` | Quests, quest items, the fortress gate, dialogue, rewards |
 | `src/game/ui/TalkWindow.tsx`, `src/game/art/npcArt.ts` | Talking to people, and what they look like |
 | `src/game/audio/tracks.ts` | The soundtrack, as text |
@@ -64,7 +64,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/player/depot.ts` | Global Depot |
 | `src/game/player/death.ts` | XP loss and death drops |
 | `src/game/player/gravestone.ts` | Recoverable `lápide` loot |
-| `src/game/content/creatures2.ts`, `creatureArt2.ts` | The twenty wild creatures: numbers, wits, spell, lore and art. All original |
+| `src/game/content/creatures2.ts`, `creatureArt2.ts` | The twenty wild creatures: numbers, wits, spell, and lore. All original |
 | `src/game/adventure/dungeons.ts` | AFK dungeons: odds, loot, journey |
 | `src/game/combat/autoFight.ts` | A whole fight played by the real rules, for the odds and the balance tests |
 | `src/game/ui/DungeonWindow.tsx` | Mission map, dungeon sheet and report |
@@ -78,10 +78,11 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/online/trade.ts` | Two-sided safe trade state machine |
 | `src/game/art/render.ts` | 2D canvas: draw order, movement tweening, overlays, world map picture |
 | `src/game/art/pixelArt.ts` | `Pix` grid, colour helpers and noise; 1 art pixel = 2 canvas pixels |
-| `src/game/art/relief.ts`, `reliefWorker.ts`, `solid.ts` | Shapes every small sprite into a lit picture 4x larger, in a worker; `solid(sprite)` swaps the picture only at the moment of drawing |
+| `src/game/art/relief.ts`, `reliefWorker.ts`, `solid.ts`, `floorHere.ts` | Shapes every drawing into a lit picture 3x larger, in a worker; `solid(sprite)` swaps the picture only at the moment of drawing. `floorOf(col, row)` paints a whole floor in a second worker and keeps the last seven |
 | `src/game/art/glow.ts` | Soft light brush, glints and beams used by every effect |
 | `src/game/art/pixelTiles.ts` | Generated ground and standing map objects |
-| `src/game/art/pixelSprites.ts` | Paper doll with equipment, and `MONSTER_ART` (every monster needs an entry) |
+| `src/game/art/figures/` | The painter of the world, 24 pixels to a tile: `brush` (shapes with volume), `folk` and `dress` (people and their gear), `beasts`, `parts`, `creatures`, `land` (objects), `floor` and `scene` (ground) |
+| `src/game/art/sprite.ts`, `sprites.ts`, `props.ts` | From figure to canvas. `unitOf` tells the two grids apart: 4/3 units for figures, 2 for icons and letters. `props` says which drawing stands on which tile |
 | `src/game/art/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
 | `src/game/art/spellArt.ts` | 32x32 picture of every spell (a new spell needs an entry) |
 | `src/game/art/pixelIcons.ts` | Slot and skill icon grids |
@@ -260,7 +261,7 @@ Voice: `mestre de magias` / `ver magias`, `aprender <magia>` / `comprar magia <m
 
 ## Past the temple: creatures, items, masteries
 
-- **Creatures.** `content/creatures3.ts` (24, art in `art/creatureArt3.ts`). The wits `sap`, `mute`, `dispel` and `volatile` live in `combat/monsterTurn.ts`. The regions `reef`, `garden` and `citadel` are the fifth row of the world; the dungeon rooms moved one row down.
+- **Creatures.** `content/creatures3.ts` (24). The wits `sap`, `mute`, `dispel` and `volatile` live in `combat/monsterTurn.ts`. The regions `reef`, `garden` and `citadel` are the fifth row of the world; the dungeon rooms moved one row down.
 - **Items.** `content/realmItems.ts` holds the sets, weapons, shields and amulets. `Tier` says what a set gives at its level and `arsenal` makes one weapon of each family with equal worth. Where a piece comes from is never written twice: `player/itemSources.ts` reads the recipes, monsters, quests, chests and shop, and the Items tab shows it. `test-mastery` fails when a piece has no source, repeats a name or repeats a look.
 - **Amulets and resistance.** `equipment.amulet` is optional, so old saves and older clients still load. `resist` (percent, by element) only counts against the spells of monsters: `gearResist`, 45% at most.
 - **Quest gear.** `reward.gear` gives the Wayfarer piece that suits the class (`rewardItems`).
@@ -432,7 +433,9 @@ Every monster drops one piece of gear that no other does (`test-gathering` check
 ## How the scene is painted
 
 - `art/palette.ts`: 64 colours shared by creatures, people, scenery, gear and icons. `Pix.toCanvas()` moves any colour to the closest one; `toCanvas(true)` keeps it, which only the ground does.
-- `art/relief.ts`: sprites are still drawn as small `Pix` grids. The canvas has `SHARP` = 2 pixels for each painter pixel, so a shaped sprite lands 1:1. Lone bright or dark dots (eyes, gems) are left out of the shading.
+- `art/relief.ts`: a figure has 24 pixels to a tile and is shaped 3x. The canvas has `SHARP` = 2.25 pixels for each painter unit, 72 to a tile, so a shaped figure lands 1:1. Lone bright or dark dots (eyes, gems) are left out of the shading.
+- `art/fx.ts`: `spellPower(spell)` turns the level of a spell into 0 to 3. `grandeur` adds what only strong spells have; `dimming` and `tremor` act on the whole picture. The tier travels in the `fx` packet, optional for older versions.
+- `player.girl` is looks only. It is saved, sent with presence and read by `figures/dress.ts`.
 - `render.ts` `drawBloom`: turns itself off for good on a device that falls under about 25 frames a second.
 - `art/shadows.ts`: the light comes from the north-west, so everything that stands throws its own outline to the south-east, all on one layer.
 - `art/chips.ts`: the bits that fly off whoever loses health, in the colours of their body; the heavier the blow, the more.

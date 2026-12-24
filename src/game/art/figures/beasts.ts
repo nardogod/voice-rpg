@@ -182,6 +182,8 @@ export function rotworm(sway = 0): Figure {
   f.ball(x - 3, y + 0.6, 4.4, 5, ramp("180808 2c0c10 481418 6c2424 8c3834"), { bias: -0.2, seam: false });
   for (let i = 0; i < 10; i += 1) { const a = (i / 10) * Math.PI * 2; f.limb(x - 3 + Math.cos(a) * 4.4, y + 0.6 + Math.sin(a) * 5, x - 3 + Math.cos(a) * 2.2, y + 0.6 + Math.sin(a) * 2.6, 0.9, 0.3, LINEN, { bias: 0.3, seam: false }); }
   f.dot(x - 4, y + 7, 0x9cac5c); f.dot(x - 4, y + 8, 0x9cac5c);
+  // Blind, but its spit glows.
+  f.eye(x - 4, y - 1, 0xc8e070).eye(x - 2, y + 2, 0xc8e070);
   return f.outline(INK);
 }
 

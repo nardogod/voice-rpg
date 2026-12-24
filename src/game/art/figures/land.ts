@@ -288,6 +288,8 @@ export function vein(rock: Ramp, ore: Ramp): Figure {
   const f = canvas();
   f.flat([[CX - 13, FOOT], [CX - 12, FOOT - 7], [CX - 6, FOOT - 13], [CX + 3, FOOT - 15], [CX + 10, FOOT - 10], [CX + 13, FOOT]], rock); f.flat([[CX + 2, FOOT], [CX + 3, FOOT - 15], [CX + 10, FOOT - 10], [CX + 13, FOOT]], rock, { bias: -0.42, seam: false });
   for (const [x, y, r] of [[-6, -6, 2.6], [1, -10, 2.8], [6, -4, 2.4], [-1, -3, 1.8]]) f.flat([[CX + x - r, FOOT + y], [CX + x, FOOT + y - r], [CX + x + r, FOOT + y], [CX + x, FOOT + y + r * 0.8]], ore, { bias: 0.25 });
+  // Loose stones break the straight line at its feet.
+  for (const [x, y, r] of [[-14, -1, 2.4], [-8, 1, 2], [-2, 0, 2.6], [5, 1, 2.2], [11, 0, 2.6], [15, 1, 1.6]]) f.ball(CX + x, FOOT + y, r, r * 0.8, rock, { bias: 0.1 });
   return f.outline(INK);
 }
 export function log(bark: Ramp, wood: Ramp): Figure {
@@ -298,7 +300,13 @@ export function log(bark: Ramp, wood: Ramp): Figure {
 }
 export function flax(stem: Ramp, petal: Ramp): Figure {
   const f = canvas();
-  for (let i = 0; i < 6; i += 1) { const x = CX - 9 + i * 3.6; const t = 12 + (i % 3) * 4; f.limb(CX - 5 + i * 2, FOOT - 1, x, FOOT - t, 1, 0.7, stem); for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) f.ball(x + dx, FOOT - t - 1 + dy, 1.7, 1.6, petal, { bias: 0.1 }); f.rect(x - 0.5, FOOT - t - 1.5, 1.6, 1.6, 0xffe070); }
+  // Tall blades first, then the flowers, each at a height of its own so none hides the next.
+  for (let i = 0; i < 9; i += 1) f.limb(CX - 4 + i, FOOT - 1, CX - 10 + i * 2.5, FOOT - 9 - ((i * 5) % 7), 0.9, 0.5, stem);
+  for (const [dx, up] of [[-9, 13], [-3, 19], [4, 14], [9, 20], [1, 25]]) {
+    f.limb(CX + dx * 0.3, FOOT - 1, CX + dx, FOOT - up, 0.8, 0.6, stem);
+    for (const [px, py] of [[0, -2], [2, -0.5], [1.3, 1.7], [-1.3, 1.7], [-2, -0.5]]) f.ball(CX + dx + px, FOOT - up + py, 1.5, 1.4, petal, { bias: 0.12 });
+    f.rect(CX + dx, FOOT - up, 1, 1, 0xffe070);
+  }
   return f.outline(INK);
 }
 export const VEIN = ROCK;

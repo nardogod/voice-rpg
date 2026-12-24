@@ -553,7 +553,12 @@ export function creature(id: string, frame: number, west: boolean): Figure {
   let figure = made.get(key);
   if (!figure) {
     const art = CREATURES[id] ?? CREATURES.rat;
-    const plain = art.draw(frame < 2 ? 0 : frame === 2 ? 1 : 3, frame === 1 ? 1 : 0).fit(art.cx, art.foot);
+    let plain = art.draw(frame < 2 ? 0 : frame === 2 ? 1 : 3, frame === 1 ? 1 : 0).fit(art.cx, art.foot);
+    if (frame === 3) {
+      // Some have a single step: they go back to standing between one and the next.
+      const other = art.draw(1, 0).fit(art.cx, art.foot);
+      if (other.c.length === plain.c.length && other.c.every((color, i) => color === plain.c[i])) plain = art.draw(0, 0).fit(art.cx, art.foot);
+    }
     figure = (art.west ? !west : west) ? plain.mirror() : plain;
     made.set(key, figure);
   }

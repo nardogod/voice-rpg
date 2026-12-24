@@ -128,7 +128,9 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     logs = addLog(logs, "system", line);
   }
   queueSfx(() => playSpellSfx(sp.kind));
-  if (POWER_WORDS[sp.id]) pushFx(prev.player.x, prev.player.y - 1, POWER_WORDS[sp.id], "#ffb03a");
+  // The words go to the side where the damage number is not.
+  const foe = prev.monsters.find((m) => m.uid === prev.activeMonsterUid);
+  if (POWER_WORDS[sp.id]) pushFx(prev.player.x, prev.player.y + (foe && foe.y < prev.player.y ? 1 : -1), POWER_WORDS[sp.id], "#ffb03a");
 
   if (sp.light) {
     pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y, spellPower(sp));

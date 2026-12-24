@@ -78,9 +78,14 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
       const footY = 39.4 - (side ? Math.max(0, -fore) * 2 : Math.max(0, fore) * 2.6) + 16;
       const kneeX = side ? cx + fore * 3.4 + 1 : cx + k * 3.9;
       f.limb(hipX, 24 + y, kneeX, 31.5 + y, 3.2, 2.6, look.legs, { bias: far });
-      f.limb(kneeX, 31.5 + y, footX, footY - 3, 2.5, 1.9, plated ? metal : look.boots, { bias: far });
+      if (plated) f.limb(kneeX, 31.5 + y, footX, footY - 3, 2.5, 1.9, metal, { bias: far });
+      else {
+        // Trousers to the middle of the shin, then the boot.
+        const [midX, midY] = [kneeX + (footX - kneeX) * 0.5, 31.5 + y + (footY - 34.5 - y) * 0.5];
+        f.limb(kneeX, 31.5 + y, midX, midY, 2.6, 2.4, look.legs, { bias: far }).limb(midX, midY, footX, footY - 3, 2.6, 2, look.boots, { bias: far });
+      }
       if (plated) f.ball(kneeX, 31 + y, 2.3, 2.1, metal, { bias: far + 0.15 });
-      else f.row(kneeX - 2, 34 + y, 5, look.boots[3]);
+      else f.row(kneeX + (footX - kneeX) * 0.5 - 2, 31.5 + y + (footY - 34.5 - y) * 0.5, 5, look.boots[3]);
       f.ball(footX + (side ? 1.4 : k * 0.4), footY - 0.6, side ? 3.4 : 2.6, 1.8, look.boots, { bias: far });
     }
   };
@@ -143,6 +148,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     let [hx, hy] = side ? [sx + 1.8 + sway, 23 + b] : [cx + s * (wide + 2.4), 23 + b];
     const holds = right && look.tool;
     if (side && (holds === "staff" || holds === "crook" || holds === "spear")) { hx += 10; ex += 4; hy -= 5; }
+    if (holds === "bow") { hx += side ? 13 : 4; ex += side ? 4 : 1; hy -= side ? 6 : 3; }
     let aim: [number, number] = side ? [0.62, -0.78] : [0.36, -0.93];
     if (holds && swing >= 0) {
       const a = (side ? -2.2 : -1.9) + swing * 2.9;
@@ -152,7 +158,7 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     const along = (d: number, across = 0): [number, number] => [hx + aim[0] * d - aim[1] * across, hy + aim[1] * d + aim[0] * across];
     const size = look.size ?? 0.72;
     const gleam = (points: [number, number][]) => { if (look.gleam !== undefined) for (const [x, yy] of points) f.dot(x, yy, look.gleam); };
-    if (holds && holds !== "spear" && holds !== "staff" && holds !== "crook") f.hold(hx, hy, holds === "bow" ? size * 0.78 : size);
+    if (holds && holds !== "spear" && holds !== "staff" && holds !== "crook") f.hold(hx, hy, holds === "bow" ? size * 0.94 : size);
     if (holds === "sword" || holds === "dagger") {
       const long = holds === "sword" ? 22 : 13;
       f.flat([along(3, -1.8), along(long - 3, -1.4), along(long, 0), along(long - 3, 1.4), along(3, 1.8)], BLADE, { bias: 0.3 });
@@ -175,8 +181,12 @@ export function person(look: Look, way: Way, step = 0, breath = 0, swing = -1): 
     }
     if (holds === "wand") { f.limb(...along(-3), ...along(9), 1, 0.9, GRIP); f.limb(...along(9), ...along(12, 3), 0.9, 0.5, GRIP).limb(...along(9), ...along(12, -3), 0.9, 0.5, GRIP); f.ball(...along(13), 2.9, 2.9, look.orb ?? GREEN, { bias: 0.25 }); }
     if (holds === "bow") {
-      f.limb(hx - 2, hy - 15, hx + 2, hy - 7, 0.9, 1.4, GRIP).limb(hx + 2, hy - 7, hx + 1.4, hy, 1.4, 1.6, GRIP).limb(hx + 1.4, hy, hx + 2, hy + 7, 1.6, 1.4, GRIP).limb(hx + 2, hy + 7, hx - 2, hy + 15, 1.4, 0.9, GRIP);
-      for (let k = -14; k <= 14; k += 1) f.dot(hx - 2.4, hy + k, LINEN[3]); f.limb(hx + 1.6, hy - 3, hx + 1.6, hy + 3, 1.8, 1.8, GUARD); gleam([[hx + 2, hy - 7], [hx + 2, hy + 7]]);
+// A wide curve away from the body, tips turned out, the string straight behind it.
+      const curve = (t: number): [number, number] => [hx - 5.6 + Math.cos(t * 1.45) * 6.4, hy + t * 15];
+      for (let i = -6; i < 6; i += 1) f.limb(...curve(i / 6), ...curve((i + 1) / 6), 1.7 - Math.abs(i + 0.5) * 0.13, 1.7 - Math.abs(i + 0.5) * 0.13, GRIP, { bias: 0.1 });
+      for (const k of [-1, 1]) f.limb(...curve(k), hx - 3.4, hy + k * 17, 0.9, 0.6, GRIP, { bias: 0.3 });
+      for (let k = -14; k <= 14; k += 1) f.dot(hx - 5.2, hy + k, LINEN[3]);
+      f.limb(hx + 0.8, hy - 2.6, hx + 0.8, hy + 2.6, 2, 2, GUARD); gleam([curve(-0.6), curve(0.6)]);
     }
     f.squeeze(KX, KY, cx, 56);
     if (holds === "spear") { f.limb(hx, 55, hx, b - 9, 1.1, 1.1, GRIP); f.hold(hx, b - 7, size + 0.18); f.flat([[hx - 3, b - 8], [hx + 0.3, b - 17], [hx + 3.6, b - 8], [hx + 0.3, b - 5]], BLADE, { bias: 0.3 }); f.limb(hx - 2, b - 5, hx + 2.6, b - 5, 0.9, 0.9, GUARD); gleam([[hx, b - 10], [hx, b - 13]]); f.squeeze(KX, KY, cx, 56); }
