@@ -148,6 +148,14 @@ export function createProgress(): ProgressState {
 
 const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
 
+/** Until December 2026 what one gathered waited in a load. Whoever still had one keeps it. */
+function withOldLoad(materials: ProgressState["materials"], load: unknown): ProgressState["materials"] {
+  if (!load || typeof load !== "object") return materials;
+  const all = { ...materials };
+  for (const [id, qty] of Object.entries(load)) if (id in MATERIALS) all[id as MaterialId] = (all[id as MaterialId] ?? 0) + Math.max(0, Math.min(200, Math.floor(Number(qty) || 0)));
+  return all;
+}
+
 export function sanitizeProgress(raw: unknown): ProgressState {
   const source = (raw && typeof raw === "object" ? raw : {}) as Partial<ProgressState>;
   const pick = (rows: unknown, known: (id: string) => boolean, max?: number) => {
@@ -164,7 +172,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
   const required = count(saved?.required, 20);
   return {
     kills: pick(source.kills, (id) => id in MONSTERS),
-    materials: pick(source.materials, (id) => id in MATERIALS),
+    materials: withOldLoad(pick(source.materials, (id) => id in MATERIALS), (source as { haul?: unknown }).haul),
     forge: pick(source.forge, (id) => canForge(ITEMS[id]), MAX_FORGE),
     contract:
       saved && saved.templateId in MONSTERS && required > 0
@@ -177,7 +185,6 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
-    ...filled("haul", pick(source.haul, (id) => id in MATERIALS, 200)),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
   };

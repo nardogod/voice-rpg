@@ -2298,8 +2298,6 @@ input {
 .account-door-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .account-elsewhere { z-index: 90; }
 
-/* Still on the way: gathered, and not yet in the village. */
-.tibia-load { position: absolute; top: 1px; left: 2px; color: var(--gold); font-size: 10px; font-weight: 700; text-shadow: 1px 1px 0 #000; }
 @media (max-width: 999px) {
   /* Three tabs need the room of the picture. */
   .tibia-pack-head > .slot-silhouette { display: none; }

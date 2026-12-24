@@ -78,8 +78,7 @@ export function formatDeathReport(report: DeathReport, lang: Lang): string {
       report.drops.length > 0
         ? ` Você morreu em (${report.x}, ${report.y})! Seus itens caídos ficaram na sua lápide — volte lá para recuperar.`
         : ` Você morreu em (${report.x}, ${report.y}).`;
-    const haulNote = report.haulLost ? ` A carga de coleta (${report.haulLost}) se perdeu.` : "";
-    return `Relatório de morte: perdeu ${report.xpLost} XP.${levelNote} Itens perdidos: ${drops}.${haulNote} O Depot permanece 100% seguro.${graveNote}`;
+    return `Relatório de morte: perdeu ${report.xpLost} XP.${levelNote} Itens perdidos: ${drops}. O Depot permanece 100% seguro.${graveNote}`;
   }
   const levelNote =
     report.nextLevel < report.previousLevel
@@ -89,8 +88,7 @@ export function formatDeathReport(report: DeathReport, lang: Lang): string {
     report.drops.length > 0
       ? ` You died at (${report.x}, ${report.y})! Your dropped items remain on your gravestone — return there to recover them.`
       : ` You died at (${report.x}, ${report.y}).`;
-  const haulNote = report.haulLost ? ` The load you gathered (${report.haulLost}) is gone.` : "";
-  return `Death report: lost ${report.xpLost} XP.${levelNote} Items lost: ${drops}.${haulNote} The Depot remains 100% safe.${graveNote}`;
+  return `Death report: lost ${report.xpLost} XP.${levelNote} Items lost: ${drops}. The Depot remains 100% safe.${graveNote}`;
 }
 
 export function applyDeathPenalty(
@@ -142,13 +140,10 @@ export function applyDeathPenalty(
     shieldTurns: 0,
   };
 
-  // What was gathered and not delivered stays behind.
-  const haulLost = Object.values(player.progress.haul ?? {}).reduce((sum, qty) => sum + qty, 0);
   const { dig: _dig, ...idle } = player;
-  player = { ...idle, progress: { ...player.progress, haul: {} } };
+  player = idle;
 
   const report: DeathReport = {
-    haulLost,
     xpLost: xpResult.xpLost,
     previousLevel,
     nextLevel: player.level,

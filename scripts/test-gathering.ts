@@ -1,3 +1,4 @@
+import { maxCap } from "../src/game/player/capacity.ts";
 import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/combat/paths.ts";
 import { castRecall, recallPrice } from "../src/game/combat/escape.ts";
 import { equipBlock } from "../src/game/combat/weapons.ts";
@@ -7,7 +8,7 @@ import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
 import { createInitialState, isWalkable } from "../src/game/helpers.ts";
 import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";
-import { BUNDLED, GATHER_NODES, HAUL, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, bundleId, capeTier, gatherOnce, haulCount, haulSize, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs, unload } from "../src/game/player/gathering.ts";
+import { BUNDLED, GATHER_NODES, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, bundleId, capeTier, gatherOnce, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs } from "../src/game/player/gathering.ts";
 import { ELITE_HUNTING, contractOffers, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import { retailor } from "../src/game/player/retailor.ts";
 import { hasLearnedSpell, trainerCatalogFor } from "../src/game/player/spells.ts";
@@ -37,12 +38,10 @@ let worker = begun.player;
 let turns = 0;
 let done: string | null = null;
 while (!done && turns < 200) { const work = gatherOnce(worker, false, "pt", () => 0.99, 0); worker = work.player; done = work.done; turns += 1; }
-check(haulCount(worker) === HAUL && Boolean(done?.includes("Carga cheia")) && worker.dig === undefined, "it goes on alone until the load is full", [haulCount(worker), done]);
-check((worker.progress.materials.ore ?? 0) === 0 && !startGathering(worker, false, "pt", 0).ok, "the load is not material yet");
-const home = unload({ ...worker, x: 5, y: 8 }, "pt");
-check(home?.player.progress.materials.ore === HAUL && haulCount(home.player) === 0 && unload(worker, "pt") === null, "the village turns it into material");
+check(worker.progress.materials.ore === 45 && Boolean(done?.includes("acabou")) && worker.dig === undefined && !startGathering(worker, false, "pt", 1000).ok, "it goes on alone until the spot is spent, straight into the crafting bag", [worker.progress.materials, done]);
+check(startGathering(worker, false, "pt", 121_000).ok, "the spot comes back after two minutes");
 const fallen = applyDeathPenalty({ ...createInitialState("knight", true, "pt", "guardian"), player: worker }, () => 1);
-check(haulCount(fallen.state.player) === 0 && fallen.report.haulLost === HAUL, "dying on the way loses it");
+check(fallen.state.player.progress.materials.ore === 45, "dying does not touch the crafting bag");
 check(gatherOnce({ ...begun.player, x: 1 }, false, "pt").done !== null && gatherOnce(begun.player, true, "pt").done !== null, "moving or fighting stops the work");
 const dark = GATHER_NODES.find((entry) => entry.needs === 15)!;
 const at15 = { ...someone(), x: dark.x, y: dark.y };
@@ -58,7 +57,7 @@ check(skin(someone(), "skeleton", "pt").got === null && skin(someone(), "wolf", 
 // Capes
 check(MASTERIES === 6 && capeTier(someone()) === 0 && capeTier(master(someone(), "mining", "hunting")) === 2, "each mastered craft joins a cape");
 const maxed = { ...master(someone(), ...TRADE_IDS), progress: { ...master(someone(), ...TRADE_IDS).progress, craftXp: 99_999 } };
-check(capeTier(maxed) === MASTERIES && haulSize(maxed) > HAUL && recallPrice(maxed) === 0 && castRecall({ ...maxed, inventory: [], mana: maxed.maxMana }, false, 9e9, "pt").ok, "the Max Cape carries more and pays the way home");
+check(capeTier(maxed) === MASTERIES && maxCap(maxed) === maxCap(someone()) + MASTERIES * 12 && recallPrice(maxed) === 0 && castRecall({ ...maxed, inventory: [], mana: maxed.maxMana }, false, 9e9, "pt").ok, "the Max Cape carries more and pays the way home");
 check(trainTrade(someone(), "mining", 40, "pt").line?.includes("2") === true && tradeSkill(master(someone(), "mining"), "mining").next === 0, "levels are announced and stop at the top");
 
 // Hunt Master
@@ -112,6 +111,6 @@ check(dustFrom(3, false, () => 0).length === 0 && dustFrom(9, false, () => 0).le
 
 // Voice and saves
 for (const [text, type] of [["minerar", "gather"], ["cortar lenha", "gather"], ["colher linho", "gather"], ["caminho do gelo", "choose_path"], ["capas", "journey_open"], ["tarefas", "journey_open"]]) check(parseCommand(text, { lang: "pt", vocation: "mage", branch: "elemental", inventory: [], inCombat: false, inVillage: true } as Parameters<typeof parseCommand>[1])?.type === type, `"${text}" is understood`);
-const saved = sanitizeProgress({ trades: { mining: 500, magic: 9 } as never, haul: { ore: 7 }, path: "ice" });
-check(saved.trades?.mining === 500 && saved.haul?.ore === 7 && saved.path === "ice" && !("magic" in saved.trades), "crafts, load and path are saved");
+const saved = sanitizeProgress({ trades: { mining: 500, magic: 9 } as never, materials: { ore: 2 }, haul: { ore: 7 }, path: "ice" } as never);
+check(saved.trades?.mining === 500 && saved.materials.ore === 9 && !("haul" in saved) && saved.path === "ice" && !("magic" in saved.trades), "crafts and path are saved, and an old load joins the materials");
 if (failed) process.exit(1);

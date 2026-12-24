@@ -395,7 +395,7 @@ Online, dungeon monsters are never announced and friends see the player waiting 
 
 ## Gathering, crafts and capes
 
-`player/gathering.ts`: spots (`GATHER_NODES`), the four gathering crafts plus Hunting (level 50 at most), the load (`progress.haul`) that becomes material in the village and is lost on death, skinning, and bundles of ten to trade. `useGathering` works the spot one unit at a time after a single word. Each mastered craft, the workshop included, joins one more cape (`capeTier`); friends see it through `cape` in the presence.
+`player/gathering.ts`: spots (`GATHER_NODES`), the four gathering crafts plus Hunting (level 50 at most), skinning, and bundles of ten to trade. `useGathering` works the spot one unit at a time after a single word, straight into the crafting bag, until its 45 units are spent; it comes back in two minutes. Each cape lends 12 Cap. Each mastered craft, the workshop included, joins one more cape (`capeTier`); friends see it through `cape` in the presence.
 
 Clothes have a `make`: plate (knights), leather (archers), cloth (mages and healers); the Elementalist wears cloth and leather (`gearFits`). `retailor` swaps what old saves wear for the same piece of the right make. `content/foundItems.ts` holds the pieces that only fall from one creature.
 
@@ -413,7 +413,7 @@ The Ringer's Crypt counts how much of it is beaten: 80% opens the boss, 100% tur
 
 ## Drops and trophies
 
-Materials live in `progress.materials`, weigh nothing and show only in the crafting tab of the bag (`HudContainer` "craft", voice "bolsa de criação"). What was gathered and is still on the way is `progress.haul`.
+Materials live in `progress.materials`, weigh nothing and show only in the crafting tab of the bag (`HudContainer` "craft", voice "bolsa de criação").
 
 Every monster drops one piece of gear that no other does (`test-gathering` checks it). `content/trophies.ts` puts each monster in one of five families; one kill in four leaves the trophy of the family and a boss always leaves two. Trophies make the five family rings and enter forge steps +4 (horn) and +5 (bone). The best gear still comes from the workshop and the forge.
 

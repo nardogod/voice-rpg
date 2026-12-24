@@ -1,5 +1,4 @@
 import { MONSTERS } from "../content/data";
-import { getZoneAt } from "../helpers";
 import type { Lang, MaterialId, PlayerState, TradeId } from "../types";
 import { at } from "../content/world";
 import { tradeLevel, MAX_TRADE } from "./crafting";
@@ -7,7 +6,7 @@ import { MATERIALS } from "./progress";
 
 /**
  * Work for whoever would rather not fight. One word starts it and the character goes on alone until
- * the load is full. The load only counts once it reaches the village, and dying loses it.
+ * the spot is spent. Each unit goes straight to the crafting bag, where it is safe and weighs nothing.
  */
 export const TRADES: Record<TradeId, { pt: string; en: string; verb: Record<Lang, string> }> = {
   mining: { pt: "Mineração", en: "Mining", verb: { pt: "Minerar", en: "Mine" } },
@@ -32,8 +31,8 @@ export const GATHER_NODES: GatherNode[] = [
 export const MAX_TRADE_SKILL = 50;
 const NODE_UNITS = 45;
 const NODE_REST_MS = 120_000;
-export const HAUL = 40;
-export const HAUL_PER_CAPE = 12;
+/** Extra Cap that each cape of mastery lends. */
+export const CAP_PER_CAPE = 12;
 const UNIT_XP: Partial<Record<MaterialId, number>> = { ore: 5, wood: 5, fiber: 5, blackore: 18, ironwood: 18, moonfiber: 18 };
 
 /** Experience for the next level. The last ones take hours, or the cape would mean nothing. */
@@ -68,8 +67,6 @@ export function capeTier(player: PlayerState): number {
 export const capeName = (tier: number, lang: Lang): string =>
   tier >= MASTERIES ? (lang === "pt" ? "Capa Máxima" : "Max Cape") : lang === "pt" ? `Capa da Maestria ${tier}` : `Cape of Mastery ${tier}`;
 
-export const haulSize = (player: PlayerState): number => HAUL + capeTier(player) * HAUL_PER_CAPE;
-export const haulCount = (player: PlayerState): number => Object.values(player.progress.haul ?? {}).reduce((sum, qty) => sum + qty, 0);
 
 // ---------------------------------------------------------------- gathering
 
@@ -94,12 +91,11 @@ export function startGathering(player: PlayerState, inFight: boolean, lang: Lang
   if (!node) return no("Não há nada para coletar aqui. Procure veios, troncos e linho no mapa.", "There is nothing to gather here. Look for veins, logs and flax on the map.");
   const trade = TRADES[node.trade];
   if (tradeSkill(player, node.trade).level < node.needs) return no(`${MATERIALS[node.material].namePt} exige ${trade.pt} ${node.needs}. A sua é ${tradeSkill(player, node.trade).level}.`, `${MATERIALS[node.material].name} needs ${trade.en} ${node.needs}. Yours is ${tradeSkill(player, node.trade).level}.`);
-  if (haulCount(player) >= haulSize(player)) return no("A carga está cheia. Leve para a vila.", "The load is full. Take it to the village.");
   if (!nodeReady(player, node, now)) return no("Este ponto acabou. Ele volta em até dois minutos.", "This spot is spent. It comes back within two minutes.");
   return {
     ok: true,
     player: { ...player, dig: { node: node.id, left: NODE_UNITS, x: player.x, y: player.y } },
-    message: pt ? `${trade.verb.pt}: ${MATERIALS[node.material].namePt}. Eu continuo sozinho até encher a carga.` : `${trade.verb.en}: ${MATERIALS[node.material].name}. I go on alone until the load is full.`,
+    message: pt ? `${trade.verb.pt}: ${MATERIALS[node.material].namePt}. Eu continuo sozinho até este ponto acabar.` : `${trade.verb.en}: ${MATERIALS[node.material].name}. I go on alone until this spot is spent.`,
   };
 }
 
@@ -112,32 +108,16 @@ export function gatherOnce(player: PlayerState, inFight: boolean, lang: Lang, ra
   if (inFight || player.dead || player.x !== dig.x || player.y !== dig.y) return { player: still, got: 0, lines: [], done: pt ? "Você parou de coletar." : "You stopped gathering." };
   const node = nodeOf(dig.node);
   const { level } = tradeSkill(player, node.trade);
-  const room = haulSize(player) - haulCount(player);
-  const got = Math.min(room, dig.left, random() < (level - node.needs) * 0.01 ? 2 : 1);
+  const got = Math.min(dig.left, random() < (level - node.needs) * 0.01 ? 2 : 1);
   const trained = trainTrade(player, node.trade, (UNIT_XP[node.material] ?? 5) * got, lang);
-  const haul = { ...player.progress.haul, [node.material]: (player.progress.haul?.[node.material] ?? 0) + got };
-  let next: PlayerState = { ...trained.player, progress: { ...trained.player.progress, haul }, dig: { ...dig, left: dig.left - got } };
+  const materials = { ...player.progress.materials, [node.material]: (player.progress.materials[node.material] ?? 0) + got };
+  const next: PlayerState = { ...trained.player, progress: { ...trained.player.progress, materials }, dig: { ...dig, left: dig.left - got } };
   const lines = trained.line ? [trained.line] : [];
-  const full = haulCount(next) >= haulSize(next);
-  const empty = dig.left - got <= 0;
-  if (!full && !empty) return { player: next, got, lines, done: null };
+  if (dig.left - got > 0) return { player: next, got, lines, done: null };
   const { dig: _over, ...resting } = next;
-  next = empty ? { ...resting, spent: { ...next.spent, [node.id]: now + NODE_REST_MS } } : resting;
-  const done = full ? (pt ? `Carga cheia: ${haulSize(next)}. Leve para a vila.` : `The load is full: ${haulSize(next)}. Take it to the village.`) : pt ? "Este ponto acabou." : "This spot is spent.";
-  return { player: next, got, lines, done };
-}
-
-/** In the village the load becomes material for the workshop. */
-export function unload(player: PlayerState, lang: Lang): { player: PlayerState; line: string } | null {
-  if (haulCount(player) === 0 || getZoneAt(player.x, player.y) !== "village") return null;
-  const materials = { ...player.progress.materials };
-  const parts: string[] = [];
-  for (const [id, qty] of Object.entries(player.progress.haul ?? {}) as [MaterialId, number][]) {
-    if (qty <= 0) continue;
-    materials[id] = (materials[id] ?? 0) + qty;
-    parts.push(`${lang === "pt" ? MATERIALS[id].namePt : MATERIALS[id].name} x${qty}`);
-  }
-  return { player: { ...player, progress: { ...player.progress, materials, haul: {} } }, line: lang === "pt" ? `Carga entregue: ${parts.join(", ")}.` : `Load delivered: ${parts.join(", ")}.` };
+  const taken = `${MATERIALS[node.material][pt ? "namePt" : "name"]}: ${materials[node.material]}`;
+  const done = pt ? `Este ponto acabou e volta em dois minutos. ${taken} na bolsa de criação.` : `This spot is spent and comes back in two minutes. ${taken} in the crafting bag.`;
+  return { player: { ...resting, spent: { ...next.spent, [node.id]: now + NODE_REST_MS } }, got, lines, done };
 }
 
 // ---------------------------------------------------------------- skinning

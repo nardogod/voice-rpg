@@ -1,17 +1,16 @@
 import { MaterialIcon, PixImage } from "../art/icons";
 import { buildCharacter } from "../art/pixelSprites";
 import {
-  BUNDLE, BUNDLED, GATHER_NODES, HAUL_PER_CAPE, MASTERIES, MAX_TRADE_SKILL, TRADES, TRADE_IDS, bundleId, capeName, capeTier, haulCount, haulSize, tradeSkill,
+  BUNDLE, BUNDLED, GATHER_NODES, CAP_PER_CAPE, MASTERIES, MAX_TRADE_SKILL, TRADES, TRADE_IDS, bundleId, capeName, capeTier, tradeSkill,
 } from "../player/gathering";
 import { MATERIALS } from "../player/progress";
 import { getZoneAt, getZoneName } from "../helpers";
-import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
+import type { GameAction, Lang, PlayerState } from "../types";
 
-/** The crafts, the load on the way, bundles for friends and the cape. */
+/** The crafts, bundles for friends and the cape. */
 export function GatherTab({ player, lang, onAction }: { player: PlayerState; lang: Lang; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
   const tier = capeTier(player);
-  const load = Object.entries(player.progress.haul ?? {}).filter(([, qty]) => qty > 0) as [MaterialId, number][];
   const places = (trade: string, needs: number) => [...new Set(GATHER_NODES.filter((node) => node.trade === trade && node.needs === needs).map((node) => getZoneName(getZoneAt(node.x, node.y), lang)))].join(", ");
   const hint: Record<string, string> = {
     skinning: pt ? "Treina a cada fera derrubada. Couro grosso a partir do nível 15, das feras grandes." : "Trains with every beast that falls. Thick hide from level 15, off the great ones.",
@@ -27,21 +26,11 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
             {pt ? `Ofícios dominados: ${tier}/${MASTERIES}. Cada um no nível ${MAX_TRADE_SKILL} funde mais uma capa.` : `Crafts mastered: ${tier}/${MASTERIES}. Each one at level ${MAX_TRADE_SKILL} joins one more cape.`}
           </span>
           <span className="journey-reward">
-            {pt ? `Cada capa: +${HAUL_PER_CAPE} de carga e coleta mais rápida. Com 3, o Retorno não custa ouro. A Capa Máxima corta a espera dele pela metade.` : `Each cape: +${HAUL_PER_CAPE} load and faster work. With 3, the way home costs no gold. The Max Cape halves its wait.`}
+            {pt ? `Cada capa: +${CAP_PER_CAPE} de Cap e coleta mais rápida. Com 3, o Retorno não custa ouro. A Capa Máxima corta a espera dele pela metade.` : `Each cape: +${CAP_PER_CAPE} Cap and faster work. With 3, the way home costs no gold. The Max Cape halves its wait.`}
           </span>
         </div>
       </div>
-      <div className="journey-row is-slim" data-testid="haul-row">
-        <div className="journey-copy">
-          <strong>
-            {pt ? "Carga" : "Load"}: {haulCount(player)}/{haulSize(player)}
-          </strong>
-          <span className="journey-reward">
-            {load.length > 0 ? load.map(([id, qty]) => <span key={id}><MaterialIcon id={id} size={18} /> {qty}</span>) : pt ? "Vazia" : "Empty"}
-          </span>
-          <span className="journey-reward">{pt ? "Vira material ao chegar na vila. Quem morre perde a carga." : "It becomes material in the village. Dying loses it."}</span>
-        </div>
-      </div>
+      <span className="journey-reward">{pt ? "Tudo que você coleta vai direto para a bolsa de criação. Não pesa e não se perde." : "All you gather goes straight to the crafting bag. It weighs nothing and is never lost."}</span>
       {TRADE_IDS.map((trade) => {
         const { level, xp, next } = tradeSkill(player, trade);
         return (

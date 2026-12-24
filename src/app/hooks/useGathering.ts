@@ -5,7 +5,7 @@ import type { GameState, LogEntry } from "../../game/types";
 import type { Feedback } from "./useFeedback";
 import type { State } from "./useGameState";
 
-/** Goes on working the spot, one unit at a time, until the load is full or something calls the player away. */
+/** Goes on working the spot, one unit at a time, until the spot is spent or something calls the player away. */
 export function useGathering(app: State & Feedback) {
   const { game, gameRef, setGame, langRef, pushFx, speak } = app;
   const { dig } = game.player;

@@ -1,6 +1,5 @@
 import { startCombatTurn, targetFromAfar } from "../../game/combat/combat";
 import { MONSTERS } from "../../game/content/data";
-import { unload } from "../../game/player/gathering";
 import { playBlockedSfx } from "../../game/audio/sfx";
 import { hasLearnedSpell } from "../../game/player/spells";
 import type { GameAction, GameState, MapMonster } from "../../game/types";
@@ -46,16 +45,6 @@ function openFromAfar(ctx: ActionContext, action: GameAction): void {
 
 /** Sends one action to whoever knows its rules. */
 export function performAction(ctx: ActionContext, action: GameAction): GameState {
-  const next = answer(ctx, action);
-  // Setting foot in the village delivers whatever was gathered.
-  const delivered = next.player.dead ? null : unload(next.player, ctx.curLang);
-  if (!delivered) return next;
-  ctx.logId = next.nextLogId;
-  ctx.spoken = `${ctx.spoken} ${delivered.line}`.trim();
-  return { ...next, player: delivered.player, logs: ctx.addLog(next.logs, "loot", delivered.line), nextLogId: ctx.logId };
-}
-
-function answer(ctx: ActionContext, action: GameAction): GameState {
   if (action.type === "class_switch") return switchVocation(ctx, action);
   if (action.type === "blocked") return refuse(ctx, action);
   if (action.type === "respawn") return respawn(ctx);

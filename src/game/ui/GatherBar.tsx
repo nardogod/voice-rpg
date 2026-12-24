@@ -1,4 +1,4 @@
-import { TRADES, haulCount, haulSize, nodeNear, nodeOf, nodeReady, tradeSkill } from "../player/gathering";
+import { TRADES, nodeNear, nodeOf, nodeReady, tradeSkill } from "../player/gathering";
 import { MATERIALS } from "../player/progress";
 import type { Lang, PlayerState } from "../types";
 
@@ -10,14 +10,14 @@ export function GatherBar({ player, fighting, lang, onStart, onStop }: { player:
   const { level } = tradeSkill(player, node.trade);
   const able = level >= node.needs;
   const ready = nodeReady(player, node, Date.now());
-  const load = `${haulCount(player)}/${haulSize(player)}`;
+  const held = player.progress.materials[node.material] ?? 0;
   return (
     <div className="crawl-bar" data-testid="gather-bar">
       <strong>
         {MATERIALS[node.material][pt ? "namePt" : "name"]}{" "}
         <span className="muted">
           {TRADES[node.trade][lang]} {level}
-          {able ? "" : pt ? ` · exige ${node.needs}` : ` · needs ${node.needs}`} · {pt ? "carga" : "load"} {load}
+          {able ? "" : pt ? ` · exige ${node.needs}` : ` · needs ${node.needs}`} · {pt ? `na bolsa: ${held}` : `in the bag: ${held}`}
         </span>
       </strong>
       {player.dig ? (

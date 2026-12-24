@@ -462,10 +462,9 @@ export interface ProgressState {
   /** AFK dungeons cleared, by dungeon, and shards of each rare piece. */
   dungeons: Partial<Record<DungeonId, number>>;
   shards: Partial<Record<MaterialId, number>>;
-  /** Experience in each craft, and the load still on the way to the village. */
+  /** Experience in each craft. */
   trades?: Partial<Record<TradeId, number>>;
   path?: PathId;
-  haul?: Partial<Record<MaterialId, number>>;
   /** When the spell home was last cast. */
   recallAt?: number;
 }
@@ -553,8 +552,6 @@ export interface DeathDrop {
 }
 
 export interface DeathReport {
-  /** Units gathered and not yet delivered. */
-  haulLost?: number;
   xpLost: number;
   previousLevel: number;
   nextLevel: number;

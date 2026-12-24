@@ -1,3 +1,4 @@
+import { CAP_PER_CAPE, capeTier } from "./gathering";
 import { addGoldValue, goldFromStacks } from "./coins";
 import { addInventoryItem, wornItems } from "../helpers";
 import type { InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "../types";
@@ -23,7 +24,7 @@ export function roundWeight(value: number): number {
 }
 
 export function maxCap(player: PlayerState): number {
-  return CAP_BASE + player.level * CAP_PER_LEVEL[player.vocation];
+  return CAP_BASE + player.level * CAP_PER_LEVEL[player.vocation] + capeTier(player) * CAP_PER_CAPE;
 }
 
 export function carriedWeight(player: PlayerState): number {

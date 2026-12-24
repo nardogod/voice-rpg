@@ -135,9 +135,8 @@ export function TibiaHud({
   const showingDepot = inVillage && container === "depot";
   const showingCraft = container === "craft";
   const containerItems = showingCraft ? [] : splitCoinDisplayStacks(showingDepot ? depot : player.inventory);
-  const load = player.progress.haul ?? {};
   const materials = showingCraft
-    ? (Object.keys(MATERIALS) as MaterialId[]).filter((id) => (player.progress.materials[id] ?? 0) + (load[id] ?? 0) > 0)
+    ? (Object.keys(MATERIALS) as MaterialId[]).filter((id) => (player.progress.materials[id] ?? 0) > 0)
     : [];
   const used = containerItems.length + materials.length;
   const slots = Math.max(BAG_SLOTS, Math.ceil(used / BAG_COLUMNS) * BAG_COLUMNS);
@@ -344,7 +343,6 @@ export function TibiaHud({
                     >
                       <MaterialIcon id={material} />
                       <span className="tibia-qty">{player.progress.materials[material] ?? 0}</span>
-                      {load[material] ? <span className="tibia-load">+{load[material]}</span> : null}
                     </button>
                   );
                 }
@@ -513,7 +511,7 @@ function renderActionBar({
           <strong>
             {pt ? namePt : name} x{player.progress.materials[selection.id] ?? 0}
           </strong>
-          <span>{pt ? `Vem de: ${fromPt}. Não pesa.` : `From: ${from}. Weightless.`}{player.progress.haul?.[selection.id] ? (pt ? ` +${player.progress.haul[selection.id]} na carga, até chegar na vila.` : ` +${player.progress.haul[selection.id]} in the load, until the village.`) : ""}</span>
+          <span>{pt ? `Vem de: ${fromPt}. Não pesa.` : `From: ${from}. Weightless.`}</span>
         </div>
         <div className="tibia-action-btns">
           <button type="button" className="btn btn-compact" onClick={onForge}>
