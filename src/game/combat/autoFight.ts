@@ -65,7 +65,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
     const wantsBuff = (spell: (typeof known)[number]) => {
       if (spell.effect === "prism") return fx.prismTicks <= 0 && Boolean(MONSTERS[monsterId].magic);
       if (spell.effect === "reflect") return fx.mirrorTicks <= 0;
-      if (spell.effect === "undying") return h.hp <= incomingDamage(h, scaledMonsterAttack(MONSTERS[monsterId].maxAtk * scale * taken)) * 2.4;
+      if (spell.effect === "undying") return h.hp <= Math.min(h.maxHp * 0.6, incomingDamage(h, scaledMonsterAttack(MONSTERS[monsterId].maxAtk * scale * taken)) * 2.4);
       if (spell.effect === "haste") return fx.hasteTicks <= 0;
       if (spell.effect === "ally") return fx.allyTicks <= 0;
       if (spell.effect === "focus" || spell.effect === "vanish") return fx.focus <= 0 && fx.blindTicks <= 0;
