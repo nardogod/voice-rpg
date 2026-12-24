@@ -208,9 +208,9 @@ function sanitizeHunt(raw: AfkHunt | null | undefined): AfkHunt | null {
     id: String(raw.id || `hunt-${startedAt}`),
     dungeon: raw.dungeon,
     style: raw.style,
-    startedAt,
-    ...(raw.route && raw.route in HUNT_ROUTES ? { route: raw.route } : {}),
     ...(raw.level ? { level: tripLevel(dungeonById(raw.dungeon), raw.level) } : {}),
+    ...(raw.route && raw.route in HUNT_ROUTES ? { route: raw.route } : {}),
+    startedAt,
     endsAt: startedAt + (HUNT_HOURS.find((hours) => hours * 3_600_000 === Number(raw.endsAt) - startedAt) ?? MAX_HOURS) * 3_600_000,
     seed: Number(raw.seed) >>> 0,
     odds: {
