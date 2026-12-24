@@ -54,6 +54,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
             if (npc) openTalkRef.current(npc.id);
           },
           b: () => (journeyTab === "bestiary" ? closeJourney() : openJourney("bestiary")),
+          i: () => (journeyTab === "items" ? closeJourney() : openJourney("items")),
           m: () => setShowMap(true),
           k: () => (skillsTab ? closeSkills() : openSkills("skills")),
         };

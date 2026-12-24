@@ -22,6 +22,7 @@ import type {
   VocationId, DamageElement } from "../types";
 import { fadeOverheal, healOver } from "./overheal";
 import { forgeLevel } from "../player/progress";
+import { perkSum } from "../player/mastery";
 import { magicSkillBonus } from "../player/skills";
 import { combatStats, vocationPools } from "./stats";
 import { ensureGuardianClub, stashWorn, unequipIllegalWeapon } from "./weapons";
@@ -346,7 +347,7 @@ export const LONG_DAZE = 0.35;
 /** Chance in percent that a hit with this weapon stuns: a better club, forge levels and stars raise it. */
 export function stunChance(player: PlayerState, weapon = player.equippedWeapon): number {
   if (!weapon?.stun) return 0;
-  return weapon.stun + forgeLevel(player, weapon) + (player.progress?.quality[weapon.id] ?? 0);
+  return weapon.stun + perkSum(player, "stun") + forgeLevel(player, weapon) + (player.progress?.quality[weapon.id] ?? 0);
 }
 
 /** A club hit may cost the monster one or both of its next actions. A boss resists half of them and never loses both. */
@@ -361,7 +362,7 @@ export function dazeAfterHit(effects: CombatEffects, player: PlayerState, templa
 export function thornDamage(player: PlayerState, templateId?: string): number {
   const { shield } = player.equipment;
   if (!shield?.thorns || player.branch !== "guardian") return 0;
-  const base = shield.thorns + forgeLevel(player, shield) + (player.progress?.quality[shield.id] ?? 0);
+  const base = shield.thorns + perkSum(player, "thorns") + forgeLevel(player, shield) + (player.progress?.quality[shield.id] ?? 0);
   return Math.max(1, Math.round(base * elementFactor("earth", templateId)));
 }
 
@@ -376,7 +377,7 @@ export function spellHit(
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
   const fuelled = spell.effect === "combust" && (effects.burnTicks > 0 || effects.weakTicks > 0 || effects.snareTicks > 0 || effects.poisonTicks > 0) ? COMBUST_BONUS : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
+  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (1 + (caster ? perkSum(caster, "spell") : 0) / 100) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
 }
 
 export function drainedHealth(spell: SpellDef, damage: number, caster?: PlayerState): number {
@@ -402,10 +403,12 @@ export function madnessBlow(player: PlayerState | undefined, spell: SpellDef): n
   return player && inMadness(player) ? (MADNESS_BLOWS[spell.id] ?? 1) : 1;
 }
 
+/** What a blow gives back: the leech of a mastery, and the madness of the Berserker. */
 export function madnessHeal(player: PlayerState, damage: number): number {
-  if (!inMadness(player)) return 0;
+  const leech = Math.ceil((damage * perkSum(player, "leech")) / 100);
+  if (!inMadness(player)) return leech;
   const depth = 1 - player.hp / (player.maxHp * MADNESS_BELOW);
-  return Math.max(1, Math.round(damage * (MADNESS_SHARE[0] + (MADNESS_SHARE[1] - MADNESS_SHARE[0]) * depth)));
+  return leech + Math.max(1, Math.round(damage * (MADNESS_SHARE[0] + (MADNESS_SHARE[1] - MADNESS_SHARE[0]) * depth)));
 }
 
 /** Share of the damage the vines give back. */
@@ -454,7 +457,7 @@ export function basicAttackDamage(
 ): number {
   const precise = player.branch === "assassin" ? (player.equippedWeapon?.maxDmg ?? rolled) : rolled;
   const raw = (player.branch === "hunter" ? precise * HUNTER_ARROW + gearAtk * HUNTER_AIM : precise + gearAtk) * BASIC_SCALE;
-  return Math.max(1, Math.round(raw * (player.branch === "curse" ? CURSE_DIRECT : 1)));
+  return Math.max(1, Math.round(raw * (player.branch === "curse" ? CURSE_DIRECT : 1) * (1 + perkSum(player, "basic") / 100)));
 }
 
 export function monsterMissesFromControl(effects: CombatEffects): boolean {
@@ -491,7 +494,7 @@ export function decayControlEffects(effects: CombatEffects): CombatEffects {
 /** Mana that comes back every combat turn. Casters live on it. */
 export function manaPerTurn(player: PlayerState): number {
   const worn = Object.values(player.equipment).reduce((sum: number, item) => sum + (item?.manaRegen ?? 0), 0);
-  return MANA_PER_TURN[player.vocation] + Math.floor(player.level / 4) + worn;
+  return MANA_PER_TURN[player.vocation] + Math.floor(player.level / 4) + worn + perkSum(player, "mana");
 }
 
 const MANA_PER_TURN: Record<VocationId, number> = { knight: 2, archer: 2, mage: 3, healer: 3 };
@@ -569,6 +572,8 @@ export function tickCombatEffects(
   }
   effects = { ...effects, venomTicks: Math.max(0, effects.venomTicks - 1) };
   player = { ...player, mana: Math.min(player.maxMana, player.mana + manaPerTurn(player)) };
+  const mending = Math.ceil((player.maxHp * perkSum(player, "regen")) / 100);
+  if (mending > 0 && player.hp > 0 && !player.dead) player = { ...player, hp: Math.min(player.maxHp, player.hp + mending) };
   if (player.branch === "naturalist" && player.hp > 0 && !player.dead) {
     const healed = Math.min(player.maxHp, player.hp + naturalRegen(player));
     const gained = healed - player.hp;

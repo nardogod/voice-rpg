@@ -3,6 +3,7 @@ import { canCarry, overweightMessage } from "./capacity";
 import { MAX_QUALITY, craftItem, craftableUpgrade } from "./crafting";
 import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
+import { sanitizeMastery, trainMastery } from "./mastery";
 import { tradeSkill, trainTrade } from "./gathering";
 import { canMeet, questDrops, sanitizeStory, storyGoal } from "../adventure/story";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
@@ -215,6 +216,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
+    ...sanitizeMastery(source),
   };
 }
 
@@ -343,8 +345,10 @@ export function recordKill(
   };
   const trained = hunted > 0 ? trainTrade(paid, "hunting", hunted, lang) : { player: paid, line: null };
   if (trained.line) lines.push(trained.line);
+  const learned = trainMastery(trained.player, MONSTERS[templateId].xp, lang);
+  lines.push(...learned.lines);
   return {
-    player: trained.player,
+    player: learned.player,
     gold,
     xp,
     lines,

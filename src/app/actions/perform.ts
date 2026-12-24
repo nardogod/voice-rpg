@@ -7,7 +7,7 @@ import { hasLearnedSpell } from "../../game/player/spells";
 import type { GameAction, GameState, MapMonster } from "../../game/types";
 import { effectsAtStart } from "../../game/combat/vocations";
 import { attack } from "./attack";
-import { recoverGrave, refuse, respawn, switchVocation, walkPath } from "./character";
+import { recoverGrave, refuse, respawn, switchVocation, pickPerk, walkPath } from "./character";
 import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
@@ -131,6 +131,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "depot_withdraw_coins":
     case "depot_deposit_all":
       return useDepot(ctx, action);
+    case "choose_perk":
+      return pickPerk(ctx, action);
     case "choose_path":
       return walkPath(ctx, action);
     case "gather":

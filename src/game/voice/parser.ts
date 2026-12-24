@@ -320,12 +320,14 @@ function resolveNumberedOption(
 
 const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
   [/^(?:abrir |ver )?(?:o |a )?(?:historia|diario|missoes|missao|story|journal|quests?|quest log)$/, "story"],
-  [/^(?:abrir |ver )?(?:oficios?|coletas|capas?|maestrias?|gathering|crafts|capes?)$/, "gather"],
+  [/^(?:abrir |ver )?(?:oficios?|coletas|capas?|gathering|crafts|capes?)$/, "gather"],
   [/^(?:abrir |ver )?(?:contratos?|cacadas?|tarefas?|mestre de caca|quadro|quadro de contratos|contracts?|jornada|journey)$/, "contracts"],
   [/^(?:abrir |ver )?(?:oficina|criar|criar itens?|criacao|criacao de itens|craft|crafting|workshop)$/, "craft"],
   [/^(?:abrir |ver )?(?:forja|forjar|ferreiro|forge|blacksmith)$/, "forge"],
   [/^(?:abrir |ver )?(?:mercador|loja|vender|shop|merchant|sell)$/, "shop"],
   [/^(?:abrir |ver )?(?:bestiario|bestiary)$/, "bestiary"],
+  [/^(?:abrir |ver )?(?:o |a )?(?:catalogo(?: de itens)?|lista de itens|enciclopedia|item list|catalogue?)$/, "items"],
+  [/^(?:abrir |ver )?(?:as )?(?:novidades|o que mudou|news|what is new|patch notes)$/, "news"],
 ];
 
 export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand | null {
@@ -371,6 +373,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "party_invite", name: partyInviteMatch[1].trim().slice(0, 24) };
   }
 
+  if (/^(?:abrir |ver |open |show )?(?:o |a |the )?(?:(?:quadro|menu) de (?:maestrias?|habilidades)|maestrias?|mastery(?: board)?|masteries)$/.test(norm)) return { type: "skills_open", tab: "mastery" };
   const journeyTab = JOURNEY_COMMANDS.find(([pattern]) => pattern.test(norm))?.[1];
   if (journeyTab) return { type: "journey_open", tab: journeyTab };
   const craftName = norm.match(/^(?:criar|fabricar|craft|make) (?:uma? |an? )?(.+)$/)?.[1];

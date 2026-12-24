@@ -174,7 +174,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         return result.message;
       }
       if (parsed.type === "skills_open") {
-        openSkills("skills");
+        openSkills(parsed.tab ?? "skills");
         const msg = curLang === "pt" ? "Habilidades abertas." : "Skills opened.";
         speak(msg);
         return msg;

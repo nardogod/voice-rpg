@@ -7,7 +7,9 @@ import { goldFromStacks } from "../player/coins";
 import { CLASS_NAMES, LORE } from "../content/creatures";
 import { CRAWL_LIST } from "../adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../content/data";
-import { elementTips } from "../combat/elements";
+import { NEWS } from "../content/news";
+import { ItemsTab } from "./ItemsTab";
+import { ELEMENT_NAMES, elementTips } from "../combat/elements";
 import { buildMonster } from "../art/pixelSprites";
 import { getZoneAt, getZoneName } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
@@ -38,7 +40,7 @@ import {
   sellableQty,
   type Goal,
 } from "../player/progress";
-import type { GameAction, ItemDef, JourneyTab, Lang, MaterialId, PlayerState, QuestState } from "../types";
+import type { DamageElement, GameAction, ItemDef, JourneyTab, Lang, MaterialId, PlayerState, QuestState } from "../types";
 
 const TABS: { id: JourneyTab; pt: string; en: string }[] = [
   { id: "story", pt: "História", en: "Story" },
@@ -48,6 +50,8 @@ const TABS: { id: JourneyTab; pt: string; en: string }[] = [
   { id: "forge", pt: "Forja", en: "Forge" },
   { id: "shop", pt: "Mercador", en: "Merchant" },
   { id: "bestiary", pt: "Bestiário", en: "Bestiary" },
+  { id: "items", pt: "Itens", en: "Items" },
+  { id: "news", pt: "Novidades", en: "News" },
 ];
 
 const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
@@ -61,6 +65,7 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
     item.power ? `${powerName(player)} +${item.power}` : "",
     item.manaRegen ? `+${item.manaRegen} MP/${lang === "pt" ? "turno" : "turn"}` : "",
     item.stun ? `${lang === "pt" ? "Atordoa" : "Stuns"} ${stunChance(player, item)}%` : "",
+    ...Object.entries(item.resist ?? {}).map(([element, share]) => `${lang === "pt" ? "Resiste a" : "Resists"} ${ELEMENT_NAMES[element as DamageElement][lang].toLowerCase()} ${share}%`),
     item.thorns ? `${lang === "pt" ? "Espinhos" : "Thorns"} ${item.thorns}` : "",
     item.light ? `${lang === "pt" ? "Luz por" : "Light for"} ${item.light.minutes} min` : "",
     item.healHp ? `+${item.healHp} HP` : "",
@@ -488,6 +493,20 @@ export function JourneyModal({
     );
   };
 
+  const news = () =>
+    NEWS.map((entry) => (
+      <article key={entry.id} className="news" data-testid={`news-${entry.id}`}>
+        <small>{entry.date[lang]}</small>
+        <h3>{entry.title[lang]}</h3>
+        {entry.groups.map((group) => (
+          <section key={group.title.en}>
+            <strong>{group.title[lang]}</strong>
+            <ul>{group.lines[lang].map((line) => <li key={line}>{line}</li>)}</ul>
+          </section>
+        ))}
+      </article>
+    ));
+
   return (
     <div className="map-overlay journey-overlay">
       <div className="map-modal journey-modal" data-testid="journey-modal" role="dialog" aria-modal="true">
@@ -518,11 +537,11 @@ export function JourneyModal({
             {notice}
           </div>
         ) : null}
-        {!inVillage && tab !== "bestiary" && tab !== "story" && tab !== "gather" ? (
+        {!inVillage && tab !== "bestiary" && tab !== "items" && tab !== "news" && tab !== "story" && tab !== "gather" ? (
           <div className="journey-notice">{pt ? "Volte à Vila Segura para negociar." : "Return to Safe Village to do business."}</div>
         ) : null}
         <div className="journey-list">
-          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : bestiary()}
+          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
         </div>
       </div>
     </div>

@@ -256,6 +256,16 @@ Strong spells wait some turns before the next cast (`cooldown`). Effects: burn, 
 
 Voice: `mestre de magias` / `ver magias`, `aprender <magia>` / `comprar magia <magia>`. Casting an unlearned spell is blocked with the trainer hint. Learned spells persist on the character.
 
+## Past the temple: creatures, items, masteries
+
+- **Creatures.** `content/creatures3.ts` (24, art in `art/creatureArt3.ts`). The wits `sap`, `mute`, `dispel` and `volatile` live in `combat/monsterTurn.ts`. The regions `reef`, `garden` and `citadel` are the fifth row of the world; the dungeon rooms moved one row down.
+- **Items.** `content/realmItems.ts` holds the sets, weapons, shields and amulets. `Tier` says what a set gives at its level and `arsenal` makes one weapon of each family with equal worth. Where a piece comes from is never written twice: `player/itemSources.ts` reads the recipes, monsters, quests, chests and shop, and the Items tab shows it. `test-mastery` fails when a piece has no source, repeats a name or repeats a look.
+- **Amulets and resistance.** `equipment.amulet` is optional, so old saves and older clients still load. `resist` (percent, by element) only counts against the spells of monsters: `gearResist`, 45% at most.
+- **Quest gear.** `reward.gear` gives the Wayfarer piece that suits the class (`rewardItems`).
+- **Masteries.** `player/mastery.ts`: weapon families, the three makes and the shield learn from each victory (`trainMastery`, called by `recordKill`). At levels 5, 15 and 25 the player picks one of two gifts; `perkSum` adds up those of the gear that is on. The board is `ui/MasteryBoard.tsx`.
+- **Spells with rules of their own.** The list `LATER` in `content/spellList.ts` goes after the others, so nobody's keys move. The effects are in `combat/vocations.ts` (`applySpellEffects`, `ownPrice`, `allyHit`, `spendFocus`), and `autoFight` knows when to use each.
+- **News.** `content/news.ts`. A new `id` on top opens the window once for whoever already has a character.
+
 ## Accounts, saves, AFK hunting
 
 Conta (`abrir conta`) stores multiple characters. Creating a character requires a non-empty custom name and a branch. After the first character, the start screen and Conta show a saved roster with `Jogar` / `Selecionar` plus `+ Criar Novo Personagem`.

@@ -2307,3 +2307,70 @@ input {
   .tibia-pack-head > .slot-silhouette { display: none; }
   .tibia-pack-head .tibia-tab { padding-inline: 4px; }
 }
+
+/* The mastery board: a wheel of nodes, each with its own ring of progress. */
+.mastery { display: grid; gap: 6px; }
+.mastery-board { position: relative; width: 100%; max-width: 430px; aspect-ratio: 1; margin: 0 auto; }
+.mastery-board > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mastery-board line { stroke: #4b4260; stroke-width: 0.7; }
+.mastery-board line.is-worn { stroke: var(--gold); stroke-width: 1; }
+.mastery-core, .mastery-hub, .mastery-node { position: absolute; transform: translate(-50%, -50%); }
+.mastery-core {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 54px;
+  height: 54px;
+  background: var(--panel);
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+}
+.mastery-core small { font-size: 9px; color: var(--text-secondary); }
+.mastery-core strong { font-size: 18px; line-height: 1; }
+.mastery-hub { padding: 2px 6px; font-size: 11px; font-weight: 700; background: var(--panel); border: 1px solid var(--border-strong); }
+.mastery-node {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--xp) var(--share), #3a3350 0);
+  cursor: pointer;
+}
+.mastery-node > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--well); }
+.mastery-node b {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  min-width: 17px;
+  padding: 0 3px;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 15px;
+  text-align: center;
+  background: #0e0a14;
+  border: 1px solid var(--border-strong);
+}
+.mastery-node.is-worn { background: conic-gradient(var(--gold) var(--share), #5a4a30 0); }
+.mastery-node.is-picked { outline: 2px solid #fff; outline-offset: 1px; }
+.mastery-node.is-waiting b { color: #1c1426; background: var(--gold); }
+.mastery-tier { display: grid; grid-template-columns: 58px 1fr 1fr; align-items: center; gap: 4px; }
+.mastery-tier > strong { font-size: 12px; }
+.mastery-tier .btn { min-width: 0; min-height: 40px; padding: 4px; font-size: 12px; line-height: 1.15; white-space: normal; }
+.mastery-tier.is-locked { opacity: 0.55; }
+.tab-count { display: inline-block; min-width: 16px; margin-left: 4px; color: #1c1426; font-size: 11px; line-height: 15px; background: var(--gold); }
+
+.item-filters { display: flex; flex-wrap: wrap; gap: 3px; }
+.item-filters .btn { font-size: 12px; }
+.item-mine { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; }
+.item-source { display: block; color: var(--gold-soft); font-size: 12px; line-height: 1.3; }
+.rarity-uncommon { color: #9fe0a8; }
+.rarity-rare { color: #9ccaff; }
+.rarity-legendary { color: #ffb86a; }
+
+.news { display: grid; gap: 8px; padding: 4px 2px 12px; }
+.news + .news { padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.news h3 { margin: 0; color: var(--gold); font-size: 18px; }
+.news small { color: var(--text-secondary); }
+.news section > strong { font-size: 14px; }
+.news ul { display: grid; gap: 3px; margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.4; }

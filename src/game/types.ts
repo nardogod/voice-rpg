@@ -69,6 +69,10 @@ export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" |
 /** Crafts trained outside fights, and hunting to order. */
 export type TradeId = "mining" | "woodcutting" | "harvesting" | "skinning" | "hunting";
 
+/** What can be mastered by fighting with it on. */
+export type MasteryId = WeaponFamily | "plate" | "leather" | "cloth" | "shield";
+export type PerkKind = "basic" | "spell" | "leech" | "mana" | "guard" | "regen" | "heal" | "stun" | "thorns";
+
 /** What an Elementalist masters. */
 export type PathId = "fire" | "lightning" | "ice";
 
@@ -515,6 +519,9 @@ export interface ProgressState {
   /** Experience in each craft. */
   trades?: Partial<Record<TradeId, number>>;
   path?: PathId;
+  /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
+  mastery?: Partial<Record<MasteryId, number>>;
+  perks?: Record<string, number>;
   /** When the spell home was last cast. */
   recallAt?: number;
 }
@@ -529,7 +536,7 @@ export type JourneyAction =
 
 export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string };
 
-export type JourneyTab = "story" | "contracts" | "gather" | "craft" | "forge" | "shop" | "bestiary";
+export type JourneyTab = "story" | "contracts" | "gather" | "craft" | "forge" | "shop" | "bestiary" | "items" | "news";
 
 /** A light the character carries. `until` is a clock time in milliseconds. */
 export interface LightState {
@@ -708,6 +715,7 @@ export type GameAction =
   | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }
   | { type: "choose_path"; path: PathId }
+  | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }
   /** A monster of the group fell to somebody else. */
@@ -726,7 +734,7 @@ export type GameAction =
   | { type: "class_switch"; vocation: VocationId; branch: BranchId }
   | { type: "spell_trainer_open" }
   | { type: "learn_spell"; query: string }
-  | { type: "skills_open" }
+  | { type: "skills_open"; tab?: "mastery" }
   | { type: "world_chat"; message: string }
   | { type: "party_invite"; name: string }
   | { type: "party_accept" }

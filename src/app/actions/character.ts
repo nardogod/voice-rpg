@@ -1,5 +1,6 @@
 import { dropRun } from "../../game/adventure/crawl";
 import { choosePath } from "../../game/combat/paths";
+import { choosePerk } from "../../game/player/mastery";
 import { formatDeathReport } from "../../game/player/death";
 import { recoverGravestone } from "../../game/player/gravestone";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
@@ -84,6 +85,15 @@ export function recoverGrave(ctx: ActionContext): GameState {
     logs: addLog(prev.logs, recovered.ok ? "loot" : "blocked", recovered.message),
     nextLogId: ctx.logId,
   };
+}
+
+/** Picks a gift on the mastery board. */
+export function pickPerk(ctx: ActionContext, action: ActionOf<"choose_perk">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const result = choosePerk(prev.player, action.mastery, action.tier, action.pick, prev.activeMonsterUid !== null, curLang);
+  ctx.spoken = result.message;
+  queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
 export function walkPath(ctx: ActionContext, action: ActionOf<"choose_path">): GameState {

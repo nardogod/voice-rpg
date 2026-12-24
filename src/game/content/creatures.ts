@@ -19,7 +19,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 38, minAtk: 8, maxAtk: 11, xp: 32, minGold: 10, maxGold: 18,
     weak: ["energy"],
     bodyColor: "#8fae4a", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "health_potion", chance: 0.25 }, { itemId: "torch", chance: 0.2 }, { itemId: "leather_helmet", chance: 0.1 }],
+    drops: [{ itemId: "health_potion", chance: 0.25 }, { itemId: "torch", chance: 0.2 }, { itemId: "leather_helmet", chance: 0.1 }, { itemId: "training_spear", chance: 0.1 }],
   },
   troll: {
     id: "troll", name: "Troll", namePt: "Troll", level: 3, zone: "swamp", wits: ["rage"],
@@ -84,7 +84,7 @@ export const NEW_MONSTERS: Record<string, MonsterTemplate> = {
     maxHp: 268, minAtk: 31, maxAtk: 40, xp: 215, minGold: 44, maxGold: 66,
     weak: ["holy", "ice"],
     bodyColor: "#7a9a34", eyeColor: "#ff4d3d",
-    drops: [{ itemId: "strong_health_potion", chance: 0.25 }, { itemId: "steel_helmet", chance: 0.08 }, { itemId: "hatchet", chance: 0.25 }],
+    drops: [{ itemId: "strong_health_potion", chance: 0.25 }, { itemId: "steel_helmet", chance: 0.08 }, { itemId: "hatchet", chance: 0.25 }, { itemId: "vorpal_sword", chance: 0.06 }],
   },
   cyclops: {
     id: "cyclops", name: "Cyclops", namePt: "Ciclope", level: 10, zone: "desert", wits: ["charge", "throw"],

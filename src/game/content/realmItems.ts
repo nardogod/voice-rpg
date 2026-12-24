@@ -62,6 +62,8 @@ function amulet(id: string, [name, namePt]: Names, minLevel: number, power: numb
 const everything = (share: number): Resist => ({ fire: share, ice: share, energy: share, earth: share, death: share });
 
 const WAY = p("#8a7a5a", "#4a3c2c", "#e8d8a8");
+const WAY_CLOTH = p("#a89468", "#5a4a34", "#7fd8b0");
+const TIDE_CLOTH = p("#4aa8c0", "#24506a", "#ffd8c8");
 const BASALT = p("#5a5f6e", "#2e313c", "#ff9a5a");
 const TALON = p("#8a5a34", "#4a2e1c", "#f0d08a");
 const VESPER = p("#5a4a9a", "#2c2454", "#ffc06a");
@@ -97,7 +99,7 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   // Quests: the first full set, and a weapon to go with it.
   ...set(Object.values(WAYFARER.plate), [["Wayfarer Helm", "Elmo do Andarilho"], ["Wayfarer Mail", "Cota do Andarilho"], ["Wayfarer Greaves", "Grevas do Andarilho"], ["Wayfarer Boots", "Botas do Andarilho"]], TIERS.wayfarer, "plate", WAY),
   ...set(Object.values(WAYFARER.leather), [["Wayfarer Hood", "Capuz do Andarilho"], ["Wayfarer Coat", "Casaco do Andarilho"], ["Wayfarer Trousers", "Calça do Andarilho"], ["Wayfarer Shoes", "Sapatos do Andarilho"]], TIERS.wayfarer, "leather", WAY),
-  ...set(Object.values(WAYFARER.cloth), [["Wayfarer Hat", "Chapéu do Andarilho"], ["Wayfarer Robe", "Manto do Andarilho"], ["Wayfarer Skirt", "Saiote do Andarilho"], ["Wayfarer Sandals", "Sandálias do Andarilho"]], TIERS.wayfarer, "cloth", WAY),
+  ...set(Object.values(WAYFARER.cloth), [["Wayfarer Hat", "Chapéu do Andarilho"], ["Wayfarer Robe", "Manto do Andarilho"], ["Wayfarer Skirt", "Saiote do Andarilho"], ["Wayfarer Sandals", "Sandálias do Andarilho"]], TIERS.wayfarer, "cloth", WAY_CLOTH),
   ...Object.values(WAYFARER_ARMS),
 
   // Workshop, level 10: each make holds back one element.
@@ -121,7 +123,7 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   // Rare finds of the dry reef and the glass garden. The coral helm and the pearl hat finish the sets.
   ...set([null, "reef_mail", "reef_greaves", "reef_boots"], [["", ""], ["Tidewatch Mail", "Cota da Maré"], ["Tidewatch Greaves", "Grevas da Maré"], ["Tidewatch Boots", "Botas da Maré"]], TIERS.reef, "plate", TIDE, { ice: 4 }),
   ...set(["reef_hood", "reef_coat", "reef_legs", "reef_shoes"], [["Tidewatch Hood", "Capuz da Maré"], ["Tidewatch Coat", "Casaco da Maré"], ["Tidewatch Trousers", "Calça da Maré"], ["Tidewatch Shoes", "Sapatos da Maré"]], TIERS.reef, "leather", TIDE, { ice: 4 }),
-  ...set([null, "reef_robe", "reef_trousers", "reef_slippers"], [["", ""], ["Tidewatch Robe", "Manto da Maré"], ["Tidewatch Skirt", "Saiote da Maré"], ["Tidewatch Slippers", "Sandálias da Maré"]], TIERS.reef, "cloth", TIDE, { ice: 4 }),
+  ...set([null, "reef_robe", "reef_trousers", "reef_slippers"], [["", ""], ["Tidewatch Robe", "Manto da Maré"], ["Tidewatch Skirt", "Saiote da Maré"], ["Tidewatch Slippers", "Sandálias da Maré"]], TIERS.reef, "cloth", TIDE_CLOTH, { ice: 4 }),
   ...Object.values(tidalRest),
   ["tidal_blade", { ...tidalSword[1], id: "tidal_blade" }],
   wear("reef_shield", ["Reef Shield", "Escudo do Recife"], "shield", 15, 80, TIDE, 28, { minLevel: 20, thorns: 13, resist: { ice: 6 }, value: 700 }, "thorn_shield"),

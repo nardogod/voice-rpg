@@ -317,7 +317,7 @@
   .item-card dd span { color: var(--text-secondary); font-weight: 400; }
   .item-card-block { color: var(--danger-text); }
 
-  .world-modal { max-width: clamp(620px, calc((100dvh - 250px) * 1.12), 1100px); }
+  .world-modal { max-width: clamp(500px, calc((100dvh - 270px) * 0.92), 1100px); }
 }
 
 /* Laptops are short: smaller buttons leave the room to the world. */

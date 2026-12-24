@@ -1,3 +1,4 @@
+import { perkSum } from "../player/mastery";
 import { maxCap } from "../player/capacity";
 import { xpForLevel } from "../content/config";
 import { VOCATIONS } from "../content/data";
@@ -161,6 +162,8 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
   } else if (player.branch === "assassin") {
     dmg += 1;
   }
+  const guard = perkSum(player, "guard");
+  if (guard > 0) dmg = Math.max(1, Math.round(dmg * (1 - guard / 100)));
   if (player.shieldTurns > 0) {
     dmg = Math.max(1, Math.floor(dmg * 0.5));
   }
@@ -197,5 +200,5 @@ export function spellPowerBonus(player: PlayerState, weapon: ItemDef | null): nu
 
 export function healPowerBonus(player: PlayerState): number {
   const trained = player.vocation === "healer" ? Math.floor(magicSkillBonus(player) * 0.6) : 0;
-  return Math.floor(combatStats(player).mag / 7) + trained;
+  return Math.floor(combatStats(player).mag / 7) + trained + perkSum(player, "heal");
 }

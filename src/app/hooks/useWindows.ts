@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
+import { markNewsSeen, newsSeen } from "../../game/content/news";
 import type { NpcId } from "../../game/content/data";
 import { saveMusicPreference } from "../../game/audio/music";
 import { playUiSfx, unlockAudio } from "../../game/audio/sfx";
@@ -19,6 +20,13 @@ export function useWindows(app: State & Feedback) {
     setJourneyNotice("");
     setJourneyTab(tab);
   }, []);
+  // What changed shows once to whoever already had a character, and stays in the menu.
+  const { started } = app.game;
+  useEffect(() => {
+    if (!started || newsSeen()) return;
+    markNewsSeen();
+    if (gameRef.current.player.level > 1) openJourney("news");
+  }, [started]);
   /** Opens the talk and says the most pressing thing the person has to say. */
   const openTalk = (id: NpcId): string => {
     setTalkNotice("");

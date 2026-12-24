@@ -51,6 +51,9 @@ export function Header({ app }: { app: App }) {
               <button type="button" className="btn btn-compact" onClick={() => openSkills("skills")}>
                 {lang === "pt" ? "Habilidades" : "Skills"} <kbd>K</kbd>
               </button>
+              <button type="button" className="btn btn-compact" onClick={() => openJourney("items")}>
+                {lang === "pt" ? "Itens" : "Items"} <kbd>I</kbd>
+              </button>
               <button type="button" className="btn btn-compact" onClick={() => openJourney("bestiary")}>
                 {lang === "pt" ? "Bestiário" : "Bestiary"} <kbd>B</kbd>
               </button>
@@ -104,6 +107,9 @@ export function Header({ app }: { app: App }) {
           </button>
           <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
             {lang === "pt" ? "Masmorras AFK" : "AFK Dungeons"}
+          </button>
+          <button type="button" className="btn btn-compact" data-testid="open-news" onClick={() => openJourney("news")}>
+            {lang === "pt" ? "Novidades" : "News"}
           </button>
           <button
             type="button"
