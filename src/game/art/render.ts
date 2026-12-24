@@ -278,12 +278,24 @@ function drawMonster(
   }
   const sprite = monsterSprite(m.templateId, monsterFrame(m, at.moving, now), facingWest);
   chip(`m:${m.uid}`, sprite, px, py, facingWest ? 1 : -1, m.maxHp, now);
-  if (m.rare) {
-    ctx.globalCompositeOperation = "lighter";
-    glow(ctx, px + 16, py + 22, 34 + Math.sin(now / 300) * 4, "#ffc040", 0.75, 0.7);
-    ctx.globalCompositeOperation = "source-over";
-  }
   drawShadow(ctx, px, py, 26);
+  if (m.rare) {
+    // A golden rim around the body and a ring on the ground: rare at first sight, by day and by night.
+    const pulse = 0.75 + Math.sin(now / 260) * 0.25;
+    glow(ctx, px + 16, py + 20, 40, "#ffc030", 0.8 * pulse, 0.8);
+    ctx.strokeStyle = `rgba(255, 216, 74, ${pulse})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(px + 16, py + 28, 19, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const [left, top] = [px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite)];
+    ctx.save();
+    ctx.shadowColor = "#ffd23a";
+    ctx.shadowBlur = 7 * SHARP * pulse;
+    drawSprite(ctx, sprite, left, top);
+    drawSprite(ctx, sprite, left, top);
+    ctx.restore();
+  }
   drawStanding(ctx, sprite, px, py);
   if (hurt > 0) drawFlash(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite), hurt);
 }
@@ -769,7 +781,15 @@ export function renderWorld(
     const top = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
     drawHealthBar(ctx, px, top - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
     const level = MONSTER_LEVEL[m.templateId];
-    if (m.rare) star(ctx, px + 16, top - 30, 13 + Math.sin(now / 240) * 3, "#ffd84a", 0.9);
+    if (m.rare) for (const side of [-1, 1]) {
+      const [cx, cy] = [px + 16 + side * 17, top - 15];
+      for (const [size, tone] of [[6, "#1b1424"], [4, "#ffd84a"], [1.5, "#fff8d8"]] as const) {
+        ctx.fillStyle = tone;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - size); ctx.lineTo(cx + size, cy); ctx.lineTo(cx, cy + size); ctx.lineTo(cx - size, cy);
+        ctx.fill();
+      }
+    }
     drawPixelText(ctx, String(level), px + 16, top - 22, threatColor(level, state.player.level));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }

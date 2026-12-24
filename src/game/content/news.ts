@@ -19,8 +19,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Versões raras", en: "Rare ones" },
         lines: {
-          pt: ["Um em cada 25 monstros volta raro, com brilho dourado e estrela.", "É mais forte, dá o triplo de XP e ouro, e sempre deixa o melhor item dele."],
-          en: ["One in 25 monsters comes back rare, with a golden glow and a star.", "It is stronger, pays three times the XP and gold, and always leaves its best item."],
+          pt: ["Um em cada 25 monstros volta raro, com brilho dourado e dois losangos ao lado do nível.", "É mais forte, dá o triplo de XP e ouro, e sempre deixa o melhor item dele."],
+          en: ["One in 25 monsters comes back rare, with a golden glow and two diamonds beside its level.", "It is stronger, pays three times the XP and gold, and always leaves its best item."],
         },
       },
       {
