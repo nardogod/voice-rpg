@@ -52,11 +52,13 @@ export function drawChips(ctx: CanvasRenderingContext2D, now: number): void {
       const py = burst.y + Math.min(12, -jump * 4 * t * (1 - t) + 14 * t);
       const size = (i % 2 === 0 && t < 0.75 ? 2 : 1) * ART_SCALE;
       ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3;
-      const [x, y] = [Math.round(px / ART_SCALE) * ART_SCALE, Math.round(py / ART_SCALE) * ART_SCALE];
-      ctx.fillStyle = "#1b1424";
-      ctx.fillRect(x, y + ART_SCALE, size, size);
-      ctx.fillStyle = i % 4 === 0 ? "#fff4e4" : burst.colors[i % burst.colors.length];
-      ctx.fillRect(x, y, size, size);
+      const color = i % 4 === 0 ? "#fff4e4" : burst.colors[i % burst.colors.length];
+      ctx.fillStyle = "rgba(20, 12, 32, 0.45)";
+      ctx.beginPath(); ctx.arc(px + 0.6, py + 1.2, size * 0.62, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(px, py, size * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
+      ctx.beginPath(); ctx.arc(px - size * 0.18, py - size * 0.18, size * 0.18, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.globalAlpha = 1;

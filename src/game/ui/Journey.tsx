@@ -2,7 +2,7 @@ import { ownedMaterial } from "../player/materials";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
 import { useEffect } from "react";
-import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
+import { ItemIcon, MaterialIcon, MonsterPicture } from "../art/icons";
 import { goldFromStacks } from "../player/coins";
 import { CLASS_NAMES, LORE } from "../content/creatures";
 import { CRAWL_LIST } from "../adventure/crawl";
@@ -10,7 +10,6 @@ import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../content/data";
 import { NEWS } from "../content/news";
 import { ItemsTab } from "./ItemsTab";
 import { ELEMENT_NAMES, elementTips } from "../combat/elements";
-import { buildMonster } from "../art/pixelSprites";
 import { getZoneAt, getZoneName } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
 import { QUESTS, STORY_TITLE, npcName, questParts, questStatus, rewardText, type QuestDef } from "../adventure/story";
@@ -75,7 +74,7 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
     .join(" · ");
 
 function MonsterPortrait({ id, size = 44 }: { id: string; size?: number }) {
-  return <PixImage pix={buildMonster(id, 0, false)} size={size} className="monster-portrait" />;
+  return <MonsterPicture id={id} size={size} />;
 }
 
 function Meter({ value, max }: { value: number; max: number }) {

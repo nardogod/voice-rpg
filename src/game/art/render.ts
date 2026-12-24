@@ -4,12 +4,14 @@ import { EXITS, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, npcAt, type NpcDef } f
 import { buildItemIcon } from "./itemIcons";
 import { npcSprite } from "./npcArt";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
-import { drawCombatFx } from "./fx";
+import { drawCombatFx, drawFloorFx } from "./fx";
+import { glow, star } from "./glow";
+import { solid, solidFloor } from "./solid";
 import { peerToPlayerState, type RemotePeer } from "../online/multiplayer";
 import { aurasOf, drawAura } from "./elementFx";
 import { WALK_STEP_MS } from "../ui/heldWalk";
 import { MONSTER_LEVEL, threatColor } from "../player/progress";
-import { ART_SCALE, Pix } from "./pixelArt";
+import { ART_SCALE, Pix, hash, lighter } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
 import { GATHER_NODES, capeTier, nodeReady, type GatherNode } from "../player/gathering";
@@ -44,6 +46,9 @@ function drawExit(ctx: CanvasRenderingContext2D, exit: (typeof EXITS)[number], n
     }
   }
 }
+
+/** The canvas has this many pixels for each one of the painter's: room for the shaped sprites. */
+export const SHARP = 2;
 
 /** Screen on show, as its top-left tile. */
 const view = { x: 0, y: 0 };
@@ -92,13 +97,17 @@ function glide(id: string, x: number, y: number, now: number): { x: number; y: n
   return at(motion);
 }
 
-/** Keeps sprites on the art-pixel grid while they slide. */
+/** Keeps sprites on whole canvas pixels while they slide. */
 function snap(value: number): number {
-  return Math.round(value / ART_SCALE) * ART_SCALE;
+  return Math.round(value * SHARP) / SHARP;
 }
 
 function drawSprite(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
-  ctx.drawImage(sprite, x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+  ctx.drawImage(solid(sprite), x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+}
+
+function drawFloor(ctx: CanvasRenderingContext2D, floor: HTMLCanvasElement, x: number, y: number) {
+  ctx.drawImage(solidFloor(floor), x, y, floor.width * ART_SCALE, floor.height * ART_SCALE);
 }
 
 const HIT_MS = 170;
@@ -144,6 +153,12 @@ function silhouette(sprite: HTMLCanvasElement): HTMLCanvasElement {
   return white;
 }
 
+function drawFlash(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number, hurt: number): void {
+  ctx.globalAlpha = Math.min(1, hurt * 1.3);
+  ctx.drawImage(silhouette(solid(sprite)), x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+  ctx.globalAlpha = 1;
+}
+
 type Shift = { x: number; y: number };
 const STILL: Shift = { x: 0, y: 0 };
 
@@ -168,22 +183,22 @@ function trackFallen(monsters: MapMonster[], now: number): void {
 function drawPuffs(ctx: CanvasRenderingContext2D, now: number): void {
   for (const puff of puffs) {
     const t = (now - puff.at) / PUFF_MS;
+    const [x, y] = [puff.x * TILE_PX + 16, puff.y * TILE_PX + 20];
     for (let i = 0; i < 12; i += 1) {
       const angle = (i / 12) * Math.PI * 2 + 0.4;
-      const reach = 6 + (1 - (1 - t) ** 3) * (16 + (i % 3) * 6);
-      const size = Math.max(1, Math.round((1 - t) * (i % 2 ? 4 : 3))) * ART_SCALE;
-      ctx.globalAlpha = 1 - t;
-      ctx.fillStyle = ["#fff4d8", "#d8c4e8", "#ffd84a"][i % 3];
-      ctx.fillRect(snap(puff.x * TILE_PX + 16 + Math.cos(angle) * reach), snap(puff.y * TILE_PX + 18 + Math.sin(angle) * reach * 0.7 - t * 14), size, size);
+      const reach = 4 + (1 - (1 - t) ** 3) * (18 + (i % 3) * 7);
+      glow(ctx, x + Math.cos(angle) * reach, y + Math.sin(angle) * reach * 0.6 - t * 16, 9 + t * 9, i % 3 ? "#d8c8e4" : "#fff0d0", (1 - t) * 0.6);
     }
+    // What is left of it goes up.
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 5; i += 1) star(ctx, x + Math.sin(i * 2.1 + t * 4) * 12, y - t * 40 - i * 3, 9 * (1 - t), "#ffe08a", 1 - t);
+    ctx.globalCompositeOperation = "source-over";
   }
-  ctx.globalAlpha = 1;
 }
 
-/** A dark line under the feet, so nobody floats. The long shadow comes from `drawShadows`. */
+/** A soft patch under the feet, so nobody floats. The long shadow comes from `drawShadows`. */
 function drawShadow(ctx: CanvasRenderingContext2D, px: number, py: number, width: number) {
-  ctx.fillStyle = "rgba(20, 12, 32, 0.3)";
-  ctx.fillRect(px + 16 - width / 2 + 2, py + 28, width - 4, 4);
+  glow(ctx, px + 16, py + 30, width * 0.8, "#140c20", 0.75, 0.42);
 }
 
 const monsterFrame = (m: MapMonster, moving: boolean, now: number) => Math.floor(now / (moving ? 110 : 420) + m.x) % 2;
@@ -222,7 +237,8 @@ function drawMonster(
   const sprite = monsterSprite(m.templateId, monsterFrame(m, at.moving, now), facingWest);
   chip(`m:${m.uid}`, sprite, px, py, facingWest ? 1 : -1, m.maxHp, now);
   drawShadow(ctx, px, py, 26);
-  drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
+  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
+  if (hurt > 0) drawFlash(ctx, sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE, hurt);
 }
 
 const HEAVY = new Pix(9, 11);
@@ -263,7 +279,8 @@ function drawPlayer(
   const py = snap(at.y * TILE_PX + shift.y);
   drawShadow(ctx, px, py, 22);
   const sprite = playerSprite(player, at.moving, now);
-  drawSprite(ctx, hurt > 0.35 ? silhouette(sprite) : sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
+  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
+  if (hurt > 0) drawFlash(ctx, sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE, hurt);
   if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
 
@@ -334,30 +351,6 @@ function drawGuardRing(ctx: CanvasRenderingContext2D, px: number, py: number, no
   drawSprite(ctx, guardRings[Math.floor(now / 140) % GUARD_FRAMES], px - 10, py - 12);
 }
 
-let effectLayer: CanvasRenderingContext2D | null = null;
-
-/** Paints vector effects at art resolution with hard edges, so they match the sprites. */
-function drawPixelated(ctx: CanvasRenderingContext2D, paint: (layer: CanvasRenderingContext2D) => void) {
-  if (!effectLayer) {
-    const canvas = document.createElement("canvas");
-    canvas.width = (VIEW_W * TILE_PX) / ART_SCALE;
-    canvas.height = (VIEW_H * TILE_PX) / ART_SCALE;
-    effectLayer = canvas.getContext("2d", { willReadFrequently: true });
-  }
-  if (!effectLayer) return;
-  const { width, height } = effectLayer.canvas;
-  effectLayer.clearRect(0, 0, width, height);
-  effectLayer.save();
-  effectLayer.scale(1 / ART_SCALE, 1 / ART_SCALE);
-  effectLayer.translate(-view.x * TILE_PX, -view.y * TILE_PX);
-  paint(effectLayer);
-  effectLayer.restore();
-  const image = effectLayer.getImageData(0, 0, width, height);
-  for (let i = 3; i < image.data.length; i += 4) image.data[i] = image.data[i] >= 90 ? 255 : 0;
-  effectLayer.putImageData(image, 0, 0);
-  drawSprite(ctx, effectLayer.canvas, view.x * TILE_PX, view.y * TILE_PX);
-}
-
 function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false) {
   const px = snap(peer.x * TILE_PX);
   const py = snap(peer.y * TILE_PX);
@@ -381,33 +374,15 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
   }
 }
 
-const splats = new Map<string, HTMLCanvasElement>();
-
-/** Old RuneScape hit marker: a spiky splat with the number in the middle. */
-function drawSplat(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, color: string) {
-  const outer = text.length > 3 ? 9.2 : 7.8;
-  const key = `${color}|${outer}`;
-  let splat = splats.get(key);
-  if (!splat) {
-    const pix = new Pix(22, 22);
-    for (let y = 0; y < 22; y += 1) {
-      for (let x = 0; x < 22; x += 1) {
-        const turn = (Math.atan2(y - 10.5, x - 10.5) / (Math.PI * 2) + 1) * 8;
-        const spike = Math.abs((turn % 1) - 0.5) * 2;
-        if (Math.hypot(x - 10.5, y - 10.5) <= outer * (0.6 + 0.4 * spike)) pix.set(x, y, color);
-      }
-    }
-    splat = pix.outline("#0f172a").toCanvas();
-    splats.set(key, splat);
-  }
-  drawSprite(ctx, splat, cx - splat.width, cy - splat.height);
-  ctx.font = "bold 12px monospace";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#000000";
-  ctx.fillText(text, cx + 1, cy + 1);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(text, cx, cy);
+/** A number that jumps out of the body, falls to one side and fades. */
+function drawNumber(ctx: CanvasRenderingContext2D, fx: FloatingFx, p: number): void {
+  const isNumber = /^[-+]?\d+$/.test(fx.text);
+  const side = isNumber ? (fx.id % 2 ? 1 : -1) * (0.7 + (fx.id % 3) * 0.25) : 0;
+  const x = fx.x * TILE_PX + 16 + side * 20 * p;
+  const y = fx.y * TILE_PX - 2 - (isNumber ? 4 * 24 * p * (1 - p * 0.86) : 22 * p);
+  const pop = isNumber && p < 0.16 ? 3.6 - (p / 0.16) * 1.4 : isNumber ? 2.2 : fx.text.length > 14 ? 1 : 1.5;
+  ctx.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+  drawPixelText(ctx, fx.text.replace(/^-/, ""), x, y - pop * 3.5, isNumber ? lighter(fx.color, 0.3) : fx.color, pop);
 }
 
 const FLAMES = [["..r.", ".ro.", "royo", "oywo", ".oy."], [".r..", ".or.", "oyor", "owyo", ".yo."]];
@@ -471,15 +446,13 @@ function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: n
   let sprite = spotSprites.get(itemId);
   if (!sprite) spotSprites.set(itemId, (sprite = buildItemIcon(QUEST_ITEMS[itemId].visual).trimmed().toCanvas()));
   const lift = snap(Math.sin(now / 320 + x) * 3);
-  ctx.fillStyle = "rgba(18, 8, 30, 0.35)";
-  ctx.fillRect(x * TILE_PX + 8, y * TILE_PX + 26, 16, 4);
-  ctx.drawImage(sprite, x * TILE_PX + 4, y * TILE_PX + 2 + lift, 24, 24);
+  glow(ctx, x * TILE_PX + 16, y * TILE_PX + 28, 13, "#120820", 0.7, 0.4);
+  ctx.drawImage(solid(sprite), x * TILE_PX + 4, y * TILE_PX + 2 + lift, 24, 24);
   const glint = (now / 900 + x * 0.3) % 1;
-  if (glint < 0.35) {
-    ctx.fillStyle = "#fff6cf";
-    const size = glint < 0.18 ? 2 : 4;
-    ctx.fillRect(x * TILE_PX + 24, y * TILE_PX + 2 + lift - size, 2, size * 2 + 2);
-    ctx.fillRect(x * TILE_PX + 24 - size, y * TILE_PX + 2 + lift, size * 2 + 2, 2);
+  if (glint < 0.4) {
+    ctx.globalCompositeOperation = "lighter";
+    star(ctx, x * TILE_PX + 23, y * TILE_PX + 5 + lift, 13, "#fff0b0", Math.sin((glint / 0.4) * Math.PI));
+    ctx.globalCompositeOperation = "source-over";
   }
 }
 
@@ -487,8 +460,7 @@ function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: n
 function drawNode(ctx: CanvasRenderingContext2D, node: GatherNode, ready: boolean, worked: boolean, now: number): void {
   const sprite = nodeSprite(node.material);
   const shake = worked && Math.floor(now / 90) % 6 === 0 ? 2 : 0;
-  ctx.fillStyle = "rgba(18, 8, 30, 0.3)";
-  ctx.fillRect(node.x * TILE_PX + 5, node.y * TILE_PX + 26, 22, 4);
+  glow(ctx, node.x * TILE_PX + 16, node.y * TILE_PX + 28, 17, "#120820", 0.65, 0.4);
   ctx.globalAlpha = ready ? 1 : 0.4;
   drawSprite(ctx, sprite, node.x * TILE_PX + 16 - sprite.width + shake, (node.y + 1) * TILE_PX - 2 - sprite.height * ART_SCALE);
   ctx.globalAlpha = 1;
@@ -509,25 +481,90 @@ function drawAim(ctx: CanvasRenderingContext2D, from: Shift, to: Shift, now: num
   }
 }
 
+/** The small picture as it is: the maps are painted once and shrunk. */
+function drawFlat(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
+  ctx.drawImage(sprite, x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+}
+
 /** Still picture of one screen and its landmarks, for the world map window. */
 export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
-  drawSprite(ctx, groundCanvas(col, row), 0, 0);
+  drawFlat(ctx, groundCanvas(col, row), 0, 0);
   for (let y = 0; y < VIEW_H; y += 1) {
     for (let x = 0; x < VIEW_W; x += 1) {
       const wx = col * VIEW_W + x;
       const wy = row * VIEW_H + y;
       const sprite = objectSprite(TILE_GRID[wy][wx], wx, wy, 0);
-      if (sprite) drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+      if (sprite) drawFlat(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
       const npc = npcAt(wx, wy);
       if (npc) {
         const body = npcSprite(npc.id, 0);
-        drawSprite(ctx, body, x * TILE_PX + 16 - body.width, (y + 1) * TILE_PX - CHAR_BASELINE * ART_SCALE);
+        drawFlat(ctx, body, x * TILE_PX + 16 - body.width, (y + 1) * TILE_PX - CHAR_BASELINE * ART_SCALE);
       }
     }
   }
+}
+
+const toHex = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "#ffffff");
+
+/** Light that slides over water, and the slow breath of lava. */
+function drawShimmer(ctx: CanvasRenderingContext2D, now: number): void {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let y = view.y; y < view.y + VIEW_H; y += 1) {
+    for (let x = view.x; x < view.x + VIEW_W; x += 1) {
+      const tile = TILE_GRID[y]?.[x];
+      if (tile === "water") {
+        for (let i = 0; i < 2; i += 1) {
+          const t = now / 2600 + hash(x, y, 101 + i);
+          const at = t % 1;
+          const round = Math.floor(t);
+          glow(ctx, (x + 0.25 + hash(x + round, y, 103 + i) * 0.5) * TILE_PX + Math.sin(now / 900 + y) * 3, (y + 0.2 + hash(x, y + round, 105 + i) * 0.6) * TILE_PX, 11, "#bfe6ff", Math.sin(at * Math.PI) * 0.55, 0.16);
+        }
+      } else if (tile === "lava") glow(ctx, (x + 0.5) * TILE_PX, (y + 0.5) * TILE_PX, 26, "#ff5a1e", 0.12 + 0.1 * Math.sin(now / 700 + x * 1.7 + y * 2.3));
+    }
+  }
+  ctx.restore();
+}
+
+let bloom: CanvasRenderingContext2D | null = null;
+let slow = 0;
+let plain = false;
+let lastFrame = 0;
+
+/** The brightest parts of the finished picture spill over their edges. Left out where frames are slow. */
+function drawBloom(ctx: CanvasRenderingContext2D, now: number): void {
+  const took = now - lastFrame;
+  lastFrame = now;
+  if (took > 0 && took < 400) slow = slow * 0.95 + took * 0.05;
+  // Once a device proves too slow for it, it stays off.
+  if (slow > 40) plain = true;
+  if (plain) return;
+  const width = VIEW_W * TILE_PX;
+  const height = VIEW_H * TILE_PX;
+  if (!bloom) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width / 4;
+    canvas.height = height / 4;
+    bloom = canvas.getContext("2d");
+  }
+  if (!bloom) return;
+  bloom.globalCompositeOperation = "copy";
+  bloom.imageSmoothingEnabled = true;
+  bloom.drawImage(ctx.canvas, 0, 0, width / 4, height / 4);
+  // Multiplied by itself twice, only what is really bright is left.
+  bloom.globalCompositeOperation = "multiply";
+  bloom.drawImage(bloom.canvas, 0, 0);
+  bloom.drawImage(bloom.canvas, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.13;
+  ctx.drawImage(bloom.canvas, 0, 0, width, height);
+  ctx.drawImage(bloom.canvas, -5, -5, width + 10, height + 10);
+  ctx.restore();
 }
 
 export function renderWorld(
@@ -542,6 +579,7 @@ export function renderWorld(
   localSpeech?: { text: string; until: number; x: number; y: number } | null,
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
+  ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
   ctx.clearRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
   ctx.imageSmoothingEnabled = false;
   const col = Math.floor(state.player.x / VIEW_W);
@@ -558,7 +596,9 @@ export function renderWorld(
   // Everything up to the matching restore is drawn in world coordinates.
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
-  drawSprite(ctx, groundCanvas(col, row), view.x * TILE_PX, view.y * TILE_PX);
+  drawFloor(ctx, groundCanvas(col, row), view.x * TILE_PX, view.y * TILE_PX);
+  drawShimmer(ctx, now);
+  for (const fx of combatFx) drawFloorFx(ctx, fx, Date.now(), TILE_PX);
   for (const exit of EXITS) if (onScreen(exit)) drawExit(ctx, exit, now);
 
   const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now);
@@ -643,6 +683,7 @@ export function renderWorld(
   drawPuffs(ctx, now);
   ctx.restore();
   drawLighting(ctx, col, row, lamps, now, wall);
+  drawBloom(ctx, now);
   drawVignette(ctx);
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
@@ -690,19 +731,13 @@ export function renderWorld(
   const nowMs = Date.now();
   const nextCombatFx = combatFx.filter((fx) => nowMs - fx.bornAt < fx.durationMs);
   const nextFlashes = flashes.filter((fl: SpellFlash) => nowMs - fl.bornAt < fl.durationMs);
-  if (nextCombatFx.length + nextFlashes.length > 0) {
-    drawPixelated(ctx, (layer) => {
-      for (const fl of nextFlashes) {
-        const p = Math.max(0, Math.min(1, (nowMs - fl.bornAt) / fl.durationMs));
-        layer.strokeStyle = fl.color;
-        layer.lineWidth = Math.max(2, 8 * (1 - p));
-        layer.beginPath();
-        layer.arc(fl.x * TILE_PX + 16, fl.y * TILE_PX + 16, 8 + p * 20, 0, Math.PI * 2);
-        layer.stroke();
-      }
-      for (const fx of nextCombatFx) drawCombatFx(layer, fx, nowMs, TILE_PX);
-    });
+  ctx.globalCompositeOperation = "lighter";
+  for (const fl of nextFlashes) {
+    const p = Math.max(0, Math.min(1, (nowMs - fl.bornAt) / fl.durationMs));
+    glow(ctx, fl.x * TILE_PX + 16, fl.y * TILE_PX + 16, 14 + p * 26, toHex(fl.color), (1 - p) * 0.55);
   }
+  ctx.globalCompositeOperation = "source-over";
+  for (const fx of nextCombatFx) drawCombatFx(ctx, fx, nowMs, TILE_PX);
 
   for (const fx of nextCombatFx) {
     if (fx.kind !== "level_up") continue;
@@ -713,8 +748,7 @@ export function renderWorld(
   const nextFx = fxList.filter((fx: FloatingFx) => nowMs - fx.bornAt < fx.durationMs);
   for (const fx of nextFx) {
     const p = Math.max(0, Math.min(1, (nowMs - fx.bornAt) / fx.durationMs));
-    ctx.globalAlpha = p < 0.65 ? 1 : 1 - (p - 0.65) / 0.35;
-    drawSplat(ctx, fx.text, fx.x * TILE_PX + 16, snap(fx.y * TILE_PX + 10 - p * 26), fx.color);
+    drawNumber(ctx, fx, p);
   }
   ctx.restore();
   ctx.globalAlpha = 1;

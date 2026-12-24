@@ -1,7 +1,8 @@
-import type { SVGProps } from "react";
+import { useMemo, type SVGProps } from "react";
 import type { Pix } from "./pixelArt";
 import { textPix } from "./pixelFont";
 import { buildCharacter } from "./pixelSprites";
+import { solidUrl } from "./solid";
 import type { EquipmentState } from "../types";
 
 /** One path per colour, with horizontal runs merged. */
@@ -40,5 +41,6 @@ export function PixelText({ text, color = "#f4d58a", scale = 2 }: { text: string
 }
 
 export function CharacterPortrait({ equipment }: { equipment: EquipmentState }) {
-  return <PixSvg pix={buildCharacter(equipment, "south", "idle")} className="character-portrait" width={60} height={72} />;
+  const url = useMemo(() => solidUrl(buildCharacter(equipment, "south", "idle")), [equipment]);
+  return <img src={url} className="character-portrait" width={60} height={72} alt="" draggable={false} />;
 }

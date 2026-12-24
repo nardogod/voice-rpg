@@ -78,6 +78,8 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/online/trade.ts` | Two-sided safe trade state machine |
 | `src/game/art/render.ts` | 2D canvas: draw order, movement tweening, overlays, world map picture |
 | `src/game/art/pixelArt.ts` | `Pix` grid, colour helpers and noise; 1 art pixel = 2 canvas pixels |
+| `src/game/art/relief.ts`, `reliefWorker.ts`, `solid.ts` | Shapes every small sprite into a lit picture 4x larger, in a worker; `solid(sprite)` swaps the picture only at the moment of drawing |
+| `src/game/art/glow.ts` | Soft light brush, glints and beams used by every effect |
 | `src/game/art/pixelTiles.ts` | Generated ground and standing map objects |
 | `src/game/art/pixelSprites.ts` | Paper doll with equipment, and `MONSTER_ART` (every monster needs an entry) |
 | `src/game/art/itemIcons.ts` | 32x32 item icons and `Painter`; `PROPORTION` sets how much of the slot each kind fills |
@@ -430,6 +432,8 @@ Every monster drops one piece of gear that no other does (`test-gathering` check
 ## How the scene is painted
 
 - `art/palette.ts`: 64 colours shared by creatures, people, scenery, gear and icons. `Pix.toCanvas()` moves any colour to the closest one; `toCanvas(true)` keeps it, which only the ground does.
+- `art/relief.ts`: sprites are still drawn as small `Pix` grids. The canvas has `SHARP` = 2 pixels for each painter pixel, so a shaped sprite lands 1:1. Lone bright or dark dots (eyes, gems) are left out of the shading.
+- `render.ts` `drawBloom`: turns itself off for good on a device that falls under about 25 frames a second.
 - `art/shadows.ts`: the light comes from the north-west, so everything that stands throws its own outline to the south-east, all on one layer.
 - `art/chips.ts`: the bits that fly off whoever loses health, in the colours of their body; the heavier the blow, the more.
 - `index.css`: colours by meaning (`--gold`, `--panel`, `--well`, `--danger`...), two-pixel borders and six letter sizes (10, 11, 12, 13, 15, 18).

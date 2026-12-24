@@ -1,3 +1,4 @@
+import { SHARP } from "../../game/art/render";
 import { TILE_PX, VIEW_H, VIEW_W } from "../../game/content/data";
 import type { App } from "../useGame";
 
@@ -14,8 +15,8 @@ export function WorldView({ app }: { app: App }) {
           <canvas
             ref={canvasRef}
             className="world-canvas"
-            width={VIEW_W * TILE_PX}
-            height={VIEW_H * TILE_PX}
+            width={VIEW_W * TILE_PX * SHARP}
+            height={VIEW_H * TILE_PX * SHARP}
           />
           {pointed ? (
             <div className="tile-cursor" style={{ left: `${(pointed.col / VIEW_W) * 100}%`, top: `${(pointed.row / VIEW_H) * 100}%`, width: `${100 / VIEW_W}%`, height: `${100 / VIEW_H}%` }}>

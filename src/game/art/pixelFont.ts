@@ -75,7 +75,8 @@ export function drawPixelText(
   }
   const width = canvas.width * scale;
   // Callers may draw in world coordinates: keep the text inside the part that is on show.
-  const start = -ctx.getTransform().e;
-  const left = Math.max(start, Math.min(start + ctx.canvas.width - width, Math.round(x - width / 2)));
+  const view = ctx.getTransform();
+  const start = -view.e / view.a;
+  const left = Math.max(start, Math.min(start + ctx.canvas.width / view.a - width, Math.round(x - width / 2)));
   ctx.drawImage(canvas, left, Math.round(y) - TOP * scale, width, canvas.height * scale);
 }
