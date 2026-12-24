@@ -1,0 +1,26 @@
+import { GROUND_GRID, VIEW_H, VIEW_W } from "../../content/data";
+import type { TileType } from "../../types";
+import { Figure } from "./brush";
+import { paintFloor, type Soil } from "./floor";
+
+const SOILS: Record<TileType, Soil> = {
+  grass: "grass", tree: "grass", dirt: "dirt", gate: "dirt", tent: "dirt", npc: "dirt", cobble: "cobble", fountain: "cobble", merchant: "cobble", board: "cobble", house: "cobble", wall: "wall",
+  cave_floor: "cave", torch: "cave", cave_wall: "rock", dark_grass: "ash", dead_tree: "ash", water: "water", sand: "sand", cactus: "sand", snow: "snow", basalt: "basalt", mud: "mud", bog: "bog",
+  crypt_floor: "crypt", crawl_door: "crypt", crawl_gate: "crypt", chest: "crypt", tomb: "crypt", lava: "lava", palisade: "palisade",
+};
+/** A thing that only stands there takes the soil around it: a dead tree in the snow has snow at its feet. */
+const LOOSE = new Set<TileType>(["torch", "dead_tree", "cactus", "tent", "npc", "tomb", "tree"]);
+export function soilAt(tx: number, ty: number): Soil | null {
+  const tile = GROUND_GRID[ty]?.[tx];
+  if (!tile) return null;
+  if (!LOOSE.has(tile)) return SOILS[tile];
+  const votes = new Map<Soil, number>();
+  for (const [i, j] of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    const near = GROUND_GRID[ty + j]?.[tx + i];
+    if (near && !LOOSE.has(near) && !["cave_wall", "wall", "palisade", "water", "bog", "lava"].includes(near)) votes.set(SOILS[near], (votes.get(SOILS[near]) ?? 0) + 1);
+  }
+  const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+  // Trees keep their grass, unless they stand among something else altogether.
+  return best && (best[1] >= 3 || tile !== "tree") ? best[0] : SOILS[tile];
+}
+export const screenFloor = (col: number, row: number): Figure => paintFloor(soilAt, col, row, VIEW_W, VIEW_H);

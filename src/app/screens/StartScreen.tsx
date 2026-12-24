@@ -1,10 +1,11 @@
-import type { ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
 import { createStarterEquipment } from "../../game/helpers";
 import { CharacterPortrait, PixelText } from "../../game/art/pixelSvg";
 import { createNamedCharacter, listProfiles, playSavedProfile, rosterScreenMode } from "../../game/player/profiles";
 import { unlockAudio } from "../../game/audio/sfx";
+import { BodyPick } from "../../game/ui/BodyPick";
 import { TitleScene } from "../../game/ui/TitleScene";
 import type { BranchId, GameState, Lang, VocationDef, VocationId } from "../../game/types";
 import { VoiceDiagnostic } from "../../game/ui/VoiceDiagnostic";
@@ -50,6 +51,7 @@ export function StartScreen({ app }: { app: App }) {
       vocation,
       branch: branchId,
       lang,
+      girl,
     });
     if (!result.ok) {
       setStarterError(result.message);
@@ -62,6 +64,7 @@ export function StartScreen({ app }: { app: App }) {
   };
 
   const cloud = useCloud();
+  const [girl, setGirl] = useState(false);
   const profiles = listProfiles();
   const screenMode = rosterScreenMode(profiles.length, showCreateForm);
 
@@ -161,11 +164,17 @@ export function StartScreen({ app }: { app: App }) {
               {lang === "pt" ? "Voltar ao roster" : "Back to roster"}
             </button>
           ) : null}
+          <BodyPick girl={girl} lang={lang} onPick={setGirl} />
           <div className="voc-grid">
             {vocList.map((v: VocationDef) => (
               <div key={v.id} className="voc-card">
                 <div>
-                  <CharacterPortrait equipment={createStarterEquipment(v)} />
+                  <div className="voc-faces">
+                    {v.branches.map((branch) => {
+                      const gear = createStarterEquipment(v, BRANCHES[branch].starterWeapon);
+                      return <CharacterPortrait key={branch} equipment={branch === "berserker" ? { ...gear, shield: null } : gear} body={{ branch, girl }} />;
+                    })}
+                  </div>
                   <div className="voc-name">
                     <PixelText text={lang === "pt" ? v.namePt : v.name} />
                   </div>

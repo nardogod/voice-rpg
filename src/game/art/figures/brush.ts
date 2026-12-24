@@ -132,8 +132,28 @@ export class Figure {
     return this;
   }
 
+  /** Eyes that shine in the dark, on top of being painted. */
+  readonly eyes: { x: number; y: number; color: number }[] = [];
+  eye(x: number, y: number, color: number, w = 1, h = 1): this {
+    this.rect(x, y, w, h, color);
+    for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) this.eyes.push({ x: Math.round(this.px(x + i)), y: Math.round(this.py(y + j)), color });
+    return this;
+  }
+
+  /** Cuts the empty space away. The middle stays over `cx` and the last row is the one under `foot`. */
+  fit(cx: number, foot: number): Figure {
+    let [top, half] = [this.h, 1];
+    this.c.forEach((c, i) => { if (c === EMPTY) return; top = Math.min(top, Math.floor(i / this.w)); half = Math.max(half, Math.abs((i % this.w) + 0.5 - cx) + 0.5); });
+    const wide = Math.ceil(half);
+    const out = new Figure(wide * 2, Math.max(2, foot + 2 - top));
+    for (let y = 0; y < out.h; y += 1) for (let x = 0; x < out.w; x += 1) out.c[y * out.w + x] = this.at(cx - wide + x, top + y);
+    for (const eye of this.eyes) out.eyes.push({ ...eye, x: eye.x - cx + wide, y: eye.y - top });
+    return out;
+  }
+
   mirror(): Figure {
     const out = new Figure(this.w, this.h);
+    for (const eye of this.eyes) out.eyes.push({ ...eye, x: this.w - 1 - eye.x });
     for (let y = 0; y < this.h; y += 1) for (let x = 0; x < this.w; x += 1) out.c[y * this.w + this.w - 1 - x] = this.c[y * this.w + x];
     return out;
   }
@@ -156,4 +176,13 @@ export function rand(x: number, y: number, seed = 0): number {
   let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+const DARK = 0x140c1e;
+const CREAM = 0xfff2d0;
+/** The five tones of any colour: shadows lean to violet and lights to cream. */
+export function tint(color: number | string, mute = 0): Ramp {
+  let mid = typeof color === "string" ? parseInt(color.slice(1), 16) : color;
+  if (mute) { const grey = Math.round(((mid >> 16) & 255) * 0.3 + ((mid >> 8) & 255) * 0.59 + (mid & 255) * 0.11); mid = blend(mid, (grey << 16) | (grey << 8) | grey, mute); }
+  return [blend(mid, DARK, 0.76), blend(mid, DARK, 0.42), mid, blend(mid, CREAM, 0.26), blend(mid, CREAM, 0.56)];
 }

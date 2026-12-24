@@ -4,18 +4,20 @@ import { EXITS, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, npcAt, type NpcDef } f
 import { buildItemIcon } from "./itemIcons";
 import { npcSprite } from "./npcArt";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
-import { drawCombatFx, drawFloorFx } from "./fx";
+import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
-import { solid, solidFloor } from "./solid";
+import { floorOf, solid } from "./solid";
+import { tallOf, unitOf, wideOf } from "./sprite";
 import { peerToPlayerState, type RemotePeer } from "../online/multiplayer";
 import { aurasOf, drawAura } from "./elementFx";
 import { WALK_STEP_MS } from "../ui/heldWalk";
 import { MONSTER_LEVEL, threatColor } from "../player/progress";
 import { ART_SCALE, Pix, hash, lighter } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
-import { CHAR_BASELINE, characterSprite, monsterEyes, monsterSprite, type Pose } from "./pixelSprites";
+import { characterSprite, monsterEyes, monsterSprite, type Body, type Pose } from "./sprites";
 import { GATHER_NODES, capeTier, nodeReady, type GatherNode } from "../player/gathering";
-import { gravestoneSprite, groundCanvas, nodeSprite, objectSprite, showGateOpen, showOpenDoors } from "./pixelTiles";
+import { groundCanvas } from "./pixelTiles";
+import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors } from "./props";
 import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
@@ -48,7 +50,8 @@ function drawExit(ctx: CanvasRenderingContext2D, exit: (typeof EXITS)[number], n
 }
 
 /** The canvas has this many pixels for each one of the painter's: room for the shaped sprites. */
-export const SHARP = 2;
+export const SHARP = 2.25;
+const CALM = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Screen on show, as its top-left tile. */
 const view = { x: 0, y: 0 };
@@ -103,15 +106,46 @@ function snap(value: number): number {
 }
 
 function drawSprite(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
-  ctx.drawImage(solid(sprite), x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+  const picture = solid(sprite);
+  // An icon is stretched, and a figure waits for its shaped picture: both look better smooth.
+  ctx.imageSmoothingEnabled = picture === sprite || unitOf(sprite) === ART_SCALE;
+  ctx.drawImage(picture, snap(x), snap(y), wideOf(sprite), tallOf(sprite));
+  ctx.imageSmoothingEnabled = false;
 }
 
-function drawFloor(ctx: CanvasRenderingContext2D, floor: HTMLCanvasElement, x: number, y: number) {
-  ctx.drawImage(solidFloor(floor), x, y, floor.width * ART_SCALE, floor.height * ART_SCALE);
+/** Centred on a tile and standing on its lower edge. */
+function drawStanding(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, px: number, py: number) {
+  drawSprite(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite));
+}
+
+let arrival = { key: "", since: 0 };
+/** The painted floor. While it is on its way the small one stands in, and the change is a short fade. */
+function drawFloor(ctx: CanvasRenderingContext2D, col: number, row: number, now: number) {
+  const [x, y, width, height] = [view.x * TILE_PX, view.y * TILE_PX, VIEW_W * TILE_PX, VIEW_H * TILE_PX];
+  const floor = floorOf(col, row);
+  const key = `${col},${row}`;
+  if (!floor) arrival = { key, since: Infinity };
+  else if (arrival.key !== key) arrival = { key, since: -Infinity };
+  else if (arrival.since === Infinity) arrival.since = now;
+  const shown = Math.min(1, (now - arrival.since) / 260);
+  if (!(shown >= 1)) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(groundCanvas(col, row), x, y, width, height);
+    ctx.imageSmoothingEnabled = false;
+  }
+  if (floor && shown > 0) {
+    ctx.globalAlpha = shown;
+    ctx.drawImage(floor, x, y, width, height);
+    ctx.globalAlpha = 1;
+    // The way ahead is painted before anybody gets there.
+    if (shown >= 1) for (const exit of EXITS) if (exit.x >= view.x && exit.x < view.x + VIEW_W && exit.y >= view.y && exit.y < view.y + VIEW_H && TILE_GRID[(row + exit.dy) * VIEW_H]?.[(col + exit.dx) * VIEW_W]) floorOf(col + exit.dx, row + exit.dy);
+    floorOf(col, row);
+  }
 }
 
 const HIT_MS = 170;
 const LUNGE_MS = 190;
+const SWING_MS = 260;
 const PUFF_MS = 620;
 const MELEE = new Set(["slash", "blunt", "bleed_slash", "shield_wave"]);
 const wounds = new Map<string, { hp: number; at: number; loss: number; thrown: boolean }>();
@@ -155,7 +189,7 @@ function silhouette(sprite: HTMLCanvasElement): HTMLCanvasElement {
 
 function drawFlash(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number, hurt: number): void {
   ctx.globalAlpha = Math.min(1, hurt * 1.3);
-  ctx.drawImage(silhouette(solid(sprite)), x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+  ctx.drawImage(silhouette(solid(sprite)), snap(x), snap(y), wideOf(sprite), tallOf(sprite));
   ctx.globalAlpha = 1;
 }
 
@@ -201,14 +235,22 @@ function drawShadow(ctx: CanvasRenderingContext2D, px: number, py: number, width
   glow(ctx, px + 16, py + 30, width * 0.8, "#140c20", 0.75, 0.42);
 }
 
-const monsterFrame = (m: MapMonster, moving: boolean, now: number) => Math.floor(now / (moving ? 110 : 420) + m.x) % 2;
+const monsterFrame = (m: MapMonster, moving: boolean, now: number) => (moving ? 2 : 0) + (Math.floor(now / (moving ? 110 : 420) + m.x) % 2);
 
 function playerPose(moving: boolean, now: number): Pose {
   if (moving) return (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(now / 115) % 4];
   return Math.floor(now / 560) % 2 === 0 ? "idle" : "breathe";
 }
 
-const playerSprite = (player: PlayerState, moving: boolean, now: number) => characterSprite(player.equipment, player.facing, playerPose(moving, now), player.cape ?? capeTier(player));
+const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl });
+const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
+/** `blow` runs from 0 to 1 while a weapon comes down. */
+function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
+  const cape = player.cape ?? capeTier(player);
+  const look = (pose: Pose) => characterSprite(player.equipment, player.facing, pose, cape, bodyOf(player));
+  if (blow < 0 || blow >= 1) return look(playerPose(moving, now));
+  return look(SWINGS[Math.floor(blow * SWINGS.length)]);
+}
 
 function drawMonster(
   ctx: CanvasRenderingContext2D,
@@ -237,8 +279,8 @@ function drawMonster(
   const sprite = monsterSprite(m.templateId, monsterFrame(m, at.moving, now), facingWest);
   chip(`m:${m.uid}`, sprite, px, py, facingWest ? 1 : -1, m.maxHp, now);
   drawShadow(ctx, px, py, 26);
-  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE);
-  if (hurt > 0) drawFlash(ctx, sprite, px + 16 - sprite.width, py + 32 - sprite.height * ART_SCALE, hurt);
+  drawStanding(ctx, sprite, px, py);
+  if (hurt > 0) drawFlash(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite), hurt);
 }
 
 const HEAVY = new Pix(9, 11);
@@ -274,13 +316,14 @@ function drawPlayer(
   now: number,
   shift: Shift = STILL,
   hurt = 0,
+  blow = -1,
 ) {
   const px = snap(at.x * TILE_PX + shift.x + (hurt > 0 ? Math.sin(now / 14) * 4 * hurt : 0));
   const py = snap(at.y * TILE_PX + shift.y);
   drawShadow(ctx, px, py, 22);
-  const sprite = playerSprite(player, at.moving, now);
-  drawSprite(ctx, sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE);
-  if (hurt > 0) drawFlash(ctx, sprite, px + 16 - sprite.width, py + 32 - (CHAR_BASELINE + 1) * ART_SCALE, hurt);
+  const sprite = playerSprite(player, at.moving, now, blow);
+  drawStanding(ctx, sprite, px, py);
+  if (hurt > 0) drawFlash(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite), hurt);
   if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
 
@@ -435,7 +478,7 @@ function drawBanner(ctx: CanvasRenderingContext2D, zone: string, name: string, n
 function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, now: number): void {
   const sprite = npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2);
   if (npc.id === "aldemar") ctx.globalAlpha = 0.72 + Math.sin(now / 600) * 0.12;
-  drawSprite(ctx, sprite, npc.x * TILE_PX + 16 - sprite.width, (npc.y + 1) * TILE_PX - CHAR_BASELINE * ART_SCALE);
+  drawStanding(ctx, sprite, npc.x * TILE_PX, npc.y * TILE_PX);
   ctx.globalAlpha = 1;
 }
 
@@ -462,7 +505,7 @@ function drawNode(ctx: CanvasRenderingContext2D, node: GatherNode, ready: boolea
   const shake = worked && Math.floor(now / 90) % 6 === 0 ? 2 : 0;
   glow(ctx, node.x * TILE_PX + 16, node.y * TILE_PX + 28, 17, "#120820", 0.65, 0.4);
   ctx.globalAlpha = ready ? 1 : 0.4;
-  drawSprite(ctx, sprite, node.x * TILE_PX + 16 - sprite.width + shake, (node.y + 1) * TILE_PX - 2 - sprite.height * ART_SCALE);
+  drawStanding(ctx, sprite, node.x * TILE_PX + shake, node.y * TILE_PX - 2);
   ctx.globalAlpha = 1;
 }
 
@@ -483,7 +526,7 @@ function drawAim(ctx: CanvasRenderingContext2D, from: Shift, to: Shift, now: num
 
 /** The small picture as it is: the maps are painted once and shrunk. */
 function drawFlat(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
-  ctx.drawImage(sprite, x, y, sprite.width * ART_SCALE, sprite.height * ART_SCALE);
+  ctx.drawImage(sprite, x, y, wideOf(sprite), tallOf(sprite));
 }
 
 /** Still picture of one screen and its landmarks, for the world map window. */
@@ -497,11 +540,11 @@ export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number)
       const wx = col * VIEW_W + x;
       const wy = row * VIEW_H + y;
       const sprite = objectSprite(TILE_GRID[wy][wx], wx, wy, 0);
-      if (sprite) drawFlat(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+      if (sprite) drawFlat(ctx, sprite, x * TILE_PX + 16 - wideOf(sprite) / 2, (y + 1) * TILE_PX - tallOf(sprite));
       const npc = npcAt(wx, wy);
       if (npc) {
         const body = npcSprite(npc.id, 0);
-        drawFlat(ctx, body, x * TILE_PX + 16 - body.width, (y + 1) * TILE_PX - CHAR_BASELINE * ART_SCALE);
+        drawFlat(ctx, body, x * TILE_PX + 16 - wideOf(body) / 2, (y + 1) * TILE_PX - tallOf(body));
       }
     }
   }
@@ -593,10 +636,17 @@ export function renderWorld(
   // Someone walking in from the next screen is still outside for half a step.
   const rowOf = (y: number) => Math.max(view.y, Math.min(bottom - 1, Math.round(y)));
 
+  const quake = CALM ? 0 : tremor(combatFx, Date.now());
+  if (quake > 0.1) {
+    // A hair closer while it shakes, so the edge of the picture never shows.
+    const zoom = 1 + (quake * 2) / (VIEW_H * TILE_PX);
+    const [dx, dy] = [Math.sin(now / 17) * quake, Math.cos(now / 13) * quake];
+    ctx.setTransform(SHARP * zoom, 0, 0, SHARP * zoom, SHARP * (dx - (VIEW_W * TILE_PX * (zoom - 1)) / 2), SHARP * (dy - (VIEW_H * TILE_PX * (zoom - 1)) / 2));
+  }
   // Everything up to the matching restore is drawn in world coordinates.
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
-  drawFloor(ctx, groundCanvas(col, row), view.x * TILE_PX, view.y * TILE_PX);
+  drawFloor(ctx, col, row, now);
   drawShimmer(ctx, now);
   for (const fx of combatFx) drawFloorFx(ctx, fx, Date.now(), TILE_PX);
   for (const exit of EXITS) if (onScreen(exit)) drawExit(ctx, exit, now);
@@ -616,7 +666,7 @@ export function renderWorld(
   carry(playerAt, state.player.light);
   trackFallen(state.monsters.filter(onScreen), now);
   const pain = sting(`me:${state.profileId}`, state.player.hp, now);
-  const strike = combatFx.find((fx) => MELEE.has(fx.kind) && wall - fx.bornAt < LUNGE_MS && fx.fromX === state.player.x && fx.fromY === state.player.y);
+  const strike = combatFx.find((fx) => MELEE.has(fx.kind) && wall - fx.bornAt < SWING_MS && fx.fromX === state.player.x && fx.fromY === state.player.y);
   const playerShift = strike ? lunge({ x: strike.fromX, y: strike.fromY }, { x: strike.toX, y: strike.toY }, wall - strike.bornAt) : STILL;
   const answer = pain > 0 ? (1 - pain) * HIT_MS : -1;
   const peersAt = remotes.filter(onScreen).map((peer) => ({ peer, at: glide(`p:${peer.id}`, peer.x, peer.y, now) }));
@@ -635,7 +685,7 @@ export function renderWorld(
   const nodes = GATHER_NODES.filter(onScreen);
 
   const standing: Standing[] = [];
-  const stand = (sprite: HTMLCanvasElement, x: number, feet: number) => standing.push({ sprite, x: (x - view.x) * TILE_PX + 16 - sprite.width, feet: (feet - view.y) * TILE_PX });
+  const stand = (sprite: HTMLCanvasElement, x: number, feet: number) => standing.push({ sprite, x: (x - view.x) * TILE_PX + 16 - wideOf(sprite) / 2, feet: (feet - view.y) * TILE_PX });
   for (let y = view.y; y < bottom; y++) {
     for (let x = view.x; x < right; x++) {
       const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
@@ -655,15 +705,15 @@ export function renderWorld(
     for (let x = view.x; x < right; x++) {
       const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
       if (!sprite) continue;
-      ctx.globalAlpha = sprite.height > 24 && covers(x, y) ? 0.5 : 1;
-      drawSprite(ctx, sprite, x * TILE_PX + 16 - sprite.width, (y + 1) * TILE_PX - sprite.height * ART_SCALE);
+      ctx.globalAlpha = tallOf(sprite) > 48 && covers(x, y) ? 0.5 : 1;
+      drawStanding(ctx, sprite, x * TILE_PX, y * TILE_PX);
       ctx.globalAlpha = 1;
     }
     for (const node of nodes) if (node.y === y) drawNode(ctx, node, nodeReady(state.player, node, wall), state.player.dig?.node === node.id, now);
     for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
     for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
     for (const stone of state.gravestones ?? []) {
-      if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawSprite(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
+      if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawStanding(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
     }
     for (const { m, at } of monstersAt) {
       if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
@@ -671,7 +721,7 @@ export function renderWorld(
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
-    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.player, playerAt, now, playerShift, pain);
+    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
   }
 
   for (const { at, light } of [{ at: playerAt, light: state.player.light }, ...peersAt.map(({ peer, at }) => ({ at, light: peer.light }))]) {
@@ -683,6 +733,11 @@ export function renderWorld(
   drawPuffs(ctx, now);
   ctx.restore();
   drawLighting(ctx, col, row, lamps, now, wall);
+  const dim = dimming(combatFx, wall);
+  if (dim > 0) {
+    ctx.fillStyle = `rgba(10, 6, 24, ${dim})`;
+    ctx.fillRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
+  }
   drawBloom(ctx, now);
   drawVignette(ctx);
   ctx.save();
@@ -702,13 +757,14 @@ export function renderWorld(
     if (!active && !lit(at)) {
       // In the dark there is only a pair of eyes: bring a light to know what it is.
       const eyes = monsterEyes(m.templateId, Math.floor(now / 420 + m.x) % 2, state.player.x < m.x);
-      if (Math.floor(now / 180 + m.x * 7) % 19 !== 0) drawSprite(ctx, eyes, px + 16 - eyes.width, py + 32 - eyes.height * ART_SCALE);
+      if (Math.floor(now / 180 + m.x * 7) % 19 !== 0) drawStanding(ctx, eyes, px, py);
       continue;
     }
     for (const aura of aurasOf(m.uid, active, state.effects, state.player.branch, now)) drawAura(ctx, aura, px, py, now);
-    drawHealthBar(ctx, px, py - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
+    const top = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
+    drawHealthBar(ctx, px, top - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
     const level = MONSTER_LEVEL[m.templateId];
-    drawPixelText(ctx, String(level), px + 16, py - 22, threatColor(level, state.player.level));
+    drawPixelText(ctx, String(level), px + 16, top - 22, threatColor(level, state.player.level));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
   if (state.effects.webTicks > 0 && state.activeMonsterUid) drawAura(ctx, "web", snap(playerAt.x * TILE_PX), snap(playerAt.y * TILE_PX), now);

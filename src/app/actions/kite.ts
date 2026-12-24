@@ -1,7 +1,7 @@
 import { canReach, findKiteStep, spendAction, startCombatTurn } from "../../game/combat/combat";
 import { markElement } from "../../game/art/elementFx";
 import { spellElement } from "../../game/combat/elements";
-import { spellFxKind, weaponFxKind } from "../../game/art/fx";
+import { spellFxKind, spellPower, weaponFxKind } from "../../game/art/fx";
 import { equipmentAttackBonus, randInt } from "../../game/helpers";
 import { withBestiaryBonus } from "../../game/player/progress";
 import { playAttackSfx, playBlockedSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
@@ -126,7 +126,7 @@ export function kite(ctx: ActionContext): GameState {
         : `Kited and cast ${spell.name} for ${dmg} damage.`) +
       (trained.messages.length > 0 ? ` ${trained.messages.join(" ")}` : "");
     pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, spell.fxColor);
-    pushCombatFx(spellFxKind(spell), movedPlayer.x, movedPlayer.y, activeMonster.x, activeMonster.y);
+    pushCombatFx(spellFxKind(spell), movedPlayer.x, movedPlayer.y, activeMonster.x, activeMonster.y, spellPower(spell));
     markElement(activeMonster.uid, spellElement(spell));
     queueSfx(() => playSpellSfx(spell.kind));
   } else {

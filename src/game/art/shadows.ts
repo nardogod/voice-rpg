@@ -1,4 +1,5 @@
 import { ART_SCALE } from "./pixelArt";
+import { unitOf } from "./sprite";
 
 /**
  * Cast shadows. The light comes from the north-west and high up, so whatever stands throws its own
@@ -64,7 +65,11 @@ export function drawShadows(ctx: CanvasRenderingContext2D, standing: Standing[],
   const flat = layer.getContext("2d");
   if (!flat) return;
   flat.clearRect(0, 0, layer.width, layer.height);
-  for (const { sprite, x, feet } of standing) flat.drawImage(shadowOf(sprite), Math.round(x / ART_SCALE), Math.round(feet / ART_SCALE) - 2);
+  for (const { sprite, x, feet } of standing) {
+    const shadow = shadowOf(sprite);
+    const size = unitOf(sprite) / ART_SCALE;
+    flat.drawImage(shadow, x / ART_SCALE, feet / ART_SCALE - 2, shadow.width * size, shadow.height * size);
+  }
   // Laid down a few times a little apart and stretched smoothly: a soft edge without a blur filter.
   ctx.save();
   ctx.imageSmoothingEnabled = true;

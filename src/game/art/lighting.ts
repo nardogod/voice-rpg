@@ -1,7 +1,7 @@
 import { GROUND_GRID, TILE_GRID, TILE_PX, VIEW_H, VIEW_W, hasSky } from "../content/data";
 import { DARK_BELOW, ambientLight, daylight, isUnderground } from "../player/light";
 import { hash } from "./pixelArt";
-import { isCrystal } from "./pixelTiles";
+import { isCrystal } from "./props";
 import type { CombatFx, CombatFxKind, TileType } from "../types";
 
 /**
@@ -67,6 +67,9 @@ const FX_LIGHT: Partial<Record<CombatFxKind, string>> = {
   regen_sparkles: "#a0ffb8",
   shield_wave: "#8ac8ff",
   level_up: "#ffe28a",
+  blessing: "#ffc87a",
+  frost: "#9ad8ff",
+  sigil: "#c890ff",
 };
 
 /** Lamps that belong to the map, plus the flash of every spell in the air. */
@@ -91,7 +94,7 @@ export function sceneLamps(col: number, row: number, now: number, fx: CombatFx[]
   for (const entry of fx) {
     const color = FX_LIGHT[entry.kind];
     const p = (nowMs - entry.bornAt) / entry.durationMs;
-    if (color && p < 1) lamps.push({ x: entry.toX + 0.5, y: entry.toY + 0.5, radius: 3.4, color, power: 1 - p });
+    if (color && p < 1) lamps.push({ x: entry.toX + 0.5, y: entry.toY + 0.5, radius: 3.4 + (entry.power ?? 0) * 1.5, color, power: Math.min(1.4, (1 - p) * (1 + (entry.power ?? 0) * 0.25)) });
   }
   return lamps;
 }

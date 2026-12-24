@@ -24,7 +24,7 @@ function spell(
 }
 
 const KNIGHT = [
-  spell("battle_cry", 5, ["Grito de Guerra", "Battle Cry"], ["Seus ataques e magias ficam 50% mais fortes por 3 turnos.", "Your attacks and spells hit 50% harder for 3 turns."], 4, "buff", [0, 0], "level_up", "#ffb03a", { effect: "rage", cooldown: 5 }),
+  spell("battle_cry", 5, ["Grito de Guerra", "Battle Cry"], ["Seus ataques e magias ficam 50% mais fortes por 3 turnos.", "Your attacks and spells hit 50% harder for 3 turns."], 4, "buff", [0, 0], "blessing", "#ffb03a", { effect: "rage", cooldown: 5 }),
   spell("whirlwind", 8, ["Redemoinho", "Whirlwind"], ["Gira a arma e atinge com força total.", "Spins the weapon at full force."], 13, "damage", [46, 60], "slash", "#d9e2ec", { cooldown: 2, aliases: ["exori"] }),
 ];
 const MAGE = [
@@ -36,7 +36,7 @@ const HEALER = [
   spell("ward", 8, ["Proteção Divina", "Divine Ward"], ["Metade do dano recebido por 3 turnos.", "Halves incoming damage for 3 turns."], 14, "shield", [0, 0], "shield_wave", "#ffe08a", { turns: 3, cooldown: 6 }),
 ];
 const ARCHER = [
-  spell("eagle_eye", 5, ["Olhos de Águia", "Eagle Eye"], ["Seus ataques e magias ficam 50% mais fortes por 3 turnos.", "Your attacks and spells hit 50% harder for 3 turns."], 8, "buff", [0, 0], "level_up", "#f4d03f", { effect: "rage", cooldown: 5 }),
+  spell("eagle_eye", 5, ["Olhos de Águia", "Eagle Eye"], ["Seus ataques e magias ficam 50% mais fortes por 3 turnos.", "Your attacks and spells hit 50% harder for 3 turns."], 8, "buff", [0, 0], "blessing", "#f4d03f", { effect: "rage", cooldown: 5 }),
   spell("arrow_rain", 8, ["Chuva de Flechas", "Arrow Rain"], ["Uma nuvem de flechas cai sobre o alvo.", "A cloud of arrows falls on the target."], 14, "damage", [38, 50], "arrow", "#e0a04a", { cooldown: 2 }),
 ];
 
@@ -139,7 +139,7 @@ const LATER: Record<BranchId, SpellDef[]> = {
   ],
   berserker: [
     spell("blood_price", 7, ["Preço de Sangue", "Blood Price"], ["Custa 12% da sua vida e quase nenhuma mana. Bate muito forte.", "Costs 12% of your health and hardly any mana. Hits very hard."], 5, "damage", [42, 54], "bleed_slash", "#ff3b4a", { effect: "sacrifice", cooldown: 3 }),
-    spell("frenzy", 14, ["Mãos em Frenesi", "Frenzied Hands"], HASTE, 16, "buff", [0, 0], "level_up", "#ff5a2c", { effect: "haste", cooldown: 8 }),
+    spell("frenzy", 14, ["Mãos em Frenesi", "Frenzied Hands"], HASTE, 16, "buff", [0, 0], "blessing", "#ff5a2c", { effect: "haste", cooldown: 8 }),
   ],
   elemental: [
     spell("inner_well", 7, ["Poço Interior", "Inner Well"], ["Respira fundo: 30% da sua mana volta.", "A deep breath: 30% of your mana returns."], 0, "buff", [0, 0], "regen_sparkles", "#48a2e3", { effect: "meditate", cooldown: 9 }),
@@ -163,7 +163,7 @@ const LATER: Record<BranchId, SpellDef[]> = {
   ],
   hunter: [
     spell("hunting_hawk", 11, ["Ave de Caça", "Hunting Bird"], ["Um falcão luta ao seu lado por 4 turnos.", "A hawk fights at your side for 4 turns."], 14, "buff", [0, 0], "arrow", "#e0a04a", { effect: "ally", cooldown: 9 }),
-    spell("steady_aim", 14, ["Mira Firme", "Steady Aim"], ["O seu próximo golpe bate 50% mais forte.", "Your next blow lands 50% harder."], 12, "buff", [0, 0], "level_up", "#f4d03f", { effect: "focus", cooldown: 5 }),
+    spell("steady_aim", 14, ["Mira Firme", "Steady Aim"], ["O seu próximo golpe bate 50% mais forte.", "Your next blow lands 50% harder."], 12, "buff", [0, 0], "blessing", "#f4d03f", { effect: "focus", cooldown: 5 }),
   ],
 };
 for (const [branch, list] of Object.entries(LATER)) MORE_SPELLS[branch as BranchId].push(...list);

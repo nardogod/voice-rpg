@@ -1,4 +1,5 @@
 import { isCrawlMonster } from "../../game/adventure/crawl";
+import { fxDuration } from "../../game/art/fx";
 import { addThreat, healThreat } from "../../game/adventure/groupLoot";
 import { TAUNT_HOLD_MS } from "../../game/combat/coop";
 import { useEffect } from "react";
@@ -124,7 +125,8 @@ export function useOnline(app: State & Feedback) {
           toX: message.toX,
           toY: message.toY,
           bornAt: Date.now(),
-          durationMs: message.kind === "level_up" ? 1400 : 420,
+          durationMs: fxDuration(message.kind, message.power ?? 0),
+          power: message.power ?? 0,
         });
         if (message.damage > 0) {
           fxRef.current.push({
@@ -318,7 +320,7 @@ export function useOnline(app: State & Feedback) {
       }
 
       if (message.type === "party_aid") {
-        pushCombatFx(message.aid === "ward" ? "shield_wave" : message.aid === "bless" ? "level_up" : "heal_sparkles", message.x, message.y, message.x, message.y);
+        pushCombatFx(message.aid === "ward" ? "shield_wave" : message.aid === "bless" ? "blessing" : "heal_sparkles", message.x, message.y, message.x, message.y);
         if (message.targetId !== playerIdRef.current || !partyRef.current.memberIds.includes(message.id)) return;
         const pt = langRef.current === "pt";
         const said = {
@@ -358,7 +360,7 @@ export function useOnline(app: State & Feedback) {
           radius: message.radius,
         });
         tauntedByRef.current = { id: message.id, until: Date.now() + TAUNT_HOLD_MS };
-        pushCombatFx("shield_wave", message.x, message.y, message.x, message.y, 700);
+        pushCombatFx("shield_wave", message.x, message.y, message.x, message.y);
         pushFx(message.x, message.y, "EXETA RES", "#f5c542");
         return;
       }

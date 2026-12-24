@@ -421,6 +421,7 @@ export type CombatFxKind =
   | "shield_wave"
   | "heal_sparkles"
   | "regen_sparkles"
+  | "blessing"
   | "level_up";
 
 export interface CombatFx {
@@ -432,6 +433,8 @@ export interface CombatFx {
   toY: number;
   bornAt: number;
   durationMs: number;
+  /** 0 for weapons and first spells, up to 3 for the last spell of a calling. */
+  power?: number;
 }
 
 export interface CombatEffects {
@@ -572,6 +575,8 @@ export interface PlayerState {
   /** The spot being worked right now, and the spots already spent. Neither is saved. */
   dig?: { node: string; left: number; x: number; y: number };
   spent?: Record<string, number>;
+  /** Looks only: a woman when true. */
+  girl?: boolean;
   /** Mastered crafts, for a friend whose progress is not known here. */
   cape?: number;
   vocation: VocationId;

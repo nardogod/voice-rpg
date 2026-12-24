@@ -1,7 +1,7 @@
 import { useMemo, type SVGProps } from "react";
 import type { Pix } from "./pixelArt";
 import { textPix } from "./pixelFont";
-import { buildCharacter } from "./pixelSprites";
+import { characterSprite, type Body } from "./sprites";
 import { solidUrl } from "./solid";
 import type { EquipmentState } from "../types";
 
@@ -40,7 +40,8 @@ export function PixelText({ text, color = "#f4d58a", scale = 2 }: { text: string
   );
 }
 
-export function CharacterPortrait({ equipment }: { equipment: EquipmentState }) {
-  const url = useMemo(() => solidUrl(buildCharacter(equipment, "south", "idle")), [equipment]);
-  return <img src={url} className="character-portrait" width={60} height={72} alt="" draggable={false} />;
+export function CharacterPortrait({ equipment, body }: { equipment: EquipmentState; body?: Body }) {
+  const { branch, girl } = body ?? {};
+  const url = useMemo(() => solidUrl(characterSprite(equipment, "south", "idle", 0, { branch, girl })), [equipment, branch, girl]);
+  return <img src={url} className="character-portrait" height={84} alt="" draggable={false} />;
 }

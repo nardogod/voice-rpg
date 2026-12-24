@@ -1,4 +1,5 @@
 import type { Pix } from "./pixelArt";
+import { pictureOf } from "./sprite";
 import { reliefPixels, type Picture, type Relief } from "./relief";
 
 /**
@@ -20,31 +21,27 @@ function keep(sprite: HTMLCanvasElement, { data, w, h }: Picture): HTMLCanvasEle
   return canvas;
 }
 
-function pictureOf(sprite: HTMLCanvasElement): Picture | null {
-  const { width: w, height: h } = sprite;
-  const pixels = sprite.getContext("2d")?.getImageData(0, 0, w, h);
-  return pixels ? { data: pixels.data, w, h } : null;
-}
-
-function startWorker(): Worker | null {
+type Answer = Picture & { id: number };
+function hire(answer: (data: Answer) => void, quit: () => void): Worker | null {
   try {
     const created = new Worker(new URL("./reliefWorker.ts", import.meta.url), { type: "module" });
-    created.onmessage = ({ data }: MessageEvent<Picture & { id: number }>) => {
-      const sprite = waiting.get(data.id);
-      waiting.delete(data.id);
-      if (sprite) keep(sprite, data);
-    };
-    created.onerror = () => {
-      // Without a worker the shapes are made here, one per request.
-      worker = null;
-      for (const sprite of waiting.values()) asked.delete(sprite);
-      waiting.clear();
-    };
+    created.onmessage = ({ data }: MessageEvent<Answer>) => answer(data);
+    created.onerror = quit;
     return created;
   } catch {
     return null;
   }
 }
+const startWorker = () => hire((data) => {
+  const sprite = waiting.get(data.id);
+  waiting.delete(data.id);
+  if (sprite) keep(sprite, data);
+}, () => {
+  // Without a worker the shapes are made here, one per request.
+  worker = null;
+  for (const sprite of waiting.values()) asked.delete(sprite);
+  waiting.clear();
+});
 
 /** The shaped picture, or the small one while the shaped one is on its way. */
 export function solid(sprite: HTMLCanvasElement, kind: Relief = "body"): HTMLCanvasElement {
@@ -62,21 +59,51 @@ export function solid(sprite: HTMLCanvasElement, kind: Relief = "body"): HTMLCan
   return sprite;
 }
 
-/** A floor is big: only the last few are kept shaped, and an old one is shaped again on the way back. */
-const floors: HTMLCanvasElement[] = [];
-const FLOORS = 5;
-export function solidFloor(sprite: HTMLCanvasElement): HTMLCanvasElement {
-  const at = floors.indexOf(sprite);
-  if (at !== floors.length - 1 || at < 0) {
-    if (at >= 0) floors.splice(at, 1);
-    floors.push(sprite);
-    const old = floors.length > FLOORS ? floors.shift() : undefined;
-    if (old) {
-      made.delete(old);
-      asked.delete(old);
-    }
+/** Floors have a worker of their own, or a big one would keep every sprite waiting. */
+let painter: Worker | null | undefined;
+const floors = new Map<string, HTMLCanvasElement | null>();
+const FLOORS = 7;
+const orders = new Map<number, string>();
+
+function lay(key: string, { data, w, h }: Picture): void {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+  floors.set(key, canvas);
+}
+
+/** The painted floor of a screen, or null while it is being painted. The last few are kept. */
+export function floorOf(col: number, row: number): HTMLCanvasElement | null {
+  const key = `${col},${row}`;
+  const known = floors.get(key);
+  if (known !== undefined) {
+    // The latest one asked for goes to the end of the line.
+    floors.delete(key);
+    floors.set(key, known);
+    return known;
   }
-  return solid(sprite, "ground");
+  if (painter === undefined) {
+    painter = hire((data) => {
+      const order = orders.get(data.id);
+      orders.delete(data.id);
+      if (order && floors.has(order)) lay(order, data);
+    }, () => {
+      painter = null;
+      for (const order of orders.values()) floors.delete(order);
+      orders.clear();
+    });
+  }
+  floors.set(key, null);
+  if (floors.size > FLOORS) floors.delete(floors.keys().next().value!);
+  if (painter) {
+    const id = nextId++;
+    orders.set(id, key);
+    painter.postMessage({ id, floor: [col, row] });
+    return null;
+  }
+  void import("./floorHere").then(({ floorPicture }) => lay(key, floorPicture(col, row)));
+  return null;
 }
 
 const pictures = new WeakMap<Pix | HTMLCanvasElement, string>();

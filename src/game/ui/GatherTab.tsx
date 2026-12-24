@@ -1,5 +1,5 @@
 import { MaterialIcon, PixImage } from "../art/icons";
-import { buildCharacter } from "../art/pixelSprites";
+import { characterSprite } from "../art/sprites";
 import {
   BUNDLE, BUNDLED, GATHER_NODES, CAP_PER_CAPE, MASTERIES, MAX_TRADE_SKILL, TRADES, TRADE_IDS, bundleId, capeName, capeTier, tradeSkill,
 } from "../player/gathering";
@@ -22,7 +22,7 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
   return (
     <>
       <div className="journey-row" data-testid="cape-row">
-        <PixImage pix={buildCharacter(player.equipment, "north", "idle", Math.max(1, tier))} size={56} className="monster-portrait" />
+        <PixImage pix={characterSprite(player.equipment, "north", "idle", Math.max(1, tier), { branch: player.branch, girl: player.girl })} size={56} className="monster-portrait" />
         <div className="journey-copy">
           <strong>{tier > 0 ? capeName(tier, lang) : pt ? "Nenhuma capa ainda" : "No cape yet"}</strong>
           <span className="journey-reward">

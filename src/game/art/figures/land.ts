@@ -1,8 +1,7 @@
-import { blend, Figure, rand, ramp } from "./brush";
+import { Figure, rand, ramp, type Ramp } from "./brush";
 import { BRASS, INK, IRON, LEATHER, LINEN, RED, WOOD } from "./folk";
 
-/** The world in the grown-up palette: worn stone, dry earth, dark leaves. */
-export const T = 24;
+/** What stands on the map: worn stone, dry wood, dark leaves. Each comes with its middle and its floor. */
 const LEAF = ramp("0e2014 1c4020 327030 58983c 94c050");
 const NEEDLE = ramp("0a1c18 14382a 22603e 40845a 70ac70");
 const BARK = ramp("140e0c 30221a 4e3a2a 70563c 947654");
@@ -11,7 +10,7 @@ const ROCK = ramp("16161c 34363e 565a62 7e828a aaaeb0");
 const ROOFS = { red: ramp("1e0c10 4c1c1c 7c3228 a4503a c47c58"), blue: ramp("10141e 24344c 3c5472 5c7a98 8ca8be") };
 
 /** Soft noise from 0 to 1. */
-function cloud(x: number, y: number, size: number, seed: number): number {
+export function cloud(x: number, y: number, size: number, seed: number): number {
   const [u, v] = [x / size, y / size];
   const [i, j] = [Math.floor(u), Math.floor(v)];
   const ease = (t: number) => t * t * (3 - 2 * t);
@@ -90,7 +89,7 @@ export function boulder(s: number, seed = 0): Figure {
 
 /** Timber and plaster over a stone foot, with a worn roof. */
 export function cottage(color: keyof typeof ROOFS): Figure {
-  const f = new Figure(84, 98).squeeze(0.68, 0.64, 42, 96);
+  const f = new Figure(84, 98).squeeze(0.62, 0.58, 42, 96);
   const roof = ROOFS[color];
   const [l, r, floor] = [10, 74, 94];
   for (let y = 46; y < floor; y += 1) for (let x = l; x < r; x += 1) { const n = cloud(x, y, 5, 3) + (y - 46) * -0.004; f.dot(x, y, n > 0.62 ? LINEN[3] : n > 0.3 ? LINEN[2] : LINEN[1]); }
@@ -178,152 +177,129 @@ export function reeds(sway = 0): Figure {
   return f.outline(INK);
 }
 
-export type Soil = "g" | "d" | "p" | "c" | "w" | "k" | "K" | "W";
-const G = [0x20401c, 0x2f5a26, 0x3f7430, 0x588f3a, 0x7cae4c];
-const D = [0x221b1a, 0x342b26, 0x463b32, 0x594c3f, 0x705f4d];
-const P = [0x50301c, 0x7c5230, 0xa87440, 0xc08c50, 0xd8a868];
-const C = [0x24262c, 0x3e424a, 0x5a5e66, 0x767a80, 0x969a9c];
-const K = [0x18141c, 0x28222e, 0x3a323e, 0x4e4452, 0x665a68];
 
-/** The whole floor of a map of soil keys. Few tones, but every tile is worn in its own way. */
-export function terrain(map: string[], phase = 0): Figure {
-  const [w, h] = [map[0].length * T, map.length * T];
-  const out = new Figure(w, h);
-  const soil = (tx: number, ty: number) => map[Math.max(0, Math.min(map.length - 1, ty))][Math.max(0, Math.min(map[0].length - 1, tx))] as Soil;
-  const amount = (key: Soil, x: number, y: number) => {
-    const [u, v] = [x / T - 0.5, y / T - 0.5];
-    const [tx, ty] = [Math.floor(u), Math.floor(v)];
-    const [a, b] = [u - tx, v - ty];
-    const has = (i: number, j: number) => (soil(tx + i, ty + j) === key ? 1 : 0);
-    return (has(0, 0) * (1 - a) + has(1, 0) * a) * (1 - b) + (has(0, 1) * (1 - a) + has(1, 1) * a) * b;
+/* Objects below are drawn at their real size over x 30, standing on y 52. */
+const CX = 30;
+const FOOT = 52;
+const canvas = () => new Figure(60, 56);
+const GEM = ramp("0c3048 1c6c98 40b0d8 98e8f8 f0ffff");
+
+export function crystal(seed: number, tones: Ramp = GEM): Figure {
+  const f = canvas();
+  const shard = (x: number, w: number, tall: number, lean: number) => {
+    f.flat([[CX + x - w, FOOT], [CX + x - w + lean * 0.6, FOOT - tall * 0.7], [CX + x + lean, FOOT - tall], [CX + x + w + lean * 0.6, FOOT - tall * 0.66], [CX + x + w, FOOT]], tones, { bias: 0.05 });
+    f.flat([[CX + x, FOOT], [CX + x + lean, FOOT - tall], [CX + x + w + lean * 0.6, FOOT - tall * 0.66], [CX + x + w, FOOT]], tones, { bias: -0.45, seam: false });
+    f.limb(CX + x - w * 0.5, FOOT - 2, CX + x - w * 0.4 + lean * 0.7, FOOT - tall * 0.7, 0.5, 0.5, tones, { bias: 0.8, seam: false });
   };
-  const kinds: Soil[] = new Array(w * h);
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
-    const rough = (cloud(x, y, 7, 41) - 0.5) * 0.42 + (cloud(x, y, 3, 42) - 0.5) * 0.2;
-    const own = soil(Math.floor(x / T), Math.floor(y / T));
-    let kind: Soil = own;
-    if (!"kKWc".includes(own)) {
-      const best = (["g", "d", "p"] as Soil[]).map((k, i) => [k, amount(k, x, y) + rough * (i ? 1 : -0.4)] as const).sort((a, b) => b[1] - a[1])[0][0];
-      kind = amount("w", x, y) + rough * 0.6 > 0.5 ? "w" : best;
-    }
-    kinds[y * w + x] = kind;
-  }
-  const at = (x: number, y: number) => kinds[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))];
-  /** Cells of cracked ground: distance to the border between the two nearest seeds, and whose cell it is. */
-  const cell = (x: number, y: number, size: number, seed: number): [number, number, number, number] => {
-    const [gx, gy] = [Math.floor(x / size), Math.floor(y / size)];
-    let [a, b, id, dx, dy] = [1e9, 1e9, 0, 0, 0];
-    for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) {
-      const [px, py] = [(gx + i + 0.15 + rand(gx + i, gy + j, seed) * 0.7) * size, (gy + j + 0.15 + rand(gx + i, gy + j, seed + 1) * 0.7) * size];
-      const far = Math.hypot(x - px, (y - py) * 1.25);
-      if (far < a) { b = a; a = far; id = rand(gx + i, gy + j, seed + 2); dx = x - px; dy = y - py; } else if (far < b) b = far;
-    }
-    return [b - a, id, dx, dy];
-  };
-
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
-    const kind = at(x, y);
-    const big = cloud(x, y, 34, 1) * 0.6 + cloud(x, y, 13, 2) * 0.4;
-    const fine = rand(x, y, 3);
-    let color = 0;
-    if (kind === "g") color = G[big + (cloud(x, y, 4, 4) - 0.5) * 0.35 > 0.6 ? 3 : big + (cloud(x, y, 4, 5) - 0.5) * 0.3 < 0.36 ? 1 : 2];
-    if (kind === "p") color = P[big + (cloud(x, y * 1.6, 6, 6) - 0.5) * 0.5 > 0.62 ? 3 : big + (cloud(x, y * 1.6, 5, 7) - 0.5) * 0.4 < 0.36 ? 1 : 2];
-    if (kind === "d") {
-      const [edge, id] = cell(x, y, 22, 60);
-      color = D[edge < 0.9 && cloud(x, y, 18, 61) > 0.46 ? 0 : big + (id - 0.5) * 0.3 + (cloud(x, y, 4, 8) - 0.5) * 0.3 > 0.6 ? 3 : big + (fine - 0.5) * 0.1 < 0.3 ? 1 : 2];
-    }
-    if (kind === "k") {
-      const [edge, id, dx, dy] = cell(x, y, 17, 70);
-      color = K[edge < 1 ? 1 : dx + dy < -5 && edge < 3 ? 4 : id + (cloud(x, y, 5, 9) - 0.5) * 0.4 > 0.5 ? 3 : 2];
-    }
-    if (kind === "c") {
-      const [edge, id, dx, dy] = cell(x, y, 11.5, 80);
-      color = C[edge < 1.1 ? 0 : edge < 2.4 ? (dx + dy < 0 ? 4 : 1) : id > 0.6 ? 3 : 2];
-      if (edge < 1.1 && id > 0.84) color = 0x34442a;
-    }
-    if (kind === "w") {
-      const wave = Math.sin((x + phase * 1.5) * 0.17 + Math.sin(y * 0.31) * 2.1) + Math.sin(y * 0.5 - phase * 0.2) + (cloud(x + phase, y, 6, 12) - 0.5) * 1.2;
-      color = wave > 1.25 ? 0x68a8d0 : wave > 0.9 ? 0x4488b8 : wave < -1.1 ? 0x1c4478 : 0x2c6498;
-    }
-    out.c[y * w + x] = color;
-  }
-
-  // Blades, stones, cracks and dry tufts
-  const free = (x: number, y: number, mw: number, mh: number, kind: Soil) => at(x, y) === kind && at(x + mw, y) === kind && at(x, y + mh) === kind && at(x + mw, y + mh) === kind;
-  for (let gy = 0; gy < h / 7; gy += 1) for (let gx = 0; gx < w / 7; gx += 1) {
-    const [x, y] = [Math.floor(gx * 7 + rand(gx, gy, 20) * 6), Math.floor(gy * 7 + rand(gx, gy, 21) * 6)];
-    const [luck, pick] = [rand(gx, gy, 22), rand(gx, gy, 23)];
-    if (luck < 0.62 && free(x, y, 6, 5, "g")) {
-      if (pick < 0.55) out.stamp(x, y, ["h..h..", "hl.hl.", ".kl.kl"], { h: G[4], l: G[3], k: G[0] });
-      else if (pick < 0.92) out.stamp(x, y, [".h..", "h.lh", "kl.k"], { h: G[4], l: G[3], k: G[1] });
-      else out.stamp(x, y, [".f.", "fyf", ".f.", ".g."], { f: [0xb8b0a0, 0xa85050, 0x8c78a8][(gx + gy) % 3], y: 0xc8a040, g: G[4] });
-    }
-    if (luck < 0.24 && free(x, y, 7, 5, "p")) {
-      if (pick < 0.4) out.stamp(x, y, [".sm.", "smdk", ".kk."], { s: ROCK[4], m: ROCK[3], d: ROCK[2], k: P[0] });
-      else if (pick < 0.7) out.stamp(x, y, ["llll...", "..kkkkk", "......k"], { l: P[4], k: P[1] });
-      else out.stamp(x, y, ["ll", "kk"], { l: P[4], k: P[1] });
-    }
-    if (luck < 0.36 && free(x, y, 7, 6, "d")) {
-      if (pick < 0.45) out.stamp(x, y, ["h...h..", "l.h.l.h", ".ll.ll.", "..kkk.."], { h: 0x8c7c54, l: 0x6c6044, k: D[0] });
-      else if (pick < 0.8) out.stamp(x, y, [".sm..", "smmd.", ".kkkk"], { s: ROCK[3], m: ROCK[2], d: ROCK[1], k: D[0] });
-      else if (pick > 0.96) out.stamp(x, y, ["ww..w", ".wwww", "w...w"], { w: 0xa89c80 });
-    }
-    if (luck < 0.2 && free(x, y, 6, 4, "k")) out.stamp(x, y, [".s..", "smd.", ".kkk"], { s: K[4], m: K[3], d: K[2], k: K[0] });
-  }
-
-  // Where two soils meet: grass throws a dark edge, water has a bank
-  const base = out.c.slice();
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
-    const kind = at(x, y);
-    const set = (color: number) => { out.c[y * w + x] = color; };
-    const near = (i: number, j: number) => at(x + i, y + j);
-    if (kind === "g") {
-      const open = (i: number, j: number) => !"gKW".includes(near(i, j));
-      if (open(0, 1) || open(1, 0) || open(-1, 0) || open(0, -1)) set(G[0]); else if ((open(0, 2) || open(2, 0) || open(-2, 0) || open(0, -2)) && rand(x, y, 50) > 0.35) set(G[4]);
-    }
-    if (kind === "p" && (near(0, -1) === "g" || near(-1, 0) === "g")) set(P[0]);
-    if (kind === "p" && near(0, -2) === "g" && near(0, -1) !== "g") set(P[1]);
-    if ((kind === "p" || kind === "d") && ((near(1, 0) === "d" || near(0, 1) === "d" || near(-1, 0) === "d" || near(0, -1) === "d") && kind === "p")) set(P[1]);
-    if (kind === "w") {
-      let up = 0;
-      while (up < 14 && at(x, y - up) === "w") up += 1;
-      if (y - up >= 0 && up <= 8) set(up <= 1 ? 0x1c1410 : up <= 7 ? P[rand(x >> 2, up >> 1, 51) > 0.6 ? 0 : 1] : 0x9cb8bc);
-      else if (y - up >= 0 && up <= 11) set(0x142c40);
-      else if (near(1, 0) !== "w" || near(-1, 0) !== "w" || near(0, 1) !== "w") set(0x9cb8bc);
-      else if (near(2, 0) !== "w" || near(-2, 0) !== "w" || near(0, 2) !== "w") set(blend(base[y * w + x], 0x9cb8bc, 0.35));
-    }
-  }
-
-  // Standing rock and masonry: a top seen from above and a face seen from the front
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
-    const kind = at(x, y);
-    if (kind !== "K" && kind !== "W") continue;
-    let below = 0;
-    while (below < 26 && y + below < h && at(x, y + below) === kind) below += 1;
-    const open = y + below < h && below < 26;
-    const side = at(x - 1, y) !== kind || at(x + 1, y) !== kind;
-    const topEdge = at(x, y - 1) !== kind;
-    if (kind === "K") {
-      if (open && below <= 22) {
-        const [edge, id, dx, dy] = cell(x, y * 0.7, 10, 90);
-        out.c[y * w + x] = below < 3 ? 0x0c0a10 : edge < 1 ? 0x16121a : dx + dy < -2 && edge < 3 ? 0x5c5260 : id > 0.5 ? 0x443c48 : 0x342e3a;
-        if (below > 20) out.c[y * w + x] = 0x786c7c;
-      } else { const [edge, id] = cell(x, y, 13, 91); out.c[y * w + x] = edge < 1 ? 0x0e0c12 : id > 0.55 ? 0x221e28 : 0x1a161f; if (side || topEdge) out.c[y * w + x] = 0x4c4452; }
-    } else if (open && below <= 17) {
-      const row = Math.floor((17 - below) / 5);
-      const u = (x + (row % 2) * 6) % 12;
-      const v = (17 - below) % 5;
-      out.c[y * w + x] = below < 2 ? 0x141014 : u === 0 || v === 0 ? 0x2a1e1e : v === 1 ? 0x8c6654 : rand(Math.floor((x + (row % 2) * 6) / 12), row, 92) > 0.6 ? 0x5c3e36 : 0x745044;
-    } else {
-      const [u, v] = [(x + (Math.floor(y / 12) % 2) * 9) % 18, y % 12];
-      out.c[y * w + x] = side || topEdge ? 0x3c3834 : u === 0 || v === 0 ? 0x5c564e : u === 1 || v === 1 ? 0xaca492 : cloud(x, y, 5, 93) > 0.6 ? 0x98907e : 0x867e6e;
-      if (open && below === 18) out.c[y * w + x] = 0xc0b8a4;
-    }
-    // What it throws on the ground in front of it
-  }
-  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
-    if ("KW".includes(at(x, y))) continue;
-    for (let k = 1; k <= 7; k += 1) if ("KW".includes(at(x, y - k)) && y - k >= 0) { out.c[y * w + x] = blend(out.c[y * w + x], 0x0c0a16, 0.55 - k * 0.06); break; }
-  }
-  return out;
+  const k = seed % 2 ? 1 : -1;
+  shard(k * 6, 2.6, 12, k * 3); shard(-k * 6, 2.4, 10, -k * 3); shard(k * 1, 3.4, 19, k * 1); shard(-k * 3, 2, 8, -k * 1.4);
+  return f.outline(INK);
 }
+
+export function cactus(seed: number): Figure {
+  const f = canvas();
+  const c = ramp("0c2014 1e4a2c 3a7844 64a45c a4d088");
+  const k = seed % 2 ? 1 : -1;
+  f.limb(CX, FOOT - 3, CX, FOOT - 21, 5.4, 5, c);
+  f.limb(CX + k * 5, FOOT - 10, CX + k * 10, FOOT - 11, 2.4, 2.6, c).limb(CX + k * 10, FOOT - 11, CX + k * 10, FOOT - 18, 2.7, 2.5, c); f.limb(CX - k * 5, FOOT - 14, CX - k * 9, FOOT - 15, 2.1, 2.3, c).limb(CX - k * 9, FOOT - 15, CX - k * 9, FOOT - 20, 2.3, 2.1, c);
+  for (const x of [-3, 0, 3]) f.rect(CX + x, FOOT - 23, 1, 20, c[1]);
+  for (let i = 0; i < 12; i += 1) f.dot(CX - 5 + rand(i, seed) * 10, FOOT - 3 - i * 1.7, LINEN[4]);
+  if (seed % 3 === 0) { f.ball(CX, FOOT - 26, 2.6, 2, ramp("4c1028 983458 d8608c f498b0 ffd8dc")); f.ball(CX + k * 10, FOOT - 21, 1.7, 1.4, ramp("4c1028 983458 d8608c f498b0 ffd8dc")); }
+  return f.outline(INK);
+}
+
+export function tomb(): Figure {
+  const f = canvas();
+  const s = ramp("14121c 34323f 585668 84828f b8b6bc");
+  f.rect(CX - 11, FOOT - 11, 22, 11, s[2]); f.rect(CX + 5, FOOT - 11, 6, 11, s[1]); f.rect(CX - 11, FOOT - 2, 22, 2, s[1]);
+  f.flat([[CX - 13, FOOT - 11], [CX - 11, FOOT - 19], [CX + 11, FOOT - 19], [CX + 13, FOOT - 11]], s, { bias: 0.3, gloss: false }); f.rect(CX - 13, FOOT - 12, 26, 2, s[1]); f.row(CX - 11, FOOT - 19, 22, s[4]);
+  f.rect(CX - 1, FOOT - 9, 2, 7, s[4]); f.rect(CX - 3, FOOT - 7, 6, 2, s[4]); f.limb(CX + 4, FOOT - 18, CX + 8, FOOT - 13, 0.5, 0.5, s, { bias: -1, seam: false }).limb(CX + 7, FOOT - 15, CX + 10, FOOT - 15, 0.5, 0.4, s, { bias: -1, seam: false });
+  f.ball(CX - 9, FOOT - 1, 2.4, 1.4, ramp("10180c 243418 3c5428 607c3c 90a860"));
+  return f.outline(INK);
+}
+
+export function tent(): Figure {
+  const f = new Figure(72, 56);
+  const c = 36;
+  const hide = ramp("1c100c 48281c 7c4c34 a87450 d4a880");
+  f.flat([[c - 21, FOOT], [c, FOOT - 36], [c + 21, FOOT]], hide, { bias: 0.02 }); f.flat([[c + 5, FOOT], [c, FOOT - 36], [c + 21, FOOT]], hide, { bias: -0.36, seam: false });
+  for (const [x, y, w, h] of [[-12, -13, 6, 6], [8, -10, 6, 5], [-3, -24, 5, 4]]) { f.rect(c + x, FOOT + y, w, h, 0x6c3428); f.row(c + x, FOOT + y, w, 0xa87058); for (let i = 0; i < w; i += 2) f.dot(c + x + i, FOOT + y + h, 0x2c1410); }
+  f.flat([[c - 6, FOOT], [c, FOOT - 19], [c + 6, FOOT]], ramp("0c0608 140a0c 1c1010 281818 382020"), { gloss: false }); f.limb(c - 6, FOOT, c - 1, FOOT - 18, 0.8, 0.8, hide, { bias: 0.4, seam: false });
+  for (const k of [-1, 1]) f.limb(c, FOOT - 33, c + k * 6, FOOT - 41, 1.1, 0.7, WOOD);
+  f.ball(c, FOOT - 24, 3, 2.8, LINEN, { bias: 0.05 }); f.rect(c - 2, FOOT - 25, 1, 2, INK); f.rect(c + 1, FOOT - 25, 1, 2, INK); f.limb(c - 3, FOOT - 26, c - 6, FOOT - 30, 1, 0.3, LINEN).limb(c + 3, FOOT - 26, c + 6, FOOT - 30, 1, 0.3, LINEN);
+  return f.outline(INK);
+}
+
+export function gate(open: boolean): Figure {
+  const f = canvas();
+  if (!open) {
+    for (let x = 0; x < 6; x += 1) { f.rect(CX - 9 + x * 3, FOOT - 27, 3, 27, WOOD[x % 2 ? 1 : 2]); f.rect(CX - 9 + x * 3, FOOT - 27, 1, 27, WOOD[3]); }
+    for (const y of [-23, -7]) { f.rect(CX - 9, FOOT + y, 18, 3, IRON[2]); f.row(CX - 9, FOOT + y, 18, IRON[4]); f.row(CX - 9, FOOT + y + 2, 18, IRON[0]); for (const x of [-7, 0, 6]) f.dot(CX + x, FOOT + y + 1, IRON[4]); }
+    f.ball(CX, FOOT - 13, 3.6, 3.8, BRASS); f.rect(CX - 1, FOOT - 14, 2, 3, INK);
+  }
+  for (const k of [-1, 1]) { f.limb(CX + k * 10.6, FOOT - 1, CX + k * 10.6, FOOT - 31, 2.4, 2.2, WOOD, { bias: k > 0 ? -0.15 : 0.05 }); f.limb(CX + k * 10.6, FOOT - 31, CX + k * 10.6, FOOT - 36, 2.2, 0.4, WOOD); }
+  f.rect(CX - 12, FOOT - 33, 24, 4, WOOD[2]); f.row(CX - 12, FOOT - 33, 24, WOOD[4]); f.row(CX - 12, FOOT - 30, 24, WOOD[0]); f.ball(CX, FOOT - 31, 3.4, 3, LINEN); f.dot(CX - 2, FOOT - 32, INK); f.dot(CX + 1, FOOT - 32, INK);
+  return f.outline(INK);
+}
+
+export function arch(kind: "stairs" | "bars" | "open"): Figure {
+  const f = canvas();
+  const s = ramp("14121c 34323f 56546a 807e92 b4b2c0");
+  f.rect(CX - 12, FOOT - 27, 24, 27, s[2]); f.ball(CX, FOOT - 26, 12, 9, s, { clip: (_x, y) => y < FOOT - 25 });
+  for (let row = 0; row < 5; row += 1) for (const k of [-1, 1]) { const x = k < 0 ? CX - 12 : CX + 7; f.rect(x, FOOT - 26 + row * 5, 5, 5, s[(row + (k > 0 ? 1 : 0)) % 2 ? 2 : 3]); f.row(x, FOOT - 26 + row * 5, 5, s[k < 0 ? 4 : 3]); f.row(x, FOOT - 22 + row * 5, 5, s[0]); }
+  f.ball(CX, FOOT - 22, 7.4, 8, ramp("040308 08060e 0c0a14 12101c 1a1626"), { bias: 0, seam: false }); f.rect(CX - 7, FOOT - 22, 14, 22, 0x0a0812);
+  if (kind === "stairs") for (let i = 0; i < 5; i += 1) { f.rect(CX - 7 + i * 0.6, FOOT - 3 - i * 3.4, 14 - i * 1.2, 3, [0x6c6a80, 0x565468, 0x403e50, 0x2c2a3a, 0x1c1a26][i]); f.row(CX - 7 + i * 0.6, FOOT - 3 - i * 3.4, 14 - i * 1.2, [0xa09eb0, 0x7c7a90, 0x5c5a6c, 0x403e50, 0x2c2a3a][i]); }
+  if (kind === "bars") { for (const x of [-6, -2, 2, 5]) { f.rect(CX + x, FOOT - 28, 2, 28, IRON[2]); f.rect(CX + x, FOOT - 28, 1, 28, IRON[4]); } for (const y of [-21, -9]) { f.rect(CX - 7, FOOT + y, 14, 2, IRON[2]); f.row(CX - 7, FOOT + y, 14, IRON[3]); } }
+  f.flat([[CX - 3, FOOT - 35], [CX + 3, FOOT - 35], [CX + 2, FOOT - 28], [CX - 2, FOOT - 28]], kind === "stairs" ? BRASS : s, { bias: 0.12 });
+  return f.outline(INK);
+}
+
+export function chest(open: boolean): Figure {
+  const f = canvas();
+  if (open) { f.flat([[CX - 11, FOOT - 11], [CX - 10, FOOT - 20], [CX + 10, FOOT - 20], [CX + 11, FOOT - 11]], WOOD, { bias: -0.3 }); f.ball(CX, FOOT - 11, 9.4, 3.8, ramp("7c4c10 c08820 f0c440 ffe888 ffffe0"), { bias: 0.2 }); for (const [x, y] of [[-5, -13], [1, -14], [5, -12]]) f.dot(CX + x, FOOT + y, 0xffffff); }
+  else { f.ball(CX, FOOT - 11, 11.4, 8, WOOD, { clip: (_x, y) => y < FOOT - 10, bias: 0.05 }); }
+  f.rect(CX - 11, FOOT - 10, 22, 10, WOOD[2]); f.row(CX - 11, FOOT - 10, 22, WOOD[1]); f.row(CX - 11, FOOT - 5, 22, WOOD[1]); f.row(CX - 11, FOOT - 1, 22, WOOD[1]);
+  for (const x of [-11, -5, 3, 9]) { f.rect(CX + x, FOOT - (open ? 10 : 17), 2, open ? 10 : 17, BRASS[2]); f.rect(CX + x, FOOT - (open ? 10 : 17), 1, open ? 10 : 17, BRASS[3]); }
+  f.rect(CX - 2, FOOT - 11, 4, 5, BRASS[3]); f.rect(CX - 1, FOOT - 9, 2, 2, INK);
+  return f.outline(INK);
+}
+
+export function stall(): Figure {
+  const f = canvas();
+  for (const x of [-12, 11]) { f.rect(CX + x, FOOT - 27, 2, 27, WOOD[2]); f.rect(CX + x, FOOT - 27, 1, 27, WOOD[3]); }
+  const skin = ramp("4a2a24 94603f c08a62 dcae84 f0d0a8");
+  f.ball(CX, FOOT - 11, 6, 6, ramp("101830 20345c 34548a 5480b0 90b4d4")); f.ball(CX, FOOT - 18, 4.6, 4.8, skin, { bias: 0.15 }); f.ball(CX, FOOT - 15.6, 4.2, 3.4, ramp("38302e 74685c a89a84 cec2a8 ece4d0")); f.ball(CX, FOOT - 21, 5.4, 3, ramp("180e28 341f50 54347a 7c58a0 b090cc")); f.dot(CX - 2, FOOT - 18, INK); f.dot(CX + 1, FOOT - 18, INK);
+  f.rect(CX - 14, FOOT - 10, 28, 10, WOOD[1]); for (let i = 0; i < 7; i += 1) { f.rect(CX - 14 + i * 4, FOOT - 10, 3, 10, WOOD[2]); f.rect(CX - 14 + i * 4, FOOT - 10, 1, 10, WOOD[3]); } f.rect(CX - 15, FOOT - 12, 30, 3, WOOD[3]); f.row(CX - 15, FOOT - 12, 30, WOOD[4]);
+  for (const [x, c] of [[-9, "401010 902828 d04838 f08860 ffd0b0"], [9, "102050 2850a0 4888d8 88c0f0 d8f0ff"], [-4, "184010 388028 60b840 a0e070 e0ffc0"]] as const) { f.ball(CX + x, FOOT - 14, 2.3, 2.4, ramp(c), { bias: 0.1 }); f.rect(CX + x - 1, FOOT - 18, 2, 2, LINEN[3]); }
+  for (let i = 0; i < 8; i += 1) { const t = i % 2 ? LINEN : ramp("381008 842c18 c4502c e08450 f8c090"); f.flat([[CX - 13 + i * 3.25, FOOT - 37], [CX - 9.75 + i * 3.25, FOOT - 37], [CX - 12 + i * 4, FOOT - 27], [CX - 16 + i * 4, FOOT - 27]], t, { bias: 0.06 - i * 0.03, seam: false }); f.ball(CX - 14 + i * 4, FOOT - 27, 2, 2, t, { bias: -0.2, seam: false }); }
+  return f.outline(INK);
+}
+
+export function gravestone(): Figure {
+  const f = canvas();
+  const s = ramp("16181e 3c424c 6c747e a0a8ac d4d8d6");
+  f.ball(CX, FOOT - 1, 10, 2.8, ramp("1c100c 40281c 6c4830 946a48 bc946c")); f.rect(CX - 6, FOOT - 15, 12, 13, s[2]); f.ball(CX, FOOT - 15, 6, 5.4, s, { clip: (_x, y) => y < FOOT - 14 }); f.rect(CX - 6, FOOT - 15, 1, 13, s[4]); f.rect(CX + 4, FOOT - 15, 2, 13, s[1]);
+  f.rect(CX - 1, FOOT - 17, 2, 9, s[0]); f.rect(CX - 3, FOOT - 15, 6, 2, s[0]); f.ball(CX - 7, FOOT - 1.6, 2, 1.4, LEAF); f.ball(CX + 7, FOOT - 1.6, 2, 1.4, LEAF);
+  return f.outline(INK);
+}
+
+/** Things that can be gathered. */
+export function vein(rock: Ramp, ore: Ramp): Figure {
+  const f = canvas();
+  f.flat([[CX - 13, FOOT], [CX - 12, FOOT - 7], [CX - 6, FOOT - 13], [CX + 3, FOOT - 15], [CX + 10, FOOT - 10], [CX + 13, FOOT]], rock); f.flat([[CX + 2, FOOT], [CX + 3, FOOT - 15], [CX + 10, FOOT - 10], [CX + 13, FOOT]], rock, { bias: -0.42, seam: false });
+  for (const [x, y, r] of [[-6, -6, 2.6], [1, -10, 2.8], [6, -4, 2.4], [-1, -3, 1.8]]) f.flat([[CX + x - r, FOOT + y], [CX + x, FOOT + y - r], [CX + x + r, FOOT + y], [CX + x, FOOT + y + r * 0.8]], ore, { bias: 0.25 });
+  return f.outline(INK);
+}
+export function log(bark: Ramp, wood: Ramp): Figure {
+  const f = canvas();
+  f.limb(CX - 11, FOOT - 5, CX + 8, FOOT - 5, 4.6, 4.6, bark); for (let i = 0; i < 7; i += 1) f.rect(CX - 12 + i * 3, FOOT - 9 + (i % 3) * 2, 3, 1, bark[i % 2 ? 1 : 3]);
+  f.ball(CX + 10, FOOT - 5, 3.6, 4.8, wood, { bias: 0.1 }); f.ball(CX + 10, FOOT - 5, 1.9, 2.7, wood, { bias: -0.4, seam: false }); f.dot(CX + 10, FOOT - 5, wood[4]); f.limb(CX - 3, FOOT - 8, CX - 5, FOOT - 13, 1.7, 0.9, bark); f.ball(CX - 8, FOOT - 9, 2, 1.2, LEAF);
+  return f.outline(INK);
+}
+export function flax(stem: Ramp, petal: Ramp): Figure {
+  const f = canvas();
+  for (let i = 0; i < 6; i += 1) { const x = CX - 9 + i * 3.6; const t = 12 + (i % 3) * 4; f.limb(CX - 5 + i * 2, FOOT - 1, x, FOOT - t, 1, 0.7, stem); for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) f.ball(x + dx, FOOT - t - 1 + dy, 1.7, 1.6, petal, { bias: 0.1 }); f.rect(x - 0.5, FOOT - t - 1.5, 1.6, 1.6, 0xffe070); }
+  return f.outline(INK);
+}
+export const VEIN = ROCK;
+export const [MIDDLE, FLOOR] = [CX, FOOT];

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { outsideOf } from "../../game/adventure/crawl";
-import { COMBAT_FX_MS, LEVEL_UP_FX_MS } from "../../game/art/fx";
+import { fxDuration } from "../../game/art/fx";
 import { type MultiplayerTransport, presenceFromPlayer } from "../../game/online/multiplayer";
 import { playLevelUpSfx, resumeAudioContext } from "../../game/audio/sfx";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
@@ -170,7 +170,7 @@ export function useFeedback(app: State) {
   );
 
   const pushCombatFx = useCallback(
-    (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number, durationMs = COMBAT_FX_MS) => {
+    (kind: CombatFxKind, fromX: number, fromY: number, toX: number, toY: number, power = 0, durationMs = fxDuration(kind, power)) => {
       combatFxRef.current.push({
         id: fxIdRef.current++,
         kind,
@@ -180,6 +180,7 @@ export function useFeedback(app: State) {
         toY,
         bornAt: Date.now(),
         durationMs,
+        power,
       });
       publishMmo({
         type: "fx",
@@ -191,6 +192,7 @@ export function useFeedback(app: State) {
         toX,
         toY,
         kind,
+        power,
         damage: 0,
         updatedAt: Date.now(),
       });
@@ -215,7 +217,7 @@ export function useFeedback(app: State) {
       }, 1200);
       window.setTimeout(() => setLevelUpBanner(""), 4200);
       pushFx(player.x, player.y, "LEVEL UP!", "#fbbf24");
-      pushCombatFx("level_up", player.x, player.y, player.x, player.y, LEVEL_UP_FX_MS);
+      pushCombatFx("level_up", player.x, player.y, player.x, player.y);
       playLevelUpSfx();
     },
     [pushCombatFx, pushFx],

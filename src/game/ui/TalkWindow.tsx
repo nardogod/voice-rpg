@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { NpcId } from "../content/data";
 import { MaterialIcon, PixImage } from "../art/icons";
 import { buildItemIcon } from "../art/itemIcons";
-import { buildNpc } from "../art/npcArt";
+import { npcSprite } from "../art/npcArt";
 import { QUEST_ITEMS, npcName, questParts, rewardText, smallTalk, talkEntries } from "../adventure/story";
 import type { Lang, MaterialId, PlayerState, QuestAction } from "../types";
 
@@ -42,7 +42,7 @@ export function TalkWindow({
     <div className="map-overlay talk-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="map-modal talk-modal" data-testid="talk-window" role="dialog" aria-modal="true" aria-label={npcName(npcId, lang)}>
         <div className="talk-head">
-          <PixImage pix={buildNpc(npcId, 0)} size={64} className="monster-portrait" />
+          <PixImage pix={npcSprite(npcId, 0)} size={64} className="monster-portrait" />
           <strong>{npcName(npcId, lang)}</strong>
           <button type="button" className="btn btn-compact" data-testid="talk-close" onClick={onClose}>
             {pt ? "Fechar" : "Close"}

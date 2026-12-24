@@ -2367,3 +2367,18 @@ input {
 .news small { color: var(--text-secondary); }
 .news section > strong { font-size: 14px; }
 .news ul { display: grid; gap: 3px; margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.4; }
+
+/* Boy or girl, and the two callings of each vocation side by side. */
+.body-pick {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.voc-faces {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 14px;
+}

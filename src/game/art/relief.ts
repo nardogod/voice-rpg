@@ -5,7 +5,7 @@
  *
  * `reliefPixels` is plain arithmetic, so it can be tested without a browser.
  */
-export const DETAIL = 4;
+export const DETAIL = 3;
 
 export interface Picture { data: Uint8ClampedArray; w: number; h: number }
 
@@ -68,7 +68,7 @@ function enlarge(source: Uint8ClampedArray, w: number, h: number, mark: Uint8Arr
         const ny = y + Math.floor(i / 3) - 1;
         const inside = nx >= 0 && ny >= 0 && nx < w && ny < h;
         near[i] = inside ? from[ny * w + nx] : 0;
-        force[i] = inside && mark[ny * w + nx] === 2 ? 2.4 : 1;
+        force[i] = inside && mark[ny * w + nx] === 2 ? 1.3 : 1;
         if (near[i] !== near[0]) same = false;
       }
       if (same && near[0] === 0) continue;
@@ -192,11 +192,10 @@ export function reliefPixels(picture: Picture, kind: Relief = "body"): Picture {
   const height = new Float32Array(size);
   const dome = (d: number, reach: number) => { const t = Math.min(1, d / reach); return Math.sqrt(1 - (1 - t) ** 2) * reach; };
   for (let i = 0; i < size; i += 1) {
-    if (body[i] > 0) height[i] = floor ? tone[i] * 15 : dome(body[i], 26) * 0.5 + dome(parts[i], 13) * 0.62 + tone[i] * 9;
+    if (body[i] > 0) height[i] = floor ? tone[i] * 9 : dome(body[i], 20) * 0.5 + dome(parts[i], 6) * 0.16 + tone[i] * 2;
   }
   blur(height, W, H, 2);
-  blur(height, W, H, 1);
-  const [low, high] = floor ? [0.62, 0.62] : [0.46, 0.88];
+  const [low, high] = floor ? [0.66, 0.56] : [0.62, 0.72];
 
   const out = new Uint8ClampedArray(size * 4);
   for (let y = 0; y < H; y += 1) {
@@ -212,7 +211,7 @@ export function reliefPixels(picture: Picture, kind: Relief = "body"): Picture {
           if (nx < 0 || nx >= W) continue;
           const at = (ny * W + nx) * 4;
           if (flat[at + 3] === 0) continue;
-          const weight = (j === 0 ? 2 : 1) * (k === 0 ? 2 : 1);
+          const weight = (j === 0 ? 4 : 1) * (k === 0 ? 4 : 1);
           r += flat[at] * weight; g += flat[at + 1] * weight; b += flat[at + 2] * weight; a += weight;
         }
       }
@@ -233,19 +232,19 @@ export function reliefPixels(picture: Picture, kind: Relief = "body"): Picture {
       if (!floor && markAt(x, y) === 2) {
         // An eye or a gem keeps its own light, so a small face never loses its look.
         const at = i * 4;
-        out[at] = r * 1.08; out[at + 1] = g * 1.08; out[at + 2] = b * 1.08; out[at + 3] = (a / 16) * 255;
+        out[at] = r; out[at + 1] = g; out[at + 2] = b; out[at + 3] = (a / 36) * 255;
         continue;
       }
       const shine = Math.max(0, lit * 2 * nz - LIGHT[2]);
       const spread = Math.max(r, g, b) - Math.min(r, g, b);
-      const gloss = shine ** 10 * (spread < 60 ? 92 : 46) * (tone[i] > 0.2 ? 1 : 0.25) * (floor ? 0.18 : 1);
-      const back = Math.max(0, nx * 0.8 + ny * 0.35 - 0.35) * (floor ? 0 : 34);
+      const gloss = shine ** 10 * (spread < 60 ? 24 : 14) * (tone[i] > 0.2 ? 1 : 0.25) * (floor ? 0.18 : 1);
+      const back = Math.max(0, nx * 0.8 + ny * 0.35 - 0.35) * (floor ? 0 : 20);
       const ground = floor ? 1 : 1 - 0.16 * (y / H) ** 3;
       const out4 = i * 4;
       out[out4] = (r * (low + day * high) + gloss) * ground + back * 0.55;
       out[out4 + 1] = (g * (low - 0.01 + day * high) + gloss * 0.96) * ground + back * 0.6;
       out[out4 + 2] = (b * (low + 0.08 + day * (high - 0.1)) + gloss * 0.86) * ground + back;
-      out[out4 + 3] = (a / 16) * 255;
+      out[out4 + 3] = (a / 36) * 255;
     }
   }
   return { data: out, w: W, h: H };

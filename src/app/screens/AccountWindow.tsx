@@ -1,11 +1,12 @@
-import type { ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
-import { PixelText } from "../../game/art/pixelSvg";
+import { CharacterPortrait, PixelText } from "../../game/art/pixelSvg";
 import { createCharacterProfile, listProfiles, renameAccount, renameProfile, switchCharacterProfile } from "../../game/player/profiles";
 import { freezeSaves } from "../../game/player/storage";
 import { exportCurrentSaveCode, importSaveCode } from "../../game/player/saveCode";
 import type { BranchId, VocationId } from "../../game/types";
 import { cloudReady, leaveAccount } from "../../game/online/cloud";
+import { BodyPick } from "../../game/ui/BodyPick";
 import { useCloud } from "../hooks/useCloud";
 import type { App } from "../useGame";
 
@@ -18,6 +19,7 @@ export function AccountWindow({ app }: { app: App }) {
   } = app;
 
   const cloud = useCloud();
+  const [girl, setGirl] = useState(false);
 
   return showAccount && (
     <div className="map-overlay">
@@ -94,6 +96,19 @@ export function AccountWindow({ app }: { app: App }) {
         >
           {lang === "pt" ? "Salvar personagem" : "Save character"}
         </button>
+        <div className="account-field" data-testid="account-looks">
+          {lang === "pt" ? "Aparência" : "Looks"}
+          <CharacterPortrait equipment={gameRef.current.player.equipment} body={{ branch: gameRef.current.player.branch, girl: gameRef.current.player.girl }} />
+          <BodyPick
+            girl={gameRef.current.player.girl === true}
+            lang={lang}
+            onPick={(next) => {
+              const state = { ...gameRef.current, player: { ...gameRef.current.player, girl: next } };
+              gameRef.current = state;
+              setGame(state);
+            }}
+          />
+        </div>
         <div className="character-roster" data-testid="account-roster">
           {listProfiles().map((profile) => (
             <div key={profile.id} className={`roster-card${profile.active ? " is-active" : ""}`}>
@@ -141,6 +156,7 @@ export function AccountWindow({ app }: { app: App }) {
               value={newProfileName}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setNewProfileName(e.target.value)}
             />
+            <BodyPick girl={girl} lang={lang} onPick={setGirl} />
             <div className="account-picks" data-testid="create-branch-picks">
               {(
                 [
@@ -178,6 +194,7 @@ export function AccountWindow({ app }: { app: App }) {
                   vocation: newProfileVoc,
                   branch: newProfileBranch,
                   lang,
+                  girl,
                 });
                 if (!result.ok) {
                   speak(result.message);

@@ -1,4 +1,5 @@
 import { healThreat } from "../../game/adventure/groupLoot";
+import { spellPower } from "../../game/art/fx";
 import { useCallback, useRef } from "react";
 import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
 import { applyTaunt, planAid, receiveAid, TAUNT_HOLD_MS, TAUNT_MANA_COST, TAUNT_RADIUS, TAUNT_TURNS, tryCastExetaRes } from "../../game/combat/coop";
@@ -206,11 +207,11 @@ export function useParty(app: State & Feedback & MonsterTurn) {
       let { player } = trained;
       let { effects } = state;
       pushFx(player.x, player.y - 1, POWER_WORDS[spellId], "#ffb03a");
-      const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "level_up" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
+      const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "blessing" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
       const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!", prism: `PRISMA ${plan.amount}%` }[def.aid];
       if (def.aid === "heal" || def.aid === "regen") threatRef.current = healThreat(threatRef.current, playerIdRef.current, plan.amount * plan.targets.length);
       for (const target of plan.targets) {
-        pushCombatFx(fxKind, player.x, player.y, target.x, target.y);
+        pushCombatFx(fxKind, player.x, player.y, target.x, target.y, spellPower(def.spell));
         pushFx(target.x, target.y, label, "#16a34a");
         if (target.id === playerIdRef.current) {
           const mine = receiveAid(player, effects, def.aid, plan.amount);
@@ -307,7 +308,7 @@ export function useParty(app: State & Feedback & MonsterTurn) {
       turns: TAUNT_TURNS,
       updatedAt: Date.now(),
     });
-    pushCombatFx("shield_wave", result.player.x, result.player.y, result.player.x, result.player.y, 700);
+    pushCombatFx("shield_wave", result.player.x, result.player.y, result.player.x, result.player.y);
     pushFx(result.player.x, result.player.y, "EXETA RES", "#f5c542");
     const msg =
       curLang === "pt"

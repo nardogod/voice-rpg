@@ -1,5 +1,5 @@
 import { MATERIAL_VISUALS, buildItemIcon, buildSlotIcon } from "./itemIcons";
-import { buildMonster } from "./pixelSprites";
+import { monsterSprite } from "./sprites";
 import { solidUrl } from "./solid";
 import type { Pix } from "./pixelArt";
 import type { ItemDef, MaterialId } from "../types";
@@ -16,12 +16,12 @@ function flatUrl(pix: Pix): string {
 const portraits = new Map<string, string>();
 export function MonsterPicture({ id, size }: { id: string; size: number }) {
   let url = portraits.get(id);
-  if (!url) portraits.set(id, (url = solidUrl(buildMonster(id, 0, false))));
+  if (!url) portraits.set(id, (url = solidUrl(monsterSprite(id, 0, false))));
   return <img src={url} className="monster-portrait" width={size} height={size} alt="" draggable={false} />;
 }
 
-export function PixImage({ pix, size, className, item }: { pix: Pix; size: number; className: string; item?: string }) {
-  return <img data-item={item} src={className === "slot-silhouette" ? flatUrl(pix) : solidUrl(pix)} className={className} width={size} height={size} alt="" draggable={false} />;
+export function PixImage({ pix, size, className, item }: { pix: Pix | HTMLCanvasElement; size: number; className: string; item?: string }) {
+  return <img data-item={item} src={className === "slot-silhouette" && !(pix instanceof HTMLCanvasElement) ? flatUrl(pix) : solidUrl(pix)} className={className} width={size} height={size} alt="" draggable={false} />;
 }
 
 export function ItemIcon({ item, size = 32, qty = 1 }: { item: ItemDef; size?: number; qty?: number }) {

@@ -67,6 +67,8 @@ export interface PresencePacket {
   run?: string;
   /** Mastered crafts. Older versions do not send it. */
   cape?: number;
+  /** Looks only. Older versions do not send it. */
+  girl?: boolean;
   updatedAt: number;
 }
 
@@ -111,6 +113,8 @@ export interface FxPacket {
   toY: number;
   kind: CombatFxKind;
   damage: number;
+  /** How big the spell looks, 0 to 3. Older versions do not send it. */
+  power?: number;
   updatedAt: number;
 }
 
@@ -355,6 +359,7 @@ const FX_KINDS: CombatFxKind[] = [
   "shield_wave",
   "heal_sparkles",
   "regen_sparkles",
+  "blessing",
   "level_up",
 ];
 
@@ -443,6 +448,7 @@ export function presenceFromPlayer(
     equipment: equipmentIdsFromPlayer(player),
     light: activeLight(player, now),
     cape: capeTier(player),
+    ...(player.girl ? { girl: true } : {}),
     ...(player.run?.group ? { run: player.run.group } : {}),
     updatedAt: now,
   };
@@ -452,6 +458,7 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
   const equipment = equipmentFromIds(peer.equipment);
   return {
     cape: peer.cape ?? 0,
+    girl: peer.girl === true,
     vocation: peer.vocation,
     branch: peer.branch,
     level: peer.level,
@@ -563,7 +570,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
     }
 
     if (row.type === "chat") {
@@ -577,14 +584,14 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
 
     if (row.type === "fx") {
       const attackerId = asString(row.attackerId, 64);
-      const fromX = asInt(row.fromX, 0, 17);
-      const fromY = asInt(row.fromY, 0, 11);
-      const toX = asInt(row.toX, 0, 17);
-      const toY = asInt(row.toY, 0, 11);
+      const fromX = asInt(row.fromX, 0, MAP_W - 1);
+      const fromY = asInt(row.fromY, 0, MAP_H - 1);
+      const toX = asInt(row.toX, 0, MAP_W - 1);
+      const toY = asInt(row.toY, 0, MAP_H - 1);
       const kind = FX_KINDS.includes(row.kind as CombatFxKind) ? (row.kind as CombatFxKind) : null;
       const damage = asInt(row.damage, 0, 9999) ?? 0;
       if (!attackerId || fromX == null || fromY == null || toX == null || toY == null || !kind) return null;
-      return { type: "fx", packetId, id, attackerId, fromX, fromY, toX, toY, kind, damage, updatedAt };
+      return { type: "fx", packetId, id, attackerId, fromX, fromY, toX, toY, kind, damage, power: asInt(row.power, 0, 3) ?? 0, updatedAt };
     }
 
     if (row.type === "monster_hit") {

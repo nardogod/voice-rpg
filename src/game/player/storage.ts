@@ -72,6 +72,8 @@ export interface SavedProfile {
   name: string;
   vocation: VocationId;
   branch: BranchId;
+  /** Looks only. Older saves have none and stay as they were. */
+  girl?: boolean;
   level: number;
   xp: number;
   hp: number;
@@ -395,6 +397,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     name: String(raw.name || defaultProfileName(vocation)).slice(0, 24),
     vocation,
     branch,
+    ...(raw.girl === true ? { girl: true } : {}),
     level,
     xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
     hp: Math.max(0, Math.floor(Number(raw.hp) || stats.maxHp)),
@@ -429,6 +432,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     name: name.slice(0, 24) || defaultProfileName(state.player.vocation),
     vocation: state.player.vocation,
     branch: state.player.branch,
+    ...(state.player.girl ? { girl: true } : {}),
     level: state.player.level,
     xp: state.player.xp,
     hp: state.player.hp,
@@ -571,6 +575,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     ...fresh.player,
     vocation: profile.vocation,
     branch: profile.branch,
+    girl: profile.girl === true,
     level: profile.level,
     xp: profile.xp,
     nextXp: stats.nextXp,

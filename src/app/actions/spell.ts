@@ -3,7 +3,7 @@ import { lightTarget } from "../../game/combat/coop";
 import { MONSTERS } from "../../game/content/data";
 import { markElement } from "../../game/art/elementFx";
 import { spellElement } from "../../game/combat/elements";
-import { spellFxKind } from "../../game/art/fx";
+import { spellFxKind, spellPower } from "../../game/art/fx";
 import { randInt } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { healOver } from "../../game/combat/overheal";
@@ -131,7 +131,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
   if (POWER_WORDS[sp.id]) pushFx(prev.player.x, prev.player.y - 1, POWER_WORDS[sp.id], "#ffb03a");
 
   if (sp.light) {
-    pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
+    pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y, spellPower(sp));
     const msg = lightMessage(spName, sp, sp.light.minutes, true, curLang);
     ctx.spoken = msg;
     return { ...prev, player: nextPlayer, logs: addLog(logs, "system", msg), nextLogId: ctx.logId };
@@ -145,7 +145,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     const extra = over.grey > 0 ? (curLang === "pt" ? ` Sobrecura: +${over.grey} de vida cinza.` : ` Overheal: +${over.grey} grey life.`) : "";
     pushFx(nextPlayer.x, nextPlayer.y, `+${healAmt}`, "#16a34a");
     pushFlash(nextPlayer.x, nextPlayer.y, "#16a34a");
-    pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
+    pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y, spellPower(sp));
     const healMsg =
       curLang === "pt"
         ? `Você lançou ${spName} (-${sp.manaCost} MP) e curou ${over.healed} HP (${nextPlayer.hp}/${nextPlayer.maxHp}).${extra}`
@@ -178,7 +178,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     if (shield) nextPlayer.shieldTurns = shieldHits(sp);
     pushFx(nextPlayer.x, nextPlayer.y, shield ? "SHIELD" : sp.effect !== "rage" ? spName : curLang === "pt" ? "FÚRIA!" : "RAGE!", color);
     pushFlash(nextPlayer.x, nextPlayer.y, color);
-    pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
+    pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y, spellPower(sp));
     const what = shield
       ? curLang === "pt"
         ? `-50% dano recebido por ${sp.turns ?? 1} turno(s).`
@@ -228,7 +228,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
 
     pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, splatColor);
     pushFlash(activeMonster.x, activeMonster.y, splatColor);
-    pushCombatFx(spellFxKind(sp), prev.player.x, prev.player.y, activeMonster.x, activeMonster.y);
+    pushCombatFx(spellFxKind(sp), prev.player.x, prev.player.y, activeMonster.x, activeMonster.y, spellPower(sp));
     markElement(activeMonster.uid, spellElement(sp));
 
     logs = addLog(

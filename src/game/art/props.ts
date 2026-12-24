@@ -1,0 +1,68 @@
+import { TILE_GRID, VIEW_W } from "../content/data";
+import type { MaterialId, TileType } from "../types";
+import { ramp, type Figure } from "./figures/brush";
+import * as land from "./figures/land";
+import { hash } from "./pixelArt";
+import { figureCanvas } from "./sprite";
+
+/** Which drawing stands on which tile. */
+const made = new Map<string, HTMLCanvasElement>();
+const cut = (key: string, cx: number, foot: number, draw: () => Figure): HTMLCanvasElement => {
+  let sprite = made.get(key);
+  if (!sprite) made.set(key, (sprite = figureCanvas(draw().fit(cx, foot))));
+  return sprite;
+};
+
+/** Glowing crystals grow on some cave walls that face the player. */
+export function isCrystal(x: number, y: number): boolean {
+  return TILE_GRID[y]?.[x] === "cave_wall" && TILE_GRID[y + 1]?.[x] === "cave_floor" && x < VIEW_W * 2 && hash(x, y, 61) > (x < VIEW_W ? 0.86 : 0.72);
+}
+
+const ROCKY = land.VEIN;
+const NODES: Partial<Record<MaterialId, () => Figure>> = {
+  ore: () => land.vein(ROCKY, ramp("4c2010 a05428 d88a4a f4b878 ffe4c0")),
+  blackore: () => land.vein(ramp("0c0a12 221e2c 3c3648 5c5468 88809c"), ramp("2c1050 6830a8 a86af0 d4a8ff f8ecff")),
+  wood: () => land.log(ramp("1c120e 46301e 6e4e30 946e44 bc9864"), ramp("4c3018 94683c c8985c e8c98a fcecc0")),
+  ironwood: () => land.log(ramp("120c14 2c2230 4c3e50 6c5c70 94849c"), ramp("2c2438 5c5078 8c80b0 b7a7d8 e4dcfc")),
+  fiber: () => land.flax(ramp("14280c 2c5420 4c8434 74b050 a8d880"), ramp("202c60 4460a8 7090e0 a4bcf8 e4f0ff")),
+  moonfiber: () => land.flax(ramp("141c3c 2c4070 4c68a8 7c98d8 b4ccf8"), ramp("4c7488 90b8c8 c8e8f0 f0ffff ffffff")),
+};
+export const nodeSprite = (material: MaterialId): HTMLCanvasElement => cut(`node ${material}`, land.MIDDLE, land.FLOOR, NODES[material] ?? NODES.ore!);
+export const gravestoneSprite = (): HTMLCanvasElement => cut("grave", land.MIDDLE, land.FLOOR, land.gravestone);
+export const pineSprite = (): HTMLCanvasElement => cut("spruce1,0", 26, 84, () => land.spruce(1));
+export const treeSprite = (): HTMLCanvasElement => cut("oak1,0", 33, 75, () => land.oak(1));
+
+let openDoor: (x: number, y: number) => boolean = () => false;
+/** Dungeon doors and the chest follow the run of whoever is playing. */
+export function showOpenDoors(isOpen: (x: number, y: number) => boolean): void { openDoor = isOpen; }
+let gateOpen = false;
+/** The gate opens for each character on their own, so the drawing follows whoever is playing. */
+export function showGateOpen(open: boolean): void { gateOpen = open; }
+
+const standing = (key: string, draw: () => Figure) => cut(key, land.MIDDLE, land.FLOOR, draw);
+
+/** The standing object on a tile, or null. Sprites are centred and rest on the tile's bottom edge. */
+export function objectSprite(tile: TileType, x: number, y: number, now: number): HTMLCanvasElement | null {
+  switch (tile) {
+    case "tree": {
+      const kind = Math.floor(hash(x, y, 62) * 5);
+      const sway = [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(now / 480 + x * 0.7 + y * 1.3) % 8];
+      return kind >= 3 ? cut(`spruce${kind},${sway}`, 26, 84, () => land.spruce(kind, sway)) : cut(`oak${kind},${sway}`, 33, 75, () => land.oak(kind, sway));
+    }
+    case "cave_wall": return isCrystal(x, y) ? standing(`crystal${x % 2}`, () => land.crystal(x % 2)) : null;
+    case "cactus": return standing(`cactus${(x * 7 + y) % 6}`, () => land.cactus((x * 7 + y) % 6));
+    case "tomb": return standing("tomb", land.tomb);
+    case "tent": return cut("tent", 36, land.FLOOR, land.tent);
+    case "gate": return standing(`gate${gateOpen}`, () => land.gate(gateOpen));
+    case "crawl_door": return standing("stairs", () => land.arch("stairs"));
+    case "crawl_gate": { const open = openDoor(x, y); return standing(`bars${open}`, () => land.arch(open ? "open" : "bars")); }
+    case "chest": { const open = openDoor(x, y); return standing(`chest${open}`, () => land.chest(open)); }
+    case "dead_tree": { const kind = Math.floor(hash(x, y, 63) * 4); return cut(`dead${kind}`, 29, 69, () => land.deadTree(kind + 1)); }
+    case "torch": { const frame = (Math.floor(now / 130) + x) % 4; return cut(`torch${frame}`, 10, 43, () => land.torch(frame)); }
+    case "house": return cut(`house${y % 2}`, 42, 96, () => land.cottage(y % 2 ? "blue" : "red"));
+    case "merchant": return standing("stall", land.stall);
+    case "board": return cut("board", 20, 40, land.board);
+    case "fountain": { const frame = Math.floor(now / 180) % 4; return cut(`well${frame}`, 28, 53, () => land.well(frame)); }
+    default: return null;
+  }
+}

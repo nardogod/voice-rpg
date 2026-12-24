@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { ITEMS } from "../content/data";
 import { darker, hash, mix } from "../art/pixelArt";
 import { textPix } from "../art/pixelFont";
-import { characterSprite, monsterEyes } from "../art/pixelSprites";
-import { pineSprite, treeSprite } from "../art/pixelTiles";
+import { characterSprite, monsterEyes } from "../art/sprites";
+import { pineSprite, treeSprite } from "../art/props";
 import { glow as blob } from "../art/glow";
 import { DETAIL } from "../art/relief";
 import { solid } from "../art/solid";
@@ -13,6 +13,8 @@ import type { EquipmentState } from "../types";
 const W = 288;
 const H = 120;
 const GROUND = 96;
+/** A pixel of the figures, in pixels of this scene. */
+const FIT = 0.8;
 const FIRE = { x: 144, y: 98 };
 
 const wear = (head: string, armor: string, legs: string, boots: string, weapon: string, shield?: string): EquipmentState => ({
@@ -25,10 +27,10 @@ const wear = (head: string, armor: string, legs: string, boots: string, weapon: 
 });
 
 const HEROES = [
-  { x: 92, look: wear("orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_mace", "lord_shield"), facing: "east" },
-  { x: 117, look: wear("silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"), facing: "east" },
-  { x: 171, look: wear("arcane_hat", "arcane_robe", "silk_legs", "silk_boots", "lord_rod"), facing: "west" },
-  { x: 196, look: wear("leather_helmet", "leather_armor", "leather_legs", "leather_boots", "hunter_bow"), facing: "west" },
+  { x: 92, look: wear("orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_mace", "lord_shield"), facing: "east", body: { branch: "guardian" } },
+  { x: 117, look: wear("silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"), facing: "east", body: { branch: "elemental", girl: true } },
+  { x: 171, look: wear("arcane_hat", "arcane_robe", "silk_legs", "silk_boots", "lord_rod"), facing: "west", body: { branch: "classic" } },
+  { x: 196, look: wear("leather_helmet", "leather_armor", "leather_legs", "leather_boots", "hunter_bow"), facing: "west", body: { branch: "hunter", girl: true } },
 ] as const;
 
 function backdrop(): HTMLCanvasElement {
@@ -91,8 +93,9 @@ export function TitleScene({ tagline }: { tagline: string }) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const began = performance.now();
     let raf = 0;
-    /** The drawing with its volume, at the size it has in this small scene. */
-    const put = (sprite: HTMLCanvasElement, x: number, y: number) => ctx.drawImage(solid(sprite), x, y, sprite.width, sprite.height);
+    /** The drawing with its volume, standing on a point. */
+    const put = (sprite: HTMLCanvasElement, x: number, y: number) => ctx.drawImage(solid(sprite), x - (sprite.width * FIT) / 2, y - sprite.height * FIT, sprite.width * FIT, sprite.height * FIT);
+    const look = (eyes: HTMLCanvasElement, x: number, y: number) => ctx.drawImage(eyes, x - (eyes.width * FIT) / 2, y - eyes.height * FIT, eyes.width * FIT, eyes.height * FIT);
     const paint = (now: number) => {
       ctx.setTransform(DETAIL, 0, 0, DETAIL, 0, 0);
       ctx.globalAlpha = 1;
@@ -103,7 +106,7 @@ export function TitleScene({ tagline }: { tagline: string }) {
         ctx.fillRect(Math.floor(hash(i, 1, 21) * W), Math.floor(hash(i, 2, 22) * 56), 1, 1);
       }
       ctx.globalAlpha = 1;
-      for (const [x, y, kind] of [[2, 60, 1], [30, 66, 0], [58, 64, 1], [216, 65, 1], [240, 68, 0], [264, 62, 1], [-14, 70, 0]] as const) put(kind ? pine : tree, x, y);
+      for (const [x, y, kind] of [[70, 97, 1], [216, 96, 1], [42, 101, 0], [244, 102, 0], [14, 104, 1], [272, 105, 1], [-4, 112, 0]] as const) put(kind ? pine : tree, x, y);
       // Shade over the wood, so the fire is the one bright spot.
       ctx.globalCompositeOperation = "multiply";
       const dark = ctx.createRadialGradient(FIRE.x, FIRE.y, 14, FIRE.x, FIRE.y, 118);
@@ -119,16 +122,16 @@ export function TitleScene({ tagline }: { tagline: string }) {
       ctx.fillRect(0, 60, W, H - 60);
       ctx.globalCompositeOperation = "source-over";
       const blink = Math.floor(now / 170) % 23;
-      if (blink > 1) ctx.drawImage(monsterEyes("orc_warlord", 0, false), 15, 72);
-      if (blink !== 9) ctx.drawImage(monsterEyes("wolf", 0, true), 226, 84);
-      if (blink !== 15) ctx.drawImage(monsterEyes("wolf", 0, false), 58, 90);
+      if (blink > 1) look(monsterEyes("orc_warlord", 0, false), 28, 112);
+      if (blink !== 9) look(monsterEyes("wolf", 0, true), 232, 110);
+      if (blink !== 15) look(monsterEyes("wolf", 0, false), 60, 112);
 
       HEROES.forEach((hero, i) => {
         const breath = Math.floor(now / 560 + i * 0.6) % 2 === 0 ? "idle" : "breathe";
         ctx.fillStyle = "rgba(8, 6, 18, 0.45)";
         ctx.fillRect(hero.x - 7, GROUND + 9 + (i % 3 ? 4 : 0), 14, 3);
-        const sprite = characterSprite(hero.look, hero.facing, breath);
-        put(sprite, Math.round(hero.x - sprite.width / 2), GROUND + 12 + (i % 3 ? 4 : 0) - sprite.height);
+        const sprite = characterSprite(hero.look, hero.facing, breath, 0, hero.body);
+        put(sprite, hero.x, GROUND + 12 + (i % 3 ? 4 : 0));
       });
 
       ctx.fillStyle = "#4d311f";

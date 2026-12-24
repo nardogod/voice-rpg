@@ -6,7 +6,7 @@ import {
 import { MONSTERS } from "../content/data";
 import { MaterialIcon } from "../art/icons";
 import { hash, mix, smoothNoise } from "../art/pixelArt";
-import { characterSprite, monsterSprite } from "../art/pixelSprites";
+import { characterSprite, monsterSprite } from "../art/sprites";
 import { solidUrl } from "../art/solid";
 import { PixelText } from "../art/pixelSvg";
 import { MATERIALS } from "../player/progress";
@@ -246,7 +246,7 @@ export function DungeonWindow({ game, lang, nowMs, onStart, onClaim, onClose }: 
             );
           })}
           <span className="dungeon-hero" style={{ left: `${dungeonById(here).at[0]}%`, top: `${dungeonById(here).at[1]}%` }}>
-            <Sprite make={() => characterSprite(game.player.equipment, "south", "idle")} size={40} />
+            <Sprite make={() => characterSprite(game.player.equipment, "south", "idle", 0, { branch: game.player.branch, girl: game.player.girl })} size={40} />
           </span>
         </div>
         {hunt ? (

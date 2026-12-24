@@ -1,6 +1,7 @@
 import { ITEMS, type NpcId } from "../content/data";
-import { Pix, mix } from "./pixelArt";
-import { buildCharacter } from "./pixelSprites";
+import { EMPTY, blend } from "./figures/brush";
+import { dressed, type Body } from "./figures/dress";
+import { figureCanvas } from "./sprite";
 import type { EquipmentState, ItemDef } from "../types";
 
 /** Clothes in any colour, on the same paper doll the players use. */
@@ -18,24 +19,21 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   salim: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f2ece0", "#c98a4a", "#d9483f"), armor: dyed(ITEMS.mage_robe, "#d98a3a", "#7a2a62", "#ffe08a") }),
 };
 
-const cache = new Map<string, Pix>();
-
-export function buildNpc(id: NpcId, frame: number): Pix {
-  const key = `${id}|${frame}`;
-  let pix = cache.get(key);
-  if (!pix) {
-    pix = buildCharacter(OUTFITS[id](), "south", frame % 2 ? "breathe" : "idle");
-    // King Aldemar has been dead for a while.
-    if (id === "aldemar") pix.data.forEach((color, i) => color && (pix!.data[i] = mix(color, "#a8d8ff", 0.55)));
-    cache.set(key, pix);
-  }
-  return pix;
-}
+/** Who they are under the clothes. */
+const BODIES: Record<NpcId, Body> = {
+  maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },
+  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" },
+};
 
 const canvases = new Map<string, HTMLCanvasElement>();
 export function npcSprite(id: NpcId, frame: number): HTMLCanvasElement {
   const key = `${id}|${frame % 2}`;
   let sprite = canvases.get(key);
-  if (!sprite) canvases.set(key, (sprite = buildNpc(id, frame).toCanvas()));
+  if (!sprite) {
+    const figure = dressed(OUTFITS[id](), "south", frame % 2 ? "breathe" : "idle", 0, BODIES[id]);
+    // King Aldemar has been dead for a while.
+    if (id === "aldemar") figure.c.forEach((color, i) => { if (color !== EMPTY) figure.c[i] = blend(color, 0xa8d8ff, 0.55); });
+    canvases.set(key, (sprite = figureCanvas(figure)));
+  }
   return sprite;
 }
