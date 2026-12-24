@@ -464,3 +464,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 - Five wrong passwords close the account for two minutes. There is no e-mail: when a friend forgets, run `select voice_reset('Name', 'new password');` in the SQL editor.
 - The server keeps what the browser sends, so it does not stop cheating.
 - `scripts/cloud-server.ts` runs the real SQL in a local Postgres: `npx tsx scripts/cloud-server.ts serve 4300`, then build with `VITE_CLOUD_URL=http://localhost:4300 VITE_CLOUD_KEY=k`.
+
+## Recharging spells
+
+`effects.cooldowns` holds the turns left for each spell. It outlives the fight, death and a reload (`SavedProfile.cooldowns`). A round of combat takes one turn off, the end of a fight takes one, and with nobody to fight one goes every `IDLE_TURN_MS`. Changing class clears it. The AFK simulation (`autoFight.ts`) still starts every fight with everything ready.

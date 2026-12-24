@@ -90,6 +90,8 @@ export interface SavedProfile {
   quests: SavedQuest[];
   progress: ProgressState;
   light?: LightState | null;
+  /** Turns left for each spell, so that reloading the page is no shortcut. */
+  cooldowns?: Record<string, number>;
   /** Worn gear is stored in `equipment` only. Older saves listed it in the bag as well. */
   gearApart: true;
 }
@@ -422,8 +424,15 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     quests: serializeQuests(deserializeQuests(raw.quests)),
     progress: sanitizeProgress(raw.progress),
     light: sanitizeLight(raw.light),
+    cooldowns: sanitizeCooldowns(raw.cooldowns),
     gearApart: true,
   };
+}
+
+const LONGEST_WAIT = 20;
+function sanitizeCooldowns(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(Object.entries(raw).slice(0, 40).flatMap(([id, left]) => (Number.isInteger(left) && left > 0 ? [[id, Math.min(LONGEST_WAIT, left as number)]] : [])));
 }
 
 export function profileFromState(state: GameState, id = state.profileId, name = state.profileName): SavedProfile {
@@ -449,6 +458,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     quests: serializeQuests(state.quests),
     progress: sanitizeProgress(state.player.progress),
     light: sanitizeLight(state.player.light),
+    cooldowns: sanitizeCooldowns(state.effects.cooldowns),
     gearApart: true,
   };
 }
@@ -607,6 +617,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     hunt: profile.hunt,
     huntReport: profile.huntReport,
     gravestones: deserializeGravestones(profile.gravestones),
+    effects: { ...fresh.effects, cooldowns: sanitizeCooldowns(profile.cooldowns) },
     quests: deserializeQuests(profile.quests),
     player: (() => {
       const ready = retailor(ensureGuardianClub(cleaned.player));

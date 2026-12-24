@@ -157,7 +157,7 @@ export function kite(ctx: ActionContext): GameState {
       quests: victory.quests,
       activeMonsterUid: null,
       combatTurn: null,
-      effects: effectsAfterFight(prev.effects),
+      effects: effectsAfterFight(prev.effects, nextEffects.cooldowns),
       logs: addLog(addLog(prev.logs, "combat", hitText), "loot", victory.lootLines.join(" ")),
       nextLogId: ctx.logId,
     };

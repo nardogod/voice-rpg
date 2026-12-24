@@ -9,7 +9,7 @@ import { executeMonsterAction, MONSTER_ACTION_GAP_MS, type MonsterActionResult }
 import { playDeathSfx, playEnemyHitSfx, playVictorySfx } from "../../game/audio/sfx";
 import type { GameState, Lang, LogEntry, MapMonster, PlayerState } from "../../game/types";
 import type { RemotePeer } from "../../game/online/multiplayer";
-import { decayControlEffects, effectsAfterFight, EMPTY_EFFECTS, tickCombatEffects } from "../../game/combat/vocations";
+import { decayControlEffects, effectsAfterFight, EMPTY_EFFECTS, tickCombatEffects, tickCooldowns } from "../../game/combat/vocations";
 import { SPLAT_COLORS } from "../shared";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
@@ -197,7 +197,7 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                   : finished
                     ? startCombatTurn(autoAttack, beatState.player, nextEffects.slowTicks > 0, nextEffects.hasteTicks > 0)
                     : { ...(beatState.combatTurn ?? startCombatTurn(autoAttack, beatState.player)), actionsLeft: 0, waitingCounter: true },
-                effects: result.player.dead ? EMPTY_EFFECTS : nextEffects,
+                effects: result.player.dead ? { ...EMPTY_EFFECTS, cooldowns: nextEffects.cooldowns } : nextEffects,
                 logs,
                 nextLogId: logId,
               };
@@ -301,7 +301,7 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                 ...deadState,
                 activeMonsterUid: result.player.dead ? null : prev.activeMonsterUid,
                 combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack), prev.player, result.effects.slowTicks > 1, result.effects.hasteTicks > 1),
-                effects: result.player.dead ? EMPTY_EFFECTS : decayControlEffects(result.effects),
+                effects: result.player.dead ? { ...EMPTY_EFFECTS, cooldowns: tickCooldowns(result.effects.cooldowns) } : decayControlEffects(result.effects),
                 logs,
                 nextLogId: logId,
               };

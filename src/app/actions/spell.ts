@@ -17,7 +17,7 @@ import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells
 import { healPowerBonus, spellPowerBonus } from "../../game/combat/stats";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
 import {
-  cooldownLeft, DETONATE_NEEDS, drainedHealth, effectsAfterCast, effectsAfterFight, lacksCurses, madnessHeal, ownPrice,
+  cooldownLeft, IDLE_TURN_MS, startCooldown, DETONATE_NEEDS, drainedHealth, effectsAfterCast, effectsAfterFight, lacksCurses, madnessHeal, ownPrice,
   sharedLight, shieldHits, spellHit,
 } from "../../game/combat/vocations";
 import { extraActionMessage, SPLAT_COLORS } from "../shared";
@@ -62,6 +62,15 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
 
   if (activeMonster && prev.effects.muteTicks > 0) {
     const msg = curLang === "pt" ? "REGRA BLOQUEADA: Você está silenciado neste turno. Ataque ou use uma poção." : "RULE BLOCKED: You are silenced this turn. Attack or drink a potion.";
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
+  }
+
+  const waitIdle = activeMonster ? 0 : cooldownLeft(prev.effects, sp.id);
+  if (waitIdle > 0) {
+    const seconds = Math.ceil((waitIdle * IDLE_TURN_MS) / 1000);
+    const msg = curLang === "pt" ? `${spName} ainda não está pronta. Fora de luta, espere uns ${seconds} segundos.` : `${spName} is not ready. Out of a fight, wait about ${seconds} seconds.`;
     ctx.spoken = msg;
     queueSfx(playBlockedSfx);
     return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
@@ -169,6 +178,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     return {
       ...prev,
       player: nextPlayer,
+      effects: startCooldown(prev.effects, sp, prev.player),
       logs,
       nextLogId: ctx.logId,
     };
@@ -195,7 +205,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     return {
       ...prev,
       player: nextPlayer,
-      effects: sp.effect === "prism" ? effectsAfterCast(prev.effects, sp, prev.player) : prev.effects,
+      effects: sp.effect === "prism" ? effectsAfterCast(prev.effects, sp, prev.player) : startCooldown(prev.effects, sp, prev.player),
       logs,
       nextLogId: ctx.logId,
     };
@@ -265,7 +275,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
         quests: victory.quests,
         activeMonsterUid: null,
         combatTurn: null,
-        effects: effectsAfterFight(prev.effects),
+        effects: effectsAfterFight(prev.effects, nextEffects.cooldowns),
         logs,
         nextLogId: ctx.logId,
       };

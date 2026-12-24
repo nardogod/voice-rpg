@@ -16,6 +16,8 @@ import {
   BASIC_SCALE,
   basicHit,
   cooldownLeft,
+  effectsAfterFight,
+  effectsAtStart,
   drainedHealth,
   effectsAfterCast,
   spellHit,
@@ -301,6 +303,18 @@ assert(basicHit(cried, 10) === 15 && cooldownLeft(cried, "battle_cry") === 5, "b
 let resting = cried;
 for (let turn = 0; turn < 5; turn += 1) resting = decayControlEffects(resting);
 assert(cooldownLeft(resting, "battle_cry") === 0 && resting.rageTicks === 0, "buffs and waits run out");
+const won = effectsAfterFight(cried);
+assert(cooldownLeft(won, "battle_cry") === 4 && won.rageTicks === 0, "winning a fight spends one turn of the wait and does not clear it");
+assert(cooldownLeft(effectsAtStart(won), "battle_cry") === 4, "the next fight starts with the wait that was left");
+assert(cooldownLeft(effectsAfterFight(EMPTY_EFFECTS, cried.cooldowns), "battle_cry") === 4, "the spell that kills has to recharge as well");
+{
+  const mid = createInitialState("knight", true, "pt", "berserker");
+  localStorage.setItem(SAVE_KEY, "");
+  saveGameProgress({ ...mid, profileId: "wait", profileName: "Espera", effects: { ...EMPTY_EFFECTS, cooldowns: { battle_cry: 3, broken: -2, wild: 999 } } });
+  const back = applyPersistedProgress(createInitialState("knight", true, "pt", "berserker"));
+  assert(cooldownLeft(back.effects, "battle_cry") === 3 && cooldownLeft(back.effects, "broken") === 0 && cooldownLeft(back.effects, "wild") === 20, "reloading the page does not recharge spells", back.effects.cooldowns);
+  localStorage.setItem(SAVE_KEY, "");
+}
 const target = createInitialState("knight", true, "pt", "berserker").player;
 const foe = { uid: "t", templateId: "orc", x: target.x + 1, y: target.y, hp: 99, maxHp: 99 };
 const blow = (weakened: boolean) => simulateMonsterTurn({ player: { ...target, hp: 500, maxHp: 500 }, monster: foe, monsters: [foe], effects: { ...EMPTY_EFFECTS, weakTicks: weakened ? 1 : 0 } }).player.hp;

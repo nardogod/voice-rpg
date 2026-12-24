@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { IDLE_TURN_MS, tickCooldowns } from "../../game/combat/vocations";
 import { secondsLeft } from "../../game/adventure/crawl";
 import { MONSTERS } from "../../game/content/data";
 import { getZoneAt } from "../../game/helpers";
@@ -176,6 +177,21 @@ export function useGameLoop(app: State) {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [fading]);
+
+  // Spells go on recharging between fights, one turn at a time.
+  const recharging = game.started && !game.activeMonsterUid && Object.keys(game.effects.cooldowns).length > 0;
+  useEffect(() => {
+    if (!recharging) return;
+    const timer = window.setInterval(() => {
+      setGame((prev) => {
+        if (prev.activeMonsterUid) return prev;
+        const next = { ...prev, effects: { ...prev.effects, cooldowns: tickCooldowns(prev.effects.cooldowns) } };
+        gameRef.current = next;
+        return next;
+      });
+    }, IDLE_TURN_MS);
+    return () => window.clearInterval(timer);
+  }, [recharging]);
 
   useEffect(() => {
     if (!game.hunt) return;

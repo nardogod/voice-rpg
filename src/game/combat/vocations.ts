@@ -248,9 +248,17 @@ export function raisePrism(effects: CombatEffects, share: number, own = false): 
 }
 
 /** What is left when a fight ends. */
-export function effectsAfterFight(before: CombatEffects): CombatEffects {
-  return before.prismTicks > 0 ? { ...EMPTY_EFFECTS, prismTicks: before.prismTicks, prismShare: before.prismShare, prismMana: before.prismMana } : EMPTY_EFFECTS;
+export function effectsAfterFight(before: CombatEffects, cooldowns = before.cooldowns): CombatEffects {
+  const next = { ...EMPTY_EFFECTS, cooldowns: tickCooldowns(cooldowns) };
+  return before.prismTicks > 0 ? { ...next, prismTicks: before.prismTicks, prismShare: before.prismShare, prismMana: before.prismMana } : next;
 }
+
+/** One turn of waiting. The blow that ends a fight ends a turn as well. */
+export const tickCooldowns = (cooldowns: CombatEffects["cooldowns"]): CombatEffects["cooldowns"] =>
+  Object.fromEntries(Object.entries(cooldowns).flatMap(([id, left]) => (left > 1 ? [[id, left - 1]] : [])));
+
+/** Spells recharge in and out of a fight. With nobody to fight, a turn is this long. */
+export const IDLE_TURN_MS = 4000;
 
 export const MAX_CURSES = 5;
 /** Without a new curse or spell for this many turns, all of them fall. */
@@ -312,7 +320,11 @@ export function effectsAfterCast(effects: CombatEffects, spell: SpellDef, caster
   if (caster?.branch === "curse" && spell.id === DETONATOR) next = { ...next, curseStacks: 0, curseTicks: 0 };
   if (caster?.branch === "elemental" && caster.progress.path === "ice" && spellElement(spell) === "ice") next = { ...next, weakTicks: spell.effect === "weaken" ? next.weakTicks + 1 : next.weakTicks, snareTicks: spell.effect === "snare" ? next.snareTicks + 1 : next.snareTicks };
   if (caster) next = layCurse(lastingControl(effects, next, spell, caster, templateId), caster, 0);
-  return spell.cooldown ? { ...next, cooldowns: { ...next.cooldowns, [spell.id]: pathCooldown(caster, spell, spellElement(spell)) } } : next;
+  return startCooldown(next, spell, caster);
+}
+
+export function startCooldown(effects: CombatEffects, spell: SpellDef, caster?: PlayerState): CombatEffects {
+  return spell.cooldown ? { ...effects, cooldowns: { ...effects.cooldowns, [spell.id]: pathCooldown(caster, spell, spellElement(spell)) } } : effects;
 }
 
 export function cooldownLeft(effects: CombatEffects, spellId: string): number {
@@ -422,7 +434,7 @@ export function sharedLight(player: PlayerState, spell: SpellDef, damage: number
 
 /** A party buff cast before the fight is still there when it starts. */
 export function effectsAtStart(before: CombatEffects): CombatEffects {
-  return { ...effectsAfterFight(before), rageTicks: before.rageTicks, regenTicks: before.regenTicks };
+  return { ...effectsAfterFight(before), cooldowns: before.cooldowns, rageTicks: before.rageTicks, regenTicks: before.regenTicks };
 }
 
 /** Strongest direct hit ready right now, for actions that pick a spell on their own. */
@@ -487,7 +499,7 @@ export function decayControlEffects(effects: CombatEffects): CombatEffects {
     muteTicks: Math.max(0, effects.muteTicks - 1),
     prismTicks: Math.max(0, effects.prismTicks - 2),
     ...(effects.curseTicks > 1 ? { curseTicks: effects.curseTicks - 1 } : { curseTicks: 0, curseStacks: 0 }),
-    cooldowns: Object.fromEntries(Object.entries(effects.cooldowns).flatMap(([id, left]) => (left > 1 ? [[id, left - 1]] : []))),
+    cooldowns: tickCooldowns(effects.cooldowns),
   };
 }
 

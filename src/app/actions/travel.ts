@@ -7,7 +7,7 @@ import { castRecall, fleeChance } from "../../game/combat/escape";
 import { POWER_WORDS } from "../../game/voice/powerWords";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
 import type { GameState } from "../../game/types";
-import { EMPTY_EFFECTS, effectsAfterFight } from "../../game/combat/vocations";
+import { EMPTY_EFFECTS, effectsAfterFight, tickCooldowns } from "../../game/combat/vocations";
 import { webbedMessage } from "../shared";
 import type { ActionContext, ActionOf } from "./context";
 
@@ -74,7 +74,7 @@ export function flee(ctx: ActionContext): GameState {
       ...prev,
       activeMonsterUid: null,
       combatTurn: null,
-      effects: EMPTY_EFFECTS,
+      effects: { ...EMPTY_EFFECTS, cooldowns: tickCooldowns(prev.effects.cooldowns) },
       logs: addLog(prev.logs, "narrator", msg),
       nextLogId: ctx.logId,
     };

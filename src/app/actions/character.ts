@@ -68,7 +68,7 @@ export function respawn(ctx: ActionContext): GameState {
     player: respawned,
     activeMonsterUid: null,
     combatTurn: null,
-    effects: EMPTY_EFFECTS,
+    effects: { ...EMPTY_EFFECTS, cooldowns: prev.effects.cooldowns },
     logs: addLog(prev.logs, "narrator", msg),
     nextLogId: ctx.logId,
   };
