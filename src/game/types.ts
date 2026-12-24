@@ -523,6 +523,8 @@ export interface ProgressState {
   /** The single trade of old: `crafts` starts from it. */
   craftXp: number;
   /** Experience in each craft of the workshop. */
+  /** What the quest arrow follows: a quest, "contract" or "off". Unset, it goes with the goal card. */
+  follow?: string;
   crafts?: Partial<Record<CraftId, number>>;
   /** Best tool made for each trade, from 1 to 5. */
   tools?: Partial<Record<TradeId, number>>;
@@ -751,6 +753,7 @@ export type GameAction =
   | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }
   | { type: "choose_path"; path: PathId }
+  | { type: "follow"; quest: string | null }
   | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }

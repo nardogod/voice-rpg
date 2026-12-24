@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-24-arrow",
+    date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
+    title: { pt: "Siga a Seta", en: "Follow the Arrow" },
+    groups: [
+      {
+        title: { pt: "Missões no mapa", en: "Quests on the map" },
+        lines: {
+          pt: ["Uma seta dourada ao lado do personagem mostra o caminho da missão, mesmo passando por outras regiões.", "Monstros de uma missão ou tarefa de caça têm uma seta dourada sobre a cabeça. Os das metas da vila, uma prateada.", "Em História ou Caça, toque em Seguir para escolher a missão. Diga \"desligar seta\" ou \"ligar seta\"."],
+          en: ["A golden arrow beside your character shows the way to the quest, even across regions.", "Monsters of a quest or hunt task have a golden arrow overhead. Those of the village goals, a silver one.", "In Story or Hunt, tap Follow to pick the quest. Say \"hide arrow\" or \"show arrow\"."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-24-workshop",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
     title: { pt: "A Oficina Cresceu", en: "The Workshop Grew" },

@@ -1,3 +1,4 @@
+import { setFollow } from "../../game/adventure/guide";
 import { canCarry, overweightMessage } from "../../game/player/capacity";
 import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
 import { ITEMS } from "../../game/content/data";
@@ -187,4 +188,12 @@ export function useDepot(ctx: ActionContext, action: ActionOf<"depot_deposit" | 
     logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
     nextLogId: ctx.logId,
   };
+}
+
+/** Picks what the quest arrow follows. It works anywhere. */
+export function follow(ctx: ActionContext, action: ActionOf<"follow">): GameState {
+  const result = setFollow(ctx.prev.player, action.quest, ctx.curLang);
+  ctx.spoken = result.message;
+  ctx.queueSfx(playUiSfx);
+  return { ...ctx.prev, player: result.player, logs: ctx.addLog(ctx.prev.logs, "narrator", result.message), nextLogId: ctx.logId };
 }

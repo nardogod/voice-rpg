@@ -15,7 +15,7 @@ import { equip, unequip, useItem } from "./gear";
 import { kite } from "./kite";
 import { move } from "./move";
 import { castSpell } from "./spell";
-import { answerQuest, buy, rest, useDepot, workInTown } from "./town";
+import { answerQuest, buy, rest, useDepot, follow, workInTown } from "./town";
 import { crawl, flee, friendStruck, packFell, recall, roll } from "./travel";
 import { endTurn, stopAuto } from "./turn";
 
@@ -140,6 +140,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return useDepot(ctx, action);
     case "choose_perk":
       return pickPerk(ctx, action);
+    case "follow":
+      return follow(ctx, action);
     case "choose_path":
       return walkPath(ctx, action);
     case "gather":

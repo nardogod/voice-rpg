@@ -231,6 +231,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
+    ...(typeof source.follow === "string" && source.follow.length < 40 ? { follow: source.follow } : {}),
     ...filled("crafts", pick(source.crafts, (id) => (CRAFT_IDS as string[]).includes(id), 10_000_000)),
     ...filled("tools", pick(source.tools, (id) => ["mining", "woodcutting", "harvesting", "skinning"].includes(id), TIERS)),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),

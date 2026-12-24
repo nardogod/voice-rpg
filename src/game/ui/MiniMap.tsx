@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { NPCS, SCREENS, TILE_PX, VIEW_H, VIEW_W, WORLD_H, MAP_W } from "../content/data";
 import { sameScreen } from "../helpers";
 import { paintScreen } from "../art/render";
+import { questPrey, wayToQuest } from "../adventure/guide";
 import { npcMark, visibleSpots } from "../adventure/story";
 import type { GameState, Lang } from "../types";
 
@@ -31,7 +32,7 @@ function smallScreen(col: number, row: number): HTMLCanvasElement {
 /** Always in sight on a computer: the land around the character, who is near and who wants something. */
 export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers: { x: number; y: number }[]; lang: Lang; onOpen: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { player, monsters } = game;
+  const { player, monsters, quests } = game;
 
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
@@ -56,11 +57,15 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
       for (const spot of visibleSpots(player)) dot(spot.x, spot.y, "#7be08a", 4);
       for (const npc of NPCS) dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
     }
-    for (const m of monsters) if (sameScreen(m.x, m.y, player.x, player.y)) dot(m.x, m.y, "#ff5252", 4);
+    const prey = questPrey(player, quests);
+    for (const m of monsters) if (sameScreen(m.x, m.y, player.x, player.y)) dot(m.x, m.y, prey.get(m.templateId) === "quest" ? "#ffb52e" : "#ff5252", prey.get(m.templateId) === "quest" ? 6 : 4);
+    // The end of the way, held at the border while it is out of sight.
+    const goal = under ? null : wayToQuest(player, monsters)?.target;
+    if (goal) dot(Math.max(left, Math.min(left + SPAN_X - 1, goal.x)), Math.max(top, Math.min(top + SPAN_Y - 1, goal.y)), "#ffb52e", 10);
     for (const peer of peers) if (!under || sameScreen(peer.x, peer.y, player.x, player.y)) dot(peer.x, peer.y, "#5ad0ff", 6);
     dot(player.x, player.y, "#ffd84a", 8);
     dot(player.x, player.y, "#ffffff", 4);
-  }, [player, monsters, peers]);
+  }, [player, monsters, quests, peers]);
 
   return (
     <button type="button" className="mini-map" data-testid="mini-map" title={lang === "pt" ? "Abrir o mapa (M)" : "Open the map (M)"} onClick={onOpen}>

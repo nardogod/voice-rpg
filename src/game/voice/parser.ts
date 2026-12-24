@@ -404,6 +404,8 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:desistir|desisto|desiste|desistir da (?:masmorra|dungeon)|sair da (?:masmorra|dungeon)|give up|leave dungeon)$/.test(norm)) {
     return { type: "crawl_quit" };
   }
+  const arrow = norm.match(/^(?:(ligar|mostrar|desligar|tirar|esconder|show|hide) )?(?:a |the )?(?:seta|quest arrow|arrow)(?: d[ea]s? (?:missao|missoes|quest))?( off| on)?$/);
+  if (arrow) return { type: "follow", quest: /desligar|tirar|esconder|hide/.test(arrow[1] ?? "") || arrow[2] === " off" ? "off" : null };
   if (/^(?:refinar|refine)(?: tudo| all| everything)?$/.test(norm)) return { type: "refine" };
   const refined = norm.match(/^(?:refinar|fundir|serrar|tecer|curtir|refine|smelt) (.+)$/)?.[1];
   if (refined) {

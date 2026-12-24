@@ -1,3 +1,4 @@
+import { questPrey, wayToQuest, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
@@ -566,6 +567,51 @@ function drawAim(ctx: CanvasRenderingContext2D, from: Shift, to: Shift, now: num
   }
 }
 
+const QUEST_GOLD = "#ffb52e";
+/** A golden arrow head that hops over somebody or something a quest asks for. */
+function drawQuestMark(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, big = false, tone = QUEST_GOLD): void {
+  const size = big ? 5 : 3.5;
+  const top = y - size * 2 - Math.abs(Math.sin(now / 260)) * (big ? 5 : 3);
+  for (const [color, grow] of [["#1b1424", 2], [tone, 0]] as const) {
+    ctx.fillStyle = color;
+    for (let row = 0; row < 5; row += 1) ctx.fillRect(x - (5 - row) * size * 0.4 - grow, top + row * size * 0.4 - grow, (5 - row) * size * 0.8 + grow * 2, size * 0.4 + grow * 2);
+  }
+}
+
+let way: { at: number; key: string; way: Way | null } | null = null;
+/** The way is worked out again after each step, or twice a second. */
+function questWay(state: GameState, now: number): Way | null {
+  const { player } = state;
+  const key = `${player.x},${player.y},${player.progress.follow},${state.profileId}`;
+  if (!way || way.key !== key || now - way.at > 500 || now < way.at) way = { at: now, key, way: wayToQuest(player, state.monsters) };
+  return way.way;
+}
+
+/** Beside the character, an arrow turned to where the road goes; farther on, the place it leads to. */
+function drawQuestWay(ctx: CanvasRenderingContext2D, from: Shift, { path, steps, exit }: Way, onTarget: boolean, now: number): void {
+  if (path.length === 0 && steps === 0) return;
+  const last = path[path.length - 1];
+  if (last && steps > 1 && !onTarget) drawQuestMark(ctx, last.x * TILE_PX + 16, last.y * TILE_PX + 14, now, true);
+  if (steps <= 1) return;
+  // On the last tile of a screen the arrow keeps to the way out of it.
+  const next = path[Math.min(path.length - 1, 3)] ?? exit;
+  if (!next) return;
+  const angle = Math.atan2(next.y - from.y, next.x - from.x);
+  const reach = 25 + Math.sin(now / 240) * 3;
+  ctx.save();
+  ctx.translate(from.x * TILE_PX + 16 + Math.cos(angle) * reach, from.y * TILE_PX + 14 + Math.sin(angle) * reach);
+  ctx.rotate(angle);
+  for (const [color, line] of [["#1b1424", 5], [QUEST_GOLD, 0]] as const) {
+    ctx.beginPath();
+    ctx.moveTo(8, 0); ctx.lineTo(-5, -7); ctx.lineTo(-2, 0); ctx.lineTo(-5, 7);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (line) { ctx.strokeStyle = color; ctx.lineWidth = line; ctx.lineJoin = "round"; ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
 /** The small picture as it is: the maps are painted once and shrunk. */
 function drawFlat(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
   ctx.drawImage(sprite, x, y, wideOf(sprite), tallOf(sprite));
@@ -792,6 +838,8 @@ export function renderWorld(
     if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
   }
   for (const { door, level } of CRAWL_LIST) if (onScreen(door)) drawPixelText(ctx, String(level), door.x * TILE_PX + 16, door.y * TILE_PX - 30, threatColor(level, state.player.level), 3);
+  const prey = questPrey(state.player, state.quests);
+  const markOf = (m: MapMonster) => (prey.get(m.templateId) === "quest" ? QUEST_GOLD : "#b9c4d6");
   for (const { m, at } of monstersAt) {
     const px = snap(at.x * TILE_PX);
     const py = snap(at.y * TILE_PX);
@@ -800,6 +848,7 @@ export function renderWorld(
       // In the dark there is only a pair of eyes: bring a light to know what it is.
       const eyes = monsterEyes(m.templateId, Math.floor(now / 420 + m.x) % 2, state.player.x < m.x);
       if (Math.floor(now / 180 + m.x * 7) % 19 !== 0) drawStanding(ctx, eyes, px, py);
+      if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, py + 4, now, false, markOf(m));
       continue;
     }
     for (const aura of aurasOf(m.uid, active, state.effects, state.player.branch, now)) drawAura(ctx, aura, px, py, now);
@@ -816,9 +865,12 @@ export function renderWorld(
       }
     }
     drawPixelText(ctx, String(level), px + 16, top - 22, threatColor(level, state.player.level));
+    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, top - 28, now, false, markOf(m));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
   if (state.effects.webTicks > 0 && state.activeMonsterUid) drawAura(ctx, "web", snap(playerAt.x * TILE_PX), snap(playerAt.y * TILE_PX), now);
+  const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
+  if (quest) drawQuestWay(ctx, playerAt, quest, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   const overlayNow = Date.now();
   for (const { peer, at } of peersAt) {
     drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id));

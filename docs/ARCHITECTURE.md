@@ -480,3 +480,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 ## One tab at a time
 
 `player/tab.ts`: a tab writes its name in `voice-rpg-tab` when it loads (`claimTab` in `main.tsx`). `saveAccount` and the cloud ask `ownsTab()` right before writing, so an older tab stops at once, and `App` swaps its whole game for `TabTaken`. Another browser or device is the job of the account (`elsewhere` in `online/cloud.ts`).
+
+## Quest arrow
+
+`adventure/guide.ts`: `questPrey` says which creatures to mark (gold for quests and the hunt task, silver for village goals); `wayToQuest` searches the whole map on foot for the nearest target of the followed quest (`progress.follow`, or the goal card's quest when unset). `render.ts` draws the arrow and the marks, `MiniMap` the destination.

@@ -11,6 +11,7 @@ import { ItemsTab } from "./ItemsTab";
 import { ELEMENT_NAMES, elementTips } from "../combat/elements";
 import { getZoneAt, getZoneName } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
+import { FOLLOW_CONTRACT, FOLLOW_OFF, followed } from "../adventure/guide";
 import { QUESTS, STORY_TITLE, npcName, questParts, questStatus, rewardText, type QuestDef } from "../adventure/story";
 import { TRADES, tradeSkill } from "../player/gathering";
 import { GatherTab } from "./GatherTab";
@@ -132,6 +133,13 @@ export function JourneyModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const following = followed(player);
+  const followButton = (id: string) => (
+    <button type="button" className={`btn btn-compact${following === id ? " is-active" : ""}`} aria-pressed={following === id} data-testid={`follow-${id}`} onClick={() => onAction({ type: "follow", quest: id })}>
+      {following === id ? (pt ? "Seguindo" : "Following") : pt ? "Seguir" : "Follow"}
+    </button>
+  );
+
   const story = () => {
     const done = QUESTS.filter((quest) => quest.chapter && questStatus(player, quest) === "done").length;
     const chapters = QUESTS.filter((quest) => quest.chapter);
@@ -163,6 +171,7 @@ export function JourneyModal({
               </>
             ) : null}
           </div>
+          {running ? followButton(quest.id) : null}
         </div>
       );
     };
@@ -171,6 +180,12 @@ export function JourneyModal({
     side.sort((a, b) => rank[questStatus(player, a)] - rank[questStatus(player, b)] || a.level - b.level);
     return (
       <>
+        <div className="journey-row is-slim">
+          <div className="journey-copy"><span className="journey-reward">{pt ? "A seta dourada no mapa leva até a missão que você seguir. Monstros dela têm uma seta sobre a cabeça; os das metas da vila, uma prateada." : "The golden arrow on the map leads to the quest you follow. Its monsters have an arrow overhead; those of the village goals, a silver one."}</span></div>
+          <button type="button" className="btn btn-compact" data-testid="follow-toggle" onClick={() => onAction({ type: "follow", quest: progress.follow === FOLLOW_OFF ? null : FOLLOW_OFF })}>
+            {progress.follow === FOLLOW_OFF ? (pt ? "Ligar seta" : "Arrow on") : pt ? "Desligar" : "Turn off"}
+          </button>
+        </div>
         <div className="log-title">{STORY_TITLE[lang].toUpperCase()} · {done}/{chapters.length}</div>
         {chapters.map(row)}
         <div className="log-title">{pt ? "MISSÕES DO POVO" : "ERRANDS"}</div>
@@ -211,6 +226,7 @@ export function JourneyModal({
               <Meter value={active.progress} max={active.required} />
               {reward(active.templateId, active.required, active.elite)}
             </div>
+            {followButton(FOLLOW_CONTRACT)}
             <button type="button" className="btn btn-compact" onClick={() => onAction({ type: "contract_drop" })}>
               {pt ? "Largar" : "Drop"}
             </button>
