@@ -32,6 +32,7 @@ export function Controls({ app }: { app: App }) {
         <button
           type="button"
           className="btn"
+          title={lang === "pt" ? "Atacar" : "Attack"}
           onClick={() => {
             unlockAudio();
             runAction({ type: "attack" });
@@ -45,6 +46,7 @@ export function Controls({ app }: { app: App }) {
           type="button"
           className="btn"
           data-testid="exura-starter"
+          title={`${POWER_WORDS.exura} · ${STARTER_SPELL.manaCost} MP`}
           onClick={() => runAction({ type: "spell", spell: STARTER_SPELL })}
         >
           <kbd>2</kbd>
@@ -56,7 +58,8 @@ export function Controls({ app }: { app: App }) {
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn is-tool"
+          title={lang === "pt" ? "Poção HP" : "HP Potion"}
           onClick={() => drink("healHp")}
         >
           <kbd>5</kbd>
@@ -68,7 +71,8 @@ export function Controls({ app }: { app: App }) {
         </button>
         <button
           type="button"
-          className="btn"
+          className="btn is-tool"
+          title={lang === "pt" ? "Poção MP" : "MP Potion"}
           onClick={() => drink("healMana")}
         >
           <kbd>6</kbd>
@@ -78,7 +82,7 @@ export function Controls({ app }: { app: App }) {
             <small>x{quickPotion(game.player, "healMana").qty}</small>
           </span>
         </button>
-        <button type="button" className="btn" onClick={() => runAction({ type: "flee" })}>
+        <button type="button" className="btn is-tool" title={lang === "pt" ? "Fugir" : "Flee"} onClick={() => runAction({ type: "flee" })}>
           <kbd>7</kbd>
           <ItemIcon item={ITEMS.leather_boots} size={24} />
           <span>
@@ -86,7 +90,7 @@ export function Controls({ app }: { app: App }) {
             {activeMonster ? <small data-testid="flee-chance">{fleeChance(game.player, activeMonster.templateId, game.effects)}%</small> : null}
           </span>
         </button>
-        <button type="button" className="btn" data-testid="light-torch" onClick={() => runAction({ type: "use_item", itemQuery: "torch" })}>
+        <button type="button" className="btn is-tool" title={lang === "pt" ? "Tocha" : "Torch"} data-testid="light-torch" onClick={() => runAction({ type: "use_item", itemQuery: "torch" })}>
           <kbd>8</kbd>
           <ItemIcon item={ITEMS.torch} size={24} />
           <span>

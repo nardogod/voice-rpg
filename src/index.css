@@ -1529,6 +1529,10 @@ input {
   -webkit-line-clamp: 2;
 }
 
+.spell-bar small i {
+  font-style: normal;
+}
+
 .spell-bar small {
   margin-top: auto;
   color: var(--text-secondary);

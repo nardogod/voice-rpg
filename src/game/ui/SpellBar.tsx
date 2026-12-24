@@ -6,8 +6,10 @@ import { SpellIcon } from "../art/spellIcons";
 import type { BranchDef, GameState, Lang, SpellDef } from "../types";
 import { cooldownLeft } from "../combat/vocations";
 
-/** Keyboard keys in spell order. 1, 2 and 5 to 7 belong to attack, Exura, potions and flee. */
-export const SPELL_KEYS = ["3", "4", "q", "e", "r", "t", "f", "g"];
+/** Keyboard keys in spell order, enough for the longest list. 1, 2 and 5 to 8 belong to the quick buttons. */
+export const SPELL_KEYS = ["3", "4", "q", "e", "r", "t", "f", "g", "z", "x", "c", "v", "9", "0", "h", "n", "y", "u"];
+/** With more spells than this the computer bar stacks them in two rows, in the same height. */
+const ONE_ROW = 8;
 
 export interface PartySpell {
   id: string;
@@ -15,6 +17,9 @@ export interface PartySpell {
   manaCost: number;
   dim?: boolean;
   note?: string;
+  hint?: string;
+  /** Not for the fight: on a computer it sits with the potions, small. */
+  tool?: boolean;
   cast: () => void;
 }
 
@@ -44,25 +49,27 @@ export function SpellBar({
     hint: spell.name,
     manaCost: spell.manaCost,
     key: "",
+    tool: true,
     left: light?.kind === "spell" && light.radius === spell.light?.radius ? minutesLeft(light, Date.now()) : 0,
     cast: () => onCast(spell),
   }));
-  const slots: (PartySpell & { key: string; left?: number; hint?: string })[] = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" })), ...lights];
+  const slots: (PartySpell & { key: string; left?: number })[] = [...known, ...partySpells.map((spell) => ({ ...spell, key: "" })), ...lights];
   if (slots.length === 0) return null;
+  const packed = slots.filter((slot) => !slot.tool).length > ONE_ROW;
   return (
-    <div className="spell-bar" data-testid="spell-bar">
+    <div className={`spell-bar${packed ? " is-packed" : ""}`} data-testid="spell-bar">
       {slots.map((slot) => {
         const wait = cooldownLeft(game.effects, slot.id);
         const dim = wait > 0 || game.player.mana < slot.manaCost || slot.dim;
         return (
-          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}`} data-testid={`cast-${slot.id}`} title={slot.hint ?? slot.name} onClick={slot.cast}>
+          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}${slot.tool ? " is-tool" : ""}`} data-testid={`cast-${slot.id}`} title={[slot.name, slot.hint === slot.name ? "" : slot.hint, `${slot.manaCost} MP`].filter(Boolean).join(" · ")} onClick={slot.cast}>
             {slot.key ? <kbd>{slot.key.toUpperCase()}</kbd> : null}
             <span className="spell-art">
               <SpellIcon spellId={slot.id} size={32} />
               {wait > 0 ? <b>{wait}</b> : null}
             </span>
             <span className="spell-name">{slot.name}</span>
-            <small>{slot.note ? slot.note : slot.left ? `${slot.left} min` : `${slot.manaCost} MP`}</small>
+            <small>{slot.note ? slot.note : slot.left ? `${slot.left} min` : <>{slot.manaCost}<i> MP</i></>}</small>
           </button>
         );
       })}

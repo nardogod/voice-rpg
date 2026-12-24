@@ -435,6 +435,8 @@ From 1000 px of width on (`useWide`, `src/desktop.css`) the game fills the windo
 - `ItemCard.tsx` shows gear beside what is worn when the mouse is over it. Any `ItemIcon` in a side panel or window gets it, through `data-item`. `combat/compareGear.ts` dresses the character and asks the fight's own formulas, so forge and stars count.
 - `MiniMap.tsx` paints each screen once and keeps it.
 
+The bar of buttons is two short rows: a fight button takes both, a tool (`is-tool`: potions, flee, lights, the way home) takes one. Past eight spells (`is-packed`) the fight buttons take one row too, so the bar never grows and the world never shrinks. Names that would be cut give way to the icon, with the name in the tip.
+
 ## Accounts
 
 A name and a password bring the characters to any device. `supabase/accounts.sql` is the whole server: two closed tables and five functions that the public key may call. `online/cloudConfig.ts` holds the address and the public key; while they are empty the login does not show and saves stay on the device.

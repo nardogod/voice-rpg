@@ -15,6 +15,7 @@ import type { App } from "../useGame";
 export function SpellPanel({ app }: { app: App }) {
   const { game, lang, branch, activeMonster, runAction, castPartySpell, castExetaRes, openJourney } = app;
   const wide = useWide();
+  const recallCost = lang === "pt" ? `Mana toda, ${recallPrice(game.player)} ouro` : `All mana, ${recallPrice(game.player)} gold`;
 
   return (
     <>
@@ -23,7 +24,7 @@ export function SpellPanel({ app }: { app: App }) {
         branch={branch}
         lang={lang}
         partySpells={[
-          { id: RECALL_ID, name: POWER_WORDS.recall, manaCost: recallMana(game.player), dim: Boolean(activeMonster) || recallMinutes(game.player, Date.now()) > 0, note: recallMinutes(game.player, Date.now()) > 0 ? `${recallMinutes(game.player, Date.now())} min` : lang === "pt" ? `Mana toda, ${recallPrice(game.player)} ouro` : `All mana, ${recallPrice(game.player)} gold`, cast: () => runAction({ type: "recall" }) },
+          { id: RECALL_ID, name: POWER_WORDS.recall, manaCost: recallMana(game.player), dim: Boolean(activeMonster) || recallMinutes(game.player, Date.now()) > 0, note: recallMinutes(game.player, Date.now()) > 0 ? `${recallMinutes(game.player, Date.now())} min` : wide ? `${recallPrice(game.player)}g` : recallCost, hint: recallCost, tool: true, cast: () => runAction({ type: "recall" }) },
           ...(canCastExuraSio(game.player)
             ? PARTY_SPELLS.filter((entry) => hasLearnedSpell(game.player, entry.spell.id) && (!entry.branch || entry.branch === game.player.branch)).map(({ spell }) => ({
                 id: spell.id, name: POWER_WORDS[spell.id], manaCost: spell.manaCost, cast: () => { castPartySpell(spell.id); },
