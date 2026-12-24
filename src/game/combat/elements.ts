@@ -7,7 +7,7 @@ export const RESIST_FACTOR = 0.8;
 const SPELL_ELEMENTS: Partial<Record<DamageElement, string[]>> = {
   fire: ["fireball", "flame_wave", "meteor", "furnace", "sunfall", "explosive_arrow", "comet_arrow"],
   ice: ["ice_spike", "white_silence", "frostbite", "glacial_grip", "winter_crown"],
-  energy: ["energy_beam", "arcane_burst", "chain_lightning", "falling_star", "static_spark", "storm_eye"],
+  energy: ["energy_beam", "arcane_burst", "chain_lightning", "falling_star", "static_spark", "storm_eye", "unravel"],
   earth: ["poison", "plague", "thorn_lash", "vine_grip", "wild_storm", "ancient_roots", "poison_arrow", "envenom", "black_bloom", "hungry_grove", "mountain_wakes", "widows_kiss"],
   holy: ["holy_bolt", "divine_light", "judgement", "holy_strike", "oath_hammer", "noon_verdict"],
   death: ["life_drain", "hex", "death_strike", "blind", "shackles", "harvest"],

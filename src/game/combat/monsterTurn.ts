@@ -4,7 +4,7 @@ import { absorb } from "./overheal";
 import { incomingDamage } from "./stats";
 import { trainShielding } from "../player/skills";
 import type { CombatEffects, Lang, MapMonster, MonsterWit, PlayerState } from "../types";
-import { EMPTY_EFFECTS, curseDamage, poisonBite, thornDamage } from "./vocations";
+import { EMPTY_EFFECTS, curseDamage, mirrorShare, poisonBite, thornDamage } from "./vocations";
 
 export const MONSTER_ACTIONS_PER_TURN = 2;
 export const MONSTER_ACTION_GAP_MS = 400;
@@ -106,6 +106,8 @@ function applyHit(
   weakened: boolean,
   /** What a Prism holds back of this hit, and whether that feeds the player's mana. */
   prism = { share: 0, mana: false },
+  /** Under an oath no blow is the last. */
+  undying = false,
 ): Omit<MonsterActionResult, "effects"> {
   const tpl = MONSTERS[monster.templateId];
   const scaled = scaledMonsterAttack(rawAtk);
@@ -114,7 +116,7 @@ function applyHit(
   const rawDmg = whole - stopped;
   const trained = trainShielding(prism.mana ? { ...player, mana: Math.min(player.maxMana, player.mana + Math.ceil(stopped / 2)) } : player, lang);
   const { overheal, through } = absorb(trained.player, rawDmg);
-  const nextHp = Math.max(0, trained.player.hp - through);
+  const nextHp = Math.max(undying ? 1 : 0, trained.player.hp - through);
   const died = nextHp === 0;
   const name = lang === "pt" ? tpl.namePt : tpl.name;
   const text = died
@@ -196,13 +198,18 @@ function act(input: {
   const strike = (kind: "attack" | "special", ptLabel: string, enLabel: string, scale = 1, magical = false): MonsterActionResult => {
     const pack = has("pack") && monsters.some((other) => other.uid !== monster.uid && other.templateId === monster.templateId && other.hp > 0 && chebyshev(other.x, other.y, monster.x, monster.y) <= 3);
     const raw = input.rollAtk(tpl.minAtk, tpl.maxAtk) * scale * (effects.foeRage > 0 && scale <= 1 ? FOE_RAGE : 1) * (pack ? PACK_BONUS : 1) * heated * servants;
-    const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0, magical && effects.prismTicks > 0 ? { share: effects.prismShare, mana: effects.prismMana } : undefined);
+    const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0, magical && effects.prismTicks > 0 ? { share: effects.prismShare, mana: effects.prismMana } : undefined, effects.undyingTicks > 0);
     const thorns = hit.died || distance() > 1 ? 0 : Math.min(monster.hp, thornDamage(player, monster.templateId));
     if (thorns > 0) {
       monster = { ...monster, hp: monster.hp - thorns };
       hit.text += pt ? ` Os espinhos devolvem ${thorns} de veneno (HP ${monster.hp}/${monster.maxHp}).` : ` The thorns return ${thorns} poison (HP ${monster.hp}/${monster.maxHp}).`;
     }
-    return { ...hit, monster, monsters: replaceMonster(monsters, monster), effects, kind, thorns };
+    const mirrored = hit.died || effects.mirrorTicks === 0 ? 0 : Math.min(monster.hp, Math.ceil(hit.dmg * mirrorShare(player)));
+    if (mirrored > 0) {
+      monster = { ...monster, hp: monster.hp - mirrored };
+      hit.text += pt ? ` O reflexo devolve ${mirrored} (HP ${monster.hp}/${monster.maxHp}).` : ` The mirror returns ${mirrored} (HP ${monster.hp}/${monster.maxHp}).`;
+    }
+    return { ...hit, monster, monsters: replaceMonster(monsters, monster), effects, kind, thorns: thorns + mirrored };
   };
 
   /** Its own spell: half of a blow and something more. */

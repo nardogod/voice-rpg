@@ -7,7 +7,7 @@ import type { BranchDef, GameState, Lang, SpellDef } from "../types";
 import { cooldownLeft } from "../combat/vocations";
 
 /** Keyboard keys in spell order, enough for the longest list. 1, 2 and 5 to 8 belong to the quick buttons. */
-export const SPELL_KEYS = ["3", "4", "q", "e", "r", "t", "f", "g", "z", "x", "c", "v", "9", "0", "h", "n", "y", "u"];
+export const SPELL_KEYS = ["3", "4", "q", "e", "r", "t", "f", "g", "z", "x", "c", "v", "9", "0", "h", "n", "y", "u", "o", "p"];
 /** With more spells than this the computer bar stacks them in two rows, in the same height. */
 const ONE_ROW = 8;
 

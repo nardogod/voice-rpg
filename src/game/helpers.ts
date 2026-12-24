@@ -19,9 +19,9 @@ import { starterLearnedSpells } from "./player/spells";
 import { starterSkills } from "./player/skills";
 import { basicAttackBonus, combatStats, vocationPools } from "./combat/stats";
 import { equipBlock } from "./combat/weapons";
+import { EMPTY_EFFECTS } from "./combat/vocations";
 import type {
   BranchId,
-  CombatEffects,
   EquipSlot,
   EquipmentState,
   GameState,
@@ -36,35 +36,6 @@ import type {
   ZoneId,
 } from "./types";
 
-const EMPTY_EFFECTS: CombatEffects = {
-  curseStacks: 0,
-  curseTicks: 0,
-  poisonBites: false,
-  fleeTries: 0,
-  poisonTicks: 0,
-  bleedTicks: 0,
-  blindTicks: 0,
-  snareTicks: 0,
-  burnTicks: 0,
-  weakTicks: 0,
-  markTicks: 0,
-  rageTicks: 0,
-  regenTicks: 0,
-  foeGuard: 0,
-  foeCharge: 0,
-  foeRage: 0,
-  foeTurns: 0,
-  webTicks: 0,
-  dazeActions: 0,
-  venomTicks: 0,
-  slowTicks: 0,
-  minionTicks: 0,
-  foeFled: 0,
-  prismTicks: 0,
-  prismShare: 0,
-  prismMana: false,
-  cooldowns: {},
-};
 
 export function isWalkable(tile: TileType): boolean {
   return (

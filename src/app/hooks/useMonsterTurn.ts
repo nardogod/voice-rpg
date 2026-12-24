@@ -195,7 +195,7 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                 combatTurn: result.player.dead
                   ? null
                   : finished
-                    ? startCombatTurn(autoAttack, beatState.player, nextEffects.slowTicks > 0)
+                    ? startCombatTurn(autoAttack, beatState.player, nextEffects.slowTicks > 0, nextEffects.hasteTicks > 0)
                     : { ...(beatState.combatTurn ?? startCombatTurn(autoAttack, beatState.player)), actionsLeft: 0, waitingCounter: true },
                 effects: result.player.dead ? EMPTY_EFFECTS : nextEffects,
                 logs,
@@ -300,7 +300,7 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
               const next: GameState = {
                 ...deadState,
                 activeMonsterUid: result.player.dead ? null : prev.activeMonsterUid,
-                combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack), prev.player, result.effects.slowTicks > 1),
+                combatTurn: result.player.dead ? null : startCombatTurn(Boolean(prev.combatTurn?.autoAttack), prev.player, result.effects.slowTicks > 1, result.effects.hasteTicks > 1),
                 effects: result.player.dead ? EMPTY_EFFECTS : decayControlEffects(result.effects),
                 logs,
                 nextLogId: logId,

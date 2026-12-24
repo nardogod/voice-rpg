@@ -232,6 +232,22 @@ for (const [id, from, tile, main, accent] of [
   ["thousand_cuts", "fan_of_knives", "#5a1030", "#ffffff", "#ff7a9a"],
   ["comet_arrow", "explosive_arrow", "#1f2f5a", "#ffb03a", "#ffffff"],
   ["end_of_the_hunt", "prey_mark", "#3a1414", "#ffcf5a", "#ff4d3d"],
+  ["mirror_wall", "magic_shield", "#3f4a5a", "#eaf4ff", "#8fd0ff"],
+  ["bark_skin", "ward", "#3a2a1a", "#a87446", "#8ac926"],
+  ["final_oath", "guard", "#6a4a10", "#ffe08a", "#ffffff"],
+  ["guardian_light", "miracle", "#8a6a1c", "#fff6c8", "#ffb03a"],
+  ["blood_price", "blood_thirst", "#4a0a14", "#ff3b4a", "#ffd0c0"],
+  ["frenzy", "battle_cry", "#7a1a10", "#ff8a3c", "#ffe27a"],
+  ["quick_hands", "fan_of_knives", "#2a3a4a", "#eaf4ff", "#7fe3ff"],
+  ["inner_well", "harmony", "#143a5a", "#6ac4ff", "#eaffff"],
+  ["unravel", "arcane_burst", "#5a1450", "#ff7ad8", "#ffe0f4"],
+  ["dark_pact", "life_drain", "#24103a", "#a45cf0", "#ff5a6a"],
+  ["bound_shade", "blind", "#1a1230", "#8a6fd0", "#b8ff5a"],
+  ["absolution", "purity", "#2a5a5a", "#eaffff", "#7ff0c0"],
+  ["grove_beast", "ancient_roots", "#2a4a1a", "#a8713f", "#ffd84a"],
+  ["vanish", "smoke_bomb", "#1c1a3a", "#b7a7ff", "#ffffff"],
+  ["hunting_hawk", "eagle_eye", "#5a3a14", "#ffcf5a", "#ffffff"],
+  ["steady_aim", "prey_mark", "#2a4a2a", "#ffe27a", "#ff5a4a"],
 ] as const) SPELLS[id] = [tile, main, accent, SPELLS[from][3]];
 
 export const SPELL_ART_IDS = Object.keys(SPELLS);

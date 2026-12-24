@@ -77,6 +77,13 @@ export const EMPTY_EFFECTS: CombatEffects = {
   venomTicks: 0,
   slowTicks: 0,
   minionTicks: 0,
+  mirrorTicks: 0,
+  undyingTicks: 0,
+  hasteTicks: 0,
+  allyTicks: 0,
+  focus: 0,
+  sapTicks: 0,
+  muteTicks: 0,
   foeFled: 0,
   prismTicks: 0,
   prismShare: 0,
@@ -174,8 +181,55 @@ export function applySpellEffects(effects: CombatEffects, spell: SpellDef): Comb
   if (spell.effect === "weaken") return { ...effects, weakTicks: WEAKEN_TURNS };
   if (spell.effect === "mark") return { ...effects, markTicks: EFFECT_TURNS };
   if (spell.effect === "rage") return { ...effects, rageTicks: EFFECT_TURNS };
+  if (spell.effect === "reflect") return { ...effects, mirrorTicks: EFFECT_TURNS + 1 };
+  if (spell.id === "final_oath") return { ...effects, undyingTicks: 3, rageTicks: 3 };
+  if (spell.effect === "undying") return { ...effects, undyingTicks: 2 };
+  // The turn it is cast in does not count.
+  if (spell.effect === "haste") return { ...effects, hasteTicks: EFFECT_TURNS + 1 };
+  if (spell.effect === "ally") return { ...effects, allyTicks: ALLY_TURNS };
+  if (spell.effect === "focus") return { ...effects, focus: 1 };
+  if (spell.effect === "vanish") return { ...effects, focus: 1, blindTicks: Math.max(1, effects.blindTicks) };
+  if (spell.effect === "cleanse") return { ...effects, venomTicks: 0, webTicks: 0, slowTicks: 0, sapTicks: 0, muteTicks: 0 };
+  if (spell.effect === "combust") return { ...effects, burnTicks: 0, weakTicks: 0, snareTicks: 0, poisonTicks: 0 };
   if (spell.effect === "regen") return { ...effects, regenTicks: EFFECT_TURNS };
   return effects;
+}
+
+/** Share of a blow that a mirror sends back. */
+export const mirrorShare = (player: PlayerState): number => (player.branch === "guardian" ? 1 : 0.5);
+export const ALLY_TURNS = 4;
+export const FOCUS_BONUS = 1.5;
+export const COMBUST_BONUS = 1.6;
+/** What is left of the player's strength while a monster saps it. */
+export const SAPPED = 0.75;
+
+/** What a blow deals once the player's own state is counted. */
+const ownFactor = (effects: CombatEffects): number => (effects.focus > 0 ? FOCUS_BONUS : 1) * (effects.sapTicks > 0 ? SAPPED : 1);
+
+/** The blow is spent, whether it was a weapon or a spell. */
+export const spendFocus = (effects: CombatEffects): CombatEffects => (effects.focus > 0 ? { ...effects, focus: 0 } : effects);
+
+/** What a spell takes from the caster, or gives, besides its mana. Health paid this way never kills. */
+export function ownPrice(player: PlayerState, spell: SpellDef): PlayerState {
+  const pay = (share: number) => Math.max(1, player.hp - Math.ceil(player.maxHp * share));
+  const fill = (share: number) => Math.min(player.maxMana, player.mana + Math.round(player.maxMana * share));
+  if (spell.effect === "sacrifice") return { ...player, hp: pay(0.1) };
+  if (spell.effect === "tap") return { ...player, hp: pay(0.12), mana: fill(0.3) };
+  if (spell.effect === "meditate") return { ...player, mana: fill(0.3) };
+  if (spell.id === "final_oath") return { ...player, hp: Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.25)) };
+  return player;
+}
+
+export const ALLY_NAMES: Partial<Record<BranchId, { pt: string; en: string; element: DamageElement }>> = {
+  curse: { pt: "A sombra", en: "The shade", element: "death" },
+  naturalist: { pt: "A fera do bosque", en: "The beast of the grove", element: "earth" },
+  hunter: { pt: "O falcão", en: "The hawk", element: "physical" },
+};
+
+/** One strike of the ally. It learns from whoever called it. */
+export function allyHit(player: PlayerState, templateId?: string): number {
+  const stats = combatStats(player);
+  return Math.max(1, Math.round((5 + (player.vocation === "archer" ? stats.arq : stats.mag) / 6) * elementFactor(ALLY_NAMES[player.branch]?.element ?? "physical", templateId)));
 }
 
 /** Ten turns, five of the player and five of the monster. It outlives a fight, so it covers two short ones at most. */
@@ -250,7 +304,7 @@ function lastingControl(before: CombatEffects, next: CombatEffects, spell: Spell
 
 /** What a cast in combat leaves behind: its effect and the wait until it is ready again. */
 export function effectsAfterCast(effects: CombatEffects, spell: SpellDef, caster?: PlayerState, templateId?: string): CombatEffects {
-  let next = applySpellEffects(effects, spell);
+  let next = applySpellEffects(spell.kind === "damage" ? spendFocus(effects) : effects, spell);
   if (caster && spell.effect === "prism") next = raisePrism(next, prismShare(caster), true);
   if (caster?.branch === "curse" && spell.id === DETONATOR) next = { ...next, curseStacks: 0, curseTicks: 0 };
   if (caster?.branch === "elemental" && caster.progress.path === "ice" && spellElement(spell) === "ice") next = { ...next, weakTicks: spell.effect === "weaken" ? next.weakTicks + 1 : next.weakTicks, snareTicks: spell.effect === "snare" ? next.snareTicks + 1 : next.snareTicks };
@@ -280,7 +334,7 @@ export function foeFactor(effects: CombatEffects, element: DamageElement, templa
 export function basicHit(effects: CombatEffects, damage: number, element: DamageElement = "physical", templateId?: string): number {
   return Math.max(
     1,
-    Math.round(damage * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, element, templateId)),
+    Math.round(damage * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * ownFactor(effects) * foeFactor(effects, element, templateId)),
   );
 }
 
@@ -319,7 +373,8 @@ export function spellHit(
   caster?: PlayerState,
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
+  const fuelled = spell.effect === "combust" && (effects.burnTicks > 0 || effects.weakTicks > 0 || effects.snareTicks > 0 || effects.poisonTicks > 0) ? COMBUST_BONUS : 1;
+  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
 }
 
 export function drainedHealth(spell: SpellDef, damage: number, caster?: PlayerState): number {
@@ -420,6 +475,11 @@ export function decayControlEffects(effects: CombatEffects): CombatEffects {
     dazeActions: 0,
     slowTicks: Math.max(0, effects.slowTicks - 1),
     minionTicks: Math.max(0, effects.minionTicks - 1),
+    mirrorTicks: Math.max(0, effects.mirrorTicks - 1),
+    undyingTicks: Math.max(0, effects.undyingTicks - 1),
+    hasteTicks: Math.max(0, effects.hasteTicks - 1),
+    sapTicks: Math.max(0, effects.sapTicks - 1),
+    muteTicks: Math.max(0, effects.muteTicks - 1),
     prismTicks: Math.max(0, effects.prismTicks - 2),
     ...(effects.curseTicks > 1 ? { curseTicks: effects.curseTicks - 1 } : { curseTicks: 0, curseStacks: 0 }),
     cooldowns: Object.fromEntries(Object.entries(effects.cooldowns).flatMap(([id, left]) => (left > 1 ? [[id, left - 1]] : []))),
@@ -482,6 +542,13 @@ export function tickCombatEffects(
         ? `Fogo causa ${burn} de dano (HP ${nextHp}/${monster.maxHp}).`
         : `Fire deals ${burn} damage (HP ${nextHp}/${monster.maxHp}).`,
     );
+  }
+  if (effects.allyTicks > 0 && nextHp > 0) {
+    const bite = allyHit(player, monster.templateId);
+    nextHp = Math.max(0, nextHp - bite);
+    effects = layCurse({ ...effects, allyTicks: effects.allyTicks - 1 }, player);
+    const who = ALLY_NAMES[player.branch]?.[lang] ?? (lang === "pt" ? "O aliado" : "The ally");
+    notes.push(lang === "pt" ? `${who} causa ${bite} de dano (HP ${nextHp}/${monster.maxHp}).` : `${who} deals ${bite} damage (HP ${nextHp}/${monster.maxHp}).`);
   }
   player = fadeOverheal(player);
   if (effects.regenTicks > 0 && player.hp > 0 && !player.dead) {
@@ -556,6 +623,12 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
   }
   const pt = lang === "pt";
   const { burnTicks, weakTicks, markTicks, rageTicks, regenTicks } = state.effects;
+  const own: [number, string, string][] = [
+    [state.effects.mirrorTicks, "Reflexo", "Mirror"], [state.effects.undyingTicks, "Não pode cair", "Cannot fall"], [state.effects.hasteTicks, "Ataque extra", "Extra attack"],
+    [state.effects.allyTicks, "Aliado", "Ally"], [state.effects.sapTicks, "Sem força: -25% de dano", "Sapped: -25% damage"], [state.effects.muteTicks, "Silenciado: sem magias", "Silenced: no spells"],
+  ];
+  for (const [ticks, ptName, enName] of own) if (ticks > 0) badges.push(`${pt ? ptName : enName} ${ticks}`);
+  if (state.effects.focus > 0) badges.push(pt ? "Próximo golpe +50%" : "Next blow +50%");
   if (burnTicks > 0) badges.push(`${pt ? "Em chamas" : "Burning"} ${burnTicks}×${perTurn(BURN_DAMAGE, state.player.level)}`);
   if (weakTicks > 0) badges.push(`${pt ? "Enfraquecido" : "Weakened"} ${weakTicks}`);
   if (markTicks > 0) badges.push(`${pt ? "Marcado" : "Marked"} ${markTicks}`);

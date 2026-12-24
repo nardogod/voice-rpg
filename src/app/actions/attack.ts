@@ -8,7 +8,7 @@ import { withBestiaryBonus } from "../../game/player/progress";
 import { playAttackSfx, playBlockedSfx, playSkillUpSfx, playVictorySfx } from "../../game/audio/sfx";
 import { trainWeaponSkill } from "../../game/player/skills";
 import type { GameState, MapMonster } from "../../game/types";
-import { basicAttackDamage, basicHit, dazeAfterHit, effectsAfterFight, layCurse, madnessHeal } from "../../game/combat/vocations";
+import { basicAttackDamage, basicHit, dazeAfterHit, effectsAfterFight, layCurse, madnessHeal, spendFocus } from "../../game/combat/vocations";
 import type { ActionContext, ActionOf } from "./context";
 
 /** A plain attack with the weapon in hand. */
@@ -104,7 +104,7 @@ export function attack(ctx: ActionContext, action: ActionOf<"attack" | "auto_att
   pushFx(activeMonster.x, activeMonster.y, `-${dmg}`, "#dc2626");
   pushFlash(activeMonster.x, activeMonster.y, "#ffffff");
   const struck = dazeAfterHit(prev.effects, prev.player, activeMonster.templateId);
-  const effects = layCurse(struck, prev.player);
+  const effects = layCurse(spendFocus(struck), prev.player);
   pushCombatFx(
     weaponFxKind(weapon, prev.player.branch),
     prev.player.x,

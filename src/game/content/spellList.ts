@@ -6,7 +6,7 @@ import type { BranchId, SpellDef } from "../types";
  */
 type Extra = Partial<Pick<SpellDef, "effect" | "cooldown" | "turns" | "aliases">>;
 
-const PRICE: Record<number, number> = { 4: 90, 5: 140, 6: 200, 8: 350, 10: 550, 12: 800, 16: 1600, 22: 3200 };
+const PRICE: Record<number, number> = { 4: 90, 5: 140, 6: 200, 7: 270, 8: 350,  10: 550, 11: 680, 12: 800, 14: 1200, 16: 1600, 18: 2100, 22: 3200 };
 
 function spell(
   id: string,
@@ -128,3 +128,43 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
   ],
 };
 for (const list of Object.values(MORE_SPELLS)) list.sort((a, b) => (a.level ?? 1) - (b.level ?? 1));
+
+/** Added after the others, at the end of each list, so nobody's keys move. Each brings a rule of its own. */
+const MIRROR: [string, string] = ["Por 4 turnos, metade de cada golpe volta para o monstro.", "For 4 turns, half of every blow goes back to the monster."];
+const OATH: [string, string] = ["Por 2 turnos nenhum golpe derruba você: a vida para em 1.", "For 2 turns no blow can bring you down: your health stops at 1."];
+const HASTE: [string, string] = ["Um ataque básico a mais por turno, por 3 turnos, a partir do próximo.", "One more basic attack a turn, for 3 turns, starting on the next."];
+const LATER: Record<BranchId, SpellDef[]> = {
+  guardian: [
+    spell("mirror_wall", 11, ["Muralha de Espelhos", "Mirror Wall"], ["Por 4 turnos, cada golpe volta inteiro para o monstro.", "For 4 turns, every blow goes back whole to the monster."], 5, "buff", [0, 0], "shield_wave", "#dfe7ef", { effect: "reflect", cooldown: 7 }),
+    spell("final_oath", 18, ["Voto Final", "Final Vow"], ["Por 3 turnos nenhum golpe derruba você e os seus batem 50% mais forte. Devolve 25% da sua vida.", "For 3 turns no blow can bring you down and yours hit 50% harder. Returns 25% of your health."], 14, "buff", [0, 0], "shield_wave", "#ffe08a", { effect: "undying", cooldown: 12 }),
+  ],
+  berserker: [
+    spell("blood_price", 7, ["Preço de Sangue", "Blood Price"], ["Custa 10% da sua vida e quase nenhuma mana. Bate muito forte.", "Costs 10% of your health and hardly any mana. Hits very hard."], 5, "damage", [40, 52], "bleed_slash", "#ff3b4a", { effect: "sacrifice", cooldown: 3 }),
+    spell("frenzy", 14, ["Mãos em Frenesi", "Frenzied Hands"], HASTE, 16, "buff", [0, 0], "level_up", "#ff5a2c", { effect: "haste", cooldown: 8 }),
+  ],
+  elemental: [
+    spell("inner_well", 7, ["Poço Interior", "Inner Well"], ["Respira fundo: 30% da sua mana volta.", "A deep breath: 30% of your mana returns."], 0, "buff", [0, 0], "regen_sparkles", "#48a2e3", { effect: "meditate", cooldown: 9 }),
+    spell("unravel", 14, ["Ruptura", "Rupture"], ["Consome fogo, gelo, prisão ou veneno que já esteja no monstro e bate 60% mais forte.", "Consumes the fire, ice, hold or poison already on the monster and hits 60% harder."], 28, "damage", [74, 94], "energy_bolt", "#ff7ad8", { effect: "combust", cooldown: 3 }),
+  ],
+  curse: [
+    spell("dark_pact", 7, ["Pacto Sombrio", "Dark Pact"], ["Troca 12% da sua vida por 30% da sua mana.", "Trades 12% of your health for 30% of your mana."], 0, "buff", [0, 0], "death_bolt", "#8a4ad8", { effect: "tap", cooldown: 7 }),
+    spell("bound_shade", 14, ["Sombra Cativa", "Bound Shade"], ["Uma sombra luta ao seu lado por 4 turnos, e cada golpe dela põe uma maldição.", "A shade fights at your side for 4 turns, and each of its blows lays a curse."], 14, "buff", [0, 0], "death_bolt", "#a45cf0", { effect: "ally", cooldown: 9 }),
+  ],
+  classic: [
+    spell("absolution", 7, ["Absolvição", "Absolution"], ["Cura e tira veneno, teia, lentidão e fraqueza.", "Heals and takes away venom, web, slowness and weakness."], 13, "heal", [24, 32], "heal_sparkles", "#eaffff", { effect: "cleanse", cooldown: 3 }),
+    spell("guardian_light", 18, ["Luz Guardiã", "Guardian Light"], OATH, 30, "buff", [0, 0], "heal_sparkles", "#ffe9a8", { effect: "undying", cooldown: 12 }),
+  ],
+  naturalist: [
+    spell("bark_skin", 11, ["Casca Viva", "Living Bark"], MIRROR, 5, "buff", [0, 0], "shield_wave", "#8a6a3c", { effect: "reflect", cooldown: 7 }),
+    spell("grove_beast", 14, ["Fera do Bosque", "Beast of the Grove"], ["Uma fera do bosque luta ao seu lado por 4 turnos.", "A beast of the grove fights at your side for 4 turns."], 24, "buff", [0, 0], "earth_bolt", "#7ed957", { effect: "ally", cooldown: 9 }),
+  ],
+  assassin: [
+    spell("quick_hands", 11, ["Mãos Ligeiras", "Quick Hands"], HASTE, 14, "buff", [0, 0], "slash", "#dfe7ef", { effect: "haste", cooldown: 8 }),
+    spell("vanish", 14, ["Passo Invisível", "Unseen Step"], ["O monstro perde você de vista por 1 turno, e o seu próximo golpe bate 50% mais forte.", "The monster loses sight of you for 1 turn, and your next blow lands 50% harder."], 18, "buff", [0, 0], "sigil", "#7d5cc0", { effect: "vanish", cooldown: 8 }),
+  ],
+  hunter: [
+    spell("hunting_hawk", 11, ["Ave de Caça", "Hunting Bird"], ["Um falcão luta ao seu lado por 4 turnos.", "A hawk fights at your side for 4 turns."], 14, "buff", [0, 0], "arrow", "#e0a04a", { effect: "ally", cooldown: 9 }),
+    spell("steady_aim", 14, ["Mira Firme", "Steady Aim"], ["O seu próximo golpe bate 50% mais forte.", "Your next blow lands 50% harder."], 12, "buff", [0, 0], "level_up", "#f4d03f", { effect: "focus", cooldown: 5 }),
+  ],
+};
+for (const [branch, list] of Object.entries(LATER)) MORE_SPELLS[branch as BranchId].push(...list);

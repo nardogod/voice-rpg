@@ -114,6 +114,23 @@ export const POWER_WORDS: Record<string, string> = {
   eagle_eye: "Áquila",
   expose_weakness: "Oráculo",
   prey_mark: "Oráculo",
+  // The rules of their own
+  mirror_wall: "Reflexo",
+  bark_skin: "Reflexo",
+  final_oath: "Juramento",
+  guardian_light: "Santuário",
+  blood_price: "Sacrifício",
+  frenzy: "Frenesi",
+  quick_hands: "Frenesi",
+  inner_well: "Mantra",
+  unravel: "Colapso",
+  dark_pact: "Pacto",
+  bound_shade: "Espectro",
+  absolution: "Catarse",
+  grove_beast: "Totem",
+  vanish: "Miragem",
+  hunting_hawk: "Falcão",
+  steady_aim: "Horizonte",
 };
 
 /** What phones tend to write instead, when the sound alone does not settle it. */
@@ -155,6 +172,20 @@ const HEARD_AS: Record<string, string[]> = {
   harmonia: ["harmony", "armonia"],
   primavera: ["prima vera"],
   eclipse: ["eclipsi"],
+  reflexo: ["reflexos", "reflex", "reflects"],
+  juramento: ["juramentos", "jura mento"],
+  santuario: ["sanctuary", "santuarios"],
+  sacrificio: ["sacrifice", "sacrificios"],
+  frenesi: ["frenzy", "frenezi", "freneze"],
+  mantra: ["mantras", "manta"],
+  colapso: ["collapse", "colapsa"],
+  pacto: ["pact", "pactos", "impacto"],
+  espectro: ["spectre", "espectros", "specter"],
+  catarse: ["catharsis", "catarsi"],
+  totem: ["totens", "tote"],
+  miragem: ["mirage", "miragens", "viragem"],
+  falcao: ["falcon", "falcoes", "falcom"],
+  horizonte: ["horizon", "horizontes"],
 };
 
 const plain = (text: string) =>

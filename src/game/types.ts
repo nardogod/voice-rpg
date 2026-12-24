@@ -28,7 +28,29 @@ export type SpellEffect =
   /** Holds the monster for a turn and feeds on it. */
   | "entangle"
   /** Holds back the magic of monsters. */
-  | "prism";
+  | "prism"
+  /** Part of every blow goes back to the monster. */
+  | "reflect"
+  /** For a while no blow can be the last one. */
+  | "undying"
+  /** One more plain attack each turn. */
+  | "haste"
+  /** Something fights beside the caster. */
+  | "ally"
+  /** The next blow lands much harder. */
+  | "focus"
+  /** Out of sight: the monster misses, and the next blow lands harder. */
+  | "vanish"
+  /** Heals and takes away what the monster left on the player. */
+  | "cleanse"
+  /** Paid with the caster's own health. */
+  | "sacrifice"
+  /** Gives mana back. */
+  | "meditate"
+  /** Turns health into mana. */
+  | "tap"
+  /** Feeds on what already ails the monster. */
+  | "combust";
 export type Direction = "north" | "south" | "east" | "west";
 export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze";
 export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
@@ -431,6 +453,16 @@ export interface CombatEffects {
   slowTicks: number;
   /** Servants of the monster are helping it. */
   minionTicks: number;
+  mirrorTicks: number;
+  undyingTicks: number;
+  hasteTicks: number;
+  allyTicks: number;
+  /** The next blow of the player is a heavy one. */
+  focus: number;
+  /** The player hits softer. */
+  sapTicks: number;
+  /** The player cannot cast. */
+  muteTicks: number;
   /** The monster has already run away once. */
   foeFled: number;
   /** Turns left of the Prism, counting the player's and the monster's, and the share of magic it stops. */

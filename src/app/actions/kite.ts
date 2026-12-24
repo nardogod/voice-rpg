@@ -10,7 +10,7 @@ import { spellPowerBonus } from "../../game/combat/stats";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
 import {
   basicAttackDamage, basicHit, dazeAfterHit, drainedHealth, effectsAfterCast, effectsAfterFight, layCurse,
-  madnessHeal, spellHit, strongestSpell,
+  madnessHeal, ownPrice, spellHit, spendFocus, strongestSpell,
 } from "../../game/combat/vocations";
 import { webbedMessage } from "../shared";
 import type { ActionContext } from "./context";
@@ -80,7 +80,7 @@ export function kite(ctx: ActionContext): GameState {
     trainedPlayer = { ...trained.player, hp: Math.min(trained.player.maxHp, trained.player.hp + madnessHeal(trained.player, dmg)) };
     if (trained.advanced) queueSfx(playSkillUpSfx);
     nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
-    nextEffects = layCurse(dazeAfterHit(prev.effects, movedPlayer, activeMonster.templateId), movedPlayer);
+    nextEffects = layCurse(spendFocus(dazeAfterHit(prev.effects, movedPlayer, activeMonster.templateId)), movedPlayer);
     const wName = weapon
       ? curLang === "pt"
         ? weapon.namePt
@@ -118,6 +118,7 @@ export function kite(ctx: ActionContext): GameState {
     ));
     nextMonsterHp = Math.max(0, activeMonster.hp - dmg);
     nextEffects = effectsAfterCast(prev.effects, spell, prev.player, activeMonster.templateId);
+    trainedPlayer = ownPrice(trainedPlayer, spell);
     trainedPlayer = { ...trainedPlayer, hp: Math.min(trainedPlayer.maxHp, trainedPlayer.hp + drainedHealth(spell, dmg, trainedPlayer) + madnessHeal(trainedPlayer, dmg)) };
     hitText =
       (curLang === "pt"

@@ -17,7 +17,7 @@ import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells
 import { healPowerBonus, spellPowerBonus } from "../../game/combat/stats";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
 import {
-  cooldownLeft, DETONATE_NEEDS, drainedHealth, effectsAfterCast, effectsAfterFight, lacksCurses, madnessHeal,
+  cooldownLeft, DETONATE_NEEDS, drainedHealth, effectsAfterCast, effectsAfterFight, lacksCurses, madnessHeal, ownPrice,
   sharedLight, shieldHits, spellHit,
 } from "../../game/combat/vocations";
 import { extraActionMessage, SPLAT_COLORS } from "../shared";
@@ -58,6 +58,13 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
       logs: addLog(prev.logs, "blocked", msg),
       nextLogId: ctx.logId,
     };
+  }
+
+  if (activeMonster && prev.effects.muteTicks > 0) {
+    const msg = curLang === "pt" ? "REGRA BLOQUEADA: Você está silenciado neste turno. Ataque ou use uma poção." : "RULE BLOCKED: You are silenced this turn. Attack or drink a potion.";
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
   }
 
   if (activeMonster) {
@@ -114,7 +121,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     mana: prev.player.mana - sp.manaCost,
   };
   const trainedMagic = trainMagic(spentPlayer, sp.manaCost, curLang);
-  const nextPlayer: PlayerState = trainedMagic.player;
+  const nextPlayer: PlayerState = { ...ownPrice(trainedMagic.player, sp) };
   if (trainedMagic.advanced) queueSfx(playSkillUpSfx);
   let logs = prev.logs;
   for (const line of trainedMagic.messages) {
@@ -169,7 +176,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     const shield = sp.kind === "shield";
     const color = shield ? "#0284c7" : "#d97706";
     if (shield) nextPlayer.shieldTurns = shieldHits(sp);
-    pushFx(nextPlayer.x, nextPlayer.y, shield ? "SHIELD" : curLang === "pt" ? "FÚRIA!" : "RAGE!", color);
+    pushFx(nextPlayer.x, nextPlayer.y, shield ? "SHIELD" : sp.effect !== "rage" ? spName : curLang === "pt" ? "FÚRIA!" : "RAGE!", color);
     pushFlash(nextPlayer.x, nextPlayer.y, color);
     pushCombatFx(spellFxKind(sp), nextPlayer.x, nextPlayer.y, nextPlayer.x, nextPlayer.y);
     const what = shield
