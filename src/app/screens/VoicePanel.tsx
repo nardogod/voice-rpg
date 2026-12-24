@@ -7,6 +7,7 @@ import { isNearTile } from "../../game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "../../game/voice/options";
 import { unlockAudio } from "../../game/audio/sfx";
 import { VoiceDiagnostic } from "../../game/ui/VoiceDiagnostic";
+import { isWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** Microphone, typing and the options to say. */
@@ -96,6 +97,7 @@ export function VoicePanel({ app }: { app: App }) {
 
       <div className="cmd-row">
         <input
+          id="command"
           className="cmd-input"
           type="text"
           value={cmdText}
@@ -108,6 +110,8 @@ export function VoicePanel({ app }: { app: App }) {
               setVoiceStatus(describeParsedOutcome(heard, outcome, lang));
               setCmdText("");
             }
+            // On a computer Enter sends and gives the keys back to the game.
+            if ((e.key === "Enter" || e.key === "Escape") && isWide()) e.currentTarget.blur();
           }}
           placeholder={
             lang === "pt"

@@ -1,5 +1,9 @@
 import { GatherBar } from "../../game/ui/GatherBar";
 import { CrawlBar } from "../../game/ui/CrawlBar";
+import { GoalCard } from "../../game/ui/Journey";
+import { MiniMap } from "../../game/ui/MiniMap";
+import { nextGoal } from "../../game/player/progress";
+import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 import { Header } from "./Header";
 import { OnlinePanels } from "./OnlinePanels";
@@ -18,35 +22,55 @@ import { StatsPanel } from "./StatsPanel";
 import { BagPanel } from "./BagPanel";
 import { Windows } from "./Windows";
 
-/** The whole game screen, put together from its panels. */
+/**
+ * The whole game screen, put together from its panels. A phone stacks them in this order. A computer
+ * fills the window: gear on the left, the world in the middle, the small map, voice and log on the right.
+ */
 export function GameScreen({ app }: { app: App }) {
-  const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, activeMonster, runAction, askToQuitCrawl } = app;
+  const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, activeMonster, runAction, askToQuitCrawl, setShowMap, openJourney } = app;
+  const wide = useWide();
 
   return (
-    <div className={`app-shell game-shell${hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
+    <div className={`app-shell game-shell${!wide && hudMinimized && voiceMinimized ? " app-shell-compact" : ""}`}>
       <Header app={app} />
-      <OnlinePanels app={app} />
-      <TradePanel app={app} />
-      <ChatPanel app={app} />
+      <div className="game-notices">
+        <OnlinePanels app={app} />
+        <TradePanel app={app} />
+      </div>
+      {wide ? null : <ChatPanel app={app} />}
       <div className="game-columns">
         <div className="game-main">
-          <WorldView app={app} />
+          <div className="game-stage">
+            <WorldView app={app} />
+          </div>
           <Bars app={app} />
-          <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
-          <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
+          <div className="game-notes">
+            <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
+            <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
+          </div>
           <SituationBar app={app} />
-          <Controls app={app} />
-          <SpellPanel app={app} />
-          <VillageActions app={app} />
+          <div className="hotbar">
+            <Controls app={app} />
+            <SpellPanel app={app} />
+          </div>
+          {wide ? null : <VillageActions app={app} />}
         </div>
         <div className="game-side game-side-right">
+          {wide ? (
+            <>
+              <MiniMap game={game} peers={Object.values(peers)} lang={lang} onOpen={() => setShowMap(true)} />
+              <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />
+            </>
+          ) : null}
           <VoicePanel app={app} />
           <LogPanel app={app} />
+          {wide ? <ChatPanel app={app} /> : null}
         </div>
         <div className="game-side game-side-left">
           <GearPanel app={app} />
           <StatsPanel app={app} />
           <BagPanel app={app} />
+          {wide ? <VillageActions app={app} /> : null}
         </div>
       </div>
       <Windows app={app} />

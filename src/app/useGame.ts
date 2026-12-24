@@ -9,6 +9,7 @@ import { useGameState } from "./hooks/useGameState";
 import { useMicrophone } from "./hooks/useMicrophone";
 import { useMonsterLife } from "./hooks/useMonsterLife";
 import { useMonsterTurn } from "./hooks/useMonsterTurn";
+import { useMouse } from "./hooks/useMouse";
 import { useOnline } from "./hooks/useOnline";
 import { useParty } from "./hooks/useParty";
 import { useScene } from "./hooks/useScene";
@@ -34,7 +35,7 @@ export function useGame() {
   const commands = { ...windows, ...useCommands(windows) };
   const microphone = { ...commands, ...useMicrophone(commands) };
   useControls(microphone);
-  return { ...microphone, ...useScene(microphone) };
+  return { ...microphone, ...useScene(microphone), ...useMouse(microphone) };
 }
 
 export type App = ReturnType<typeof useGame>;

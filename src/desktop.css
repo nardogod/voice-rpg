@@ -1,0 +1,256 @@
+/* The computer screen: the game fills the window and never scrolls, like an installed game.
+   Phones and narrow windows only read index.css. */
+@media (min-width: 1000px) {
+  .app-shell:not(.game-shell) {
+    max-width: 1080px;
+    padding-top: 48px;
+  }
+
+  .voc-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .game-shell {
+    /* What the world leaves free: the bar on top and the bars and buttons under it. */
+    --around: 196px;
+    --side: clamp(250px, calc((100vw - (100dvh - var(--around)) * 1.5) / 2 - 18px), 400px);
+    position: relative;
+    max-width: none;
+    height: 100dvh;
+    min-height: 600px;
+    padding: 6px 8px 8px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .game-columns {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
+    gap: 8px;
+  }
+
+  .game-main,
+  .game-side {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .game-main { grid-area: 1 / 2; position: relative; }
+  .game-side-left { grid-area: 1 / 1; }
+  .game-side-right { grid-area: 1 / 3; }
+
+  /* ---- top */
+  .header-bar { flex-wrap: nowrap; min-height: 30px; }
+  .header-info { display: flex; align-items: baseline; gap: 12px; }
+  .header-actions kbd { color: var(--gold); font: 700 10px var(--font); margin-left: 3px; }
+  .game-menu {
+    position: absolute;
+    z-index: 40;
+    top: 40px;
+    right: 8px;
+    width: 340px;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    box-shadow: 0 0 0 1px var(--bronze), 0 10px 24px rgba(0, 0, 0, 0.6);
+  }
+  .game-menu .btn { min-height: 32px; }
+
+  /* ---- the world, as large as the window lets it be */
+  .game-stage {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+  .canvas-wrap { width: min(100cqw, calc((100cqh - 10px) * 1.5 + 10px)); padding: 3px; }
+  .dir-label { display: none; }
+  .world-stage { cursor: pointer; }
+  .world-stage.is-foe { cursor: crosshair; }
+  .tile-cursor {
+    position: absolute;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 2px rgba(255, 244, 228, 0.55);
+  }
+  .is-foe .tile-cursor { box-shadow: inset 0 0 0 2px var(--danger-text); }
+  .is-friend .tile-cursor { box-shadow: inset 0 0 0 2px var(--gold); }
+  .tile-cursor span {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 3px 8px;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--ink);
+    border: 2px solid var(--border-strong);
+  }
+  .tile-cursor span.is-above { top: auto; bottom: calc(100% + 4px); }
+
+  /* Notices sit over the world, so it never changes size under the player. */
+  .game-notes {
+    position: absolute;
+    z-index: 5;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(560px, 90%);
+    display: grid;
+    gap: 6px;
+  }
+  .game-notices {
+    position: absolute;
+    z-index: 20;
+    top: 52px;
+    left: calc(var(--side) + 30px);
+    max-width: 420px;
+    display: grid;
+    gap: 6px;
+  }
+  .game-notices .trade-modal { width: 420px; }
+  .effect-badges { position: absolute; z-index: 5; bottom: 158px; left: 0; padding: 0 14px; justify-content: center; pointer-events: none; }
+  .level-up-banner { position: fixed; z-index: 30; top: 96px; left: 50%; transform: translateX(-50%); padding: 12px 20px; font-size: 15px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6); }
+
+  /* ---- under the world */
+  .bars { gap: 6px; }
+  .bars > div { position: relative; }
+  .bar-label {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    align-items: center;
+    padding: 0 8px;
+    color: var(--text);
+    font-weight: 700;
+    text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+    pointer-events: none;
+  }
+  .bar-track { height: 22px; }
+  .situation-bar { height: 34px; min-height: 34px; justify-content: center; }
+  .situation-bar > .btn { flex: 0 1 420px; }
+  .combat-bar { flex-wrap: nowrap; justify-content: space-between; }
+  .combat-bar > * { white-space: nowrap; }
+  .combat-bar > .muted { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  .hotbar { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .controls,
+  .quick-actions,
+  .spell-bar { display: contents; }
+  .hotbar .btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1px;
+    width: 72px;
+    min-width: 0;
+    min-height: 66px;
+    padding: 5px 2px 3px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.05;
+  }
+  .hotbar .btn > .item-icon,
+  .hotbar .btn > .skill-icon,
+  .hotbar .btn > .spell-icon { width: 30px; height: 30px; }
+  .hotbar .btn > span:not(.spell-art):not(.skill-icon):not(.spell-icon) { max-width: 100%; }
+  .hotbar small { display: block; margin-top: auto; font-size: 10px; line-height: 1; max-width: 100%; }
+  .hotbar .spell-name { font-size: 11px; line-height: 1; }
+  .hotbar kbd {
+    display: block;
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    left: 4px;
+    color: var(--gold);
+    font: 700 11px var(--font);
+    text-shadow: 1px 1px 0 #000;
+  }
+  .dpad { display: none; }
+
+  /* ---- left: what is worn, the bag, the village */
+  .game-side .gear-panel { flex: 0 1 auto; min-height: 220px; padding: 6px; display: flex; }
+  .game-side .tibia-hud { flex: 1; min-height: 0; }
+  .tibia-hud-toolbar { display: none; }
+  .game-side .tibia-hud-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .tibia-equip { flex: none; }
+  .tibia-equip-grid { grid-template-columns: repeat(3, clamp(38px, 5.6dvh, 58px)); justify-content: center; }
+  .game-side .tibia-pack { flex: 0 1 auto; min-height: 0; }
+  .tibia-pack-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); overflow-y: auto; min-height: 0; }
+  .game-side .stat-pills { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .game-side .stat-pill { padding: 3px 1px; gap: 2px; }
+  .game-side .stat-pill .skill-icon { display: none; }
+  .skills-panel,
+  .bag-panel { display: none; }
+  .village-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .village-actions .btn { padding: 5px 3px; font-size: 11px; line-height: 1.1; min-height: 32px; }
+
+  /* ---- right: where one is, what to do, what to say, what happened */
+  .mini-map {
+    flex: none;
+    padding: 3px;
+    border: 2px solid var(--border);
+    background: linear-gradient(#80522f, #5a3822);
+    box-shadow: inset 2px 2px 0 #b98552, inset -2px -2px 0 #3d2416, 0 0 0 1px var(--bronze);
+    cursor: pointer;
+  }
+  .mini-map canvas { display: block; width: 100%; max-height: 24dvh; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--border); }
+  .goal-card { flex: none; }
+  .voice-panel { flex: none; padding: 6px; }
+  .voice-panel-toolbar,
+  .btn-vorpal,
+  .voice-hint { display: none; }
+  .voice-panel .cmd-input { font-size: 13px; }
+  .voice-panel .btn-listen { padding: 7px 8px; }
+  .voice-option-grid { gap: 3px; }
+  .voice-option { min-height: 28px; padding: 2px 5px; font-size: 12px; line-height: 1.05; gap: 5px; }
+  .voice-option-n { width: 18px; height: 18px; font-size: 11px; }
+  .log-panel { flex: 1 1 0; min-height: 90px; overflow-y: auto; gap: 3px; padding: 8px; }
+  .log-panel .log-line { font-size: 12px; line-height: 16px; }
+  .mmo-chat { flex: none; }
+  .mmo-chat-log { height: 96px; max-height: none; }
+  /* While one chats, the list of things to say gives its room. */
+  .game-side-right:has(.mmo-chat) .voice-options { display: none; }
+
+  .journey-modal { max-width: 760px; }
+  .world-modal { max-width: clamp(620px, calc((100dvh - 250px) * 1.12), 1100px); }
+}
+
+/* Laptops are short: smaller buttons leave the room to the world. */
+@media (min-width: 1000px) and (max-height: 820px) {
+  .hotbar { gap: 3px; }
+  .hotbar .btn { width: 64px; min-height: 52px; padding: 3px 1px 2px; }
+  .hotbar .btn > .item-icon,
+  .hotbar .btn > .skill-icon,
+  .hotbar .btn > .spell-icon,
+  .hotbar .spell-art .spell-icon { width: 24px; height: 24px; }
+  .hotbar .btn,
+  .hotbar .spell-name,
+  .hotbar small { font-size: 10px; }
+  .situation-bar { height: 28px; min-height: 28px; }
+  .situation-bar > .btn { padding: 2px 10px; }
+  .bar-track { height: 18px; }
+}
+
+/* A tablet lying down is as wide as a computer but has no keys: the arrows come back over the world. */
+@media (min-width: 1000px) and (pointer: coarse) {
+  .dpad {
+    display: grid;
+    position: absolute;
+    z-index: 6;
+    left: 14px;
+    bottom: 160px;
+    opacity: 0.85;
+  }
+  .hotbar .dpad .btn { width: auto; min-height: 0; padding: 0; justify-content: center; }
+}

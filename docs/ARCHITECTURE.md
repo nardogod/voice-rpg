@@ -421,3 +421,12 @@ Every monster drops one piece of gear that no other does (`test-gathering` check
 - `art/shadows.ts`: the light comes from the north-west, so everything that stands throws its own outline to the south-east, all on one layer.
 - `art/chips.ts`: the bits that fly off whoever loses health, in the colours of their body; the heavier the blow, the more.
 - `index.css`: colours by meaning (`--gold`, `--panel`, `--well`, `--danger`...), two-pixel borders and six letter sizes (10, 11, 12, 13, 15, 18).
+
+## The computer screen
+
+From 1000 px of width on (`useWide`, `src/desktop.css`) the game fills the window and never scrolls: gear, stats and village on the left, the world in the middle, small map, goal, voice, log and chat on the right, hotbar under the world. `GameScreen.tsx` moves the panels; phones keep the single column of `index.css`.
+
+- The world is as large as `.game-stage` allows (container units), so whatever is added under it makes it smaller. Notices go over the world, in `.game-notes` or `.game-notices`.
+- `useMouse.ts` plays with the mouse only (never touch): a click walks (`player/pathing.ts`), bumps into people to talk, starts gathering on the spot itself and, in a fight, strikes or takes one step. Any key stops the walk.
+- Enter goes to the command box, sends and gives the keys back. J, K, B, M open the windows and Esc closes them.
+- `MiniMap.tsx` paints each screen once and keeps it.

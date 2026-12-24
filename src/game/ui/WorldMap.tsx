@@ -61,6 +61,13 @@ function ScreenMap({ screen, game, lang }: { screen: Screen; game: GameState; la
 
 export function WorldMap({ game, lang, onClose }: { game: GameState; lang: Lang; onClose: () => void }) {
   const pt = lang === "pt";
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" || event.key.toLowerCase() === "m") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="map-overlay">
       <div className="map-modal world-modal">

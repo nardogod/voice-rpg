@@ -5,6 +5,7 @@ import { SPELL_KEYS } from "../../game/ui/SpellBar";
 import { hasLearnedSpell } from "../../game/player/spells";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
+import { isWide } from "./useWide";
 import type { State } from "./useGameState";
 import type { Actions } from "./useActions";
 import type { Walking } from "./useWalking";
@@ -23,6 +24,11 @@ export function useControls(app: State & Actions & Walking & Windows) {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
       if (document.querySelector(".journey-overlay")) return;
+      if (e.key === "Enter" && tag !== "BUTTON" && isWide() && !document.querySelector(".map-overlay")) {
+        e.preventDefault();
+        document.getElementById("command")?.focus();
+        return;
+      }
       const dir = WALK_KEYS[e.key.toLowerCase()];
       if (dir) {
         e.preventDefault();

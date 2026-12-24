@@ -4,6 +4,7 @@ import { skyName } from "../../game/player/light";
 import { inviteUrlForWorld } from "../../game/online/multiplayer";
 import { setSfxEnabled, unlockAudio } from "../../game/audio/sfx";
 import type { Lang } from "../../game/types";
+import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** Name, place and the menu. */
@@ -12,8 +13,9 @@ export function Header({ app }: { app: App }) {
     game, lang, setShowMap, setChatOpen, showMenu, setShowMenu, mmoStatus, setAccountDraft, setProfileDraft,
     setShowAccount, setShowHunt, setLang, setTtsEnabled, ttsEnabled, setSfxEnabledState, sfxEnabled, musicEnabled,
     setOnlineEnabled, setWorldDraft, worldId, setShowWorldPicker, setShowOnlineList, peers, setInviteToast, voc, branch,
-    currentZone, switchMusic,
+    currentZone, switchMusic, openJourney, openSkills,
   } = app;
+  const wide = useWide();
 
   return (
     <>
@@ -41,8 +43,21 @@ export function Header({ app }: { app: App }) {
         </div>
 
         <div className="header-actions">
+          {wide ? (
+            <>
+              <button type="button" className="btn btn-compact" onClick={() => openJourney("story")}>
+                {lang === "pt" ? "Jornada" : "Journey"} <kbd>J</kbd>
+              </button>
+              <button type="button" className="btn btn-compact" onClick={() => openSkills("skills")}>
+                {lang === "pt" ? "Habilidades" : "Skills"} <kbd>K</kbd>
+              </button>
+              <button type="button" className="btn btn-compact" onClick={() => openJourney("bestiary")}>
+                {lang === "pt" ? "Bestiário" : "Bestiary"} <kbd>B</kbd>
+              </button>
+            </>
+          ) : null}
           <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
-            {lang === "pt" ? "Mapa" : "Map"}
+            {lang === "pt" ? "Mapa" : "Map"} {wide ? <kbd>M</kbd> : null}
           </button>
           <button
             type="button"
@@ -52,6 +67,16 @@ export function Header({ app }: { app: App }) {
           >
             Chat
           </button>
+          {wide && document.fullscreenEnabled ? (
+            <button
+              type="button"
+              className="btn btn-compact"
+              data-testid="fullscreen"
+              onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)}
+            >
+              {lang === "pt" ? "Tela Cheia" : "Full Screen"}
+            </button>
+          ) : null}
           <button
             type="button"
             className={`btn btn-compact${showMenu ? " is-active" : ""}`}

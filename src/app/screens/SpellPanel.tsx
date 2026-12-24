@@ -8,11 +8,13 @@ import { unlockAudio } from "../../game/audio/sfx";
 import { SpellBar } from "../../game/ui/SpellBar";
 import { hasLearnedSpell } from "../../game/player/spells";
 import { combatEffectBadges } from "../../game/combat/vocations";
+import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** Spells, the next goal and what is active in the fight. */
 export function SpellPanel({ app }: { app: App }) {
   const { game, lang, branch, activeMonster, runAction, castPartySpell, castExetaRes, openJourney } = app;
+  const wide = useWide();
 
   return (
     <>
@@ -34,7 +36,7 @@ export function SpellPanel({ app }: { app: App }) {
           runAction({ type: "spell", spell });
         }}
       />
-      <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />
+      {wide ? null : <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />}
       {activeMonster && combatEffectBadges(game, lang).length > 0 ? (
         <div className="effect-badges">
           {combatEffectBadges(game, lang).map((badge) => (
