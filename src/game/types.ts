@@ -635,6 +635,8 @@ export interface Gravestone {
 
 export type DungeonId = "den" | "mine" | "tomb" | "warcamp" | "nest" | "abyss";
 export type HuntStyle = "aggressive" | "balanced" | "defensive";
+/** Who waits inside an AFK dungeon: the usual ones, many small ones or a few strong ones. */
+export type HuntRoute = "normal" | "horde" | "elite";
 
 /** Worked out when the character leaves; it holds for the whole journey. */
 export interface DungeonOdds {
@@ -651,6 +653,9 @@ export interface AfkHunt {
   id: string;
   dungeon: DungeonId;
   style: HuntStyle;
+  /** Journeys from before these choices have neither and stay as they were. */
+  level?: number;
+  route?: HuntRoute;
   startedAt: number;
   endsAt: number;
   seed: number;
@@ -660,6 +665,8 @@ export interface AfkHunt {
 export interface HuntReport {
   dungeon: DungeonId;
   style: HuntStyle;
+  level?: number;
+  route?: HuntRoute;
   hours: number;
   runs: number;
   wins: number;

@@ -1,5 +1,5 @@
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
-import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
+import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, TOP_LEVEL, tripPrize, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";
 import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
@@ -81,6 +81,27 @@ assert(Math.abs(dropped / wins - RARE_CHANCE) < 0.012, "rare pieces drop as ofte
 assert(rares - dropped === Math.floor(wins / SHARDS_PER_RARE) && state.player.progress.materials.eye === rares, "shards join into whole pieces, whatever the luck", [rares, dropped, wins]);
 const nightly = rares / 60;
 assert(nightly >= 1 && nightly <= 3, `a night brings one to three rare pieces (${nightly.toFixed(1)})`);
+
+const far = home("guardian", 18, 60);
+far.player.progress.dungeons = { den: 3 };
+const trip = (level: number, route: "normal" | "horde" | "elite", hours = 8, from = far) => startHunt(from, "den", "defensive", "pt", 1000, { level, route, hours });
+assert(trip(18, "horde", 2).state.hunt!.endsAt === 1000 + 2 * HOUR && huntRuns(trip(18, "normal", 1).state.hunt!, 1000 + 9 * HOUR) <= 5, "the journey ends when the player chose");
+assert(!startHunt(knight, "den", "balanced", "pt", 0, { route: "elite" }).ok, "Horde and Elite open after the first victory");
+for (const dungeon of DUNGEONS) {
+  const pay = Array.from({ length: TOP_LEVEL - dungeon.level + 1 }, (_, i) => tripPrize(dungeon, dungeon.level + i, "normal"));
+  assert(pay.every((row, i) => i === 0 || (row.gold > pay[i - 1].gold && row.xp > pay[i - 1].xp && row.common >= pay[i - 1].common && row.shards >= pay[i - 1].shards)), `${dungeon.id}: every level up pays more`);
+}
+const [low, peak] = [10, 40].map((level) => dungeonOdds(at("guardian", 14), "den", "balanced", 40, { level }).success);
+assert(low > peak + 40, "raising the level lowers the chance", [low, peak]);
+const greedy = startHunt(far, "den", "defensive", "pt", 1000, { level: 40 }).state;
+const beaten = (state: GameState) => claimHunt({ ...state, hunt: { ...state.hunt!, odds: { ...state.hunt!.odds, success: 2, successDry: 2 } } }, "pt", 1000 + 8 * HOUR, () => 0.9).report!;
+assert(beaten(greedy).gold / beaten(greedy).runs <= beaten(trip(18, "normal").state).gold / beaten(trip(18, "normal").state).runs + 1, "losing far above one's level is no shortcut");
+for (const level of [18, 26, 30]) {
+  const strong: GameState = { ...far, player: { ...far.player, level } };
+  const gone30 = trip(level, "normal", 8, strong).state;
+  const got = claimHunt({ ...gone30, hunt: { ...gone30.hunt!, odds: { ...gone30.hunt!.odds, success: 98, successDry: 98 } } }, "pt", 1000 + 8 * HOUR).report!;
+  assert(got.levels <= 2, `a night at level ${level} is worth two levels at most`, got.levels);
+}
 
 const ringed = hero("elemental", 9, 1, true);
 assert(combatStats({ ...ringed, equippedRing: ITEMS.ash_ring }).mag === combatStats(ringed).mag + 24, "the new rings feed the attribute of the class");

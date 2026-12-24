@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-24-journeys",
+    date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
+    title: { pt: "Masmorras AFK do seu jeito", en: "AFK dungeons your way" },
+    groups: [
+      {
+        title: { pt: "Você escolhe", en: "You choose" },
+        lines: {
+          pt: ["O tempo: 1, 2, 4 ou 8 horas.", "O nível, até 40. Quanto mais alto, mais ouro, XP, material e fragmentos.", "O tipo: Normal, Horda (dobro do material) ou Elite (dobro da chance de raro)."],
+          en: ["How long: 1, 2, 4 or 8 hours.", "The level, up to 40. The higher, the more gold, XP, material and shards.", "The kind: Normal, Horde (twice the material) or Elite (twice the chance of a rare piece)."],
+        },
+      },
+      {
+        title: { pt: "Recarga das magias", en: "Spells recharging" },
+        lines: {
+          pt: ["A recarga continua de uma luta para a outra. Fora de luta, cada 4 segundos valem um turno."],
+          en: ["The wait goes on from one fight to the next. Out of a fight, every 4 seconds count as a turn."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-24-look",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
     title: { pt: "Visual Novo", en: "A New Look" },

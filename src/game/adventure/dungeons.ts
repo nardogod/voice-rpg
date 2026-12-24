@@ -4,10 +4,11 @@ import { goldFromStacks } from "../player/coins";
 import { ITEMS, MONSTERS } from "../content/data";
 import { seededRandom } from "../player/death";
 import { getZoneAt, inventoryQty, removeInventoryItem } from "../helpers";
-import { MATERIALS } from "../player/progress";
+import { MATERIALS, MONSTER_LEVEL } from "../player/progress";
+import { MAX_LEVEL } from "../content/config";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { gainXp } from "./story";
-import type { AfkHunt, DungeonId, DungeonOdds, GameState, HuntReport, HuntStyle, Lang, MaterialId, PlayerState } from "../types";
+import type { AfkHunt, DungeonId, DungeonOdds, GameState, HuntReport, HuntRoute, HuntStyle, Lang, MaterialId, PlayerState } from "../types";
 
 /**
  * The AFK dungeons. The character goes alone while the player is away and repeats the dungeon until
@@ -23,6 +24,8 @@ export interface DungeonDef {
   level: number;
   /** Met one after the other; the last one is the chief. */
   foes: string[];
+  horde: string[];
+  elite: string[];
   material: MaterialId;
   rare: MaterialId;
   /** Place on the mission map, in percent. */
@@ -30,12 +33,12 @@ export interface DungeonDef {
 }
 
 export const DUNGEONS: DungeonDef[] = [
-  { id: "den", name: "Wolf Den", namePt: "Toca dos Lobos", level: 3, foes: ["wolf", "goblin", "wolf", "bear"], material: "hide", rare: "fang", at: [17, 82] },
-  { id: "mine", name: "Lost Mine", namePt: "Mina Perdida", level: 5, foes: ["rotworm", "dwarf", "dwarf", "dwarf_soldier"], material: "ore", rare: "core", at: [48, 70] },
-  { id: "tomb", name: "Forgotten Tomb", namePt: "Tumba Esquecida", level: 7, foes: ["skeleton", "ghoul", "skeleton", "ghoul"], material: "silk", rare: "ash", at: [82, 78] },
-  { id: "warcamp", name: "War Camp", namePt: "Acampamento de Guerra", level: 9, foes: ["orc_spearman", "orc", "orc_shaman", "orc_berserker"], material: "tusk", rare: "rune", at: [77, 44] },
-  { id: "nest", name: "Widow's Nest", namePt: "Ninho da Viúva", level: 11, foes: ["giant_spider", "minotaur", "giant_spider", "cyclops"], material: "silk", rare: "eye", at: [40, 40] },
-  { id: "abyss", name: "Dragon Abyss", namePt: "Abismo do Dragão", level: 14, foes: ["cyclops", "orc_berserker", "necromancer", "dragon"], material: "tusk", rare: "scale", at: [58, 13] },
+  { id: "den", name: "Wolf Den", namePt: "Toca dos Lobos", level: 3, foes: ["wolf", "goblin", "wolf", "bear"], horde: ["rat", "thistle_imp", "wolf", "goblin", "thistle_imp", "wolf"], elite: ["troll", "bear", "reed_stalker"], material: "hide", rare: "fang", at: [17, 82] },
+  { id: "mine", name: "Lost Mine", namePt: "Mina Perdida", level: 5, foes: ["rotworm", "dwarf", "dwarf", "dwarf_soldier"], horde: ["gravel_mole", "rotworm", "dwarf", "gravel_mole", "rotworm", "powder_keg"], elite: ["dwarf_soldier", "powder_keg", "quarry_golem"], material: "ore", rare: "core", at: [48, 70] },
+  { id: "tomb", name: "Forgotten Tomb", namePt: "Tumba Esquecida", level: 7, foes: ["skeleton", "ghoul", "skeleton", "ghoul"], horde: ["bog_candle", "skeleton", "vault_bat", "ghoul", "vault_bat", "skeleton"], elite: ["bandaged_king", "choir_of_teeth", "velvet_vampire"], material: "silk", rare: "ash", at: [82, 78] },
+  { id: "warcamp", name: "War Camp", namePt: "Acampamento de Guerra", level: 9, foes: ["orc_spearman", "orc", "orc_shaman", "orc_berserker"], horde: ["goblin", "orc", "goblin", "orc_spearman", "orc", "war_drummer"], elite: ["war_drummer", "bridge_ogre", "orc_berserker"], material: "tusk", rare: "rune", at: [77, 44] },
+  { id: "nest", name: "Widow's Nest", namePt: "Ninho da Viúva", level: 11, foes: ["giant_spider", "minotaur", "giant_spider", "cyclops"], horde: ["vault_bat", "rust_moth", "giant_spider", "vault_bat", "rust_moth", "giant_spider"], elite: ["giant_spider", "rime_weaver", "pearl_widow"], material: "silk", rare: "eye", at: [40, 40] },
+  { id: "abyss", name: "Dragon Abyss", namePt: "Abismo do Dragão", level: 14, foes: ["cyclops", "orc_berserker", "necromancer", "dragon"], horde: ["ember_newt", "ash_hound", "cinder_bones", "ember_newt", "ash_hound", "slag_giant"], elite: ["slag_giant", "rime_weaver", "frost_hydra"], material: "tusk", rare: "scale", at: [58, 13] },
 ];
 export const dungeonById = (id: DungeonId): DungeonDef => DUNGEONS.find((entry) => entry.id === id)!;
 
@@ -45,7 +48,48 @@ export const HUNT_STYLES: Record<HuntStyle, { pt: string; en: string; hintPt: st
   defensive: { pt: "Defensivo", en: "Defensive", hintPt: "Mais seguro e mais lento", hintEn: "Safer and slower", healBelow: 0.65, dealt: 0.9, taken: 0.8, rest: 0.55, pace: 1.3 },
 };
 
-/** The character comes home by itself after this long: a night, not a week. */
+/** What waits inside, and what it pays more of. `might` is the strength of each foe beside one of the same level. */
+export const HUNT_ROUTES: Record<HuntRoute, { pt: string; en: string; hintPt: string; hintEn: string; might: number; common: number; rare: number }> = {
+  normal: { pt: "Normal", en: "Normal", hintPt: "Os moradores de sempre", hintEn: "The usual dwellers", might: 1, common: 1, rare: 1 },
+  horde: { pt: "Horda", en: "Horde", hintPt: "Seis inimigos fracos: o dobro do material comum", hintEn: "Six weak foes: twice the common material", might: 1, common: 2, rare: 1 },
+  elite: { pt: "Elite", en: "Elite", hintPt: "Três inimigos fortes: o dobro da chance de raro", hintEn: "Three strong foes: twice the chance of a rare piece", might: 1.08, common: 1, rare: 2 },
+};
+export interface Trip { level?: number; route?: HuntRoute; hours?: number }
+
+/** What a monster is worth at each level. `xp` and `gold` grow slower than on the map: playing yourself has to pay more. */
+const AT_LEVEL: [level: number, hp: number, atk: number, xp: number, gold: number][] = [
+  [3, 62, 14, 47, 14], [5, 105, 21, 84, 19], [7, 200, 30, 150, 34], [9, 260, 38, 222, 57], [11, 440, 42, 345, 80], [14, 560, 47, 490, 110],
+  [18, 880, 56, 800, 175], [21, 1100, 62, 1000, 215], [25, 1400, 67, 1350, 270], [30, 1700, 76, 1800, 350], [40, 2700, 106, 2300, 450],
+];
+function worth(level: number, what: 1 | 2 | 3 | 4): number {
+  const above = AT_LEVEL.findIndex((row) => row[0] >= level);
+  if (above <= 0) return above === 0 ? (AT_LEVEL[0][what] * Math.max(1, level)) / AT_LEVEL[0][0] : AT_LEVEL[AT_LEVEL.length - 1][what];
+  const [a, b] = [AT_LEVEL[above - 1], AT_LEVEL[above]];
+  return a[what] + ((b[what] - a[what]) * (level - a[0])) / (b[0] - a[0]);
+}
+/** Past the last level of a character, so that there is always a harder one to try. */
+export const TOP_LEVEL = MAX_LEVEL + 10;
+export const tripLevel = (dungeon: DungeonDef, level?: number): number => Math.max(dungeon.level, Math.min(TOP_LEVEL, Math.floor(level ?? dungeon.level) || dungeon.level));
+export const foesOf = (dungeon: DungeonDef, route: HuntRoute = "normal"): string[] => (route === "normal" ? dungeon.foes : dungeon[route]);
+/** The other two ways in open once the dungeon has been cleared. */
+export const routesOpen = (player: PlayerState, id: DungeonId): boolean => (player.progress.dungeons[id] ?? 0) > 0;
+
+/** What one dungeon pays when cleared. */
+export function tripPrize(dungeon: DungeonDef, level: number, route: HuntRoute) {
+  const more = (what: 3 | 4) => worth(level, what) / worth(dungeon.level, what);
+  const extra = Math.min(3, Math.floor((level - dungeon.level) / 6));
+  return {
+    gold: dungeon.foes.reduce((sum, foe) => sum + (MONSTERS[foe].minGold + MONSTERS[foe].maxGold) / 2, 0) * GOLD_SHARE * more(4),
+    xp: dungeon.foes.reduce((sum, foe) => sum + MONSTERS[foe].xp, 0) * XP_SHARE * more(3),
+    /** Plus one half of the time. */
+    common: (1 + extra) * HUNT_ROUTES[route].common,
+    rare: RARE_CHANCE * HUNT_ROUTES[route].rare,
+    shards: level >= dungeon.level + 14 ? 3 : level >= dungeon.level + 7 ? 2 : 1,
+  };
+}
+
+/** How long to stay, at most a night. The character can always be called back sooner. */
+export const HUNT_HOURS = [1, 2, 4, 8];
 export const MAX_HOURS = 8;
 const HOUR = 3_600_000;
 export const POTIONS_PER_RUN = 6;
@@ -69,12 +113,19 @@ export function dungeonUnlocked(player: PlayerState, id: DungeonId): boolean {
   return index === 0 || (player.progress.dungeons[DUNGEONS[index - 1].id] ?? 0) > 0;
 }
 
-function playOnce(player: PlayerState, dungeon: DungeonDef, style: HuntStyle, potions: number, random: () => number) {
+function playOnce(player: PlayerState, dungeon: DungeonDef, style: HuntStyle, potions: number, random: () => number, level: number, route: HuntRoute) {
   const { healBelow, dealt, taken, rest } = HUNT_STYLES[style];
   let hero: PlayerState = { ...player, hp: player.maxHp, mana: player.maxMana, dead: false, shieldTurns: 0 };
   let [health, mana, turns] = [0, 0, 0];
-  for (const foe of dungeon.foes) {
-    const fight = autoFight(hero, foe, { random, healBelow, dealt, taken, healthPotions: potions - health, manaPotions: potions - mana, healthPerPotion: ITEMS.health_potion.healHp, manaPerPotion: ITEMS.mana_potion.healMana });
+  for (const foe of foesOf(dungeon, route)) {
+    const [atk, hp] = [2, 1].map((what) => {
+      const stat = what === 1 ? MONSTERS[foe].maxHp : MONSTERS[foe].maxAtk;
+      if (route !== "normal") return (worth(level, what as 1 | 2) / worth(MONSTER_LEVEL[foe], what as 1 | 2)) * HUNT_ROUTES[route].might;
+      // The strong and the weak of a low dungeon come closer together as it rises.
+      const own = stat / worth(dungeon.level, what as 1 | 2);
+      return (worth(level, what as 1 | 2) * own ** (1 - Math.min(1, (level - dungeon.level) / 10) * 0.75)) / stat;
+    });
+    const fight = autoFight(hero, foe, { random, scale: atk, bulk: hp / atk, healBelow, dealt, taken, healthPotions: potions - health, manaPotions: potions - mana, healthPerPotion: ITEMS.health_potion.healHp, manaPerPotion: ITEMS.mana_potion.healMana });
     health += fight.healthPotions;
     mana += fight.manaPotions;
     turns += fight.turns;
@@ -90,13 +141,15 @@ function playOnce(player: PlayerState, dungeon: DungeonDef, style: HuntStyle, po
 }
 
 /** Chance of clearing the dungeon, what it costs on average and how long it takes. */
-export function dungeonOdds(player: PlayerState, id: DungeonId, style: HuntStyle, trials = TRIALS): DungeonOdds {
+export function dungeonOdds(player: PlayerState, id: DungeonId, style: HuntStyle, trials = TRIALS, trip: Trip = {}): DungeonOdds {
   const dungeon = dungeonById(id);
+  const route = trip.route ?? "normal";
+  const level = tripLevel(dungeon, trip.level);
   const study = (potions: number) => {
     const random = seededRandom(1 + player.level * 977 + DUNGEONS.indexOf(dungeon) * 131 + potions);
     let [won, health, mana, turns] = [0, 0, 0, 0];
     for (let i = 0; i < trials; i += 1) {
-      const run = playOnce(player, dungeon, style, potions, random);
+      const run = playOnce(player, dungeon, style, potions, random, level, route);
       if (run.won) won += 1;
       health += run.health;
       mana += run.mana;
@@ -117,6 +170,15 @@ export function dungeonOdds(player: PlayerState, id: DungeonId, style: HuntStyle
   };
 }
 
+/** The highest level, up to the character's own, with good odds: where the window opens. */
+export function fitLevel(player: PlayerState, id: DungeonId): number {
+  const dungeon = dungeonById(id);
+  for (let level = tripLevel(dungeon, player.level); level > dungeon.level; level -= 1) {
+    if (dungeonOdds(player, id, "balanced", 16, { level }).success >= 75) return level;
+  }
+  return dungeon.level;
+}
+
 export function huntElapsedMs(hunt: AfkHunt, now = Date.now()): number {
   return Math.max(0, Math.min(now, hunt.endsAt) - hunt.startedAt);
 }
@@ -132,7 +194,7 @@ export function formatHuntClock(ms: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(total % 60)}` : `${minutes}:${pad(total % 60)}`;
 }
 
-export function startHunt(state: GameState, id: DungeonId, style: HuntStyle, lang: Lang, now = Date.now()): { ok: boolean; state: GameState; message: string } {
+export function startHunt(state: GameState, id: DungeonId, style: HuntStyle, lang: Lang, now = Date.now(), trip: Trip = {}): { ok: boolean; state: GameState; message: string } {
   const pt = lang === "pt";
   const fail = (ptMsg: string, enMsg: string) => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptMsg}` : `RULE BLOCKED: ${enMsg}` });
   const { player } = state;
@@ -142,13 +204,19 @@ export function startHunt(state: GameState, id: DungeonId, style: HuntStyle, lan
   if (state.activeMonsterUid || getZoneAt(player.x, player.y) !== "village") return fail("As masmorras AFK começam na Vila Segura.", "AFK dungeons start in the Safe Village.");
   if (!dungeonUnlocked(player, id)) return fail("Vença a masmorra anterior primeiro.", "Clear the dungeon before it first.");
   const dungeon = dungeonById(id);
-  const odds = dungeonOdds(player, id, style);
+  const route = trip.route ?? "normal";
+  if (route !== "normal" && !routesOpen(player, id)) return fail("Vença esta masmorra uma vez para abrir a Horda e a Elite.", "Clear this dungeon once to open the Horde and the Elite.");
+  const level = tripLevel(dungeon, trip.level);
+  const hours = HUNT_HOURS.includes(trip.hours ?? MAX_HOURS) ? (trip.hours ?? MAX_HOURS) : MAX_HOURS;
+  const odds = dungeonOdds(player, id, style, TRIALS, { level, route });
   const hunt: AfkHunt = {
     id: `hunt-${now}`,
     dungeon: id,
     style,
+    level,
+    route,
     startedAt: now,
-    endsAt: now + MAX_HOURS * HOUR,
+    endsAt: now + hours * HOUR,
     seed: (now + player.level * 97 + player.xp * 13 + state.nextLogId) >>> 0,
     odds,
   };
@@ -156,8 +224,8 @@ export function startHunt(state: GameState, id: DungeonId, style: HuntStyle, lan
     ok: true,
     state: { ...state, hunt, huntReport: null },
     message: pt
-      ? `${state.profileName || "Seu personagem"} partiu para ${dungeon.namePt}, com ${odds.success}% de chance por masmorra. Pode fechar o jogo e voltar depois.`
-      : `${state.profileName || "Your character"} left for the ${dungeon.name}, with a ${odds.success}% chance per dungeon. You can close the game and come back later.`,
+      ? `${state.profileName || "Seu personagem"} partiu para ${dungeon.namePt}, nível ${level}, por ${hours} hora${hours > 1 ? "s" : ""}, com ${odds.success}% de chance por masmorra. Pode fechar o jogo e voltar depois.`
+      : `${state.profileName || "Your character"} left for the ${dungeon.name}, level ${level}, for ${hours} hour${hours > 1 ? "s" : ""}, with a ${odds.success}% chance per dungeon. You can close the game and come back later.`,
   };
 }
 
@@ -181,8 +249,11 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
   const dungeon = dungeonById(hunt.dungeon);
   const rng = random ?? seededRandom(hunt.seed);
   const { odds } = hunt;
-  const goldOf = dungeon.foes.reduce((sum, foe) => sum + (MONSTERS[foe].minGold + MONSTERS[foe].maxGold) / 2, 0) * GOLD_SHARE;
-  const xpOf = dungeon.foes.reduce((sum, foe) => sum + MONSTERS[foe].xp, 0) * XP_SHARE;
+  const route = hunt.route ?? "normal";
+  const level = tripLevel(dungeon, hunt.level);
+  const prize = tripPrize(dungeon, level, route);
+  // Losing far above one's level pays by one's own level, or losing there would be the best trade.
+  const comfort = tripPrize(dungeon, tripLevel(dungeon, Math.min(level, state.player.level)), route);
   const runs = huntRuns(hunt, now);
   const supplies = { health: healthPotionsOf(state.player), mana: manaPotionsOf(state.player) };
   let [wins, dryRuns, usedHealth, usedMana, gold, xp, common, luck] = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -194,13 +265,12 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
       usedMana += odds.mana;
     } else dryRuns += 1;
     const won = rng() * 100 < (supplied ? odds.success : odds.successDry);
-    const share = won ? 1 : DEFEAT_SHARE;
-    gold += goldOf * share;
-    xp += xpOf * share;
+    gold += won ? prize.gold : comfort.gold * DEFEAT_SHARE;
+    xp += won ? prize.xp : comfort.xp * DEFEAT_SHARE;
     if (won) {
       wins += 1;
-      common += 1 + (rng() < 0.5 ? 1 : 0);
-      if (rng() < RARE_CHANCE) luck += 1;
+      common += prize.common + (rng() < 0.5 ? 1 : 0);
+      if (rng() < prize.rare) luck += 1;
     }
     for (let hit = 0; hit < 8; hit += 1) player = trainWeaponSkill(player, lang).player;
     for (let hit = 0; hit < 6; hit += 1) player = trainShielding(player, lang).player;
@@ -214,7 +284,7 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
   player = drink(drink(player, HEALTH, health), MANA, mana);
 
   const { progress } = player;
-  const shardsNow = (progress.shards[dungeon.rare] ?? 0) + wins;
+  const shardsNow = (progress.shards[dungeon.rare] ?? 0) + wins * prize.shards;
   const joined = Math.floor(shardsNow / SHARDS_PER_RARE);
   const materials = { ...progress.materials };
   const give = (id: MaterialId, qty: number) => {
@@ -236,6 +306,8 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
   const report: HuntReport = {
     dungeon: dungeon.id,
     style: hunt.style,
+    level,
+    route,
     hours: huntElapsedMs(hunt, now) / HOUR,
     runs,
     wins,

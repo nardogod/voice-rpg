@@ -1,5 +1,5 @@
 import { retailor } from "./retailor";
-import { DUNGEONS, HUNT_STYLES, MAX_HOURS } from "../adventure/dungeons";
+import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
@@ -209,7 +209,9 @@ function sanitizeHunt(raw: AfkHunt | null | undefined): AfkHunt | null {
     dungeon: raw.dungeon,
     style: raw.style,
     startedAt,
-    endsAt: startedAt + MAX_HOURS * 3_600_000,
+    ...(raw.route && raw.route in HUNT_ROUTES ? { route: raw.route } : {}),
+    ...(raw.level ? { level: tripLevel(dungeonById(raw.dungeon), raw.level) } : {}),
+    endsAt: startedAt + (HUNT_HOURS.find((hours) => hours * 3_600_000 === Number(raw.endsAt) - startedAt) ?? MAX_HOURS) * 3_600_000,
     seed: Number(raw.seed) >>> 0,
     odds: {
       success: between(raw.odds.success, 2, 98),

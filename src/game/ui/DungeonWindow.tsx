@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DUNGEONS, HUNT_STYLES, MAX_HOURS, POTIONS_PER_RUN, RARE_CHANCE, SHARDS_PER_RARE,
+  DUNGEONS, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, POTIONS_PER_RUN, SHARDS_PER_RARE, TOP_LEVEL, fitLevel, foesOf, routesOpen, tripLevel, tripPrize,
   dungeonById, dungeonOdds, dungeonUnlocked, formatHuntClock, healthPotionsOf, huntIsOver, huntRemainingMs, huntRuns, manaPotionsOf, spokenReport,
 } from "../adventure/dungeons";
 import { MONSTERS } from "../content/data";
@@ -11,12 +11,15 @@ import { solidUrl } from "../art/solid";
 import { PixelText } from "../art/pixelSvg";
 import { MATERIALS } from "../player/progress";
 import { SKILL_LABELS } from "../player/skills";
-import type { DungeonDef } from "../adventure/dungeons";
-import type { DungeonId, GameState, HuntStyle, Lang } from "../types";
+import type { DungeonDef, Trip } from "../adventure/dungeons";
+import type { DungeonId, GameState, HuntRoute, HuntStyle, Lang } from "../types";
 
 const W = 180;
 const H = 176;
 const STYLE_IDS = Object.keys(HUNT_STYLES) as HuntStyle[];
+const ROUTE_IDS = Object.keys(HUNT_ROUTES) as HuntRoute[];
+/** The last choice stays while the game is open: most people send the same journey again. */
+const last: { style: HuntStyle; route: HuntRoute; hours: number } = { style: "balanced", route: "normal", hours: MAX_HOURS };
 /** The land around each dungeon: colour of the ground and how far it spreads. */
 const LANDS: Record<DungeonId, [ground: string, size: number]> = {
   den: ["#4f9a45", 34],
@@ -100,21 +103,29 @@ function Sprite({ make, size }: { make: () => HTMLCanvasElement; size: number })
 const chanceColor = (chance: number) => (chance >= 85 ? "#7be08a" : chance >= 60 ? "#ffd84a" : chance >= 35 ? "#ff9f43" : "#ff5a4a");
 const oneDecimal = (value: number, pt: boolean) => { const text = String(Math.round(value * 10) / 10); return pt ? text.replace(".", ",") : text; };
 
-function DungeonSheet({ dungeon, game, lang, onStart }: { dungeon: DungeonDef; game: GameState; lang: Lang; onStart: (id: DungeonId, style: HuntStyle) => void }) {
+function DungeonSheet({ dungeon, game, lang, onStart }: { dungeon: DungeonDef; game: GameState; lang: Lang; onStart: (id: DungeonId, style: HuntStyle, trip: Trip) => void }) {
   const pt = lang === "pt";
   const { player } = game;
-  const [style, setStyle] = useState<HuntStyle>("balanced");
+  const [style, setStyle] = useState<HuntStyle>(last.style);
+  const [wanted, setRoute] = useState<HuntRoute>(last.route);
+  const [hours, setHours] = useState(last.hours);
+  const [fit] = useState(() => fitLevel(player, dungeon.id));
+  const [level, setLevel] = useState(fit);
+  const route = routesOpen(player, dungeon.id) ? wanted : "normal";
+  // The odds are played out, so they follow the slider a moment later instead of holding it back.
+  const settled = useDeferredValue(level);
   const odds = useMemo(
-    () => Object.fromEntries(STYLE_IDS.map((id) => [id, dungeonOdds(player, dungeon.id, id)])) as Record<HuntStyle, ReturnType<typeof dungeonOdds>>,
+    () => Object.fromEntries(STYLE_IDS.map((id) => [id, dungeonOdds(player, dungeon.id, id, undefined, { level: settled, route })])) as Record<HuntStyle, ReturnType<typeof dungeonOdds>>,
     // Only what changes a fight: walking around or gaining experience does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dungeon.id, player.level, player.branch, player.equipment, player.equippedRing, player.learnedSpells, player.skills, player.progress.forge, player.progress.quality],
+    [dungeon.id, settled, route, player.level, player.branch, player.equipment, player.equippedRing, player.learnedSpells, player.skills, player.progress.forge, player.progress.quality],
   );
   const chosen = odds[style];
   const health = healthPotionsOf(player);
   const mana = manaPotionsOf(player);
   const lasts = Math.floor(Math.min(chosen.health > 0 ? health / chosen.health : Infinity, chosen.mana > 0 ? mana / chosen.mana : Infinity));
-  const night = Math.floor((MAX_HOURS * 3_600_000) / chosen.runMs);
+  const night = Math.floor((hours * 3_600_000) / chosen.runMs);
+  const prize = tripPrize(dungeon, level, route);
   const open = dungeonUnlocked(player, dungeon.id);
   const previous = DUNGEONS[DUNGEONS.indexOf(dungeon) - 1];
   const wins = player.progress.dungeons[dungeon.id] ?? 0;
@@ -125,7 +136,7 @@ function DungeonSheet({ dungeon, game, lang, onStart }: { dungeon: DungeonDef; g
         <span>{pt ? "Nível indicado" : "Suggested level"} {dungeon.level} · {pt ? "vencida" : "cleared"} {wins}x</span>
       </div>
       <div className="dungeon-foes">
-        {[...new Set(dungeon.foes)].map((id) => (
+        {[...new Set(foesOf(dungeon, route))].map((id) => (
           <span key={id}>
             <Sprite make={() => monsterSprite(id, 0, false)} size={36} />
             <small>{pt ? MONSTERS[id].namePt : MONSTERS[id].name}</small>
@@ -133,17 +144,41 @@ function DungeonSheet({ dungeon, game, lang, onStart }: { dungeon: DungeonDef; g
         ))}
       </div>
       <div className="dungeon-loot">
-        <span><MaterialIcon id={dungeon.rare} size={32} /><b className="is-rare">{pt ? MATERIALS[dungeon.rare].namePt : MATERIALS[dungeon.rare].name}</b><small>{pt ? "raro" : "rare"} · {RARE_CHANCE * 100}%</small></span>
-        <span><MaterialIcon id={dungeon.material} size={32} /><b>{pt ? MATERIALS[dungeon.material].namePt : MATERIALS[dungeon.material].name}</b><small>1–2</small></span>
-        <span><i className="dungeon-shard" /><b>{pt ? "Fragmento" : "Shard"}</b><small>{player.progress.shards[dungeon.rare] ?? 0}/{SHARDS_PER_RARE} = 1 {pt ? "raro" : "rare"}</small></span>
+        <span><MaterialIcon id={dungeon.rare} size={32} /><b className="is-rare">{pt ? MATERIALS[dungeon.rare].namePt : MATERIALS[dungeon.rare].name}</b><small>{pt ? "raro" : "rare"} · {Math.round(prize.rare * 100)}%</small></span>
+        <span><MaterialIcon id={dungeon.material} size={32} /><b>{pt ? MATERIALS[dungeon.material].namePt : MATERIALS[dungeon.material].name}</b><small>{prize.common}–{prize.common + 1}</small></span>
+        <span><i className="dungeon-shard" /><b>{prize.shards > 1 ? `${prize.shards} ` : ""}{pt ? (prize.shards > 1 ? "Fragmentos" : "Fragmento") : prize.shards > 1 ? "Shards" : "Shard"}</b><small>{player.progress.shards[dungeon.rare] ?? 0}/{SHARDS_PER_RARE} = 1 {pt ? "raro" : "rare"}</small></span>
       </div>
       {!open ? (
         <p className="dungeon-note">{pt ? `Vença ${previous.namePt} uma vez para abrir.` : `Clear ${previous.name} once to open it.`}</p>
       ) : (
         <>
-          <div className="dungeon-styles">
+          <label className="dungeon-level">
+            <span>{pt ? "Nível da masmorra" : "Dungeon level"} <b data-testid="trip-level">{level}</b> <small>{pt ? `bom para você: ${fit}` : `good for you: ${fit}`}</small></span>
+            <span className="dungeon-slide">
+              <button type="button" className="btn btn-compact" aria-label={pt ? "Diminuir o nível" : "Lower the level"} disabled={level <= dungeon.level} onClick={() => setLevel(tripLevel(dungeon, level - 1))}>−</button>
+              <input type="range" min={dungeon.level} max={TOP_LEVEL} value={level} data-testid="trip-slider" onChange={(event) => setLevel(Number(event.target.value))} />
+              <button type="button" className="btn btn-compact" aria-label={pt ? "Aumentar o nível" : "Raise the level"} disabled={level >= TOP_LEVEL} onClick={() => setLevel(tripLevel(dungeon, level + 1))}>+</button>
+            </span>
+            <small>{pt ? `Cada vitória: ${Math.round(prize.gold)} de ouro e ${Math.round(prize.xp)} XP` : `Each win: ${Math.round(prize.gold)} gold and ${Math.round(prize.xp)} XP`}</small>
+          </label>
+          <div className="dungeon-picks" role="group" aria-label={pt ? "Variação" : "Variation"}>
+            {ROUTE_IDS.map((id) => (
+              <button key={id} type="button" className={`btn${route === id ? " is-active" : ""}`} data-testid={`route-${id}`} aria-pressed={route === id} disabled={id !== "normal" && !routesOpen(player, dungeon.id)} onClick={() => { setRoute(id); last.route = id; }}>
+                {pt ? HUNT_ROUTES[id].pt : HUNT_ROUTES[id].en}
+              </button>
+            ))}
+          </div>
+          <p className="dungeon-note is-small">{pt ? HUNT_ROUTES[route].hintPt : HUNT_ROUTES[route].hintEn}.{routesOpen(player, dungeon.id) ? "" : pt ? " Vença uma vez para abrir Horda e Elite." : " Clear it once to open Horde and Elite."}</p>
+          <div className="dungeon-picks is-hours" role="group" aria-label={pt ? "Quanto tempo fica" : "How long to stay"}>
+            {HUNT_HOURS.map((value) => (
+              <button key={value} type="button" className={`btn${hours === value ? " is-active" : ""}`} data-testid={`hours-${value}`} aria-pressed={hours === value} onClick={() => { setHours(value); last.hours = value; }}>
+                {value} h
+              </button>
+            ))}
+          </div>
+          <div className={`dungeon-styles${settled === level ? "" : " is-counting"}`}>
             {STYLE_IDS.map((id) => (
-              <button key={id} type="button" className={`btn${style === id ? " is-active" : ""}`} data-testid={`style-${id}`} aria-pressed={style === id} onClick={() => setStyle(id)}>
+              <button key={id} type="button" className={`btn${style === id ? " is-active" : ""}`} data-testid={`style-${id}`} aria-pressed={style === id} onClick={() => { setStyle(id); last.style = id; }}>
                 <span>{pt ? HUNT_STYLES[id].pt : HUNT_STYLES[id].en}</span>
                 <b style={{ color: chanceColor(odds[id].success) }}>{odds[id].success}%</b>
                 <small>{oneDecimal(3_600_000 / odds[id].runMs, pt)}/h</small>
@@ -155,17 +190,17 @@ function DungeonSheet({ dungeon, game, lang, onStart }: { dungeon: DungeonDef; g
             {chosen.health + chosen.mana === 0
               ? pt ? "Não gasta poções." : "Uses no potions."
               : pt
-                ? `Gasta em média ${oneDecimal(chosen.health, pt)} de vida e ${oneDecimal(chosen.mana, pt)} de mana por masmorra. Você tem ${health} e ${mana}: ${lasts >= night ? "dá para a noite toda" : lasts === 0 ? "não dá para nenhuma" : `dá para ${lasts}`}.`
-                : `Uses about ${chosen.health} health and ${chosen.mana} mana potions per dungeon. You have ${health} and ${mana}: ${lasts >= night ? "enough for the whole night" : lasts === 0 ? "not enough for one" : `enough for ${lasts}`}.`}
+                ? `Gasta em média ${oneDecimal(chosen.health, pt)} de vida e ${oneDecimal(chosen.mana, pt)} de mana por masmorra. Você tem ${health} e ${mana}: ${lasts >= night ? "dá para o tempo todo" : lasts === 0 ? "não dá para nenhuma" : `dá para ${lasts}`}.`
+                : `Uses about ${chosen.health} health and ${chosen.mana} mana potions per dungeon. You have ${health} and ${mana}: ${lasts >= night ? "enough for the whole time" : lasts === 0 ? "not enough for one" : `enough for ${lasts}`}.`}
             {lasts < night && chosen.successDry < chosen.success ? (pt ? ` Sem poções, a chance cai para ${chosen.successDry}%.` : ` Without potions the chance drops to ${chosen.successDry}%.`) : ""}
           </p>
-          <button type="button" className="btn btn-primary" data-testid="dungeon-start" onClick={() => onStart(dungeon.id, style)}>
-            {pt ? "Enviar personagem" : "Send character"}
+          <button type="button" className="btn btn-primary" data-testid="dungeon-start" onClick={() => onStart(dungeon.id, style, { level, route, hours })}>
+            {pt ? `Enviar por ${hours} h (cerca de ${night} masmorras)` : `Send for ${hours} h (about ${night} dungeons)`}
           </button>
           <p className="dungeon-note is-small">
             {pt
-              ? `Fica até ${MAX_HOURS} horas, mesmo com o jogo fechado. Se perder uma masmorra, traz só 20% do ouro dela. Você nunca perde itens nem XP. Leva até ${POTIONS_PER_RUN} poções de cada por masmorra.`
-              : `Stays up to ${MAX_HOURS} hours, even with the game closed. A lost dungeon pays only 20% of its gold. You never lose items or XP. Takes up to ${POTIONS_PER_RUN} potions of each kind per dungeon.`}
+              ? `Fica fora mesmo com o jogo fechado, e você pode chamar de volta antes. Se perder uma masmorra, traz só 20% do ouro. Você nunca perde itens nem XP. Leva até ${POTIONS_PER_RUN} poções de cada por masmorra.`
+              : `Stays away even with the game closed, and you can call it back sooner. A lost dungeon pays only 20% of the gold. You never lose items or XP. Takes up to ${POTIONS_PER_RUN} potions of each kind per dungeon.`}
           </p>
         </>
       )}
@@ -203,7 +238,7 @@ export function DungeonWindow({ game, lang, nowMs, onStart, onClaim, onClose }: 
   game: GameState;
   lang: Lang;
   nowMs: number;
-  onStart: (id: DungeonId, style: HuntStyle) => void;
+  onStart: (id: DungeonId, style: HuntStyle, trip: Trip) => void;
   onClaim: () => void;
   onClose: () => void;
 }) {
@@ -252,8 +287,8 @@ export function DungeonWindow({ game, lang, nowMs, onStart, onClaim, onClose }: 
         {hunt ? (
           <div className="dungeon-sheet" data-testid="dungeon-away">
             <div className="dungeon-title">
-              <strong>{pt ? dungeonById(hunt.dungeon).namePt : dungeonById(hunt.dungeon).name}</strong>
-              <span>{pt ? HUNT_STYLES[hunt.style].pt : HUNT_STYLES[hunt.style].en} · {hunt.odds.success}%</span>
+              <strong>{pt ? dungeonById(hunt.dungeon).namePt : dungeonById(hunt.dungeon).name} · {pt ? "nível" : "level"} {tripLevel(dungeonById(hunt.dungeon), hunt.level)}</strong>
+              <span>{pt ? HUNT_ROUTES[hunt.route ?? "normal"].pt : HUNT_ROUTES[hunt.route ?? "normal"].en} · {pt ? HUNT_STYLES[hunt.style].pt : HUNT_STYLES[hunt.style].en} · {hunt.odds.success}%</span>
             </div>
             <div className="hunt-bar">
               <div className="hunt-bar-fill" style={{ width: `${Math.min(100, ((nowMs - hunt.startedAt) / (hunt.endsAt - hunt.startedAt)) * 100)}%` }} />

@@ -468,3 +468,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 ## Recharging spells
 
 `effects.cooldowns` holds the turns left for each spell. It outlives the fight, death and a reload (`SavedProfile.cooldowns`). A round of combat takes one turn off, the end of a fight takes one, and with nobody to fight one goes every `IDLE_TURN_MS`. Changing class clears it. The AFK simulation (`autoFight.ts`) still starts every fight with everything ready.
+
+## AFK journeys
+
+`startHunt(..., trip)` takes the level, the route and the hours. `AT_LEVEL` in `adventure/dungeons.ts` says what a monster is worth at each level, up to `TOP_LEVEL`; foes are scaled to it (`scale` for attack, `bulk` for the rest of the health). `tripPrize` is the pay: it grows with the level, `xp` and `gold` slower than on the map. A defeat above the character's own level pays by the character's level. Older saves have no level or route and mean the usual dungeon for 8 hours.

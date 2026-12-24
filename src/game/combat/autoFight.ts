@@ -21,6 +21,8 @@ export interface AutoFightPlan {
   manaPerPotion?: number;
   /** Makes the monster bigger and stronger, or the reverse. */
   scale?: number;
+  /** More health alone, on top of `scale`. */
+  bulk?: number;
   /** How much the character's hits and the monster's hits are worth, for the way of fighting. */
   dealt?: number;
   taken?: number;
@@ -35,14 +37,14 @@ export interface AutoFightResult {
 }
 
 export function autoFight(start: PlayerState, monsterId: string, plan: AutoFightPlan): AutoFightResult {
-  const { random, healBelow, scale = 1, dealt = 1, taken = 1, healthPerPotion = 20, manaPerPotion = 20 } = plan;
+  const { random, healBelow, scale = 1, bulk = 1, dealt = 1, taken = 1, healthPerPotion = 20, manaPerPotion = 20 } = plan;
   const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
   // The Hunter opens from bow range, on a straight stretch of open ground.
   const afar = shootsFromAfar(start);
   let h = afar ? { ...start, x: 2, y: 1 } : start;
   let health = plan.healthPotions;
   let manaLeft = plan.manaPotions ?? 0;
-  const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale);
+  const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale * bulk);
   let m: MapMonster = { uid: "t", templateId: monsterId, x: h.x + (afar ? Math.min(4, weaponRange(start.equippedWeapon)) : 1), y: h.y, hp: maxHp, maxHp };
   let fx: CombatEffects = EMPTY_EFFECTS;
   const known = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => hasLearnedSpell(h, spell.id));

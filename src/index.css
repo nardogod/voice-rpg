@@ -2382,3 +2382,15 @@ input {
   align-items: flex-end;
   gap: 14px;
 }
+
+/* Level, kind and length of an AFK journey */
+.dungeon-level { display: grid; gap: 4px; font-size: 13px; }
+.dungeon-level b { color: var(--gold); font-size: 18px; }
+.dungeon-slide { display: flex; align-items: center; gap: 8px; }
+.dungeon-slide input { flex: 1; min-width: 0; height: 32px; accent-color: var(--gold); }
+.dungeon-slide .btn { min-width: 40px; }
+.dungeon-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dungeon-picks.is-hours { grid-template-columns: repeat(4, 1fr); }
+.dungeon-picks .btn { padding: 8px 2px; font-size: 13px; }
+.dungeon-picks .is-active { outline: 3px solid var(--gold); outline-offset: -3px; }
+.dungeon-styles.is-counting b { opacity: 0.45; }

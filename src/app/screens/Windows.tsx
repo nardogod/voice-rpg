@@ -113,8 +113,8 @@ export function Windows({ app }: { app: App }) {
           lang={lang}
           nowMs={nowMs}
           onClose={() => setShowHunt(false)}
-          onStart={(id, style) => {
-            const started = startHunt(gameRef.current, id, style, lang);
+          onStart={(id, style, trip) => {
+            const started = startHunt(gameRef.current, id, style, lang, Date.now(), trip);
             gameRef.current = started.state;
             setGame(started.state);
             setNowMs(Date.now());
