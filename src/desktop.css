@@ -239,6 +239,36 @@
     animation: side-in 0.14s ease-out;
   }
   .game-shell .map-overlay:not(.is-center) .map-head { position: sticky; top: -10px; z-index: 2; margin: -10px -10px 0; padding: 10px; background: var(--bg); }
+  /* ---- an item beside what is worn */
+  .item-card {
+    position: fixed;
+    z-index: 80;
+    display: grid;
+    gap: 5px;
+    width: max-content;
+    min-width: 210px;
+    max-width: 290px;
+    padding: 9px 11px;
+    pointer-events: none;
+    font-size: 12px;
+    background: var(--ink);
+    border: 2px solid var(--border-strong);
+    box-shadow: 0 0 0 1px var(--bronze), 0 8px 20px rgba(0, 0, 0, 0.6);
+  }
+  .item-card > strong { font-size: 13px; color: var(--gold-soft); }
+  .item-card-with { color: var(--text-secondary); }
+  .item-card-verdict { font-weight: 700; }
+  .item-card .is-better,
+  .item-card .is-up .item-card-change { color: var(--success); }
+  .item-card .is-worse,
+  .item-card .is-down .item-card-change { color: var(--danger-text); }
+  .item-card .is-mixed { color: var(--gold); }
+  .item-card dl { display: grid; gap: 3px; margin: 0; }
+  .item-card dl > div { display: grid; grid-template-columns: 1fr auto 44px; gap: 10px; }
+  .item-card dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .item-card dd span { color: var(--text-secondary); font-weight: 400; }
+  .item-card-block { color: var(--danger-text); }
+
   .world-modal { max-width: clamp(620px, calc((100dvh - 250px) * 1.12), 1100px); }
 }
 

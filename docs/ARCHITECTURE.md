@@ -430,6 +430,7 @@ From 1000 px of width on (`useWide`, `src/desktop.css`) the game fills the windo
 - `useMouse.ts` plays with the mouse only (never touch): a click walks (`player/pathing.ts`), bumps into people to talk, starts gathering on the spot itself and, in a fight, strikes or takes one step. Any key stops the walk.
 - Enter goes to the command box, sends and gives the keys back. J, K, B, M open the windows and Esc closes them.
 - Windows open over the left side and the game goes on beside them (`useSideWindow.ts`: one at a time; the key that opened one closes it). A `map-overlay` with `is-center`, like the world map, covers the game and stops the keys: ask `windowInTheWay()`.
+- `ItemCard.tsx` shows gear beside what is worn when the mouse is over it. Any `ItemIcon` in a side panel or window gets it, through `data-item`. `combat/compareGear.ts` dresses the character and asks the fight's own formulas, so forge and stars count.
 - `MiniMap.tsx` paints each screen once and keeps it.
 
 ## Accounts

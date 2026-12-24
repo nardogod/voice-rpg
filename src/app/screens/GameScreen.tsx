@@ -21,6 +21,7 @@ import { LogPanel } from "./LogPanel";
 import { GearPanel } from "./GearPanel";
 import { StatsPanel } from "./StatsPanel";
 import { BagPanel } from "./BagPanel";
+import { ItemCard } from "./ItemCard";
 import { Windows } from "./Windows";
 
 /**
@@ -76,6 +77,7 @@ export function GameScreen({ app }: { app: App }) {
         </div>
       </div>
       <Windows app={app} />
+      {wide ? <ItemCard app={app} /> : null}
       {cloud.phase === "elsewhere" ? (
         <div className="map-overlay is-center account-elsewhere" data-testid="account-elsewhere">
           <div className="map-modal">
