@@ -1,3 +1,4 @@
+import { ownedMaterial, spendMaterials, storeMaterials } from "../src/game/player/materials.ts";
 import { maxCap } from "../src/game/player/capacity.ts";
 import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/combat/paths.ts";
 import { castRecall, recallPrice } from "../src/game/combat/escape.ts";
@@ -7,7 +8,7 @@ import { TROPHIES, trophyFrom } from "../src/game/content/trophies.ts";
 import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
 import { createInitialState, isWalkable } from "../src/game/helpers.ts";
 import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
-import { applyDeathPenalty } from "../src/game/player/death.ts";
+import { applyDeathPenalty, formatDeathReport } from "../src/game/player/death.ts";
 import { BUNDLED, GATHER_NODES, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, bundleId, capeTier, gatherOnce, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs } from "../src/game/player/gathering.ts";
 import { ELITE_HUNTING, contractOffers, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import { retailor } from "../src/game/player/retailor.ts";
@@ -41,7 +42,16 @@ while (!done && turns < 200) { const work = gatherOnce(worker, false, "pt", () =
 check(worker.progress.materials.ore === 45 && Boolean(done?.includes("acabou")) && worker.dig === undefined && !startGathering(worker, false, "pt", 1000).ok, "it goes on alone until the spot is spent, straight into the crafting bag", [worker.progress.materials, done]);
 check(startGathering(worker, false, "pt", 121_000).ok, "the spot comes back after two minutes");
 const fallen = applyDeathPenalty({ ...createInitialState("knight", true, "pt", "guardian"), player: worker }, () => 1);
-check(fallen.state.player.progress.materials.ore === 45, "dying does not touch the crafting bag");
+check(Object.keys(fallen.state.player.progress.materials).length === 0 && fallen.report.materials.ore === 45 && formatDeathReport(fallen.report, "pt").includes("Minério de Ferro x45"), "dying loses the crafting bag, and the report says so");
+check(!storeMaterials(worker, "pt").ok, "the Depot is only in the village");
+const kept = storeMaterials({ ...worker, x: 5, y: 8 }, "pt");
+const risked = { ...kept.player, progress: { ...kept.player.progress, materials: { ore: 5 } } };
+const later = applyDeathPenalty({ ...createInitialState("knight", true, "pt", "guardian"), player: risked }, () => 1).state.player;
+check(kept.ok && kept.player.progress.stored.ore === 45 && ownedMaterial(risked, "ore") === 50 && ownedMaterial(later, "ore") === 45, "what is in the Depot survives");
+const spent = spendMaterials(risked, { ore: 12 })!;
+check(spent.progress.materials.ore === 0 && spent.progress.stored.ore === 38 && spendMaterials(risked, { ore: 51 }) === null, "the village spends the bag first, then the Depot");
+const reloaded = sanitizeProgress(JSON.parse(JSON.stringify(risked.progress)));
+check(reloaded.materials.ore === 5 && reloaded.stored.ore === 45, "both places are saved");
 check(gatherOnce({ ...begun.player, x: 1 }, false, "pt").done !== null && gatherOnce(begun.player, true, "pt").done !== null, "moving or fighting stops the work");
 const dark = GATHER_NODES.find((entry) => entry.needs === 15)!;
 const at15 = { ...someone(), x: dark.x, y: dark.y };
@@ -110,7 +120,7 @@ check(Math.max(...power) / Math.min(...power) < 1.35, "no path leaves the others
 check(dustFrom(3, false, () => 0).length === 0 && dustFrom(9, false, () => 0).length === 1 && dustFrom(20, true)[0][1] === 3, "dust falls from the strong");
 
 // Voice and saves
-for (const [text, type] of [["minerar", "gather"], ["cortar lenha", "gather"], ["colher linho", "gather"], ["caminho do gelo", "choose_path"], ["capas", "journey_open"], ["tarefas", "journey_open"]]) check(parseCommand(text, { lang: "pt", vocation: "mage", branch: "elemental", inventory: [], inCombat: false, inVillage: true } as Parameters<typeof parseCommand>[1])?.type === type, `"${text}" is understood`);
+for (const [text, type] of [["minerar", "gather"], ["cortar lenha", "gather"], ["colher linho", "gather"], ["caminho do gelo", "choose_path"], ["guardar materiais", "depot_store"], ["depositar os materiais", "depot_store"], ["guardar tudo", "depot_deposit_all"], ["bolsa de criação", "craft_open"], ["capas", "journey_open"], ["tarefas", "journey_open"]]) check(parseCommand(text, { lang: "pt", vocation: "mage", branch: "elemental", inventory: [], inCombat: false, inVillage: true } as Parameters<typeof parseCommand>[1])?.type === type, `"${text}" is understood`);
 const saved = sanitizeProgress({ trades: { mining: 500, magic: 9 } as never, materials: { ore: 2 }, haul: { ore: 7 }, path: "ice" } as never);
-check(saved.trades?.mining === 500 && saved.materials.ore === 9 && !("haul" in saved) && saved.path === "ice" && !("magic" in saved.trades), "crafts and path are saved, and an old load joins the materials");
+check(saved.trades?.mining === 500 && saved.stored.ore === 9 && !saved.materials.ore && !("haul" in saved) && saved.path === "ice" && !("magic" in saved.trades), "crafts and path are saved, and an old save starts with everything in the Depot");
 if (failed) process.exit(1);

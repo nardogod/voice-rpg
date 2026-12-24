@@ -1,3 +1,4 @@
+import { ownedMaterial } from "../player/materials";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
 import { useEffect } from "react";
@@ -251,10 +252,10 @@ export function JourneyModal({
 
   const materialRow = () => (
     <div className="material-row">
-      {(Object.keys(MATERIALS) as MaterialId[]).filter((id) => progress.materials[id] || ["hide", "ore", "tusk", "silk", "wood", "fiber"].includes(id)).map((id) => (
+      {(Object.keys(MATERIALS) as MaterialId[]).filter((id) => ownedMaterial(player, id) || ["hide", "ore", "tusk", "silk", "wood", "fiber"].includes(id)).map((id) => (
         <div key={id} className="material-chip" title={pt ? `Vem de: ${MATERIALS[id].fromPt}` : `From: ${MATERIALS[id].from}`}>
           <MaterialIcon id={id} />
-          <strong>{progress.materials[id] ?? 0}</strong>
+          <strong>{ownedMaterial(player, id)}</strong>
           <small>{pt ? MATERIALS[id].fromPt : MATERIALS[id].from}</small>
         </div>
       ))}
@@ -264,7 +265,7 @@ export function JourneyModal({
     <span className="journey-reward">
       <span className={gold < cost.gold ? "is-missing" : undefined}>{cost.gold}g</span>
       {Object.entries(cost.materials).map(([id, qty]) => {
-        const have = progress.materials[id as MaterialId] ?? 0;
+        const have = ownedMaterial(player, id as MaterialId);
         return (
           <span key={id} className={have < qty ? "is-missing" : undefined}>
             <MaterialIcon id={id as MaterialId} size={18} /> {have}/{qty}

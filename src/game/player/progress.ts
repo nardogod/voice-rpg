@@ -2,6 +2,7 @@ import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coin
 import { canCarry, overweightMessage } from "./capacity";
 import { MAX_QUALITY, craftItem, craftableUpgrade } from "./crafting";
 import { ITEMS, MONSTERS } from "../content/data";
+import { hasMaterials, spendMaterials } from "./materials";
 import { tradeSkill, trainTrade } from "./gathering";
 import { canMeet, questDrops, sanitizeStory, storyGoal } from "../adventure/story";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
@@ -143,7 +144,7 @@ export const SHOP_ITEMS = [
 ];
 
 export function createProgress(): ProgressState {
-  return { kills: {}, materials: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [], dungeons: {}, shards: {} };
+  return { kills: {}, materials: {}, stored: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [], dungeons: {}, shards: {} };
 }
 
 const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
@@ -169,10 +170,13 @@ export function sanitizeProgress(raw: unknown): ProgressState {
   };
   const filled = (key: string, rows: Record<string, number>) => (Object.keys(rows).length > 0 ? { [key]: rows } : {});
   const saved = source.contract;
+  const carried = pick(source.materials, (id) => id in MATERIALS);
   const required = count(saved?.required, 20);
   return {
     kills: pick(source.kills, (id) => id in MONSTERS),
-    materials: withOldLoad(pick(source.materials, (id) => id in MATERIALS), (source as { haul?: unknown }).haul),
+    // Before the Depot held materials nothing was at risk: what an old save has starts out safe.
+    materials: source.stored ? carried : {},
+    stored: source.stored ? pick(source.stored, (id) => id in MATERIALS) : withOldLoad(carried, (source as { haul?: unknown }).haul),
     forge: pick(source.forge, (id) => canForge(ITEMS[id]), MAX_FORGE),
     contract:
       saved && saved.templateId in MONSTERS && required > 0
@@ -364,7 +368,7 @@ export function canAffordForge(player: PlayerState, item: ItemDef): boolean {
   return Boolean(
     cost &&
       goldFromStacks(player.inventory) >= cost.gold &&
-      Object.entries(cost.materials).every(([id, qty]) => (player.progress.materials[id as MaterialId] ?? 0) >= qty),
+      hasMaterials(player, cost.materials),
   );
 }
 
@@ -439,12 +443,10 @@ export function applyJourneyAction(
     const cost = forgeCost(level);
     if (!cost) return fail(`${name} já está no máximo.`, `${name} is already at the maximum.`);
     if (!canAffordForge(player, item)) return fail(`Faltam materiais ou ouro para ${name} +${level + 1}.`, `Not enough materials or gold for ${name} +${level + 1}.`);
-    const paid = spendGoldValue(player, cost.gold)!;
-    const materials = { ...progress.materials };
-    for (const [id, qty] of Object.entries(cost.materials)) materials[id as MaterialId]! -= qty;
+    const paid = spendMaterials(spendGoldValue(player, cost.gold)!, cost.materials)!;
     return {
       ok: true,
-      player: { ...paid, progress: { ...progress, materials, forge: { ...progress.forge, [item.id]: level + 1 } } },
+      player: { ...paid, progress: { ...paid.progress, forge: { ...progress.forge, [item.id]: level + 1 } } },
       message: pt ? `${name} agora é +${level + 1}!` : `${name} is now +${level + 1}!`,
     };
   }

@@ -1,3 +1,5 @@
+import { countMaterials } from "../../game/player/materials";
+import { getZoneAt } from "../../game/helpers";
 import { startCombatTurn, targetFromAfar } from "../../game/combat/combat";
 import { MONSTERS } from "../../game/content/data";
 import { playBlockedSfx } from "../../game/audio/sfx";
@@ -7,7 +9,7 @@ import { effectsAtStart } from "../../game/combat/vocations";
 import { attack } from "./attack";
 import { recoverGrave, refuse, respawn, switchVocation, walkPath } from "./character";
 import type { ActionContext } from "./context";
-import { bundle, gather } from "./gather";
+import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
 import { kite } from "./kite";
 import { move } from "./move";
@@ -45,6 +47,19 @@ function openFromAfar(ctx: ActionContext, action: GameAction): void {
 
 /** Sends one action to whoever knows its rules. */
 export function performAction(ctx: ActionContext, action: GameAction): GameState {
+  const next = answer(ctx, action);
+  // Coming home with materials at risk: say so once, at the gate.
+  const { player } = next;
+  const carried = countMaterials(player.progress.materials);
+  const cameHome = getZoneAt(player.x, player.y) === "village" && getZoneAt(ctx.prev.player.x, ctx.prev.player.y) !== "village";
+  if (!cameHome || player.dead || ctx.prev.player.dead || carried === 0) return next;
+  const note = ctx.curLang === "pt" ? `Você traz ${carried} materiais. Diga "guardar materiais" para deixar no Depot.` : `You bring ${carried} materials. Say "store materials" to leave them in the Depot.`;
+  ctx.logId = next.nextLogId;
+  ctx.spoken = `${ctx.spoken} ${note}`.trim();
+  return { ...next, logs: ctx.addLog(next.logs, "narrator", note), nextLogId: ctx.logId };
+}
+
+function answer(ctx: ActionContext, action: GameAction): GameState {
   if (action.type === "class_switch") return switchVocation(ctx, action);
   if (action.type === "blocked") return refuse(ctx, action);
   if (action.type === "respawn") return respawn(ctx);
@@ -108,6 +123,8 @@ export function performAction(ctx: ActionContext, action: GameAction): GameState
       return equip(ctx, action);
     case "unequip_item":
       return unequip(ctx, action);
+    case "depot_store":
+      return storeAway(ctx, action);
     case "depot_deposit":
     case "depot_withdraw":
     case "depot_deposit_coins":

@@ -1,4 +1,4 @@
-import { spendMaterial } from "../player/materials";
+import { ownedMaterial, spendMaterials } from "../player/materials";
 import { getZoneAt } from "../helpers";
 import type { DamageElement, Lang, MaterialId, PathId, PlayerState, SpellDef } from "../types";
 
@@ -41,8 +41,8 @@ export function choosePath(player: PlayerState, path: PathId, lang: Lang): { ok:
   if (getZoneAt(player.x, player.y) !== "village") return no("Escolha o caminho com o Mestre de Magias, na vila.", "Choose the path with the Spell Trainer, in the village.");
   if (player.level < PATH_LEVEL) return no(`Os caminhos abrem no nível ${PATH_LEVEL}.`, `The paths open at level ${PATH_LEVEL}.`);
   if (player.progress.path === path) return no(`Você já está no caminho do ${name}.`, `You already walk the path of ${name}.`);
-  const paid = player.progress.path ? spendMaterial(player, "dust", PATH_DUST) : player;
-  if (!paid) return no(`Trocar de caminho pede ${PATH_DUST} de Poeira Elemental. Você tem ${player.progress.materials.dust ?? 0}.`, `Changing paths takes ${PATH_DUST} Elemental Dust. You have ${player.progress.materials.dust ?? 0}.`);
+  const paid = player.progress.path ? spendMaterials(player, { dust: PATH_DUST }) : player;
+  if (!paid) return no(`Trocar de caminho pede ${PATH_DUST} de Poeira Elemental. Você tem ${ownedMaterial(player, "dust")}.`, `Changing paths takes ${PATH_DUST} Elemental Dust. You have ${ownedMaterial(player, "dust")}.`);
   return { ok: true, player: { ...paid, progress: { ...paid.progress, path } }, message: pt ? `Caminho do ${name}! ${PATHS[path].gift.pt} As magias que você já aprendeu nele voltam com ele.` : `The path of ${name}! ${PATHS[path].gift.en} What you already learned on it comes back with it.` };
 }
 

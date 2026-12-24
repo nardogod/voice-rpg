@@ -1,3 +1,4 @@
+import { ownedMaterial } from "../player/materials";
 import { PATHS, PATH_DUST, PATH_IDS, PATH_LEVEL } from "../combat/paths";
 import { aidRange } from "../combat/coop";
 import { partySpell } from "../content/partySpells";
@@ -186,9 +187,9 @@ export function SkillsWindow({
             {player.progress.path === id ? (
               <span className="spell-note">{pt ? "Escolhido" : "Chosen"}</span>
             ) : (
-              <button type="button" className="btn btn-primary btn-compact" disabled={!inVillage || (Boolean(player.progress.path) && (player.progress.materials.dust ?? 0) < PATH_DUST)} onClick={() => onPath(id)}>
+              <button type="button" className="btn btn-primary btn-compact" disabled={!inVillage || (Boolean(player.progress.path) && (ownedMaterial(player, "dust")) < PATH_DUST)} onClick={() => onPath(id)}>
                 {!inVillage ? (pt ? "Só na vila" : "Village only") : player.progress.path ? (pt ? "Trocar" : "Change") : pt ? "Seguir" : "Walk"}
-                <small>{player.progress.path ? `${player.progress.materials.dust ?? 0}/${PATH_DUST} ${pt ? "poeira" : "dust"}` : pt ? "Grátis" : "Free"}</small>
+                <small>{player.progress.path ? `${ownedMaterial(player, "dust")}/${PATH_DUST} ${pt ? "poeira" : "dust"}` : pt ? "Grátis" : "Free"}</small>
               </button>
             )}
           </div>

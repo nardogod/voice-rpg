@@ -1,10 +1,11 @@
 import { MAX_LEVEL, xpForLevel } from "../content/config";
 import { goldFromStacks } from "./coins";
+import { MATERIALS } from "./progress";
 import { dropRun, outsideOf } from "../adventure/crawl";
 import { spawnGravestone } from "./gravestone";
 import { applyUnequip, removeInventoryItem, slotForItem, wornItems } from "../helpers";
 import { vocationPools } from "../combat/stats";
-import type { DeathDrop, DeathReport, GameState, Lang, PlayerState } from "../types";
+import type { DeathDrop, DeathReport, GameState, Lang, MaterialId, PlayerState } from "../types";
 
 
 export const XP_LOSS_RATIO = 0.1;
@@ -62,6 +63,12 @@ function dropLabel(drop: DeathDrop, lang: Lang): string {
   return drop.qty > 1 ? `${name} x${drop.qty}` : name;
 }
 
+function materialNote(report: DeathReport, lang: Lang): string {
+  const lost = (Object.entries(report.materials) as [MaterialId, number][]).filter(([, qty]) => qty > 0).map(([id, qty]) => `${MATERIALS[id][lang === "pt" ? "namePt" : "name"]} x${qty}`);
+  if (lost.length === 0) return "";
+  return lang === "pt" ? ` Materiais da bolsa de criação perdidos: ${lost.join(", ")}.` : ` Materials lost from the crafting bag: ${lost.join(", ")}.`;
+}
+
 export function formatDeathReport(report: DeathReport, lang: Lang): string {
   const drops =
     report.drops.length === 0
@@ -78,7 +85,7 @@ export function formatDeathReport(report: DeathReport, lang: Lang): string {
       report.drops.length > 0
         ? ` Você morreu em (${report.x}, ${report.y})! Seus itens caídos ficaram na sua lápide — volte lá para recuperar.`
         : ` Você morreu em (${report.x}, ${report.y}).`;
-    return `Relatório de morte: perdeu ${report.xpLost} XP.${levelNote} Itens perdidos: ${drops}. O Depot permanece 100% seguro.${graveNote}`;
+    return `Relatório de morte: perdeu ${report.xpLost} XP.${levelNote} Itens perdidos: ${drops}.${materialNote(report, lang)} O Depot permanece 100% seguro.${graveNote}`;
   }
   const levelNote =
     report.nextLevel < report.previousLevel
@@ -88,7 +95,7 @@ export function formatDeathReport(report: DeathReport, lang: Lang): string {
     report.drops.length > 0
       ? ` You died at (${report.x}, ${report.y})! Your dropped items remain on your gravestone — return there to recover them.`
       : ` You died at (${report.x}, ${report.y}).`;
-  return `Death report: lost ${report.xpLost} XP.${levelNote} Items lost: ${drops}. The Depot remains 100% safe.${graveNote}`;
+  return `Death report: lost ${report.xpLost} XP.${levelNote} Items lost: ${drops}.${materialNote(report, lang)} The Depot remains 100% safe.${graveNote}`;
 }
 
 export function applyDeathPenalty(
@@ -140,14 +147,17 @@ export function applyDeathPenalty(
     shieldTurns: 0,
   };
 
+  // The crafting bag is lost for good; what was put away in the Depot is not touched.
   const { dig: _dig, ...idle } = player;
-  player = idle;
+  const { materials } = player.progress;
+  player = { ...idle, progress: { ...player.progress, materials: {} } };
 
   const report: DeathReport = {
     xpLost: xpResult.xpLost,
     previousLevel,
     nextLevel: player.level,
     drops,
+    materials,
     depotSafe: true,
     x: state.player.x,
     y: state.player.y,

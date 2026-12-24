@@ -1,5 +1,6 @@
 import { capTone, carriedWeight, freeCap, maxCap } from "../player/capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "../player/coins";
+import { countMaterials } from "../player/materials";
 import { MATERIALS, forgeLevel, forgedName } from "../player/progress";
 import { ItemIcon, MaterialIcon, SlotIcon } from "../art/icons";
 import { equipBlock } from "../combat/weapons";
@@ -104,6 +105,7 @@ interface TibiaHudProps {
   onUse: (item: ItemDef) => void;
   onForge: () => void;
   onDeposit: (item: ItemDef) => void;
+  onStore: (material?: MaterialId) => void;
   onWithdraw: (item: ItemDef) => void;
 }
 
@@ -129,15 +131,15 @@ export function TibiaHud({
   onUse,
   onForge,
   onDeposit,
+  onStore,
   onWithdraw,
 }: TibiaHudProps) {
   const pt = lang === "pt";
   const showingDepot = inVillage && container === "depot";
   const showingCraft = container === "craft";
   const containerItems = showingCraft ? [] : splitCoinDisplayStacks(showingDepot ? depot : player.inventory);
-  const materials = showingCraft
-    ? (Object.keys(MATERIALS) as MaterialId[]).filter((id) => (player.progress.materials[id] ?? 0) > 0)
-    : [];
+  const pile = showingCraft ? player.progress.materials : showingDepot ? player.progress.stored : {};
+  const materials = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => (pile[id] ?? 0) > 0);
   const used = containerItems.length + materials.length;
   const slots = Math.max(BAG_SLOTS, Math.ceil(used / BAG_COLUMNS) * BAG_COLUMNS);
   const weight = freeCap(player);
@@ -301,7 +303,7 @@ export function TibiaHud({
                 type="button"
                 className={`tibia-tab${showingCraft ? " is-active" : ""}`}
                 data-testid="craft-bag-tab"
-                title={pt ? "Materiais de criação e forja. Não pesam." : "Materials for crafting and the forge. Weightless."}
+                title={pt ? "Materiais de criação e forja. Não pesam, mas se perdem ao morrer." : "Materials for crafting and the forge. Weightless, but lost on death."}
                 onClick={onShowCraft}
               >
                 {pt ? "Criação" : "Crafting"}
@@ -342,7 +344,7 @@ export function TibiaHud({
                       onClick={() => onSelect({ kind: "material", id: material })}
                     >
                       <MaterialIcon id={material} />
-                      <span className="tibia-qty">{player.progress.materials[material] ?? 0}</span>
+                      <span className="tibia-qty">{pile[material]}</span>
                     </button>
                   );
                 }
@@ -389,6 +391,7 @@ export function TibiaHud({
           selectedItem,
           selectedEquipSlot,
           showingDepot,
+          showingCraft,
           inVillage,
           weight,
           onEquip,
@@ -396,6 +399,7 @@ export function TibiaHud({
           onUse,
           onForge,
           onDeposit,
+          onStore,
           onWithdraw,
         })}
       </div>
@@ -475,6 +479,7 @@ function renderActionBar({
   selectedItem,
   selectedEquipSlot,
   showingDepot,
+  showingCraft,
   inVillage,
   weight,
   onEquip,
@@ -482,6 +487,7 @@ function renderActionBar({
   onUse,
   onForge,
   onDeposit,
+  onStore,
   onWithdraw,
 }: {
   lang: Lang;
@@ -490,6 +496,7 @@ function renderActionBar({
   selectedItem: ItemDef | null;
   selectedEquipSlot: EquipSlot | "ring" | null;
   showingDepot: boolean;
+  showingCraft: boolean;
   inVillage: boolean;
   weight: number;
   onEquip: (item: ItemDef) => void;
@@ -497,23 +504,46 @@ function renderActionBar({
   onUse: (item: ItemDef) => void;
   onForge: () => void;
   onDeposit: (item: ItemDef) => void;
+  onStore: (material?: MaterialId) => void;
   onWithdraw: (item: ItemDef) => void;
 }) {
   const pt = lang === "pt";
+  if (!selection && showingCraft) {
+    const carried = countMaterials(player.progress.materials);
+    return (
+      <>
+        <div className="tibia-action-hint">{carried === 0 ? (pt ? "Nada na bolsa de criação." : "Nothing in the crafting bag.") : pt ? `${carried} em risco: quem morre perde.` : `${carried} at risk: dying loses them.`}</div>
+        {inVillage && carried > 0 ? (
+          <div className="tibia-action-btns">
+            <button type="button" className="btn btn-primary btn-compact" data-testid="store-all" onClick={() => onStore()}>
+              {pt ? "Guardar tudo" : "Store all"}
+            </button>
+          </div>
+        ) : null}
+      </>
+    );
+  }
   if (!selection) {
     return <div className="tibia-action-hint">{pt ? "Toque um item para ver as ações." : "Tap an item to see actions."}</div>;
   }
   if (selection.kind === "material") {
     const { name, namePt, from, fromPt } = MATERIALS[selection.id];
+    const carried = player.progress.materials[selection.id] ?? 0;
+    const safe = player.progress.stored[selection.id] ?? 0;
     return (
       <>
         <div className="tibia-action-copy">
           <strong>
-            {pt ? namePt : name} x{player.progress.materials[selection.id] ?? 0}
+            {pt ? namePt : name} x{carried + safe}
           </strong>
-          <span>{pt ? `Vem de: ${fromPt}. Não pesa.` : `From: ${from}. Weightless.`}</span>
+          <span>{pt ? `Bolsa ${carried} · Depot ${safe}. Vem de: ${fromPt}.` : `Bag ${carried} · Depot ${safe}. From: ${from}.`}</span>
         </div>
         <div className="tibia-action-btns">
+          {inVillage && carried > 0 ? (
+            <button type="button" className="btn btn-primary btn-compact" onClick={() => onStore(selection.id)}>
+              {pt ? "Guardar" : "Store"}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-compact" onClick={onForge}>
             {pt ? "Forja" : "Forge"}
           </button>

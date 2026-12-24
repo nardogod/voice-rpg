@@ -3,14 +3,17 @@ import { buildCharacter } from "../art/pixelSprites";
 import {
   BUNDLE, BUNDLED, GATHER_NODES, CAP_PER_CAPE, MASTERIES, MAX_TRADE_SKILL, TRADES, TRADE_IDS, bundleId, capeName, capeTier, tradeSkill,
 } from "../player/gathering";
+import { ownedMaterial } from "../player/materials";
 import { MATERIALS } from "../player/progress";
 import { getZoneAt, getZoneName } from "../helpers";
-import type { GameAction, Lang, PlayerState } from "../types";
+import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
 
 /** The crafts, bundles for friends and the cape. */
 export function GatherTab({ player, lang, onAction }: { player: PlayerState; lang: Lang; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
   const tier = capeTier(player);
+  const inTown = getZoneAt(player.x, player.y) === "village";
+  const have = (id: MaterialId) => (inTown ? ownedMaterial(player, id) : (player.progress.materials[id] ?? 0));
   const places = (trade: string, needs: number) => [...new Set(GATHER_NODES.filter((node) => node.trade === trade && node.needs === needs).map((node) => getZoneName(getZoneAt(node.x, node.y), lang)))].join(", ");
   const hint: Record<string, string> = {
     skinning: pt ? "Treina a cada fera derrubada. Couro grosso a partir do nível 15, das feras grandes." : "Trains with every beast that falls. Thick hide from level 15, off the great ones.",
@@ -30,7 +33,7 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
           </span>
         </div>
       </div>
-      <span className="journey-reward">{pt ? "Tudo que você coleta vai direto para a bolsa de criação. Não pesa e não se perde." : "All you gather goes straight to the crafting bag. It weighs nothing and is never lost."}</span>
+      <span className="journey-reward">{pt ? "Tudo que você coleta vai direto para a bolsa de criação, sem pesar. Quem morre perde a bolsa: guarde no Depot da vila." : "All you gather goes straight to the crafting bag, weightless. Dying loses the bag: store it in the village Depot."}</span>
       {TRADE_IDS.map((trade) => {
         const { level, xp, next } = tradeSkill(player, trade);
         return (
@@ -49,18 +52,18 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
         );
       })}
       <div className="log-title">{pt ? `FARDOS DE ${BUNDLE}: PARA TROCAR OU VENDER` : `BUNDLES OF ${BUNDLE}: TO TRADE OR SELL`}</div>
-      {BUNDLED.filter((id) => (player.progress.materials[id] ?? 0) >= BUNDLE || player.inventory.some((entry) => entry.item.id === bundleId(id))).map((id) => {
+      {BUNDLED.filter((id) => (have(id)) >= BUNDLE || player.inventory.some((entry) => entry.item.id === bundleId(id))).map((id) => {
         const tied = player.inventory.find((entry) => entry.item.id === bundleId(id))?.qty ?? 0;
         return (
           <div key={id} className="journey-row is-slim">
             <MaterialIcon id={id} size={26} />
             <div className="journey-copy">
               <strong>
-                {MATERIALS[id][pt ? "namePt" : "name"]}: {player.progress.materials[id] ?? 0}
+                {MATERIALS[id][pt ? "namePt" : "name"]}: {have(id)}
               </strong>
               <span className="journey-reward">{pt ? `Fardos na mochila: ${tied}` : `Bundles in the bag: ${tied}`}</span>
             </div>
-            <button type="button" className="btn btn-compact" data-testid={`bundle-${id}`} disabled={(player.progress.materials[id] ?? 0) < BUNDLE} onClick={() => onAction({ type: "bundle", material: id })}>
+            <button type="button" className="btn btn-compact" data-testid={`bundle-${id}`} disabled={(have(id)) < BUNDLE} onClick={() => onAction({ type: "bundle", material: id })}>
               {pt ? "Amarrar" : "Tie"}
             </button>
             <button type="button" className="btn btn-compact" disabled={tied === 0} onClick={() => onAction({ type: "bundle", material: id, open: true })}>

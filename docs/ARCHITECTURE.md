@@ -413,7 +413,7 @@ The Ringer's Crypt counts how much of it is beaten: 80% opens the boss, 100% tur
 
 ## Drops and trophies
 
-Materials live in `progress.materials`, weigh nothing and show only in the crafting tab of the bag (`HudContainer` "craft", voice "bolsa de criação").
+Materials live in `progress.materials`, weigh nothing and show only in the crafting tab of the bag (`HudContainer` "craft", voice "bolsa de criação"). That bag is lost on death. The Depot keeps the same materials in `progress.stored`, safe ("guardar materiais", `storeMaterials`). The forge, the workshop, the elemental paths and the bundles, all in the village, count both through `player/materials.ts` and spend the bag first, so there is nothing to withdraw. A save without `stored` is from before the rule: all it has starts in the Depot.
 
 Every monster drops one piece of gear that no other does (`test-gathering` checks it). `content/trophies.ts` puts each monster in one of five families; one kill in four leaves the trophy of the family and a boss always leaves two. Trophies make the five family rings and enter forge steps +4 (horn) and +5 (bone). The best gear still comes from the workshop and the forge.
 

@@ -1,5 +1,6 @@
 import { canCarry, overweightMessage } from "./capacity";
 import { goldFromStacks, spendGoldValue } from "./coins";
+import { hasMaterials, spendMaterials } from "./materials";
 import { ITEMS } from "../content/data";
 import type { ItemDef, Lang, MaterialId, PlayerState } from "../types";
 import { gearFits, weaponAllowedFor } from "../combat/weapons";
@@ -121,7 +122,7 @@ export function canCraft(player: PlayerState, entry: Recipe): boolean {
   return (
     tradeLevel(player).level >= entry.trade &&
     goldFromStacks(player.inventory) >= entry.gold &&
-    Object.entries(entry.materials).every(([id, qty]) => (player.progress.materials[id as MaterialId] ?? 0) >= qty)
+    hasMaterials(player, entry.materials)
   );
 }
 
@@ -140,12 +141,10 @@ export function craftItem(
   const { level } = tradeLevel(player);
   if (level < entry.trade) return fail(`${name} exige Ofício ${entry.trade}. O seu é ${level}.`, `${name} needs Trade ${entry.trade}. Yours is ${level}.`);
   if (!canCraft(player, entry)) return fail(`Faltam materiais ou ouro para criar ${name}.`, `Not enough materials or gold to craft ${name}.`);
-  const paid = spendGoldValue(player, entry.gold)!;
+  const paid = spendMaterials(spendGoldValue(player, entry.gold)!, entry.materials)!;
   if (!canCarry(paid, item, entry.qty)) return { ok: false, player, message: overweightMessage(item, entry.qty, paid, lang) };
 
   const { progress } = paid;
-  const materials = { ...progress.materials };
-  for (const [id, qty] of Object.entries(entry.materials)) materials[id as MaterialId]! -= qty;
   let rolled = 0;
   if (hasQuality(item)) {
     let left = roll * 100;
@@ -164,7 +163,6 @@ export function craftItem(
     inventory,
     progress: {
       ...progress,
-      materials,
       craftXp: progress.craftXp + entry.xp,
       quality: best > 0 ? { ...progress.quality, [itemId]: best } : progress.quality,
     },

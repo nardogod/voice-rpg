@@ -445,7 +445,10 @@ export interface CombatEffects {
 /** Long-term goals of one character. See progress.ts. */
 export interface ProgressState {
   kills: Record<string, number>;
+  /** The crafting bag: carried, and lost on death. */
   materials: Partial<Record<MaterialId, number>>;
+  /** The same, put away in the Depot: safe. */
+  stored: Partial<Record<MaterialId, number>>;
   forge: Record<string, number>;
   contract: { templateId: string; required: number; progress: number; elite?: boolean } | null;
   contractsDone: number;
@@ -556,6 +559,8 @@ export interface DeathReport {
   previousLevel: number;
   nextLevel: number;
   drops: DeathDrop[];
+  /** What was in the crafting bag, gone for good. */
+  materials: Partial<Record<MaterialId, number>>;
   depotSafe: boolean;
   x: number;
   y: number;
@@ -648,6 +653,7 @@ export type GameAction =
   | { type: "depot_deposit_coins" }
   | { type: "depot_withdraw_coins" }
   | { type: "depot_deposit_all" }
+  | { type: "depot_store"; material?: MaterialId }
   | { type: "flee" }
   | { type: "recall" }
   | { type: "crawl_enter" }

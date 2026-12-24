@@ -524,6 +524,8 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "depot_open" };
   }
 
+  if (/^(?:guardar|depositar|store|deposit)(?: (?:o|os|a|the|my|meus?))? (?:materia(?:l|is)|bolsa de criacao|criacao|materials|crafting bag)(?: (?:no|in the) depot)?$/.test(norm)) return { type: "depot_store" };
+
   const depositMatch =
     cleaned.match(/(?:deposit|store)\s+(.+)/i) ??
     cleaned.match(/(?:depositar|guardar)\s+(?:a\s+|o\s+|as\s+|os\s+|uma\s+|um\s+)?(.+)/i);

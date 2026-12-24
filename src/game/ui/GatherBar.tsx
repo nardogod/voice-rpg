@@ -17,7 +17,7 @@ export function GatherBar({ player, fighting, lang, onStart, onStop }: { player:
         {MATERIALS[node.material][pt ? "namePt" : "name"]}{" "}
         <span className="muted">
           {TRADES[node.trade][lang]} {level}
-          {able ? "" : pt ? ` · exige ${node.needs}` : ` · needs ${node.needs}`} · {pt ? `na bolsa: ${held}` : `in the bag: ${held}`}
+          {able ? "" : pt ? ` · exige ${node.needs}` : ` · needs ${node.needs}`} · {pt ? `em risco na bolsa: ${held}` : `at risk in the bag: ${held}`}
         </span>
       </strong>
       {player.dig ? (

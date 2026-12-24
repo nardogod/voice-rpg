@@ -1,4 +1,5 @@
 import { canCarry, freeCap, inventoryWeight, overweightMessage } from "./capacity";
+import { storeMaterials } from "./materials";
 import { convertCoinStacks, goldFromStacks, isCoinItem } from "./coins";
 import {
   addInventoryItem,
@@ -252,6 +253,11 @@ export function depositAllToDepot(state: GameState, lang: Lang): DepotResult {
     return { ok: false, state, message: cityBlocked(lang) };
   }
   const stacks = state.player.inventory.filter((entry) => entry.qty > 0);
+  const away = storeMaterials(state.player, lang);
+  if (away.ok) {
+    const rest = stacks.length > 0 ? depositAllToDepot({ ...state, player: away.player }, lang) : null;
+    return { ok: true, state: rest?.state ?? { ...state, player: away.player }, message: rest ? `${rest.message} ${away.message}` : away.message };
+  }
   if (stacks.length === 0) {
     const message =
       lang === "pt"

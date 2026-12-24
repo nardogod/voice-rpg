@@ -295,7 +295,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         parsed.type === "depot_withdraw" ||
         parsed.type === "depot_deposit_coins" ||
         parsed.type === "depot_withdraw_coins" ||
-        parsed.type === "depot_deposit_all"
+        parsed.type === "depot_deposit_all" ||
+        parsed.type === "depot_store"
       ) {
         const outcome = runAction(parsed);
         if (getZoneAt(gameRef.current.player.x, gameRef.current.player.y) === "village" && !/BLOQUEAD|BLOCKED/i.test(outcome)) {
@@ -387,6 +388,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       parsed.type === "depot_deposit_coins" ||
       parsed.type === "depot_withdraw_coins" ||
       parsed.type === "depot_deposit_all" ||
+      parsed.type === "depot_store" ||
       parsed.type === "equip_item" ||
       parsed.type === "unequip_item" ||
       parsed.type === "recover_gravestone" ||

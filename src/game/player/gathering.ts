@@ -6,7 +6,7 @@ import { MATERIALS } from "./progress";
 
 /**
  * Work for whoever would rather not fight. One word starts it and the character goes on alone until
- * the spot is spent. Each unit goes straight to the crafting bag, where it is safe and weighs nothing.
+ * the spot is spent. Each unit goes straight to the crafting bag, which weighs nothing and is lost on death.
  */
 export const TRADES: Record<TradeId, { pt: string; en: string; verb: Record<Lang, string> }> = {
   mining: { pt: "Mineração", en: "Mining", verb: { pt: "Minerar", en: "Mine" } },
