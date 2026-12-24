@@ -85,6 +85,30 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   eclipse_lord: ["crest", 4],
   bell_ringer: ["silk", 5],
   architect: ["crest", 2],
+  thistle_imp: ["fiber", 1],
+  ditch_crab: ["ore", 1],
+  gravel_mole: ["hide", 2],
+  bog_candle: ["fiber", 3],
+  rust_moth: ["silk", 1],
+  war_drummer: ["tusk", 3],
+  powder_keg: ["wood", 4],
+  sand_ray: ["hide", 5],
+  choir_of_teeth: ["silk", 3],
+  bridge_ogre: ["tusk", 5],
+  coral_knight: ["blackore", 2],
+  drowned_bell: ["blackore", 2],
+  tide_serpent: ["thickhide", 3],
+  pearl_widow: ["moonfiber", 2],
+  glass_stag: ["thickhide", 3],
+  mirror_twin: ["moonfiber", 3],
+  thorn_gardener: ["ironwood", 3],
+  sun_moth: ["moonfiber", 3],
+  hourglass: ["blackore", 3],
+  void_hound: ["thickhide", 4],
+  broken_sentinel: ["blackore", 4],
+  star_eater: ["moonfiber", 4],
+  last_confessor: ["ironwood", 4],
+  nameless_king: ["crest", 6],
 };
 
 /** Level of each monster, weakest first: a character of the same level is a fair match. */
@@ -330,7 +354,7 @@ export function recordKill(
 // ---------------------------------------------------------------- forge
 
 export function canForge(item: ItemDef | null | undefined): boolean {
-  return Boolean(item && !["ring", "coin", "consumable"].includes(item.kind));
+  return Boolean(item && !["ring", "amulet", "coin", "consumable"].includes(item.kind));
 }
 
 export function forgeLevel(player: PlayerState, item: ItemDef | null | undefined): number {

@@ -3,7 +3,7 @@ import { xpForLevel } from "../content/config";
 import { VOCATIONS } from "../content/data";
 import { gearBonus, gearPower, powerName } from "../player/progress";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, shieldingSkillBonus } from "../player/skills";
-import type { BranchId, ItemDef, Lang, PlayerState, VocationId } from "../types";
+import type { BranchId, DamageElement, ItemDef, Lang, PlayerState, VocationId } from "../types";
 
 export interface CombatStats {
   atk: number;
@@ -80,8 +80,8 @@ function gearStats(player: PlayerState): CombatStats {
       (sum, item) => sum + gearBonus(player, item),
       0,
     );
-  const { head, armor, legs, boots, shield } = player.equipment;
-  const power = [head, armor, legs, boots, shield, player.equippedRing].reduce((sum, item) => sum + gearPower(player, item), 0);
+  const { head, armor, legs, boots, shield, amulet } = player.equipment;
+  const power = [head, armor, legs, boots, shield, amulet, player.equippedRing].reduce((sum, item) => sum + gearPower(player, item), 0);
   const feeds = powerName(player);
   return {
     atk: (melee ? weapon?.attack ?? 0 : 0) + (player.equippedRing?.atkBonus ?? 0) + (feeds === "ATK" ? power : 0),
@@ -165,6 +165,14 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
     dmg = Math.max(1, Math.floor(dmg * 0.5));
   }
   return dmg;
+}
+
+/** However well dressed, more than half of a spell always gets through. */
+export const MAX_RESIST = 45;
+
+/** Share of a monster's spell that worn gear holds back, in percent. */
+export function gearResist(player: PlayerState, element: DamageElement): number {
+  return Math.min(MAX_RESIST, [...Object.values(player.equipment), player.equippedRing].reduce((sum: number, item) => sum + (item?.resist?.[element] ?? 0), 0));
 }
 
 export function basicAttackBonus(player: PlayerState): number {

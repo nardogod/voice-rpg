@@ -5,7 +5,7 @@ import type { CreatureClass } from "./creatures";
  * Twenty creatures made for this game. No two of them fight alike: each has its own set of wits and
  * a spell of its own, and their weaknesses are spread so that every element has something to hunt.
  */
-interface Entry {
+export interface Entry {
   id: string;
   names: [pt: string, en: string];
   level: number;
@@ -25,7 +25,7 @@ interface Entry {
   boss?: boolean;
 }
 
-const spell = (pt: string, en: string, element: DamageElement): MonsterMagic => ({ pt, en, element });
+export const spell = (pt: string, en: string, element: DamageElement): MonsterMagic => ({ pt, en, element });
 
 const ENTRIES: Entry[] = [
   { id: "mire_toad", names: ["Sapo do Lodo", "Mire Toad"], level: 3, zone: "swamp", hp: 58, atk: [10, 14], xp: 48, gold: [10, 18], wits: ["blink", "venom"], weak: ["energy"], resist: ["earth"], magic: spell("Salto do Lodo", "Mud Leap", "earth"), colors: ["#7a8f3c", "#ffb03a"], drops: [["mud_boots", 0.08], ["health_potion", 0.3], ["mana_potion", 0.15]], type: "reptile", lore: ["Salta por cima do brejo inteiro para cair em cima de você.", "Leaps across the whole bog to land on you."] },
@@ -48,11 +48,11 @@ const ENTRIES: Entry[] = [
   { id: "frost_hydra", names: ["Hidra da Geleira", "Glacier Hydra"], level: 18, zone: "glacier", hp: 900, atk: [46, 57], xp: 900, gold: [180, 260], wits: ["mend", "breath", "venom"], weak: ["energy"], resist: ["ice", "earth"], magic: spell("Três Sopros", "Three Breaths", "ice"), colors: ["#3f8fa8", "#ffe27a"], drops: [["hydra_armor", 0.07], ["strong_health_potion", 0.7], ["steel_armor", 0.12]], type: "reptile", lore: ["As feridas fecham sozinhas. Bata forte ou não bata.", "Its wounds close by themselves. Hit hard or do not hit."] },
   { id: "elder_lantern", names: ["Lanterna Anciã", "Elder Lantern"], level: 17, zone: "sanctum", hp: 780, atk: [43, 53], xp: 820, gold: [160, 230], wits: ["caster", "freeze", "manaburn", "summon"], weak: ["earth"], resist: ["energy", "fire", "ice"], magic: spell("Sete Luzes", "Seven Lights", "energy"), colors: ["#8a4ad8", "#fff0a8"], drops: [["seven_lights", 0.05], ["strong_mana_potion", 0.7], ["wand_of_dragonbreath", 0.08]], type: "undead", lore: ["Iluminou o templo por mil anos. Agora escolhe quem pode ver.", "It lit the temple for a thousand years. Now it chooses who may see."] },
   { id: "hollow_priest", names: ["Sacerdote Oco", "Hollow Priest"], level: 18, zone: "sanctum", hp: 860, atk: [45, 55], xp: 920, gold: [180, 260], wits: ["summon", "leech", "tend", "mend"], weak: ["holy", "earth"], resist: ["death"], magic: spell("Missa ao Contrário", "Backward Mass", "death"), colors: ["#3f3552", "#b8ff5a"], drops: [["hollow_hat", 0.05], ["strong_mana_potion", 0.6], ["moonlight_rod", 0.1]], type: "undead", lore: ["Chama servos e cura os aliados com a sua vida.", "Calls servants and heals its allies with your life."] },
-  { id: "eclipse_lord", names: ["Senhor do Eclipse", "Eclipse Lord"], level: 20, zone: "sanctum", hp: 1900, atk: [45, 55], xp: 4200, gold: [1200, 1800], wits: ["breath", "ignite", "summon", "frenzy"], weak: ["ice", "holy"], resist: ["fire"], magic: spell("Sol Apagado", "Black Sun", "death"), colors: ["#1f1a36", "#ffb03a"], drops: [["eclipse_spear", 0.3], ["strong_health_potion", 1], ["warlord_ring", 0.25], ["steel_armor", 0.4]], type: "giant", boss: true, lore: ["Engoliu o sol do templo. Cada turno que passa, a sombra pesa mais.", "It swallowed the temple's sun. With every turn the shadow grows heavier."] },
+  { id: "eclipse_lord", names: ["Senhor do Eclipse", "Eclipse Lord"], level: 20, zone: "sanctum", hp: 1900, atk: [45, 55], xp: 4200, gold: [1200, 1800], wits: ["breath", "ignite", "summon", "frenzy"], weak: ["ice", "holy"], resist: ["fire"], magic: spell("Sol Apagado", "Black Sun", "death"), colors: ["#1f1a36", "#ffb03a"], drops: [["eclipse_spear", 0.3], ["eclipse_eye", 0.15], ["strong_health_potion", 1], ["warlord_ring", 0.25], ["steel_armor", 0.4]], type: "giant", boss: true, lore: ["Engoliu o sol do templo. Cada turno que passa, a sombra pesa mais.", "It swallowed the temple's sun. With every turn the shadow grows heavier."] },
 ];
 
-export const WILD_MONSTERS: Record<string, MonsterTemplate> = Object.fromEntries(
-  ENTRIES.map((entry) => [
+export const templatesOf = (entries: Entry[]): Record<string, MonsterTemplate> => Object.fromEntries(
+  entries.map((entry) => [
     entry.id,
     {
       id: entry.id, name: entry.names[1], namePt: entry.names[0], level: entry.level, zone: entry.zone,
@@ -64,4 +64,7 @@ export const WILD_MONSTERS: Record<string, MonsterTemplate> = Object.fromEntries
     },
   ]),
 );
-export const WILD_LORE = Object.fromEntries(ENTRIES.map((entry) => [entry.id, { type: entry.type, pt: entry.lore[0], en: entry.lore[1] }]));
+export const loreOf = (entries: Entry[]) => Object.fromEntries(entries.map((entry) => [entry.id, { type: entry.type, pt: entry.lore[0], en: entry.lore[1] }]));
+
+export const WILD_MONSTERS = templatesOf(ENTRIES);
+export const WILD_LORE = loreOf(ENTRIES);

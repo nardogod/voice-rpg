@@ -1,7 +1,7 @@
 import type { TileType, ZoneId } from "../types";
 
 /**
- * The world: twelve screens on one grid, who lives there and what lies on the ground. Everything is
+ * The world: fifteen screens on one grid, who lives there and what lies on the ground. Everything is
  * plain data, so a new screen only needs a map, an entry in SCREENS and a zone.
  */
 export const TILE_PX = 32;
@@ -22,16 +22,19 @@ export const SCREENS = [
   { id: "glacier", col: 0, row: 3, name: "Mute Glacier", namePt: "Geleira Muda", level: "15–18", sky: true },
   { id: "sanctum", col: 1, row: 3, name: "Temple of the Eclipse", namePt: "Templo do Eclipse", level: "17–20", sky: false },
   { id: "ashlands", col: 2, row: 3, name: "Slag Lands", namePt: "Terras de Escória", level: "13–16", sky: true },
+  { id: "reef", col: 0, row: 4, name: "The Dry Reef", namePt: "Recife Seco", level: "19–21", sky: true },
+  { id: "garden", col: 1, row: 4, name: "The Glass Garden", namePt: "Jardim de Vidro", level: "22–25", sky: true },
+  { id: "citadel", col: 2, row: 4, name: "The Broken Citadel", namePt: "Cidadela Partida", level: "26–30", sky: false },
 ] as const;
 
 /** Rooms of the dungeons people walk through, below the world on the same grid and off its map. */
 export const ROOMS = [
-  { id: "belfry1", col: 0, row: 4 },
-  { id: "belfry2", col: 1, row: 4 },
-  { id: "belfry3", col: 2, row: 4 },
-  { id: "maze1", col: 0, row: 5 },
-  { id: "maze2", col: 1, row: 5 },
-  { id: "maze3", col: 2, row: 5 },
+  { id: "belfry1", col: 0, row: 5 },
+  { id: "belfry2", col: 1, row: 5 },
+  { id: "belfry3", col: 2, row: 5 },
+  { id: "maze1", col: 0, row: 6 },
+  { id: "maze2", col: 1, row: 6 },
+  { id: "maze3", col: 2, row: 6 },
 ] as const;
 type ScreenId = (typeof SCREENS)[number]["id"] | (typeof ROOMS)[number]["id"];
 const ALL_SCREENS: readonly { id: ScreenId; col: number; row: number }[] = [...SCREENS, ...ROOMS];
@@ -39,8 +42,8 @@ const ALL_SCREENS: readonly { id: ScreenId; col: number; row: number }[] = [...S
 /** The whole world is one grid, so distance, reach and collisions work the same everywhere. */
 export const MAP_W = VIEW_W * 3;
 /** Where the open world ends and the dungeon rooms begin. */
-export const WORLD_H = VIEW_H * 4;
-export const MAP_H = VIEW_H * 6;
+export const WORLD_H = VIEW_H * 5;
+export const MAP_H = VIEW_H * 7;
 
 // Legend:
 // C cave_wall   f cave_floor  T torch      L lava        k crypt_floor  K tomb
@@ -317,6 +320,51 @@ const MAPS: Record<ScreenId, string[]> = {
     "CiiXiiiiiiWWiiiiiC",
     "CiiiiiiiiWWWiiiiCC",
     "CCiiiCCiiiiiiiiXCC",
+    "CCCCCCCCCiiCCCCCCC",
+  ],
+  /** A sea bed with no sea: the last pools and what stayed behind. */
+  reef: [
+    "CCCCCCCCCssCCCCCCC",
+    "CsssscsssssssscssC",
+    "CsWWsssssssssWWssC",
+    "CWWWWssscsssWWWWsC",
+    "CsWWsssssssssWWssC",
+    "Cssssssmmsssssssss",
+    "Cscsssmmmmssssscss",
+    "CsssssmWWmsssssssC",
+    "CWWsssmmmmssscsssC",
+    "CWWWssscssssssWWsC",
+    "CWWWsssssssscsWWWC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  /** Lawns under glass, cut in the shape of a wheel. */
+  garden: [
+    "CCCCCCCCCCCCCCCCCC",
+    "ChhhXhhhiihhhXhhhC",
+    "ChttihhiiiihhittiC",
+    "ChtihhhiWWihhhithC",
+    "ChihhXhhiihhXhhihC",
+    "hhhhhhhhhhhhhhhhhh",
+    "hiihhhtthhtthhhiih",
+    "ChhhhhhhhhhhhhhhhC",
+    "ChihhXhhiihhXhhihC",
+    "ChtihhhiWWihhhithC",
+    "ChttihhiiiihhittiC",
+    "CCCCCCCCCCCCCCCCCC",
+  ],
+  /** The throne at the far end, and a floor that is no longer all there. */
+  citadel: [
+    "CCCCCCCCCCCCCCCCCC",
+    "CkkkKkkkkkkkCkkkkC",
+    "CkTkkkkLLkkkkkTkkC",
+    "CkkkkkLLLLkkCkkkkC",
+    "CCCkkkkLLkkkCCkkCC",
+    "kkkkkkkkkkkkkkkkkC",
+    "kkkkKkkkkkkkkkkKkC",
+    "CkkkkkkkkkkkkkkkkC",
+    "CCCkkkkLLkkkCCkkCC",
+    "CkkkkkLLLLkkCkkkkC",
+    "CkTkkkkLLkkkkkTkkC",
     "CCCCCCCCCCCCCCCCCC",
   ],
 };
@@ -357,7 +405,7 @@ export const GROUND_GRID: TileType[][] = Array.from({ length: MAP_H }, (_, y) =>
     const screen = ALL_SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
     const tile = charToTile(MAPS[screen.id][y % VIEW_H][x % VIEW_W]);
     if (tile !== "torch") return tile;
-    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" || screen.id.startsWith("belfry") ? "crypt_floor" : screen.id.startsWith("maze") ? "sand" : "cave_floor";
+    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" || screen.id === "citadel" || screen.id.startsWith("belfry") ? "crypt_floor" : screen.id.startsWith("maze") ? "sand" : "cave_floor";
   }),
 );
 
@@ -520,6 +568,44 @@ export const INITIAL_SPAWNS: Spawn[] = [
   spawn("t3", "elder_lantern", "sanctum", 13, 9),
   spawn("t4", "hollow_priest", "sanctum", 13, 4),
   spawn("boss3", "eclipse_lord", "sanctum", 9, 9),
+
+  spawn("p1", "thistle_imp", "forest", 6, 1),
+  spawn("p2", "thistle_imp", "forest", 2, 9),
+  spawn("p3", "ditch_crab", "swamp", 9, 8),
+  spawn("p4", "ditch_crab", "swamp", 12, 5),
+  spawn("p5", "gravel_mole", "mine", 13, 7),
+  spawn("p6", "gravel_mole", "mine", 6, 3),
+  spawn("p7", "bog_candle", "swamp", 12, 2),
+  spawn("p8", "bog_candle", "swamp", 14, 7),
+  spawn("p9", "rust_moth", "mine", 9, 2),
+  spawn("p10", "rust_moth", "mine", 3, 9),
+  spawn("p11", "war_drummer", "warroad", 3, 8),
+  spawn("p12", "powder_keg", "fortress", 11, 9),
+  spawn("p13", "bridge_ogre", "fortress", 5, 6),
+  spawn("p14", "sand_ray", "desert", 4, 7),
+  spawn("p15", "sand_ray", "desert", 6, 4),
+  spawn("p16", "choir_of_teeth", "crypt", 3, 9),
+  spawn("p17", "choir_of_teeth", "crypt", 10, 5),
+
+  spawn("q1", "coral_knight", "reef", 5, 3),
+  spawn("q2", "coral_knight", "reef", 11, 9),
+  spawn("q3", "drowned_bell", "reef", 11, 5),
+  spawn("q4", "tide_serpent", "reef", 4, 9),
+  spawn("q5", "pearl_widow", "reef", 13, 1),
+  spawn("q6", "tide_serpent", "reef", 3, 6),
+  spawn("r1", "glass_stag", "garden", 6, 3),
+  spawn("r2", "mirror_twin", "garden", 9, 5),
+  spawn("r3", "thorn_gardener", "garden", 4, 9),
+  spawn("r4", "sun_moth", "garden", 12, 3),
+  spawn("r5", "hourglass", "garden", 11, 8),
+  spawn("r6", "glass_stag", "garden", 6, 8),
+  spawn("u1", "void_hound", "citadel", 4, 3),
+  spawn("u2", "void_hound", "citadel", 5, 4),
+  spawn("u3", "broken_sentinel", "citadel", 6, 6),
+  spawn("u4", "star_eater", "citadel", 10, 1),
+  spawn("u5", "last_confessor", "citadel", 10, 9),
+  spawn("u6", "broken_sentinel", "citadel", 3, 9),
+  spawn("boss4", "nameless_king", "citadel", 14, 6),
 ];
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */

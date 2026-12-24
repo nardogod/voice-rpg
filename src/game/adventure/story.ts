@@ -1,3 +1,6 @@
+import type { WeaponFamily, BranchId } from "../types";
+import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
+import { makesOf } from "../combat/weapons";
 import { crawlBarrier, gateIsOpen } from "./crawl";
 import { MAX_LEVEL } from "../content/config";
 import { addGoldValue } from "../player/coins";
@@ -47,7 +50,27 @@ export const QUEST_ITEMS: Record<string, QuestItemDef> = {
   minotaur_horn: { name: "Minotaur Horn", namePt: "Chifre de Minotauro", visual: look("tusk", "#d8c08a", "#7a4f33", "#5c3a28"), from: { monsters: ["minotaur"], chance: 0.75 } },
   cyclops_eye: { name: "Cyclops Eye", namePt: "Olho de Ciclope", visual: look("eye", "#f7f0e6", "#3a86c8", "#1b1424"), from: { monsters: ["cyclops"], chance: 0.8 } },
   dragon_heart: { name: "Dragon Heart", namePt: "Coração de Dragão", visual: look("heart", "#d9302a", "#8e2436", "#ffb04a"), from: { monsters: ["dragon"], chance: 1 } },
+  thistle_cap: { name: "Thistle Cap", namePt: "Gorro de Cardo", visual: look("flower", "#a86ac0", "#4f7a3a", "#ffe27a"), from: { monsters: ["thistle_imp"], chance: 0.8 } },
+  crab_pincer: { name: "Crab Pincer", namePt: "Pinça de Caranguejo", visual: look("tusk", "#d8734a", "#8a3a24", "#ffe0c0"), from: { monsters: ["ditch_crab"], chance: 0.8 } },
+  mole_claw: { name: "Mole Claw", namePt: "Garra de Toupeira", visual: look("tusk", "#d8c8b8", "#6a5a50", "#ff9a8a"), from: { monsters: ["gravel_mole"], chance: 0.8 } },
+  cold_wick: { name: "Cold Wick", namePt: "Pavio Frio", visual: look("torch", "#7fd8b0", "#5a4a3a", "#eaffff"), from: { monsters: ["bog_candle"], chance: 0.8 } },
+  rust_dust: { name: "Rust Dust", namePt: "Pó de Ferrugem", visual: look("pouch", "#b8683a", "#5a3020", "#ffcf8a"), from: { monsters: ["rust_moth"], chance: 0.8 } },
+  broken_note: { name: "Broken Note", namePt: "Nota Quebrada", visual: look("scroll", "#e8dcf0", "#8a4a7a", "#3a2a4a"), from: { monsters: ["choir_of_teeth"], chance: 0.8 } },
+  living_coral: { name: "Living Coral", namePt: "Coral Vivo", visual: look("ore", "#e07a6a", "#ffd0c0", "#8ff0ff"), from: { monsters: ["coral_knight"], chance: 0.8 } },
+  bell_clapper: { name: "Bell Clapper", namePt: "Badalo", visual: look("gear", "#4a9a8a", "#1f4a44", "#ffe27a"), from: { monsters: ["drowned_bell"], chance: 0.9 } },
+  glass_tine: { name: "Glass Tine", namePt: "Ponta de Galhada", visual: look("horn", "#a8e8f0", "#4a8a9a", "#ff7ad8"), from: { monsters: ["glass_stag"], chance: 0.8 } },
+  stopped_sand: { name: "Stopped Sand", namePt: "Areia Parada", visual: look("pouch", "#d8a858", "#6a4a28", "#8fe3ff"), from: { monsters: ["hourglass"], chance: 0.9 } },
+  struck_name: { name: "Struck Name", namePt: "Nome Riscado", visual: look("seal", "#3a2a52", "#e0a83a", "#ffd84a"), from: { monsters: ["nameless_king"], chance: 1 } },
 };
+
+export type GiftKind = "helmet" | "armor" | "legs" | "boots" | "weapon";
+const ARM_OF: Record<BranchId, WeaponFamily> = { guardian: "club", berserker: "sword", elemental: "wand", curse: "wand", classic: "rod", naturalist: "rod", assassin: "dagger", hunter: "bow" };
+
+/** What a quest hands to this character: its items, and gear cut for the class. */
+export function rewardItems(player: PlayerState, quest: QuestDef): Record<string, number> {
+  const gifts = (quest.reward.gear ?? []).map((kind) => (kind === "weapon" ? WAYFARER_ARMS[ARM_OF[player.branch]][0] : WAYFARER[makesOf(player)[0]][kind]));
+  return { ...quest.reward.items, ...Object.fromEntries(gifts.map((id) => [id, 1])) };
+}
 
 export interface QuestDef {
   id: string;
@@ -67,7 +90,8 @@ export interface QuestDef {
   offer: Text;
   waiting: Text;
   thanks: Text;
-  reward: { gold: number; xp: number; items?: Record<string, number>; materials?: Partial<Record<MaterialId, number>> };
+  /** `gear` gives the piece of the Wayfarer set that suits the class of whoever did the work. */
+  reward: { gold: number; xp: number; items?: Record<string, number>; gear?: GiftKind[]; materials?: Partial<Record<MaterialId, number>> };
 }
 
 export const STORY_TITLE: Text = { pt: "O Chifre de Guerra", en: "The War Horn" };
@@ -251,6 +275,96 @@ export const QUESTS: QuestDef[] = [
     waiting: { pt: "Quatro chifres e um olho. Cuidado quando o minotauro abaixar a cabeça.", en: "Four horns and one eye. Beware when the minotaur lowers its head." },
     thanks: { pt: "Que beleza de olho! Tome, este brasão veio parar nas minhas mãos. Não pergunte como.", en: "What a beautiful eye! Here, this crest came into my hands. Do not ask how." },
     reward: { gold: 420, xp: 260, materials: { crest: 1 } },
+  },
+  {
+    id: "thistles", giver: "rurik", level: 2, after: "barn",
+    title: { pt: "Risadas na Mata", en: "Laughter in the Woods" },
+    items: { thistle_cap: 3 },
+    hint: { pt: "Diabretes do Cardo, na Floresta dos Lobos", en: "Thistle Imps, in the Wolf Forest" },
+    offer: { pt: "Alguém ri na mata toda vez que um vigia tropeça. São os diabretes do cardo. Traga três gorros deles e eu paro de ouvir piada na guarita.", en: "Somebody laughs in the woods every time a watchman trips. It is the thistle imps. Bring me three of their caps and the jokes in the guardhouse will stop." },
+    waiting: { pt: "Três gorros. Eles correm quando apanham: não deixe.", en: "Three caps. They run when beaten: do not let them." },
+    thanks: { pt: "Agora quem ri sou eu. Estas botas eram do meu tempo de andarilho. Andam sozinhas, quase.", en: "Now I am the one laughing. These boots are from my wandering days. They nearly walk by themselves." },
+    reward: { gold: 50, xp: 45, gear: ["boots"] },
+  },
+  {
+    id: "pincers", giver: "tilda", level: 3, after: "pie",
+    title: { pt: "Caldo de Fosso", en: "Ditch Broth" },
+    items: { crab_pincer: 4 },
+    hint: { pt: "Caranguejos do Fosso, no Pântano", en: "Ditch Crabs, in the Swamp" },
+    offer: { pt: "O caldo da casa leva pinça de caranguejo, e o último cozinheiro que foi buscar voltou sem o chapéu. Quatro pinças, e pode ficar com um chapéu melhor que o dele.", en: "The broth of the house takes crab pincers, and the last cook who went for them came back without his hat. Four pincers, and you may have a better hat than his." },
+    waiting: { pt: "Quatro pinças. Andam de lado, mas chegam na frente.", en: "Four pincers. They walk sideways, but they get there first." },
+    thanks: { pt: "Isso é que é caldo! Tome: protege a cabeça e não cai na panela.", en: "Now that is a broth! Here: it guards your head and does not fall in the pot." },
+    reward: { gold: 80, xp: 75, gear: ["helmet"] },
+  },
+  {
+    id: "burrows", giver: "borin", level: 5, after: "tools",
+    title: { pt: "Túneis que Eu Não Cavei", en: "Tunnels I Did Not Dig" },
+    items: { mole_claw: 3 },
+    hint: { pt: "Toupeiras de Cascalho, na Mina Abandonada", en: "Gravel Moles, in the Abandoned Mine" },
+    offer: { pt: "Tem túnel novo na minha mina, e nenhum anão cava torto assim. São toupeiras de cascalho. Três garras, antes que o teto desça.", en: "There are new tunnels in my mine, and no dwarf digs that crooked. It is the gravel moles. Three claws, before the roof comes down." },
+    waiting: { pt: "Três garras. Se o chão tremer, pule.", en: "Three claws. If the ground shakes, jump." },
+    thanks: { pt: "Boas garras. Dão ótimos formões. Leve estas calças: joelho protegido é joelho velho.", en: "Good claws. They make fine chisels. Take these leggings: a guarded knee gets to be an old knee." },
+    reward: { gold: 130, xp: 120, gear: ["legs"] },
+  },
+  {
+    id: "candles", giver: "sela", level: 5, after: "antidote",
+    title: { pt: "Luzes que Cansam", en: "Lights That Tire" },
+    items: { cold_wick: 3 },
+    hint: { pt: "Velas do Brejo, no Pântano", en: "Bog Candles, in the Swamp" },
+    offer: { pt: "Os viajantes seguem uma luz no brejo e chegam aqui sem forças nem para falar. Apague três velas do brejo e me traga os pavios. Depois eu acendo uma que presta.", en: "Travellers follow a light in the bog and arrive here too weak to speak. Put out three bog candles and bring me their wicks. Then I will light one worth following." },
+    waiting: { pt: "Três pavios. Não olhe muito tempo para a chama.", en: "Three wicks. Do not look at the flame too long." },
+    thanks: { pt: "Frios como eu pensava. Um peregrino deixou esta arma comigo e não voltou. Ela merece andar.", en: "Cold, as I thought. A pilgrim left this weapon with me and never returned. It deserves to travel." },
+    reward: { gold: 130, xp: 130, gear: ["weapon"] },
+  },
+  {
+    id: "rust", giver: "borin", level: 7, after: "burrows",
+    title: { pt: "Quem Come o Ferro", en: "Who Eats the Iron" },
+    items: { rust_dust: 4 },
+    hint: { pt: "Mariposas da Ferrugem, na Mina Abandonada", en: "Rust Moths, in the Abandoned Mine" },
+    offer: { pt: "Minhas melhores peças viram pó durante a noite. São as mariposas. Quero quatro punhados desse pó, para descobrir o que elas não comem.", en: "My best pieces turn to dust overnight. It is the moths. I want four handfuls of that dust, to find out what they will not eat." },
+    waiting: { pt: "Quatro punhados. Guarde o escudo para o fim: elas adoram um escudo erguido.", en: "Four handfuls. Save your shield for last: they love a raised one." },
+    thanks: { pt: "Descobri: elas não comem trabalho bem-feito. Fiz esta para o seu tamanho.", en: "I found out: they do not eat good work. I made this one in your size." },
+    reward: { gold: 200, xp: 190, gear: ["armor"] },
+  },
+  {
+    id: "choir", giver: "aldemar", level: 11, after: "crown",
+    title: { pt: "Silêncio no Coro", en: "Silence in the Choir" },
+    items: { broken_note: 3 },
+    hint: { pt: "Coros de Dentes, na Cripta Esquecida", en: "Choirs of Teeth, in the Forgotten Crypt" },
+    offer: { pt: "Mandei cantar no meu enterro. Duzentos anos depois, ainda cantam, e desafinaram faz cento e noventa. Quebre três notas desse coro.", en: "I ordered singing at my burial. Two hundred years later they still sing, and they have been out of tune for a hundred and ninety. Break three notes of that choir." },
+    waiting: { pt: "Três notas. Eles roubam a voz: tenha um golpe que não dependa dela.", en: "Three notes. They steal voices: have a blow that does not need one." },
+    thanks: { pt: "Ouve? Nada. Que beleza. Esta lamparina ficava ao lado do trono. A morte pesa menos perto dela.", en: "Do you hear it? Nothing. How lovely. This lamp stood beside the throne. Death weighs less near it." },
+    reward: { gold: 520, xp: 360, items: { lamp_amulet: 1 } },
+  },
+  {
+    id: "dry_sea", giver: "salim", level: 19, after: "maze",
+    title: { pt: "O Mar que Foi Embora", en: "The Sea That Left" },
+    items: { living_coral: 3, bell_clapper: 1 },
+    hint: { pt: "Cavaleiros de Coral e o Sino Afogado, no Recife Seco, ao sul da Geleira", en: "Coral Knights and the Drowned Bell, in the Dry Reef, south of the Glacier" },
+    offer: { pt: "Amigo! Meu avô vendia barcos ao sul da geleira. Hoje lá só tem areia, e um sino que toca sozinho. Três corais vivos e o badalo desse sino: quero saber para onde foi o mar.", en: "Friend! My grandfather sold boats south of the glacier. Today there is only sand there, and a bell that rings by itself. Three living corals and that bell's clapper: I want to know where the sea went." },
+    waiting: { pt: "Três corais e o badalo. Se ouvir ondas, não acredite.", en: "Three corals and the clapper. If you hear waves, do not believe them." },
+    thanks: { pt: "Encoste no ouvido. Ouviu? O mar não foi embora: está escondido. Fique com a concha, ela gosta de você.", en: "Hold it to your ear. Hear that? The sea did not leave: it is hiding. Keep the shell, it likes you." },
+    reward: { gold: 1800, xp: 1500, items: { tide_amulet: 1 } },
+  },
+  {
+    id: "glass_notes", giver: "ines", level: 24, after: "field_notes",
+    title: { pt: "Botânica Impossível", en: "Impossible Botany" },
+    items: { glass_tine: 2, stopped_sand: 2 },
+    hint: { pt: "Cervos de Vidro e Ampulhetas, no Jardim de Vidro", en: "Glass Stags and Hourglasses, in the Glass Garden" },
+    offer: { pt: "Dizem que além do recife há um jardim onde nada cresce e nada morre. Isso não cabe no meu livro! Duas pontas de galhada e dois punhados de areia parada, por favor.", en: "They say that past the reef there is a garden where nothing grows and nothing dies. That does not fit in my book! Two antler tines and two handfuls of stopped sand, please." },
+    waiting: { pt: "Duas pontas, dois punhados. E tome nota de tudo!", en: "Two tines, two handfuls. And take notes of everything!" },
+    thanks: { pt: "A areia não cai! Vou precisar de um segundo volume. Estes frascos são os mais fortes que já destilei.", en: "The sand does not fall! I will need a second volume. These bottles are the strongest I ever distilled." },
+    reward: { gold: 2600, xp: 2400, items: { great_health_potion: 5, great_mana_potion: 5 } },
+  },
+  {
+    id: "nameless", giver: "maren", level: 29, after: "ember",
+    title: { pt: "O Nome Riscado", en: "The Struck Name" },
+    items: { struck_name: 1 },
+    hint: { pt: "O Rei Sem Nome, na Cidadela Partida, além do Jardim de Vidro", en: "The Nameless King, in the Broken Citadel, past the Glass Garden" },
+    offer: { pt: "Há um rei em todas as histórias antigas, e em todas o nome dele foi raspado. Eu sei por quê. Ele está acordado, na cidadela. Traga o último nome riscado, e deixe comigo o resto.", en: "There is a king in all the old stories, and in every one his name has been scraped off. I know why. He is awake, in the citadel. Bring me the last struck name, and leave the rest to me." },
+    waiting: { pt: "Ele desfaz escudos com uma palavra e fica mais forte a cada turno. Não dê tempo a ele.", en: "He undoes shields with a word and grows stronger every turn. Give him no time." },
+    thanks: { pt: "Então era este. Não vou dizer em voz alta, e você também não vai. Use o selo: com ele, quem não tem nome é a morte.", en: "So this was it. I will not say it aloud, and neither will you. Wear the seal: with it, the nameless one is death." },
+    reward: { gold: 9000, xp: 6000, items: { nameless_seal: 1 } },
   },
 ];
 
@@ -448,9 +562,9 @@ export function gainXp(player: PlayerState, amount: number, lang: Lang): { playe
   return { player: next, lines };
 }
 
-export function rewardText(quest: QuestDef, lang: Lang): string {
+export function rewardText(quest: QuestDef, lang: Lang, player: PlayerState): string {
   const pt = lang === "pt";
-  const items = Object.entries(quest.reward.items ?? {}).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
+  const items = Object.entries(rewardItems(player, quest)).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
   return [`${quest.reward.gold}g`, `${quest.reward.xp} XP`, ...items].join(" · ");
 }
 
@@ -475,7 +589,8 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
     };
   }
   if (status !== "ready") return fail("Ainda falta alguma coisa para essa missão.", "Something is still missing for that quest.");
-  for (const [id, qty] of Object.entries(quest.reward.items ?? {})) {
+  const handed = rewardItems(player, quest);
+  for (const [id, qty] of Object.entries(handed)) {
     if (!canCarry(player, ITEMS[id], qty)) return { ok: false, player, message: overweightMessage(ITEMS[id], qty, player, lang) };
   }
   const questItems = { ...progress.questItems };
@@ -484,7 +599,7 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
   for (const [id, qty] of Object.entries(quest.reward.materials ?? {})) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) + qty;
   let next: PlayerState = {
     ...player,
-    inventory: Object.entries(quest.reward.items ?? {}).reduce((bag, [id, qty]) => addInventoryItem(bag, ITEMS[id], qty), player.inventory),
+    inventory: Object.entries(handed).reduce((bag, [id, qty]) => addInventoryItem(bag, ITEMS[id], qty), player.inventory),
     progress: {
       ...progress,
       materials,
@@ -495,7 +610,7 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
   };
   next = addGoldValue(next, quest.reward.gold);
   const grown = gainXp(next, quest.reward.xp, lang);
-  const done = pt ? `Missão concluída: ${quest.title.pt}! +${rewardText(quest, lang)}.` : `Quest complete: ${quest.title.en}! +${rewardText(quest, lang)}.`;
+  const done = pt ? `Missão concluída: ${quest.title.pt}! +${rewardText(quest, lang, player)}.` : `Quest complete: ${quest.title.en}! +${rewardText(quest, lang, player)}.`;
   return { ok: true, player: grown.player, message: [done, ...grown.lines].join(" ") };
 }
 

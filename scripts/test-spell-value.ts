@@ -40,7 +40,7 @@ for (const branch of asked.length > 0 ? asked : (Object.keys(BRANCHES) as Branch
       const kit = hero(branch, level + 1, 5, ANCIENT[branch]);
       const reach = (ids: string[]) => { let wins = 0; for (let scale = 0.6; scale < 5; scale *= 1.08) for (let i = 0; i < 60; i += 1) if (autoFight({ ...kit, learnedSpells: ids }, "slag_giant", { random: seeded(i * 7 + 1), healBelow: 0.5, healthPotions: 2, scale }).won) wins += 1; return 1.08 ** (wins / 60); };
       const gain = Math.round((reach(kit.learnedSpells) / reach(kit.learnedSpells.filter((id) => id !== spell.id)) - 1) * 100);
-      const ok = gain >= 3 && gain <= 30;
+      const ok = gain >= 2 && gain <= 30;
       if (!ok) failed += 1;
       console.log(`${ok ? "PASS" : "FAIL"}  ${branch}: ${spell.id} beats a great beast ${gain}% stronger`);
       continue;

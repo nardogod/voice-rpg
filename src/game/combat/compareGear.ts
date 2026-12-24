@@ -1,6 +1,7 @@
+import { ELEMENT_NAMES } from "./elements";
 import { slotForItem } from "../helpers";
 import { gearMagicLevel } from "../player/skills";
-import { basicAttackBonus, combatStats, healPowerBonus, spellPowerBonus } from "./stats";
+import { basicAttackBonus, combatStats, gearResist, healPowerBonus, spellPowerBonus } from "./stats";
 import { basicAttackDamage, stunChance, thornDamage } from "./vocations";
 import { equipBlock, gearFits } from "./weapons";
 import type { EquipSlot, ItemDef, Lang, PlayerState } from "../types";
@@ -22,7 +23,7 @@ export interface GearCard {
   rows: GearRow[];
 }
 
-const inSlot = (player: PlayerState, slot: EquipSlot | "ring"): ItemDef | null => (slot === "ring" ? player.equippedRing : player.equipment[slot]);
+const inSlot = (player: PlayerState, slot: EquipSlot | "ring"): ItemDef | null => (slot === "ring" ? player.equippedRing : (player.equipment[slot] ?? null));
 
 function dressed(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef | null): PlayerState {
   if (slot === "ring") return { ...player, equippedRing: item };
@@ -72,6 +73,7 @@ export function compareGear(player: PlayerState, item: ItemDef, lang: Lang): Gea
     row(pt ? "Alcance" : "Range", from.equipment.weapon?.range ?? 1, to.equipment.weapon?.range ?? 1);
     row(pt ? "Atordoar" : "Stun", stunChance(from), stunChance(to), "%");
   }
+  for (const element of ["fire", "ice", "energy", "earth", "death"] as const) row(`${pt ? "Resiste a" : "Resists"} ${ELEMENT_NAMES[element][lang].toLowerCase()}`, gearResist(from, element), gearResist(to, element), "%");
   row(pt ? "Espinhos" : "Thorns", thornDamage(from), thornDamage(to));
   const up = rows.some((entry) => entry.change > 0);
   const down = rows.some((entry) => entry.change < 0);

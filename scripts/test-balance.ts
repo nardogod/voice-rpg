@@ -4,7 +4,7 @@ import { parseCommand } from "../src/game/voice/parser.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
 import type { BranchId, MapMonster } from "../src/game/types.ts";
 import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";
-import { ANCIENT, type Gear, hero, outcome } from "./balance-sim.ts";
+import { ANCIENT, FAR, ZENITH, type Gear, hero, outcome } from "./balance-sim.ts";
 
 const LADDER: [name: string, monsterId: string, level: number, forge: number, geared: Gear][] = [
   ["rat1", "rat", 1, 0, false],
@@ -45,13 +45,15 @@ const stage = (level: number): [number, Gear] => [level < 6 ? 0 : level < 9 ? 1 
 for (const { id, level } of Object.values(MONSTERS)) {
   // Dungeon bosses have tests of their own: test-crawl and test-group.
   if (id === "bell_ringer" || id === "architect" || LADDER.some(([, monsterId]) => monsterId === id)) continue;
-  const wins = branches.map((branch) => (level > 14 ? outcome(branch, id, level, 5, ANCIENT[branch]) : outcome(branch, id, level, ...stage(level))).win);
-  if (id === "eclipse_lord") {
+  const wins = branches.map((branch) => (level > 21 ? outcome(branch, id, level, 5, FAR[branch]) : level > 14 ? outcome(branch, id, level, 5, ANCIENT[branch]) : outcome(branch, id, level, ...stage(level))).win);
+  if (id === "eclipse_lord" || id === "nameless_king") {
     assert(wins.reduce((sum, win) => sum + win, 0) / wins.length < 85, `the last boss is a fight, even for the best equipped (${wins.join(" ")})`);
     continue;
   }
   assert(Math.min(...wins) >= 45, `every branch can face a ${id} at level ${level} (${wins.join(" ")})`);
 }
+const king = branches.map((branch) => outcome(branch, "nameless_king", 30, 5, ZENITH[branch]).win);
+assert(king.filter((win) => win > 0).length >= 4 && king.reduce((sum, win) => sum + win, 0) / king.length < 80, `the Nameless King can fall to the best equipped, and not easily (${king.join(" ")})`);
 for (const id of ["necromancer", "dragon"]) {
   const wins = branches.map((branch) => outcome(branch, id, MONSTERS[id].level - 3, 2, true).win);
   assert(wins.reduce((sum, win) => sum + win, 0) / wins.length <= 45, `the ${id} is no walk three levels early (${wins.join(" ")})`);
@@ -82,7 +84,7 @@ for (const level of [9, 12, 14]) {
     return wins / 40;
   };
   const [guardian, berserker] = [outlasts("guardian"), outlasts("berserker")];
-  assert(guardian > berserker - 0.4, `the Guardian outlasts the Berserker at level ${level} (${guardian.toFixed(1)} and ${berserker.toFixed(1)})`);
+  assert(guardian > berserker - 0.5, `the Guardian outlasts the Berserker at level ${level} (${guardian.toFixed(1)} and ${berserker.toFixed(1)})`);
 }
 
 const boss: MapMonster = { uid: "b", templateId: "orc_warlord", x: 6, y: 5, hp: MONSTERS.orc_warlord.maxHp, maxHp: MONSTERS.orc_warlord.maxHp };

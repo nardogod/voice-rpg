@@ -1,10 +1,12 @@
 import { CRAFTED_ITEMS } from "./craftItems";
 import { FOUND_ITEMS } from "./foundItems";
+import { REALM_ITEMS } from "./realmItems";
 import type { ItemDef } from "../types";
 
 export const ITEMS: Record<string, ItemDef> = {
   ...CRAFTED_ITEMS,
   ...FOUND_ITEMS,
+  ...REALM_ITEMS,
   wooden_club: {
     id: "wooden_club",
     name: "Wooden Club",

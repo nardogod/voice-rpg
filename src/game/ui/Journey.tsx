@@ -156,7 +156,7 @@ export function JourneyModal({
                 <span className="journey-reward">
                   {status === "ready" ? `${pt ? "Entregue a" : "Deliver to"} ${npcName(quest.receiver ?? quest.giver, lang)}` : quest.hint[lang]}
                 </span>
-                <span className="journey-reward">{rewardText(quest, lang)}</span>
+                <span className="journey-reward">{rewardText(quest, lang, player)}</span>
               </>
             ) : null}
           </div>

@@ -566,6 +566,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     if (/\b(calcas|legs|pernas)\b/.test(q)) return { type: "unequip_item", slot: "legs" };
     if (/\b(botas|boots)\b/.test(q)) return { type: "unequip_item", slot: "boots" };
     if (/\b(escudo|shield|broquel|buckler)\b/.test(q)) return { type: "unequip_item", slot: "shield" };
+    if (/\b(amuleto|colar|amulet|necklace)\b/.test(q)) return { type: "unequip_item", slot: "amulet" };
     if (/\b(anel|ring)\b/.test(q)) return { type: "unequip_item", slot: "ring" };
     if (/\b(arma|weapon|espada|sword|clava|club|lanca|spear|varinha|wand|cajado|rod|machado|axe|maca|mace|arco|bow)\b/.test(q)) {
       return { type: "unequip_item", slot: "weapon" };

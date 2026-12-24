@@ -42,6 +42,8 @@ export interface EquipmentIds {
   armor: string | null;
   legs: string | null;
   boots: string | null;
+  /** Older clients do not send it. */
+  amulet?: string | null;
   weapon: string | null;
   shield: string | null;
 }
@@ -397,6 +399,7 @@ export function equipmentIdsFromPlayer(player: PlayerState): EquipmentIds {
     armor: player.equipment.armor?.id ?? null,
     legs: player.equipment.legs?.id ?? null,
     boots: player.equipment.boots?.id ?? null,
+    amulet: player.equipment.amulet?.id ?? null,
     weapon: player.equipment.weapon?.id ?? null,
     shield: player.equipment.shield?.id ?? null,
   };
@@ -409,6 +412,7 @@ export function equipmentFromIds(ids: EquipmentIds): EquipmentState {
     armor: item(ids.armor),
     legs: item(ids.legs),
     boots: item(ids.boots),
+    amulet: item(ids.amulet ?? null),
     weapon: item(ids.weapon),
     shield: item(ids.shield),
   };
@@ -517,6 +521,7 @@ function parseEquipment(value: unknown): EquipmentIds | null {
     armor: slot("armor"),
     legs: slot("legs"),
     boots: slot("boots"),
+    amulet: slot("amulet"),
     weapon: slot("weapon"),
     shield: slot("shield"),
   };

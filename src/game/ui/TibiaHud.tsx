@@ -4,7 +4,8 @@ import { countMaterials } from "../player/materials";
 import { MATERIALS, forgeLevel, forgedName } from "../player/progress";
 import { ItemIcon, MaterialIcon, SlotIcon } from "../art/icons";
 import { equipBlock } from "../combat/weapons";
-import type { EquipSlot, InventoryEntry, ItemDef, Lang, MaterialId, PlayerState } from "../types";
+import { ELEMENT_NAMES } from "../combat/elements";
+import type { DamageElement, EquipSlot, InventoryEntry, ItemDef, Lang, MaterialId, PlayerState } from "../types";
 
 /** "craft" holds the materials: they weigh nothing and never take room in the bag. */
 export type HudContainer = "bag" | "craft" | "depot";
@@ -70,7 +71,9 @@ export function conciseItemStats(item: ItemDef): string {
   if (item.kind === "coin") {
     return `${item.value} gp`;
   }
-  const extra = [item.magicLevel ? `+${item.magicLevel} Magic Level` : "", item.power ? `+${item.power} ATK/ARQ/MAG` : "", item.manaRegen ? `+${item.manaRegen} MP` : "", item.thorns ? `Thorns ${item.thorns}` : ""].filter(Boolean);
+  const held = Object.entries(item.resist ?? {}).map(([element, share]) => `${ELEMENT_NAMES[element as DamageElement].pt} ${share}%`);
+  if (item.kind === "amulet") return [`+${item.power ?? 0} ATK/ARQ/MAG`, `Resist ${held.join(", ")}`].join(" · ");
+  const extra = [held.length > 0 ? `Resist ${held.join(", ")}` : "", item.magicLevel ? `+${item.magicLevel} Magic Level` : "", item.power ? `+${item.power} ATK/ARQ/MAG` : "", item.manaRegen ? `+${item.manaRegen} MP` : "", item.thorns ? `Thorns ${item.thorns}` : ""].filter(Boolean);
   return [`Def ${item.defBonus ?? 0}`, ...extra].join(" · ");
 }
 
@@ -80,7 +83,7 @@ function itemName(item: ItemDef, lang: Lang): string {
 
 function equippedInSlot(player: PlayerState, slot: EquipSlot | "ring"): ItemDef | null {
   if (slot === "ring") return player.equippedRing;
-  return player.equipment[slot];
+  return player.equipment[slot] ?? null;
 }
 
 interface TibiaHudProps {
@@ -148,7 +151,6 @@ export function TibiaHud({
   const selectedItem = resolveSelectedItem(player, depot, selection);
   const selectedEquipSlot =
     selection?.kind === "equip" &&
-    selection.slot !== "amulet" &&
     selection.slot !== "backpack" &&
     selection.slot !== "ammo" &&
     selection.slot !== "soul" &&
@@ -191,6 +193,7 @@ export function TibiaHud({
             <EquipSlotButton
               label={pt ? "Amuleto" : "Amulet"}
               silhouette="amulet"
+              item={player.equipment.amulet}
               selected={selection?.kind === "equip" && selection.slot === "amulet"}
               onClick={() => onSelect({ kind: "equip", slot: "amulet" })}
             />
@@ -440,6 +443,7 @@ function EquipSlotButton({
 function slotFromItem(item: ItemDef): EquipSlot | "ring" | null {
   if (item.kind === "weapon") return "weapon";
   if (item.kind === "ring") return "ring";
+  if (item.kind === "amulet") return "amulet";
   if (item.kind === "helmet") return "head";
   if (item.kind === "armor") return "armor";
   if (item.kind === "legs") return "legs";
@@ -461,7 +465,6 @@ function resolveSelectedItem(
     return depot.find((entry) => entry.item.id === selection.itemId)?.item ?? null;
   }
   if (
-    selection.slot === "amulet" ||
     selection.slot === "backpack" ||
     selection.slot === "ammo" ||
     selection.slot === "soul" ||
@@ -573,10 +576,10 @@ function renderActionBar({
       </div>
     );
   }
-  if (selection.kind === "equip" && (selection.slot === "amulet" || selection.slot === "ammo")) {
+  if (selection.kind === "equip" && selection.slot === "ammo") {
     return (
       <div className="tibia-action-copy">
-        <strong>{selection.slot === "amulet" ? (pt ? "Amuleto" : "Amulet") : pt ? "Munição" : "Ammo"}</strong>
+        <strong>{pt ? "Munição" : "Ammo"}</strong>
         <span>{pt ? "Slot vazio." : "Empty slot."}</span>
       </div>
     );

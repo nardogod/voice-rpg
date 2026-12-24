@@ -22,14 +22,14 @@ for (const branch of asked.length > 0 ? asked : (Object.keys(BRANCHES) as Branch
     const equipment = { ...player.equipment, [slotOf[item.kind as keyof typeof slotOf]]: item };
     return { ...player, equipment, equippedWeapon: equipment.weapon };
   };
-  const pieces = recipesFor(start).filter(({ itemId }) => ITEMS[itemId].minLevel === 7 && (!ITEMS[itemId].make || ITEMS[itemId].make === makesOf(start)[0])).map((row) => row.itemId);
+  const pieces = recipesFor(start).filter(({ itemId }) => ITEMS[itemId].minLevel === 7 && !["axe", "spear"].includes(ITEMS[itemId].weaponFamily ?? "") && (!ITEMS[itemId].make || ITEMS[itemId].make === makesOf(start)[0])).map((row) => row.itemId);
   for (const id of pieces) {
     const gain = Math.round((strength(wear(start, id)) / before - 1) * 100);
     const ok = gain >= WORTH;
     if (!ok) failed += 1;
     console.log(`${ok ? "PASS" : "FAIL"}  ${branch}: ${id} beats a monster ${gain}% stronger`);
   }
-  const all = Math.round((strength(pieces.reduce(wear, start)) / before - 1) * 100);
+  const all = Math.round((strength(pieces.filter((id) => ITEMS[id].weaponFamily !== "spear").reduce(wear, start)) / before - 1) * 100);
   const ok = all >= 25;
   if (!ok) failed += 1;
   console.log(`${ok ? "PASS" : "FAIL"}  ${branch}: the whole set beats a monster ${all}% stronger than with ${BUILDS[branch].weapon} and bought armour`);

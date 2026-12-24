@@ -5,11 +5,11 @@ import type { MaterialId } from "../types";
  * steps of the forge, so every monster is worth hunting at some point.
  */
 export const TROPHIES = {
-  claw: ["rat", "wolf", "bear", "vault_bat", "reed_stalker", "dune_harpy", "ember_newt", "ash_hound", "frost_hydra", "dragon"],
-  venom: ["snake", "rotworm", "mire_toad", "walking_cap", "giant_spider", "rime_weaver"],
-  horn: ["goblin", "troll", "orc_spearman", "orc", "orc_shaman", "orc_berserker", "orc_warlord", "minotaur", "cyclops", "architect"],
-  gem: ["dwarf", "dwarf_soldier", "living_lantern", "bronze_scarab", "quarry_golem", "slag_giant", "elder_lantern"],
-  bone: ["skeleton", "ghoul", "bandaged_king", "bell_ringer", "necromancer", "velvet_vampire", "cinder_bones", "mute_wraith", "hollow_priest", "eclipse_lord"],
+  claw: ["rat", "wolf", "bear", "vault_bat", "reed_stalker", "dune_harpy", "ember_newt", "ash_hound", "frost_hydra", "dragon", "gravel_mole", "sand_ray", "tide_serpent", "glass_stag", "void_hound"],
+  venom: ["snake", "rotworm", "mire_toad", "walking_cap", "giant_spider", "rime_weaver", "ditch_crab", "rust_moth", "pearl_widow", "thorn_gardener", "sun_moth"],
+  horn: ["goblin", "troll", "orc_spearman", "orc", "orc_shaman", "orc_berserker", "orc_warlord", "minotaur", "cyclops", "architect", "thistle_imp", "war_drummer", "powder_keg", "bridge_ogre"],
+  gem: ["dwarf", "dwarf_soldier", "living_lantern", "bronze_scarab", "quarry_golem", "slag_giant", "elder_lantern", "bog_candle", "coral_knight", "mirror_twin", "hourglass", "broken_sentinel"],
+  bone: ["skeleton", "ghoul", "bandaged_king", "bell_ringer", "necromancer", "velvet_vampire", "cinder_bones", "mute_wraith", "hollow_priest", "eclipse_lord", "choir_of_teeth", "drowned_bell", "star_eater", "last_confessor", "nameless_king"],
 } as const satisfies Partial<Record<MaterialId, readonly string[]>>;
 
 export type TrophyId = keyof typeof TROPHIES;

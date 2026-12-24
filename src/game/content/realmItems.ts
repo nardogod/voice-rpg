@@ -1,0 +1,182 @@
+import { ring, wear, weapon } from "./craftItems";
+import type { DamageElement, ItemDef, ItemPalette, WeaponFamily } from "../types";
+
+/**
+ * The big wardrobe: sets, weapons, shields, rings and amulets for every stretch of the road. All
+ * names and looks are ours. Where each piece comes from is worked out by `player/itemSources.ts`
+ * from the recipes, the quests and the monsters, so there is no second list to keep in step.
+ */
+type Names = [en: string, pt: string];
+type Resist = Partial<Record<DamageElement, number>>;
+type Make = NonNullable<ItemDef["make"]>;
+type Slot = "helmet" | "armor" | "legs" | "boots";
+const p = (primary: string, secondary: string, accent: string): ItemPalette => ({ primary, secondary, accent });
+
+/** What a set gives at its level: guard and power for head, body, legs and feet. */
+interface Tier { level: number; guard: Record<Make, [number, number, number, number]>; power: [number, number, number, number]; magic: [number, number, number, number]; mana: [number, number, number, number] }
+const TIERS = {
+  wayfarer: { level: 4, guard: { plate: [3, 5, 4, 2], leather: [2, 4, 3, 2], cloth: [1, 2, 2, 1] }, power: [6, 8, 7, 5], magic: [1, 1, 1, 0], mana: [0, 1, 0, 0] },
+  tenth: { level: 10, guard: { plate: [8, 15, 10, 7], leather: [7, 13, 9, 6], cloth: [4, 7, 5, 3] }, power: [24, 31, 24, 21], magic: [3, 4, 3, 2], mana: [1, 1, 0, 1] },
+  reef: { level: 20, guard: { plate: [12, 21, 14, 9], leather: [11, 18, 12, 8], cloth: [6, 10, 7, 4] }, power: [33, 42, 32, 28], magic: [4, 5, 3, 2], mana: [2, 2, 0, 1] },
+  zenith: { level: 27, guard: { plate: [16, 26, 17, 12], leather: [14, 23, 15, 11], cloth: [8, 13, 9, 6] }, power: [42, 54, 40, 35], magic: [5, 7, 4, 3], mana: [2, 3, 1, 1] },
+} satisfies Record<string, Tier>;
+const SLOTS: Slot[] = ["helmet", "armor", "legs", "boots"];
+const WEIGHTS: Record<Make, [number, number, number, number]> = { plate: [28, 105, 55, 24], leather: [9, 40, 20, 10], cloth: [9, 22, 14, 8] };
+
+function piece(id: string, names: Names, tier: Tier, make: Make, slot: Slot, palette: ItemPalette, resist?: Resist): [string, ItemDef] {
+  const i = SLOTS.indexOf(slot);
+  const cloth = make === "cloth";
+  const shape = cloth && slot === "helmet" ? "hat" : cloth && slot === "armor" ? "robe" : slot;
+  const [key, item] = wear(id, names, slot, tier.guard[make][i], WEIGHTS[make][i], palette, tier.power[i], {
+    minLevel: tier.level, make, value: 40 + tier.level * 28, ...(resist ? { resist } : {}),
+    ...(cloth && tier.magic[i] ? { magicLevel: tier.magic[i] } : {}), ...(cloth && tier.mana[i] ? { manaRegen: tier.mana[i] } : {}),
+  }, shape);
+  return [key, { ...item, visual: { shape, palette, ...(make === "plate" ? { finish: "metal" as const } : {}) } }];
+}
+const set = (ids: (string | null)[], names: Names[], tier: Tier, make: Make, palette: ItemPalette, resist?: Resist): [string, ItemDef][] =>
+  ids.flatMap((id, i) => (id ? [piece(id, names[i], tier, make, SLOTS[i], palette, resist)] : []));
+
+type Hit = [min: number, max: number, attack: number];
+/** One weapon of each family, all worth the same at their level. An axe swings wider than a sword, and a
+ * spear hits harder than a bow because it opens the fight closer. */
+function arsenal(prefix: string, level: number, names: Record<WeaponFamily, Names>, blade: Hit, magic: Hit, [wand, rod]: [number, number], club: { hit: Hit; stun: number }, defense: number, palette: ItemPalette, elements: Partial<Record<WeaponFamily, DamageElement>> = {}): Record<WeaponFamily, [string, ItemDef]> {
+  const [min, max, atk] = blade;
+  const of = (family: WeaponFamily) => (elements[family] ? { element: elements[family] } : {});
+  const wide = Math.max(2, Math.round(max * 0.09));
+  return {
+    sword: weapon(`${prefix}_sword`, names.sword, level, "sword", "knight", blade, palette, { defense, weight: 44, ...of("sword") }),
+    axe: weapon(`${prefix}_axe`, names.axe, level, "axe", "knight", [min - wide, max + wide, atk], palette, { defense: Math.max(4, defense - 3), weight: 46, ...of("axe") }),
+    club: weapon(`${prefix}_mace`, names.club, level, "club", "knight", club.hit, palette, { defense: defense + 2, stun: club.stun, weight: 44, ...of("club") }),
+    bow: weapon(`${prefix}_bow`, names.bow, level, "bow", "archer", [min, max + 1, atk], palette, { range: 6, ...of("bow") }),
+    spear: weapon(`${prefix}_spear`, names.spear, level, "spear", "archer", [Math.round(min * 1.05), Math.round(max * 1.05), Math.round(atk * 1.05)], palette, { range: 5, weight: 22, ...of("spear") }),
+    dagger: weapon(`${prefix}_dagger`, names.dagger, level, "dagger", "archer", [min, max + 1, atk], palette, { weight: 12, ...of("dagger") }),
+    wand: weapon(`${prefix}_wand`, names.wand, level, "wand", "mage", magic, palette, { range: 3, element: elements.wand ?? "energy", spellBonus: wand }),
+    rod: weapon(`${prefix}_rod`, names.rod, level, "rod", "healer", magic, palette, { range: 3, element: elements.rod ?? "holy", spellBonus: rod }),
+  };
+}
+
+/** A charm on the neck: it gives a little strength and holds back part of the magic of monsters. */
+function amulet(id: string, [name, namePt]: Names, minLevel: number, power: number, resist: Resist, palette: ItemPalette): [string, ItemDef] {
+  return [id, { id, name, namePt, kind: "amulet", weight: 1, power, resist, minLevel, visual: { shape: "amulet", palette }, value: 60 + minLevel * 22, aliases: [name.toLowerCase(), namePt.toLowerCase()] }];
+}
+const everything = (share: number): Resist => ({ fire: share, ice: share, energy: share, earth: share, death: share });
+
+const WAY = p("#8a7a5a", "#4a3c2c", "#e8d8a8");
+const BASALT = p("#5a5f6e", "#2e313c", "#ff9a5a");
+const TALON = p("#8a5a34", "#4a2e1c", "#f0d08a");
+const VESPER = p("#5a4a9a", "#2c2454", "#ffc06a");
+const TIDE = p("#3a8f9a", "#1c4a58", "#e8fff6");
+const METEOR = p("#4a4458", "#221e2e", "#ff6a3c");
+const NIGHT = p("#2e3a5a", "#161c30", "#7fd8ff");
+const STAR = p("#3a2f7a", "#1a1444", "#fff0a8");
+const DAWN = p("#2a1e34", "#120c1a", "#ff4d8a");
+
+export const WAYFARER_ARMS = arsenal("wayfarer", 5, {
+  sword: ["Wayfarer Sword", "Espada do Andarilho"], axe: ["Wayfarer Axe", "Machado do Andarilho"], club: ["Wayfarer Mace", "Maça do Andarilho"], bow: ["Wayfarer Bow", "Arco do Andarilho"],
+  spear: ["Wayfarer Spear", "Lança do Andarilho"], dagger: ["Wayfarer Knife", "Faca do Andarilho"], wand: ["Wayfarer Wand", "Varinha do Andarilho"], rod: ["Wayfarer Rod", "Cajado do Andarilho"],
+}, [13, 19, 23], [11, 20, 16], [5, 6], { hit: [6, 9, 9], stun: 20 }, 10, WAY);
+const TIDAL = arsenal("tidal", 20, {
+  sword: ["Tidal Blade", "Lâmina da Maré"], axe: ["Tidal Axe", "Machado da Maré"], club: ["Tidal Mace", "Maça da Maré"], bow: ["Tidal Bow", "Arco da Maré"],
+  spear: ["Tidal Spear", "Lança da Maré"], dagger: ["Tidal Dagger", "Adaga da Maré"], wand: ["Tidal Wand", "Varinha da Maré"], rod: ["Tidal Rod", "Cajado da Maré"],
+}, [35, 47, 58], [32, 52, 41], [20, 24], { hit: [16, 22, 25], stun: 35 }, 15, TIDE, { sword: "ice", axe: "ice", club: "ice", bow: "ice", spear: "ice", dagger: "ice", wand: "ice", rod: "ice" });
+export const DAWN_ARMS = arsenal("dawn", 28, {
+  sword: ["Black Dawn Sword", "Espada da Aurora Negra"], axe: ["Black Dawn Axe", "Machado da Aurora Negra"], club: ["Black Dawn Mace", "Maça da Aurora Negra"], bow: ["Black Dawn Bow", "Arco da Aurora Negra"],
+  spear: ["Black Dawn Spear", "Lança da Aurora Negra"], dagger: ["Black Dawn Dagger", "Adaga da Aurora Negra"], wand: ["Black Dawn Wand", "Varinha da Aurora Negra"], rod: ["Black Dawn Rod", "Cajado da Aurora Negra"],
+}, [43, 57, 70], [39, 63, 50], [25, 30], { hit: [19, 27, 30], stun: 38 }, 18, DAWN);
+
+/** The gifts of the road: whoever helps the valley is dressed for their own class. */
+export const WAYFARER: Record<Make, Record<Slot, string>> = {
+  plate: { helmet: "wayfarer_helm", armor: "wayfarer_mail", legs: "wayfarer_greaves", boots: "wayfarer_boots" },
+  leather: { helmet: "wayfarer_hood", armor: "wayfarer_coat", legs: "wayfarer_trousers", boots: "wayfarer_shoes" },
+  cloth: { helmet: "wayfarer_hat", armor: "wayfarer_robe", legs: "wayfarer_skirt", boots: "wayfarer_sandals" },
+};
+
+const { sword: tidalSword, ...tidalRest } = TIDAL;
+
+export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
+  // Quests: the first full set, and a weapon to go with it.
+  ...set(Object.values(WAYFARER.plate), [["Wayfarer Helm", "Elmo do Andarilho"], ["Wayfarer Mail", "Cota do Andarilho"], ["Wayfarer Greaves", "Grevas do Andarilho"], ["Wayfarer Boots", "Botas do Andarilho"]], TIERS.wayfarer, "plate", WAY),
+  ...set(Object.values(WAYFARER.leather), [["Wayfarer Hood", "Capuz do Andarilho"], ["Wayfarer Coat", "Casaco do Andarilho"], ["Wayfarer Trousers", "Calça do Andarilho"], ["Wayfarer Shoes", "Sapatos do Andarilho"]], TIERS.wayfarer, "leather", WAY),
+  ...set(Object.values(WAYFARER.cloth), [["Wayfarer Hat", "Chapéu do Andarilho"], ["Wayfarer Robe", "Manto do Andarilho"], ["Wayfarer Skirt", "Saiote do Andarilho"], ["Wayfarer Sandals", "Sandálias do Andarilho"]], TIERS.wayfarer, "cloth", WAY),
+  ...Object.values(WAYFARER_ARMS),
+
+  // Workshop, level 10: each make holds back one element.
+  ...set(["basalt_helmet", "basalt_armor", "basalt_legs", "basalt_boots"], [["Basalt Helm", "Elmo de Basalto"], ["Basalt Plate", "Peitoral de Basalto"], ["Basalt Greaves", "Grevas de Basalto"], ["Basalt Boots", "Botas de Basalto"]], TIERS.tenth, "plate", BASALT, { fire: 3 }),
+  ...set(["talon_hood", "talon_coat", "talon_legs", "talon_boots"], [["Talon Hood", "Capuz da Rapina"], ["Talon Coat", "Casaco da Rapina"], ["Talon Trousers", "Calça da Rapina"], ["Talon Boots", "Botas da Rapina"]], TIERS.tenth, "leather", TALON, { earth: 3 }),
+  ...set(["vesper_hat", "vesper_robe", "vesper_legs", "vesper_boots"], [["Vesper Hat", "Chapéu da Vigília"], ["Vesper Robe", "Manto da Vigília"], ["Vesper Trousers", "Calça da Vigília"], ["Vesper Slippers", "Sapatos da Vigília"]], TIERS.tenth, "cloth", VESPER, { death: 3 }),
+  wear("basalt_shield", ["Basalt Shield", "Escudo de Basalto"], "shield", 11, 76, BASALT, 18, { minLevel: 10, resist: { fire: 4 }, value: 320 }),
+
+  // Axes and spears the workshop was missing.
+  weapon("wolf_axe", ["Wolfbone Axe", "Machado de Osso"], 3, "axe", "knight", [7, 16, 16], p("#c9c2b2", "#6b4630", "#e8c9a0"), { defense: 7, weight: 38 }),
+  weapon("orc_axe", ["Orc Splitter", "Rachador Orc"], 7, "axe", "knight", [16, 29, 32], p("#8fa06a", "#4a3a2c", "#efe3c4"), { defense: 8, weight: 44 }),
+  weapon("lord_axe", ["Warlord Axe", "Machado do Senhor da Guerra"], 11, "axe", "knight", [21, 38, 42], p("#d8574a", "#5a2024", "#ffcf5a"), { defense: 9, weight: 46 }),
+  weapon("ancient_axe", ["Ancient Axe", "Machado Ancestral"], 14, "axe", "knight", [27, 46, 52], p("#3fb58a", "#17463c", "#ffe27a"), { defense: 11, weight: 46 }),
+  weapon("eclipse_axe", ["Eclipse Axe", "Machado do Eclipse"], 24, "axe", "knight", [34, 57, 64], p("#2e2850", "#14102a", "#ffb03a"), { defense: 13, weight: 46 }),
+  weapon("wolf_spear", ["Wolfbone Spear", "Lança de Osso"], 3, "spear", "archer", [9, 15, 17], p("#c9c2b2", "#6b4630", "#e8c9a0"), { range: 5, weight: 18 }),
+  weapon("widow_spear", ["Widow Lance", "Lança da Viúva"], 7, "spear", "archer", [22, 31, 37], p("#7d6bc4", "#3a2c5e", "#dcd8ee"), { range: 5, weight: 20 }),
+  weapon("lord_spear", ["Warlord Spear", "Lança do Senhor da Guerra"], 11, "spear", "archer", [26, 37, 44], p("#d8574a", "#5a2024", "#ffcf5a"), { range: 5, weight: 22 }),
+  weapon("ancient_spear", ["Ancient Spear", "Lança Ancestral"], 14, "spear", "archer", [32, 45, 55], p("#3fb58a", "#17463c", "#ffe27a"), { range: 5, weight: 22 }),
+  weapon("eclipse_pike", ["Eclipse Pike", "Pique do Eclipse"], 24, "spear", "archer", [41, 56, 67], p("#2e2850", "#14102a", "#ffb03a"), { range: 5, weight: 22 }),
+
+  // Rare finds of the dry reef and the glass garden. The coral helm and the pearl hat finish the sets.
+  ...set([null, "reef_mail", "reef_greaves", "reef_boots"], [["", ""], ["Tidewatch Mail", "Cota da Maré"], ["Tidewatch Greaves", "Grevas da Maré"], ["Tidewatch Boots", "Botas da Maré"]], TIERS.reef, "plate", TIDE, { ice: 4 }),
+  ...set(["reef_hood", "reef_coat", "reef_legs", "reef_shoes"], [["Tidewatch Hood", "Capuz da Maré"], ["Tidewatch Coat", "Casaco da Maré"], ["Tidewatch Trousers", "Calça da Maré"], ["Tidewatch Shoes", "Sapatos da Maré"]], TIERS.reef, "leather", TIDE, { ice: 4 }),
+  ...set([null, "reef_robe", "reef_trousers", "reef_slippers"], [["", ""], ["Tidewatch Robe", "Manto da Maré"], ["Tidewatch Skirt", "Saiote da Maré"], ["Tidewatch Slippers", "Sandálias da Maré"]], TIERS.reef, "cloth", TIDE, { ice: 4 }),
+  ...Object.values(tidalRest),
+  ["tidal_blade", { ...tidalSword[1], id: "tidal_blade" }],
+  wear("reef_shield", ["Reef Shield", "Escudo do Recife"], "shield", 15, 80, TIDE, 28, { minLevel: 20, thorns: 13, resist: { ice: 6 }, value: 700 }, "thorn_shield"),
+
+  // The last work of the forge.
+  ...set(["meteor_helmet", "meteor_armor", "meteor_legs", "meteor_boots"], [["Meteor Helm", "Elmo de Meteoro"], ["Meteor Plate", "Peitoral de Meteoro"], ["Meteor Greaves", "Grevas de Meteoro"], ["Meteor Boots", "Botas de Meteoro"]], TIERS.zenith, "plate", METEOR, { death: 4, energy: 4 }),
+  ...set(["nightfall_hood", "nightfall_coat", "nightfall_legs", "nightfall_boots"], [["Nightfall Hood", "Capuz do Anoitecer"], ["Nightfall Coat", "Casaco do Anoitecer"], ["Nightfall Trousers", "Calça do Anoitecer"], ["Nightfall Boots", "Botas do Anoitecer"]], TIERS.zenith, "leather", NIGHT, { death: 4, energy: 4 }),
+  ...set(["starwoven_hat", "starwoven_robe", "starwoven_legs", "starwoven_boots"], [["Starwoven Hat", "Chapéu Constelar"], ["Starwoven Robe", "Manto Constelar"], ["Starwoven Trousers", "Calça Constelar"], ["Starwoven Shoes", "Sapatos Constelares"]], TIERS.zenith, "cloth", STAR, { death: 4, energy: 4 }),
+  wear("meteor_shield", ["Meteor Aegis", "Égide de Meteoro"], "shield", 19, 82, METEOR, 36, { minLevel: 27, resist: { death: 6, energy: 6 }, value: 900 }),
+  ...Object.values(DAWN_ARMS),
+  ring("dawn_ring", ["Black Dawn Ring", "Anel da Aurora Negra"], 28, 12, 46, DAWN),
+
+  // Amulets. Five from the workshop, one for each element; the others are found or earned.
+  amulet("ember_charm", ["Ember Charm", "Amuleto da Brasa"], 8, 8, { fire: 12 }, p("#d8572a", "#6a4428", "#ffe27a")),
+  amulet("frost_charm", ["Frost Charm", "Amuleto da Geada"], 8, 8, { ice: 12 }, p("#6ac4f0", "#4a5a7a", "#ffffff")),
+  amulet("storm_charm", ["Storm Charm", "Amuleto da Tempestade"], 8, 8, { energy: 12 }, p("#a06af0", "#4a3a6a", "#fff0a8")),
+  amulet("grove_charm", ["Grove Charm", "Amuleto do Bosque"], 8, 8, { earth: 12 }, p("#6fae4a", "#5e4028", "#eaffb0")),
+  amulet("grave_charm", ["Grave Charm", "Amuleto do Túmulo"], 8, 8, { death: 12 }, p("#8a4a7a", "#3a3448", "#ffc0ec")),
+  amulet("lamp_amulet", ["King's Lamp", "Lamparina do Rei"], 11, 13, { death: 10 }, p("#e0a83a", "#6a4a1c", "#fff6c8")),
+  amulet("dragon_tear", ["Dragon Tear", "Lágrima de Dragão"], 14, 16, { fire: 18 }, p("#e8364a", "#e0a83a", "#ffd0a0")),
+  amulet("prism_amulet", ["Prism Amulet", "Amuleto do Prisma"], 18, 19, everything(7), p("#eaffff", "#8a7ad8", "#ff9ec7")),
+  amulet("eclipse_eye", ["Eclipse Eye", "Olho do Eclipse"], 20, 22, { death: 15, energy: 8 }, p("#1f1a36", "#6a5aa8", "#ffb03a")),
+  amulet("tide_amulet", ["Dry Sea Shell", "Concha do Mar Seco"], 20, 22, { ice: 15, earth: 8 }, p("#f0c8b8", "#3a8f9a", "#ffffff")),
+  amulet("nameless_seal", ["Nameless Seal", "Selo Sem Nome"], 30, 34, everything(12), p("#3a2a52", "#e0a83a", "#ffd84a")),
+
+  // What only one creature carries.
+  weapon("thistle_sling", ["Thistle Bow", "Arco de Cardo"], 3, "bow", "archer", [8, 13, 14], p("#8a5a9a", "#5e4028", "#ffe27a"), { range: 5, element: "earth" }),
+  wear("ditch_buckler", ["Pincer Shield", "Escudo de Pinça"], "shield", 4, 30, p("#a8543a", "#5a2a20", "#fff0a8"), 4, { minLevel: 3 }),
+  wear("mole_mitts", ["Mole Boots", "Botas da Toupeira"], "boots", 4, 10, p("#6a5a50", "#3a302a", "#ff9a8a"), 8, { minLevel: 5, make: "leather" }),
+  weapon("candle_rod", ["Candle Rod", "Cajado da Vela"], 6, "rod", "healer", [14, 25, 21], p("#7fd8b0", "#5a4a3a", "#ffffff"), { range: 3, element: "fire", spellBonus: 9 }),
+  wear("rust_cloak", ["Rust Coat", "Casaco Ferrugem"], "armor", 9, 36, p("#b8683a", "#5a3020", "#5affc8"), 18, { minLevel: 7, make: "leather" }),
+  wear("drum_shield", ["War Drum Shield", "Escudo Tambor"], "shield", 11, 58, p("#a8713f", "#6f8a3a", "#ffe9c8"), 16, { minLevel: 9 }),
+  weapon("keg_axe", ["Fuse Axe", "Machado do Pavio"], 10, "axe", "knight", [19, 36, 40], p("#8a5a30", "#3a2a24", "#ff5a2c"), { defense: 8, element: "fire", weight: 44 }),
+  weapon("ray_dagger", ["Dune Sting", "Ferrão da Duna"], 11, "dagger", "archer", [25, 35, 42], p("#d8b070", "#6a5030", "#3fe0d0"), { element: "earth", weight: 11 }),
+  weapon("choir_wand", ["Choir Wand", "Varinha do Coro"], 11, "wand", "mage", [22, 36, 28], p("#c8b8d8", "#5a4a6a", "#ff4d5e"), { range: 3, element: "death", spellBonus: 13 }),
+  wear("toll_belt_legs", ["Toll Ogre Greaves", "Grevas do Pedágio"], "legs", 11, 66, p("#7a8a9a", "#3f4a58", "#ffd84a"), 25, { minLevel: 12, make: "plate" }),
+  wear("coral_helm", ["Coral Helm", "Elmo de Coral"], "helmet", 12, 28, p("#e07a6a", "#7a3040", "#8ff0ff"), 33, { minLevel: 19, make: "plate", resist: { ice: 5 } }),
+  ring("sunken_ring", ["Sunken Ring", "Anel Afundado"], 20, 11, 36, p("#4a9a8a", "#1f4a44", "#ffe27a")),
+  weapon("serpent_spear", ["Brine Spear", "Lança de Salmoura"], 21, "spear", "archer", [38, 52, 63], p("#3a7ac8", "#1f3a6a", "#ffb03a"), { range: 5, element: "ice", weight: 22 }),
+  wear("pearl_hat", ["Pearl Hat", "Chapéu de Pérolas"], "helmet", 6, 9, p("#e8e0f0", "#b62b79", "#ffffff"), 34, { minLevel: 21, magicLevel: 4, manaRegen: 2, resist: { death: 5 } }, "hat"),
+  weapon("antler_bow", ["Antler Bow", "Arco de Galhada"], 22, "bow", "archer", [37, 51, 61], p("#a8e8f0", "#4a8a9a", "#ff7ad8"), { range: 6, element: "energy" }),
+  ring("twin_ring", ["Twin Ring", "Anel Gêmeo"], 23, 14, 38, p("#b8b8d0", "#5a5a7a", "#ff5a6a")),
+  weapon("gardener_rod", ["Pruning Rod", "Cajado da Poda"], 24, "rod", "healer", [35, 58, 46], p("#5a7a3a", "#2e3a1c", "#ff8fa8"), { range: 3, element: "earth", spellBonus: 27 }),
+  wear("moth_robe", ["Sun Dust Robe", "Manto de Pó Solar"], "armor", 11, 22, p("#ffb83a", "#8a4a1c", "#ffffff"), 47, { minLevel: 24, magicLevel: 6, manaRegen: 3, resist: { fire: 7 } }, "robe"),
+  wear("hourglass_boots", ["Hourglass Boots", "Botas da Ampulheta"], "boots", 11, 24, p("#d8a858", "#6a4a28", "#8fe3ff"), 33, { minLevel: 25, make: "plate", resist: { ice: 5 } }),
+  wear("void_hood", ["Void Hood", "Capuz do Vazio"], "helmet", 14, 9, p("#3a3060", "#1a1430", "#b06aff"), 41, { minLevel: 26, make: "leather", resist: { death: 7 } }),
+  wear("sentinel_shield", ["Half Sentinel", "Meia Sentinela"], "shield", 18, 84, p("#7a7488", "#3a3648", "#ff8a3c"), 35, { minLevel: 27, thorns: 14 }),
+  weapon("starless_wand", ["Starless Wand", "Varinha Sem Estrelas"], 28, "wand", "mage", [39, 62, 50], p("#24204a", "#6a5aa8", "#fff0a8"), { range: 3, element: "death", spellBonus: 26 }),
+  wear("confessor_legs", ["Confessor Trousers", "Calça do Confessor"], "legs", 9, 14, p("#5a2a3a", "#2a121c", "#eaffd0"), 41, { minLevel: 28, magicLevel: 5, manaRegen: 1, make: "cloth", resist: { death: 6 } }),
+  // The only headgear that every class can wear.
+  ["nameless_crown", (() => { const [, item] = wear("nameless_crown", ["Nameless Crown", "Coroa Sem Nome"], "helmet", 15, 12, p("#e0a83a", "#3a2a52", "#ffd84a"), 48, { minLevel: 30, resist: everything(5), value: 4000 }); const { make: _make, ...open } = item; return open; })()],
+]);
+
+const potion = (id: string, [name, namePt]: Names, restores: Partial<ItemDef>, palette: ItemPalette): [string, ItemDef] => [id, { id, name, namePt, kind: "consumable", weight: 3.6, visual: { shape: "potion", palette }, value: 110, aliases: [name.toLowerCase(), namePt.toLowerCase()], ...restores }];
+for (const [id, item] of [
+  potion("great_health_potion", ["Great Health Potion", "Poção Suprema de Vida"], { healHp: 120 }, p("#ff3a6a", "#5a0024", "#ffe0a0")),
+  potion("great_mana_potion", ["Great Mana Potion", "Poção Suprema de Mana"], { healMana: 120 }, p("#5a4dff", "#140a5a", "#a0fff0")),
+]) REALM_ITEMS[id] = item;

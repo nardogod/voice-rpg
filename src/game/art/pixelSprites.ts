@@ -1,4 +1,5 @@
 import { WILD_ART } from "./creatureArt2";
+import { FAR_ART } from "./creatureArt3";
 import { CREATURE_ART, GREAT_AXE, SPEAR, STAFF, rearmed, type MonsterArt } from "./creatureArt";
 import { Pix, darker, lighter } from "./pixelArt";
 import type { Direction, EquipmentState, ItemDef, ItemPalette } from "../types";
@@ -210,6 +211,13 @@ export function buildCharacter(equipment: EquipmentState, facing: Direction, pos
       pix.stamp([".....666666....."], OX, top + 13, gear);
     }
   }
+  if (equipment.amulet) {
+    const { primary, secondary } = equipment.amulet.visual.palette;
+    const row = top + 9;
+    if (view === "south") { pix.set(OX + 6, row, secondary); pix.set(OX + 9, row, secondary); pix.rect(OX + 7, row + 1, 2, 2, primary); }
+    else if (view === "north") pix.rect(OX + 6, row - 1, 4, 1, secondary);
+    else { pix.set(OX + 8, row, secondary); pix.rect(OX + 9, row + 1, 1, 2, primary); }
+  }
   if (capeColors && view === "north") pix.stamp(CAPE.north, OX, top + 8, capeColors);
   if (head) {
     const gear = gearColors(head.visual.palette);
@@ -242,8 +250,8 @@ export function buildCharacter(equipment: EquipmentState, facing: Direction, pos
 const characterCache = new Map<string, HTMLCanvasElement>();
 
 export function characterSprite(equipment: EquipmentState, facing: Direction, pose: Pose, cape = 0): HTMLCanvasElement {
-  const { head, armor, legs, boots, shield, weapon } = equipment;
-  const key = [head, armor, legs, boots, shield, weapon].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}|${cape}`;
+  const { head, armor, legs, boots, shield, weapon, amulet } = equipment;
+  const key = [head, armor, legs, boots, shield, weapon, amulet].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}|${cape}`;
   let sprite = characterCache.get(key);
   if (!sprite) {
     if (characterCache.size > 400) characterCache.clear();
@@ -413,6 +421,7 @@ const orcKin = (held: string[], colors: Record<string, string>): MonsterArt => (
 export const MONSTER_ART: Record<string, MonsterArt> = {
   ...CREATURE_ART,
   ...WILD_ART,
+  ...FAR_ART,
   orc_spearman: orcKin(SPEAR, { g: "#86a544", G: "#5c7a30", h: "#7a4f33", A: "#7a5a3a", l: "#6d5a34", a: "#b08a5a" }),
   orc_shaman: orcKin(STAFF, { g: "#5f9a5a", G: "#3f6f48", h: "#e9dfc4", a: "#5a4a9a", A: "#40347a", t: "#40347a", l: "#40347a", o: "#7cd0ff", O: "#eaffff", e: "#bfe8ff" }),
   orc_berserker: orcKin(GREAT_AXE, { g: "#7f9a30", G: "#586f22", h: "#c4302a", A: "#8e2a2a", t: "#6e1f2c", l: "#6e1f2c" }),

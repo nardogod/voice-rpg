@@ -137,7 +137,7 @@ const TORSO = poly([10, 5], [13, 7], [19, 7], [22, 5], [28, 9], [27, 16], [23, 1
 
 type Draw = (p: Painter, c: ItemPalette, metal: Finish, visual: ItemVisual) => void;
 
-const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_coin"> | "amulet" | "backpack", Draw> = {
+const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_coin"> | "backpack", Draw> = {
   // Weapons are slim and leave a margin around them, so the slot frames them like a miniature.
   sword(p, c, _metal, { build }) {
     const w = build === "heavy" ? 1.9 : 1.45;

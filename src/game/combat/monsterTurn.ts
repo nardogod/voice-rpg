@@ -1,7 +1,7 @@
 import { chebyshev, findKiteStep, stepMonsterToward } from "./combat";
 import { MONSTERS } from "../content/data";
 import { absorb } from "./overheal";
-import { incomingDamage } from "./stats";
+import { gearResist, incomingDamage } from "./stats";
 import { trainShielding } from "../player/skills";
 import type { CombatEffects, Lang, MapMonster, MonsterWit, PlayerState } from "../types";
 import { EMPTY_EFFECTS, curseDamage, mirrorShare, poisonBite, thornDamage } from "./vocations";
@@ -58,7 +58,7 @@ export function chooseWit(player: PlayerState, monster: MapMonster, effects: Com
   return spellOfTurn(player, monster, effects);
 }
 
-const CASTS: MonsterWit[] = ["summon", "freeze", "manaburn", "ignite", "breath", "tend", "mend", "leech"];
+const CASTS: MonsterWit[] = ["summon", "freeze", "manaburn", "ignite", "breath", "tend", "mend", "leech", "sap", "mute", "dispel"];
 
 /** The spells of a monster take turns, and one with nothing to do gives way to the next. */
 export function spellOfTurn(player: PlayerState, monster: MapMonster, effects: CombatEffects): MonsterWit | null {
@@ -69,6 +69,9 @@ export function spellOfTurn(player: PlayerState, monster: MapMonster, effects: C
     : wit === "manaburn" ? player.mana > 5
     : wit === "ignite" ? effects.venomTicks === 0
     : wit === "breath" ? effects.foeTurns % 3 === 2
+    : wit === "sap" ? effects.sapTicks === 0 && effects.foeTurns % 2 === 1
+    : wit === "mute" ? effects.muteTicks === 0 && effects.foeTurns % 3 === 1
+    : wit === "dispel" ? player.shieldTurns > 0 || effects.mirrorTicks > 0 || effects.rageTicks > 1 || effects.hasteTicks > 1
     : wit === "mend" ? monster.hp < monster.maxHp * 0.7 && effects.foeTurns % 2 === 0
     : true;
   for (let i = 0; i < known.length; i += 1) {
@@ -85,7 +88,9 @@ export function foeIntent(effects: CombatEffects, lang: Lang): string {
     if (effects.dazeActions > 1) return pt ? "Atordoado: perde as 2 ações" : "Stunned: loses both actions";
     return pt ? "Atordoado: perde 1 ação" : "Stunned: loses 1 action";
   }
+  if (effects.foeFuse > 0) return pt ? "Pavio aceso: vai explodir!" : "Fuse lit: it will blow!";
   if (effects.foeCharge > 0) return pt ? "Prepara golpe pesado!" : "Heavy blow coming!";
+  if (effects.muteTicks > 0) return pt ? "Você está sem voz: nada de magias" : "You have no voice: no spells";
   if (effects.minionTicks > 0) return pt ? "Com servos ao lado" : "Servants at its side";
   if (effects.foeGuard > 0) return pt ? "Em guarda: metade do dano" : "On guard: half damage";
   if (effects.webTicks > 0) return pt ? "Você está preso na teia" : "You are caught in a web";
@@ -108,10 +113,12 @@ function applyHit(
   prism = { share: 0, mana: false },
   /** Under an oath no blow is the last. */
   undying = false,
+  /** What the gear holds back of a spell, in percent. */
+  resisted = 0,
 ): Omit<MonsterActionResult, "effects"> {
   const tpl = MONSTERS[monster.templateId];
   const scaled = scaledMonsterAttack(rawAtk);
-  const whole = Math.max(1, Math.round(incomingDamage(player, scaled) * (weakened ? WEAKENED_DAMAGE : 1)));
+  const whole = Math.max(1, Math.round(incomingDamage(player, scaled) * (weakened ? WEAKENED_DAMAGE : 1) * (1 - resisted / 100)));
   const stopped = Math.round(whole * prism.share);
   const rawDmg = whole - stopped;
   const trained = trainShielding(prism.mana ? { ...player, mana: Math.min(player.maxMana, player.mana + Math.ceil(stopped / 2)) } : player, lang);
@@ -198,7 +205,7 @@ function act(input: {
   const strike = (kind: "attack" | "special", ptLabel: string, enLabel: string, scale = 1, magical = false): MonsterActionResult => {
     const pack = has("pack") && monsters.some((other) => other.uid !== monster.uid && other.templateId === monster.templateId && other.hp > 0 && chebyshev(other.x, other.y, monster.x, monster.y) <= 3);
     const raw = input.rollAtk(tpl.minAtk, tpl.maxAtk) * scale * (effects.foeRage > 0 && scale <= 1 ? FOE_RAGE : 1) * (pack ? PACK_BONUS : 1) * heated * servants;
-    const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0, magical && effects.prismTicks > 0 ? { share: effects.prismShare, mana: effects.prismMana } : undefined, effects.undyingTicks > 0);
+    const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0, magical && effects.prismTicks > 0 ? { share: effects.prismShare, mana: effects.prismMana } : undefined, effects.undyingTicks > 0, magical && magic ? gearResist(player, magic.element) : 0);
     const thorns = hit.died || distance() > 1 ? 0 : Math.min(monster.hp, thornDamage(player, monster.templateId));
     if (thorns > 0) {
       monster = { ...monster, hp: monster.hp - thorns };
@@ -243,6 +250,21 @@ function act(input: {
       const hit = spell(0.5);
       return { ...hit, effects, text: `${hit.text} ${pt ? "Você perde uma ação no próximo turno." : "You lose an action next turn."}` };
     }
+    if (wit === "sap") {
+      effects = { ...effects, sapTicks: 3 };
+      const hit = spell(0.5);
+      return { ...hit, effects, text: `${hit.text} ${pt ? "Seus golpes ficam 25% mais fracos por 2 turnos." : "Your blows are 25% weaker for 2 turns."}` };
+    }
+    if (wit === "mute") {
+      effects = { ...effects, muteTicks: 2 };
+      const hit = spell(0.45);
+      return { ...hit, effects, text: `${hit.text} ${pt ? "Você perde a voz: sem magias no próximo turno." : "You lose your voice: no spells next turn."}` };
+    }
+    if (wit === "dispel") {
+      effects = { ...effects, mirrorTicks: 0, rageTicks: 0, hasteTicks: 0, prismTicks: 0 };
+      const hit = spell(0.6);
+      return { ...hit, effects, player: { ...hit.player, shieldTurns: 0 }, text: `${hit.text} ${pt ? "Desfez as suas proteções e gritos." : "It undid your guards and songs."}` };
+    }
     if (wit === "ignite") {
       effects = { ...effects, venomTicks: 3 };
       return spell(0.7);
@@ -280,6 +302,17 @@ function act(input: {
     return quiet("miss", `está cego/silenciado e erra a ação ${count}.`, `is blinded/muted and misses action ${count}.`);
   }
 
+  // The fuse: one turn of warning, then a blast that takes the monster too.
+  if (has("volatile") && effects.foeFuse > 0 && actionIndex === 0 && distance() <= THROW_RANGE) {
+    const blast = strike("special", `EXPLODIU com ${magic?.pt ?? "tudo"} e causou`, `BLEW UP with ${magic?.en ?? "everything"} for`, 2.1, true);
+    if (blast.died) return blast;
+    const gone = { ...blast.monster, hp: 0 };
+    return { ...blast, monster: gone, monsters: replaceMonster(blast.monsters, gone), thorns: (blast.thorns ?? 0) + blast.monster.hp };
+  }
+  if (has("volatile") && effects.foeFuse === 0 && actionIndex === 1 && monster.hp <= monster.maxHp * 0.35) {
+    effects = { ...effects, foeFuse: 1 };
+    return quiet("charge", "acendeu o pavio! Vai explodir no próximo turno: derrube, atordoe ou levante o escudo.", "lit the fuse! It will blow next turn: bring it down, stun it or raise your shield.");
+  }
   if (has("skittish") && effects.foeFled === 0 && actionIndex === 1 && distance() <= 1 && monster.hp <= monster.maxHp * 0.35) {
     const step = findKiteStep({ ...player, x: monster.x, y: monster.y }, { ...monster, x: player.x, y: player.y }, monsters);
     if (step) {

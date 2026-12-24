@@ -84,6 +84,7 @@ export const EMPTY_EFFECTS: CombatEffects = {
   focus: 0,
   sapTicks: 0,
   muteTicks: 0,
+  foeFuse: 0,
   foeFled: 0,
   prismTicks: 0,
   prismShare: 0,
@@ -217,7 +218,7 @@ export function ownPrice(player: PlayerState, spell: SpellDef): PlayerState {
   if (spell.effect === "tap") return { ...player, hp: pay(0.12), mana: fill(0.3) };
   if (spell.effect === "meditate") return { ...player, mana: fill(0.3) };
   if (spell.id === "final_oath") return { ...player, hp: Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.25)) };
-  if (spell.effect === "undying") return { ...player, hp: Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.5)) };
+  if (spell.effect === "undying") return { ...player, hp: Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.7)) };
   return player;
 }
 
@@ -726,7 +727,7 @@ export function switchClass(
   const hadShield = Boolean(state.player.equipment.shield);
   // Capacity depends on the vocation, so the old gear is weighed against the new one.
   let stashed = { player: { ...state.player, vocation, branch }, depot: state.depot, movedToDepot: false };
-  for (const slot of ["weapon", "shield", "head", "armor", "legs", "boots"] as const) {
+  for (const slot of ["weapon", "shield", "head", "armor", "legs", "boots", "amulet"] as const) {
     const next = stashWorn(stashed.player, slot, stashed.depot);
     stashed = { ...next, movedToDepot: stashed.movedToDepot || next.movedToDepot };
   }

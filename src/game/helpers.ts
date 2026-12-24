@@ -84,6 +84,8 @@ export function slotForItem(item: ItemDef): EquipSlot | "ring" | null {
       return "legs";
     case "boots":
       return "boots";
+    case "amulet":
+      return "amulet";
     case "shield":
       return "shield";
     default:
@@ -147,8 +149,8 @@ export function equipmentAttackBonus(player: PlayerState): number {
 }
 
 export function wornItems(player: PlayerState): ItemDef[] {
-  const { weapon, shield, head, armor, legs, boots } = player.equipment;
-  return [weapon, shield, head, armor, legs, boots, player.equippedRing].filter((item): item is ItemDef => Boolean(item));
+  const { weapon, shield, head, armor, legs, boots, amulet } = player.equipment;
+  return [weapon, shield, head, armor, legs, boots, amulet, player.equippedRing].filter((item): item is ItemDef => Boolean(item));
 }
 
 /** Bag plus worn gear, for commands that only need to know whether the player owns something. */
@@ -208,6 +210,9 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   ashlands: ["Terras de Escória", "Slag Lands"],
   glacier: ["Geleira Muda", "Mute Glacier"],
   sanctum: ["Templo do Eclipse", "Temple of the Eclipse"],
+  reef: ["Recife Seco", "The Dry Reef"],
+  garden: ["Jardim de Vidro", "The Glass Garden"],
+  citadel: ["Cidadela Partida", "The Broken Citadel"],
   belfry: ["Cripta do Sineiro", "The Ringer's Crypt"],
   maze: ["Labirinto Enterrado", "The Buried Maze"],
 };
@@ -377,9 +382,12 @@ export function isNearTile(px: number, py: number, target: TileType): boolean {
 
 /** The potion a quick button drinks: a strong one only when it would not go to waste. */
 export function quickPotion(player: PlayerState, restores: "healHp" | "healMana"): { item: ItemDef; qty: number } {
-  const [plain, strong] = restores === "healHp" ? [ITEMS.health_potion, ITEMS.strong_health_potion] : [ITEMS.mana_potion, ITEMS.strong_mana_potion];
+  const [plain, strong, great] = restores === "healHp" ? [ITEMS.health_potion, ITEMS.strong_health_potion, ITEMS.great_health_potion] : [ITEMS.mana_potion, ITEMS.strong_mana_potion, ITEMS.great_mana_potion];
   const missing = restores === "healHp" ? player.maxHp - player.hp : player.maxMana - player.mana;
   const plainQty = inventoryQty(player.inventory, plain.id);
   const strongQty = inventoryQty(player.inventory, strong.id);
-  return { item: strongQty > 0 && (missing > 30 || plainQty === 0) ? strong : plain, qty: plainQty + strongQty };
+  const greatQty = inventoryQty(player.inventory, great.id);
+  const qty = plainQty + strongQty + greatQty;
+  if (greatQty > 0 && (missing > 70 || plainQty + strongQty === 0)) return { item: great, qty };
+  return { item: strongQty > 0 && (missing > 30 || plainQty === 0) ? strong : plain, qty };
 }

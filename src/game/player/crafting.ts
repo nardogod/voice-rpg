@@ -25,6 +25,8 @@ const each = (ids: string[], ...rest: [trade: number, xp: number, gold: number, 
 export const RECIPES: Recipe[] = [
   recipe("health_potion", 1, 10, 12, { hide: 2 }, 2),
   recipe("mana_potion", 1, 10, 12, { hide: 2 }, 2),
+  recipe("wolf_axe", 1, 40, 40, { hide: 12, ore: 3 }),
+  recipe("wolf_spear", 1, 40, 40, { hide: 12, wood: 3 }),
   ...each(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 1, 40, 40, { hide: 12, ore: 3 }),
   recipe("strong_health_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
   recipe("strong_mana_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
@@ -48,6 +50,21 @@ export const RECIPES: Recipe[] = [
   recipe("stalker_legs", 4, 80, 140, { hide: 26, silk: 6 }),
   recipe("stalker_coat", 5, 120, 240, { hide: 38, silk: 10 }),
   ...each(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
+  recipe("orc_axe", 4, 100, 180, { ore: 18, tusk: 14 }),
+  recipe("widow_spear", 4, 100, 180, { wood: 16, silk: 10 }),
+  ...each(["lord_axe", "lord_spear"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
+  ...each(["basalt_boots", "talon_boots", "vesper_boots"], 5, 100, 260, { tusk: 12, hide: 14, silk: 8 }),
+  ...each(["basalt_helmet", "talon_hood", "vesper_hat"], 5, 110, 300, { tusk: 16, hide: 16, silk: 10 }),
+  ...each(["basalt_legs", "talon_legs", "vesper_legs"], 6, 120, 360, { tusk: 20, hide: 20, silk: 12 }),
+  ...each(["basalt_armor", "talon_coat", "vesper_robe"], 6, 140, 480, { tusk: 26, hide: 26, silk: 16, crest: 1 }),
+  recipe("basalt_shield", 6, 130, 400, { ore: 34, tusk: 18 }),
+  recipe("ember_charm", 4, 90, 260, { claw: 6, silk: 6 }),
+  recipe("frost_charm", 4, 90, 260, { gem: 5, silk: 6 }),
+  recipe("storm_charm", 4, 90, 260, { gem: 5, ore: 10 }),
+  recipe("grove_charm", 4, 90, 260, { venom: 6, wood: 10 }),
+  recipe("grave_charm", 4, 90, 260, { bone: 5, silk: 6 }),
+  recipe("great_health_potion", 8, 60, 160, { thickhide: 2, venom: 1 }, 2),
+  recipe("great_mana_potion", 8, 60, 160, { moonfiber: 2, gem: 1 }, 2),
   recipe("lunar_ring", 2, 60, 150, { hide: 20, fang: 2 }),
   recipe("iron_heart_ring", 3, 80, 300, { ore: 24, core: 3 }),
   recipe("ash_ring", 5, 120, 500, { silk: 22, ash: 3 }),
@@ -58,7 +75,7 @@ export const RECIPES: Recipe[] = [
   recipe("bone_ring", 8, 180, 1100, { silk: 24, bone: 12, crest: 2 }),
   ...each(["ancient_helmet", "ancient_hood", "ancient_hat"], 7, 160, 700, { tusk: 34, ore: 24, rune: 3 }),
   ...each(["ancient_armor", "ancient_coat", "ancient_robe"], 8, 200, 1000, { silk: 34, hide: 30, eye: 4 }),
-  ...each(["ancient_mace", "ancient_sword", "ancient_wand", "ancient_rod", "ancient_bow", "ancient_dagger"], 9, 250, 1500, { tusk: 40, silk: 30, crest: 5, scale: 4 }),
+  ...each(["ancient_mace", "ancient_sword", "ancient_wand", "ancient_rod", "ancient_bow", "ancient_dagger", "ancient_axe", "ancient_spear"], 9, 250, 1500, { tusk: 40, silk: 30, crest: 5, scale: 4 }),
   recipe("slag_boots", 9, 260, 1200, { blackore: 40, ironwood: 10 }),
   recipe("slag_helmet", 9, 280, 1400, { blackore: 50, thickhide: 10 }),
   recipe("slag_legs", 10, 300, 1600, { blackore: 60, thickhide: 15 }),
@@ -71,8 +88,25 @@ export const RECIPES: Recipe[] = [
   recipe("moon_hat", 9, 280, 1400, { moonfiber: 50, ironwood: 10 }),
   recipe("moon_legs", 10, 300, 1600, { moonfiber: 60, thickhide: 15 }),
   recipe("moon_robe", 10, 400, 2400, { moonfiber: 90, ironwood: 20, crest: 4 }),
-  ...each(["eclipse_mace", "eclipse_sword", "eclipse_dagger"], 10, 500, 3500, { blackore: 90, ironwood: 40, crest: 8 }),
-  ...each(["eclipse_wand", "eclipse_rod", "eclipse_bow"], 10, 500, 3500, { ironwood: 90, moonfiber: 40, crest: 8 }),
+  ...each(["eclipse_mace", "eclipse_sword", "eclipse_dagger", "eclipse_axe"], 10, 500, 3500, { blackore: 90, ironwood: 40, crest: 8 }),
+  ...each(["eclipse_wand", "eclipse_rod", "eclipse_bow", "eclipse_pike"], 10, 500, 3500, { ironwood: 90, moonfiber: 40, crest: 8 }),
+  recipe("prism_amulet", 9, 300, 2200, { gem: 16, bone: 12, dust: 15, crest: 3 }),
+  recipe("meteor_boots", 10, 420, 3600, { blackore: 80, thickhide: 30, gem: 10 }),
+  recipe("meteor_helmet", 10, 440, 4000, { blackore: 95, thickhide: 30, gem: 12, crest: 4 }),
+  recipe("meteor_legs", 10, 460, 4400, { blackore: 110, thickhide: 35, gem: 14, crest: 4 }),
+  recipe("meteor_armor", 10, 560, 6000, { blackore: 150, thickhide: 45, gem: 18, crest: 10 }),
+  recipe("meteor_shield", 10, 500, 5000, { blackore: 130, ironwood: 40, horn: 18, crest: 6 }),
+  recipe("nightfall_boots", 10, 420, 3600, { thickhide: 80, moonfiber: 30, claw: 10 }),
+  recipe("nightfall_hood", 10, 440, 4000, { thickhide: 95, moonfiber: 30, claw: 12, crest: 4 }),
+  recipe("nightfall_legs", 10, 460, 4400, { thickhide: 110, blackore: 35, claw: 14, crest: 4 }),
+  recipe("nightfall_coat", 10, 560, 6000, { thickhide: 150, blackore: 45, claw: 18, crest: 10 }),
+  recipe("starwoven_boots", 10, 420, 3600, { moonfiber: 80, thickhide: 30, bone: 10 }),
+  recipe("starwoven_hat", 10, 440, 4000, { moonfiber: 95, ironwood: 30, bone: 12, crest: 4 }),
+  recipe("starwoven_legs", 10, 460, 4400, { moonfiber: 110, thickhide: 35, bone: 14, crest: 4 }),
+  recipe("starwoven_robe", 10, 560, 6000, { moonfiber: 150, ironwood: 45, bone: 18, crest: 10 }),
+  ...each(["dawn_sword", "dawn_axe", "dawn_mace", "dawn_dagger"], 10, 700, 8000, { blackore: 160, ironwood: 70, horn: 20, crest: 14 }),
+  ...each(["dawn_wand", "dawn_rod", "dawn_bow", "dawn_spear"], 10, 700, 8000, { ironwood: 160, moonfiber: 70, bone: 20, crest: 14 }),
+  recipe("dawn_ring", 10, 600, 7000, { blackore: 60, gem: 24, bone: 24, crest: 12 }),
 ];
 
 export const MAX_TRADE = 10;
@@ -109,7 +143,7 @@ export function recipesFor(player: PlayerState): Recipe[] {
   const usable = ({ itemId }: Recipe) => {
     const item = ITEMS[itemId];
     if (item.kind === "shield") return player.branch === "guardian";
-    if (item.kind === "ring") return true;
+    if (item.kind === "ring" || item.kind === "amulet") return true;
     if (item.make) return gearFits(player, item);
     if (player.branch === "assassin" && item.weaponFamily === "bow") return false;
     if (player.branch === "berserker" && item.weaponFamily === "club") return false;
@@ -178,6 +212,7 @@ export function craftableUpgrade(player: PlayerState): ItemDef | null {
   const better = (item: ItemDef) => {
     if (!hasQuality(item) || player.level < (item.minLevel ?? 1) || player.inventory.some((row) => row.item.id === item.id)) return false;
     if (item.kind === "weapon") return (item.attack ?? 0) > (player.equipment.weapon?.attack ?? 0);
+    if (item.kind === "amulet") return (item.power ?? 0) > (player.equipment.amulet?.power ?? 0);
     if (item.kind === "ring") return (item.defBonus ?? 0) + (item.power ?? 0) > (player.equippedRing?.defBonus ?? 0) + (player.equippedRing?.atkBonus ?? 0) + (player.equippedRing?.power ?? 0);
     const slot = item.kind === "helmet" ? "head" : (item.kind as "armor" | "legs" | "boots" | "shield");
     const worth = (piece: ItemDef | null) => (piece?.defBonus ?? 0) + (piece?.power ?? 0);

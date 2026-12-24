@@ -32,6 +32,20 @@ export const ANCIENT: Record<BranchId, string[]> = Object.fromEntries(
     return [branch, [caster ? "ancient_hat" : gear[0] === "stalker_hood" ? "ancient_hood" : "ancient_helmet", caster ? "ancient_robe" : gear[0] === "stalker_hood" ? "ancient_coat" : "ancient_armor", gear[2], gear[3], `ancient_${arm}`]];
   }),
 ) as Record<BranchId, string[]>;
+/** For the lands past the temple: the clothes of the far gatherers and the weapons of the Eclipse. */
+export const FAR: Record<BranchId, string[]> = Object.fromEntries(
+  Object.entries(ANCIENT).map(([branch, gear]) => {
+    const [set, head, body] = gear[0] === "ancient_hat" ? ["moon", "hat", "robe"] : gear[0] === "ancient_hood" ? ["ashfang", "hood", "coat"] : ["slag", "helmet", "armor"];
+    return [branch, [`${set}_${head}`, `${set}_${body}`, `${set}_legs`, `${set}_boots`, gear[4].replace("ancient", "eclipse")]];
+  }),
+) as Record<BranchId, string[]>;
+/** The last work of the forge, for whoever goes after the Nameless King. */
+export const ZENITH: Record<BranchId, string[]> = Object.fromEntries(
+  Object.entries(FAR).map(([branch, gear]) => {
+    const [set, head, body] = gear[0] === "moon_hat" ? ["starwoven", "hat", "robe"] : gear[0] === "ashfang_hood" ? ["nightfall", "hood", "coat"] : ["meteor", "helmet", "armor"];
+    return [branch, [`${set}_${head}`, `${set}_${body}`, `${set}_legs`, `${set}_boots`, gear[4].replace("eclipse", "dawn")]];
+  }),
+) as Record<BranchId, string[]>;
 export type Gear = boolean | "crafted" | string[];
 export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   guardian: { gear: STEEL, weapon: "mace" },

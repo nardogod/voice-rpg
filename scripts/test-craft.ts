@@ -25,11 +25,11 @@ const rich = (branch: BranchId, level = 12, craftXp = 5000): PlayerState => {
 assert(RECIPES.every((row) => ITEMS[row.itemId]), "every recipe makes a real item");
 assert(RECIPES.every((row) => sellPrice(ITEMS[row.itemId]) * row.qty <= row.gold), "crafting to sell never makes money out of thin air", RECIPES.filter((row) => sellPrice(ITEMS[row.itemId]) * row.qty > row.gold).map((row) => row.itemId));
 for (const branch of Object.keys(BRANCHES) as BranchId[]) {
-  const player = rich(branch, 24);
+  const player = rich(branch, 28);
   const items = recipesFor(player).map((row) => ITEMS[row.itemId]);
   const weapons = items.filter((item) => item.kind === "weapon");
   assert(items.every((item) => equipBlock(player, item, "pt") === null), `${branch} only sees recipes it can use`);
-  assert(weapons.map((item) => item.minLevel).join() === "3,7,11,14,24", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
+  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,24,28", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
 }
 
 // Crafting

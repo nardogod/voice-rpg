@@ -35,7 +35,7 @@ assert(trapped.length === 0, "no pocket of ground is cut off", trapped);
 const crossings = [...seen].map((key) => key.split(",").map(Number)).filter(([x, y]) =>
   [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([nx, ny]) => open(nx, ny) && !sameScreen(x, y, nx, ny)),
 );
-assert(crossings.length === 52 && EXITS.length === 26, "thirteen ways between screens, two tiles wide, seen from both sides", [crossings.length, EXITS.length]);
+assert(crossings.length === 64 && EXITS.length === 32, "sixteen ways between screens, two tiles wide, seen from both sides", [crossings.length, EXITS.length]);
 const locked = new Set([`${player.x},${player.y}`]);
 const walk = [[player.x, player.y]];
 while (walk.length > 0) {
@@ -90,7 +90,7 @@ const settle = (monsters: MapMonster[]) => {
   for (let tick = 0; tick < 60; tick += 1) monsters = wanderMonsters(monsters, { now: 9e6 + tick * WANDER_TICK_MS, player: away, others: [], held: new Set() });
   return monsters.map(({ uid, x, y }) => `${uid}:${x},${y}`).join();
 };
-assert(settle(spawned) === settle(strolling), "every player ends up seeing the monsters on the same tiles");
+assert(settle(spawned) === settle(strolling), "every player ends up seeing the monsters on the same tiles", settle(spawned).split(",").filter((part, i) => part !== settle(strolling).split(",")[i]));
 const near = { x: strolling[0].x + 2, y: strolling[0].y };
 const still = Array.from({ length: 60 }, (_, tick) => wanderMonsters(strolling, { now: tick * WANDER_TICK_MS, player: near, others: [], held: new Set([strolling[1].uid]) }));
 assert(still.every((list) => list[0] === strolling[0] && list[1] === strolling[1]), "monsters stand still near the player and in fights");

@@ -36,7 +36,7 @@ check(pathTo(at, [foe(13, 7)], 13, 7) !== null, "a click on a monster goes to it
 const screens = [];
 for (let row = 0; row * VIEW_H < WORLD_H; row += 1) for (let col = 0; col * VIEW_W < MAP_W; col += 1) screens.push([col, row]);
 const nodes = GATHER_NODES.filter((node) => canStepOn(player, node.x, node.y));
-check(nodes.length > 0 && screens.length === 12, "gathering spots can be stood on");
+check(nodes.length > 0 && screens.length === 15, "gathering spots can be stood on");
 const edge = pathTo({ ...player, x: VIEW_W - 3, y: 5 }, [], VIEW_W - 1, 5);
 check(edge === null || edge.at(-1) === "east", "a click on the open border goes through it", edge);
 if (failed) process.exit(1);

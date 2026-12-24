@@ -151,7 +151,7 @@ const LATER: Record<BranchId, SpellDef[]> = {
   ],
   classic: [
     spell("absolution", 7, ["Absolvição", "Absolution"], ["Cura e tira veneno, teia, lentidão e fraqueza.", "Heals and takes away venom, web, slowness and weakness."], 13, "heal", [24, 32], "heal_sparkles", "#eaffff", { effect: "cleanse", cooldown: 3 }),
-    spell("guardian_light", 18, ["Luz Guardiã", "Guardian Light"], ["Devolve metade da sua vida, e por 3 turnos nenhum golpe derruba você.", "Returns half of your health, and for 3 turns no blow can bring you down."], 0, "buff", [0, 0], "heal_sparkles", "#ffe9a8", { effect: "undying", cooldown: 12 }),
+    spell("guardian_light", 18, ["Luz Guardiã", "Guardian Light"], ["Devolve 70% da sua vida, e por 3 turnos nenhum golpe derruba você.", "Returns 70% of your health, and for 3 turns no blow can bring you down."], 0, "buff", [0, 0], "heal_sparkles", "#ffe9a8", { effect: "undying", cooldown: 12 }),
   ],
   naturalist: [
     spell("bark_skin", 11, ["Casca Viva", "Living Bark"], MIRROR, 5, "buff", [0, 0], "shield_wave", "#8a6a3c", { effect: "reflect", cooldown: 7 }),

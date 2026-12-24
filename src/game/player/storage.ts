@@ -48,6 +48,7 @@ export interface SavedEquipment {
   armor: string | null;
   legs: string | null;
   boots: string | null;
+  amulet?: string | null;
   weapon: string | null;
   shield: string | null;
   ring: string | null;
@@ -156,6 +157,7 @@ export function serializeEquipment(player: PlayerState): SavedEquipment {
     armor: eq.armor?.id ?? null,
     legs: eq.legs?.id ?? null,
     boots: eq.boots?.id ?? null,
+    amulet: eq.amulet?.id ?? null,
     weapon: eq.weapon?.id ?? "",
     shield: eq.shield?.id ?? null,
     ring: player.equippedRing?.id ?? null,
@@ -174,6 +176,7 @@ export function deserializeEquipment(
       armor: itemById(saved.armor),
       legs: itemById(saved.legs),
       boots: itemById(saved.boots),
+      amulet: itemById(saved.amulet ?? null),
       weapon: weapon && weapon.kind === "weapon" ? weapon : saved.weapon ? fallback.weapon : null,
       shield: itemById(saved.shield),
     },

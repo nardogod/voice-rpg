@@ -65,7 +65,7 @@ export function TalkWindow({
               ))}
             </div>
             <div className="journey-reward">
-              {pt ? "Recompensa" : "Reward"}: {rewardText(quest, lang)}
+              {pt ? "Recompensa" : "Reward"}: {rewardText(quest, lang, player)}
               {Object.entries(quest.reward.materials ?? {}).map(([id, qty]) => (
                 <span key={id}>
                   <MaterialIcon id={id as MaterialId} size={18} /> x{qty}

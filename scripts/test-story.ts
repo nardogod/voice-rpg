@@ -72,6 +72,7 @@ TILE_GRID.forEach((row, y) => row.forEach((tile, x) => tile === "gate" && Object
 let hero = fresh(14);
 assert(!canStepOn(hero, gate.x, gate.y) && Boolean(blockedBy(hero, gate.x, gate.y, "pt")) && !contractOffers(hero).some((offer) => ["orc_warlord", "dragon"].includes(offer.templateId)), "the gate is shut, and nobody hires you for what lies behind it");
 for (const quest of QUESTS) {
+  hero = { ...hero, level: Math.max(hero.level, quest.level) };
   assert(questStatus(hero, quest) === "offer", `${quest.id} is on offer when its turn comes`, questStatus(hero, quest));
   assert(talkEntries(hero, quest.giver, "pt").some((entry) => entry.quest.id === quest.id && entry.status === "offer"), `${quest.id}: the giver tells it`);
   hero = applyQuestAction(beside(hero, quest.giver), { type: "quest_accept", questId: quest.id }, "pt").player;

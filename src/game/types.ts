@@ -52,12 +52,13 @@ export type SpellEffect =
   /** Feeds on what already ails the monster. */
   | "combust";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze";
-export type EquipSlot = "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
+export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel";
+export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
   | "consumable"
   | "ring"
+  | "amulet"
   | "helmet"
   | "armor"
   | "legs"
@@ -104,6 +105,7 @@ export type ItemShape =
   | "bow"
   | "potion"
   | "ring"
+  | "amulet"
   | "gold_coin"
   | "platinum_coin"
   | "crystal_coin"
@@ -268,6 +270,8 @@ export interface ItemDef {
   stun?: number;
   /** Shields: poison damage a Guardian returns for every attack that lands. */
   thorns?: number;
+  /** Share of the magic of monsters it holds back, by element, in percent. */
+  resist?: Partial<Record<DamageElement, number>>;
   /** Lights the way when used. Radius in tiles. */
   light?: { radius: number; minutes: number };
   /** Character level needed to wear it. */
@@ -278,6 +282,7 @@ export interface ItemDef {
 }
 
 export interface EquipmentState {
+  amulet?: ItemDef | null;
   head: ItemDef | null;
   armor: ItemDef | null;
   legs: ItemDef | null;
@@ -303,7 +308,15 @@ export interface InventoryEntry {
   qty: number;
 }
 
-export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom" | "swift" | "caster" | "blink" | "skittish" | "leech" | "mend" | "tend" | "summon" | "freeze" | "manaburn" | "ignite" | "breath" | "frenzy";
+export type MonsterWit = "pack" | "guard" | "rage" | "charge" | "throw" | "web" | "venom" | "swift" | "caster" | "blink" | "skittish" | "leech" | "mend" | "tend" | "summon" | "freeze" | "manaburn" | "ignite" | "breath" | "frenzy"
+  /** The player hits softer. */
+  | "sap"
+  /** The player cannot cast next turn. */
+  | "mute"
+  /** Tears down shields, mirrors and songs. */
+  | "dispel"
+  /** Badly wounded, it lights a fuse and takes itself along. */
+  | "volatile";
 
 /** The spell of a monster, and the element that a Prism holds back. */
 export interface MonsterMagic {
@@ -459,6 +472,8 @@ export interface CombatEffects {
   allyTicks: number;
   /** The next blow of the player is a heavy one. */
   focus: number;
+  /** The fuse of a volatile monster is burning. */
+  foeFuse: number;
   /** The player hits softer. */
   sapTicks: number;
   /** The player cannot cast. */
