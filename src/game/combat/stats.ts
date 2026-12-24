@@ -92,17 +92,29 @@ function gearStats(player: PlayerState): CombatStats {
   };
 }
 
+/** Monsters mastered in the bestiary: each gives one point of everything, for good. */
+export const MASTER_KILLS = 150;
+const masteries = new WeakMap<object, number>();
+export function monstersMastered(player: PlayerState): number {
+  const kills = player.progress?.kills;
+  if (!kills) return 0;
+  let count = masteries.get(kills);
+  if (count === undefined) masteries.set(kills, (count = Object.values(kills).filter((times) => (times ?? 0) >= MASTER_KILLS).length));
+  return count;
+}
+
 export function combatStats(player: PlayerState): CombatStats {
+  const mastered = monstersMastered(player);
   const levels = Math.max(0, player.level - 1);
   const growth = BRANCH_GROWTH[player.branch];
   const base = VOCATION_BASE[player.vocation];
   const branch = BRANCH_BASE[player.branch];
   const gear = gearStats(player);
   return {
-    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk + meleeSkillBonus(player)),
-    def: Math.max(0, base.def + branch.def + growth.def * levels + gear.def + shieldingSkillBonus(player)),
-    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag + magicSkillBonus(player)),
-    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq + distanceSkillBonus(player)),
+    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk + meleeSkillBonus(player) + mastered),
+    def: Math.max(0, base.def + branch.def + growth.def * levels + gear.def + shieldingSkillBonus(player) + mastered),
+    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag + magicSkillBonus(player) + mastered),
+    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq + distanceSkillBonus(player) + mastered),
   };
 }
 

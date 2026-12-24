@@ -9,13 +9,14 @@ import { effectsAtStart } from "../../game/combat/vocations";
 import { attack } from "./attack";
 import { recoverGrave, refuse, respawn, switchVocation, pickPerk, walkPath } from "./character";
 import type { ActionContext } from "./context";
+import { callPack } from "./pack";
 import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
 import { kite } from "./kite";
 import { move } from "./move";
 import { castSpell } from "./spell";
 import { answerQuest, buy, rest, useDepot, workInTown } from "./town";
-import { crawl, flee, friendStruck, recall, roll } from "./travel";
+import { crawl, flee, friendStruck, packFell, recall, roll } from "./travel";
 import { endTurn, stopAuto } from "./turn";
 
 /** Says no, with the reason, and leaves everything else as it was. */
@@ -34,13 +35,15 @@ function openFromAfar(ctx: ActionContext, action: GameAction): void {
   if (!spotted) return;
   const tpl = MONSTERS[spotted.templateId];
   const line = curLang === "pt" ? `De longe, você mira em ${tpl.namePt}, nível ${tpl.level}.` : `From afar, you aim at the level ${tpl.level} ${tpl.name}.`;
-  ctx.activeMonster = spotted;
+  const { monsters, foe, note } = callPack(ctx, prev.monsters, spotted);
+  ctx.activeMonster = foe;
   ctx.prev = {
     ...prev,
+    monsters,
     activeMonsterUid: spotted.uid,
     combatTurn: startCombatTurn(action.type === "auto_attack", prev.player),
     effects: effectsAtStart(prev.effects),
-    logs: ctx.addLog(prev.logs, "combat", line),
+    logs: ctx.addLog(prev.logs, "combat", line + note),
     nextLogId: ctx.logId,
   };
 }
@@ -64,6 +67,7 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
   if (action.type === "blocked") return refuse(ctx, action);
   if (action.type === "respawn") return respawn(ctx);
   if (action.type === "crawl_fallen") return friendStruck(ctx, action);
+  if (action.type === "pack_fallen") return packFell(ctx, action);
   if (action.type === "crawl_seal") return crawl(ctx, action);
   if (action.type === "roll") return roll(ctx, action);
   if (ctx.prev.player.dead) {

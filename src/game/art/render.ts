@@ -278,6 +278,11 @@ function drawMonster(
   }
   const sprite = monsterSprite(m.templateId, monsterFrame(m, at.moving, now), facingWest);
   chip(`m:${m.uid}`, sprite, px, py, facingWest ? 1 : -1, m.maxHp, now);
+  if (m.rare) {
+    ctx.globalCompositeOperation = "lighter";
+    glow(ctx, px + 16, py + 22, 34 + Math.sin(now / 300) * 4, "#ffc040", 0.75, 0.7);
+    ctx.globalCompositeOperation = "source-over";
+  }
   drawShadow(ctx, px, py, 26);
   drawStanding(ctx, sprite, px, py);
   if (hurt > 0) drawFlash(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite), hurt);
@@ -764,6 +769,7 @@ export function renderWorld(
     const top = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
     drawHealthBar(ctx, px, top - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
     const level = MONSTER_LEVEL[m.templateId];
+    if (m.rare) star(ctx, px + 16, top - 30, 13 + Math.sin(now / 240) * 3, "#ffd84a", 0.9);
     drawPixelText(ctx, String(level), px + 16, top - 22, threatColor(level, state.player.level));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }

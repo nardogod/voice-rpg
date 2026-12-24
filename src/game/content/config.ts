@@ -7,7 +7,12 @@ export const TEST_ALLOW_VOCATION_SWITCH = true;
 
 export const MAX_LEVEL = 30;
 
-/** Experience from this level to the next. The first dozen go by quickly, and after that each one is a longer road. */
+/** The first seven levels teach the game. From the eighth on each one takes four to six times as many monsters. */
+export function xpPace(level: number): number {
+  return level < 8 ? 1 : level < 12 ? 1 + (level - 7) * 0.6 : Math.min(6, 4 + (level - 12) * 0.112);
+}
+
+/** Experience from this level to the next. */
 export function xpForLevel(level: number): number {
-  return Math.round((level * 50 * (1 + Math.max(0, level - 12) * 0.2)) / 10) * 10;
+  return Math.round((level * 50 * (1 + Math.max(0, level - 12) * 0.2) * xpPace(level)) / 10) * 10;
 }

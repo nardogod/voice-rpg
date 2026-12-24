@@ -183,6 +183,13 @@ export function useOnline(app: State & Feedback) {
           contributors: [...message.contributors, ...(contributorsRef.current[message.uid] ?? [])],
         });
         delete contributorsRef.current[message.uid];
+        // Hunting together: whoever strikes last, each one near gets a prize of their own.
+        const together = award && !local.player.dead && partyRef.current.memberIds.includes(message.killerId);
+        if (together && (local.monsters.find((monster) => monster.uid === message.uid)?.pack ?? 1) > 1) {
+          creditedKillsRef.current.add(`pack:${message.uid}`);
+          runActionRef.current({ type: "pack_fallen", uid: message.uid });
+          return;
+        }
         setGame((prev) => {
           let player = prev.player;
           let logs = prev.logs;
@@ -243,6 +250,7 @@ export function useOnline(app: State & Feedback) {
                 y: message.y,
                 hp: message.hp,
                 maxHp: message.maxHp,
+                ...(message.rare ? { rare: true } : {}),
               },
             ],
           };

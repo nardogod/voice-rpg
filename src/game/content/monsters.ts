@@ -1,7 +1,7 @@
 import { NEW_MONSTERS } from "./creatures";
 import type { MonsterTemplate } from "../types";
 
-export const MONSTERS: Record<string, MonsterTemplate> = {
+const DRAFT: Record<string, MonsterTemplate> = {
   ...NEW_MONSTERS,
   rat: {
     id: "rat",
@@ -172,3 +172,15 @@ export const MONSTERS: Record<string, MonsterTemplate> = {
     ],
   },
 };
+
+/** From level 12 on the wild asks for the gear of its own level. Bosses have numbers of their own. */
+export function hardship(level: number): { hp: number; atk: number } {
+  const deep = Math.max(0, Math.min(1, (level - 11) / 4));
+  return { hp: 1 + deep * 0.2, atk: 1 + deep * 0.1 };
+}
+export const MONSTERS: Record<string, MonsterTemplate> = Object.fromEntries(
+  Object.entries(DRAFT).map(([id, tpl]) => {
+    const { hp, atk } = hardship(tpl.boss ? 0 : tpl.level);
+    return [id, { ...tpl, maxHp: Math.round(tpl.maxHp * hp), minAtk: Math.round(tpl.minAtk * atk), maxAtk: Math.round(tpl.maxAtk * atk) }];
+  }),
+);

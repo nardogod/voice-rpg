@@ -232,7 +232,7 @@ export const ALLY_NAMES: Partial<Record<BranchId, { pt: string; en: string; elem
 /** One strike of the ally. It learns from whoever called it. */
 export function allyHit(player: PlayerState, templateId?: string): number {
   const stats = combatStats(player);
-  return Math.max(1, Math.round((5 + (player.vocation === "archer" ? stats.arq : stats.mag) / 6) * elementFactor(ALLY_NAMES[player.branch]?.element ?? "physical", templateId)));
+  return Math.max(1, Math.round((8 + (player.vocation === "archer" ? stats.arq : stats.mag) / 5) * elementFactor(ALLY_NAMES[player.branch]?.element ?? "physical", templateId)));
 }
 
 /** Ten turns, five of the player and five of the monster. It outlives a fight, so it covers two short ones at most. */

@@ -1,3 +1,4 @@
+import { mightOf } from "./might";
 import { chebyshev, findKiteStep, stepMonsterToward } from "./combat";
 import { MONSTERS } from "../content/data";
 import { absorb } from "./overheal";
@@ -50,7 +51,7 @@ export function chooseWit(player: PlayerState, monster: MapMonster, effects: Com
   const has = (wit: MonsterWit) => Boolean(tpl.wits?.includes(wit));
   const health = monster.hp / monster.maxHp;
   if (has("rage") && health <= RAGE_BELOW && effects.foeRage === 0) return "rage";
-  if (player.hp <= incomingDamage(player, scaledMonsterAttack(tpl.maxAtk))) return null;
+  if (player.hp <= incomingDamage(player, scaledMonsterAttack(tpl.maxAtk * mightOf(monster)))) return null;
   const pressed = effects.rageTicks > 0 || effects.markTicks > 0 || health <= 0.5;
   if (has("charge") && player.shieldTurns === 0 && effects.foeTurns % 3 === 2) return "charge";
   if (has("guard") && pressed && effects.foeTurns % 3 === 0) return "guard";
@@ -180,6 +181,7 @@ function act(input: {
   rollAtk: (min: number, max: number) => number;
 }): MonsterActionResult {
   const { player, lang, actionIndex } = input;
+  const might = mightOf(input.monster);
   const tpl = MONSTERS[input.monster.templateId];
   const pt = lang === "pt";
   const name = pt ? tpl.namePt : tpl.name;
@@ -204,7 +206,7 @@ function act(input: {
   const servants = effects.minionTicks > 0 && actionIndex === 0 ? 1.3 : 1;
   const strike = (kind: "attack" | "special", ptLabel: string, enLabel: string, scale = 1, magical = false): MonsterActionResult => {
     const pack = has("pack") && monsters.some((other) => other.uid !== monster.uid && other.templateId === monster.templateId && other.hp > 0 && chebyshev(other.x, other.y, monster.x, monster.y) <= 3);
-    const raw = input.rollAtk(tpl.minAtk, tpl.maxAtk) * scale * (effects.foeRage > 0 && scale <= 1 ? FOE_RAGE : 1) * (pack ? PACK_BONUS : 1) * heated * servants;
+    const raw = input.rollAtk(tpl.minAtk, tpl.maxAtk) * might * scale * (effects.foeRage > 0 && scale <= 1 ? FOE_RAGE : 1) * (pack ? PACK_BONUS : 1) * heated * servants;
     const hit = applyHit(player, monster, raw, lang, pack ? `e a matilha: ${ptLabel}` : ptLabel, pack ? `and its pack: ${enLabel}` : enLabel, effects.weakTicks > 0, magical && effects.prismTicks > 0 ? { share: effects.prismShare, mana: effects.prismMana } : undefined, effects.undyingTicks > 0, magical && magic ? gearResist(player, magic.element) : 0);
     const thorns = hit.died || distance() > 1 ? 0 : Math.min(monster.hp, thornDamage(player, monster.templateId));
     if (thorns > 0) {

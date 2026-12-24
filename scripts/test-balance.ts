@@ -1,3 +1,4 @@
+import { seededRandom } from "../src/game/player/death.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { BRANCHES, MONSTERS } from "../src/game/content/data.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
@@ -80,8 +81,8 @@ for (const branch of branches) {
 for (const level of [9, 12, 14]) {
   const outlasts = (branch: BranchId) => {
     let wins = 0;
-    for (let scale = 1; scale < 4.5; scale *= 1.12) for (let i = 0; i < 40; i += 1) if (autoFight(hero(branch, level, level < 12 ? 2 : 3, level < 12 ? true : "crafted"), "orc", { random: Math.random, healBelow: 0, healthPotions: 0, scale }).won) wins += 1;
-    return wins / 40;
+    for (let scale = 1; scale < 4.5; scale *= 1.12) for (let i = 0; i < 120; i += 1) if (autoFight(hero(branch, level, level < 12 ? 2 : 3, level < 12 ? true : "crafted"), "orc", { random: seededRandom(i * 7919 + level), healBelow: 0, healthPotions: 0, scale }).won) wins += 1;
+    return wins / 120;
   };
   const [guardian, berserker] = [outlasts("guardian"), outlasts("berserker")];
   assert(guardian > berserker - 0.5, `the Guardian outlasts the Berserker at level ${level} (${guardian.toFixed(1)} and ${berserker.toFixed(1)})`);

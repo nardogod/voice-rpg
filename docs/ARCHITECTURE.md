@@ -472,3 +472,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 ## AFK journeys
 
 `startHunt(..., trip)` takes the level, the route and the hours. `AT_LEVEL` in `adventure/dungeons.ts` says what a monster is worth at each level, up to `TOP_LEVEL`; foes are scaled to it (`scale` for attack, `bulk` for the rest of the health). `tripPrize` is the pay: it grows with the level, `xp` and `gold` slower than on the map. A defeat above the character's own level pays by the character's level. Older saves have no level or route and mean the usual dungeon for 8 hours.
+
+## Strength, groups and rare monsters
+
+`content/monsters.ts` toughens every common monster from level 12 on (`hardship`). `combat/might.ts` holds what makes one monster stronger than its kind: `pack`, the number of party members near when the fight starts (`actions/pack.ts` calls `rally`), and `rare`, rolled when it respawns. Both live on the `MapMonster` and travel in `monster_hit` and `monster_respawn`, optional for older versions. When a friend strikes the last blow, the action `pack_fallen` runs the whole victory for each party member near. `xpPace` in `content/config.ts` is the pace of the levels; quests are written for the old pace and pass through `questXp`.

@@ -1,7 +1,7 @@
 import { autoFight } from "../combat/autoFight";
 import { tryAddGold } from "../player/capacity";
 import { goldFromStacks } from "../player/coins";
-import { ITEMS, MONSTERS } from "../content/data";
+import { ITEMS, MONSTERS, hardship } from "../content/data";
 import { seededRandom } from "../player/death";
 import { getZoneAt, inventoryQty, removeInventoryItem } from "../helpers";
 import { MATERIALS, MONSTER_LEVEL } from "../player/progress";
@@ -119,8 +119,9 @@ function playOnce(player: PlayerState, dungeon: DungeonDef, style: HuntStyle, po
   let [health, mana, turns] = [0, 0, 0];
   for (const foe of foesOf(dungeon, route)) {
     const [atk, hp] = [2, 1].map((what) => {
+      const wild = hardship(MONSTERS[foe].boss ? 0 : MONSTER_LEVEL[foe]);
       const stat = what === 1 ? MONSTERS[foe].maxHp : MONSTERS[foe].maxAtk;
-      if (route !== "normal") return (worth(level, what as 1 | 2) / worth(MONSTER_LEVEL[foe], what as 1 | 2)) * HUNT_ROUTES[route].might;
+      if (route !== "normal") return (1 / (what === 1 ? wild.hp : wild.atk)) * (worth(level, what as 1 | 2) / worth(MONSTER_LEVEL[foe], what as 1 | 2)) * HUNT_ROUTES[route].might;
       // The strong and the weak of a low dungeon come closer together as it rises.
       const own = stat / worth(dungeon.level, what as 1 | 2);
       return (worth(level, what as 1 | 2) * own ** (1 - Math.min(1, (level - dungeon.level) / 10) * 0.75)) / stat;

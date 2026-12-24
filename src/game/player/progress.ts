@@ -141,11 +141,14 @@ const FORGE_COSTS: { gold: number; materials: Partial<Record<MaterialId, number>
   { gold: 800, materials: { silk: 16, crest: 2, bone: 4 } },
 ];
 
+/** Damage against that monster. The third stage also finds more of its loot, and the last one is a mastery. */
 export const BESTIARY_STAGES = [
   { kills: 5, bonus: 0.05 },
   { kills: 25, bonus: 0.1 },
   { kills: 75, bonus: 0.2 },
+  { kills: 150, bonus: 0.25 },
 ];
+export const STUDIED_LUCK = 1.25;
 
 export const SHOP_ITEMS = [
   "health_potion",
@@ -227,6 +230,9 @@ export function bestiaryStage(player: PlayerState, templateId: string): number {
   return BESTIARY_STAGES.filter((stage) => kills >= stage.kills).length;
 }
 
+/** Loot comes easier from a monster hunted this much. */
+export const studiedLuck = (player: PlayerState, templateId: string): number => (bestiaryStage(player, templateId) >= 3 ? STUDIED_LUCK : 1);
+
 export function withBestiaryBonus(player: PlayerState, templateId: string, damage: number): number {
   const stage = bestiaryStage(player, templateId);
   if (stage === 0 || damage <= 0) return damage;
@@ -293,10 +299,13 @@ export function recordKill(
   lang: Lang,
   /** Inside a dungeon the material goes to the chest instead. */
   takeMaterial = true,
+  /** A rare one counts as several. */
+  worth = 1,
 ): { player: PlayerState; gold: number; xp: number; lines: string[] } {
   const pt = lang === "pt";
   const progress = player.progress;
-  const kills = (progress.kills[templateId] ?? 0) + 1;
+  const before = progress.kills[templateId] ?? 0;
+  const kills = before + worth;
   const materials = { ...progress.materials };
   const lines: string[] = [];
   let gold = 0;
@@ -309,12 +318,14 @@ export function recordKill(
   const drop = MATERIAL_DROPS[templateId];
   if (drop && takeMaterial) give(...drop);
 
-  const stage = BESTIARY_STAGES.find((entry) => entry.kills === kills);
+  const stage = [...BESTIARY_STAGES].reverse().find((entry) => entry.kills > before && entry.kills <= kills);
   if (stage) {
     const bonus = Math.round(stage.bonus * 100);
     lines.push(
       pt ? `Bestiário: +${bonus}% de dano contra ${monster}!` : `Bestiary: +${bonus}% damage against ${monster}!`,
     );
+    if (stage === BESTIARY_STAGES[2]) lines.push(pt ? `Você conhece os hábitos de ${monster}: 25% mais chance de itens.` : `You know the habits of ${monster}: 25% more chance of loot.`);
+    if (stage === BESTIARY_STAGES[3]) lines.push(pt ? `Domínio sobre ${monster}! +1 de ATK, MAG, ARQ e DEF para sempre.` : `Mastery over ${monster}! +1 ATK, MAG, ARQ and DEF for good.`);
   }
 
   let hunted = 0;

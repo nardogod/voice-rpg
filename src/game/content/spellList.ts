@@ -159,7 +159,7 @@ const LATER: Record<BranchId, SpellDef[]> = {
   ],
   assassin: [
     spell("quick_hands", 11, ["Mãos Ligeiras", "Quick Hands"], HASTE, 14, "buff", [0, 0], "slash", "#dfe7ef", { effect: "haste", cooldown: 8 }),
-    spell("vanish", 14, ["Passo Invisível", "Unseen Step"], ["O monstro perde você de vista por 1 turno, e o seu próximo golpe bate 50% mais forte.", "The monster loses sight of you for 1 turn, and your next blow lands 50% harder."], 18, "buff", [0, 0], "sigil", "#7d5cc0", { effect: "vanish", cooldown: 8 }),
+    spell("vanish", 14, ["Passo Invisível", "Unseen Step"], ["O monstro perde você de vista por 1 turno, e o seu próximo golpe bate 50% mais forte.", "The monster loses sight of you for 1 turn, and your next blow lands 50% harder."], 12, "buff", [0, 0], "sigil", "#7d5cc0", { effect: "vanish", cooldown: 6 }),
   ],
   hunter: [
     spell("hunting_hawk", 11, ["Ave de Caça", "Hunting Bird"], ["Um falcão luta ao seu lado por 4 turnos.", "A hawk fights at your side for 4 turns."], 14, "buff", [0, 0], "arrow", "#e0a04a", { effect: "ally", cooldown: 9 }),

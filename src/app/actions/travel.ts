@@ -119,6 +119,27 @@ export function friendStruck(ctx: ActionContext, action: ActionOf<"crawl_fallen"
   };
 }
 
+/** A friend of the party struck the last blow outside a dungeon: the kill, the loot and the experience are this player's too. */
+export function packFell(ctx: ActionContext, action: ActionOf<"pack_fallen">): GameState {
+  const { prev, curLang } = ctx;
+  const monster = prev.monsters.find((entry) => entry.uid === action.uid);
+  if (!monster || prev.player.dead) return prev;
+  const victory = ctx.app.handleVictory(prev.player, monster, prev.monsters, prev.quests, curLang, true);
+  if (victory.leveledUp) ctx.app.presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
+  ctx.spoken = victory.lootLines.join(" ");
+  const mine = prev.activeMonsterUid === monster.uid;
+  if (mine) ctx.app.clearCombatTimers();
+  return {
+    ...prev,
+    player: victory.player,
+    monsters: victory.monsters,
+    quests: victory.quests,
+    ...(mine ? { activeMonsterUid: null, combatTurn: null, effects: effectsAfterFight(prev.effects) } : {}),
+    logs: victory.lootLines.reduce((logs, line) => ctx.addLog(logs, "loot", line), prev.logs),
+    nextLogId: ctx.logId,
+  };
+}
+
 /** Wanting or passing on an item of the group's chest. */
 export function roll(ctx: ActionContext, action: ActionOf<"roll">): GameState {
   const { prev, curLang } = ctx;

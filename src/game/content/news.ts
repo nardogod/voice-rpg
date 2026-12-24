@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-24-road",
+    date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
+    title: { pt: "Uma Estrada Mais Longa", en: "A Longer Road" },
+    groups: [
+      {
+        title: { pt: "Níveis e monstros", en: "Levels and monsters" },
+        lines: {
+          pt: ["Do nível 8 em diante, subir de nível leva mais tempo: do 12 em diante, de 4 a 6 vezes mais experiência. Ninguém perde nível, e as missões pagam mais.", "Monstros do nível 12 em diante estão mais fortes: vista o equipamento da sua faixa."],
+          en: ["From level 8 on, each level asks for more, up to six times as much experience. Nobody loses a level, and quests pay more.", "Monsters from level 12 on are stronger: wear the gear of your level."],
+        },
+      },
+      {
+        title: { pt: "Versões raras", en: "Rare ones" },
+        lines: {
+          pt: ["Um em cada 25 monstros volta raro, com brilho dourado e estrela.", "É mais forte, dá o triplo de XP e ouro, e sempre deixa o melhor item dele."],
+          en: ["One in 25 monsters comes back rare, with a golden glow and a star.", "It is stronger, pays three times the XP and gold, and always leaves its best item."],
+        },
+      },
+      {
+        title: { pt: "Metas no Bestiário", en: "Bestiary goals" },
+        lines: {
+          pt: ["Com 75 mortes, 25% mais chance de itens daquele monstro.", "Com 150, você domina o monstro: +1 de ATK, MAG, ARQ e DEF para sempre. Um raro conta como cinco."],
+          en: ["At 75 kills, 25% more chance of loot from that monster.", "At 150 you master it: +1 ATK, MAG, ARQ and DEF for good. A rare one counts as five."],
+        },
+      },
+      {
+        title: { pt: "Caçando em grupo", en: "Hunting together" },
+        lines: {
+          pt: ["O monstro cresce com o grupo. Para dois: 80% mais vida e 15% mais ataque.", "Cada um por perto ganha seus próprios itens, com 25% mais chance, não importa quem deu o último golpe."],
+          en: ["The monster grows with the party. For two: 80% more health and 15% more attack.", "Everyone near gets loot of their own, with 25% more chance, whoever strikes last."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-24-journeys",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
     title: { pt: "Masmorras AFK do seu jeito", en: "AFK dungeons your way" },

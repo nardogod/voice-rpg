@@ -2,7 +2,7 @@ import type { WeaponFamily, BranchId } from "../types";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { makesOf } from "../combat/weapons";
 import { crawlBarrier, gateIsOpen } from "./crawl";
-import { MAX_LEVEL } from "../content/config";
+import { MAX_LEVEL, xpPace } from "../content/config";
 import { addGoldValue } from "../player/coins";
 import { canCarry, overweightMessage } from "../player/capacity";
 import { GATHER_SPOTS, ITEMS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
@@ -562,10 +562,13 @@ export function gainXp(player: PlayerState, amount: number, lang: Lang): { playe
   return { player: next, lines };
 }
 
+/** Written for the old, shorter road: grows with the level the quest is for. */
+export const questXp = (quest: QuestDef): number => Math.round((quest.reward.xp * xpPace(quest.level)) / 10) * 10;
+
 export function rewardText(quest: QuestDef, lang: Lang, player: PlayerState): string {
   const pt = lang === "pt";
   const items = Object.entries(rewardItems(player, quest)).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
-  return [`${quest.reward.gold}g`, `${quest.reward.xp} XP`, ...items].join(" · ");
+  return [`${quest.reward.gold}g`, `${questXp(quest)} XP`, ...items].join(" · ");
 }
 
 export function applyQuestAction(player: PlayerState, action: QuestAction, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
@@ -609,7 +612,7 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
     },
   };
   next = addGoldValue(next, quest.reward.gold);
-  const grown = gainXp(next, quest.reward.xp, lang);
+  const grown = gainXp(next, questXp(quest), lang);
   const done = pt ? `Missão concluída: ${quest.title.pt}! +${rewardText(quest, lang, player)}.` : `Quest complete: ${quest.title.en}! +${rewardText(quest, lang, player)}.`;
   return { ok: true, player: grown.player, message: [done, ...grown.lines].join(" ") };
 }

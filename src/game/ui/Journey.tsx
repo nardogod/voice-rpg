@@ -452,10 +452,10 @@ export function JourneyModal({
                 <Meter value={kills} max={next?.kills ?? kills} />
                 <span className="journey-reward">
                   {next
-                    ? `${kills}/${next.kills} → +${Math.round(next.bonus * 100)}% ${pt ? "de dano" : "damage"}`
+                    ? `${kills}/${next.kills} → +${Math.round(next.bonus * 100)}% ${pt ? "de dano" : "damage"}${stage === 2 ? (pt ? " e 25% mais itens" : " and 25% more loot") : stage === 3 ? (pt ? " e +1 em todos os atributos" : " and +1 to every attribute") : ""}`
                     : pt
-                      ? `${kills} derrotados · completo`
-                      : `${kills} defeated · complete`}
+                      ? `${kills} derrotados · dominado: +1 em todos os atributos`
+                      : `${kills} defeated · mastered: +1 to every attribute`}
                 </span>
                 {known ? <span className="journey-reward">{elementTips(id, lang)}</span> : null}
                 {stage >= 1 ? (

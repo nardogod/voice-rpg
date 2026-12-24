@@ -362,6 +362,9 @@ export interface MapMonster {
   y: number;
   hp: number;
   maxHp: number;
+  /** How many of a party it was made to face. */
+  pack?: number;
+  rare?: boolean;
 }
 
 export interface QuestState {
@@ -732,6 +735,7 @@ export type GameAction =
   | { type: "crawl_seal" }
   /** A monster of the group fell to somebody else. */
   | { type: "crawl_fallen"; uid: string }
+  | { type: "pack_fallen"; uid: string }
   | { type: "crawl_quit" }
   | { type: "kaitar" }
   | { type: "auto_attack" }

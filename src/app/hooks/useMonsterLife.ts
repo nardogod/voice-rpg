@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { RARE, RARE_SPAWN, canBeRare, fullHealth, luckOf, payOf, rally } from "../../game/combat/might";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
 import { MAX_LEVEL } from "../../game/content/config";
 import { addThreat } from "../../game/adventure/groupLoot";
@@ -11,7 +12,7 @@ import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
-import { MATERIALS, recordKill } from "../../game/player/progress";
+import { MATERIALS, recordKill, studiedLuck } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
 import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState } from "../../game/types";
 import type { State } from "./useGameState";
@@ -30,6 +31,8 @@ export function useMonsterLife(app: State & Feedback) {
     monsters: MapMonster[],
     quests: QuestState[],
     curLang: Lang,
+    /** Struck down by a friend of the party: the same prize, and the friend brings it back. */
+    byFriend = false,
   ): {
     player: PlayerState;
     monsters: MapMonster[];
@@ -42,7 +45,7 @@ export function useMonsterLife(app: State & Feedback) {
     const tpl = MONSTERS[monster.templateId];
     // In a group everybody works out the same loot, whoever strikes last.
     const shared = player.run?.group ? groupDrops(monster) : null;
-    const goldGain = shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold);
+    const goldGain = shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster);
     const startLevel = player.level;
     const partyMembers = partyRef.current.memberIds
       .filter((id) => id !== playerIdRef.current)
@@ -53,8 +56,8 @@ export function useMonsterLife(app: State & Feedback) {
       partyMembers,
       monster,
     );
-    const xpGain = partyXpWithBonus(tpl.xp, partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
-    const journey = recordKill(player, tpl.id, curLang, !player.run);
+    const xpGain = partyXpWithBonus(tpl.xp * payOf(monster), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
+    const journey = recordKill(player, tpl.id, curLang, !player.run, monster.rare ? RARE.kills : 1);
     player = journey.player;
     let nextXp = player.xp + xpGain + journey.xp;
     let nextLevel = player.level;
@@ -77,8 +80,11 @@ export function useMonsterLife(app: State & Feedback) {
         : `${mName} defeated! +${xpGain} XP, +${goldGain} gold.`,
     );
 
+    // A rare one always leaves the best it has.
+    const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
+    const luck = luckOf(monster) * studiedLuck(player, tpl.id);
     for (const drop of shared ? [] : tpl.drops) {
-      if (Math.random() <= drop.chance) {
+      if (drop === best || Math.random() <= drop.chance * luck) {
         const item = ITEMS[drop.itemId];
         if (inRun) {
           forChest.push(item);
@@ -97,7 +103,7 @@ export function useMonsterLife(app: State & Feedback) {
     lootLines.push(...journey.lines);
     const skinned = skin(player, tpl.id, curLang);
     player = skinned.player;
-    const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss)];
+    const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)];
     lootLines.push(...skinned.lines);
     if (extras.length > 0) {
       const materials = { ...player.progress.materials };
@@ -151,10 +157,10 @@ export function useMonsterLife(app: State & Feedback) {
     pushFx(
       monster.x,
       monster.y,
-      curLang === "pt" ? `VITÓRIA! +${tpl.xp}XP +${goldGain}G` : `VICTORY! +${tpl.xp}XP +${goldGain}G`,
+      curLang === "pt" ? `VITÓRIA! +${xpGain}XP +${goldGain}G` : `VICTORY! +${xpGain}XP +${goldGain}G`,
       "#fbbf24",
     );
-    if (origSpawn) {
+    if (origSpawn && !byFriend) {
       scheduleMonsterRespawn(origSpawn, tpl.boss ? 180000 : undefined);
     }
 
@@ -206,7 +212,8 @@ export function useMonsterLife(app: State & Feedback) {
         scheduleMonsterRespawn(spawn, 4000);
         return;
       }
-      const tpl = MONSTERS[spawn.templateId];
+      const rare = canBeRare(spawn.templateId) && Math.random() < RARE_SPAWN;
+      const maxHp = fullHealth({ templateId: spawn.templateId, rare });
       setGame((prev: GameState) => {
         if (prev.monsters.some((monster) => monster.uid === spawn.uid || (monster.x === spawn.x && monster.y === spawn.y))) {
           gameRef.current = prev;
@@ -221,8 +228,9 @@ export function useMonsterLife(app: State & Feedback) {
               templateId: spawn.templateId,
               x: spawn.x,
               y: spawn.y,
-              hp: tpl.maxHp,
-              maxHp: tpl.maxHp,
+              hp: maxHp,
+              maxHp,
+              ...(rare ? { rare } : {}),
             },
           ],
         };
@@ -235,8 +243,9 @@ export function useMonsterLife(app: State & Feedback) {
           templateId: spawn.templateId,
           x: spawn.x,
           y: spawn.y,
-          hp: tpl.maxHp,
-          maxHp: tpl.maxHp,
+          hp: maxHp,
+          maxHp,
+          ...(rare ? { rare } : {}),
           updatedAt: Date.now(),
         });
         return next;
@@ -253,6 +262,7 @@ export function useMonsterLife(app: State & Feedback) {
         // A dungeon belongs to whoever is in it.
         if (isCrawlMonster(before.uid) && !gameRef.current.player.run?.group) continue;
         const after = afterMonsters.find((monster) => monster.uid === before.uid);
+        if (!after && creditedKillsRef.current.delete(`pack:${before.uid}`)) continue;
         if (!after && creditedKillsRef.current.has(`crawl:${before.uid}`)) continue;
         if (!after) {
           const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
@@ -274,8 +284,9 @@ export function useMonsterLife(app: State & Feedback) {
           delete contributorsRef.current[before.uid];
           continue;
         }
-        if (after.hp < before.hp) {
-          const damage = before.hp - after.hp;
+        const grew = (after.pack ?? 1) > (before.pack ?? 1);
+        if (after.hp < before.hp || grew) {
+          const damage = Math.max(0, (grew ? rally(before, after.pack!).hp : before.hp) - after.hp);
           if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, playerIdRef.current, damage, gameRef.current.player.branch);
           const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
           bucket.add(playerIdRef.current);
@@ -288,6 +299,7 @@ export function useMonsterLife(app: State & Feedback) {
             uid: before.uid,
             damage,
             hp: after.hp,
+            pack: after.pack ?? 1,
             x: after.x,
             y: after.y,
             updatedAt: Date.now(),

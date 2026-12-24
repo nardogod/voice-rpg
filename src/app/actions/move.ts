@@ -1,4 +1,5 @@
 import { openGroupChest } from "../../game/adventure/groupChest";
+import { callPack } from "./pack";
 import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
 import { leaveInTime, openChest } from "../../game/adventure/crawl";
 import { MAP_H, MAP_W, MONSTERS, npcAt, SCREENS, TILE_GRID } from "../../game/content/data";
@@ -160,18 +161,20 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
   let msg = "";
 
   if (engaged) {
+    const { monsters, foe, note } = callPack(ctx, prev.monsters, engaged);
     const tpl = MONSTERS[engaged.templateId];
     const mName = curLang === "pt" ? tpl.namePt : tpl.name;
     const stepNotePt = moved > 0 ? `Após ${moved} passo(s), você ` : "Você ";
     const stepNoteEn = moved > 0 ? `After ${moved} step(s), a ` : "Encounter! A ";
     msg =
       curLang === "pt"
-        ? `${stepNotePt}entrou em combate com ${mName}, nível ${tpl.level} (HP ${engaged.hp}/${engaged.maxHp}) em ${zName}!`
-        : `${stepNoteEn}level ${tpl.level} ${mName} (HP ${engaged.hp}/${engaged.maxHp}) blocks your path in ${zName}!`;
+        ? `${stepNotePt}entrou em combate com ${mName}, nível ${tpl.level} (HP ${foe.hp}/${foe.maxHp}) em ${zName}!${note}`
+        : `${stepNoteEn}level ${tpl.level} ${mName} (HP ${foe.hp}/${foe.maxHp}) blocks your path in ${zName}!${note}`;
     ctx.spoken = msg;
     return {
       ...prev,
       player: nextPlayer,
+      monsters,
       activeMonsterUid: engaged.uid,
       combatTurn: startCombatTurn(false, prev.player),
       effects: effectsAtStart(prev.effects),

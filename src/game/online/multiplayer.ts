@@ -1,3 +1,5 @@
+import { rally } from "../combat/might";
+import { isCrawlMonster } from "../adventure/crawl";
 import { MAX_LEVEL } from "../content/config";
 import { activeLight, sanitizeLight } from "../player/light";
 import type { AidKind } from "../content/partySpells";
@@ -126,6 +128,8 @@ export interface MonsterHitPacket {
   uid: string;
   damage: number;
   hp: number;
+  /** Size of the group it was made to face. Older versions do not send it. */
+  pack?: number;
   x: number;
   y: number;
   updatedAt: number;
@@ -154,6 +158,7 @@ export interface MonsterRespawnPacket {
   y: number;
   hp: number;
   maxHp: number;
+  rare?: boolean;
   updatedAt: number;
 }
 
@@ -602,7 +607,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const x = asInt(row.x, 0, MAP_W - 1);
       const y = asInt(row.y, 0, MAP_H - 1);
       if (!attackerId || !uid || damage == null || hp == null || x == null || y == null) return null;
-      return { type: "monster_hit", packetId, id, attackerId, uid, damage, hp, x, y, updatedAt };
+      return { type: "monster_hit", packetId, id, attackerId, uid, damage, hp, pack: asInt(row.pack, 1, 4) ?? 1, x, y, updatedAt };
     }
 
     if (row.type === "monster_kill") {
@@ -626,7 +631,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const hp = asInt(row.hp, 1, 99999);
       const maxHp = asInt(row.maxHp, 1, 99999);
       if (!uid || !templateId || x == null || y == null || hp == null || maxHp == null) return null;
-      return { type: "monster_respawn", packetId, id, uid, templateId, x, y, hp, maxHp, updatedAt };
+      return { type: "monster_respawn", packetId, id, uid, templateId, x, y, hp, maxHp, ...(row.rare === true ? { rare: true } : {}), updatedAt };
     }
 
     if (row.type === "party_invite") {
@@ -808,8 +813,9 @@ export function applySharedXp(player: PlayerState, xpGain: number): { player: Pl
 }
 
 export function applyRemoteMonsterHit(monsters: MapMonster[], packet: MonsterHitPacket): MapMonster[] {
-  return monsters.map((monster) => {
-    if (monster.uid !== packet.uid) return monster;
+  return monsters.map((known) => {
+    if (known.uid !== packet.uid) return known;
+    const monster = isCrawlMonster(known.uid) ? known : rally(known, packet.pack ?? 1);
     const nextHp = Math.max(0, Math.min(monster.hp - packet.damage, packet.hp));
     // Fights freeze a monster where they happen, so everyone sees it on the same tile.
     return { ...monster, x: packet.x, y: packet.y, hp: nextHp };
