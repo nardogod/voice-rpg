@@ -1,124 +1,267 @@
 import { canCarry, overweightMessage } from "./capacity";
 import { goldFromStacks, spendGoldValue } from "./coins";
-import { hasMaterials, spendMaterials } from "./materials";
+import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
+import { TRADES, levelAt, tradeSkill, tradeSkillXp } from "./gathering";
+import { MATERIALS } from "./progress";
+import { LINES, LINE_IDS, TIERS, TIER_NEEDS, TOOLS, TOOL_NAMES, bodyOf, lineOf, tierOf, toolCost } from "../content/tiers";
 import { ITEMS } from "../content/data";
-import type { ItemDef, Lang, MaterialId, PlayerState } from "../types";
+import type { CraftId, ItemDef, Lang, MaterialId, PlayerState, TradeId } from "../types";
 import { gearFits, weaponAllowedFor } from "../combat/weapons";
 
 /**
- * The workshop: materials become gear. Every craft trains the trade, a higher trade opens better
- * recipes and raises the odds of a finer piece. Quality belongs to the character and the item id,
+ * The workshop: raw material is refined, and refined material becomes gear and tools. Five crafts, up to
+ * level 50 like the gathering trades: a higher one opens better recipes and raises the odds of a finer piece. Quality belongs to the character and the item id,
  * like the forge level, and only ever goes up.
  */
 export interface Recipe {
   itemId: string;
   qty: number;
-  trade: number;
+  craft: CraftId;
+  /** Level of the craft it asks for. */
+  needs: number;
   xp: number;
   gold: number;
   materials: Partial<Record<MaterialId, number>>;
 }
 
-const recipe = (itemId: string, trade: number, xp: number, gold: number, materials: Recipe["materials"], qty = 1): Recipe => ({ itemId, qty, trade, xp, gold, materials });
-const each = (ids: string[], ...rest: [trade: number, xp: number, gold: number, materials: Recipe["materials"]]) => ids.map((id) => recipe(id, ...rest));
+type Pile = Partial<Record<MaterialId, number>>;
+/** Level inside a step: the bigger the piece, the more it asks of the hand. */
+const HARDER: Partial<Record<ItemDef["kind"], number>> = { helmet: 1, legs: 2, shield: 2, weapon: 3, armor: 4 };
+/** Experience for each refined piece, by step. Working it into gear is worth half as much again. */
+export const REFINE_XP = [10, 22, 50, 110, 220];
+export const REFINE_GOLD = [1, 3, 8, 18, 35];
+
+const charm = (itemId: string, needs: number, xp: number, gold: number, materials: Pile, qty = 1): Recipe => ({ itemId, qty, craft: "enchanting", needs, xp, gold, materials });
+/** Gear is made of the refined material of its own step (content/tiers.ts), plus what only monsters and dungeons leave. */
+const gear = (ids: string[], gold: number, extra: Pile = {}): Recipe[] =>
+  ids.map((itemId) => {
+    const item = ITEMS[itemId];
+    const body = bodyOf(item);
+    const tier = tierOf(item);
+    const pieces = Object.values(body).reduce((sum, qty) => sum + qty, 0);
+    const needs = tier === 0 ? 1 : TIER_NEEDS[tier] + (HARDER[item.kind] ?? 0) + ((item.minLevel ?? 1) >= 28 ? 3 : 0);
+    return { itemId, qty: 1, craft: LINES[lineOf(item)!].craft, needs, xp: Math.round(pieces * REFINE_XP[tier] * 1.5), gold, materials: { ...body, ...extra } };
+  });
 
 export const RECIPES: Recipe[] = [
-  recipe("health_potion", 1, 10, 12, { hide: 2 }, 2),
-  recipe("mana_potion", 1, 10, 12, { hide: 2 }, 2),
-  recipe("wolf_axe", 1, 40, 40, { hide: 12, ore: 3 }),
-  recipe("wolf_spear", 1, 40, 40, { hide: 12, wood: 3 }),
-  ...each(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 1, 40, 40, { hide: 12, ore: 3 }),
-  recipe("strong_health_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
-  recipe("strong_mana_potion", 3, 20, 35, { hide: 2, tusk: 1 }, 2),
-  ...each(["orc_mace", "orc_cleaver"], 4, 100, 180, { ore: 18, tusk: 14 }),
-  ...each(["widow_wand", "widow_rod", "widow_bow"], 4, 100, 180, { wood: 16, silk: 10 }),
-  recipe("widow_dagger", 4, 100, 180, { ore: 14, silk: 10 }),
-  recipe("orc_boots", 3, 60, 90, { hide: 16, tusk: 8 }),
-  recipe("orc_helmet", 3, 70, 120, { ore: 14, tusk: 10 }),
-  recipe("orc_legs", 4, 80, 140, { ore: 16, tusk: 12 }),
-  recipe("orc_shield", 4, 80, 150, { ore: 20, tusk: 10 }),
-  recipe("briar_shield", 1, 40, 45, { hide: 10, ore: 6 }),
-  recipe("venom_shield", 4, 100, 180, { ore: 20, silk: 10, tusk: 8 }),
-  recipe("lord_shield", 7, 150, 600, { ore: 26, silk: 20, crest: 3 }),
-  recipe("orc_armor", 5, 120, 240, { ore: 28, tusk: 18 }),
-  recipe("silk_boots", 3, 60, 90, { fiber: 12, silk: 6 }),
-  recipe("silk_hat", 3, 70, 120, { fiber: 14, silk: 8 }),
-  recipe("silk_legs", 4, 80, 140, { fiber: 16, silk: 10 }),
-  recipe("silk_robe", 5, 120, 240, { fiber: 24, silk: 18 }),
-  recipe("stalker_boots", 3, 60, 90, { hide: 18, tusk: 6 }),
-  recipe("stalker_hood", 3, 70, 120, { hide: 22, tusk: 6 }),
-  recipe("stalker_legs", 4, 80, 140, { hide: 26, silk: 6 }),
-  recipe("stalker_coat", 5, 120, 240, { hide: 38, silk: 10 }),
-  ...each(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
-  recipe("orc_axe", 4, 100, 180, { ore: 18, tusk: 14 }),
-  recipe("widow_spear", 4, 100, 180, { wood: 16, silk: 10 }),
-  ...each(["lord_axe", "lord_spear"], 7, 150, 600, { tusk: 24, silk: 18, crest: 3 }),
-  ...each(["basalt_boots", "talon_boots", "vesper_boots"], 5, 100, 260, { tusk: 12, hide: 14, silk: 8 }),
-  ...each(["basalt_helmet", "talon_hood", "vesper_hat"], 5, 110, 300, { tusk: 16, hide: 16, silk: 10 }),
-  ...each(["basalt_legs", "talon_legs", "vesper_legs"], 6, 120, 360, { tusk: 20, hide: 20, silk: 12 }),
-  ...each(["basalt_armor", "talon_coat", "vesper_robe"], 6, 140, 480, { tusk: 26, hide: 26, silk: 16, crest: 1 }),
-  recipe("basalt_shield", 6, 130, 400, { ore: 34, tusk: 18 }),
-  recipe("ember_charm", 4, 90, 260, { claw: 6, silk: 6 }),
-  recipe("frost_charm", 4, 90, 260, { gem: 5, silk: 6 }),
-  recipe("storm_charm", 4, 90, 260, { gem: 5, ore: 10 }),
-  recipe("grove_charm", 4, 90, 260, { venom: 6, wood: 10 }),
-  recipe("grave_charm", 4, 90, 260, { bone: 5, silk: 6 }),
-  recipe("great_health_potion", 8, 60, 160, { thickhide: 2, venom: 1 }, 2),
-  recipe("great_mana_potion", 8, 60, 160, { moonfiber: 2, gem: 1 }, 2),
-  recipe("lunar_ring", 2, 60, 150, { hide: 20, fang: 2 }),
-  recipe("iron_heart_ring", 3, 80, 300, { ore: 24, core: 3 }),
-  recipe("ash_ring", 5, 120, 500, { silk: 22, ash: 3 }),
-  recipe("claw_ring", 3, 70, 220, { hide: 16, claw: 6 }),
-  recipe("venom_ring", 4, 90, 350, { silk: 10, venom: 7 }),
-  recipe("horn_ring", 5, 110, 450, { tusk: 18, horn: 8 }),
-  recipe("gem_ring", 6, 130, 600, { ore: 28, gem: 9 }),
-  recipe("bone_ring", 8, 180, 1100, { silk: 24, bone: 12, crest: 2 }),
-  ...each(["ancient_helmet", "ancient_hood", "ancient_hat"], 7, 160, 700, { tusk: 34, ore: 24, rune: 3 }),
-  ...each(["ancient_armor", "ancient_coat", "ancient_robe"], 8, 200, 1000, { silk: 34, hide: 30, eye: 4 }),
-  ...each(["ancient_mace", "ancient_sword", "ancient_wand", "ancient_rod", "ancient_bow", "ancient_dagger", "ancient_axe", "ancient_spear"], 9, 250, 1500, { tusk: 40, silk: 30, crest: 5, scale: 4 }),
-  recipe("slag_boots", 9, 260, 1200, { blackore: 40, ironwood: 10 }),
-  recipe("slag_helmet", 9, 280, 1400, { blackore: 50, thickhide: 10 }),
-  recipe("slag_legs", 10, 300, 1600, { blackore: 60, thickhide: 15 }),
-  recipe("slag_armor", 10, 400, 2400, { blackore: 90, thickhide: 20, crest: 4 }),
-  recipe("ashfang_boots", 9, 260, 1200, { thickhide: 40, moonfiber: 10 }),
-  recipe("ashfang_hood", 9, 280, 1400, { thickhide: 50, moonfiber: 10 }),
-  recipe("ashfang_legs", 10, 300, 1600, { thickhide: 60, blackore: 15 }),
-  recipe("ashfang_coat", 10, 400, 2400, { thickhide: 90, blackore: 20, crest: 4 }),
-  recipe("moon_boots", 9, 260, 1200, { moonfiber: 40, thickhide: 10 }),
-  recipe("moon_hat", 9, 280, 1400, { moonfiber: 50, ironwood: 10 }),
-  recipe("moon_legs", 10, 300, 1600, { moonfiber: 60, thickhide: 15 }),
-  recipe("moon_robe", 10, 400, 2400, { moonfiber: 90, ironwood: 20, crest: 4 }),
-  ...each(["eclipse_mace", "eclipse_sword", "eclipse_dagger", "eclipse_axe"], 10, 500, 3500, { blackore: 90, ironwood: 40, crest: 8 }),
-  ...each(["eclipse_wand", "eclipse_rod", "eclipse_bow", "eclipse_pike"], 10, 500, 3500, { ironwood: 90, moonfiber: 40, crest: 8 }),
-  recipe("prism_amulet", 9, 300, 2200, { gem: 16, bone: 12, dust: 15, crest: 3 }),
-  recipe("meteor_boots", 10, 420, 3600, { blackore: 80, thickhide: 30, gem: 10 }),
-  recipe("meteor_helmet", 10, 440, 4000, { blackore: 95, thickhide: 30, gem: 12, crest: 4 }),
-  recipe("meteor_legs", 10, 460, 4400, { blackore: 110, thickhide: 35, gem: 14, crest: 4 }),
-  recipe("meteor_armor", 10, 560, 6000, { blackore: 150, thickhide: 45, gem: 18, crest: 10 }),
-  recipe("meteor_shield", 10, 500, 5000, { blackore: 130, ironwood: 40, horn: 18, crest: 6 }),
-  recipe("nightfall_boots", 10, 420, 3600, { thickhide: 80, moonfiber: 30, claw: 10 }),
-  recipe("nightfall_hood", 10, 440, 4000, { thickhide: 95, moonfiber: 30, claw: 12, crest: 4 }),
-  recipe("nightfall_legs", 10, 460, 4400, { thickhide: 110, blackore: 35, claw: 14, crest: 4 }),
-  recipe("nightfall_coat", 10, 560, 6000, { thickhide: 150, blackore: 45, claw: 18, crest: 10 }),
-  recipe("starwoven_boots", 10, 420, 3600, { moonfiber: 80, thickhide: 30, bone: 10 }),
-  recipe("starwoven_hat", 10, 440, 4000, { moonfiber: 95, ironwood: 30, bone: 12, crest: 4 }),
-  recipe("starwoven_legs", 10, 460, 4400, { moonfiber: 110, thickhide: 35, bone: 14, crest: 4 }),
-  recipe("starwoven_robe", 10, 560, 6000, { moonfiber: 150, ironwood: 45, bone: 18, crest: 10 }),
-  ...each(["dawn_sword", "dawn_axe", "dawn_mace", "dawn_dagger"], 10, 700, 8000, { blackore: 160, ironwood: 70, horn: 20, crest: 14 }),
-  ...each(["dawn_wand", "dawn_rod", "dawn_bow", "dawn_spear"], 10, 700, 8000, { ironwood: 160, moonfiber: 70, bone: 20, crest: 14 }),
-  recipe("dawn_ring", 10, 600, 7000, { blackore: 60, gem: 24, bone: 24, crest: 12 }),
+  charm("health_potion", 1, 12, 12, { hide: 2 }, 2),
+  charm("mana_potion", 1, 12, 12, { hide: 2 }, 2),
+  ...gear(["wolf_axe"], 40),
+  ...gear(["wolf_spear"], 40),
+  ...gear(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 40),
+  charm("strong_health_potion", 8, 35, 35, { hide: 2, tusk: 1 }, 2),
+  charm("strong_mana_potion", 8, 35, 35, { hide: 2, tusk: 1 }, 2),
+  ...gear(["orc_mace", "orc_cleaver"], 180, { tusk: 7 }),
+  ...gear(["widow_wand", "widow_rod", "widow_bow"], 180, { silk: 5 }),
+  ...gear(["widow_dagger"], 180, { silk: 5 }),
+  ...gear(["orc_boots"], 90, { tusk: 4 }),
+  ...gear(["orc_helmet"], 120, { tusk: 5 }),
+  ...gear(["orc_legs"], 140, { tusk: 6 }),
+  ...gear(["orc_shield"], 150, { tusk: 5 }),
+  ...gear(["briar_shield"], 45),
+  ...gear(["venom_shield"], 180, { silk: 5, tusk: 4 }),
+  ...gear(["lord_shield"], 600, { silk: 10, crest: 3 }),
+  ...gear(["orc_armor"], 240, { tusk: 9 }),
+  ...gear(["silk_boots"], 90, { silk: 3 }),
+  ...gear(["silk_hat"], 120, { silk: 4 }),
+  ...gear(["silk_legs"], 140, { silk: 5 }),
+  ...gear(["silk_robe"], 240, { silk: 9 }),
+  ...gear(["stalker_boots"], 90, { tusk: 3 }),
+  ...gear(["stalker_hood"], 120, { tusk: 3 }),
+  ...gear(["stalker_legs"], 140, { silk: 3 }),
+  ...gear(["stalker_coat"], 240, { silk: 5 }),
+  ...gear(["lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"], 600, { tusk: 12, silk: 9, crest: 3 }),
+  ...gear(["orc_axe"], 180, { tusk: 7 }),
+  ...gear(["widow_spear"], 180, { silk: 5 }),
+  ...gear(["lord_axe", "lord_spear"], 600, { tusk: 12, silk: 9, crest: 3 }),
+  ...gear(["basalt_boots", "talon_boots", "vesper_boots"], 260, { tusk: 6, silk: 4 }),
+  ...gear(["basalt_helmet", "talon_hood", "vesper_hat"], 300, { tusk: 8, silk: 5 }),
+  ...gear(["basalt_legs", "talon_legs", "vesper_legs"], 360, { tusk: 10, silk: 6 }),
+  ...gear(["basalt_armor", "talon_coat", "vesper_robe"], 480, { tusk: 13, silk: 8, crest: 1 }),
+  ...gear(["basalt_shield"], 400, { tusk: 9 }),
+  charm("ember_charm", 6, 120, 260, { claw: 6, silk: 6 }),
+  charm("frost_charm", 6, 120, 260, { gem: 5, silk: 6 }),
+  charm("storm_charm", 6, 120, 260, { gem: 5, ore: 10 }),
+  charm("grove_charm", 6, 120, 260, { venom: 6, wood: 10 }),
+  charm("grave_charm", 6, 120, 260, { bone: 5, silk: 6 }),
+  charm("great_health_potion", 20, 120, 160, { thickhide: 2, venom: 1 }, 2),
+  charm("great_mana_potion", 20, 120, 160, { moonfiber: 2, gem: 1 }, 2),
+  charm("lunar_ring", 2, 60, 150, { hide: 20, fang: 2 }),
+  charm("iron_heart_ring", 4, 100, 300, { ore: 24, core: 3 }),
+  charm("ash_ring", 9, 200, 500, { silk: 22, ash: 3 }),
+  charm("claw_ring", 3, 80, 220, { hide: 16, claw: 6 }),
+  charm("venom_ring", 8, 160, 350, { silk: 10, venom: 7 }),
+  charm("horn_ring", 10, 220, 450, { tusk: 18, horn: 8 }),
+  charm("gem_ring", 13, 320, 600, { ore: 28, gem: 9 }),
+  charm("bone_ring", 18, 700, 1100, { silk: 24, bone: 12, crest: 2 }),
+  ...gear(["ancient_helmet", "ancient_hood", "ancient_hat"], 700, { tusk: 17, rune: 3 }),
+  ...gear(["ancient_armor", "ancient_coat", "ancient_robe"], 1000, { silk: 17, eye: 4 }),
+  ...gear(["ancient_mace", "ancient_sword", "ancient_wand", "ancient_rod", "ancient_bow", "ancient_dagger", "ancient_axe", "ancient_spear"], 1500, { tusk: 20, silk: 15, crest: 5, scale: 4 }),
+  ...gear(["tidal_blade", "tidal_axe", "tidal_mace", "tidal_dagger", "tidal_bow", "tidal_spear", "tidal_wand", "tidal_rod"], 2600, { crest: 6, gem: 6 }),
+  ...gear(["slag_boots"], 1200),
+  ...gear(["slag_helmet"], 1400),
+  ...gear(["slag_legs"], 1600),
+  ...gear(["slag_armor"], 2400, { crest: 4 }),
+  ...gear(["ashfang_boots"], 1200),
+  ...gear(["ashfang_hood"], 1400),
+  ...gear(["ashfang_legs"], 1600),
+  ...gear(["ashfang_coat"], 2400, { crest: 4 }),
+  ...gear(["moon_boots"], 1200),
+  ...gear(["moon_hat"], 1400),
+  ...gear(["moon_legs"], 1600),
+  ...gear(["moon_robe"], 2400, { crest: 4 }),
+  ...gear(["eclipse_mace", "eclipse_sword", "eclipse_dagger", "eclipse_axe"], 3500, { crest: 8 }),
+  ...gear(["eclipse_wand", "eclipse_rod", "eclipse_bow", "eclipse_pike"], 3500, { crest: 8 }),
+  charm("prism_amulet", 22, 1200, 2200, { gem: 16, bone: 12, dust: 15, crest: 3 }),
+  ...gear(["meteor_boots"], 3600, { gem: 10 }),
+  ...gear(["meteor_helmet"], 4000, { gem: 12, crest: 4 }),
+  ...gear(["meteor_legs"], 4400, { gem: 14, crest: 4 }),
+  ...gear(["meteor_armor"], 6000, { gem: 18, crest: 10 }),
+  ...gear(["meteor_shield"], 5000, { horn: 18, crest: 6 }),
+  ...gear(["nightfall_boots"], 3600, { claw: 10 }),
+  ...gear(["nightfall_hood"], 4000, { claw: 12, crest: 4 }),
+  ...gear(["nightfall_legs"], 4400, { claw: 14, crest: 4 }),
+  ...gear(["nightfall_coat"], 6000, { claw: 18, crest: 10 }),
+  ...gear(["starwoven_boots"], 3600, { bone: 10 }),
+  ...gear(["starwoven_hat"], 4000, { bone: 12, crest: 4 }),
+  ...gear(["starwoven_legs"], 4400, { bone: 14, crest: 4 }),
+  ...gear(["starwoven_robe"], 6000, { bone: 18, crest: 10 }),
+  ...gear(["dawn_sword", "dawn_axe", "dawn_mace", "dawn_dagger"], 8000, { horn: 20, crest: 14 }),
+  ...gear(["dawn_wand", "dawn_rod", "dawn_bow", "dawn_spear"], 8000, { bone: 20, crest: 14 }),
+  charm("dawn_ring", 30, 3000, 7000, { blackore: 60, gem: 24, bone: 24, crest: 12 }),
 ];
 
-export const MAX_TRADE = 10;
-/** Total experience for each level of the trade. */
-const TRADE_XP = [0, 40, 100, 190, 320, 500, 740, 1050, 1450, 1950];
+// ---------------------------------------------------------------- crafts
 
-export function tradeLevel(player: PlayerState): { level: number; xp: number; next: number } {
-  const total = player.progress.craftXp;
-  const level = TRADE_XP.filter((needed) => total >= needed).length;
-  const from = TRADE_XP[level - 1];
-  return { level, xp: total - from, next: level < MAX_TRADE ? TRADE_XP[level] - from : 0 };
+export const CRAFTS: Record<CraftId, { pt: string; en: string; makes: Record<Lang, string> }> = {
+  smithing: { pt: "Ferraria", en: "Smithing", makes: { pt: "espadas, machados, maças, adagas, escudos e placas", en: "swords, axes, maces, daggers, shields and plate" } },
+  woodwork: { pt: "Carpintaria", en: "Woodwork", makes: { pt: "arcos, lanças, varinhas e cajados", en: "bows, spears, wands and rods" } },
+  tailoring: { pt: "Alfaiataria", en: "Tailoring", makes: { pt: "mantos e chapéus", en: "robes and hats" } },
+  tanning: { pt: "Curtume", en: "Tanning", makes: { pt: "armaduras de couro", en: "leather armour" } },
+  enchanting: { pt: "Encantamento", en: "Enchanting", makes: { pt: "poções, anéis e amuletos", en: "potions, rings and amulets" } },
+};
+export const CRAFT_IDS = Object.keys(CRAFTS) as CraftId[];
+
+/** The one trade of before had ten levels. Whoever trained it starts every craft from the matching place. */
+const OLD_TRADE = [0, 40, 100, 190, 320, 500, 740, 1050, 1450, 1950];
+const OLD_WORTH = [1, 3, 9, 13, 16, 18, 21, 26, 30, 42];
+const xpUpTo = (level: number): number => { let sum = 0; for (let i = 1; i < level; i += 1) sum += tradeSkillXp(i); return sum; };
+const inherited = (player: PlayerState): number => xpUpTo(OLD_WORTH[OLD_TRADE.filter((from) => player.progress.craftXp >= from).length - 1] ?? 1);
+export const masteredWorkshop = (player: PlayerState): boolean => player.progress.craftXp >= OLD_TRADE[9] || CRAFT_IDS.some((id) => craftSkill(player, id).next === 0);
+
+export const craftSkill = (player: PlayerState, craft: CraftId) => levelAt(player.progress.crafts?.[craft] ?? inherited(player));
+
+export function trainCraft(player: PlayerState, craft: CraftId, xp: number, lang: Lang): { player: PlayerState; line: string } {
+  const before = craftSkill(player, craft).level;
+  const crafts = { ...player.progress.crafts, [craft]: (player.progress.crafts?.[craft] ?? inherited(player)) + Math.round(xp) };
+  const next = { ...player, progress: { ...player.progress, crafts } };
+  const { level } = craftSkill(next, craft);
+  return { player: next, line: level > before ? (lang === "pt" ? ` ${CRAFTS[craft].pt} subiu para ${level}!` : ` ${CRAFTS[craft].en} is now ${level}!`) : "" };
 }
+
+// ---------------------------------------------------------------- refining
+
+/** Where a refined material stands on the ladder. */
+export function refining(material: MaterialId): { craft: CraftId; tier: number; needs: number; gold: number; materials: Pile } | null {
+  for (const line of LINE_IDS) {
+    const { raw, made, craft } = LINES[line];
+    const tier = made.findIndex((entry) => entry.id === material);
+    if (tier >= 0) return { craft, tier, needs: TIER_NEEDS[tier], gold: REFINE_GOLD[tier], materials: { [raw[tier].id]: 2, ...(tier > 0 ? { [made[tier - 1].id]: 1 } : {}) } };
+  }
+  return null;
+}
+
+/** How many of it the character could refine right now. */
+export function canRefine(player: PlayerState, material: MaterialId): number {
+  const way = refining(material);
+  if (!way || craftSkill(player, way.craft).level < way.needs) return 0;
+  const stock = (Object.entries(way.materials) as [MaterialId, number][]).map(([id, qty]) => Math.floor(ownedMaterial(player, id) / qty));
+  return Math.min(...stock, Math.floor(goldFromStacks(player.inventory) / way.gold));
+}
+
+type Result = { ok: boolean; player: PlayerState; message: string };
+
+/** One piece, as many as there is stuff for, or, with no material named, every line from the bottom up. */
+export function refine(player: PlayerState, material: MaterialId | null, all: boolean, lang: Lang): Result {
+  const pt = lang === "pt";
+  const name = (id: MaterialId) => MATERIALS[id][pt ? "namePt" : "name"];
+  const wanted = material ? [material] : LINE_IDS.flatMap((line) => LINES[line].made.map((entry) => entry.id));
+  let next = player;
+  let lines = "";
+  const made: string[] = [];
+  for (const id of wanted) {
+    const way = refining(id);
+    const qty = way ? (all || !material ? canRefine(next, id) : Math.min(1, canRefine(next, id))) : 0;
+    if (!way || qty <= 0) continue;
+    const cost = Object.fromEntries(Object.entries(way.materials).map(([raw, each]) => [raw, each * qty])) as Pile;
+    // Refined goods stay in the village, where they are used: they go to the Depot, safe from death.
+    const paid = spendMaterials(spendGoldValue(next, way.gold * qty)!, cost)!;
+    const stocked = { ...paid, progress: { ...paid.progress, stored: { ...paid.progress.stored, [id]: (paid.progress.stored[id] ?? 0) + qty } } };
+    const trained = trainCraft(stocked, way.craft, REFINE_XP[way.tier] * qty, lang);
+    next = trained.player;
+    lines += trained.line;
+    made.push(`${name(id)} x${qty}`);
+  }
+  if (made.length > 0) return { ok: true, player: next, message: (pt ? `Refinado: ${made.join(", ")}. Está no Depot.` : `Refined: ${made.join(", ")}. It is in the Depot.`) + lines };
+  const way = material ? refining(material) : null;
+  if (material && way) {
+    const { level } = craftSkill(player, way.craft);
+    if (level < way.needs) return { ok: false, player, message: pt ? `${name(material)} exige ${CRAFTS[way.craft].pt} ${way.needs}. A sua é ${level}.` : `${name(material)} needs ${CRAFTS[way.craft].en} ${way.needs}. Yours is ${level}.` };
+    return { ok: false, player, message: pt ? `Faltam materiais ou ouro para ${name(material)}.` : `Not enough materials or gold for ${name(material)}.` };
+  }
+  return { ok: false, player, message: pt ? "Não há nada para refinar agora." : "There is nothing to refine right now." };
+}
+
+// ---------------------------------------------------------------- tools
+
+export const toolTier = (player: PlayerState, trade: TradeId): number => player.progress.tools?.[trade] ?? 0;
+export function toolName(trade: TradeId, tier: number, lang: Lang): string {
+  const tool = TOOLS.find((entry) => entry.trade === trade)!;
+  return lang === "pt" ? `${tool.pt} ${TOOL_NAMES[tier - 1].pt}` : `${TOOL_NAMES[tier - 1].en} ${tool.en}`;
+}
+/** The next tool for a trade: its price and the level of the trade it asks for. */
+export function nextTool(player: PlayerState, trade: TradeId): { tier: number; needs: number; gold: number; materials: Pile } | null {
+  const tier = toolTier(player, trade);
+  return tier >= TIERS || !TOOLS.some((entry) => entry.trade === trade) ? null : { tier: tier + 1, needs: TIER_NEEDS[tier], ...toolCost(tier) };
+}
+export const canMakeTool = (player: PlayerState, trade: TradeId): boolean => {
+  const next = nextTool(player, trade);
+  return next !== null && tradeSkill(player, trade).level >= next.needs && goldFromStacks(player.inventory) >= next.gold && hasMaterials(player, next.materials);
+};
+export function makeTool(player: PlayerState, trade: TradeId, lang: Lang): Result {
+  const pt = lang === "pt";
+  const next = nextTool(player, trade);
+  if (!next) return { ok: false, player, message: pt ? "Esta ferramenta já é a melhor." : "This tool is already the best." };
+  const name = toolName(trade, next.tier, lang);
+  if (tradeSkill(player, trade).level < next.needs) return { ok: false, player, message: pt ? `${name} exige ${TRADES[trade].pt} ${next.needs}.` : `${name} needs ${TRADES[trade].en} ${next.needs}.` };
+  if (!canMakeTool(player, trade)) return { ok: false, player, message: pt ? `Faltam materiais ou ouro para ${name}.` : `Not enough materials or gold for ${name}.` };
+  const paid = spendMaterials(spendGoldValue(player, next.gold)!, next.materials)!;
+  return { ok: true, player: { ...paid, progress: { ...paid.progress, tools: { ...paid.progress.tools, [trade]: next.tier } } }, message: pt ? `${name} pronta. Você nunca a perde.` : `${name} ready. You never lose it.` };
+}
+
+// ---------------------------------------------------------------- dismantling
+
+/** What comes back from a piece taken apart: about a third of what it would take to make. */
+export function salvage(item: ItemDef): Pile {
+  const line = lineOf(item);
+  if (!line) return {};
+  const id = LINES[line].made[tierOf(item)].id;
+  return { [id]: Math.max(1, Math.floor((bodyOf(item)[id] ?? 0) / 3)) };
+}
+export function dismantle(player: PlayerState, itemId: string, lang: Lang): Result {
+  const pt = lang === "pt";
+  const item = ITEMS[itemId];
+  const gained = item ? (Object.entries(salvage(item)) as [MaterialId, number][]) : [];
+  if (!item || gained.length === 0 || !player.inventory.some((row) => row.item.id === itemId)) return { ok: false, player, message: pt ? "Só dá para desmontar armas e armaduras que estão na mochila." : "Only weapons and armour in the bag can be taken apart." };
+  const [[id, qty]] = gained;
+  const inventory = player.inventory.map((row) => (row.item.id === itemId ? { ...row, qty: row.qty - 1 } : row)).filter((row) => row.qty > 0);
+  const stored = { ...player.progress.stored, [id]: (player.progress.stored[id] ?? 0) + qty };
+  const trained = trainCraft({ ...player, inventory, progress: { ...player.progress, stored } }, LINES[lineOf(item)!].craft, REFINE_XP[tierOf(item)] * qty * 0.5, lang);
+  const name = pt ? item.namePt : item.name;
+  return { ok: true, player: trained.player, message: (pt ? `${name} virou ${qty}x ${MATERIALS[id].namePt}, no Depot.` : `${name} became ${qty}x ${MATERIALS[id].name}, in the Depot.`) + trained.line };
+}
+
+// ---------------------------------------------------------------- making
 
 export const QUALITY_NAMES = [
   { pt: "", en: "" },
@@ -130,8 +273,8 @@ export const MAX_QUALITY = QUALITY_NAMES.length - 1;
 
 /** Chance of each quality, best first, in percent. */
 export function qualityOdds(player: PlayerState, entry: Recipe): [masterwork: number, superb: number, fine: number] {
-  const above = Math.max(0, tradeLevel(player).level - entry.trade);
-  return [3 + above * 2, 10 + above * 4, 25 + above * 5];
+  const above = Math.min(18, Math.max(0, craftSkill(player, entry.craft).level - entry.needs));
+  return [3 + Math.round(above * 0.6), 10 + Math.round(above * 1.2), 25 + Math.round(above * 1.5)];
 }
 
 export function hasQuality(item: ItemDef): boolean {
@@ -149,12 +292,12 @@ export function recipesFor(player: PlayerState): Recipe[] {
     if (player.branch === "berserker" && item.weaponFamily === "club") return false;
     return weaponAllowedFor(player, item);
   };
-  return RECIPES.filter(usable).sort((a, b) => a.trade - b.trade);
+  return RECIPES.filter(usable).sort((a, b) => a.needs - b.needs);
 }
 
 export function canCraft(player: PlayerState, entry: Recipe): boolean {
   return (
-    tradeLevel(player).level >= entry.trade &&
+    craftSkill(player, entry.craft).level >= entry.needs &&
     goldFromStacks(player.inventory) >= entry.gold &&
     hasMaterials(player, entry.materials)
   );
@@ -172,8 +315,8 @@ export function craftItem(
   if (!entry) return fail("Não existe receita para isso.", "There is no recipe for that.");
   const item = ITEMS[itemId];
   const name = pt ? item.namePt : item.name;
-  const { level } = tradeLevel(player);
-  if (level < entry.trade) return fail(`${name} exige Ofício ${entry.trade}. O seu é ${level}.`, `${name} needs Trade ${entry.trade}. Yours is ${level}.`);
+  const { level } = craftSkill(player, entry.craft);
+  if (level < entry.needs) return fail(`${name} exige ${CRAFTS[entry.craft].pt} ${entry.needs}. A sua é ${level}.`, `${name} needs ${CRAFTS[entry.craft].en} ${entry.needs}. Yours is ${level}.`);
   if (!canCraft(player, entry)) return fail(`Faltam materiais ou ouro para criar ${name}.`, `Not enough materials or gold to craft ${name}.`);
   const paid = spendMaterials(spendGoldValue(player, entry.gold)!, entry.materials)!;
   if (!canCarry(paid, item, entry.qty)) return { ok: false, player, message: overweightMessage(item, entry.qty, paid, lang) };
@@ -197,14 +340,12 @@ export function craftItem(
     inventory,
     progress: {
       ...progress,
-      craftXp: progress.craftXp + entry.xp,
       quality: best > 0 ? { ...progress.quality, [itemId]: best } : progress.quality,
     },
   };
-  const grew = tradeLevel(next).level;
+  const trained = trainCraft(next, entry.craft, entry.xp, lang);
   const made = `${name}${entry.qty > 1 ? ` x${entry.qty}` : ""}${rolled > 0 ? ` (${QUALITY_NAMES[rolled][lang]})` : ""}`;
-  const trained = grew > level ? (pt ? ` Ofício subiu para ${grew}!` : ` Trade is now ${grew}!`) : "";
-  return { ok: true, player: next, message: (pt ? `Você criou ${made}.` : `You crafted ${made}.`) + trained };
+  return { ok: true, player: trained.player, message: (pt ? `Você criou ${made}.` : `You crafted ${made}.`) + trained.line };
 }
 
 /** A piece worth making now: affordable, wearable and better than what is worn in its place. */

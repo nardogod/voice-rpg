@@ -105,7 +105,7 @@ for (const level of [18, 26, 30]) {
 
 const ringed = hero("elemental", 9, 1, true);
 assert(combatStats({ ...ringed, equippedRing: ITEMS.ash_ring }).mag === combatStats(ringed).mag + 24, "the new rings feed the attribute of the class");
-assert(Object.keys(MATERIALS).length === 23, "six rare materials joined the others");
+assert(Object.keys(MATERIALS).length === 55, "every material has its card");
 const say = (text: string) => parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [] } as Parameters<typeof parseCommand>[1])?.type;
 assert(say("masmorras") === "hunt_open" && say("caçar afk") === "hunt_open" && say("voltar da masmorra") === "hunt_claim", "voice opens the map and calls the character back", [say("masmorras"), say("voltar da masmorra")]);
 

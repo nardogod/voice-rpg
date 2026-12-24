@@ -1,4 +1,5 @@
 import { ring, wear, weapon } from "./craftItems";
+import { LINES, LINE_IDS, MADE_SHAPES, MADE_WORTH, RAW_SHAPES, RAW_WORTH } from "./tiers";
 import type { ItemDef, ItemPalette } from "../types";
 
 /** Gear that no workshop makes: each piece falls from one creature, and carries something of it. */
@@ -11,16 +12,12 @@ const bundle = (material: string, name: string, namePt: string, value: number, s
 
 export const FOUND_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   // Ten of a material tied together, to trade or to sell.
-  bundle("hide", "Hide", "Couro", 30, "hide", p("#8a5a38", "#c9976a", "#e8c9a0")),
-  bundle("ore", "Iron Ore", "Minério de Ferro", 35, "ore", p("#6d6a75", "#c98a5a", "#ffe2b8")),
-  bundle("wood", "Wood", "Madeira", 30, "log", p("#a87446", "#6d482c", "#e8c98a")),
-  bundle("fiber", "Fiber", "Fibra", 30, "silk", p("#d8d8a0", "#6fae4a", "#f6f6d8")),
+  ...LINE_IDS.flatMap((line) => [
+    ...LINES[line].raw.map(({ id, en, pt, palette }, tier) => bundle(id, en, pt, RAW_WORTH[tier], RAW_SHAPES[line], palette)),
+    ...LINES[line].made.map(({ id, en, pt, palette }, tier) => bundle(id, en, pt, MADE_WORTH[tier], MADE_SHAPES[line], palette)),
+  ]),
   bundle("silk", "Spider Silk", "Seda de Aranha", 60, "silk", p("#dcd8ee", "#8a5a38", "#ffffff")),
   bundle("tusk", "Orc Tusk", "Presa de Orc", 45, "tusk", p("#efe3c4", "#a8875a", "#7a4a2c")),
-  bundle("blackore", "Black Ore", "Minério Negro", 130, "ore", p("#3a3448", "#8a5ad8", "#ff8a3c")),
-  bundle("ironwood", "Ironwood", "Madeira de Ferro", 130, "log", p("#5a4a58", "#2f2630", "#b7a7d8")),
-  bundle("moonfiber", "Moon Fiber", "Fibra Lunar", 130, "silk", p("#8fb8e8", "#3a4a8a", "#ffffff")),
-  bundle("thickhide", "Thick Hide", "Couro Grosso", 130, "hide", p("#7a3f34", "#c98a6a", "#ffcf8a")),
   wear("mud_boots", ["Mud Boots", "Botas do Lodo"], "boots", 3, 9, p("#7a8f3c", "#4a5a24", "#d8d08a"), 5, { minLevel: 3, make: "leather" }),
   wear("spore_hat", ["Spore Hat", "Chapéu de Esporos"], "helmet", 2, 7, p("#4f6fa8", "#33467a", "#a9d0e8"), 6, { minLevel: 4, magicLevel: 1, manaRegen: 1 }, "hat"),
   weapon("vault_fang", ["Vault Fang", "Presa da Abóbada"], 5, "dagger", "archer", [14, 20, 24], p("#e8dcf0", "#5a4668", "#ff5a4a"), { weight: 10 }),

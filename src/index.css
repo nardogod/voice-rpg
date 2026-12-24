@@ -1991,6 +1991,30 @@ input {
   font-size: 12px;
 }
 
+.journey-tabs.is-benches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.journey-tabs.is-benches .btn { font-size: 11px; }
+.craft-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 3px; }
+.craft-pick {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 7px 7px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  cursor: pointer;
+}
+.craft-pick b { color: var(--gold); font-size: 14px; }
+.craft-pick i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); }
+.craft-pick.is-active { color: var(--text); border-color: var(--gold); }
+.bench-line { display: flex; flex-direction: column; gap: 4px; }
+.journey-reward.is-locked-step { opacity: 0.55; }
+
 .journey-notice {
   padding: 6px 8px;
   color: var(--gold);
@@ -2075,28 +2099,6 @@ input {
 
 .journey-reward > .is-missing {
   color: var(--danger-text);
-}
-
-.material-row {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 3px;
-}
-
-.material-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 4px 2px;
-  text-align: center;
-  background: var(--panel);
-  box-shadow: var(--sunken);
-}
-
-.material-chip small {
-  color: var(--text-secondary);
-  font-size: 10px;
-  line-height: 1.1;
 }
 
 .forge-tag {
@@ -2330,6 +2332,7 @@ input {
   background: conic-gradient(var(--xp) var(--share), #3a3350 0);
   cursor: pointer;
 }
+.mastery-node.is-small { width: 34px; height: 34px; padding: 2px; }
 .mastery-node > span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--well); }
 .mastery-node b {
   position: absolute;

@@ -115,6 +115,9 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "contract_drop":
     case "forge":
     case "craft":
+    case "refine":
+    case "tool":
+    case "dismantle":
     case "shop_buy":
     case "shop_sell":
       return workInTown(ctx, action);

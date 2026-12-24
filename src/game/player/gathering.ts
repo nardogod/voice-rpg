@@ -1,7 +1,8 @@
 import { MONSTERS } from "../content/data";
 import type { Lang, MaterialId, PlayerState, TradeId } from "../types";
 import { at } from "../content/world";
-import { tradeLevel, MAX_TRADE } from "./crafting";
+import { masteredWorkshop, toolTier } from "./crafting";
+import { HIDE_LEVELS, LINES, LINE_IDS, TIER_NEEDS, TOOL_HIDE, TOOL_SPEED } from "../content/tiers";
 import { MATERIALS } from "./progress";
 
 /**
@@ -23,9 +24,18 @@ export const GATHER_NODES: GatherNode[] = [
   ...nodes("mining", "ore", 1, [at("vale", 5, 5), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
   ...nodes("woodcutting", "wood", 1, [at("forest", 1, 2), at("forest", 1, 4), at("forest", 9, 1), at("warroad", 1, 9), at("warroad", 15, 4)]),
   ...nodes("harvesting", "fiber", 1, [at("vale", 13, 6), at("vale", 15, 6), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
+  ...nodes("mining", "silverore", 8, [at("mine", 5, 1), at("mine", 16, 3), at("mine", 10, 4), at("crypt", 15, 7)]),
+  ...nodes("woodcutting", "oak", 8, [at("warroad", 6, 1), at("warroad", 11, 1), at("warroad", 5, 10), at("swamp", 16, 8)]),
+  ...nodes("harvesting", "cotton", 8, [at("swamp", 16, 3), at("desert", 13, 1), at("desert", 1, 9), at("desert", 16, 9)]),
   ...nodes("mining", "blackore", 15, [at("ashlands", 15, 2), at("ashlands", 3, 6), at("sanctum", 4, 9)]),
   ...nodes("woodcutting", "ironwood", 15, [at("ashlands", 1, 10), at("glacier", 13, 9), at("glacier", 5, 2)]),
   ...nodes("harvesting", "moonfiber", 15, [at("glacier", 10, 10), at("glacier", 15, 3), at("glacier", 2, 6)]),
+  ...nodes("mining", "starore", 25, [at("reef", 16, 1), at("reef", 7, 10), at("lair", 16, 6)]),
+  ...nodes("woodcutting", "amberwood", 25, [at("reef", 4, 1), at("reef", 1, 7), at("garden", 1, 9)]),
+  ...nodes("harvesting", "sunfiber", 25, [at("garden", 14, 3), at("garden", 5, 1), at("reef", 14, 8)]),
+  ...nodes("mining", "voidore", 35, [at("citadel", 2, 1), at("citadel", 12, 10), at("citadel", 16, 6)]),
+  ...nodes("woodcutting", "glasswood", 35, [at("garden", 16, 9), at("garden", 9, 10), at("citadel", 7, 1)]),
+  ...nodes("harvesting", "voidfiber", 35, [at("citadel", 1, 7), at("citadel", 12, 2), at("garden", 1, 2)]),
 ];
 
 export const MAX_TRADE_SKILL = 50;
@@ -33,13 +43,19 @@ const NODE_UNITS = 45;
 const NODE_REST_MS = 120_000;
 /** Extra Cap that each cape of mastery lends. */
 export const CAP_PER_CAPE = 12;
-const UNIT_XP: Partial<Record<MaterialId, number>> = { ore: 5, wood: 5, fiber: 5, blackore: 18, ironwood: 18, moonfiber: 18 };
+/** Experience for each unit, by step of the ladder. */
+export const UNIT_XP = [5, 8, 16, 24, 26];
 
 /** Experience for the next level. The last ones take hours, or the cape would mean nothing. */
 export const tradeSkillXp = (level: number): number => Math.round(40 * 1.165 ** (level - 1));
 
 export function tradeSkill(player: PlayerState, trade: TradeId): { level: number; xp: number; next: number } {
-  let xp = player.progress.trades?.[trade] ?? 0;
+  return levelAt(player.progress.trades?.[trade] ?? 0);
+}
+
+/** Level of a trade or craft with this much experience in all. */
+export function levelAt(total: number): { level: number; xp: number; next: number } {
+  let xp = total;
   let level = 1;
   while (level < MAX_TRADE_SKILL && xp >= tradeSkillXp(level)) xp -= tradeSkillXp(level++);
   return level === MAX_TRADE_SKILL ? { level, xp: 0, next: 0 } : { level, xp, next: tradeSkillXp(level) };
@@ -62,7 +78,7 @@ export function trainTrade(player: PlayerState, trade: TradeId, xp: number, lang
 export const MASTERIES = TRADE_IDS.length + 1;
 export function capeTier(player: PlayerState): number {
   const gathered = TRADE_IDS.filter((trade) => tradeSkill(player, trade).level >= MAX_TRADE_SKILL).length;
-  return gathered + (tradeLevel(player).level >= MAX_TRADE ? 1 : 0);
+  return gathered + (masteredWorkshop(player) ? 1 : 0);
 }
 export const capeName = (tier: number, lang: Lang): string =>
   tier >= MASTERIES ? (lang === "pt" ? "Capa Máxima" : "Max Cape") : lang === "pt" ? `Capa da Maestria ${tier}` : `Cape of Mastery ${tier}`;
@@ -70,10 +86,10 @@ export const capeName = (tier: number, lang: Lang): string =>
 
 // ---------------------------------------------------------------- gathering
 
-/** Milliseconds for one unit: a trained hand is up to twice as fast, and capes help a little. */
+/** Milliseconds for one unit: a trained hand is up to twice as fast, a good tool half as fast again, and capes help a little. */
 export function unitMs(player: PlayerState, node: GatherNode): number {
   const { level } = tradeSkill(player, node.trade);
-  return Math.round(2600 / (1 + (level - node.needs) / 50 + capeTier(player) * 0.04));
+  return Math.round(2600 / (1 + (level - node.needs) / 50 + toolTier(player, node.trade) * TOOL_SPEED + capeTier(player) * 0.04));
 }
 
 export const nodeReady = (player: PlayerState, node: GatherNode, now: number): boolean => (player.spent?.[node.id] ?? 0) <= now;
@@ -109,7 +125,7 @@ export function gatherOnce(player: PlayerState, inFight: boolean, lang: Lang, ra
   const node = nodeOf(dig.node);
   const { level } = tradeSkill(player, node.trade);
   const got = Math.min(dig.left, random() < (level - node.needs) * 0.01 ? 2 : 1);
-  const trained = trainTrade(player, node.trade, (UNIT_XP[node.material] ?? 5) * got, lang);
+  const trained = trainTrade(player, node.trade, UNIT_XP[TIER_NEEDS.indexOf(node.needs)] * got, lang);
   const materials = { ...player.progress.materials, [node.material]: (player.progress.materials[node.material] ?? 0) + got };
   const next: PlayerState = { ...trained.player, progress: { ...trained.player.progress, materials }, dig: { ...dig, left: dig.left - got } };
   const lines = trained.line ? [trained.line] : [];
@@ -122,25 +138,25 @@ export function gatherOnce(player: PlayerState, inFight: boolean, lang: Lang, ra
 
 // ---------------------------------------------------------------- skinning
 
-const HIDES = new Set(["wolf", "bear", "snake", "rat", "mire_toad", "reed_stalker", "vault_bat", "dune_harpy", "ember_newt", "ash_hound", "frost_hydra", "minotaur", "dragon"]);
-/** From this level on a beast gives the thick hide, to whoever knows how to take it. */
-const GREAT_BEAST = 13;
+const HIDES = new Set(["wolf", "bear", "snake", "rat", "gravel_mole", "mire_toad", "reed_stalker", "vault_bat", "dune_harpy", "sand_ray", "ember_newt", "ash_hound", "frost_hydra", "minotaur", "dragon", "tide_serpent", "glass_stag", "void_hound"]);
 
-/** Every beast that falls teaches a little, and a trained hand wastes less of the hide. */
+/** Every beast that falls teaches a little. The stronger it was, the better the hide, for a hand that knows how to take it. */
 export function skin(player: PlayerState, templateId: string, lang: Lang, random: () => number = Math.random): { player: PlayerState; lines: string[]; got: [MaterialId, number] | null } {
   if (!HIDES.has(templateId)) return { player, lines: [], got: null };
   const monster = MONSTERS[templateId];
   const { level } = tradeSkill(player, "skinning");
   const trained = trainTrade(player, "skinning", 6 + monster.level * 3, lang);
-  const great = monster.level >= GREAT_BEAST && level >= 15;
-  const extra = great ? 3 + Math.floor((level - 15) / 12) : random() < 0.2 + level * 0.02 ? 1 + Math.floor(level / 20) : 0;
-  return { player: trained.player, lines: trained.line ? [trained.line] : [], got: extra > 0 ? [great ? "thickhide" : "hide", extra] : null };
+  const tier = HIDE_LEVELS.filter((from, i) => monster.level >= from && level >= TIER_NEEDS[i]).length - 1;
+  const sure = tier === 0 ? 0 : 2 + Math.floor((level - TIER_NEEDS[tier]) / 10);
+  const luck = random() < 0.2 + level * 0.02 + toolTier(player, "skinning") * TOOL_HIDE ? 1 + Math.floor(level / 20) : 0;
+  const got = sure + luck;
+  return { player: trained.player, lines: trained.line ? [trained.line] : [], got: got > 0 ? [LINES.leather.raw[tier].id, got] : null };
 }
 
 // ---------------------------------------------------------------- bundles
 
 /** Ten of a material tied together: an item like any other, to trade with a friend or to sell. */
 export const BUNDLE = 10;
-export const BUNDLED: MaterialId[] = ["hide", "ore", "wood", "fiber", "silk", "tusk", "blackore", "ironwood", "moonfiber", "thickhide"];
+export const BUNDLED: MaterialId[] = [...LINE_IDS.flatMap((line) => [...LINES[line].raw, ...LINES[line].made].map((entry) => entry.id)), "silk", "tusk"];
 export const bundleId = (material: MaterialId): string => `bundle_${material}`;
 

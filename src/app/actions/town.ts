@@ -42,7 +42,7 @@ export function rest(ctx: ActionContext): GameState {
   };
 }
 
-export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "shop_buy" | "shop_sell">): GameState {
+export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "refine" | "tool" | "dismantle" | "shop_buy" | "shop_sell">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
   const inTown = getZoneAt(prev.player.x, prev.player.y) === "village";
@@ -56,7 +56,7 @@ export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" 
             curLang === "pt" ? "REGRA BLOQUEADA: Volte para a Vila Segura." : "RULE BLOCKED: Return to Safe Village.",
         };
   ctx.spoken = result.message;
-  queueSfx(result.ok ? (action.type === "forge" || action.type === "craft" ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
+  queueSfx(result.ok ? (["forge", "craft", "refine", "tool"].includes(action.type) ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
   return {
     ...prev,
     player: result.player,

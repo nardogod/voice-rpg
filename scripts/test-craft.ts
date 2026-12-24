@@ -1,12 +1,14 @@
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
-import { MAX_QUALITY, RECIPES, craftItem, craftableUpgrade, qualityOdds, recipesFor, tradeLevel } from "../src/game/player/crafting.ts";
+import { MAX_QUALITY, CRAFT_IDS, RECIPES, canRefine, craftItem, craftSkill, craftableUpgrade, dismantle, makeTool, qualityOdds, recipesFor, refine, refining, salvage, toolTier } from "../src/game/player/crafting.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import { applyEquip, createInitialState, quickPotion } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
-import { applyJourneyAction, createProgress, forgedName, gearBonus, nextGoal, sanitizeProgress, sellPrice } from "../src/game/player/progress.ts";
+import { MATERIALS, applyJourneyAction, createProgress, forgeCost, forgedName, gearBonus, nextGoal, sanitizeProgress, sellPrice } from "../src/game/player/progress.ts";
 import { combatStats } from "../src/game/combat/stats.ts";
 import { SAVE_KEY, applyProfileById, loadAccount } from "../src/game/player/storage.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
+import { LINES, LINE_IDS, MADE_WORTH, RAW_WORTH } from "../src/game/content/tiers.ts";
+import { GATHER_NODES, unitMs } from "../src/game/player/gathering.ts";
 import { equipBlock } from "../src/game/combat/weapons.ts";
 
 let failed = 0;
@@ -16,9 +18,10 @@ function assert(ok: boolean, describe: string, got?: unknown) {
   console.error(`FAIL  ${describe}`, got ?? "");
 }
 
+const plenty = Object.fromEntries(Object.keys(MATERIALS).map((id) => [id, 99]));
 const rich = (branch: BranchId, level = 12, craftXp = 5000): PlayerState => {
   const player = createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player;
-  return addGoldValue({ ...player, level, progress: { ...createProgress(), craftXp, materials: { hide: 99, ore: 99, tusk: 99, silk: 99, crest: 9, fang: 9, core: 9, ash: 9, rune: 9, eye: 9, scale: 9, wood: 99, fiber: 99, blackore: 99, ironwood: 99, moonfiber: 99, thickhide: 99 } } }, 5000);
+  return addGoldValue({ ...player, level, progress: { ...createProgress(), craftXp, materials: plenty } }, 5000);
 };
 
 // Recipes
@@ -29,17 +32,17 @@ for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const items = recipesFor(player).map((row) => ITEMS[row.itemId]);
   const weapons = items.filter((item) => item.kind === "weapon");
   assert(items.every((item) => equipBlock(player, item, "pt") === null), `${branch} only sees recipes it can use`);
-  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,24,28", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
+  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,20,24,28", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
 }
 
 // Crafting
 const hunter = rich("hunter", 7, 0);
 const first = craftItem(hunter, "wolf_bow", "pt", 0.99);
-assert(first.ok && first.player.inventory.some((row) => row.item.id === "wolf_bow") && first.player.progress.materials.hide === 87, "crafting takes the materials and gives the item");
+assert(first.ok && first.player.inventory.some((row) => row.item.id === "wolf_bow") && first.player.progress.materials.plank === 95 && first.player.progress.materials.linen === 97, "crafting takes the materials and gives the item");
 assert(goldFromStacks(first.player.inventory) === goldFromStacks(hunter.inventory) - 40, "crafting takes the gold");
 assert(!craftItem(hunter, "widow_bow", "pt").ok, "better recipes wait for the trade");
 assert(!craftItem({ ...hunter, progress: { ...hunter.progress, materials: {} } }, "wolf_bow", "pt").ok, "no materials, no item");
-assert(tradeLevel(craftItem(first.player, "wolf_bow", "pt", 0.99).player).level === 2, "crafting trains the trade");
+assert(craftSkill(first.player, "woodwork").level > 1 && craftSkill(first.player, "smithing").level === 1, "crafting trains its own craft, and no other");
 const [masterwork] = qualityOdds(rich("hunter"), RECIPES[0]);
 assert(masterwork > qualityOdds(hunter, RECIPES[0])[0], "a better trade makes finer pieces");
 const master = craftItem(hunter, "wolf_bow", "pt", 0);
@@ -49,6 +52,41 @@ assert(gearBonus(master.player, ITEMS.wolf_bow) === MAX_QUALITY && forgedName(ma
 const armor = { ...rich("guardian"), equipment: { ...rich("guardian").equipment, armor: ITEMS.orc_armor } };
 assert(combatStats({ ...armor, progress: { ...armor.progress, quality: { orc_armor: 3 } } }).def === combatStats(armor).def + 3, "armour quality raises defence");
 assert(applyJourneyAction(hunter, { type: "craft", itemId: "wolf_bow" }, "pt").ok, "the village action crafts");
+
+// Refining: two raw and one of the step below
+const smith = { ...rich("guardian", 12, 0), x: 5, y: 8, progress: { ...createProgress(), stored: { ore: 9, silverore: 4 } } };
+const bars = refine(smith, "ironbar", true, "pt");
+assert(bars.ok && bars.player.progress.stored.ironbar === 4 && bars.player.progress.stored.ore === 1 && goldFromStacks(bars.player.inventory) === goldFromStacks(smith.inventory) - 4, "two ores make a bar, and it waits in the Depot", bars.message);
+assert(refine(smith, "ironbar", false, "pt").player.progress.stored.ironbar === 1, "one at a time works too");
+assert(!refine(bars.player, "silverbar", true, "pt").ok && refine(bars.player, "silverbar", true, "pt").message.includes("Ferraria 8"), "a higher step asks for the craft");
+const skilled = { ...bars.player, progress: { ...bars.player.progress, crafts: { smithing: 600 } } };
+const silver = refine(skilled, "silverbar", true, "pt");
+assert(canRefine(skilled, "silverbar") === 2 && silver.player.progress.stored.silverbar === 2 && silver.player.progress.stored.ironbar === 2, "each step uses the one below");
+assert(refine({ ...skilled, progress: { ...skilled.progress, stored: { ore: 4, silverore: 4 } } }, null, true, "pt").player.progress.stored.silverbar === 2, "refining everything climbs the ladder");
+assert(!refine({ ...smith, inventory: [] }, "ironbar", true, "pt").ok && !refine({ ...smith, progress: createProgress() }, null, true, "pt").ok, "no gold or no ore, no bar");
+assert(LINE_IDS.every((line) => LINES[line].made.every(({ id }, tier) => MADE_WORTH[tier] * 0.04 < Object.entries(refining(id)!.materials).reduce((sum, [raw, qty]) => sum + qty! * (LINES[line].raw.some((entry) => entry.id === raw) ? RAW_WORTH[tier] : MADE_WORTH[tier - 1]) * 0.04, 0) + refining(id)!.gold)), "refining to sell never makes money out of thin air");
+
+// Tools
+const maker = { ...smith, progress: { ...createProgress(), materials: plenty } };
+const pick = makeTool(maker, "mining", "pt");
+assert(pick.ok && toolTier(pick.player, "mining") === 1 && !makeTool(pick.player, "mining", "pt").ok, "the first pickaxe is for anyone, the next one asks for Mining", pick.message);
+assert(unitMs(pick.player, GATHER_NODES[0]) < unitMs(maker, GATHER_NODES[0]), "a tool makes the work faster");
+assert(sanitizeProgress(pick.player.progress).tools?.mining === 1 && sanitizeProgress({ tools: { mining: 40, magic: 2 }, crafts: { smithing: 90, nope: 4 } }).tools?.mining === 5, "tools and crafts are saved, and damaged ones cleaned");
+
+// Taking apart
+const spare = { ...smith, inventory: [...smith.inventory, { item: ITEMS.slag_maul, qty: 1 }] };
+const apart = dismantle(spare, "slag_maul", "pt");
+assert(apart.ok && (apart.player.progress.stored.starbar ?? 0) >= 1 && !apart.player.inventory.some((row) => row.item.id === "slag_maul") && craftSkill(apart.player, "smithing").xp > 0, "an old piece becomes material of its own step", apart.message);
+assert(!dismantle(smith, "slag_maul", "pt").ok && !dismantle({ ...smith, inventory: [{ item: ITEMS.health_potion, qty: 1 }] }, "health_potion", "pt").ok, "only spare weapons and armour");
+assert(RECIPES.every((row) => Object.entries(salvage(ITEMS[row.itemId])).every(([id, qty]) => qty! <= (row.materials[id as keyof typeof row.materials] ?? 0) / 2)), "nobody gains by making and taking apart");
+
+// The single trade of before
+const old10 = rich("guardian", 28, 2000);
+assert(CRAFT_IDS.every((id) => craftSkill(old10, id).level === 42) && CRAFT_IDS.every((id) => craftSkill(rich("guardian", 12, 0), id).level === 1), "whoever had the old trade at its top can still make everything");
+const forger = { ...rich("guardian", 28), equipment: { ...rich("guardian").equipment, weapon: ITEMS.dawn_sword } };
+const high = { ...forger, progress: { ...forger.progress, forge: { dawn_sword: 5 } } };
+assert(forgeCost(ITEMS.wolf_mace, 5) === null && forgeCost(ITEMS.dawn_sword, 7) !== null && forgeCost(ITEMS.dawn_sword, 8) === null && applyJourneyAction(high, { type: "forge", itemId: "dawn_sword" }, "pt").player.progress.forge.dawn_sword === 6, "the best pieces go on to +8");
+assert(gearBonus({ ...high, progress: { ...high.progress, forge: { dawn_sword: 8 } } }, ITEMS.dawn_sword) === 21, "and the last three steps give less each");
 
 // Levels, goals, potions, voice
 assert(applyEquip(first.player, ITEMS.wolf_bow).equipment.weapon?.id === "wolf_bow" && equipBlock(hunter, ITEMS.lord_bow, "pt")!.includes("11"), "gear asks for a level");
@@ -60,6 +98,7 @@ assert(quickPotion(thirsty, "healHp").item.id === "strong_health_potion" && quic
 const say = (text: string) => parseCommand(text, { lang: "pt", vocation: "archer", branch: "hunter", inventory: [], inVillage: true } as Parameters<typeof parseCommand>[1]);
 const heard = say("criar arco do lobo");
 assert(heard?.type === "craft" && heard.itemId === "wolf_bow", "voice crafts by name", heard);
+for (const [text, material] of [["refinar minério de ferro", "ironbar"], ["refinar barra de prata", "silverbar"], ["refinar tudo", undefined]] as const) { const said = say(text); assert(said?.type === "refine" && said.material === material, `"${text}" is understood`, said); }
 const opened = say("criar itens");
 assert(opened?.type === "journey_open" && opened.tab === "craft", "voice opens the workshop", opened);
 

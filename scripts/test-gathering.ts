@@ -1,3 +1,4 @@
+import { LINES, LINE_IDS, TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { ownedMaterial, spendMaterials, storeMaterials } from "../src/game/player/materials.ts";
 import { maxCap } from "../src/game/player/capacity.ts";
 import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/combat/paths.ts";
@@ -9,7 +10,7 @@ import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
 import { createInitialState, isWalkable } from "../src/game/helpers.ts";
 import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
 import { applyDeathPenalty, formatDeathReport } from "../src/game/player/death.ts";
-import { BUNDLED, GATHER_NODES, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, bundleId, capeTier, gatherOnce, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs } from "../src/game/player/gathering.ts";
+import { BUNDLED, GATHER_NODES, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, UNIT_XP, bundleId, capeTier, gatherOnce, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs } from "../src/game/player/gathering.ts";
 import { ELITE_HUNTING, contractOffers, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import { retailor } from "../src/game/player/retailor.ts";
 import { hasLearnedSpell, trainerCatalogFor } from "../src/game/player/spells.ts";
@@ -58,11 +59,15 @@ const at15 = { ...someone(), x: dark.x, y: dark.y };
 check(!startGathering(at15, false, "pt", 0).ok && startGathering(master(at15, dark.trade), false, "pt", 0).ok, "the far lands ask for a trained hand");
 check(unitMs(master(miner, "mining"), node) < unitMs(miner, node) * 0.6, "training makes it faster");
 let hours = 0;
-for (let level = 1; level < MAX_TRADE_SKILL; level += 1) hours += (tradeSkillXp(level) / (level < 15 ? 5 : 18)) * (2600 / (1 + level / 50)) / 3_600_000;
-check(hours > 8 && hours < 25, "a cape takes many hours of one craft", hours);
+for (let level = 1; level < MAX_TRADE_SKILL; level += 1) hours += (tradeSkillXp(level) / UNIT_XP[TIER_NEEDS.filter((needs) => level >= needs).length - 1]) * (2600 / (1 + level / 50 / 2)) / 3_600_000;
+check(hours > 6 && hours < 25, "a cape takes many hours of one craft", hours);
 
 // Beasts
 check(skin(someone(), "skeleton", "pt").got === null && skin(someone(), "wolf", "pt", () => 0).got?.[0] === "hide" && skin(master(someone(), "skinning"), "dragon", "pt").got?.[0] === "thickhide", "hides come from beasts, and thick ones from the great");
+
+const skinner = { ...someone(), progress: { ...someone().progress, trades: { skinning: 700 } } };
+check(skin(skinner, "dune_harpy", "pt", () => 0.99).got?.[0] === "furhide" && skin(skinner, "void_hound", "pt", () => 0.99).got?.[0] === "furhide" && skin(master(someone(), "skinning"), "void_hound", "pt").got?.[0] === "voidhide", "the hide follows both the beast and the hand");
+check(GATHER_NODES.length === new Set(GATHER_NODES.map((entry) => `${entry.x},${entry.y}`)).size && LINE_IDS.filter((line) => line !== "leather").every((line) => LINES[line].raw.every(({ id }, tier) => GATHER_NODES.filter((entry) => entry.material === id && entry.needs === TIER_NEEDS[tier]).length >= 3)), "every step has at least three spots");
 
 // Capes
 check(MASTERIES === 6 && capeTier(someone()) === 0 && capeTier(master(someone(), "mining", "hunting")) === 2, "each mastered craft joins a cape");
@@ -94,7 +99,7 @@ const dressed = retailor({ ...old, equipment: { ...old.equipment, armor: ITEMS.o
 check(dressed.equipment.armor?.id === "stalker_coat" && dressed.progress.forge.stalker_coat === 4, "old saves keep the worth of what they wore");
 const falls = new Set(Object.values(MONSTERS).flatMap((tpl) => tpl.drops.map((drop) => drop.itemId)));
 check(Object.keys(FOUND_ITEMS).filter((id) => !id.startsWith("bundle_")).every((id) => falls.has(id) || RECIPES.some((row) => row.itemId === id)), "every found piece falls from somebody or is made of trophies");
-check(RECIPES.every((row) => Object.keys(row.materials).length > 0) && RECIPES.some((row) => row.materials.wood) && RECIPES.some((row) => row.materials.fiber), "the workshop uses what is gathered");
+check(RECIPES.every((row) => Object.keys(row.materials).length > 0) && RECIPES.some((row) => row.materials.plank) && RECIPES.some((row) => row.materials.mooncloth) && LINE_IDS.every((line) => LINES[line].made.every(({ id }) => RECIPES.some((row) => row.materials[id]))), "the workshop uses what is gathered");
 check(BUNDLED.every((id) => ITEMS[bundleId(id)]?.kind === "consumable"), "materials can be tied to trade with friends");
 
 // Trophies

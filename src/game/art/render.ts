@@ -1,3 +1,4 @@
+import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
 import { EXITS, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, npcAt, type NpcDef } from "../content/data";
@@ -339,7 +340,10 @@ function drawPlayer(
   const py = snap(at.y * TILE_PX + shift.y);
   drawShadow(ctx, px, py, 22);
   const sprite = playerSprite(player, at.moving, now, blow);
+  // Whoever is away in an AFK dungeon leaves only a faint figure behind.
+  if (player.afk) ctx.globalAlpha = 0.65;
   drawStanding(ctx, sprite, px, py);
+  ctx.globalAlpha = 1;
   if (hurt > 0) drawFlash(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite), hurt);
   if (player.shieldTurns > 0) drawGuardRing(ctx, px, py, now);
 }
@@ -378,6 +382,27 @@ function drawSpeechBubble(
   ctx.restore();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
+}
+
+/** Over the head of whoever is away in an AFK dungeon. `ready` turns it green when there is a prize to claim. */
+function drawAfkSign(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, text: string, ready: boolean) {
+  const width = text.length * 9 + 8;
+  const left = snap(x * TILE_PX + 16 - width / 2);
+  const top = snap(y * TILE_PX - 36 + (ready ? Math.abs(Math.sin(now / 300)) * -3 : 0));
+  ctx.fillStyle = "#1b1424";
+  ctx.fillRect(left - 2, top - 2, width + 4, 20);
+  ctx.fillStyle = ready ? "#2f8f4a" : "#5a4a9a";
+  ctx.fillRect(left, top, width, 16);
+  ctx.fillStyle = ready ? "#7be08a" : "#8f7fd8";
+  ctx.fillRect(left, top, width, 2);
+  drawPixelText(ctx, text, left + width / 2, top + 4, "#ffffff", 1.5);
+  if (ready) return;
+  for (let i = 0; i < 2; i += 1) {
+    const p = (now / 2200 + i / 2) % 1;
+    ctx.globalAlpha = Math.sin(p * Math.PI);
+    drawPixelText(ctx, "Z", left + width + 4 + p * 8, top + 4 - p * 18, "#c8bcff", 1 + p);
+  }
+  ctx.globalAlpha = 1;
 }
 
 const PARTY_BADGE = new Pix(9, 7);
@@ -738,7 +763,7 @@ export function renderWorld(
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
-    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
+    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.hunt ? { ...state.player, afk: true } : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
   }
 
   for (const { at, light } of [{ at: playerAt, light: state.player.light }, ...peersAt.map(({ peer, at }) => ({ at, light: peer.light }))]) {
@@ -797,11 +822,16 @@ export function renderWorld(
   const overlayNow = Date.now();
   for (const { peer, at } of peersAt) {
     drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id));
+    if (peer.afk) drawAfkSign(ctx, at.x, at.y - 0.45, now, "AFK", false);
   }
   for (const [uid, id] of Object.entries(state.player.run?.targets ?? {})) {
     const from = monstersAt.find((entry) => entry.m.uid === uid)?.at;
     const to = id === "me" ? playerAt : peersAt.find((entry) => entry.peer.id === id)?.at;
     if (from && to) drawAim(ctx, from, to, now);
+  }
+  if (state.hunt) {
+    const ready = huntIsOver(state.hunt, overlayNow);
+    drawAfkSign(ctx, playerAt.x, playerAt.y, now, ready ? "AFK OK" : "AFK", ready);
   }
   if (partyIds.length >= 2) {
     drawPartyBadge(ctx, playerAt.x, playerAt.y);

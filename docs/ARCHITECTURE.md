@@ -186,7 +186,7 @@ Rules live in `src/game/player/progress.ts`, screens in `src/game/ui/Journey.tsx
 - **Loop:** hunt → materials and gold → forge → deeper zone → bosses (Necromancer, Orc Warlord, Dragon), which return after 3 minutes.
 - **Contracts:** three rotating offers, one active at a time, taken in the village. They never run out.
 - **Forge:** worn weapon and armour go up to +5. Each level needs materials from a deeper monster. The level belongs to the character and the item id, so it does not move in a trade.
-- **Crafting:** recipes turn materials and gold into gear for levels 3, 7 and 11, armour and strong potions. Each craft trains the trade (`craftXp`, up to 10), which opens recipes and raises the odds of quality ★ to ★★★ (+1 each, kept per item id, never lost). `scripts/test-craft.ts` also checks that nothing can be crafted and sold for a profit.
+- **Crafting:** `content/tiers.ts` holds the ladder: four lines (metal, wood, cloth, leather) of five steps at levels 1, 8, 15, 25 and 35. Two raw and one refined piece of the step below make one refined piece (`refine`). `player/crafting.ts` builds each gear recipe from the refined material of its own step (`bodyOf`) plus trophies. Five crafts up to level 50 (`progress.crafts`; an old `craftXp` gives each its starting level). Tools (`progress.tools`) speed gathering and are never lost; `dismantle` returns about a third of a piece. Quality ★ to ★★★ is kept per item id. The forge goes to +5, and to +8 from level 15 gear on (`forgeCap`). `scripts/test-craft.ts` checks that neither making, refining nor taking apart yields a profit.
 - **Gear power:** `power` on crafted armour, plus 3 per forge level and 2 per ★, feeds the main attribute (ATK, ARQ or MAG) through `gearPower`; silk pieces also give mana per turn. Bought armour has none until it is forged. `scripts/test-gear-value.ts` fails when a crafted piece is not worth its materials.
 - **Bestiary:** 5, 25 and 75 kills give +5%, +10% and +20% damage against that monster.
 - **Shop:** steel and arcane gear are the gold sink; items sell for 40% of their price.
@@ -408,7 +408,7 @@ Online, dungeon monsters are never announced and friends see the player waiting 
 
 ## Gathering, crafts and capes
 
-`player/gathering.ts`: spots (`GATHER_NODES`), the four gathering crafts plus Hunting (level 50 at most), skinning, and bundles of ten to trade. `useGathering` works the spot one unit at a time after a single word, straight into the crafting bag, until its 45 units are spent; it comes back in two minutes. Each cape lends 12 Cap. Each mastered craft, the workshop included, joins one more cape (`capeTier`); friends see it through `cape` in the presence.
+`player/gathering.ts`: spots (`GATHER_NODES`), the four gathering crafts plus Hunting (level 50 at most), skinning, and bundles of ten to trade. `useGathering` works the spot one unit at a time after a single word, straight into the crafting bag, until its 45 units are spent; it comes back in two minutes. Each cape lends 12 Cap. Each mastered craft, the workshop included, joins one more cape (`capeTier`); friends see it through `cape` in the presence. `afk` in the presence draws the AFK sign.
 
 Clothes have a `make`: plate (knights), leather (archers), cloth (mages and healers); the Elementalist wears cloth and leather (`gearFits`). `retailor` swaps what old saves wear for the same piece of the right make. `content/foundItems.ts` holds the pieces that only fall from one creature.
 

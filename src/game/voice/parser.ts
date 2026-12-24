@@ -1,4 +1,5 @@
 import { RECIPES } from "../player/crafting";
+import { LINES, LINE_IDS } from "../content/tiers";
 import { isCoinItem } from "../player/coins";
 import { isDepositAllQuery, isAllCoinsQuery } from "../player/depot";
 import { BRANCHES, ITEMS, VOCATIONS } from "../content/data";
@@ -402,6 +403,12 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (rollSaid && ctx.rolling) return { type: "roll", want: /quero|want/.test(rollSaid[1]), all: Boolean(rollSaid[2]) };
   if (/^(?:desistir|desisto|desiste|desistir da (?:masmorra|dungeon)|sair da (?:masmorra|dungeon)|give up|leave dungeon)$/.test(norm)) {
     return { type: "crawl_quit" };
+  }
+  if (/^(?:refinar|refine)(?: tudo| all| everything)?$/.test(norm)) return { type: "refine" };
+  const refined = norm.match(/^(?:refinar|fundir|serrar|tecer|curtir|refine|smelt) (.+)$/)?.[1];
+  if (refined) {
+    const step = LINE_IDS.flatMap((line) => LINES[line].made.flatMap((made, i) => [made, LINES[line].raw[i]].map((said) => ({ said, made: made.id })))).find(({ said }) => [said.pt, said.en].some((name) => normalizeText(name) === refined));
+    if (step) return { type: "refine", material: step.made, all: true };
   }
   if (/^(?:minerar|minera|cortar (?:lenha|madeira|arvore)|lenhar|colher(?: (?:fibra|linho))?|coletar|coleta|gather|mine|chop(?: wood)?|cut flax)$/.test(norm)) {
     return { type: "gather" };

@@ -1,4 +1,3 @@
-import { ownedMaterial } from "../player/materials";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
 import { useEffect } from "react";
@@ -17,7 +16,7 @@ import { TRADES, tradeSkill } from "../player/gathering";
 import { GatherTab } from "./GatherTab";
 import { QuestPartIcon } from "./TalkWindow";
 import { MAKE_NAMES, gearFits } from "../combat/weapons";
-import { canCraft, hasQuality, qualityOdds, recipesFor, tradeLevel } from "../player/crafting";
+import { Price, WorkshopTab } from "./WorkshopTab";
 import {
   BESTIARY_STAGES,
   ELITE_HUNTING,
@@ -39,7 +38,7 @@ import {
   sellableQty,
   type Goal,
 } from "../player/progress";
-import type { DamageElement, GameAction, ItemDef, JourneyTab, Lang, MaterialId, PlayerState, QuestState } from "../types";
+import type { DamageElement, GameAction, ItemDef, JourneyTab, Lang, PlayerState, QuestState } from "../types";
 
 const TABS: { id: JourneyTab; pt: string; en: string }[] = [
   { id: "story", pt: "História", en: "Story" },
@@ -254,105 +253,20 @@ export function JourneyModal({
     );
   };
 
-  const materialRow = () => (
-    <div className="material-row">
-      {(Object.keys(MATERIALS) as MaterialId[]).filter((id) => ownedMaterial(player, id) || ["hide", "ore", "tusk", "silk", "wood", "fiber"].includes(id)).map((id) => (
-        <div key={id} className="material-chip" title={pt ? `Vem de: ${MATERIALS[id].fromPt}` : `From: ${MATERIALS[id].from}`}>
-          <MaterialIcon id={id} />
-          <strong>{ownedMaterial(player, id)}</strong>
-          <small>{pt ? MATERIALS[id].fromPt : MATERIALS[id].from}</small>
-        </div>
-      ))}
-    </div>
-  );
-  const price = (cost: { gold: number; materials: Partial<Record<MaterialId, number>> }) => (
-    <span className="journey-reward">
-      <span className={gold < cost.gold ? "is-missing" : undefined}>{cost.gold}g</span>
-      {Object.entries(cost.materials).map(([id, qty]) => {
-        const have = ownedMaterial(player, id as MaterialId);
-        return (
-          <span key={id} className={have < qty ? "is-missing" : undefined}>
-            <MaterialIcon id={id as MaterialId} size={18} /> {have}/{qty}
-          </span>
-        );
-      })}
-    </span>
-  );
-
-  const craft = () => {
-    const trade = tradeLevel(player);
-    return (
-      <>
-        <div className="journey-row is-slim">
-          <div className="journey-copy">
-            <strong>
-              {pt ? "Ofício" : "Trade"} {trade.level}
-            </strong>
-            <Meter value={trade.next ? trade.xp : 1} max={trade.next || 1} />
-            <span className="journey-reward">
-              {trade.next ? `${trade.xp}/${trade.next} XP` : pt ? "Nível máximo" : "Maximum level"} · {pt ? "criar treina o ofício" : "crafting trains it"}
-            </span>
-          </div>
-        </div>
-        {materialRow()}
-        {recipesFor(player).map((entry) => {
-          const item = ITEMS[entry.itemId];
-          const far = trade.level < entry.trade;
-          const odds = qualityOdds(player, entry);
-          return (
-            <div key={item.id} className={`journey-row${far ? " is-far" : ""}`} data-testid={`recipe-${item.id}`}>
-              <ItemIcon item={item} size={40} />
-              <div className="journey-copy">
-                <strong>
-                  {forgedName(player, item, lang)}
-                  {entry.qty > 1 ? ` x${entry.qty}` : ""}
-                </strong>
-                <span className="journey-reward">
-                  {itemStats(item, player, lang)}
-                  {item.minLevel ? <span className={player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Nível" : "Level"} {item.minLevel}</span> : null}
-                </span>
-                {price(entry)}
-                {hasQuality(item) && !far ? (
-                  <span className="journey-reward">
-                    ★ {odds[2]}% · ★★ {odds[1]}% · ★★★ {odds[0]}%
-                  </span>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                className="btn btn-primary btn-compact"
-                data-testid={`craft-${item.id}`}
-                disabled={!inVillage || !canCraft(player, entry)}
-                onClick={() => onAction({ type: "craft", itemId: item.id })}
-              >
-                {far ? `${pt ? "Ofício" : "Trade"} ${entry.trade}` : pt ? "Criar" : "Craft"}
-                <small>+{entry.xp} XP</small>
-              </button>
-            </div>
-          );
-        })}
-        <div className="faint">
-          {pt ? `Cada ★ dá +1 de ataque ou defesa e, nas armaduras, +2 ${powerName(player)}. Só peças criadas ou forjadas dão ${powerName(player)}.` : `Each ★ adds +1 attack or defence and, on armour, +2 ${powerName(player)}. Only crafted or forged pieces give ${powerName(player)}.`}
-        </div>
-      </>
-    );
-  };
-
   const forge = () => {
     const worn = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item));
     return (
       <>
-        {materialRow()}
         {worn.map((item) => {
           const level = forgeLevel(player, item);
-          const cost = forgeCost(level);
+          const cost = forgeCost(item, level);
           return (
             <div key={item.id} className="journey-row">
               <ItemIcon item={item} size={40} />
               <div className="journey-copy">
                 <strong>{forgedName(player, item, lang)}</strong>
                 {cost ? (
-                  price(cost)
+                  <Price player={player} lang={lang} cost={cost} />
                 ) : (
                   <span className="journey-reward">{pt ? "Nível máximo" : "Maximum level"}</span>
                 )}
@@ -372,7 +286,7 @@ export function JourneyModal({
             </div>
           );
         })}
-        <div className="faint">{pt ? "A forja melhora o que você está usando." : "The forge improves what you are wearing."}</div>
+        <div className="faint">{pt ? "A forja melhora o que você está usando. Toda peça vai até +5; as de nível 15 em diante, até +8." : "The forge improves what you are wearing. Every piece reaches +5; those of level 15 and up, +8."}</div>
       </>
     );
   };
@@ -540,7 +454,7 @@ export function JourneyModal({
           <div className="journey-notice">{pt ? "Volte à Vila Segura para negociar." : "Return to Safe Village to do business."}</div>
         ) : null}
         <div className="journey-list">
-          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? craft() : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
+          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? <WorkshopTab player={player} lang={lang} inVillage={inVillage} stats={(item) => itemStats(item, player, lang)} onAction={onAction} /> : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
         </div>
       </div>
     </div>

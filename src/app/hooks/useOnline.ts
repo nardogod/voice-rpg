@@ -492,6 +492,7 @@ export function useOnline(app: State & Feedback) {
     game.player.branch,
     game.player.equipment,
     game.player.light,
+    game.hunt === null,
     game.profileName,
     publishPresence,
   ]);

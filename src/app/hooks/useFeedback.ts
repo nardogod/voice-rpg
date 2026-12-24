@@ -107,6 +107,7 @@ export function useFeedback(app: State) {
       presenceFromPlayer(state.player.run ? state.player.run.group ? state.player : { ...state.player, ...outsideOf(state.player) } : state.player, {
         id: playerIdRef.current,
         name: state.profileName,
+        afk: state.hunt !== null,
       }),
     );
   }, [publishMmo]);

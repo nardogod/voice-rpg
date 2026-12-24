@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-24-workshop",
+    date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
+    title: { pt: "A Oficina Cresceu", en: "The Workshop Grew" },
+    groups: [
+      {
+        title: { pt: "Coleta e refino", en: "Gathering and refining" },
+        lines: {
+          pt: ["Cinco degraus de minério, madeira, fibra e pele, nos níveis 1, 8, 15, 25 e 35. São 30 pontos novos de coleta no mapa.", "Na oficina, o material bruto vira barra, tábua, tecido e couro. Cada degrau usa um pouco do anterior: ferro nunca perde o valor.", "O que você já tinha guardado continua valendo. Diga \"refinar tudo\"."],
+          en: ["Five steps of ore, wood, fiber and hide, at levels 1, 8, 15, 25 and 35. There are 30 new gathering spots on the map.", "In the workshop raw material becomes bars, planks, cloth and leather. Each step uses some of the one below: iron never loses its worth.", "What you had stored still counts. Say \"refine all\"."],
+        },
+      },
+      {
+        title: { pt: "Criar e aprimorar", en: "Making and improving" },
+        lines: {
+          pt: ["Cinco ofícios até o nível 50: Ferraria, Carpintaria, Alfaiataria, Curtume e Encantamento.", "Picareta, machadinha, foice e faca, em cinco degraus: coleta até 50% mais rápida, e nunca se perdem.", "Desmonte peças que não servem e receba material.", "Peças de nível 15 em diante agora vão até +8 na forja. Armas da Maré podem ser criadas."],
+          en: ["Five crafts up to level 50: Smithing, Woodwork, Tailoring, Tanning and Enchanting.", "Pickaxe, hatchet, sickle and knife, in five steps: up to 50% faster work, and never lost.", "Take apart what you cannot use and get material back.", "Pieces of level 15 and up now reach +8 in the forge. Tidal weapons can be made."],
+        },
+      },
+      {
+        title: { pt: "Marca de AFK", en: "AFK mark" },
+        lines: {
+          pt: ["Quem está numa masmorra AFK fica transparente, com uma placa AFK na cabeça. Os amigos também veem. A placa fica verde quando o prêmio está pronto."],
+          en: ["Whoever is in an AFK dungeon turns faint, with an AFK sign overhead. Friends see it too. Yours turns green when the prize is ready."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-24-road",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
     title: { pt: "Uma Estrada Mais Longa", en: "A Longer Road" },

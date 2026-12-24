@@ -6,6 +6,7 @@ import {
   inviteUrlForWorld,
   normalizeWorldSlug,
   parseMessage,
+  peerToPlayerState,
   presenceFromPlayer,
   pruneStalePeers,
   serializeMessage,
@@ -48,6 +49,8 @@ const laterPresence = presenceFromPlayer({ ...knight.player, x: knight.player.x 
 assert(laterPresence.packetId !== presence.packetId, "later presence packets get a fresh packet id");
 const heroine = parseMessage(serializeMessage(presenceFromPlayer({ ...knight.player, girl: true }, { id: "p_b", name: "Bia" }, 1000)));
 assert(heroine?.type === "presence" && heroine.girl === true && roundTrip?.type === "presence" && !roundTrip.girl, "friends see who chose a girl");
+const absent = parseMessage(serializeMessage(presenceFromPlayer(knight.player, { id: "p_b", name: "Bia", afk: true }, 1000)));
+assert(absent?.type === "presence" && absent.afk === true && peerToPlayerState(absent).afk === true && roundTrip?.type === "presence" && !roundTrip.afk, "friends see who is away in an AFK dungeon");
 const spark = { type: "fx" as const, packetId: "f1", id: "f1", attackerId: "p_b", fromX: 40, fromY: 54, toX: 41, toY: 54, kind: "fire_burst" as const, damage: 0, power: 3, updatedAt: 1000 };
 const seenFx = parseMessage(serializeMessage(spark));
 assert(seenFx?.type === "fx" && seenFx.toX === 41 && seenFx.toY === 54 && seenFx.power === 3, "a friend's spell shows in every region, at its own size", seenFx);

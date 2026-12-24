@@ -6,7 +6,7 @@ import {
   FORGE_ATK,
   FORGE_DEF,
   MATERIALS,
-  MAX_FORGE,
+  FORGE_SOFT,
   MONSTER_LEVEL,
   applyJourneyAction,
   bestiaryStage,
@@ -70,7 +70,7 @@ assert(basicAttackBonus(forged.player) === basicAttackBonus(player) + FORGE_ATK,
 const helmet = player.equipment.head!;
 const armored = applyJourneyAction(player, { type: "forge", itemId: helmet.id }, "pt").player;
 assert(combatStats(armored).def === combatStats(player).def + FORGE_DEF, "forged armour protects more");
-assert(forgeCost(MAX_FORGE) === null, "the forge has a last level");
+assert(forgeCost(sword, FORGE_SOFT) === null, "the forge has a last level");
 
 // Shop
 player = addGoldValue(fresh(), 500);
@@ -161,7 +161,7 @@ assert(table.every((row) => row.bossEarly === 0), "the boss cannot be rushed", t
 
 // Saves
 const dirty = sanitizeProgress({ kills: { rat: -4, unicorn: 9 }, materials: { ore: "7", gem: 3 }, forge: { health_potion: 2, [sword.id]: 99 }, contract: { templateId: "nope" } });
-assert(!("unicorn" in dirty.kills) && dirty.stored.ore === 7 && dirty.forge[sword.id] === MAX_FORGE && !("health_potion" in dirty.forge) && dirty.contract === null, "damaged saves are cleaned", dirty);
+assert(!("unicorn" in dirty.kills) && dirty.stored.ore === 7 && dirty.forge[sword.id] === FORGE_SOFT && !("health_potion" in dirty.forge) && dirty.contract === null, "damaged saves are cleaned", dirty);
 assert(Object.keys(sanitizeProgress(undefined).kills).length === 0, "old saves without progress still load");
 const memory = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -177,7 +177,7 @@ assert(JSON.stringify(loaded.player.progress) === JSON.stringify(state.player.pr
 
 // World and voice
 assert(INITIAL_SPAWNS.every((spawn) => isWalkable(TILE_GRID[spawn.y][spawn.x])), "every monster stands on free ground");
-assert(Object.keys(MATERIALS).length === 23, "five materials on the map, six in the AFK dungeons, six to gather, the dust and five trophies");
+assert(Object.keys(MATERIALS).length === 55, "forty on the ladder and fifteen that only monsters and dungeons leave");
 const say = (text: string, lang: "pt" | "en") => {
   const parsed = parseCommand(text, { lang, vocation: "knight", branch: "guardian", inventory: fresh().inventory, inCombat: false, mapOpen: false, bagOpen: true, hudMinimized: false, nearFountain: false, nearMerchant: false, inVillage: true });
   return parsed?.type === "journey_open" ? parsed.tab : parsed?.type;

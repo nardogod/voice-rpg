@@ -1,0 +1,215 @@
+import { useState, type ReactNode } from "react";
+import { ItemIcon, MaterialIcon } from "../art/icons";
+import { ITEMS } from "../content/data";
+import { LINES, LINE_IDS, TIER_NEEDS, TOOLS, TOOL_HIDE, TOOL_SPEED } from "../content/tiers";
+import { goldFromStacks } from "../player/coins";
+import {
+  CRAFTS, CRAFT_IDS, REFINE_XP, canCraft, canMakeTool, canRefine, craftSkill, hasQuality, nextTool, qualityOdds, recipesFor, refining, salvage, toolName, toolTier,
+} from "../player/crafting";
+import { TRADES, tradeSkill } from "../player/gathering";
+import { ownedMaterial } from "../player/materials";
+import { MATERIALS, forgeLevel, forgedName, powerName } from "../player/progress";
+import type { CraftId, GameAction, ItemDef, Lang, MaterialId, PlayerState } from "../types";
+
+type Pile = Partial<Record<MaterialId, number>>;
+
+/** What something costs, with names: a phone has no pointer to rest on an icon. */
+export function Price({ player, lang, cost }: { player: PlayerState; lang: Lang; cost: { gold: number; materials: Pile } }) {
+  const pt = lang === "pt";
+  return (
+    <span className="journey-reward">
+      <span className={goldFromStacks(player.inventory) < cost.gold ? "is-missing" : undefined}>{cost.gold}g</span>
+      {(Object.entries(cost.materials) as [MaterialId, number][]).map(([id, qty]) => {
+        const have = ownedMaterial(player, id);
+        return (
+          <span key={id} className={have < qty ? "is-missing" : undefined} title={pt ? MATERIALS[id].fromPt : MATERIALS[id].from}>
+            <MaterialIcon id={id} size={18} /> {MATERIALS[id][pt ? "namePt" : "name"]} {have}/{qty}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+type Bench = "refine" | "make" | "tools" | "apart";
+const BENCHES: { id: Bench; pt: string; en: string }[] = [
+  { id: "make", pt: "Peças", en: "Pieces" },
+  { id: "refine", pt: "Refinar", en: "Refine" },
+  { id: "tools", pt: "Ferramentas", en: "Tools" },
+  { id: "apart", pt: "Desmontar", en: "Take apart" },
+];
+
+/** The workshop: raw material is refined, refined material becomes gear and tools, and old gear goes back to material. */
+export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { player: PlayerState; lang: Lang; inVillage: boolean; stats: (item: ItemDef) => string; onAction: (action: GameAction) => void }) {
+  const pt = lang === "pt";
+  const [bench, setBench] = useState<Bench>("make");
+  const recipes = recipesFor(player);
+  const mine = new Set(recipes.map((entry) => entry.craft));
+  const [craft, setCraft] = useState<CraftId>(() => recipes.find((entry) => ITEMS[entry.itemId].kind === "weapon")?.craft ?? "enchanting");
+
+  const row = (key: string, icon: ReactNode, title: string, body: ReactNode, buttons: ReactNode, far = false) => (
+    <div key={key} className={`journey-row${far ? " is-far" : ""}`} data-testid={key}>
+      {icon}
+      <div className="journey-copy">
+        <strong>{title}</strong>
+        {body}
+      </div>
+      {buttons}
+    </div>
+  );
+  /** The crafts as buttons with their level: they are both the menu and the progress. */
+  const crafts = (ids: CraftId[]) => (
+    <div className="craft-picks">
+      {ids.map((id) => {
+        const { level, xp, next } = craftSkill(player, id);
+        return (
+          <button key={id} type="button" className={`craft-pick${craft === id ? " is-active" : ""}`} aria-pressed={craft === id} data-testid={`pick-${id}`} onClick={() => setCraft(id)}>
+            <span>{CRAFTS[id][lang]}</span>
+            <b>{level}</b>
+            <i style={{ width: `${next ? (xp / next) * 100 : 100}%` }} />
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const make = () => (
+    <>
+      {crafts(CRAFT_IDS.filter((id) => mine.has(id)))}
+      <div className="faint">{pt ? `Faz ${CRAFTS[craft].makes.pt}.` : `Makes ${CRAFTS[craft].makes.en}.`}</div>
+      {recipes.filter((entry) => entry.craft === craft).map((entry) => {
+        const item = ITEMS[entry.itemId];
+        const far = craftSkill(player, entry.craft).level < entry.needs;
+        const odds = qualityOdds(player, entry);
+        return row(
+          `recipe-${item.id}`,
+          <ItemIcon item={item} size={40} />,
+          `${forgedName(player, item, lang)}${entry.qty > 1 ? ` x${entry.qty}` : ""}`,
+          <>
+            <span className="journey-reward">
+              {stats(item)}
+              {item.minLevel ? <span className={player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Nível" : "Level"} {item.minLevel}</span> : null}
+            </span>
+            <Price player={player} lang={lang} cost={entry} />
+            {hasQuality(item) && !far ? <span className="journey-reward">★ {odds[2]}% · ★★ {odds[1]}% · ★★★ {odds[0]}%</span> : null}
+          </>,
+          <button type="button" className="btn btn-primary btn-compact" data-testid={`craft-${item.id}`} disabled={!inVillage || !canCraft(player, entry)} onClick={() => onAction({ type: "craft", itemId: item.id })}>
+            {far ? `${pt ? "Nível" : "Level"} ${entry.needs}` : pt ? "Criar" : "Craft"}
+            <small>+{entry.xp} XP</small>
+          </button>,
+          far,
+        );
+      })}
+      <div className="faint">
+        {pt ? `Cada ★ dá +1 de ataque ou defesa e, nas armaduras, +2 ${powerName(player)}. Nível acima do pedido aumenta a chance.` : `Each ★ adds +1 attack or defence and, on armour, +2 ${powerName(player)}. A level above what is asked raises the odds.`}
+      </div>
+    </>
+  );
+
+  const refineBench = () => (
+    <>
+      <button type="button" className="btn btn-primary" data-testid="refine-all" disabled={!inVillage || !LINE_IDS.some((line) => LINES[line].made.some(({ id }) => canRefine(player, id) > 0))} onClick={() => onAction({ type: "refine" })}>
+        {pt ? "Refinar tudo que der" : "Refine all I can"}
+      </button>
+      {LINE_IDS.map((line) => {
+        const { made, craft: id } = LINES[line];
+        const { level, xp, next } = craftSkill(player, id);
+        // The next locked step is on show, to have something to aim at.
+        const seen = TIER_NEEDS.filter((needs) => level >= needs).length + 1;
+        return (
+          <div key={line} className="bench-line">
+            <div className="log-title">{CRAFTS[id][lang]} {level}{next ? <small> · {xp}/{next} XP</small> : null}</div>
+            {made.slice(0, seen).map((entry) => {
+              const way = refining(entry.id)!;
+              const can = canRefine(player, entry.id);
+              const far = level < way.needs;
+              return row(
+                `refine-${entry.id}`,
+                <MaterialIcon id={entry.id} size={34} />,
+                `${entry[lang]}: ${ownedMaterial(player, entry.id)}`,
+                <Price player={player} lang={lang} cost={way} />,
+                far ? (
+                  <button type="button" className="btn btn-compact" disabled>{pt ? "Nível" : "Level"} {way.needs}</button>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-compact" data-testid={`refine-go-${entry.id}`} disabled={!inVillage || can === 0} onClick={() => onAction({ type: "refine", material: entry.id, all: true })}>
+                    {pt ? "Fazer" : "Make"} {can > 0 ? can : ""}
+                    <small>+{REFINE_XP[way.tier] * Math.max(1, can)} XP</small>
+                  </button>
+                ),
+                far,
+              );
+            })}
+          </div>
+        );
+      })}
+      <div className="faint">{pt ? "Dois do material bruto e um refinado do degrau anterior fazem um. O que você refina vai para o Depot e não se perde ao morrer." : "Two of the raw material and one refined piece of the step below make one. What you refine goes to the Depot and is not lost on death."}</div>
+    </>
+  );
+
+  const tools = () => (
+    <>
+      {TOOLS.map(({ trade, shape }) => {
+        const now = toolTier(player, trade);
+        const next = nextTool(player, trade);
+        const { level } = tradeSkill(player, trade);
+        const palette = LINES.metal.made[Math.max(0, now - (next ? 0 : 1))].palette;
+        const wood = LINES.wood.made[Math.max(0, now - (next ? 0 : 1))].palette;
+        const gain = trade === "skinning" ? (pt ? `+${Math.round(TOOL_HIDE * 100)}% de chance de mais pele por degrau` : `+${Math.round(TOOL_HIDE * 100)}% chance of more hide each step`) : pt ? `+${Math.round(TOOL_SPEED * 100)}% de velocidade por degrau` : `+${Math.round(TOOL_SPEED * 100)}% speed each step`;
+        return row(
+          `tool-${trade}`,
+          <ItemIcon item={{ visual: { shape, finish: "metal", palette: { primary: palette.primary, secondary: wood.primary, accent: palette.accent } } } as ItemDef} size={40} />,
+          next ? toolName(trade, next.tier, lang) : toolName(trade, now, lang),
+          <>
+            <span className="journey-reward">{now > 0 ? `${pt ? "Em uso" : "In use"}: ${toolName(trade, now, lang)} · ` : ""}{gain}</span>
+            {next ? <Price player={player} lang={lang} cost={next} /> : <span className="journey-reward">{pt ? "A melhor de todas" : "The best there is"}</span>}
+            {next && level < next.needs ? <span className="journey-reward"><span className="is-missing">{TRADES[trade][lang]} {level}/{next.needs}</span></span> : null}
+          </>,
+          next ? (
+            <button type="button" className="btn btn-primary btn-compact" data-testid={`tool-go-${trade}`} disabled={!inVillage || !canMakeTool(player, trade)} onClick={() => onAction({ type: "tool", trade })}>
+              {pt ? "Criar" : "Make"}
+            </button>
+          ) : null,
+        );
+      })}
+      <div className="faint">{pt ? "Ferramentas não pesam, não ocupam a mochila e não se perdem ao morrer." : "Tools weigh nothing, take no room in the bag and are not lost on death."}</div>
+    </>
+  );
+
+  const apart = () => {
+    const pieces = player.inventory.filter((entry) => Object.keys(salvage(entry.item)).length > 0);
+    return (
+      <>
+        {pieces.map(({ item, qty }) => {
+          const [[id, back]] = Object.entries(salvage(item)) as [MaterialId, number][];
+          const marked = forgeLevel(player, item) > 0 || (player.progress.quality[item.id] ?? 0) > 0;
+          return row(
+            `apart-${item.id}`,
+            <ItemIcon item={item} size={36} />,
+            `${forgedName(player, item, lang)} x${qty}`,
+            <span className="journey-reward">
+              <span><MaterialIcon id={id} size={18} /> +{back} {MATERIALS[id][pt ? "namePt" : "name"]}</span>
+              {marked && qty === 1 ? <span className="is-missing">{pt ? "peça forjada" : "forged piece"}</span> : null}
+            </span>,
+            <button type="button" className="btn btn-compact" data-testid={`apart-go-${item.id}`} disabled={!inVillage} onClick={() => onAction({ type: "dismantle", itemId: item.id })}>
+              {pt ? "Desmontar" : "Take apart"}
+            </button>,
+          );
+        })}
+        <div className="faint">{pieces.length === 0 ? (pt ? "Nenhuma arma ou armadura sobrando na mochila. O que você está usando não aparece aqui." : "No spare weapon or armour in the bag. What you are wearing is not shown here.") : pt ? "Uma peça que não serve para você devolve cerca de um terço do material. A forja e as estrelas ficam guardadas para quando você tiver outra igual." : "A piece you cannot use gives back about a third of its material. Its forge level and stars wait for the next one like it."}</div>
+      </>
+    );
+  };
+
+  return (
+    <>
+      <div className="journey-tabs is-benches">
+        {BENCHES.map((entry) => (
+          <button key={entry.id} type="button" className={`btn btn-compact${bench === entry.id ? " is-active" : ""}`} aria-pressed={bench === entry.id} data-testid={`bench-${entry.id}`} onClick={() => setBench(entry.id)}>
+            {entry[lang]}
+          </button>
+        ))}
+      </div>
+      {bench === "make" ? make() : bench === "refine" ? refineBench() : bench === "tools" ? tools() : apart()}
+    </>
+  );
+}

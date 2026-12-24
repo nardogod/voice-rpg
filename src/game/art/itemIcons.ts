@@ -1,4 +1,5 @@
 import { Pix, hash, mix, shade } from "./pixelArt";
+import { LINES, LINE_IDS, MADE_SHAPES, RAW_SHAPES } from "../content/tiers";
 import type { ItemPalette, ItemShape, ItemVisual, MaterialId } from "../types";
 
 /**
@@ -333,6 +334,40 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
     p.solid(pelt, c.primary, 4).texture((x, y) => pelt(x, y) - 3.4, () => null).solid((x, y) => pelt(x, y) - 3, c.secondary, 5)
       .texture((x, y) => pelt(x, y) - 3, (x, y, color) => (hash(x, y, 42) > 0.84 ? mix(color, SHADOW, 0.3) : null));
   },
+  bar(p, c, metal) {
+    // Two ingots with a third across the top.
+    const ingot = (x: number, y: number) => {
+      p.solid(poly([x, y + 5], [x + 3, y], [x + 11, y], [x + 14, y + 5], [x + 14, y + 11], [x, y + 11]), c.primary, 2, metal)
+        .solid(poly([x + 3.4, y + 1], [x + 10.6, y + 1], [x + 12.6, y + 4.6], [x + 1.4, y + 4.6]), c.accent, 1, metal)
+        .solid(poly([x + 4.5, y + 6.6], [x + 9.5, y + 6.6], [x + 9.5, y + 8.8], [x + 4.5, y + 8.8]), c.secondary, 0.8);
+    };
+    ingot(2, 16);
+    ingot(16, 16);
+    ingot(9, 6);
+  },
+  plank(p, c) {
+    for (const [y, x] of [[21, 3], [14, 6], [7, 3]]) {
+      const board = poly([x, y + 2], [x + 3, y], [x + 23, y], [x + 23, y + 5], [x + 20, y + 7], [x, y + 7]);
+      p.solid(board, c.primary, 2).texture(board, grain).solid(poly([x, y + 2.4], [x + 3, y + 0.4], [x + 3, y + 5], [x, y + 6.8]), c.accent, 0.8).dots(c.secondary, [x + 7, y + 3], [x + 18, y + 3]);
+    }
+  },
+  cloth(p, c) {
+    // A folded bolt with a loose corner.
+    p.solid(poly([4, 18], [27, 18], [29, 27], [4, 27]), c.primary, 3).solid(poly([5, 11], [28, 11], [27, 18.5], [4, 18.5]), c.primary, 3).solid(poly([4, 6], [26, 6], [28, 11.5], [5, 11.5]), c.primary, 3)
+      .solid(poly([13, 5], [18, 5], [18, 27], [13, 27]), c.secondary, 1.4)
+      .solid(poly([20, 18], [28, 18], [24, 30]), c.accent, 2);
+  },
+  leather(p, c) {
+    // A rolled skin tied in the middle.
+    const roll = poly([3, 11], [6, 8], [27, 8], [29, 12], [29, 21], [26, 25], [6, 25], [3, 21]);
+    p.solid(roll, c.primary, 6).texture(roll, (_x, y, color) => (y % 6 === 0 ? mix(color, SHADOW, 0.3) : null))
+      .solid(oval(6, 16.5, 4, 8.4), c.accent, 2).solid(oval(6, 16.5, 2.2, 5), c.secondary, 1.4).solid(oval(6, 16.5, 1, 2.4), c.accent, 0.6)
+      .solid(poly([16, 7], [19, 7], [19, 26], [16, 26]), c.secondary, 1.2);
+  },
+  sickle(p, c, metal) {
+    const moon: Shape = (x, y) => Math.min(oval(16, 13, 11, 10)(x, y), -oval(13, 15.5, 9.4, 8.8)(x, y));
+    p.solid(line(9, 29, 13, 20, 2.6), c.secondary, 1.6).solid(moon, c.primary, 2, metal);
+  },
   ore(p, c) {
     p.solid(poly([12, 6], [20, 4], [25, 10], [23, 17], [12, 17], [8, 12]), c.primary, 5)
       .solid(poly([4, 17], [11, 13], [17, 18], [16, 26], [7, 28], [3, 23]), c.primary, 5)
@@ -492,9 +527,12 @@ export function buildItemIcon(visual: ItemVisual, quantity = 1): Pix {
   return icon;
 }
 
-export const MATERIAL_VISUALS: Record<MaterialId, ItemVisual> = {
-  hide: { shape: "hide", palette: { primary: "#8a5a38", secondary: "#c9976a", accent: "#e8c9a0" } },
-  ore: { shape: "ore", palette: { primary: "#6d6a75", secondary: "#c98a5a", accent: "#ffe2b8" } },
+const LADDER = Object.fromEntries(LINE_IDS.flatMap((line) => [
+  ...LINES[line].raw.map(({ id, palette }) => [id, { shape: RAW_SHAPES[line], palette }]),
+  ...LINES[line].made.map(({ id, palette }) => [id, { shape: MADE_SHAPES[line], palette, ...(line === "metal" ? { finish: "metal" } : {}) }]),
+])) as Partial<Record<MaterialId, ItemVisual>>;
+export const MATERIAL_VISUALS = {
+  ...LADDER,
   tusk: { shape: "tusk", palette: { primary: "#efe3c4", secondary: "#a8875a", accent: "#7a4a2c" } },
   silk: { shape: "silk", palette: { primary: "#dcd8ee", secondary: "#8a5a38", accent: "#ffffff" } },
   crest: { shape: "crest", palette: { primary: "#e0a83a", secondary: "#a86a1c", accent: "#e0364a" } },
@@ -504,19 +542,13 @@ export const MATERIAL_VISUALS: Record<MaterialId, ItemVisual> = {
   rune: { shape: "seal", palette: { primary: "#8a3a34", secondary: "#ffcf5a", accent: "#fff0a8" } },
   eye: { shape: "eye", palette: { primary: "#7ed957", secondary: "#3a2c5e", accent: "#e8364a" } },
   scale: { shape: "hide", palette: { primary: "#2f8f6a", secondary: "#8ff0b8", accent: "#ffe27a" } },
-  wood: { shape: "log", palette: { primary: "#a87446", secondary: "#6d482c", accent: "#e8c98a" } },
-  fiber: { shape: "silk", palette: { primary: "#d8d8a0", secondary: "#6fae4a", accent: "#f6f6d8" } },
-  blackore: { shape: "ore", palette: { primary: "#3a3448", secondary: "#8a5ad8", accent: "#ff8a3c" } },
-  ironwood: { shape: "log", palette: { primary: "#5a4a58", secondary: "#2f2630", accent: "#b7a7d8" } },
-  moonfiber: { shape: "silk", palette: { primary: "#8fb8e8", secondary: "#3a4a8a", accent: "#ffffff" } },
-  thickhide: { shape: "hide", palette: { primary: "#7a3f34", secondary: "#c98a6a", accent: "#ffcf8a" } },
   claw: { shape: "tusk", palette: { primary: "#6a5a66", secondary: "#2f2630", accent: "#c9976a" } },
   venom: { shape: "potion", palette: { primary: "#8fd23c", secondary: "#2f5a2c", accent: "#e4ff9a" } },
   horn: { shape: "horn", palette: { primary: "#d8b98a", secondary: "#7a4a2c", accent: "#fff0cf" } },
   gem: { shape: "ore", palette: { primary: "#3a8fb0", secondary: "#a8f0ff", accent: "#ffffff" } },
   bone: { shape: "bone", palette: { primary: "#e8e0cf", secondary: "#8a7a9a", accent: "#b06ad8" } },
   dust: { shape: "pouch", palette: { primary: "#4a8fd8", secondary: "#ff8a3c", accent: "#fff0a8" } },
-};
+} as Record<MaterialId, ItemVisual>;
 
 /** Faded shape for an empty equipment slot. */
 export function buildSlotIcon(shape: keyof typeof DRAW): Pix {

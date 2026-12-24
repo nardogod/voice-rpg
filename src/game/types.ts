@@ -88,6 +88,11 @@ export type DamageElement = "physical" | "energy" | "fire" | "death" | "earth" |
 export type ItemShape =
   | "key"
   | "log"
+  | "bar"
+  | "plank"
+  | "cloth"
+  | "leather"
+  | "sickle"
   | "dagger"
   | "helmet"
   | "hat"
@@ -131,7 +136,13 @@ export type ItemShape =
   | "tusk"
   | "silk"
   | "crest";
-export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale" | "wood" | "fiber" | "blackore" | "ironwood" | "moonfiber" | "thickhide" | "dust" | "claw" | "venom" | "horn" | "gem" | "bone";
+export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale" | "wood" | "fiber" | "blackore" | "ironwood" | "moonfiber" | "thickhide" | "dust" | "claw" | "venom" | "horn" | "gem" | "bone"
+  /** The steps of the ladder (content/tiers.ts): gathered, and refined in the workshop. */
+  | "silverore" | "starore" | "voidore" | "ironbar" | "silverbar" | "blackbar" | "starbar" | "voidbar" | "oak" | "amberwood" | "glasswood" | "plank" | "oakplank" | "ironplank" | "amberplank" | "glassplank" | "cotton" | "sunfiber" | "voidfiber" | "linen" | "cottoncloth" | "mooncloth" | "suncloth" | "voidcloth" | "furhide" | "scalehide" | "voidhide" | "leather" | "furleather" | "thickleather" | "scaleleather" | "voidleather";
+
+/** What the workshop works with, and the crafts one can learn there. */
+export type LineId = "metal" | "wood" | "cloth" | "leather";
+export type CraftId = "smithing" | "woodwork" | "tailoring" | "tanning" | "enchanting";
 export type TileType =
   | "grass"
   | "dark_grass"
@@ -509,8 +520,12 @@ export interface ProgressState {
   forge: Record<string, number>;
   contract: { templateId: string; required: number; progress: number; elite?: boolean } | null;
   contractsDone: number;
-  /** Total experience in the crafting trade. */
+  /** The single trade of old: `crafts` starts from it. */
   craftXp: number;
+  /** Experience in each craft of the workshop. */
+  crafts?: Partial<Record<CraftId, number>>;
+  /** Best tool made for each trade, from 1 to 5. */
+  tools?: Partial<Record<TradeId, number>>;
   /** Best quality crafted so far, by item id. */
   quality: Record<string, number>;
   /** Story and side quests: taken or finished. A quest that is not here was never accepted. */
@@ -537,6 +552,10 @@ export type JourneyAction =
   | { type: "contract_drop" }
   | { type: "forge"; itemId: string }
   | { type: "craft"; itemId: string }
+  /** Refines one material, or everything that can be refined when none is named. */
+  | { type: "refine"; material?: MaterialId; all?: boolean }
+  | { type: "tool"; trade: TradeId }
+  | { type: "dismantle"; itemId: string }
   | { type: "shop_buy"; itemId: string }
   | { type: "shop_sell"; itemId: string };
 
@@ -580,6 +599,8 @@ export interface PlayerState {
   spent?: Record<string, number>;
   /** Looks only: a woman when true. */
   girl?: boolean;
+  /** Away in an AFK dungeon, for a friend whose hunt is not known here. */
+  afk?: boolean;
   /** Mastered crafts, for a friend whose progress is not known here. */
   cape?: number;
   vocation: VocationId;

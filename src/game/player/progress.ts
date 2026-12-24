@@ -1,21 +1,33 @@
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
 import { canCarry, overweightMessage } from "./capacity";
-import { MAX_QUALITY, craftItem, craftableUpgrade } from "./crafting";
+import { CRAFT_IDS, MAX_QUALITY, craftItem, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
+import { HIDE_LEVELS, LINES, LINE_IDS, TIERS, TIER_NEEDS, lineOf, tierOf } from "../content/tiers";
 import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
 import { sanitizeMastery, trainMastery } from "./mastery";
 import { tradeSkill, trainTrade } from "./gathering";
 import { canMeet, questDrops, sanitizeStory, storyGoal } from "../adventure/story";
-import type { ItemDef, JourneyAction, JourneyTab, Lang, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
+import type { ItemDef, JourneyAction, JourneyTab, Lang, LineId, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
 
 /**
  * The long-term loop: hunt -> materials and gold -> forge -> a deeper zone -> the boss.
  * Contracts say what to hunt next, and the bestiary makes repeated hunts pay off.
  */
 
-export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromPt: string; from: string }> = {
-  hide: { name: "Hide", namePt: "Couro", from: "Beasts", fromPt: "Feras" },
-  ore: { name: "Iron Ore", namePt: "Minério de Ferro", from: "Dwarves and Skeletons", fromPt: "Anões e Esqueletos" },
+interface MaterialInfo { name: string; namePt: string; fromPt: string; from: string }
+const RAW_FROM: Record<LineId, (tier: number) => [pt: string, en: string]> = {
+  metal: (tier) => (tier === 0 ? ["Veios de ferro, anões e esqueletos", "Iron veins, dwarves and skeletons"] : [`Veios, Mineração ${TIER_NEEDS[tier]}`, `Veins, Mining ${TIER_NEEDS[tier]}`]),
+  wood: (tier) => [`Troncos, Lenha ${TIER_NEEDS[tier]}`, `Logs, Woodcutting ${TIER_NEEDS[tier]}`],
+  cloth: (tier) => [`Plantas, Colheita ${TIER_NEEDS[tier]}`, `Plants, Harvesting ${TIER_NEEDS[tier]}`],
+  leather: (tier) => (tier === 0 ? ["Feras", "Beasts"] : [`Feras de nível ${HIDE_LEVELS[tier]} ou mais, Esfola ${TIER_NEEDS[tier]}`, `Beasts of level ${HIDE_LEVELS[tier]} and up, Skinning ${TIER_NEEDS[tier]}`]),
+};
+const LADDER = Object.fromEntries(LINE_IDS.flatMap((line) => [
+  ...LINES[line].raw.map(({ id, pt, en }, tier) => [id, { name: en, namePt: pt, from: RAW_FROM[line](tier)[1], fromPt: RAW_FROM[line](tier)[0] }]),
+  ...LINES[line].made.map(({ id, pt, en }) => [id, { name: en, namePt: pt, from: "Workshop: refining", fromPt: "Oficina: refino" }]),
+])) as Partial<Record<MaterialId, MaterialInfo>>;
+
+export const MATERIALS = {
+  ...LADDER,
   tusk: { name: "Orc Tusk", namePt: "Presa de Orc", from: "Orcs and Minotaurs", fromPt: "Orcs e Minotauros" },
   silk: { name: "Spider Silk", namePt: "Seda de Aranha", from: "Spiders and Ghouls", fromPt: "Aranhas e Carniçais" },
   crest: { name: "Warlord Crest", namePt: "Brasão do Senhor da Guerra", from: "the Warlord and the Dragon", fromPt: "Senhor da Guerra e Dragão" },
@@ -25,12 +37,6 @@ export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromP
   ash: { name: "Eternal Ash", namePt: "Cinza Eterna", from: "the Forgotten Tomb, AFK", fromPt: "Tumba Esquecida, só no AFK" },
   rune: { name: "War Rune", namePt: "Runa de Guerra", from: "the War Camp, AFK", fromPt: "Acampamento de Guerra, só no AFK" },
   eye: { name: "Widow's Eye", namePt: "Olho da Viúva", from: "the Widow's Nest, AFK", fromPt: "Ninho da Viúva, só no AFK" },
-  wood: { name: "Wood", namePt: "Madeira", from: "Fallen logs", fromPt: "Troncos caídos" },
-  fiber: { name: "Fiber", namePt: "Fibra", from: "Flax plants", fromPt: "Pés de linho" },
-  blackore: { name: "Black Ore", namePt: "Minério Negro", from: "Dark veins, Mining 15", fromPt: "Veios negros, Mineração 15" },
-  ironwood: { name: "Ironwood", namePt: "Madeira de Ferro", from: "Iron logs, Woodcutting 15", fromPt: "Troncos de ferro, Lenha 15" },
-  moonfiber: { name: "Moon Fiber", namePt: "Fibra Lunar", from: "Moon flax, Harvesting 15", fromPt: "Linho lunar, Colheita 15" },
-  thickhide: { name: "Thick Hide", namePt: "Couro Grosso", from: "Great beasts, Skinning 15", fromPt: "Feras grandes, Esfola 15" },
   dust: { name: "Elemental Dust", namePt: "Poeira Elemental", from: "Monsters of level 5 and up", fromPt: "Monstros de nível 5 ou mais" },
   // Trophies, one for each family of monsters (content/trophies.ts).
   claw: { name: "Sharp Claw", namePt: "Garra Afiada", from: "Beasts and winged ones", fromPt: "Feras e alados" },
@@ -39,7 +45,7 @@ export const MATERIALS: Record<MaterialId, { name: string; namePt: string; fromP
   gem: { name: "Raw Gem", namePt: "Gema Bruta", from: "Dwarves, golems and lanterns", fromPt: "Anões, golens e lanternas" },
   bone: { name: "Cursed Bone", namePt: "Osso Amaldiçoado", from: "The undead", fromPt: "Mortos-vivos" },
   scale: { name: "Ancient Scale", namePt: "Escama Ancestral", from: "the Dragon Abyss, AFK", fromPt: "Abismo do Dragão, só no AFK" },
-};
+} as Record<MaterialId, MaterialInfo>;
 const DUNGEON_IDS = ["den", "mine", "tomb", "warcamp", "nest", "abyss"];
 
 export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
@@ -69,19 +75,19 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   vault_bat: ["ore", 1],
   reed_stalker: ["hide", 3],
   bandaged_king: ["silk", 2],
-  living_lantern: ["ore", 3],
-  bronze_scarab: ["ore", 4],
-  dune_harpy: ["hide", 5],
-  quarry_golem: ["ore", 6],
+  living_lantern: ["silverore", 1],
+  bronze_scarab: ["silverore", 2],
+  dune_harpy: ["furhide", 3],
+  quarry_golem: ["silverore", 4],
   velvet_vampire: ["silk", 4],
-  ember_newt: ["hide", 6],
-  cinder_bones: ["ore", 6],
+  ember_newt: ["thickhide", 2],
+  cinder_bones: ["blackore", 2],
   ash_hound: ["tusk", 4],
-  slag_giant: ["ore", 9],
+  slag_giant: ["blackore", 3],
   rime_weaver: ["silk", 6],
   mute_wraith: ["silk", 7],
-  frost_hydra: ["hide", 10],
-  elder_lantern: ["ore", 9],
+  frost_hydra: ["scalehide", 2],
+  elder_lantern: ["blackore", 3],
   hollow_priest: ["silk", 9],
   eclipse_lord: ["crest", 4],
   bell_ringer: ["silk", 5],
@@ -92,23 +98,23 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   bog_candle: ["fiber", 3],
   rust_moth: ["silk", 1],
   war_drummer: ["tusk", 3],
-  powder_keg: ["wood", 4],
-  sand_ray: ["hide", 5],
+  powder_keg: ["oak", 2],
+  sand_ray: ["furhide", 3],
   choir_of_teeth: ["silk", 3],
   bridge_ogre: ["tusk", 5],
-  coral_knight: ["blackore", 2],
-  drowned_bell: ["blackore", 2],
-  tide_serpent: ["thickhide", 3],
-  pearl_widow: ["moonfiber", 2],
-  glass_stag: ["thickhide", 3],
-  mirror_twin: ["moonfiber", 3],
-  thorn_gardener: ["ironwood", 3],
-  sun_moth: ["moonfiber", 3],
-  hourglass: ["blackore", 3],
-  void_hound: ["thickhide", 4],
-  broken_sentinel: ["blackore", 4],
-  star_eater: ["moonfiber", 4],
-  last_confessor: ["ironwood", 4],
+  coral_knight: ["starore", 2],
+  drowned_bell: ["starore", 2],
+  tide_serpent: ["scalehide", 3],
+  pearl_widow: ["sunfiber", 2],
+  glass_stag: ["scalehide", 3],
+  mirror_twin: ["sunfiber", 3],
+  thorn_gardener: ["amberwood", 3],
+  sun_moth: ["sunfiber", 3],
+  hourglass: ["voidore", 3],
+  void_hound: ["voidhide", 4],
+  broken_sentinel: ["voidore", 4],
+  star_eater: ["voidfiber", 4],
+  last_confessor: ["glasswood", 4],
   nameless_king: ["crest", 6],
 };
 
@@ -125,20 +131,28 @@ export function threatColor(monsterLevel: number, playerLevel: number): string {
   return above >= 2 ? "#ff5a4a" : above > 0 ? "#ff9f43" : above === 0 ? "#ffd84a" : "#7be08a";
 }
 
-export const MAX_FORGE = 5;
+/** Every piece reaches +5. What belongs to the two highest steps of the ladder goes on to +8. */
+export const FORGE_SOFT = 5;
+export const MAX_FORGE = 8;
 export const FORGE_DEF = 2;
 /** Forging a weapon adds attack; forging armour also adds strength, aim or magic. */
 export const FORGE_ATK = 3;
 export const FORGE_POWER = 3;
 export const QUALITY_POWER = 2;
+export const forgeCap = (item: ItemDef): number => (tierOf(item) >= 3 ? MAX_FORGE : FORGE_SOFT);
+/** What `level` steps are worth: the last three give less each. */
+const forgeWorth = (level: number, step: number): number => Math.min(level, FORGE_SOFT) * step + Math.max(0, level - FORGE_SOFT) * (step - 1);
 
-/** Each step needs materials from one zone deeper than the last. */
-const FORGE_COSTS: { gold: number; materials: Partial<Record<MaterialId, number>> }[] = [
-  { gold: 20, materials: { hide: 6 } },
-  { gold: 60, materials: { hide: 10, ore: 6 } },
-  { gold: 150, materials: { ore: 14, tusk: 8 } },
-  { gold: 350, materials: { tusk: 14, silk: 8, horn: 3 } },
-  { gold: 800, materials: { silk: 16, crest: 2, bone: 4 } },
+/** Each step asks for refined material of the piece's own line. A humble piece never asks for more than its own step of the ladder. */
+const FORGE_COSTS: { gold: number; tier: number; made: number; materials: Partial<Record<MaterialId, number>> }[] = [
+  { gold: 20, tier: 0, made: 0, materials: { hide: 6 } },
+  { gold: 60, tier: 0, made: 4, materials: {} },
+  { gold: 150, tier: 1, made: 4, materials: { tusk: 6 } },
+  { gold: 350, tier: 2, made: 4, materials: { silk: 6, horn: 3 } },
+  { gold: 800, tier: 3, made: 5, materials: { crest: 2, bone: 4 } },
+  { gold: 1600, tier: 3, made: 8, materials: { crest: 3, dust: 10 } },
+  { gold: 3000, tier: 4, made: 8, materials: { crest: 5, dust: 16, gem: 8 } },
+  { gold: 5000, tier: 4, made: 12, materials: { crest: 8, dust: 24, bone: 12 } },
 ];
 
 /** Damage against that monster. The third stage also finds more of its loot, and the last one is a mastery. */
@@ -205,7 +219,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     // Before the Depot held materials nothing was at risk: what an old save has starts out safe.
     materials: source.stored ? carried : {},
     stored: source.stored ? pick(source.stored, (id) => id in MATERIALS) : withOldLoad(carried, (source as { haul?: unknown }).haul),
-    forge: pick(source.forge, (id) => canForge(ITEMS[id]), MAX_FORGE),
+    forge: Object.fromEntries(Object.entries(pick(source.forge, (id) => canForge(ITEMS[id]), MAX_FORGE)).map(([id, level]) => [id, Math.min(level, forgeCap(ITEMS[id]))])),
     contract:
       saved && saved.templateId in MONSTERS && required > 0
         ? { templateId: saved.templateId, required, progress: count(saved.progress, required - 1), ...(saved.elite ? { elite: true } : {}) }
@@ -217,6 +231,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
+    ...filled("crafts", pick(source.crafts, (id) => (CRAFT_IDS as string[]).includes(id), 10_000_000)),
+    ...filled("tools", pick(source.tools, (id) => ["mining", "woodcutting", "harvesting", "skinning"].includes(id), TIERS)),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
     ...sanitizeMastery(source),
@@ -379,13 +395,13 @@ export function forgeLevel(player: PlayerState, item: ItemDef | null | undefined
 /** Points that forging and crafting quality add to the attack or defence of a piece. */
 export function gearBonus(player: PlayerState, item: ItemDef | null | undefined): number {
   if (!item) return 0;
-  return forgeLevel(player, item) * (item.kind === "weapon" ? FORGE_ATK : FORGE_DEF) + (player.progress?.quality[item.id] ?? 0);
+  return forgeWorth(forgeLevel(player, item), item.kind === "weapon" ? FORGE_ATK : FORGE_DEF) + (player.progress?.quality[item.id] ?? 0);
 }
 
 /** Strength, aim or magic a piece of armour gives: its own, plus what the forge and quality add. */
 export function gearPower(player: PlayerState, item: ItemDef | null | undefined): number {
   if (!item || item.kind === "weapon") return 0;
-  return (item.power ?? 0) + forgeLevel(player, item) * FORGE_POWER + (player.progress?.quality[item.id] ?? 0) * QUALITY_POWER;
+  return (item.power ?? 0) + forgeWorth(forgeLevel(player, item), FORGE_POWER) + (player.progress?.quality[item.id] ?? 0) * QUALITY_POWER;
 }
 
 /** Name of the attribute that gear power feeds. */
@@ -393,17 +409,21 @@ export function powerName(player: PlayerState): "ATK" | "ARQ" | "MAG" {
   return player.vocation === "knight" ? "ATK" : player.vocation === "archer" ? "ARQ" : "MAG";
 }
 
-export function forgeCost(level: number) {
-  return FORGE_COSTS[level] ?? null;
+export function forgeCost(item: ItemDef, level: number): { gold: number; materials: Partial<Record<MaterialId, number>> } | null {
+  const step = level < forgeCap(item) ? FORGE_COSTS[level] : undefined;
+  if (!step) return null;
+  const main = LINES[lineOf(item) ?? "metal"].made[Math.min(step.tier, tierOf(item))].id;
+  return { gold: step.gold, materials: step.made > 0 ? { [main]: step.made, ...step.materials } : step.materials };
 }
 
 export function forgeBonusText(player: PlayerState, item: ItemDef): string {
-  if (item.kind === "weapon") return `+${FORGE_ATK} ${player.vocation === "mage" || player.vocation === "healer" ? "MAG" : "ATK"}`;
-  return `+${FORGE_DEF} DEF +${FORGE_POWER} ${powerName(player)}`;
+  const less = forgeLevel(player, item) >= FORGE_SOFT ? 1 : 0;
+  if (item.kind === "weapon") return `+${FORGE_ATK - less} ${player.vocation === "mage" || player.vocation === "healer" ? "MAG" : "ATK"}`;
+  return `+${FORGE_DEF - less} DEF +${FORGE_POWER - less} ${powerName(player)}`;
 }
 
 export function canAffordForge(player: PlayerState, item: ItemDef): boolean {
-  const cost = forgeCost(forgeLevel(player, item));
+  const cost = forgeCost(item, forgeLevel(player, item));
   return Boolean(
     cost &&
       goldFromStacks(player.inventory) >= cost.gold &&
@@ -470,6 +490,9 @@ export function applyJourneyAction(
   }
 
   if (action.type === "craft") return craftItem(player, action.itemId, lang);
+  if (action.type === "refine") return refine(player, action.material ?? null, action.all === true, lang);
+  if (action.type === "tool") return makeTool(player, action.trade, lang);
+  if (action.type === "dismantle") return dismantle(player, action.itemId, lang);
 
   const item = ITEMS[action.itemId];
   if (!item) return fail("Item desconhecido.", "Unknown item.");
@@ -479,15 +502,13 @@ export function applyJourneyAction(
     const owned = player.inventory.some((entry) => entry.item.id === item.id) || Object.values(player.equipment).some((entry) => entry?.id === item.id);
     if (!owned || !canForge(item)) return fail(`${name} não pode ser forjado.`, `${name} cannot be forged.`);
     const level = forgeLevel(player, item);
-    const cost = forgeCost(level);
+    const cost = forgeCost(item, level);
     if (!cost) return fail(`${name} já está no máximo.`, `${name} is already at the maximum.`);
     if (!canAffordForge(player, item)) return fail(`Faltam materiais ou ouro para ${name} +${level + 1}.`, `Not enough materials or gold for ${name} +${level + 1}.`);
     const paid = spendMaterials(spendGoldValue(player, cost.gold)!, cost.materials)!;
-    return {
-      ok: true,
-      player: { ...paid, progress: { ...paid.progress, forge: { ...progress.forge, [item.id]: level + 1 } } },
-      message: pt ? `${name} agora é +${level + 1}!` : `${name} is now +${level + 1}!`,
-    };
+    const forged = { ...paid, progress: { ...paid.progress, forge: { ...progress.forge, [item.id]: level + 1 } } };
+    const trained = trainCraft(forged, LINES[lineOf(item) ?? "metal"].craft, 10 * (level + 1) ** 2, lang);
+    return { ok: true, player: trained.player, message: (pt ? `${name} agora é +${level + 1}!` : `${name} is now +${level + 1}!`) + trained.line };
   }
   if (action.type === "shop_buy") {
     if (!SHOP_ITEMS.includes(item.id)) return fail(`O Mercador não vende ${name}.`, `The Merchant does not sell ${name}.`);

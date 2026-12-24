@@ -4,7 +4,7 @@ import { INITIAL_SPAWNS, ITEMS, MONSTERS, VOCATIONS, BRANCHES } from "../content
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { createStarterDepot, getZoneAt, getZoneName, starterBackpackExtras } from "../helpers";
 import type { BranchId, Lang } from "../types";
-import { RECIPES } from "./crafting";
+import { CRAFTS, RECIPES } from "./crafting";
 import { SHOP_ITEMS } from "./progress";
 
 export type SourceKind = "craft" | "drop" | "quest" | "shop" | "dungeon" | "start";
@@ -19,7 +19,7 @@ const zoneOf = (templateId: string, lang: Lang): string => {
 function trace(): Map<string, ItemSource[]> {
   const found = new Map<string, ItemSource[]>();
   const add = (id: string, source: ItemSource) => found.set(id, [...(found.get(id) ?? []), source]);
-  for (const row of RECIPES) add(row.itemId, { kind: "craft", pt: `Oficina, Ofício ${row.trade}`, en: `Workshop, Trade ${row.trade}` });
+  for (const row of RECIPES) add(row.itemId, { kind: "craft", pt: `Oficina, ${CRAFTS[row.craft].pt} ${row.needs}`, en: `Workshop, ${CRAFTS[row.craft].en} ${row.needs}` });
   for (const id of SHOP_ITEMS) add(id, { kind: "shop", pt: `Mercador, ${ITEMS[id].value}g`, en: `Merchant, ${ITEMS[id].value}g` });
   for (const quest of QUESTS) {
     const gifts = (quest.reward.gear ?? []).flatMap((kind) => (kind === "weapon" ? Object.values(WAYFARER_ARMS).map(([id]) => id) : Object.values(WAYFARER).map((set) => set[kind])));

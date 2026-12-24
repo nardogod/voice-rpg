@@ -71,6 +71,8 @@ export interface PresencePacket {
   cape?: number;
   /** Looks only. Older versions do not send it. */
   girl?: boolean;
+  /** Away in an AFK dungeon. Older versions do not send it. */
+  afk?: boolean;
   updatedAt: number;
 }
 
@@ -434,7 +436,7 @@ export function newPacketId(prefix = "m"): string {
 
 export function presenceFromPlayer(
   player: PlayerState,
-  identity: { id: string; name: string },
+  identity: { id: string; name: string; afk?: boolean },
   now = Date.now(),
 ): PresencePacket {
   return {
@@ -454,6 +456,7 @@ export function presenceFromPlayer(
     light: activeLight(player, now),
     cape: capeTier(player),
     ...(player.girl ? { girl: true } : {}),
+    ...(identity.afk ? { afk: true } : {}),
     ...(player.run?.group ? { run: player.run.group } : {}),
     updatedAt: now,
   };
@@ -464,6 +467,7 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
   return {
     cape: peer.cape ?? 0,
     girl: peer.girl === true,
+    ...(peer.afk ? { afk: true } : {}),
     vocation: peer.vocation,
     branch: peer.branch,
     level: peer.level,
@@ -575,7 +579,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
     }
 
     if (row.type === "chat") {
