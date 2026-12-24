@@ -46,6 +46,12 @@ export function GearPanel({ app }: { app: App }) {
           bagOpenRef.current = true;
           setBagOpen(true);
         }}
+        onShowCraft={() => {
+          setHudContainer("craft");
+          setHudSelection(null);
+          bagOpenRef.current = true;
+          setBagOpen(true);
+        }}
         onShowDepot={() => {
           if (!inVillage) {
             runAction({

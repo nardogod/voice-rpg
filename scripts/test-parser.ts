@@ -378,6 +378,9 @@ const cases: Case[] = [
     expect: (cmd) => cmd?.type === "class_switch" && cmd.vocation === "archer" && cmd.branch === "hunter",
   },
   { input: "abrir depot", describe: "abrir depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
+  { input: "bolsa de criação", describe: "the crafting bag opens by its name", expect: (cmd) => cmd?.type === "craft_open" },
+  { input: "materiais", describe: "materiais opens the crafting bag", expect: (cmd) => cmd?.type === "craft_open" },
+  { input: "abrir bolsa", describe: "abrir bolsa still opens the bag", expect: (cmd) => cmd?.type === "hud_expand" || cmd?.type === "bag_open" },
   { input: "depot", describe: "depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
   { input: "ver depot", describe: "ver depot opens the depot", expect: (cmd) => cmd?.type === "depot_open" },
   {

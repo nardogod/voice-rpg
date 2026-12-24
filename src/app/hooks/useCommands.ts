@@ -232,6 +232,16 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         speak(msg);
         return msg;
       }
+      if (parsed.type === "craft_open") {
+        hudMinimizedRef.current = false;
+        setHudMinimized(false);
+        bagOpenRef.current = true;
+        setBagOpen(true);
+        setHudContainer("craft");
+        const msg = curLang === "pt" ? "Bolsa de criação aberta." : "Crafting bag opened.";
+        speak(msg);
+        return msg;
+      }
       if (parsed.type === "bag_toggle") {
         if (hudMinimizedRef.current) {
           hudMinimizedRef.current = false;
@@ -364,6 +374,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       parsed.type === "map_open" ||
       parsed.type === "map_close" ||
       parsed.type === "bag_open" ||
+      parsed.type === "craft_open" ||
       parsed.type === "bag_close" ||
       parsed.type === "bag_toggle" ||
       parsed.type === "hud_minimize" ||

@@ -491,6 +491,11 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   ) {
     return { type: "voice_expand" };
   }
+  // Before the bag, whose words are part of these.
+  if (/^(?:abrir |ver |mostrar |open |show |see )?(?:a |o |os |the )?(?:(?:bolsa|mochila) de (?:criacao|craft|materiais)|criacao|materiais|craft(?:ing)? bag|materials)$/.test(norm)) {
+    return { type: "craft_open" };
+  }
+
   if (
     /\b(minimizar(?: (?:os |a |o )?(?:itens|bag|bolsa|mochila))?|esconder (?:os |a |o )?(?:itens|bolsa|bag|mochila)|fechar (?:os |a |o )?(?:itens|bag|bolsa|mochila)|minimize(?: (?:the )?(?:items|bag|backpack))?|hide (?:the )?(?:items|bag|backpack)|close (?:the )?(?:bag|backpack|items))\b/.test(
       norm,

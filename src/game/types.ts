@@ -694,6 +694,7 @@ export type ParsedCommand =
   | { type: "map_open" }
   | { type: "map_close" }
   | { type: "bag_open" }
+  | { type: "craft_open" }
   | { type: "bag_close" }
   | { type: "bag_toggle" }
   | { type: "hud_minimize" }
