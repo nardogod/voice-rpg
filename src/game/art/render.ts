@@ -149,7 +149,7 @@ const HIT_MS = 170;
 const LUNGE_MS = 190;
 const SWING_MS = 260;
 const PUFF_MS = 620;
-const MELEE = new Set(["slash", "blunt", "bleed_slash", "shield_wave"]);
+const MELEE = new Set(["slash", "blunt", "bleed_slash", "shield_wave", "fire_shield", "storm_shield", "ice_shield"]);
 const wounds = new Map<string, { hp: number; at: number; loss: number; thrown: boolean }>();
 
 /** 1 right after losing health, fading to 0. */
@@ -871,7 +871,7 @@ export function renderWorld(
       if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, py + 4, now, false, markOf(m));
       continue;
     }
-    for (const aura of aurasOf(m.uid, active, state.effects, state.player.branch, now)) drawAura(ctx, aura, px, py, now);
+    for (const aura of aurasOf(m.uid, active, state.effects, state.player, now)) drawAura(ctx, aura, px, py, now);
     const top = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
     drawHealthBar(ctx, px, top - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
     const level = MONSTER_LEVEL[m.templateId];

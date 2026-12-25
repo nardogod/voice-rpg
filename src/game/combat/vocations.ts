@@ -1,4 +1,4 @@
-import { pathCooldown, pathPower } from "./paths";
+import { onPath, pathCooldown, pathPower, pierces } from "./paths";
 import { BRANCHES, MONSTERS, VOCATIONS } from "../content/data";
 import {
   addInventoryItem,
@@ -341,8 +341,9 @@ function perTurn(base: number, level: number): number {
 }
 
 /** Guard and elements decide how much of a hit a monster takes. Energy goes straight through a guard. */
-export function foeFactor(effects: CombatEffects, element: DamageElement, templateId?: string): number {
-  return (effects.foeGuard > 0 && element !== "energy" ? GUARDED : 1) * elementFactor(element, templateId);
+export function foeFactor(effects: CombatEffects, element: DamageElement, templateId?: string, through = false): number {
+  const factor = elementFactor(element, templateId);
+  return (effects.foeGuard > 0 && element !== "energy" ? GUARDED : 1) * (through ? Math.max(1, factor) : factor);
 }
 
 /** Final damage of a basic attack once buffs, marks and the monster are counted. */
@@ -389,7 +390,7 @@ export function spellHit(
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
   const fuelled = spell.effect === "combust" && (effects.burnTicks > 0 || effects.weakTicks > 0 || effects.snareTicks > 0 || effects.poisonTicks > 0) ? COMBUST_BONUS : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (1 + (caster ? perkSum(caster, "spell") : 0) / 100) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId)) + detonation(caster, effects, spell, monster.templateId);
+  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (1 + (caster ? perkSum(caster, "spell") : 0) / 100) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId, pierces(caster, spellElement(spell)))) + detonation(caster, effects, spell, monster.templateId);
 }
 
 export function drainedHealth(spell: SpellDef, damage: number, caster?: PlayerState): number {
@@ -442,6 +443,7 @@ export function strongestSpell(player: PlayerState, effects: CombatEffects): Spe
   const ready = BRANCHES[player.branch].spells.filter(
     (spell) =>
       spell.kind === "damage" &&
+      onPath(player, spell.id) &&
       spell.effect !== "blind" &&
       player.learnedSpells.includes(spell.id) &&
       player.mana >= spell.manaCost &&

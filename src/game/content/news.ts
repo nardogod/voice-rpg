@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-paths",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "O Caminho Muda Tudo", en: "The Path Changes Everything" },
+    groups: [
+      {
+        title: { pt: "Elemental", en: "Elemental" },
+        lines: {
+          pt: ["Escolher Fogo, Raio ou Gelo agora muda o livro inteiro: as magias de ataque e o escudo viram daquele elemento, com nome, palavra e visual próprios.", "O que você já aprendeu vai junto quando troca de caminho.", "Quem segue um caminho atravessa a resistência dos monstros ao próprio elemento.", "As palavras antigas continuam valendo: dizer \"Flama\" no caminho do Gelo lança Cristal."],
+          en: ["Choosing Fire, Lightning or Ice now changes the whole book: the attack spells and the shield turn to that element, with a name, words and a look of their own.", "What you already learned comes along when you change paths.", "Whoever walks a path goes through the monsters' resistance to that element.", "The old words still work: saying \"Flama\" on the path of Ice casts Cristal."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-act-1",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Ato I: O Nome Riscado", en: "Act I: The Struck Name" },

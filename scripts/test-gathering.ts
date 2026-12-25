@@ -1,8 +1,12 @@
+import { SPELL_KEYS } from "../src/game/ui/SpellBar.tsx";
+import { findTrainerSpell } from "../src/game/player/spells.ts";
+import { POWER_WORDS } from "../src/game/voice/powerWords.ts";
+import { spellElement } from "../src/game/combat/elements.ts";
 import { fromOldMap as was } from "../src/game/content/world.ts";
 import { LINES, LINE_IDS, TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { ownedMaterial, spendMaterials, storeMaterials } from "../src/game/player/materials.ts";
 import { maxCap } from "../src/game/player/capacity.ts";
-import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/combat/paths.ts";
+import { FORMS, bookOf, inForm, PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/combat/paths.ts";
 import { castRecall, recallPrice } from "../src/game/combat/escape.ts";
 import { equipBlock } from "../src/game/combat/weapons.ts";
 import { BRANCHES, GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
@@ -118,7 +122,18 @@ check(fire.ok && !choosePath(fire.player, "ice", "pt").ok && !choosePath({ ...ma
 const turned = choosePath({ ...fire.player, progress: { ...fire.player.progress, materials: { dust: PATH_DUST } } }, "ice", "pt");
 check(turned.ok && turned.player.progress.materials.dust === 0, "changing takes dust");
 const all = { ...fire.player, learnedSpells: BRANCHES.elemental.spells.map((spell) => spell.id) };
-check(hasLearnedSpell(all, "meteor") && !hasLearnedSpell(all, "white_silence") && hasLearnedSpell(all, "ice_spike"), "the path decides the strong spells, not the first ones");
+check(hasLearnedSpell(all, "meteor") && !hasLearnedSpell(all, "white_silence") && hasLearnedSpell(all, "ember_lance") && !hasLearnedSpell(all, "ice_spike") && hasLearnedSpell(all, "prism"), "the path decides the whole book");
+const young = { ...mage, learnedSpells: ["exura", "fireball", "ice_spike", "magic_shield"] };
+const iced = choosePath(young, "ice", "pt").player;
+check(["ice_orb", "ice_spike", "ice_shield"].every((id) => hasLearnedSpell(iced, id)) && !hasLearnedSpell(iced, "ice_ray") && !hasLearnedSpell(iced, "fireball"), "what was learned takes the shape of the path, and nothing else comes for free", iced.learnedSpells);
+const back = choosePath({ ...iced, progress: { ...iced.progress, materials: { dust: PATH_DUST } } }, "fire", "pt").player;
+check(["fireball", "ember_lance", "flame_shield"].every((id) => hasLearnedSpell(back, id)), "and changes again with the next one", back.learnedSpells);
+for (const path of PATH_IDS) {
+  const walker = { ...mage, progress: { ...mage.progress, path } };
+  const book = bookOf(walker);
+  check(book.filter((spell) => spell.kind === "damage" && spell.id !== "unravel").every((spell) => spellElement(spell) === PATHS[path].element) && new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.length && book.length <= SPELL_KEYS.length, `${path}: every attack is of its element, with words and a key of its own`, book.map((spell) => spell.id));
+  check(book.every((spell) => trainerCatalogFor(walker).some((entry) => entry.spell === spell)) && inForm(walker, BRANCHES.elemental.spells[0]).id === FORMS.fireball[path] && findTrainerSpell(walker, "Flama")?.spell.id === FORMS.fireball[path], `${path}: the trainer teaches it, and the old words still work`);
+}
 check(PATH_IDS.every((path) => PATHS[path].spells.length === 4 && PATHS[path].spells.every((id) => BRANCHES.elemental.spells.some((spell) => spell.id === id))), "four spells on each path");
 check(!trainerCatalogFor(all).some((entry) => entry.spell.id === "winter_crown"), "the trainer only offers what can be used");
 const power = PATH_IDS.map((path) => strength(hero("elemental", 12, 2, true, true, path)));

@@ -71,7 +71,7 @@ const FX_LIGHT: Partial<Record<CombatFxKind, string>> = {
   poison_bubbles: "#8ad05a",
   heal_sparkles: "#a0ffb8",
   regen_sparkles: "#a0ffb8",
-  shield_wave: "#8ac8ff",
+  shield_wave: "#8ac8ff", fire_shield: "#ff9a4a", storm_shield: "#ffe680", ice_shield: "#8fe0ff",
   level_up: "#ffe28a",
   blessing: "#ffc87a",
   frost: "#9ad8ff",

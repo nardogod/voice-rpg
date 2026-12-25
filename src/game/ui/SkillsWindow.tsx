@@ -1,5 +1,6 @@
+import { BRANCHES } from "../content/data";
 import { ownedMaterial } from "../player/materials";
-import { PATHS, PATH_DUST, PATH_IDS, PATH_LEVEL } from "../combat/paths";
+import { FORMS, PATHS, PATH_DUST, PATH_IDS, PATH_LEVEL } from "../combat/paths";
 import { aidRange } from "../combat/coop";
 import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
@@ -181,12 +182,19 @@ export function SkillsWindow({
     const paths = player.branch === "elemental" && player.level >= PATH_LEVEL ? (
       <>
         <h3 className="skill-section">{player.progress.path ? (pt ? `Seu caminho: ${PATHS[player.progress.path].pt}` : `Your path: ${PATHS[player.progress.path].en}`) : pt ? "Escolha o seu caminho" : "Choose your path"}</h3>
+        {player.progress.path ? null : <p className="muted">{pt ? "O caminho muda todas as suas magias de ataque e o escudo. O que você já aprendeu vai junto." : "The path changes all your attack spells and the shield. What you already learned comes along."}</p>}
         {PATH_IDS.map((id) => (
           <div key={id} className="journey-row is-slim" data-testid={`path-${id}`}>
             <SpellIcon spellId={PATHS[id].spells[0]} size={32} />
             <div className="journey-copy">
               <strong>{PATHS[id][lang]}</strong>
               <span className="spell-note">{PATHS[id].gift[lang]}</span>
+              <span className="path-spells" data-testid={`path-spells-${id}`}>
+                {[...Object.values(FORMS).map((forms) => forms[id]), ...PATHS[id].spells].map((spellId) => {
+                  const spell = BRANCHES.elemental.spells.find((entry) => entry.id === spellId)!;
+                  return <span key={spellId} title={`${pt ? spell.namePt : spell.name} · ${pt ? "Nível" : "Level"} ${spell.level ?? 2}`}><SpellIcon spellId={spellId} size={24} /></span>;
+                })}
+              </span>
             </div>
             {player.progress.path === id ? (
               <span className="spell-note">{pt ? "Escolhido" : "Chosen"}</span>

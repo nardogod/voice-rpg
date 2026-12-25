@@ -98,6 +98,8 @@ export interface Outcome {
 
 export function outcome(branch: BranchId, monsterId: string, level: number, forge: number, geared: Gear, spells = true): Outcome {
   const start = hero(branch, level, forge, geared, spells);
+  // Each pairing has its own luck: a change in one class never shifts the numbers of another.
+  seed = [...`${branch}${monsterId}${level}`].reduce((sum, letter) => Math.imul(sum, 31) + letter.charCodeAt(0), 11);
   return HEAL_BELOW.map((limit) => {
     const wins: number[] = [];
     for (let i = 0; i < FIGHTS; i += 1) {

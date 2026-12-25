@@ -102,5 +102,7 @@ export function walkPath(ctx: ActionContext, action: ActionOf<"choose_path">): G
   const result = choosePath(prev.player, action.path, curLang);
   ctx.spoken = result.message;
   ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  const { x, y } = result.player;
+  if (result.ok) ctx.app.pushCombatFx(({ fire: "fire_shield", lightning: "storm_shield", ice: "ice_shield" } as const)[action.path], x, y, x, y, 3);
   return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "loot" : "blocked", result.message), nextLogId: ctx.logId };
 }

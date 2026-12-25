@@ -13,6 +13,7 @@ import { withBestiaryBonus } from "../../game/player/progress";
 import { playBlockedSfx, playSkillUpSfx, playSpellSfx, playVictorySfx } from "../../game/audio/sfx";
 import { trainMagic } from "../../game/player/skills";
 import { spellBlurb } from "../../game/player/skillTree";
+import { inForm } from "../../game/combat/paths";
 import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells";
 import { healPowerBonus, spellPowerBonus } from "../../game/combat/stats";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
@@ -33,7 +34,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     partyRef, peersRef, handleVictory, clearCombatTimers,
   } = ctx.app;
 
-  const sp = action.spell;
+  const sp = inForm(ctx.prev.player, action.spell);
   const spName = curLang === "pt" ? sp.namePt : sp.name;
 
   if (!hasLearnedSpell(prev.player, sp.id)) {

@@ -12,7 +12,7 @@ import type { App } from "../useGame";
 
 /** Spells and the next goal. What is active in the fight shows over the map (BuffStrip). */
 export function SpellPanel({ app }: { app: App }) {
-  const { game, lang, branch, activeMonster, runAction, castPartySpell, castExetaRes, openJourney } = app;
+  const { game, lang, activeMonster, runAction, castPartySpell, castExetaRes, openJourney } = app;
   const wide = useWide();
   const recallCost = lang === "pt" ? `Mana toda, ${recallPrice(game.player)} ouro` : `All mana, ${recallPrice(game.player)} gold`;
 
@@ -20,7 +20,6 @@ export function SpellPanel({ app }: { app: App }) {
     <>
       <SpellBar
         game={game}
-        branch={branch}
         lang={lang}
         partySpells={[
           { id: RECALL_ID, name: POWER_WORDS.recall, manaCost: recallMana(game.player), dim: Boolean(activeMonster) || recallMinutes(game.player, Date.now()) > 0, note: recallMinutes(game.player, Date.now()) > 0 ? `${recallMinutes(game.player, Date.now())} min` : wide ? `${recallPrice(game.player)}g` : recallCost, hint: recallCost, tool: true, cast: () => runAction({ type: "recall" }) },

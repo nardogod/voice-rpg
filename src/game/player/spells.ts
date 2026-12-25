@@ -1,4 +1,4 @@
-import { PATHS, onPath, pathOfSpell } from "../combat/paths";
+import { PATHS, inForm, onPath, pathOfSpell } from "../combat/paths";
 import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../content/data";
 import { spendGoldValue, goldFromStacks } from "./coins";
 import { findSpellInList, isCityZone, normalizeText } from "../helpers";
@@ -88,6 +88,9 @@ export function findTrainerSpell(player: PlayerState, query: string): TrainerSpe
   const q = normalizeText(query);
   if (!q) return null;
   const catalog = trainerCatalogFor(player);
+  const asked = spellByPower(BRANCHES[player.branch].spells, q) ?? findSpellInList(BRANCHES[player.branch].spells, q);
+  const turned = asked && inForm(player, asked);
+  if (asked && turned !== asked) return catalog.find((entry) => entry.spell === turned) ?? null;
   const offered = catalog.map((entry) => entry.spell);
   const said = spellByPower(offered, q) ?? findSpellInList(offered, q);
   const match = said ?? catalog.find(({ spell }) => [spell.id, spell.name, spell.namePt, ...spell.aliases].some((name) => normalizeText(name).includes(q)))?.spell;

@@ -65,7 +65,12 @@ const landsAt = (fx: Fx) => 0.42 / STRETCH[step(fx.power)];
 /** Kinds that are cast: their colour lights a circle on the ground. */
 const CAST: Partial<Record<CombatFxKind, string>> = {
   energy_bolt: "#7ab8ff", fire_bolt: "#ff8a3a", fire_burst: "#ff7a2a", death_bolt: "#b070ff", earth_bolt: "#8ad05a", poison_bubbles: "#7ade5a",
-  ice_bolt: "#8fe0ff", frost: "#8fe0ff", lightning: "#a9b8ff", sigil: "#c890ff", heal_sparkles: "#ffe08a", regen_sparkles: "#8affb0", shield_wave: "#ffd070", level_up: "#ffd860", blessing: "#ff9a4a",
+  ice_bolt: "#8fe0ff", frost: "#8fe0ff", lightning: "#a9b8ff", sigil: "#c890ff", heal_sparkles: "#ffe08a", regen_sparkles: "#8affb0", shield_wave: "#ffd070", fire_shield: "#ff7a2a", storm_shield: "#ffe45c", ice_shield: "#8fe0ff", level_up: "#ffd860", blessing: "#ff9a4a",
+};
+
+/** The protections: the light of the dome, its edge, and the pieces that turn around it. */
+const SHIELD: Partial<Record<CombatFxKind, [string, string, string]>> = {
+  shield_wave: ["#ffd070", "#ffc850", "#ffe8a8"], fire_shield: ["#ff8a3a", "#ff5a1c", "#ffd08a"], storm_shield: ["#ffe45c", "#c39bff", "#ffffff"], ice_shield: ["#8fe0ff", "#5ab8f0", "#eaffff"],
 };
 
 /** A circle of runes lying on the ground: two rings that turn against each other and a star inside. */
@@ -479,17 +484,21 @@ function grandeur(ctx: CanvasRenderingContext2D, fx: Fx, from: Spot, to: Spot, a
       }
       break;
     }
-    case "shield_wave": {
+    case "shield_wave":
+    case "fire_shield":
+    case "storm_shield":
+    case "ice_shield": {
+      const [light, , piece] = SHIELD[fx.kind]!;
       // A dome of light over whoever is protected.
       const rise = out(Math.min(1, p * 3)) * (1 - between(p, 0.7, 1));
       const wide = 21 + power * 4;
-      glow(ctx, to.cx, to.cy - 4, wide * 1.4, "#ffd070", rise * 0.3);
-      for (const lean of power === 1 ? [1] : [1, 0.5]) beam(ctx, () => ctx.ellipse(to.cx, to.cy + 11, wide * lean, wide * 1.45, 0, Math.PI, Math.PI * 2), "#ffd070", 1.1, rise * lean);
+      glow(ctx, to.cx, to.cy - 4, wide * 1.4, light, rise * 0.3);
+      for (const lean of power === 1 ? [1] : [1, 0.5]) beam(ctx, () => ctx.ellipse(to.cx, to.cy + 11, wide * lean, wide * 1.45, 0, Math.PI, Math.PI * 2), light, 1.1, rise * lean);
       for (let i = 0; i < power * 3; i += 1) {
         const angle = (i / (power * 3)) * Math.PI * 2 + p * 5;
         const x = to.cx + Math.cos(angle) * wide * 1.2;
         const y = to.cy + 6 + Math.sin(angle) * wide * 0.45;
-        beam(ctx, () => { ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 3); }, "#ffe8a8", 2.4, rise);
+        beam(ctx, () => { ctx.moveTo(x, y - 9); ctx.lineTo(x, y + 3); }, piece, 2.4, rise);
       }
       break;
     }
@@ -643,14 +652,18 @@ export function drawCombatFx(ctx: CanvasRenderingContext2D, fx: Fx, nowMs: numbe
       sparks(ctx, to, after, ["#ffe0a0", "#ffffff"], 10, seed, 26);
       break;
     }
-    case "shield_wave": {
+    case "shield_wave":
+    case "fire_shield":
+    case "storm_shield":
+    case "ice_shield": {
+      const [light, edge, piece] = SHIELD[fx.kind]!;
       const q = out(p);
       for (const late of [0, 0.18]) {
         const t = between(p, late, 1);
-        beam(ctx, () => ctx.ellipse(to.cx, to.cy + 6, (6 + out(t) * 26) * size, (6 + out(t) * 26) * 0.66 * size, 0, 0, Math.PI * 2), "#ffc850", 3.4 * (1 - t), 1 - t);
+        beam(ctx, () => ctx.ellipse(to.cx, to.cy + 6, (6 + out(t) * 26) * size, (6 + out(t) * 26) * 0.66 * size, 0, 0, Math.PI * 2), edge, 3.4 * (1 - t), 1 - t);
       }
-      glow(ctx, to.cx, to.cy, 26 * q, "#ffd070", (1 - p) * 0.8);
-      sparks(ctx, to, p, ["#ffe8a8", "#ffc040"], 9, seed, 30, 2);
+      glow(ctx, to.cx, to.cy, 26 * q, light, (1 - p) * 0.8);
+      sparks(ctx, to, p, [piece, edge], 9, seed, 30, 2);
       break;
     }
     case "sigil": {

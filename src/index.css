@@ -1091,6 +1091,8 @@ input {
   font-weight: 700;
 }
 
+.path-spells { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.path-spells svg { display: block; }
 .spell-note {
   color: var(--text-secondary);
   font-size: 12px;

@@ -1,6 +1,7 @@
 import { ALL_SPELLS, BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../src/game/content/data.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { POWER_WORDS, hasLongerPower, hearPower, pickGuess, soundKey } from "../src/game/voice/powerWords.ts";
+import { sameSpell } from "../src/game/combat/paths.ts";
 import { buildContinuousTranscript } from "../src/game/voice/speech.ts";
 import type { BranchId, SpellDef } from "../src/game/types.ts";
 
@@ -22,8 +23,9 @@ const casts = (text: string, branch: BranchId, lang: "pt" | "en" = "pt") => {
 for (const id of Object.keys(BRANCHES) as BranchId[]) {
   const lights = LIGHT_SPELLS.filter((entry) => entry.vocations.includes(BRANCHES[id].vocation)).map((entry) => entry.spell);
   const book: SpellDef[] = [STARTER_SPELL, ...lights, ...BRANCHES[id].spells];
-  assert(new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.length, `${id}: no two spells share their words`);
-  const wrong = book.flatMap((spell) => (["pt", "en"] as const).filter((lang) => casts(POWER_WORDS[spell.id], id, lang) !== spell.id).map((lang) => [spell.id, lang, casts(POWER_WORDS[spell.id], id, lang)]));
+  const shield = (spellId: string) => sameSpell(spellId, "magic_shield");
+  assert(new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.filter((spell) => !shield(spell.id) || spell.id === "magic_shield").length, `${id}: no two spells share their words`);
+  const wrong = book.flatMap((spell) => (["pt", "en"] as const).filter((lang) => { const got = casts(POWER_WORDS[spell.id], id, lang); return got !== spell.id && !(shield(spell.id) && shield(String(got))); }).map((lang) => [spell.id, lang, casts(POWER_WORDS[spell.id], id, lang)]));
   assert(wrong.length === 0, `${id}: saying the words casts the right spell`, wrong);
   const names = book.filter((spell) => casts(spell.namePt, id) !== spell.id || casts(spell.name, id, "en") !== spell.id).map((spell) => [spell.id, casts(spell.namePt, id), casts(spell.name, id, "en")]);
   assert(names.length === 0, `${id}: the plain names still work`, names);

@@ -1,3 +1,4 @@
+import { sameSpell } from "../combat/paths";
 import { BRANCHES, VOCATIONS } from "../content/data";
 import { wordsFor } from "./powerWords";
 import type { BranchId, Lang, VocationId } from "../types";
@@ -34,7 +35,8 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
       ...spells
         .slice(0, 2)
         .map((spell, index) => ({ spell, n: index + 2 }))
-        .filter(({ spell }) => ctx.learnedSpells.includes(spell.id))
+        .map(({ spell, n }) => ({ spell: spells.find((entry) => ctx.learnedSpells.includes(entry.id) && sameSpell(entry.id, spell.id)) ?? null, n }))
+        .flatMap(({ spell, n }) => (spell ? [{ spell, n }] : []))
         .map(({ spell, n }) => ({ n, label: `${wordsFor(spell, pt)} (${spell.manaCost} MP)`, say: String(n) })),
       { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
       { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },

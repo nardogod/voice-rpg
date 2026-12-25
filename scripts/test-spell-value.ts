@@ -22,9 +22,11 @@ function seeded(seed: number): () => number {
 const knowing = (player: PlayerState, learnedSpells: string[]) => strength({ ...player, learnedSpells });
 
 for (const branch of asked.length > 0 ? asked : (Object.keys(BRANCHES) as BranchId[])) {
-  const full = hero(branch, 12, 4, true);
+  for (const path of branch === "elemental" ? (["fire", "lightning", "ice"] as const) : (["fire"] as const)) {
+  const full = hero(branch, 12, 4, true, true, path);
   for (const { spell, requiredLevel: level } of trainerCatalogFor(full).filter((offer) => BRANCHES[branch].spells.includes(offer.spell) && offer.spell.effect !== "prism")) {
-    const player = hero(branch, level, level >= 10 ? 3 : level >= 7 ? 1 : 0, level >= 7);
+    // No path opens before level 5.
+    const player = hero(branch, branch === "elemental" ? Math.max(5, level) : level, level >= 10 ? 3 : level >= 7 ? 1 : 0, level >= 7, true, path);
     // The spells of levels 16 and 22 are measured by the blow itself: no orc lasts long enough by then.
     // Spells that give mana show in what is left after a fight.
     if (spell.effect === "meditate" || spell.effect === "tap") {
@@ -57,6 +59,7 @@ for (const branch of asked.length > 0 ? asked : (Object.keys(BRANCHES) as Branch
     const ok = Math.max(alone, kit) >= WORTH;
     if (!ok) failed += 1;
     console.log(`${ok ? "PASS" : "FAIL"}  ${branch}: ${spell.id} beats a monster ${alone}% stronger${alone < WORTH ? ` (${kit}% in the full kit)` : ""}`);
+  }
   }
 }
 if (failed > 0) process.exit(1);

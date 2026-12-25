@@ -1,6 +1,6 @@
 import { beam, glow, star } from "./glow";
 import { ART_SCALE, hash } from "./pixelArt";
-import type { CombatEffects, DamageElement, BranchId } from "../types";
+import type { CombatEffects, DamageElement, PlayerState } from "../types";
 
 /**
  * What a spell leaves on a monster: flames, ice, sparks. A hit shows for a moment, and a lasting
@@ -17,7 +17,7 @@ export function markElement(uid: string, element: DamageElement, now = performan
   hits.set(uid, { aura: element, until: now + HIT_MS });
 }
 
-export function aurasOf(uid: string, active: boolean, effects: CombatEffects, branch: BranchId, now: number): Aura[] {
+export function aurasOf(uid: string, active: boolean, effects: CombatEffects, { branch, progress }: Pick<PlayerState, "branch" | "progress">, now: number): Aura[] {
   const list = new Set<Aura>();
   const hit = hits.get(uid);
   if (hit && hit.until > now) list.add(hit.aura);
@@ -25,7 +25,7 @@ export function aurasOf(uid: string, active: boolean, effects: CombatEffects, br
     if (effects.burnTicks > 0) list.add("fire");
     if (effects.poisonTicks > 0) list.add("earth");
     if (effects.bleedTicks > 0) list.add("blood");
-    if (effects.weakTicks > 0) list.add(branch === "elemental" ? "ice" : branch === "naturalist" ? "roots" : "weak");
+    if (effects.weakTicks > 0) list.add(branch === "elemental" && (progress.path ?? "ice") === "ice" ? "ice" : branch === "naturalist" ? "roots" : "weak");
     if (effects.snareTicks > 0) list.add("roots");
     if (effects.blindTicks > 0 || effects.dazeActions > 0) list.add("stun");
     if (effects.markTicks > 0) list.add("mark");

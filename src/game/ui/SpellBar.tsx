@@ -4,7 +4,8 @@ import { wordsFor } from "../voice/powerWords";
 import { hasLearnedSpell } from "../player/spells";
 import { AREAS, areaText } from "../content/areas";
 import { SpellIcon } from "../art/spellIcons";
-import type { BranchDef, GameState, Lang, SpellDef } from "../types";
+import type { GameState, Lang, SpellDef } from "../types";
+import { bookOf } from "../combat/paths";
 import { cooldownLeft } from "../combat/vocations";
 
 /** Keyboard keys in spell order, enough for the longest list. 1, 2 and 5 to 8 belong to the quick buttons. */
@@ -29,21 +30,19 @@ export interface PartySpell {
 /** Only learned spells show up. The bar sits under the controls, so learning never moves them. */
 export function SpellBar({
   game,
-  branch,
   lang,
   partySpells,
   onCast,
   onAim,
 }: {
   game: GameState;
-  branch: BranchDef;
   lang: Lang;
   partySpells: PartySpell[];
   onCast: (spell: SpellDef) => void;
   /** The mouse rests on a spell: the map shows whom it would reach. */
   onAim: (spellId: string | null) => void;
 }) {
-  const known = branch.spells.flatMap((spell, index) =>
+  const known = bookOf(game.player).flatMap((spell, index) =>
     hasLearnedSpell(game.player, spell.id)
       ? [{ id: spell.id, name: wordsFor(spell, lang === "pt"), hint: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], wide: spell.id in AREAS, cast: () => onCast(spell) }]
       : [],

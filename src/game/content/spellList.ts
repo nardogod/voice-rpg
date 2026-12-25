@@ -6,7 +6,7 @@ import type { BranchId, SpellDef } from "../types";
  */
 type Extra = Partial<Pick<SpellDef, "effect" | "cooldown" | "turns" | "aliases">>;
 
-const PRICE: Record<number, number> = { 4: 90, 5: 140, 6: 200, 7: 270, 8: 350,  10: 550, 11: 680, 12: 800, 14: 1200, 16: 1600, 18: 2100, 22: 3200 };
+const PRICE: Record<number, number> = { 2: 30, 3: 60, 4: 90, 5: 140, 6: 200, 7: 270, 8: 350,  10: 550, 11: 680, 12: 800, 14: 1200, 16: 1600, 18: 2100, 22: 3200 };
 
 function spell(
   id: string,
@@ -76,6 +76,19 @@ export const MORE_SPELLS: Record<BranchId, SpellDef[]> = {
     spell("flame_wave", 6, ["Onda de Chamas", "Flame Wave"], ["Deixa o alvo em chamas por 3 turnos.", "Sets the target on fire for 3 turns."], 16, "damage", [20, 28], "fire_burst", "#ff8a3c", { effect: "burn", cooldown: 3 }),
     spell("chain_lightning", 10, ["Corrente de Raios", "Chain Lightning"], ["Raios seguidos que atravessam o alvo.", "Bolt after bolt through the target."], 24, "damage", [58, 76], "lightning", "#ffe45c", { cooldown: 3 }),
     spell("meteor", 12, ["Meteoro", "Meteor"], ["Uma rocha em chamas cai do céu e queima por 3 turnos.", "A burning rock falls from the sky and burns for 3 turns."], 34, "damage", [62, 82], "fire_burst", "#ff5722", { effect: "burn", cooldown: 4 }),
+    // The first five in the shape of each path: `FORMS` in combat/paths.ts says which takes the place of which.
+    spell("fire_breath", 3, ["Labareda", "Fire Jet"], ["Um jato de fogo que atravessa o alvo.", "A jet of fire that goes through the target."], 12, "damage", [24, 33], "fire_burst", "#ff8a3c", { aliases: ["jato de fogo"] }),
+    spell("ember_lance", 4, ["Lança em Brasa", "Ember Lance"], ["Crava no alvo e solta cinza nos olhos dele: 35% menos dano por 2 turnos.", "Sinks in and throws ash in its eyes: 35% less damage for 2 turns."], 11, "damage", [17, 23], "fire_bolt", "#ff6a2c", { effect: "weaken", cooldown: 2 }),
+    spell("eruption", 8, ["Erupção", "Eruption"], ["O chão abre e cospe fogo no alvo.", "The ground opens and spits fire at the target."], 20, "damage", [44, 56], "fire_burst", "#ff5722", { cooldown: 2, aliases: ["explosao de fogo"] }),
+    spell("flame_shield", 5, ["Escudo de Chamas", "Flame Shield"], ["Metade do dano recebido por 2 turnos.", "Halves incoming damage for 2 turns."], 10, "shield", [0, 0], "fire_shield", "#ff8a3c", { turns: 2, cooldown: 4 }),
+    spell("volt_orb", 2, ["Esfera de Raios", "Volt Orb"], ["Uma bola de raios que estoura no alvo.", "A ball of lightning that bursts on the target."], 8, "damage", [23, 31], "energy_bolt", "#ffe45c", { aliases: ["bola de raio", "bola de raios"] }),
+    spell("volt_lance", 4, ["Lança de Raio", "Lightning Lance"], ["Um raio jogado com a mão. Volta rápido.", "A bolt thrown by hand. Soon ready again."], 11, "damage", [25, 33], "lightning", "#ffe45c", { cooldown: 2 }),
+    spell("tempest", 8, ["Tempestade", "Tempest"], ["Raios caem em volta do alvo.", "Bolts fall around the target."], 20, "damage", [44, 56], "lightning", "#c39bff", { cooldown: 2, aliases: ["explosao de raios"] }),
+    spell("storm_shield", 5, ["Escudo de Raios", "Storm Shield"], ["Metade do dano recebido por 2 turnos.", "Halves incoming damage for 2 turns."], 10, "shield", [0, 0], "storm_shield", "#ffe45c", { turns: 2, cooldown: 4 }),
+    spell("ice_orb", 2, ["Esfera de Gelo", "Ice Orb"], ["Uma bola de gelo que estilhaça no alvo.", "A ball of ice that shatters on the target."], 8, "damage", [22, 30], "ice_bolt", "#8fe3ff", { aliases: ["bola de gelo", "bola de neve"] }),
+    spell("ice_ray", 3, ["Raio de Gelo", "Ice Ray"], ["Um sopro gelado que atravessa o alvo.", "A freezing breath that goes through the target."], 12, "damage", [24, 33], "frost", "#bfeaff"),
+    spell("avalanche", 8, ["Avalanche", "Avalanche"], ["Neve e pedra em cima do alvo.", "Snow and rock on top of the target."], 20, "damage", [44, 56], "ice_bolt", "#d8f0ff", { cooldown: 2, aliases: ["explosao de gelo"] }),
+    spell("ice_shield", 5, ["Escudo de Gelo", "Ice Shield"], ["Metade do dano recebido por 2 turnos.", "Halves incoming damage for 2 turns."], 10, "shield", [0, 0], "ice_shield", "#8fe3ff", { turns: 2, cooldown: 4 }),
     spell("prism", 6, ["Prisma", "Prism"], ["Segura parte da magia dos monstros por 10 turnos, seus e deles, e devolve metade em mana. Cresce com o nível de magia.", "Holds back part of the monsters' magic for 10 turns, yours and theirs, and returns half of it as mana. Grows with magic level."], 14, "buff", [0, 0], "shield_wave", "#c8b8ff", { effect: "prism" }),
     ...MAGE,
   ],

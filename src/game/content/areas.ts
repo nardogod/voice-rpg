@@ -10,7 +10,7 @@ export const AREAS: Record<string, AreaDef> = {
   // Knights strike what stands around them.
   whirlwind: area("around", 2, 2), earthshaker: area("around", 2, 3), oath_hammer: area("around", 2, 4, 0.6), red_gale: area("around", 2, 4, 0.6), rampage: area("around", 2, 2), last_breath: area("around", 2, 4, 0.6),
   // The Elementalist owns the field.
-  energy_beam: area("line", 4, 2), flame_wave: area("burst", 2, 2), arcane_burst: area("burst", 2, 2), chain_lightning: area("chain", 3, 3, 0.6),
+  energy_beam: area("line", 4, 2), fire_breath: area("line", 4, 2), ice_ray: area("line", 4, 2), eruption: area("burst", 2, 2), tempest: area("burst", 2, 2), avalanche: area("burst", 2, 2), flame_wave: area("burst", 2, 2), arcane_burst: area("burst", 2, 2), chain_lightning: area("chain", 3, 3, 0.6),
   glacial_grip: area("burst", 2, 3), meteor: area("burst", 2, 4), white_silence: area("burst", 3, 4), furnace: area("burst", 2, 4, 0.6), storm_eye: area("chain", 3, 4, 0.6),
   falling_star: area("burst", 3, 5, 0.6), sunfall: area("burst", 3, 5, 0.6), winter_crown: area("burst", 3, 5, 0.6),
   plague: area("chain", 2, 2), black_bloom: area("burst", 2, 4), harvest: area("burst", 3, 5, 0.6),

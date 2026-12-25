@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { BRANCHES, STARTER_SPELL } from "../../game/content/data";
+import { STARTER_SPELL } from "../../game/content/data";
 import { renderWorld } from "../../game/art/render";
+import { bookOf } from "../../game/combat/paths";
 import { SPELL_KEYS } from "../../game/ui/SpellBar";
 import { hasLearnedSpell } from "../../game/player/spells";
 import { npcNear } from "../../game/adventure/story";
@@ -35,7 +36,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
         if (!e.repeat) heldWalk.press(dir);
       } else if (!e.repeat && !windowInTheWay()) {
         const { player } = gameRef.current;
-        const spell = BRANCHES[player.branch].spells[SPELL_KEYS.indexOf(e.key.toLowerCase())];
+        const spell = bookOf(player)[SPELL_KEYS.indexOf(e.key.toLowerCase())];
         if (spell) {
           if (hasLearnedSpell(player, spell.id)) runAction({ type: "spell", spell });
           return;

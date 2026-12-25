@@ -1,3 +1,4 @@
+import { learnedInForm } from "../combat/paths";
 import { homeOf } from "../adventure/home";
 import { at } from "../content/world";
 import { ownsTab } from "./tab";
@@ -390,6 +391,9 @@ function curseSpells(raw: unknown): unknown {
   return Array.isArray(raw) && raw.includes("arcane_burst") ? [...raw, "shackles"] : raw;
 }
 
+/** Whoever chose a path before the first spells changed with it finds them already changed. */
+const inShape = (branch: BranchId, progress: unknown, learned: string[]): string[] => (branch === "elemental" ? learnedInForm(learned, sanitizeProgress(progress as never).path) : learned);
+
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
   if (!raw) return null;
   const vocation = migrateVocationId(raw.vocation);
@@ -431,7 +435,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     huntReport: sanitizeReport(raw.huntReport),
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),
     skills: sanitizeSkills(raw.skills),
-    learnedSpells: sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : branch === "curse" ? curseSpells(raw.learnedSpells) : raw.learnedSpells),
+    learnedSpells: inShape(branch, raw.progress, sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : branch === "curse" ? curseSpells(raw.learnedSpells) : raw.learnedSpells)),
     quests: serializeQuests(deserializeQuests(raw.quests)),
     progress: sanitizeProgress(raw.progress),
     light: sanitizeLight(raw.light),
