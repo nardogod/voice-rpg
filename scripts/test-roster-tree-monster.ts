@@ -111,7 +111,7 @@ assert(book.every((entry, i) => i === 0 || entry.requiredLevel >= book[i - 1].re
 assert(statusOf(guardian, "shield_slam") === "need_level", "level 2 spell starts locked by level");
 assert(statusOf({ ...guardian, learnedSpells: ["exura", "guard"] }, "guard") === "learned", "a learned spell shows as learned");
 const optionsFor = (level: number) => getVoiceOptions({ lang: "pt", arts: kit({ ...guardian, level }), inCombat: true, mapOpen: false, nearFountain: false, nearMerchant: false, inVillage: false }).map((option) => option.n);
-assert(optionsFor(1).join() === "1,5,6" && optionsFor(10).join() === "1,2,3,4,5,6", "in a fight the numbers are the keys, and shut places stay out", [optionsFor(1), optionsFor(10)]);
+assert(optionsFor(1).join() === "1,9,10" && optionsFor(16).join() === "1,2,3,4,5,6,7,8,9,10", "in a fight the numbers are the keys, and shut places stay out", [optionsFor(1), optionsFor(16)]);
 
 const ready = {
   ...guardian,

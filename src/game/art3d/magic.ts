@@ -312,21 +312,22 @@ export class Magic {
     const a = Math.atan2(this.hero.x - x, this.hero.z - z);
     const at: [number, number, number] = [x + Math.sin(a) * 0.3, trade === "harvesting" ? 0.35 : 0.6, z + Math.cos(a) * 0.3];
     if (trade === "woodcutting") {
-      this.spray({ look: "shard", n: 6 * n, at, out: 2, up: 2.6, push: [Math.sin(a) * 1.4, 0, Math.cos(a) * 1.4], fall: 9, life: 0.7, size: 0.16, to: 0.9, spin: 9, color: "#e8c98a", color2: "#a87446", solid: true });
-      this.shapes.cut(at[0], at[1], at[2], a + Math.PI, 0.7, 1.6, "#fff0c8", 0.16, 1.2, 1.1);
+      this.spray({ look: "shard", n: 11 * n, at, out: 2.4, up: 3, push: [Math.sin(a) * 1.4, 0, Math.cos(a) * 1.4], fall: 9, life: 0.7, size: 0.24, to: 0.9, spin: 9, color: "#f4dca4", color2: "#a87446", solid: true });
+      this.shapes.cut(this.hero.x, 0.75, this.hero.z, a + Math.PI, 1.05, 1.9, "#fff0c8", 0.2, 1.7, 1.1);
       this.dust(at[0], at[2], 2, 0.15);
       this.spray({ look: "leaf", n: 5 * n, at: [x, 2.1, z], wide: 0.8, up: -0.3, jitter: 0.8, fall: 0.7, life: 1.3, size: 0.22, spin: 4, color: color, color2: "#4a8a34", solid: true });
       if (last) { this.shapes.after(0.75, () => { this.dust(x + 1, z, 26, 1.2); this.spray({ look: "leaf", n: 40, at: [x + 1.4, 0.4, z], wide: 1.1, out: 1.6, up: 2.2, fall: 3, life: 1.4, size: 0.28, spin: 5, color: "#8ac85a", color2: "#3a7a2c", solid: true }); this.quake(0.22); }); }
     } else if (trade === "mining") {
-      this.spray({ look: "streak", n: 7 * n, at, out: 4, up: 2, fall: 6, life: 0.32, size: 0.36, aim: true, color: "#fff6d0", color2: "#ffb04a" });
+      this.spray({ look: "streak", n: 12 * n, at, out: 5, up: 2.4, fall: 6, life: 0.36, size: 0.5, aim: true, color: "#fff6d0", color2: "#ffb04a" });
       this.spray({ look: "shard", n: 4 * n, at, out: 2.2, up: 2.8, fall: 10, life: 0.7, size: 0.17, to: 0.9, spin: 8, color: "#9a90a0", color2: color, solid: true });
-      this.shapes.cut(at[0], at[1], at[2], a + Math.PI, 0.65, 1.4, "#e8f0ff", 0.14, 1.2, 1.2);
+      this.shapes.cut(this.hero.x, 0.7, this.hero.z, a + Math.PI, 1.05, 1.7, "#e8f0ff", 0.18, 1.6, 1.2);
       this.spray({ look: "glow", n: 1, at, size: 1.1, to: 0.6, life: 0.1, color: "#fff0b0" });
       this.dust(at[0], at[2], 3, 0.2);
       this.light(x, z, 2.2, "#ffd08a", 140, 0.7);
       if (last) { this.debris(x, z, 26, "#7a7080"); this.dust(x, z, 14, 0.6); this.quake(0.14); }
     } else {
-      this.spray({ look: "leaf", n: 5 * n, at, wide: 0.3, out: 1, up: 1.7, fall: 2.4, life: 0.9, size: 0.2, spin: 6, color: "#a8d870", color2: "#4a8a34", solid: true });
+      this.shapes.cut(this.hero.x, 0.4, this.hero.z, a + Math.PI, 1.05, 2.2, "#fff6c0", 0.2, 1.5, 0.1);
+      this.spray({ look: "leaf", n: 9 * n, at, wide: 0.3, out: 1, up: 1.7, fall: 2.4, life: 0.9, size: 0.2, spin: 6, color: "#a8d870", color2: "#4a8a34", solid: true });
       this.spray({ look: "petal", n: 3 * n, at, wide: 0.3, out: 0.7, up: 1.5, fall: 1.2, life: 1.1, size: 0.16, spin: 4, color, color2: color });
     }
     if (strike) { this.shapes.ring(x, z, 1.1, "#ffd45a", 0.4, 1.6); this.spray({ look: "star", n: 8 * n, at, out: 2.4, up: 1, life: 0.5, size: 0.4, spin: 3, color: "#ffffff", color2: "#ffd45a" }); this.light(x, z, 2.4, "#ffd45a", 260, 0.8); }

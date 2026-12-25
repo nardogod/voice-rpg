@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TILE_GRID, VIEW_H, VIEW_W, isRoom, isTurned, zoneAt } from "../content/data";
+import { TILE_GRID, VIEW_H, VIEW_W, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
 import { rockTheme } from "../art/figures/scene";
 import { floorOf } from "../art/solid";
 import { groundCanvas } from "../art/pixelTiles";
@@ -75,6 +75,7 @@ export function parcel(col: number, row: number): Parcel {
   const [left, top] = [col * VIEW_W, row * VIEW_H];
   const tile = seer(col, row);
   const beyond = isTurned(top);
+  const under = isRoom(top) || isDeep(top);
   const wild = new Map<string, number>();
   const high = (x: number, y: number): number => {
     const key = `${x},${y}`;
@@ -102,7 +103,12 @@ export function parcel(col: number, row: number): Parcel {
     if (low > -0.14 && peak < 0.2) { for (const p of [a, b, c]) { level.push(...p); sheet.push(Math.min(0.999, Math.max(0.001, (p[0] + 0.5 - left) / VIEW_W)), 1 - Math.min(0.999, Math.max(0.001, (p[2] + 0.5 - top) / VIEW_H))); } return; }
     const [mx, my, mz] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
     const [tx, ty] = [Math.round(mx), Math.round(mz)];
-    if (peak >= 0.2) { const [side, cap] = ROCKS[rockTheme(tx, ty)]; color.copy(tone(side)); if (peak - low < 0.42 && my > 0.6) color.lerp(tone(cap), 0.75); else color.multiplyScalar(0.75 + my * 0.22); }
+    if (peak >= 0.2) { const [side, cap] = ROCKS[rockTheme(tx, ty)]; color.copy(tone(side)); 
+      // What one cannot walk on must be read at a glance, by night too: the top of the rock is dark, its face and its brink are light.
+      const flat = peak - low < 0.42 && my > 0.6;
+      if (flat && !under) color.lerp(tone(cap), 0.75).multiplyScalar(0.9);
+      else color.multiplyScalar((under ? 1.2 : 0.85) + my * 0.22);
+    }
     else {
       let near = "#b89a68";
       for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c1 = SHORE[tile(tx + i, ty + j)]; if (c1) { near = c1; break; } }
@@ -112,7 +118,10 @@ export function parcel(col: number, row: number): Parcel {
     if (beyond) color.setRGB(color.g * 0.62 + color.b * 0.3, color.r * 0.3 + color.b * 0.22, color.g * 0.5 + color.r * 0.28 + color.b * 0.45 + 0.02);
     const wide = 0.9 + 0.12 * Math.sin(mx * 0.9) * Math.cos(mz * 0.7) + hash(Math.floor(mx * 31), Math.floor(mz * 17), 4) * 0.12;
     pos.push(...a, ...b, ...c);
-    for (let k = 0; k < 3; k += 1) { col3.push(color.r * wide, color.g * wide, color.b * wide); kin.push(peak >= 0.2 ? ROCK : EARTH); }
+    for (const p of [a, b, c]) {
+      // Under the ground the rock fades to black with its height: only its face is lit.
+      const up = under && peak >= 0.2 ? 1.15 - 0.95 * Math.min(1, Math.max(0, (p[1] - 0.45) / 0.55)) : 1;
+      col3.push(color.r * wide * up, color.g * wide * up, color.b * wide * up); kin.push(peak >= 0.2 ? ROCK : EARTH); }
   };
   const grid = Array.from({ length: VIEW_H * N + 1 }, (_, j) => Array.from({ length: VIEW_W * N + 1 }, (_, i) => spot(i, j)));
   for (let j = 0; j < VIEW_H * N; j += 1) for (let i = 0; i < VIEW_W * N; i += 1) {

@@ -239,6 +239,7 @@ function stripLeadingOptionPrefixes(norm: string): { body: string; prefixed: boo
 
 export function parseNumberedOption(
   norm: string,
+  most = 6,
 ): { option: number; steps: number } | null {
   if (!norm) return null;
 
@@ -263,11 +264,11 @@ export function parseNumberedOption(
 
   const optionTokens = contentTokens
     .map((token) => parseBareNumber(token))
-    .filter((value): value is number => value !== null && value >= 1 && value <= 6);
+    .filter((value): value is number => value !== null && value >= 1 && value <= most);
 
   const firstNumber = parseBareNumber(contentTokens[0]);
   let option: number | null = null;
-  if (firstNumber !== null && firstNumber >= 1 && firstNumber <= 6) {
+  if (firstNumber !== null && firstNumber >= 1 && firstNumber <= most) {
     option = firstNumber;
   } else if (optionTokens.length > 0) {
     option = optionTokens[optionTokens.length - 1];
@@ -760,7 +761,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "attack" };
   }
 
-  const numbered = parseNumberedOption(norm);
+  const numbered = parseNumberedOption(norm, ctx.inCombat ? 10 : 6);
   if (numbered) {
     return resolveNumberedOption(numbered, ctx);
   }

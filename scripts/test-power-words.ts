@@ -28,7 +28,7 @@ for (const id of Object.keys(BRANCHES) as BranchId[]) {
   assert(new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.filter((spell) => !shield(spell.id) || spell.id === "magic_shield").length, `${id}: no two spells share their words`);
   const missed = [...artsOf(id), VITA].flatMap((art) => [art.name, art.name.toLowerCase(), `lançar ${art.name}`].filter((text) => { const cmd = say(text, id); return cmd?.type !== "art" || cmd.id !== art.id; }));
   assert(missed.length === 0, `${id}: saying the name of a spell casts it`, missed);
-  assert(new Set(artsOf(id).map((art) => soundKey(art.name))).size === 12, `${id}: its twelve spells sound different`);
+  assert(new Set(artsOf(id).map((art) => soundKey(art.name))).size === 24, `${id}: its twenty-four spells sound different`);
   assert(lights.every((spell) => casts(POWER_WORDS[spell.id], id) === spell.id), `${id}: the lights keep their words`);
   const byLevel = book.filter((spell) => / Gran/.test(POWER_WORDS[spell.id])).filter((spell) => {
     const base = book.find((other) => POWER_WORDS[other.id] === POWER_WORDS[spell.id].replace(/ Vis$| Gran$/, ""));

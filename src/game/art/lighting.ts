@@ -22,10 +22,10 @@ const CELL = 8;
 type Rgb = [number, number, number];
 const NOON: Rgb = [255, 253, 246];
 const DUSK: Rgb = [255, 172, 128];
-const MIDNIGHT: Rgb = [82, 96, 164];
+const MIDNIGHT: Rgb = [108, 124, 192];
 /** The other side has no hours: it is always just after the sun went. */
 const BEYOND: Rgb = [196, 176, 236];
-const CAVERN: Rgb = [100, 88, 132];
+const CAVERN: Rgb = [122, 110, 156];
 
 const blend = (a: Rgb, b: Rgb, t: number) => a.map((value, i) => Math.round(value + (b[i] - value) * t)) as Rgb;
 

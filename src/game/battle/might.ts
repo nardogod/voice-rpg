@@ -27,11 +27,14 @@ const ARMOURED: Record<BranchId, number[]> = {
   classic: [59, 58, 55, 52, 47, 45, 43, 40, 40], naturalist: [59, 59, 55, 52, 48, 45, 43, 40, 40], assassin: [60, 59, 55, 50, 45, 43, 39, 35, 34], hunter: [59, 58, 53, 49, 44, 41, 37, 34, 32],
 };
 /** How much of a hit each calling feels, and how hard its work is: measured with scripts/test-battle.ts. */
-export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9, elemental: 1, curse: 1, classic: 0.95, naturalist: 0.95, assassin: 0.95, hunter: 1 };
+export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9, elemental: 1, curse: 1, classic: 0.95, naturalist: 0.95, assassin: 0.84, hunter: 0.86 };
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Monsters are tough, and more so the further one goes: this much of a blow gets through, and theirs weigh this much more. */
-export const foeHide = (level: number): number => between([0.66, 0.62, 0.58, 0.54, 0.46, 0.4, 0.37, 0.35, 0.34], level);
+export const foeHide = (level: number): number => between([0.66, 0.62, 0.58, 0.54, 0.47, 0.42, 0.34, 0.3, 0.28], level);
+/** A boss is a long fight, and the last ones longer still. */
+export const bossHide = (level: number): number => (level < 13 ? 0.27 : level < 18 ? 0.2 : level < 25 ? 0.2 : 0.17);
+export const bossArm = (level: number): number => (level < 13 ? 1.65 : level < 18 ? 1.45 : 1.3);
 export const foeArm = (level: number): number => between([1.1, 1.25, 1.35, 1.4, 1.4, 1.4, 1.55, 1.65, 1.7], level);
 /** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
 export const MAGIC_STEP = 0.01;

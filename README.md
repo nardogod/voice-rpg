@@ -37,9 +37,9 @@ Co-op parties use `convidar grupo <nome>`, `aceitar grupo`, and `sair do grupo`.
 
 Create a character with a custom name and one of the 8 branches. After the first save, the start screen shows the character roster and `+ Criar Novo Personagem`. `TEST_ALLOW_VOCATION_SWITCH` in `src/game/content/config.ts` is currently `true` for playtesting: in Safe Village you can switch branches with `"mudar para mago"`, `"escolher berserker"`, and the other branch commands, or with the `[Modo Teste] Trocar Vocação` picker. Set the flag to `false` to restore the permanent-vocation lock. Use-based skills (`Sword`, `Axe`, `Club`, `Distance`, `Shielding`, `Magic Level`) train as you fight. Open `Habilidades e Magias` or say `abrir habilidades` to see your skills and spells. `Mestre de Magias` in town sells lights and spells for friends. In town, say `criar itens` to open the workshop or `criar arco do lobo` to craft by name. At night and underground, light the way with `acender tocha`, `lux`, `lux gran` or `lux gran vis`.
 
-Each class has 12 spells in three styles, each with a one-word name (`Flama`, `Vórtex`, `Meteoro`). They open by level and can be mixed freely out of a fight.
+Each class has 24 spells in three trails, each with a one-word name (`Flama`, `Vórtex`, `Meteoro`). A character follows one trail, changes it freely out of a fight, and spends a point a level to make its spells grow.
 
-Fights are in real time. Click a monster to attack; `Tab` changes target, `1` to `5` cast the spells, `Q` and `E` drink potions, `R` flees, `K` opens the spells. Everything can also be said: the name of a spell, `atacar`, `próximo alvo`, `estilo fogo`. `corre leste` walks until `para`.
+Fights are in real time. Click a monster to attack; `Tab` changes target, `1` to `9` cast the spells where the mouse points, `F` turns following on and off, `Q` and `E` drink potions, `R` flees, `K` opens the spells. Everything can also be said: the name of a spell, `atacar`, `próximo alvo`, `estilo fogo`. `corre leste` walks until `para`.
 
 ## Story, quests and music
 

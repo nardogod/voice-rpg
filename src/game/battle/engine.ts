@@ -10,7 +10,7 @@ import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, HEAL_SLOT, PRICE, isGrand, type Art } from "./arts";
-import { blowOn, foeArm, foeHide, healForce, spellForce, swingForce, unitOf } from "./might";
+import { blowOn, bossArm, bossHide, foeArm, foeHide, healForce, spellForce, swingForce, unitOf } from "./might";
 import { artFor, battleOf, kit, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { lineOf, natureOf } from "./temper";
 import type { DamageElement, Direction, GameState, Lang, MapMonster, PlayerState } from "../types";
@@ -46,9 +46,6 @@ export interface Env {
 export const BREATH = 1000;
 const SWING = 1800;
 const FORGET = 8000;
-/** A boss is a long fight: this much of every blow gets through, and its own weigh more. */
-const BOSS_HIDE = 0.36;
-const BOSS_ARM = 1.6;
 const COLORS: Record<DamageElement, string> = { physical: "#ffe9c8", fire: "#ff9a4a", ice: "#8fe3ff", energy: "#d0b0ff", earth: "#a8e05a", holy: "#ffe08a", death: "#e07ac0" };
 
 type Spot = { x: number; y: number };
@@ -135,7 +132,7 @@ class Round {
     if (!monster || monster.hp <= 0) return 0;
     const mind = this.rouse(monster);
     const guard = this.ails(uid, "guard") && element !== "energy" ? 0.5 : 1;
-    const much = Math.max(1, Math.round(withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? BOSS_HIDE * 0.75 : foeHide(MONSTERS[monster.templateId].level)) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
+    const much = Math.max(1, Math.round(withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(MONSTERS[monster.templateId].level) : foeHide(MONSTERS[monster.templateId].level)) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
     const hp = Math.max(0, monster.hp - much);
     this.number(monster, much, plain ? "#ffd9a0" : COLORS[element], venom ? "venom" : guard < 1 ? "miss" : "hit");
     this.set(uid, { hp });
@@ -172,7 +169,7 @@ class Round {
     const done = raw > 0 ? this.harm(uid, raw, art.element) : 0;
     const sips = (fx.drain ? 0.22 : 0) + perkSum(this.p, "leech") / 100;
     if (sips > 0 && done > 0) this.gulp(done * sips);
-    this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: isGrand(art) ? 2 : 1, uid, art: art.id });
+    this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: isGrand(art) && art.shape !== "zone" ? 2 : 1, uid, art: art.id });
     if (!this.get(uid)) return;
     const { now } = this;
     if (fx.dot) mind.dot = { until: now + 4200, next: now + 1000, each: unitOf(this.p) * spellForce(this.p) * 0.2 * fx.dot, color: art.color };
@@ -203,7 +200,7 @@ class Round {
     const tpl = monster ? MONSTERS[monster.templateId] : null;
     if (uid && this.ails(uid, "blind")) return this.number(p, 0, "#dfe8f4", "miss");
     const element = trick?.magic ? tpl?.magic?.element : undefined;
-    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? BOSS_ARM * 1.1 : foeArm(tpl?.level ?? 1)) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
+    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(tpl.level) : foeArm(tpl?.level ?? 1)) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
     if (uid && this.ails(uid, "weak")) much *= 0.65;
     if (monster && natureOf(monster.templateId).has("rage") && monster.hp < monster.maxHp * 0.4) much *= 1.3;
     if (this.on("shield")) much *= 0.5;

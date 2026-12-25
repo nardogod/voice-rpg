@@ -251,8 +251,8 @@ export function createInitialState(
   const pools = vocationPools({ vocation: vocId, branch, level: 1 } as PlayerState, 1);
   const intro =
     lang === "pt"
-      ? `Você começou como ${voc.namePt} · ${branchName} na Vila Segura (HP ${pools.maxHp}, Mana ${pools.maxMana}). Clique para andar, 1 a 5 para as magias, M para o mapa. Fale com quem tem ! na cabeça.`
-      : `You spawned as a ${voc.name} · ${branchName} in Safe Village (HP ${pools.maxHp}, Mana ${pools.maxMana}). Click to walk, 1 to 5 for the spells, M for the map. Talk to whoever has a ! overhead.`;
+      ? `Você começou como ${voc.namePt} · ${branchName} na Vila Segura (HP ${pools.maxHp}, Mana ${pools.maxMana}). Clique para andar, 1 a 9 para as magias, M para o mapa. Fale com quem tem ! na cabeça.`
+      : `You spawned as a ${voc.name} · ${branchName} in Safe Village (HP ${pools.maxHp}, Mana ${pools.maxMana}). Click to walk, 1 to 9 for the spells, M for the map. Talk to whoever has a ! overhead.`;
   return {
     started,
     player: {

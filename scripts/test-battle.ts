@@ -1,16 +1,16 @@
-import { ARTS, OPENS, STYLES, VITA, artsOf, kitOf, opensAt } from "../src/game/battle/arts.ts";
+import { ARTS, MAX_RANK, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
 import { aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
-import { battleOf, fighting, kit, lasts } from "../src/game/battle/state.ts";
+import { artPoints, battleOf, fighting, kit, lasts } from "../src/game/battle/state.ts";
 import { lineOf, natureOf, temperLine } from "../src/game/battle/temper.ts";
 import { AREAS_OF_MAP, BURIED, LOOKOUTS, LOST_PAGES, PIECES, addPiece, buyMap, chartSkill, chestNear, digUp, drawMap, inkFor, isDrawn, isSeen, lookAround, mapPrice, riddleOf, riddleText, shareSeen } from "../src/game/adventure/explore.ts";
-import { BRANCHES, MONSTERS, NPCS, TILE_GRID, at } from "../src/game/content/data.ts";
+import { BRANCHES, ITEMS, MONSTERS, NPCS, TILE_GRID, at } from "../src/game/content/data.ts";
 import { PAGES } from "../src/game/content/pages.ts";
 import { createInitialState, isWalkable } from "../src/game/helpers.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { GATHER_NODES, MARK_MS, TOIL_MAX_MS, canToil, endToil, gatherOnce, startGathering, startToil, strikeWell, toilRate, toilUnits, unitMs } from "../src/game/player/gathering.ts";
 import { speedOf, stepMs, stepOn } from "../src/game/player/pace.ts";
-import { sanitizeProgress } from "../src/game/player/progress.ts";
+import { applyJourneyAction, sanitizeProgress, spoilsOf } from "../src/game/player/progress.ts";
 import { createHeldWalk } from "../src/game/ui/heldWalk.ts";
 import { FIELD, duel, usual } from "./battle-sim.ts";
 import { hero } from "./balance-sim.ts";
@@ -21,13 +21,15 @@ const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed +=
 const CLASSES = Object.keys(BRANCHES) as BranchId[];
 
 // The book
-check(Object.keys(ARTS).length === 97 && CLASSES.every((id) => artsOf(id).length === 12 && [0, 1, 2, 3].every((slot) => [0, 1, 2].every((pick) => ARTS[`${id}_${slot}${pick}`]))), "eight callings, four places, three spells for each");
-check(CLASSES.every((id) => STYLES[id].pt.length === 3 && artsOf(id).every((art) => PAINTED.includes(art.id))) && PAINTED.includes("vita"), "every spell has a painted picture of its own");
+check(Object.keys(ARTS).length === 193 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
+check(CLASSES.every((id) => STYLES[id].pt.length === 3 && artsOf(id).every((art) => PAINTED.includes(art.id))) && PAINTED.includes("vita"), "every spell has a painted picture of its own", CLASSES.flatMap((id) => artsOf(id)).filter((art) => !PAINTED.includes(art.id)).map((art) => art.id));
 const at1 = hero("elemental", 1, 0, false);
-check(kit(at1).map((art) => art?.name ?? null).join() === "Flama,,,,Vita" && kit({ ...at1, level: 10 }).every(Boolean), "the places open with the levels", kit(at1).map((art) => art?.name));
-check(kit({ ...at1, level: 3, progress: { ...at1.progress, arts: [2, 2, 0, 0] } })[0]?.name === "Flama" && kit({ ...at1, level: 4, progress: { ...at1.progress, arts: [2, 0, 0, 0] } })[0]?.name === "Cristal", "a spell that is still shut leaves the first one in its place");
-check(sanitizeProgress({ path: "ice" } as never).arts?.join() === "2,2,2,2" && sanitizeProgress({ arts: [1, 9, -3, "x"] } as never).arts?.join() === "1,2,0,0", "the bar is saved, and an old path becomes a style", sanitizeProgress({ arts: [1, 9, -3, "x"] } as never).arts);
-check(OPENS.every((row, slot) => artsOf("curse").filter((art) => art.slot === slot).every((art) => opensAt(art) === row[art.pick])) && kitOf("hunter", undefined)[4] === VITA, "each spell knows its level");
+check(kit(at1).map((art) => art?.name ?? "").join() === "Flama,,,,,,,,Vita" && kit({ ...at1, level: 16 }).every(Boolean) && kit({ ...at1, level: 2 }).filter(Boolean).length === 3, "the places open with the levels, the bar in order", kit(at1).map((art) => art?.name));
+check(sanitizeProgress({ path: "ice" } as never).arts?.join() === "2" && sanitizeProgress({ arts: [1, 2, 1, 0] } as never).arts?.join() === "1", "an old mixed bar becomes the trail it leaned to", sanitizeProgress({ arts: [1, 2, 1, 0] } as never).arts);
+const icy = { ...at1, level: 20, progress: { ...at1.progress, arts: [2], ranks: { elemental_02: 3, elemental_00: 5 } } };
+check(kit(icy).slice(0, 8).every((art, i) => art?.id === `elemental_${PLACES[i]}2`) && artPoints(icy).all === 19 && artPoints(icy).spent === 2, "only the spells of the trail, and only its points count", artPoints(icy));
+check(sanitizeProgress({ ranks: { elemental_00: 9, nothing: 3, vita: 2 } } as never).ranks?.elemental_00 === MAX_RANK && !("nothing" in (sanitizeProgress({ ranks: { nothing: 3, vita: 2 } } as never).ranks ?? {})), "points are saved, and nonsense is not");
+check(artsOf("curse").every((art) => { const best = grown(art, MAX_RANK); return best.wait < art.wait && (art.power === 0 || best.power > art.power * 1.4); }), "points make a spell stronger and quicker");
 
 // A fight
 const env: Env = { lang: "pt", random: () => 0.5, fell: (state, monster) => ({ ...state, monsters: state.monsters.filter((other) => other.uid !== monster.uid) }) };
@@ -45,7 +47,7 @@ for (const branch of CLASSES) {
   const wrong: string[] = [];
   for (const art of [...artsOf(branch), VITA]) {
     const base = scene(branch, [["orc", 1, 0], ["wolf", 2, 1], ["wolf", 1, 1]], 20);
-    const ready = { ...base, player: { ...base.player, hp: Math.round(base.player.maxHp / 2), mana: 999, maxMana: 999, progress: { ...base.player.progress, arts: [art.pick, art.pick, art.pick, art.pick] } } };
+    const ready = { ...base, player: { ...base.player, hp: Math.round(base.player.maxHp / 2), mana: 999, maxMana: 999, progress: { ...base.player.progress, arts: [art.pick] } } };
     const aimed = aimAt(ready, "f0", 1000, env).state;
     const shot = cast(aimed, art.id, 1000, env);
     if (!shot.ok) { wrong.push(`${art.id}: ${shot.why}`); continue; }
@@ -57,7 +59,29 @@ for (const branch of CLASSES) {
     if (cast(shot.state, art.id, 1500, env).ok) wrong.push(`${art.id} has no wait`);
     if (shot.state.player.mana >= 999) wrong.push(`${art.id} is free`);
   }
-  check(wrong.length === 0, `${branch}: all twelve spells and the heal work, cost and wait`, wrong);
+  check(wrong.length === 0, `${branch}: all twenty-four spells and the heal work, cost and wait`, wrong);
+}
+// The mouse: a spell goes where it points, and in reach of the arm.
+{
+  const s = scene("elemental", [["orc", 5, 0], ["wolf", -4, 0]], 20);
+  const west = cast(s, "elemental_00", 1000, env, { x: FIELD.x - 4, y: FIELD.y });
+  check(west.ok && west.state.activeMonsterUid === "f1", "a shot takes the monster under the mouse, not the old target");
+  const zone = cast(s, "elemental_20", 1000, env, { x: FIELD.x + 3, y: FIELD.y + 1 });
+  const lies = battleOf(zone.state).zones[0];
+  check(zone.ok && lies.x === FIELD.x + 3 && lies.y === FIELD.y + 1, "ground is set where the mouse is", lies);
+  const wide = cast({ ...s, monsters: [] }, "elemental_10", 1000, env, { x: FIELD.x, y: FIELD.y - 3 });
+  check(wide.ok && wide.state.player.facing === "north", "a cone goes there with nobody in it");
+  check(!cast({ ...s, monsters: [] }, "elemental_10", 1000, env).ok, "and without a mouse it wants a monster");
+  const far = cast(s, "elemental_30", 1000, env, { x: FIELD.x + 30, y: FIELD.y });
+  check(far.ok || Boolean(far.why), "out of the picture the mouse says nothing");
+}
+// Magic level, and following
+{
+  const wise = (level: number) => { const s = scene("elemental", [["orc", 2, 0]], 15); const skilled = { ...s, player: { ...s.player, skills: { ...s.player.skills, magic: { level, tries: 0 } } } }; const shot = cast(aimAt(skilled, "f0", 1000, env).state, "elemental_00", 1000, env); const after = run(shot.state, 1100, 900).s; return s.monsters[0].hp - after.monsters[0].hp; };
+  check(wise(40) > wise(0) * 1.15, "a higher magic level strikes harder", [wise(0), wise(40)]);
+  const near = scene("guardian", [["orc", 4, 0]]);
+  const still = run(aimAt({ ...near, player: { ...near.player, progress: { ...near.player.progress, stand: true } } }, "f0", 1000, env).state, 1000, 400).s.player;
+  check(still.x === near.player.x && still.y === near.player.y && run(aimAt(near, "f0", 1000, env).state, 1000, 900).s.player.x > near.player.x, "standing still is a choice, following another");
 }
 const poor = scene("elemental", [["orc", 2, 0]], 12, { mana: 0 });
 check(!cast(poor, "elemental_00", 1000, env).ok && Boolean(cast(poor, "elemental_00", 1000, env).why) && !cast(poor, "curse_00", 1000, env).ok, "not without mana, and not the spell of another calling");
@@ -66,10 +90,16 @@ check(new Set(Object.keys(MONSTERS).map((id) => natureOf(id).temper)).size >= 6 
 // Fair fights: one of the same level is won by any style; the weakest and the strongest are not worlds apart.
 const LEVELS = [3, 9, 15, 22];
 for (const branch of CLASSES) {
-  const rates = [0, 1, 2].map((pick) => { let won = 0; let all = 0; for (const level of LEVELS) usual(level).slice(0, 3).forEach((id, i) => { all += 1; if (duel(branch, [pick, pick, pick, pick], level, [id], 7 + i + level * 13).won) won += 1; }); return won / all; });
+  const rates = [0, 1, 2].map((pick) => { let won = 0; let all = 0; for (const level of LEVELS) usual(level).slice(0, 3).forEach((id, i) => { all += 1; if (duel(branch, [pick], level, [id], 7 + i + level * 13).won) won += 1; }); return won / all; });
   check(Math.min(...rates) >= 0.8, `${branch}: each style wins a fight of its own level`, rates);
 }
 
+// Spoils
+{
+  const p = { ...calm.player, inventory: [{ item: ITEMS.cheese, qty: 4 }, { item: ITEMS.torch, qty: 1 }] };
+  const sold = applyJourneyAction(p, { type: "sell_spoils" }, "pt");
+  check(sold.ok && spoilsOf(p).gold > 0 && goldFromStacks(sold.player.inventory) === spoilsOf(p).gold && sold.player.inventory.some(({ item }) => item.id === "torch") && !applyJourneyAction(sold.player, { type: "sell_spoils" }, "pt").ok, "spoils are sold in one go, and nothing else is", sold.message);
+}
 // Walking
 check(stepOn("cobble", speedOf(1)) < stepOn("grass", speedOf(1)) && stepOn("grass", speedOf(1)) < stepOn("mud", speedOf(1)) && stepOn("grass", speedOf(30)) < stepOn("grass", speedOf(1)), "roads are quick, mud is slow, and levels make one faster");
 const walker = { ...calm.player, level: 10 };

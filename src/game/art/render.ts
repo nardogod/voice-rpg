@@ -342,6 +342,20 @@ function drawHealthBar(ctx: CanvasRenderingContext2D, px: number, py: number, ra
   ctx.fillRect(px + 6, py + 2, ratio > 0 ? Math.max(2, snap(20 * ratio)) : 0, 2);
 }
 
+/** Small numbers that must be read at a glance: real letters with a dark rim, not dots. */
+function drawCrisp(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string): void {
+  ctx.save();
+  ctx.font = `800 ${size}px "Trebuchet MS", Verdana, Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = size * 0.3;
+  ctx.strokeStyle = "#0d0812";
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
 /** A wide bar with the health in numbers over it, for a monster in a fight. */
 function drawFoeBar(ctx: CanvasRenderingContext2D, px: number, py: number, hp: number, maxHp: number, active: boolean) {
   const ratio = Math.max(0, hp / maxHp);
@@ -351,7 +365,7 @@ function drawFoeBar(ctx: CanvasRenderingContext2D, px: number, py: number, hp: n
   ctx.fillStyle = "#5a1512"; ctx.fillRect(x, py, wide, 5);
   ctx.fillStyle = ratio > 0.5 ? "#2ecc40" : ratio > 0.25 ? "#f5a623" : "#ff4a3a"; ctx.fillRect(x, py, Math.max(hp > 0 ? 1 : 0, wide * ratio), 5);
   ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.fillRect(x, py, wide * ratio, 1.6);
-  drawPixelText(ctx, active ? `${hp}/${maxHp}` : String(hp), px + 16, py - 10, active ? "#ffffff" : "#d8d0e4", active ? 1.4 : 1.2);
+  drawCrisp(ctx, active ? `${hp} / ${maxHp}` : String(hp), px + 16, py - 7, active ? 10.5 : 9, active ? "#ffffff" : "#e4dcf0");
 }
 
 function drawPlayer(
@@ -514,19 +528,18 @@ function stainOf(kind: keyof typeof STAINS): HTMLCanvasElement {
   return canvas;
 }
 /** The four places a stain takes on a body, in dots from its middle. */
-const SEATS = [[0, 0], [0, -21], [-17, -10], [17, -10]] as const;
+const SEATS = [[0, 0], [0, -25], [-21, -12], [21, -12]] as const;
 function drawStain(ctx: CanvasRenderingContext2D, fx: FloatingFx, p: number): void {
   const [dx, dy] = SEATS[fx.seat ?? 0];
   const [x, y] = [fx.x * TILE_PX + 16 + dx, fx.y * TILE_PX + 8 + dy];
   const born = p < 0.07 ? 0.6 + (p / 0.07) * 0.6 : p < 0.13 ? 1.2 - ((p - 0.07) / 0.06) * 0.2 : 1;
-  const size = (fx.text.length > 3 ? 33 : fx.text.length > 2 ? 29 : 25) * born;
+  const size = (fx.text.length > 3 ? 40 : fx.text.length > 2 ? 35 : 31) * born;
   ctx.save();
   // It sits there and is gone, as it was in those years: no floating, no slow fading.
   ctx.globalAlpha = p > 0.92 ? (1 - p) / 0.08 : 1;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(stainOf(fx.splat!), x - size / 2, y - size / 2, size, size);
-  ctx.imageSmoothingEnabled = false;
-  drawPixelText(ctx, fx.text, x, y - 4 * born, "#ffffff", (fx.text.length > 3 ? 1.4 : 1.6) * born);
+  drawCrisp(ctx, fx.text, x, y + 0.8, (fx.text.length > 3 ? 11 : 12.5) * born, "#ffffff");
   ctx.restore();
 }
 
@@ -632,7 +645,7 @@ function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number
     const since = NODE_REST_MS - ((state.player.spent?.[node.id] ?? 0) - wall);
     if (!ready) blocks.push({ key: `s${node.id}`, shape: build3.current?.stump(palette.primary, palette.accent) as Block["shape"], x: node.x, y: node.y, size });
     // It goes over away from whoever cut it, and lies there for a breath.
-    if (ready || since < FALL_MS + 500) looks.push({ key: `d${node.id}`, sprite: woodSprite(node.material, seed), x: node.x + shake * 0.05, y: node.y, size: size * 1.05, tilt: ready ? shake * 0.02 : -(state.player.x <= node.x ? 1 : -1) * Math.min(1, (since / FALL_MS) ** 2) * 1.45, alpha: ready ? 1 : Math.min(1, Math.max(0.02, (FALL_MS + 500 - since) / 400)) });
+    if (ready || since < FALL_MS + 500) looks.push({ key: `d${node.id}`, sprite: woodSprite(node.material, seed), x: node.x + shake * 0.05, y: node.y, size: size * 1.05, tilt: ready ? shake * 0.055 : -(state.player.x <= node.x ? 1 : -1) * Math.min(1, (since / FALL_MS) ** 2) * 1.45, alpha: ready ? 1 : Math.min(1, Math.max(0.02, (FALL_MS + 500 - since) / 400)) });
   } else if (node.trade === "mining") {
     const left = !ready ? 0 : dig ? Math.max(1, Math.ceil((dig.left / NODE_UNITS[node.grade]) * 3)) : 3;
     blocks.push({ key: `s${node.id}`, shape: build3.current?.vein(palette.primary, palette.secondary, seed, left) as Block["shape"], x: node.x, y: node.y, size: size * 1.5, turn: seed, shake });
@@ -1048,8 +1061,8 @@ export function renderWorld(
         ctx.fill();
       }
     }
-    drawPixelText(ctx, String(level), px + 16, top - (known ? 32 : 16), threatColor(level, state.player.level));
-    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, top - (known ? 38 : 28), now, false, markOf(m));
+    drawPixelText(ctx, String(level), px + 16, top - (known ? 38 : 16), threatColor(level, state.player.level));
+    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, top - (known ? 44 : 28), now, false, markOf(m));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
   if (state.effects.webTicks > 0 && state.activeMonsterUid) drawAura(ctx, "web", snap(playerAt.x * TILE_PX), snap(playerAt.y * TILE_PX), now);
@@ -1286,8 +1299,8 @@ export function renderDeep(
     }
     const high = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
     if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
-    drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 32 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
-    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 38 : 28), now, false, markOf(m));
+    drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
+    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));
   }
   const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
   if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);

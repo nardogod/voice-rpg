@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-trails",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Trilhas", en: "Trails" },
+    groups: [
+      {
+        title: { pt: "Trilhas e pontos", en: "Trails and points" },
+        lines: {
+          pt: ["Cada classe tem 24 magias, 8 em cada uma das três trilhas. Escolha uma e use só as dela.", "A barra tem 8 magias mais a cura: teclas 1 a 9.", "Cada nível dá 1 ponto. Uma magia sobe até o grau 5: mais força, menos espera, e área ou alvos a mais nos graus 3 e 5.", "Trocar de trilha é grátis fora de luta, e cada trilha guarda os seus pontos. O caminho antigo virou a trilha que você mais usava."],
+          en: ["Each class has 24 spells, 8 in each of three trails. Pick one and use only its spells.", "The bar has 8 spells plus the heal: keys 1 to 9.", "Each level gives 1 point. A spell grows up to rank 5: more strength, less wait, and more area or targets at ranks 3 and 5.", "Changing trails is free out of a fight, and each trail keeps its own points. Your old bar became the trail you used most."],
+        },
+      },
+      {
+        title: { pt: "Luta", en: "Fighting" },
+        lines: {
+          pt: ["A magia vai para onde o mouse aponta. Prefere sempre no alvo? Menu, Mira.", "Tecla F: seguir o alvo ou lutar parado.", "Monstros aguentam mais e batem mais forte. Leve poções.", "A vida do monstro aparece em número sobre a cabeça.", "Dano e cura aparecem em manchas sobre o corpo.", "Cada nível de magia vale 1% a mais em magias e curas."],
+          en: ["Spells go where the mouse points. Always at the target instead? Menu, Aim.", "Key F: follow the target or stand and fight.", "Monsters last longer and hit harder. Bring potions.", "A monster's health shows as a number over its head.", "Damage and heals show as stains on the body.", "Each magic level is worth 1% more on spells and heals."],
+        },
+      },
+      {
+        title: { pt: "Resto", en: "The rest" },
+        lines: {
+          pt: ["Queijo, dentes e outras coisas de vender ficam na bolsa Espólios. Um botão vende tudo na cidade.", "Cada magia tem som próprio. Cortar, minerar e colher também têm som e efeito.", "Quando um atributo muda, o número fica verde ou vermelho por alguns segundos.", "Paredes e chão ficaram fáceis de separar no escuro."],
+          en: ["Cheese, teeth and other things to sell lie in the Spoils bag. One button sells it all in a city.", "Every spell has its own sound. Chopping, mining and picking have sounds and effects too.", "When a stat changes, its number turns green or red for a few seconds.", "Walls and floor are easy to tell apart in the dark."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-free",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "O Mundo Solto", en: "The World Unbound" },

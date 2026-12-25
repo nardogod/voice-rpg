@@ -521,8 +521,11 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 ## Free combat
 
 - `src/game/battle/engine.ts` is a pure function of the state and the clock: `pulse(state, now, env)` returns the next state and a list of `Happening`s (blows, shots, bursts, words). `useBattle.ts` calls it every 100 ms and hands the happenings to sound, to the picture (`stage.ts`) and to friends (what changed among the monsters, every 400 ms).
-- `arts.ts` holds the 96 spells, 8 classes x 4 places x 3 styles, as data: shape, reach, power, wait and effects. `power` 1 is what a character deals in one second of plain work, so numbers do not need to change with the level (`might.ts`).
-- `progress.arts` holds the pick for each place. Spells open by level (`OPENS`); the trainer sells only lights and spells for friends (`stillTaught`). `schooled` gives the old spells by level to AFK dungeons.
+- `arts.ts` holds the 192 spells as data: 8 classes x 3 trails x 8 places. `power` 1 is what a character deals in one second of plain work, so numbers do not change with the level (`might.ts`). `PLACES` is the order of the bar.
+- A character follows one trail (`progress.arts[0]`) and casts only its spells. Points (`artPoints`, one a level) go into `progress.ranks`; `artFor` gives the spell as grown by them. Each trail keeps its own points.
+- `might.ts` also holds how tough monsters and bosses are (`foeHide`, `foeArm`, `bossHide`, `bossArm`) and what a magic level is worth (`MAGIC_STEP`).
+- `cast` takes an optional point: where the mouse is (`app/pointer.ts`). `progress.stand` turns following off.
+- The trainer sells only lights and spells for friends (`stillTaught`). `schooled` gives the old spells by level to AFK dungeons.
 - `temper.ts` gives each monster a nature: how it moves, what it does and what it says.
 - `scripts/battle-sim.ts` plays real fights with the engine. Use it to measure any change of balance; `scripts/test-battle.ts` holds the floor.
 - Voice: `voice/hearArt.ts`. A name is taken exactly early in the parser and loosely late, so directions are never heard as spells.
@@ -530,9 +533,10 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 ## The 2.5D picture
 
 - `art3d/world.ts` (three.js, its own chunk) draws land, buildings and figures with a tilted flat camera (`art/lens.ts`). `art/render.ts` still paints names, bars and warnings on a second canvas, and light on a third.
-- `magic.ts` has a picture for each spell, made from `sparks.ts` (particles) and `shapes.ts` (blades, rings, beams, domes).
+- `magic.ts` (first half of each trail) and `trails.ts` (second half) have a picture for each spell, made from `sparks.ts` (particles) and `shapes.ts` (blades, rings, beams, domes).
 - `app/look.ts` picks the picture: 2.5D on computers, classic on phones, and classic if WebGL fails. `World3` lowers its own quality when frames are slow.
-- `art/artIcons.ts` paints the icon of each spell on a canvas the first time it is shown.
+- `audio/artSfx.ts` makes the sound of each spell and of each blow at a tree or a vein.
+- `art/artIcons.ts` and `artIcons2.ts` paint the icon of each spell on a canvas the first time it is shown.
 - `player/pace.ts` sets how long a step takes from level, ground and haste, as Tibia does.
 
 ## Exploring

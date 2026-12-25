@@ -3,6 +3,8 @@ import { HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
 import { SHAPE_NAMES } from "../battle/look";
 import { artPoints, battleOf, kit } from "../battle/state";
+import { ITEMS } from "../content/data";
+import { ItemIcon } from "../art/icons";
 import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
 
@@ -49,7 +51,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase }: { game: G
       </button>
       <button type="button" className={`art-slot is-chase${game.player.progress.stand ? "" : " is-on"}`} data-testid="chase-mode" aria-pressed={!game.player.progress.stand} title={pt ? "Seguir o alvo ou lutar parado" : "Follow the target or stand and fight"} onClick={onChase}>
         <kbd>F</kbd>
-        <span className="art-face"><SpellIcon spellId={game.player.progress.stand ? "guard" : "frenzy"} size={40} /></span>
+        <span className="art-face"><ItemIcon item={ITEMS.leather_boots} size={36} /></span>
         <strong>{pt ? "Seguir" : "Follow"}</strong>
         <small>{game.player.progress.stand ? (pt ? "não" : "off") : pt ? "sim" : "on"}</small>
       </button>
