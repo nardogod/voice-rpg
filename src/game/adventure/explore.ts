@@ -199,6 +199,13 @@ export function lookAround(player: PlayerState, lang: Lang): Step | null {
     big = true;
     const have = LOST_PAGES.filter((spot) => hasFound(next, spot.id)).length;
     lines.push(`${pt ? `Página perdida (${have} de ${LOST_PAGES.length})` : `Lost page (${have} of ${LOST_PAGES.length})`}: ${PAGES[page.page][lang]}`);
+    if (have === LOST_PAGES.length) {
+      const gold = 3000;
+      next = addGoldValue({ ...next, progress: { ...next.progress, pieces: (next.progress.pieces ?? 0) + PIECES } }, gold) as PlayerState;
+      xp += 5000;
+      lines.push(pt ? `O diário está inteiro. Entre as folhas havia ${gold} de ouro e três pedaços de mapa. Leia tudo em Jornada, Crônicas.` : `The diary is whole. Between its leaves were ${gold} gold and three pieces of map. Read it all in Journey, Chronicles.`);
+      if (!riddleOf(next)) { const read = readRiddle(next, Math.random, lang); next = read.player; lines.push(read.line); }
+    }
   }
   if (fresh === 0 && lines.length === 0) return null;
   // Only the open land teaches something: caves and rooms are walked again and again.

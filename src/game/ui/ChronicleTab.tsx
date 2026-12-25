@@ -4,6 +4,8 @@ import { CHRONICLES, CHRONICLE_GROUPS, ORIGINS, TALES, type Tale } from "../cont
 import { chronicleOpen, chronicleSecret, isTold, taleText } from "../adventure/lore";
 import { nameRead } from "../adventure/mysteries";
 import { questById } from "../adventure/story";
+import { LOST_PAGES, hasFound } from "../adventure/explore";
+import { PAGES } from "../content/pages";
 import type { Lang, PlayerState } from "../types";
 
 /** Who everybody is and what they want, as far as this character has found out. */
@@ -15,6 +17,7 @@ export function ChronicleTab({ player, lang }: { player: PlayerState; lang: Lang
   const known = CHRONICLES.filter((entry) => chronicleOpen(player, entry));
   const told = TALES.filter((tale) => isTold(player, tale));
   const searching = player.progress.story[questById("torn_page")!.id] === "done" || read.length > 0;
+  const pages = LOST_PAGES.filter((spot) => hasFound(player, spot.id));
   const moment = (tale: Tale) => (
     <div key={tale.id} className="journey-row chronicle">
       <div className="journey-copy">
@@ -57,6 +60,14 @@ export function ChronicleTab({ player, lang }: { player: PlayerState; lang: Lang
           </div>
         );
       })}
+      {pages.length > 0 ? (
+        <div className="journey-row chronicle" data-testid="lost-pages">
+          <div className="journey-copy">
+            <strong>{pt ? "O diário perdido" : "The lost diary"} · {pages.length}/{LOST_PAGES.length}</strong>
+            {pages.map((spot) => <p key={spot.id}>{spot.page + 1}. {PAGES[spot.page][lang]}</p>)}
+          </div>
+        </div>
+      ) : null}
       {told.length > 0 ? <div className="log-title">{pt ? "MOMENTOS" : "MOMENTS"}</div> : null}
       {told.map(moment)}
     </>

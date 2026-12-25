@@ -110,6 +110,10 @@ check(sanitizeProgress(JSON.parse(JSON.stringify(first.progress))).charted === f
 check(LOOKOUTS.length === 15 && LOST_PAGES.length === PAGES.length && BURIED.length >= 40 && [...LOOKOUTS, ...LOST_PAGES, ...BURIED].every((spot) => isWalkable(TILE_GRID[spot.y][spot.x]) && NPCS.every((npc) => npc.x !== spot.x || npc.y !== spot.y)), "lookouts, pages and chests lie where one can stand", [LOOKOUTS.length, LOST_PAGES.length, BURIED.length]);
 const high = lookAround({ ...first, ...LOOKOUTS[0] }, "pt")!;
 check(high.big && high.player.progress.found?.includes(LOOKOUTS[0].id) === true && lookAround(high.player, "pt") === null, "a lookout is climbed once", high.lines);
+const lastPage = LOST_PAGES[LOST_PAGES.length - 1];
+const reader = { ...first, ...lastPage, progress: { ...first.progress, found: LOST_PAGES.slice(0, -1).map((spot) => spot.id) } } as PlayerState;
+const whole = lookAround(reader, "pt")!;
+check(goldFromStacks(whole.player.inventory) > goldFromStacks(reader.inventory) + 2900 && riddleOf(whole.player) !== null, "the whole diary pays, and holds a map", whole.lines);
 const vale = AREAS_OF_MAP[0];
 const rich = addGoldValue(first, 5000) as PlayerState;
 check(!buyMap(rich, "vale", false, "pt").ok && !buyMap(first, "vale", true, "pt").ok && !buyMap(rich, "glacier", true, "pt").ok, "maps cost gold, are sold in cities, and only of isles one has seen");

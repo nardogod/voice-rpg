@@ -112,7 +112,7 @@ export class Shapes {
   warn(shape: "around" | "line" | "cone", x: number, z: number, angle: number, reach: number, ms: number, color = "#ff3a24"): void {
     this.glow(warnOf, FLAT, color, ms / 1000, 1, (m, u) => { u.form.value = shape === "around" ? 0 : shape === "cone" ? 1 : 2; u.span.value = shape === "cone" ? 1.5 : 0.7 / reach; m.position.set(x, 0.045, z); m.rotation.y = angle + Math.PI; m.scale.set(reach, 1, reach); }, undefined, 6);
   }
-  dome(at: { x: number; z: number }, radius: number, color: string, life: number, alive: () => boolean, power = 0.8): void {
+  dome(at: { x: number; z: number }, radius: number, color: string, life: number, alive: () => boolean, power = radius > 2 ? 0.34 : 0.8): void {
     this.glow(domeOf, DOME, color, life, power, (m) => m.scale.set(radius, radius * 1.7, radius), (m, _t, age) => { m.position.set(at.x, 0, at.z); if (age > 0.4 && !alive()) (m.material as THREE.ShaderMaterial).uniforms.power.value *= 0.8; });
   }
 
