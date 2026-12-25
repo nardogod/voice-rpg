@@ -12,7 +12,7 @@ function assert(ok: boolean, describe: string, got?: unknown) {
 
 const zones = new Set<string>();
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) zones.add(zoneAt(x, y));
-assert([...zones].every((zone) => zone in TRACKS) && zones.size >= REGIONS.length, "every region has its own tune", [...zones]);
+assert([...zones].every((zone) => trackFor(zone as never, false) in TRACKS) && zones.size >= REGIONS.length, "every region has its own tune", [...zones]);
 assert(trackFor("lair", true) === "boss" && trackFor("forest", false) === "forest", "a boss changes the music");
 
 const tunes = new Set<string>();

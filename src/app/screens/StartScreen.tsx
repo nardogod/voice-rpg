@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
+import { STYLES } from "../../game/battle/arts";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
 import { createStarterEquipment } from "../../game/helpers";
 import { ORIGINS } from "../../game/content/lore";
@@ -73,7 +74,7 @@ export function StartScreen({ app }: { app: App }) {
     <div className="app-shell">
       <div>
         <h1 className="title">
-          <TitleScene tagline={lang === "pt" ? "Sua voz é a sua arma" : "Your voice is your weapon"} />
+          <TitleScene lang={lang} />
         </h1>
         <p className="caption">
           {TEST_ALLOW_VOCATION_SWITCH
@@ -203,10 +204,7 @@ export function StartScreen({ app }: { app: App }) {
                         <span className="faint">
                           {lang === "pt" ? spec.starterWeapon.namePt : spec.starterWeapon.name}
                           {" · "}
-                          {spec.spells
-                            .slice(0, 2)
-                            .map((s) => `${lang === "pt" ? s.namePt : s.name}`)
-                            .join(" / ")}
+                          {STYLES[branchId][lang].join(" / ")}
                         </span>
                       </button>
                     );

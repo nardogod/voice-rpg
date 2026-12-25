@@ -22,10 +22,10 @@ export const FIELD = (() => {
 export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : [6, ZENITH[branch]]);
 
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear] } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
-  const [forge, gear] = dressedFor(branch, level);
+  const [forge, gear] = dress;
   const player = { ...hero(branch, level, forge, gear), x: FIELD.x, y: FIELD.y };
   // Points and skills as somebody of that level has them.
   const ranks: Record<string, number> = {};

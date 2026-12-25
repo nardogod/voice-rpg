@@ -1,4 +1,4 @@
-import { fromOldMap as was } from "../src/game/content/world.ts";
+import { fromOldMap as was } from "./old-map.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { MAX_QUALITY, CRAFT_IDS, RECIPES, canRefine, craftItem, craftSkill, craftableUpgrade, dismantle, makeTool, qualityOdds, recipesFor, refine, refining, salvage, toolTier } from "../src/game/player/crafting.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";

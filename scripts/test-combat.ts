@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import {
   canReach,

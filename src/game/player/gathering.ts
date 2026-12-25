@@ -22,9 +22,9 @@ export const TRADE_IDS = Object.keys(TRADES) as TradeId[];
 export interface GatherNode { id: string; trade: TradeId; material: MaterialId; needs: number; x: number; y: number; /** 0 common, 1 rich, 2 ancient: more to take, and better finds. */ grade: number; /** Grew by itself: nobody walks through it. */ wild?: boolean }
 const nodes = (trade: TradeId, material: MaterialId, needs: number, spots: { x: number; y: number }[]): GatherNode[] => spots.map((spot, i) => ({ id: `${material}_${i + 1}`, trade, material, needs, ...spot, grade: 0 }));
 const PLANTED: GatherNode[] = [
-  ...nodes("mining", "ore", 1, [at("vale", 15, 5), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
+  ...nodes("mining", "ore", 1, [at("caves", 17, 12), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
   ...nodes("woodcutting", "wood", 1, [at("forest", 1, 2), at("forest", 1, 4), at("forest", 9, 1), at("warroad", 1, 9), at("warroad", 15, 4)]),
-  ...nodes("harvesting", "fiber", 1, [at("vale", 23, 6), at("vale", 25, 6), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
+  ...nodes("harvesting", "fiber", 1, [at("farms", 10, 8), at("farms", 22, 8), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
   ...nodes("mining", "silverore", 8, [at("mine", 5, 1), at("mine", 16, 3), at("mine", 10, 4), at("crypt", 15, 7)]),
   ...nodes("woodcutting", "oak", 8, [at("warroad", 6, 1), at("warroad", 11, 1), at("warroad", 5, 10), at("swamp", 16, 8)]),
   ...nodes("harvesting", "cotton", 8, [at("swamp", 16, 3), at("desert", 13, 1), at("desert", 1, 9), at("desert", 16, 9)]),
@@ -41,22 +41,25 @@ const PLANTED: GatherNode[] = [
 
 /** What grows and lies in the open land of each place, by step of the ladder, and how many spots there are. */
 const GROWS: Partial<Record<ZoneId, [count: number, ...kinds: [LineId, number][]]>> = {
-  meadows: [16, ["wood", 0], ["cloth", 0], ["metal", 0]], forest: [18, ["wood", 0], ["wood", 1], ["cloth", 0]], swamp: [12, ["cloth", 0], ["cloth", 1], ["wood", 1]], warroad: [10, ["metal", 0], ["wood", 1], ["metal", 1]], fortress: [8, ["metal", 1], ["wood", 1]],
-  desert: [14, ["metal", 1], ["cloth", 1]], pyramid: [6, ["metal", 1], ["metal", 2]], ruins: [7, ["cloth", 1], ["metal", 2]], glacier: [10, ["wood", 2], ["cloth", 2], ["metal", 2]], ashlands: [11, ["metal", 2], ["wood", 2]],
-  reef: [10, ["wood", 3], ["cloth", 3], ["metal", 3]], garden: [11, ["cloth", 3], ["wood", 4], ["cloth", 4], ["metal", 4]],
+  meadows: [44, ["wood", 0], ["cloth", 0], ["metal", 0]], farms: [14, ["cloth", 0], ["wood", 0]], lake: [14, ["cloth", 0], ["wood", 0], ["cloth", 1]], forest: [26, ["wood", 0], ["wood", 1], ["wood", 0], ["cloth", 0]], hills: [22, ["metal", 0], ["metal", 1], ["wood", 1]],
+  havoc: [10, ["metal", 0], ["wood", 1]], swamp: [28, ["cloth", 0], ["cloth", 1], ["wood", 1]], warroad: [22, ["metal", 0], ["wood", 1], ["metal", 1]], fortress: [18, ["metal", 1], ["wood", 1]],
+  desert: [28, ["metal", 1], ["cloth", 1]], oasis: [16, ["cloth", 1], ["wood", 1]], canyon: [20, ["metal", 1], ["metal", 2]], pyramid: [16, ["metal", 1], ["metal", 2]], ruins: [18, ["cloth", 1], ["metal", 2]],
+  glacier: [24, ["wood", 2], ["cloth", 2], ["metal", 2]], icelake: [16, ["cloth", 2], ["wood", 2]], ashlands: [24, ["metal", 2], ["wood", 2]], crater: [16, ["metal", 2]],
+  reef: [24, ["wood", 3], ["cloth", 3], ["metal", 3]], wreck: [16, ["wood", 3], ["metal", 3]], garden: [26, ["cloth", 3], ["wood", 4], ["cloth", 4], ["metal", 4]],
 };
 function wildNodes(): GatherNode[] {
   const spots = new Map<ZoneId, { x: number; y: number }[]>();
+  const born = new Set(INITIAL_SPAWNS.flatMap((beast) => [-1, 0, 1].flatMap((j) => [-1, 0, 1].map((i) => (beast.y + j) * MAP_W + beast.x + i))));
   const open = (x: number, y: number) => ["grass", "dark_grass", "mud", "sand", "snow", "basalt"].includes(TILE_GRID[y]?.[x]);
   for (let y = 4; y < WORLD_H - 4; y += 1) for (let x = 4; x < MAP_W - 4; x += 1) {
     if (!(zoneAt(x, y) in GROWS) || !isWild(x, y) || ![-1, 0, 1].every((j) => [-1, 0, 1].every((i) => open(x + i, y + j)))) continue;
-    if (stairsAt(x, y) || NPCS.some((npc) => Math.hypot(npc.x - x, npc.y - y) < 3) || PLANTED.some((node) => Math.hypot(node.x - x, node.y - y) < 4) || INITIAL_SPAWNS.some((beast) => Math.hypot(beast.x - x, beast.y - y) < 2)) continue;
+    if (stairsAt(x, y) || NPCS.some((npc) => Math.hypot(npc.x - x, npc.y - y) < 3) || PLANTED.some((node) => Math.hypot(node.x - x, node.y - y) < 4) || born.has(y * MAP_W + x)) continue;
     spots.set(zoneAt(x, y), [...(spots.get(zoneAt(x, y)) ?? []), { x, y }]);
   }
   const out: GatherNode[] = [];
   for (const [zone, [count, ...kinds]] of Object.entries(GROWS) as [ZoneId, [number, ...[LineId, number][]]][]) {
     const chosen: { x: number; y: number }[] = [];
-    for (const spot of (spots.get(zone) ?? []).sort((a, b) => dice(a.x, a.y, 91) - dice(b.x, b.y, 91))) { if (chosen.length >= count) break; if (chosen.every((other) => Math.hypot(other.x - spot.x, other.y - spot.y) >= 4)) chosen.push(spot); }
+    for (const spot of (spots.get(zone) ?? []).sort((a, b) => dice(a.x, a.y, 91) - dice(b.x, b.y, 91))) { if (chosen.length >= count) break; if (chosen.every((other) => Math.hypot(other.x - spot.x, other.y - spot.y) >= 7)) chosen.push(spot); }
     chosen.forEach((spot, i) => {
       const [line, step] = kinds[i % kinds.length];
       const luck = dice(spot.x, spot.y, 92);

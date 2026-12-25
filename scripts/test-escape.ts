@@ -1,5 +1,5 @@
 import { CITIES } from "../src/game/adventure/home.ts";
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { castRecall, fleeChance, recallMinutes, recallPrice, RECALL_COOLDOWN_MS } from "../src/game/combat/escape.ts";
 import { goldFromStacks, addGoldValue } from "../src/game/player/coins.ts";
 import { MONSTERS } from "../src/game/content/data.ts";

@@ -1,5 +1,5 @@
 import { stillTaught } from "../src/game/player/spells.ts";
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { WARD_HITS, exuraSioHealAmount, lightTarget, planAid, receiveAid, type PartyMemberView } from "../src/game/combat/coop.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";

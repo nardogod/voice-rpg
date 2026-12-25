@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TILE_GRID, VIEW_H, VIEW_W, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
+import { TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
 import { rockTheme } from "../art/figures/scene";
 import { floorOf } from "../art/solid";
 import { groundCanvas } from "../art/pixelTiles";
@@ -45,7 +45,7 @@ function tuft(kind: string): HTMLCanvasElement {
   canvas.width = 26; canvas.height = 20;
   const c = canvas.getContext("2d")!;
   const [family, n] = [kind.slice(0, -1), Number(kind.slice(-1))];
-  const colors = { green: ["#2f6f3c", "#4c9a44", "#8ccc58"], dry: ["#4a3c2a", "#7a6440", "#a8905c"], sand: ["#8a7038", "#b8984c", "#dcc078"], snow: ["#5a7a94", "#8aacc4", "#e8f4fa"], violet: ["#4a3068", "#7a4ca4", "#c08ae0"] }[family] ?? ["#2f6f3c", "#4c9a44", "#8ccc58"];
+  const colors = { green: ["#2f6f3c", "#4c9a44", "#8ccc58"], dry: ["#4a3c2a", "#7a6440", "#a8905c"], sand: ["#8a7038", "#b8984c", "#dcc078"], snow: ["#5a7a94", "#8aacc4", "#e8f4fa"], violet: ["#4a3068", "#7a4ca4", "#c08ae0"], wheat: ["#8a6420", "#c89a34", "#f4d468"] }[family] ?? ["#2f6f3c", "#4c9a44", "#8ccc58"];
   const blades = 5 + n * 2;
   for (let i = 0; i < blades; i += 1) {
     const x = 4 + Math.floor((i / blades) * 18 + hash(i, n, 5) * 2);
@@ -53,7 +53,7 @@ function tuft(kind: string): HTMLCanvasElement {
     const lean = hash(i, n, 7) - 0.5;
     for (let j = 0; j < high; j += 1) { c.fillStyle = colors[j > high * 0.66 ? 2 : j > high * 0.3 ? 1 : 0]; c.fillRect(Math.round(x + lean * j * 0.7), 19 - j, 2, 1); }
   }
-  if (n > 1 && family !== "dry" && family !== "sand") for (let i = 0; i < 3; i += 1) { const [x, y] = [5 + Math.floor(hash(i, n, 8) * 16), 3 + Math.floor(hash(i, n, 9) * 8)]; const petal = [["#fff4e0", "#f6c945"], ["#e8809a", "#fff0c0"], ["#9ab8ff", "#fff0c0"], ["#f6c945", "#c8702c"]][Math.floor(hash(i + n, 1, 10) * 4)]; c.fillStyle = petal[0]; c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3); c.fillStyle = petal[1]; c.fillRect(x, y, 1, 1); }
+  if (n > 1 && family !== "dry" && family !== "sand" && family !== "wheat") for (let i = 0; i < 3; i += 1) { const [x, y] = [5 + Math.floor(hash(i, n, 8) * 16), 3 + Math.floor(hash(i, n, 9) * 8)]; const petal = [["#fff4e0", "#f6c945"], ["#e8809a", "#fff0c0"], ["#9ab8ff", "#fff0c0"], ["#f6c945", "#c8702c"]][Math.floor(hash(i + n, 1, 10) * 4)]; c.fillStyle = petal[0]; c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3); c.fillStyle = petal[1]; c.fillRect(x, y, 1, 1); }
   tufts.set(kind, canvas);
   return canvas;
 }
@@ -103,11 +103,13 @@ export function parcel(col: number, row: number): Parcel {
     if (low > -0.14 && peak < 0.2) { for (const p of [a, b, c]) { level.push(...p); sheet.push(Math.min(0.999, Math.max(0.001, (p[0] + 0.5 - left) / VIEW_W)), 1 - Math.min(0.999, Math.max(0.001, (p[2] + 0.5 - top) / VIEW_H))); } return; }
     const [mx, my, mz] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
     const [tx, ty] = [Math.round(mx), Math.round(mz)];
+    // Caves on the open land have a roof as well.
+    const roof = under || (!beyond && !hasSky(tx, ty));
     if (peak >= 0.2) { const [side, cap] = ROCKS[rockTheme(tx, ty)]; color.copy(tone(side)); 
       // What one cannot walk on must be read at a glance, by night too: the top of the rock is dark, its face and its brink are light.
       const flat = peak - low < 0.42 && my > 0.6;
-      if (flat && !under) color.lerp(tone(cap), 0.75).multiplyScalar(0.9);
-      else color.multiplyScalar((under ? 1.2 : 0.85) + my * 0.22);
+      if (flat && !roof) color.lerp(tone(cap), 0.75).multiplyScalar(0.9);
+      else color.multiplyScalar((roof ? 1.2 : 0.85) + my * 0.22);
     }
     else {
       let near = "#b89a68";
@@ -120,7 +122,7 @@ export function parcel(col: number, row: number): Parcel {
     pos.push(...a, ...b, ...c);
     for (const p of [a, b, c]) {
       // Under the ground the rock fades to black with its height: only its face is lit.
-      const up = under && peak >= 0.2 ? 1.15 - 0.95 * Math.min(1, Math.max(0, (p[1] - 0.45) / 0.55)) : 1;
+      const up = roof && peak >= 0.2 ? 1.15 - 0.95 * Math.min(1, Math.max(0, (p[1] - 0.45) / 0.55)) : 1;
       col3.push(color.r * wide * up, color.g * wide * up, color.b * wide * up); kin.push(peak >= 0.2 ? ROCK : EARTH); }
   };
   const grid = Array.from({ length: VIEW_H * N + 1 }, (_, j) => Array.from({ length: VIEW_W * N + 1 }, (_, i) => spot(i, j)));
@@ -155,6 +157,7 @@ export function parcel(col: number, row: number): Parcel {
   // What stands on it
   const [live, fires, wells]: [Live[], Live[], { x: number; y: number }[]] = [[], [], []];
   const built: Parameters<typeof plant>[0] = [];
+  const glows: Parameters<typeof plant>[0] = [];
   const panes: { x: number; z: number; turn: number; up: boolean }[] = [];
   const drawn = new Map<HTMLCanvasElement, { x: number; z: number; size: number }[]>();
   const swaying = new Set<HTMLCanvasElement>();
@@ -185,6 +188,11 @@ export function parcel(col: number, row: number): Parcel {
       if ((side && along) || (ends === 1 && zone === "village")) built.push({ shape: build.tower(kind, kind === "sand" ? "gold" : kind === "dark" ? "violet" : "blue"), x, y: -0.4, z: y, size: 0.86 });
       else built.push({ shape: build.wall(kind, tile(x, y - 1) === "wall" || tile(x, y - 1) === "cave_wall" ? 1.56 : 1.17), x, y: -0.4, z: y, turn: along && !side ? Math.PI / 2 : 0 });
     } else if (t === "palisade") built.push({ shape: build.palisade(), x, y: 0, z: y, turn: (same(0, -1) || same(0, 1)) && !(same(-1, 0) || same(1, 0)) ? Math.PI / 2 : 0 });
+    else if (t === "keep" || t === "temple" || t === "inn" || t === "smithy") { built.push({ shape: build[t](), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS[t], x, y: 0, z: y }); }
+    else if (t === "barn" || t === "mill" || t === "statue") built.push({ shape: build[t](), x, y: 0, z: y });
+    else if (t === "lamp") { built.push({ shape: build.lampPost(), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS.lamp, x, y: 0, z: y }); }
+    else if (t === "crates") built.push({ shape: build.crates(), x, y: 0, z: y, turn: (r - 0.5) * 1.6, size: 1.1 });
+    else if (t === "crops") for (let i = 0; i < 6; i += 1) add(tuft(`wheat${Math.floor(hash(x, y, 80 + i) * 4)}`), x + ((i % 3) - 1) * 0.33 + (hash(x, y, 90 + i) - 0.5) * 0.16, y + (i > 2 ? 0.25 : -0.25) + (hash(x, y, 100 + i) - 0.5) * 0.14, 1.15 + hash(x, y, 110 + i) * 0.3, true);
     else if (t === "tent") built.push({ shape: build.tent(), x, y: 0, z: y, turn: (r - 0.5) * 0.8 });
     else if (t === "planks") built.push({ shape: build.planks(), x, y: 0.02, z: y, turn: same(-1, 0) || same(1, 0) ? Math.PI / 2 : 0 });
     else if (t === "fountain") { built.push({ shape: build.fountain(), x, y: 0, z: y }); wells.push({ x, y }); }
@@ -200,7 +208,7 @@ export function parcel(col: number, row: number): Parcel {
   const shape = plant(built);
   if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
   const lit: THREE.Mesh[] = [];
-  const windows = plant(panes.flatMap(({ x, z, turn, up }) => [{ shape: build.PANES, x, y: 0, z, turn }, ...(up ? [{ shape: build.PANES_UP, x, y: 0, z, turn }] : [])]));
+  const windows = plant([...glows, ...panes.flatMap(({ x, z, turn, up }) => [{ shape: build.PANES, x, y: 0, z, turn }, ...(up ? [{ shape: build.PANES_UP, x, y: 0, z, turn }] : [])])]);
   if (windows) { owned.push(windows); const m = new THREE.Mesh(windows, GLOW); lit.push(m); group.add(m); }
   if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.86, 0.86, 0.04, 14); owned.push(g); const m = new THREE.Mesh(g, SEA); m.position.set(x, 0.35, y); group.add(m); }
 

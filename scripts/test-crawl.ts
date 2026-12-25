@@ -1,5 +1,5 @@
 import { CALM, fresh } from "../src/game/battle/state.ts";
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
 import { CRAWL, DOOR_MS, beaten, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/adventure/crawl.ts";

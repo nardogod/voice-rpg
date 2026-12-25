@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { seededRandom } from "../src/game/player/death.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { BRANCHES, MONSTERS } from "../src/game/content/data.ts";

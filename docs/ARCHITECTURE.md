@@ -116,7 +116,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 
 ## Core game rules
 
-- The world is one grid of 180×396 tiles in four sheets (`atlas.ts`): the isles, the dungeon rooms (`isRoom`), the floors under the ground (`isDeep`) and the turned world (`isTurned`, `turnSpot` goes there and back). Positions are always world coordinates. `inSight` is the one rule for who can see, hit or reach whom; in a dungeon room it means the whole room.
+- The world is one grid of 360×732 tiles in four sheets (`atlas.ts`): the isles, the dungeon rooms (`isRoom`), the floors under the ground (`isDeep`) and the turned world (`isTurned`, `turnSpot` goes there and back). Positions are always world coordinates. `inSight` is the one rule for who can see, hit or reach whom; in a dungeon room it means the whole room.
 
   | | West | Middle | East |
   | --- | --- | --- | --- |
@@ -500,6 +500,8 @@ What each creature leaves is one table, `content/drops.ts` (chance and largest p
 `content/areas.ts` lists the spells that reach several monsters (shape, radius, how many, share) and the cleave of axes. `actions/splash.ts` applies it; `combat/area.ts` finds the victims and keeps `game.roused`, the hurt ones that joined the fight: up to two strike at half strength after the main monster, and `nextInLine` hands them the fight when it falls. Fleeing leaves them behind. New screens are designed for a computer first.
 
 ## One world
+
+Places from the first map (`STRETCHED` in `maps.ts`) are drawn at 18×12 and laid out at twice that; `at(place, x, y)` counts in the squares of the drawing, so spots of quests and mysteries need no change. Large buildings stand on `plot` tiles, their own tile being the middle of the front (`buildings.ts`). `world.ts` shares the open land out in territories (`ROAMERS`, `APART`): one kind each, the weakest nearest to the city. Townsfolk (`art/crowd.ts`) are a picture only. `WORLD_AGE` in `progress.ts` goes up whenever the land is laid out anew: `toNewWorld` darkens the map of older characters.
 
 `atlas.ts` lays the drawn places on the map (`REGIONS`) and grows the land between them from fixed numbers, so every player has the same one: each tile belongs to the nearest place and its biome, mountains cover the places without a sky, `RIDGES` part lands that should not meet, and `ROADS` join the openings (a `walled` road cannot be left, which is what keeps the orc gate shut). Ground nobody can reach is grown over. To add a place: draw it in `maps.ts`, give it a spot in `REGIONS` (or `FLOORS`, at least 9 columns or 6 rows from any other), a biome, a road and its `ROAMERS` in `world.ts`. `scripts/test-world.ts` checks that all of it can be reached.
 

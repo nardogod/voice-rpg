@@ -1,5 +1,5 @@
 import type { TileType, ZoneId } from "../types";
-import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, turnSpot, zoneAt, type PlaceId } from "./atlas";
+import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, zoneAt, type PlaceId } from "./atlas";
 
 /**
  * Who lives in the world and what lies on its ground. The land itself is in atlas.ts and the places
@@ -20,10 +20,10 @@ export interface NpcDef {
 }
 
 export const NPCS: NpcDef[] = [
-  { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 9, 11) },
-  { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 8, 16) },
-  { id: "ines", name: "Scholar Ines", namePt: "Professora Inês", aliases: ["ines", "professora", "scholar"], ...at("vale", 15, 12) },
-  { id: "rurik", name: "Watchman Rurik", namePt: "Vigia Rurik", aliases: ["rurik", "vigia", "guarda", "watchman"], ...at("vale", 20, 7) },
+  { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 29, 23) },
+  { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 42, 26) },
+  { id: "ines", name: "Scholar Ines", namePt: "Professora Inês", aliases: ["ines", "professora", "scholar"], ...at("vale", 58, 10) },
+  { id: "rurik", name: "Watchman Rurik", namePt: "Vigia Rurik", aliases: ["rurik", "vigia", "guarda", "watchman"], ...at("vale", 61, 22) },
   { id: "borin", name: "Borin the Smith", namePt: "Borin, o Ferreiro", aliases: ["borin", "ferreiro", "smith"], ...at("mine", 14, 1) },
   { id: "sela", name: "Sister Sela", namePt: "Irmã Sela", aliases: ["sela", "irma", "sister"], ...at("swamp", 1, 1) },
   { id: "aldemar", name: "King Aldemar", namePt: "Rei Aldemar", aliases: ["aldemar", "rei", "fantasma", "king", "ghost"], ...at("crypt", 4, 1) },
@@ -32,7 +32,7 @@ export const NPCS: NpcDef[] = [
   { id: "brisa", name: "Captain Brisa", namePt: "Capitã Brisa", aliases: ["brisa", "capita", "capita brisa", "captain"], ...at("dock_vale", 3, 3) },
   { id: "olavo", name: "Olavo of the Lighthouse", namePt: "Olavo do Farol", aliases: ["olavo", "faroleiro"], ...at("greyport", 3, 4) },
   { id: "iris", name: "Iris of Last Port", namePt: "Íris do Último Porto", aliases: ["iris"], ...at("lastport", 3, 4) },
-  { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 9, 14).x, at("vale", 9, 14).y) },
+  { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 32, 27).x, at("vale", 32, 27).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
 ];
@@ -44,41 +44,83 @@ for (const npc of NPCS) TILE_GRID[npc.y][npc.x] = "npc";
 export interface Spawn { uid: string; templateId: string; x: number; y: number }
 export const spawn = (uid: string, templateId: string, place: PlaceId, x: number, y: number): Spawn => ({ uid, templateId, ...at(place, x, y) });
 
-const WILD_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt"]);
-/** Who roams the open land around each place, and how many of them. */
-const ROAMERS: Partial<Record<ZoneId, [count: number, ...kinds: string[]]>> = {
-  meadows: [10, "rat", "snake", "wolf"],
-  forest: [15, "goblin", "wolf", "thistle_imp", "bear", "walking_cap"],
-  swamp: [16, "troll", "mire_toad", "ditch_crab", "snake", "reed_stalker", "bog_candle"],
-  warroad: [13, "orc_spearman", "orc", "war_drummer"],
-  fortress: [9, "orc", "orc_spearman", "orc_shaman"],
-  desert: [28, "minotaur", "bronze_scarab", "dune_harpy", "sand_ray"],
-  pyramid: [12, "minotaur", "bronze_scarab", "dune_harpy", "bandaged_king"],
-  ruins: [11, "skeleton", "ghoul", "living_lantern"],
-  ashlands: [18, "ember_newt", "cinder_bones", "ash_hound", "slag_giant"],
-  glacier: [12, "rime_weaver", "mute_wraith", "frost_hydra"],
-  reef: [10, "coral_knight", "tide_serpent", "drowned_bell", "pearl_widow"],
-  turned_vale: [54, "echo_wolf", "echo_rat", "echo_goblin", "echo_troll", "echo_bear", "echo_orc", "echo_skeleton", "echo_giant_spider"],
-  turned_mirage: [34, "echo_minotaur", "echo_bronze_scarab", "echo_dune_harpy", "echo_cyclops"],
-  turned_eclipse: [32, "echo_ash_hound", "echo_rime_weaver", "echo_slag_giant"],
-  turned_broken: [30, "echo_coral_knight", "echo_glass_stag", "echo_mirror_twin"],
-  garden: [10, "glass_stag", "mirror_twin", "sun_moth", "thorn_gardener"],
+const WILD_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "crops"]);
+/**
+ * Who lives on the open land of each place, the weakest first. The land is shared out in territories:
+ * one kind keeps to one territory, a few of them together, with empty land before the next. The
+ * territories nearest to the city of the isle belong to the weakest.
+ */
+const ROAMERS: Partial<Record<ZoneId, string[]>> = {
+  meadows: ["rat", "snake", "wolf"],
+  farms: ["rat", "snake", "rat"],
+  lake: ["snake", "mire_toad", "ditch_crab", "walking_cap"],
+  forest: ["wolf", "goblin", "thistle_imp", "walking_cap", "bear"],
+  hills: ["wolf", "thistle_imp", "bear", "reed_stalker", "dwarf_soldier"],
+  swamp: ["snake", "mire_toad", "ditch_crab", "troll", "bog_candle", "reed_stalker"],
+  havoc: ["bear", "orc_spearman", "orc"],
+  warroad: ["orc_spearman", "orc", "orc_shaman", "war_drummer"],
+  fortress: ["orc", "orc_spearman", "orc_shaman", "orc_berserker"],
+  desert: ["minotaur", "bronze_scarab", "dune_harpy", "sand_ray"],
+  oasis: ["bandaged_king", "minotaur", "bronze_scarab", "dune_harpy"],
+  canyon: ["bronze_scarab", "dune_harpy", "cyclops", "sand_ray"],
+  pyramid: ["minotaur", "bronze_scarab", "dune_harpy", "bandaged_king"],
+  ruins: ["skeleton", "ghoul", "living_lantern", "choir_of_teeth"],
+  ashlands: ["ember_newt", "cinder_bones", "ash_hound", "slag_giant"],
+  crater: ["cinder_bones", "ash_hound", "slag_giant"],
+  glacier: ["rime_weaver", "mute_wraith", "frost_hydra"],
+  icelake: ["rime_weaver", "mute_wraith"],
+  reef: ["coral_knight", "tide_serpent", "drowned_bell", "pearl_widow"],
+  wreck: ["drowned_bell", "tide_serpent", "pearl_widow"],
+  garden: ["glass_stag", "mirror_twin", "sun_moth", "thorn_gardener"],
+  turned_vale: ["echo_wolf", "echo_rat", "echo_goblin", "echo_troll", "echo_bear", "echo_orc", "echo_skeleton", "echo_giant_spider"],
+  turned_mirage: ["echo_minotaur", "echo_bronze_scarab", "echo_dune_harpy", "echo_cyclops"],
+  turned_eclipse: ["echo_ash_hound", "echo_rime_weaver", "echo_slag_giant"],
+  turned_broken: ["echo_coral_knight", "echo_glass_stag", "echo_mirror_twin"],
 };
-/** Spread over the land by the same numbers for everybody: apart from each other and off the roads. */
-function wildlife(): Spawn[] {
+/** Tiles from the middle of one territory to the next, and between two of the same one. */
+const APART = 15;
+const KIN = 4;
+/** These keep to themselves; the rest live by twos and threes, beasts of a pack by fours. */
+const LONERS = new Set(["bear", "troll", "cyclops", "slag_giant", "frost_hydra", "bridge_ogre", "tide_serpent", "thorn_gardener", "bandaged_king", "echo_bear", "echo_troll", "echo_cyclops", "echo_slag_giant"]);
+const PACKS = new Set(["wolf", "goblin", "rat", "ash_hound", "echo_wolf", "echo_ash_hound", "echo_rat", "echo_goblin"]);
+const CITY_OF = { vale: at("vale", 32, 23), mirage: at("mirage", 10, 8), eclipse: at("greyport", 10, 5), broken: at("lastport", 10, 5) };
+const chess = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+function wildlife(settled: Spawn[]): Spawn[] {
   const placed: Spawn[] = [];
   const free = (x: number, y: number) => [-1, 0, 1].every((j) => [-1, 0, 1].every((i) => WILD_GROUND.has(TILE_GRID[y + j]?.[x + i])));
-  for (const [zone, [count, ...kinds]] of Object.entries(ROAMERS) as [ZoneId, [number, ...string[]]][]) {
-    const spots: { x: number; y: number }[] = [];
-    const top = zone.startsWith("turned") ? TURNED_Y : 0;
-    for (let y = top + 4; y < (top ? MAP_H : WORLD_H) - 4; y += 1) for (let x = 4; x < MAP_W - 4; x += 1) if (zoneAt(x, y) === zone && isWild(x, y) && free(x, y)) spots.push({ x, y });
-    spots.sort((a, b) => dice(a.x, a.y, 41) - dice(b.x, b.y, 41));
+  const land = new Map<ZoneId, { x: number; y: number }[]>();
+  for (let y = 4; y < MAP_H - 4; y += 1) {
+    if (y >= WORLD_H - 4 && y < TURNED_Y + 4) continue;
+    for (let x = 4; x < MAP_W - 4; x += 1) {
+      const zone = zoneAt(x, y);
+      if (!(zone in ROAMERS) || !isWild(x, y) || !free(x, y)) continue;
+      const list = land.get(zone);
+      if (list) list.push({ x, y }); else land.set(zone, [{ x, y }]);
+    }
+  }
+  /** Middles of all territories so far: no two of them touch, whatever land they are in. */
+  const middles: { x: number; y: number }[] = [];
+  for (const [zone, kinds] of Object.entries(ROAMERS) as [ZoneId, string[]][]) {
+    const spots = (land.get(zone) ?? []).sort((a, b) => dice(a.x, a.y, 41) - dice(b.x, b.y, 41));
     const chosen: { x: number; y: number }[] = [];
     for (const spot of spots) {
-      if (chosen.length >= count) break;
-      if (chosen.every((other) => Math.max(Math.abs(other.x - spot.x), Math.abs(other.y - spot.y)) >= 6)) chosen.push(spot);
+      if (middles.some((other) => chess(other, spot) < APART) || settled.some((other) => chess(other, spot) < 7)) continue;
+      // Nobody waits right behind the gate of a city.
+      if (NPCS.some((npc) => chess(npc, spot) < 6)) continue;
+      chosen.push(spot);
+      middles.push(spot);
     }
-    chosen.forEach((spot, i) => placed.push({ uid: `wild_${zone}_${i + 1}`, templateId: kinds[i % kinds.length], ...spot }));
+    const city = zone.startsWith("turned") ? null : CITY_OF[isleAt(chosen[0]?.x ?? 0, chosen[0]?.y ?? 0)];
+    if (city) chosen.sort((a, b) => Math.hypot(a.x - city.x, a.y - city.y) - Math.hypot(b.x - city.x, b.y - city.y));
+    let n = 0;
+    chosen.forEach((middle, i) => {
+      const kind = city ? kinds[Math.min(kinds.length - 1, Math.floor((i / chosen.length) * kinds.length))] : kinds[i % kinds.length];
+      const many = LONERS.has(kind) ? 1 : (PACKS.has(kind) ? 3 : 2) + (dice(middle.x, middle.y, 43) > 0.5 ? 1 : 0);
+      const pack = [middle];
+      for (const spot of spots) { if (pack.length >= many) break; if (chess(spot, middle) <= 6 && pack.every((other) => chess(other, spot) >= KIN)) pack.push(spot); }
+      for (const spot of pack) placed.push({ uid: `wild_${zone}_${(n += 1)}`, templateId: kind, ...spot });
+    });
   }
   return placed;
 }
@@ -86,20 +128,20 @@ function wildlife(): Spawn[] {
 /** The same spot, on the other side. */
 const beyond = (uid: string, templateId: string, place: PlaceId, x: number, y: number): Spawn => ({ uid, templateId, ...turnSpot(at(place, x, y).x, at(place, x, y).y) });
 
-export const INITIAL_SPAWNS: Spawn[] = [
-  spawn("m1", "rat", "vale", 22, 9),
-  spawn("m2", "rat", "vale", 25, 9),
-  spawn("m3", "snake", "vale", 26, 10),
-  spawn("m4", "snake", "vale", 24, 11),
-  spawn("m5", "wolf", "vale", 20, 2),
-  spawn("m6", "wolf", "vale", 20, 4),
-  spawn("m7", "rotworm", "vale", 12, 4),
-  spawn("m8", "rotworm", "vale", 12, 2),
-  spawn("m9", "dwarf", "vale", 16, 1),
-  spawn("m10", "dwarf", "vale", 16, 3),
-  spawn("m11", "orc", "vale", 23, 1),
-  spawn("m12", "orc_spearman", "vale", 26, 2),
-  spawn("m13", "orc", "vale", 24, 3),
+const SETTLED: Spawn[] = [
+  spawn("m1", "rat", "farms", 5, 8),
+  spawn("m2", "rat", "farms", 22, 18),
+  spawn("m3", "snake", "farms", 29, 15),
+  spawn("m4", "snake", "farms", 12, 11),
+  spawn("m5", "wolf", "hills", 24, 8),
+  spawn("m6", "wolf", "hills", 3, 9),
+  spawn("m7", "rotworm", "caves", 9, 6),
+  spawn("m8", "rotworm", "caves", 24, 3),
+  spawn("m9", "dwarf", "caves", 16, 8),
+  spawn("m10", "dwarf", "caves", 9, 12),
+  spawn("m11", "orc", "havoc", 12, 9),
+  spawn("m12", "orc_spearman", "havoc", 17, 6),
+  spawn("m13", "orc", "havoc", 9, 8),
 
   spawn("n1", "dwarf_soldier", "mine", 4, 8),
   spawn("n2", "dwarf_soldier", "mine", 7, 3),
@@ -286,8 +328,58 @@ export const INITIAL_SPAWNS: Spawn[] = [
   spawn("v8", "sand_ray", "burrows", 26, 7),
   spawn("v9", "gravel_mole", "burrows", 30, 5),
 
-  ...wildlife(),
+  spawn("i1", "rotworm", "caves", 23, 11),
+  spawn("i2", "dwarf", "caves", 17, 5),
+  spawn("i3", "vault_bat", "caves", 25, 7),
+  spawn("i4", "orc_shaman", "havoc", 18, 9),
+  spawn("i5", "reed_stalker", "hills", 24, 14),
+  spawn("i6", "bear", "hills", 7, 11),
+  spawn("i7", "mire_toad", "lake", 3, 3),
+  spawn("i8", "ditch_crab", "lake", 23, 18),
+
+  spawn("g1", "rat", "sewers", 10, 3),
+  spawn("g2", "rat", "sewers", 26, 4),
+  spawn("g3", "rat", "sewers", 34, 7),
+  spawn("g4", "rat", "sewers", 14, 7),
+  spawn("g5", "snake", "sewers", 8, 9),
+  spawn("g6", "snake", "sewers", 32, 10),
+  spawn("g7", "rotworm", "sewers", 26, 9),
+  spawn("g8", "ditch_crab", "sewers", 35, 13),
+  spawn("g9", "ditch_crab", "sewers", 24, 16),
+  spawn("g10", "bog_candle", "sewers", 16, 9),
+  spawn("g11", "mire_toad", "sewers", 12, 16),
+  spawn("g12", "vault_bat", "sewers", 18, 13),
+
+  spawn("b1", "gravel_mole", "deepmine", 14, 4),
+  spawn("b2", "dwarf_soldier", "deepmine", 20, 3),
+  spawn("b3", "dwarf_soldier", "deepmine", 25, 4),
+  spawn("b4", "rust_moth", "deepmine", 17, 7),
+  spawn("b5", "giant_spider", "deepmine", 4, 10),
+  spawn("b6", "giant_spider", "deepmine", 7, 15),
+  spawn("b7", "quarry_golem", "deepmine", 27, 9),
+  spawn("b8", "quarry_golem", "deepmine", 18, 10),
+  spawn("b9", "gravel_mole", "deepmine", 21, 13),
+
+  spawn("j1", "skeleton", "barrow", 11, 3),
+  spawn("j2", "skeleton", "barrow", 17, 4),
+  spawn("j3", "ghoul", "barrow", 17, 8),
+  spawn("j4", "ghoul", "barrow", 16, 11),
+  spawn("j5", "living_lantern", "barrow", 5, 10),
+  spawn("j6", "skeleton", "barrow", 5, 15),
+  spawn("j7", "choir_of_teeth", "barrow", 24, 16),
+  spawn("j8", "choir_of_teeth", "barrow", 29, 10),
+  spawn("j9", "velvet_vampire", "barrow", 28, 3),
+  spawn("j10", "ghoul", "barrow", 21, 4),
+
+  spawn("l1", "rime_weaver", "icecave", 9, 3),
+  spawn("l2", "rime_weaver", "icecave", 12, 9),
+  spawn("l3", "mute_wraith", "icecave", 4, 12),
+  spawn("l4", "mute_wraith", "icecave", 14, 14),
+  spawn("l5", "frost_hydra", "icecave", 24, 11),
+  spawn("l6", "elder_lantern", "icecave", 24, 3),
+  spawn("l7", "mute_wraith", "icecave", 21, 16),
 ];
+export const INITIAL_SPAWNS: Spawn[] = [...SETTLED, ...wildlife(SETTLED)];
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */
 export interface GatherSpot { id: string; itemId: string; x: number; y: number }

@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/content/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";

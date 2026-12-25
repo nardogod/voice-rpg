@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-large-world",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Mundo grande", en: "A larger world" },
+    groups: [
+      {
+        title: { pt: "Um mundo maior", en: "A larger world" },
+        lines: {
+          pt: ["O mapa tem quatro vezes o tamanho de antes. São 10 regiões novas: Campos de Trigo, Lago das Garças, Colinas Ocas, Cavernas dos Anões, Planícies do Caos, Cânion Vermelho, Oásis, Gelo Partido, Cratera e Cemitério de Navios.", "Os monstros vivem em territórios, com espaço vazio entre eles. Perto da cidade moram os mais fracos.", "Mina, cripta, covil, templo e cidadela dobraram de tamanho em cada lado.", "Quatro lugares novos debaixo da terra: Esgotos da Cidade, Mina Funda, Túmulo do Gigante e Gruta de Gelo.", "O seu mapa escureceu de novo, menos as regiões que você já tinha desenhado ou conhecia inteiras. Itens, nível e missões continuam iguais."],
+          en: ["The map is four times as large. There are 10 new lands: the Wheat Fields, Heron Lake, Hollow Hills, Dwarf Caves, Plains of Havoc, Red Canyon, the Oasis, the Broken Ice, the Crater and the Graveyard of Ships.", "Monsters live in territories, with empty land between them. The weakest live near the city.", "Mine, crypt, lair, temple and citadel are twice as large each way.", "Four new places under the ground: the City Drains, the Deep Mine, the Giant's Barrow and the Ice Cave.", "Your map is dark again, but for the lands you had drawn or knew in full. Items, level and quests are as they were."],
+        },
+      },
+      {
+        title: { pt: "Vila Segura virou cidade", en: "Safe Village is a city now" },
+        lines: {
+          pt: ["Castelo, templo, escola, mercado, oficinas, pousada, canal com pontes e quatro portões. O nome antigo ficou.", "Gente andando pelas ruas, e janelas e lampiões acesos à noite.", "Há uma estátua sem rosto na praça. Leia a placa."],
+          en: ["A keep, a temple, a school, a market, workshops, an inn, a canal with bridges and four gates. The old name stayed.", "People walk the streets, and windows and lamps are lit at night.", "There is a statue without a face in the square. Read the plaque."],
+        },
+      },
+      {
+        title: { pt: "Monstros mais fortes", en: "Stronger monsters" },
+        lines: {
+          pt: ["Todos aguentam mais e batem mais forte, e a diferença cresce a partir do nível 5.", "Equipamento pesa mais: a partir do nível 12, quem luta com arma simples costuma perder para monstro do próprio nível.", "Chefes até o nível 17 também ficaram mais duros.", "Algumas magias fracas ganharam força, para nenhuma trilha ficar para trás."],
+          en: ["All of them last longer and hit harder, and more so from level 5 on.", "Gear weighs more: from level 12 on, a plain weapon mostly loses to a monster of one's own level.", "Bosses up to level 17 are tougher too.", "Some weak spells gained strength, so that no trail is left behind."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-trails",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Trilhas", en: "Trails" },

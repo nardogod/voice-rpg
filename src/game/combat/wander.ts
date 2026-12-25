@@ -62,8 +62,17 @@ export function wanderMonsters(
   let next = monsters;
   monsters.forEach((monster, index) => {
     if (held.has(monster.uid) || chebyshev(monster.x, monster.y, player.x, player.y) <= 2) return;
+    // Far away nobody sees them: they are put where they belong just before one gets there.
+    const away = chebyshev(monster.x, monster.y, player.x, player.y);
+    if (away > 44) return;
     const goal = wanderSpot(monster.uid, now);
     if (!goal || (goal.x === monster.x && goal.y === monster.y)) return;
+    if (away > 26) {
+      if (next.some((other) => other.x === goal.x && other.y === goal.y)) return;
+      if (next === monsters) next = [...monsters];
+      next[index] = { ...monster, ...goal };
+      return;
+    }
     const distance = (tile: Tile) => Math.abs(tile.x - goal.x) + Math.abs(tile.y - goal.y);
     const step = STEPS.map(([dx, dy]) => ({ x: monster.x + dx, y: monster.y + dy }))
       .filter(

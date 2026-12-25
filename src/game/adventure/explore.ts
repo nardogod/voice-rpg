@@ -3,7 +3,7 @@ import { PAGES } from "../content/pages";
 import { goldFromStacks, spendGoldValue, addGoldValue } from "../player/coins";
 import { GATHER_NODES, levelAt } from "../player/gathering";
 import { ownedMaterial, spendMaterials } from "../player/materials";
-import { MATERIALS } from "../player/progress";
+import { MATERIALS, WORLD_AGE } from "../player/progress";
 import { gainXp } from "./story";
 import { isWalkable } from "../helpers";
 import type { Lang, MaterialId, PlayerState } from "../types";
@@ -13,7 +13,7 @@ import type { Lang, MaterialId, PlayerState } from "../types";
  * of a land: bought, earned with a quest or drawn by a Cartographer. A bought map shows the land and
  * nothing else; what is hidden in it still has to be found on foot.
  */
-export const CELL = 4;
+export const CELL = 6;
 export const COLS = MAP_W / CELL;
 export const ROWS = Math.ceil(MAP_H / CELL);
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -71,13 +71,13 @@ for (let row = 0; row * CELL < WORLD_H; row += 1) for (let col = 0; col < COLS; 
   // Open sea belongs to nobody.
   let land = 0;
   for (let j = 0; j < CELL; j += 1) for (let i = 0; i < CELL; i += 1) if (TILE_GRID[row * CELL + j]?.[col * CELL + i] !== "water") land += 1;
-  if (land < 5) continue;
-  const id = nearestArea(col * CELL + 2, row * CELL + 2);
+  if (land < 10) continue;
+  const id = nearestArea(col * CELL + 3, row * CELL + 3);
   squares.set(id, [...(squares.get(id) ?? []), row * COLS + col]);
 }
 export const AREAS_OF_MAP: Area[] = REGIONS.filter((region) => !region.id.startsWith("dock")).map((region) => ({
   id: region.id as AreaId, isle: region.isle, level: Math.max(1, parseInt(region.level, 10) || 1),
-  name: { pt: region.id === "vale" ? "Vila Segura e campos" : region.namePt, en: region.id === "vale" ? "Safe Village and fields" : region.name }, squares: squares.get(region.id as AreaId) ?? [],
+  name: { pt: region.id === "vale" ? "Vila Segura" : region.namePt, en: region.id === "vale" ? "Safe Village" : region.name }, squares: squares.get(region.id as AreaId) ?? [],
 }));
 export const areaById = (id: string): Area | undefined => AREAS_OF_MAP.find((area) => area.id === id);
 /** From 0 to 1. */
@@ -134,6 +134,16 @@ export function drawMap(player: PlayerState, id: string, lang: Lang): Told {
   return { ok: true, player: next, message: (pt ? `Você desenhou o mapa de ${area.name.pt}. Ele também mostra onde coletar.` : `You drew the map of ${area.name.en}. It also shows where to gather.`) + (after > before ? (pt ? ` Cartografia ${after}!` : ` Cartography ${after}!`) : "") };
 }
 export const giveMap = (player: PlayerState, id: string): PlayerState => { const area = areaById(id); return area ? show(player, area) : player; };
+/** A character from before the land was laid out anew: what one drew or knew by heart stays open, the rest is dark again. */
+export function toNewWorld(progress: PlayerState["progress"]): PlayerState["progress"] {
+  if (progress.world === WORLD_AGE) return progress;
+  const { charted: _map, portal: _portal, ground: _ground, dig: _dig, ...kept } = progress as typeof progress & { dig?: unknown };
+  // One wakes up in one's own city, and knows that much.
+  const known = AREAS_OF_MAP.filter((area) => area.id === (kept.home ?? "vale") || (kept.drawn ?? []).includes(area.id) || (kept.found ?? []).includes(`all:${area.id}`));
+  const seen = new Uint8Array(COLS * ROWS);
+  for (const area of known) for (const at of area.squares) seen[at] = 1;
+  return { ...kept, world: WORLD_AGE, ...(known.length > 0 ? { charted: write(seen) } : {}) };
+}
 /** Quests whose thanks include a map. */
 export const MAP_GIFTS: Record<string, AreaId> = { smoke: "vale", barn: "forest", smith: "mine", toll: "warroad", antidote: "swamp", crown: "crypt", maze: "desert", lamp_oil: "ruins", quiet_road: "pyramid", ember: "ashlands", swallowed_sun: "glacier", dry_sea: "reef", glass_notes: "garden" };
 
@@ -158,7 +168,7 @@ function hide(prefix: string, area: Area, count: number, salt: number, taken: Fi
   taken.push(...out);
   return out;
 }
-const OPEN_LANDS = AREAS_OF_MAP.filter((area) => !["mine", "lair", "crypt", "sanctum", "citadel"].includes(area.id));
+const OPEN_LANDS = AREAS_OF_MAP.filter((area) => !["mine", "lair", "crypt", "sanctum", "citadel", "caves"].includes(area.id));
 const taken: Find[] = [];
 /** From up there one sees far. */
 export const LOOKOUTS: Find[] = OPEN_LANDS.flatMap((area) => hide("tower", area, 1, 51, taken));

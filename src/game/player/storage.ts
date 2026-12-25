@@ -6,6 +6,7 @@ import { retailor } from "./retailor";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
+import { toNewWorld } from "../adventure/explore";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS, TILE_GRID, VOCATIONS, createInitialQuests } from "../content/data";
 import { statsForLevel } from "./death";
@@ -323,6 +324,8 @@ export function serializeGravestones(stones: Gravestone[] | undefined): SavedGra
     .filter((stone) => stone.items.length > 0);
 }
 
+/** Stones older than this day stand where there is no land any more. */
+const NEW_LAND_AT = Date.UTC(2026, 11, 25, 15);
 export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gravestone[] {
   if (!Array.isArray(rows)) return [];
   const out: Gravestone[] = [];
@@ -331,9 +334,9 @@ export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gra
     if (items.length === 0) continue;
     const x = Math.floor(Number(row?.x) || 0);
     const y = Math.floor(Number(row?.y) || 0);
-    const lost = at("vale", 19, 8);
+    const lost = at("vale", 61, 24);
     // The map may have changed since: a stone nobody could reach moves to the village door.
-    const reachable = TILE_GRID[y]?.[x] !== undefined && isWalkable(TILE_GRID[y][x]);
+    const reachable = Number(row?.diedAt) > NEW_LAND_AT && TILE_GRID[y]?.[x] !== undefined && isWalkable(TILE_GRID[y][x]);
     out.push({
       id: String(row?.id || `grave-${row?.diedAt}-${row?.x}-${row?.y}`),
       x: reachable ? x : lost.x,
@@ -634,7 +637,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     ...homeOf({ progress: sanitizeProgress(profile.progress) }).start,
     skills: sanitizeSkills(profile.skills),
     learnedSpells: sanitizeLearnedSpells(profile.learnedSpells),
-    progress: sanitizeProgress(profile.progress),
+    progress: toNewWorld(sanitizeProgress(profile.progress)),
     light: sanitizeLight(profile.light),
   });
   const cleaned = unequipIllegalWeapon(restoredPlayer, depot.length > 0 ? depot : fresh.depot);

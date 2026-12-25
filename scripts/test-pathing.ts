@@ -34,7 +34,7 @@ const at = { ...player, ...spot("vale", 11, 17) };
 const straight = pathTo(at, [], ...v(15, 17));
 const around = pathTo(at, [foe(13, 17)], ...v(15, 17));
 check(Boolean(straight && around) && follow(around!, at.x, at.y).every(([x, y]) => x !== v(13, 17)[0] || y !== v(13, 17)[1]), "it walks around a monster in the way", around);
-check(pathTo(player, [foe(10, 8)], ...v(13, 11)) !== null, "a monster in the only gate does not leave the click without an answer");
+check(pathTo({ ...player, ...spot("vale", 32, 2) }, [foe(31, 0), foe(32, 0), foe(33, 0)].map((m, i) => ({ ...m, uid: `g${i}` })), spot("vale", 32, 0).x, spot("vale", 32, 0).y - 3) !== null, "a monster in the only gate does not leave the click without an answer");
 check(pathTo(at, [foe(13, 17)], ...v(13, 17)) !== null, "a click on a monster goes to it");
 const nodes = GATHER_NODES.filter((node) => canStepOn(player, node.x, node.y));
 check(nodes.length > 0, "gathering spots can be stood on");

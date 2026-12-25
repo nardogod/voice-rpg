@@ -54,7 +54,7 @@ export type SpellEffect =
   | "combust";
 export type Direction = "north" | "south" | "east" | "west";
 export type IsleId = "vale" | "mirage" | "eclipse" | "broken";
-export type ZoneId = "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel";
+export type ZoneId = "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel" | "farms" | "lake" | "hills" | "canyon" | "oasis" | "icelake" | "crater" | "wreck" | "sewers" | "deepmine" | "barrow" | "icecave";
 export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -165,6 +165,19 @@ export type TileType =
   | "board"
   | "torch"
   | "house"
+  /** Large buildings. Each stands on a `plot`; its own tile is the middle of its front. */
+  | "temple"
+  | "keep"
+  | "inn"
+  | "smithy"
+  | "mill"
+  | "barn"
+  | "plot"
+  | "statue"
+  | "lamp"
+  | "crates"
+  /** Wheat one can walk through. */
+  | "crops"
   | "sand"
   | "snow"
   | "basalt"
@@ -605,6 +618,8 @@ export interface ProgressState {
   ranks?: Record<string, number>;
   /** The character stands still in a fight and does not walk after the target. */
   stand?: boolean;
+  /** Which map this character knows. The world was laid out anew for the second one. */
+  world?: number;
   /** Fighting behind the shield. */
   guard?: boolean;
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */

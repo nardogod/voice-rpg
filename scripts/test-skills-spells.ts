@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { addGoldValue } from "../src/game/player/coins.ts";
 import { createInitialState } from "../src/game/helpers.ts";

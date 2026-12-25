@@ -52,6 +52,18 @@ export const ALTARS: Altar[] = [
 ];
 
 const WRITINGS: Writing[] = [
+  writing("statue_vale", ["vale", 32, 20], text("Estátua da Praça", "Statue in the Square"), text(
+    "\"Ao rei que ergueu estes muros.\" O nome foi raspado a cinzel, e o rosto também. Embaixo alguém escreveu a carvão: \"éramos doze à mesa\".",
+    "\"To the king who raised these walls.\" The name was chiselled off, and the face too. Below, somebody wrote in charcoal: \"we were twelve at the table\".",
+  )),
+  writing("grave_lake", ["lake", 12, 9], text("Pedra da Ilha", "Stone on the Island"), text(
+    "\"Aqui descansa quem não quis esquecer. As garças vêm todo ano. Ninguém lhes contou que acabou.\"",
+    "\"Here rests one who would not forget. The herons come every year. Nobody told them it is over.\"",
+  )),
+  writing("grave_wreck", ["wreck", 14, 3], text("Diário de Bordo em Pedra", "Log Cut in Stone"), text(
+    "\"Décimo dia. A água foi embora de noite, sem barulho. O capitão mandou esperar a maré.\"",
+    "\"Tenth day. The water left at night, without a sound. The captain said to wait for the tide.\"",
+  )),
   writing("book_bull", ["mirage", 14, 2], text("O Dia do Touro", "The Day of the Bull"), text(
     "\"No primeiro dia o sol nasceu antes de todos. O touro só se levantou depois que o rio encheu. E a lua chegou por último, quando ele já dormia.\" Alguém anotou na margem: as alavancas do segundo andar gostam desta história.",
     "\"On the first day the sun rose before everyone. The bull only got up after the river was full. And the moon came last, when he was already asleep.\" Somebody wrote in the margin: the levers on the second floor like this story.",
@@ -122,7 +134,7 @@ export const SLABS: Slab[] = [
     text: text("Uma onda que ninguém vê limpa a pedra. Sobrou uma letra só, redonda como a boca de um sino: O.", "A wave nobody sees wipes the stone. A single letter is left, round as the mouth of a bell: O.") },
 ];
 export const WAYSTONES: Waystone[] = [
-  { kind: "stone", id: "way_vale", isle: "vale", ...at("vale", 12, 12), name: text("Pedra do Vale", "Stone of the Vale") },
+  { kind: "stone", id: "way_vale", isle: "vale", ...at("vale", 38, 21), name: text("Pedra do Vale", "Stone of the Vale") },
   { kind: "stone", id: "way_mirage", isle: "mirage", ...at("mirage", 9, 5), name: text("Pedra de Miragem", "Stone of Mirage") },
   { kind: "stone", id: "way_eclipse", isle: "eclipse", ...at("greyport", 9, 7), name: text("Pedra do Eclipse", "Stone of the Eclipse") },
   { kind: "stone", id: "way_broken", isle: "broken", ...at("lastport", 9, 7), name: text("Pedra da Ilha Partida", "Stone of the Broken Isle") },

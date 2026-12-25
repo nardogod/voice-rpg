@@ -14,7 +14,7 @@ type Spot = { x: number; y: number };
 interface City { names: Record<Lang, string>; /** As in "back to". */ into: Record<Lang, string>; /** Where a character begins the day. */ start: Spot; wake: Spot; portal: Spot }
 const named = (pt: string, en: string) => ({ names: { pt, en }, into: { pt, en } });
 export const CITIES: Record<CityId, City> = {
-  village: { names: { pt: "Vila Segura", en: "Safe Village" }, into: { pt: "a Vila Segura", en: "the Safe Village" }, start: at("vale", 9, 14), wake: at("vale", 11, 14), portal: at("vale", 5, 14) },
+  village: { names: { pt: "Vila Segura", en: "Safe Village" }, into: { pt: "a Vila Segura", en: "the Safe Village" }, start: at("vale", 32, 27), wake: at("vale", 33, 26), portal: at("vale", 27, 24) },
   mirage: { ...named("Miragem", "Mirage"), start: at("mirage", 13, 7), wake: at("mirage", 12, 7), portal: at("mirage", 8, 8) },
   greyport: { ...named("Porto Cinza", "Greyport"), start: at("greyport", 12, 5), wake: at("greyport", 11, 5), portal: at("greyport", 8, 5) },
   lastport: { ...named("Último Porto", "Last Port"), start: at("lastport", 12, 5), wake: at("lastport", 11, 5), portal: at("lastport", 8, 5) },
@@ -36,7 +36,7 @@ export function settle(player: PlayerState): PlayerState {
 
 export interface Isle { id: IsleId; names: Record<Lang, string>; level: string; /** Where one steps ashore, beside the captain. */ pier: Spot; /** Beside the stone. */ stone: Spot; /** What to say to get there. */ said: RegExp }
 export const ISLES: Isle[] = [
-  { id: "vale", names: { pt: "Vale", en: "Vale" }, level: "1–13", pier: at("dock_vale", 4, 3), stone: at("vale", 12, 13), said: /vale|vila|village/ },
+  { id: "vale", names: { pt: "Vale", en: "Vale" }, level: "1–13", pier: at("dock_vale", 4, 3), stone: at("vale", 38, 22), said: /vale|vila|village/ },
   { id: "mirage", names: { pt: "Miragem", en: "Mirage" }, level: "8–14", pier: at("dock_mirage", 4, 3), stone: at("mirage", 9, 6), said: /mirag|deserto|desert/ },
   { id: "eclipse", names: { pt: "Eclipse", en: "Eclipse" }, level: "13–20", pier: at("greyport", 4, 4), stone: at("greyport", 9, 5), said: /eclipse|cinza|grey/ },
   { id: "broken", names: { pt: "Ilha Partida", en: "Broken Isle" }, level: "19–30", pier: at("lastport", 4, 4), stone: at("lastport", 9, 5), said: /partida|ultimo|broken|last/ },

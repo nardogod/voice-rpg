@@ -1,5 +1,5 @@
 import type { IsleId, TileType, ZoneId } from "../types";
-import { MAPS, charToTile } from "./maps";
+import { MAPS, STRETCHED, charToTile } from "./maps";
 
 /**
  * Where every place lies. The world is one grid of tiles in four sheets, one below the other: the four
@@ -14,9 +14,9 @@ export const TILE_PX = 32;
 export const VIEW_W = 18;
 export const VIEW_H = 12;
 
-export const MAP_W = 180;
+export const MAP_W = 360;
 /** The end of the open land. The dungeon rooms begin here. */
-export const WORLD_H = 156;
+export const WORLD_H = 324;
 /** Where the floors under the ground begin. */
 export const DEEP_Y = WORLD_H + VIEW_H * 2;
 /** Where the world begins again, seen from the other side. */
@@ -29,33 +29,43 @@ interface Region extends Place { isle: IsleId; name: string; namePt: string; lev
 
 /** Places on the world map. The zone of each one reaches as far as the land around it. */
 export const REGIONS = [
-  { id: "vale", isle: "vale", x: 12, y: 4, name: "Vale", namePt: "Vale", level: "1–7", sky: true },
-  { id: "mine", isle: "vale", x: 43, y: 8, name: "Abandoned Mine", namePt: "Mina Abandonada", level: "4–9", sky: false },
-  { id: "lair", isle: "vale", x: 78, y: 8, name: "Dragon's Lair", namePt: "Covil do Dragão", level: "13+", sky: false },
-  { id: "forest", isle: "vale", x: 14, y: 32, name: "Wolf Forest", namePt: "Floresta dos Lobos", level: "2–4", sky: true },
-  { id: "warroad", isle: "vale", x: 44, y: 30, name: "War Road", namePt: "Estrada da Guerra", level: "6–9", sky: true },
-  { id: "fortress", isle: "vale", x: 77, y: 31, name: "Orc Fortress", namePt: "Fortaleza Orc", level: "9–12", sky: true },
-  { id: "swamp", isle: "vale", x: 13, y: 54, name: "Mist Swamp", namePt: "Pântano da Névoa", level: "2–4", sky: true },
-  { id: "crypt", isle: "vale", x: 44, y: 55, name: "Forgotten Crypt", namePt: "Cripta Esquecida", level: "5–10", sky: false },
-  { id: "desert", isle: "mirage", x: 123, y: 48, name: "Minotaur Desert", namePt: "Deserto dos Minotauros", level: "8–10", sky: true },
-  { id: "glacier", isle: "eclipse", x: 36, y: 91, name: "Mute Glacier", namePt: "Geleira Muda", level: "15–18", sky: true },
-  { id: "sanctum", isle: "eclipse", x: 68, y: 90, name: "Temple of the Eclipse", namePt: "Templo do Eclipse", level: "17–20", sky: false },
-  { id: "ashlands", isle: "eclipse", x: 100, y: 89, name: "Slag Lands", namePt: "Terras de Escória", level: "13–16", sky: true },
-  { id: "reef", isle: "broken", x: 58, y: 130, name: "The Dry Reef", namePt: "Recife Seco", level: "19–21", sky: true },
-  { id: "garden", isle: "broken", x: 90, y: 130, name: "The Glass Garden", namePt: "Jardim de Vidro", level: "22–25", sky: true },
-  { id: "citadel", isle: "broken", x: 122, y: 130, name: "The Broken Citadel", namePt: "Cidadela Partida", level: "26–30", sky: false },
-  { id: "mirage", isle: "mirage", x: 149, y: 46, name: "Mirage", namePt: "Miragem", level: "8+", sky: true },
-  { id: "pyramid", isle: "mirage", x: 153, y: 24, name: "Bull Pyramid", namePt: "Pirâmide do Touro", level: "9–14", sky: true },
-  { id: "ruins", isle: "mirage", x: 148, y: 72, name: "Hushed Ruins", namePt: "Ruínas Caladas", level: "8–12", sky: true },
-  { id: "dock_vale", isle: "vale", x: 3, y: 26, name: "Vale Pier", namePt: "Píer do Vale", level: "", sky: true },
-  { id: "dock_mirage", isle: "mirage", x: 111, y: 50, name: "Mirage Pier", namePt: "Píer de Miragem", level: "", sky: true },
-  { id: "greyport", isle: "eclipse", x: 9, y: 91, name: "Greyport", namePt: "Porto Cinza", level: "13+", sky: true },
-  { id: "lastport", isle: "broken", x: 31, y: 131, name: "Last Port", namePt: "Último Porto", level: "19+", sky: true },
+  { id: "vale", isle: "vale", x: 40, y: 44, name: "Vale", namePt: "Vale", level: "1–2", sky: true },
+  { id: "mine", isle: "vale", x: 122, y: 14, name: "Abandoned Mine", namePt: "Mina Abandonada", level: "4–9", sky: false },
+  { id: "lair", isle: "vale", x: 176, y: 14, name: "Dragon's Lair", namePt: "Covil do Dragão", level: "13+", sky: false },
+  { id: "forest", isle: "vale", x: 44, y: 100, name: "Wolf Forest", namePt: "Floresta dos Lobos", level: "2–4", sky: true },
+  { id: "warroad", isle: "vale", x: 112, y: 104, name: "War Road", namePt: "Estrada da Guerra", level: "6–9", sky: true },
+  { id: "fortress", isle: "vale", x: 170, y: 100, name: "Orc Fortress", namePt: "Fortaleza Orc", level: "9–12", sky: true },
+  { id: "swamp", isle: "vale", x: 40, y: 134, name: "Mist Swamp", namePt: "Pântano da Névoa", level: "2–4", sky: true },
+  { id: "crypt", isle: "vale", x: 90, y: 136, name: "Forgotten Crypt", namePt: "Cripta Esquecida", level: "5–10", sky: false },
+  { id: "desert", isle: "mirage", x: 258, y: 76, name: "Minotaur Desert", namePt: "Deserto dos Minotauros", level: "8–10", sky: true },
+  { id: "glacier", isle: "eclipse", x: 52, y: 190, name: "Mute Glacier", namePt: "Geleira Muda", level: "15–18", sky: true },
+  { id: "sanctum", isle: "eclipse", x: 144, y: 196, name: "Temple of the Eclipse", namePt: "Templo do Eclipse", level: "17–20", sky: false },
+  { id: "ashlands", isle: "eclipse", x: 198, y: 186, name: "Slag Lands", namePt: "Terras de Escória", level: "13–16", sky: true },
+  { id: "reef", isle: "broken", x: 78, y: 272, name: "The Dry Reef", namePt: "Recife Seco", level: "19–21", sky: true },
+  { id: "garden", isle: "broken", x: 172, y: 280, name: "The Glass Garden", namePt: "Jardim de Vidro", level: "22–25", sky: true },
+  { id: "citadel", isle: "broken", x: 228, y: 268, name: "The Broken Citadel", namePt: "Cidadela Partida", level: "26–30", sky: false },
+  { id: "mirage", isle: "mirage", x: 310, y: 78, name: "Mirage", namePt: "Miragem", level: "8+", sky: true },
+  { id: "pyramid", isle: "mirage", x: 314, y: 40, name: "Bull Pyramid", namePt: "Pirâmide do Touro", level: "9–14", sky: true },
+  { id: "ruins", isle: "mirage", x: 300, y: 116, name: "Hushed Ruins", namePt: "Ruínas Caladas", level: "8–12", sky: true },
+  { id: "dock_vale", isle: "vale", x: 14, y: 64, name: "Vale Pier", namePt: "Píer do Vale", level: "", sky: true },
+  { id: "dock_mirage", isle: "mirage", x: 240, y: 84, name: "Mirage Pier", namePt: "Píer de Miragem", level: "", sky: true },
+  { id: "greyport", isle: "eclipse", x: 14, y: 206, name: "Greyport", namePt: "Porto Cinza", level: "13+", sky: true },
+  { id: "lastport", isle: "broken", x: 40, y: 280, name: "Last Port", namePt: "Último Porto", level: "19+", sky: true },
+  { id: "farms", isle: "vale", x: 116, y: 50, name: "The Wheat Fields", namePt: "Campos de Trigo", level: "1–2", sky: true },
+  { id: "caves", isle: "vale", x: 58, y: 14, name: "Dwarf Caves", namePt: "Cavernas dos Anões", level: "4–6", sky: false },
+  { id: "lake", isle: "vale", x: 12, y: 92, name: "Heron Lake", namePt: "Lago das Garças", level: "3–5", sky: true },
+  { id: "hills", isle: "vale", x: 162, y: 54, name: "Hollow Hills", namePt: "Colinas Ocas", level: "4–8", sky: true },
+  { id: "havoc", isle: "vale", x: 120, y: 80, name: "Plains of Havoc", namePt: "Planícies do Caos", level: "6–8", sky: true },
+  { id: "canyon", isle: "mirage", x: 262, y: 34, name: "Red Canyon", namePt: "Cânion Vermelho", level: "9–12", sky: true },
+  { id: "oasis", isle: "mirage", x: 256, y: 120, name: "The Oasis", namePt: "Oásis das Tendas", level: "8–10", sky: true },
+  { id: "icelake", isle: "eclipse", x: 102, y: 214, name: "The Broken Ice", namePt: "Gelo Partido", level: "15–17", sky: true },
+  { id: "crater", isle: "eclipse", x: 244, y: 218, name: "The Crater", namePt: "A Cratera", level: "14–17", sky: true },
+  { id: "wreck", isle: "broken", x: 126, y: 262, name: "Graveyard of Ships", namePt: "Cemitério de Navios", level: "20–23", sky: true },
 ] as const satisfies readonly Region[];
 type RegionId = (typeof REGIONS)[number]["id"];
 
 /** A small place inside the land of another. */
-const SPOTS: (Place & { zone: ZoneId })[] = [{ id: "burrow", x: 143, y: 66, zone: "desert" }];
+const SPOTS: (Place & { zone: ZoneId })[] = [{ id: "burrow", x: 292, y: 110, zone: "desert" }];
 
 /** Rooms of the dungeons people enter with a key. Each fills one screen and the camera stands still there. */
 export const ROOMS: (Place & { zone: ZoneId })[] = (["belfry", "maze"] as const).flatMap((zone, row) =>
@@ -70,6 +80,10 @@ export const FLOORS: (Place & { zone: ZoneId })[] = [
   { id: "ruins1", x: 10, y: DEEP_Y + 32, zone: "ruins" },
   { id: "ruins2", x: 48, y: DEEP_Y + 32, zone: "ruins" },
   { id: "burrows", x: 78, y: DEEP_Y + 32, zone: "burrows" },
+  { id: "sewers", x: 122, y: DEEP_Y + 5, zone: "sewers" },
+  { id: "deepmine", x: 180, y: DEEP_Y + 5, zone: "deepmine" },
+  { id: "barrow", x: 122, y: DEEP_Y + 32, zone: "barrow" },
+  { id: "icecave", x: 180, y: DEEP_Y + 32, zone: "icecave" },
 ];
 
 const PLACES: readonly (Place & { zone?: ZoneId })[] = [...REGIONS, ...SPOTS, ...ROOMS, ...FLOORS];
@@ -77,10 +91,11 @@ const wide = (place: Place) => MAPS[place.id][0].length;
 const tall = (place: Place) => MAPS[place.id].length;
 const holds = (place: Place, x: number, y: number) => x >= place.x && y >= place.y && x < place.x + wide(place) && y < place.y + tall(place);
 
-/** A tile of a place, counted from its own corner. */
+/** A tile of a place, counted from its own corner as it is drawn in maps.ts. One step outside is one step outside. */
 export const at = (id: PlaceId, x: number, y: number): { x: number; y: number } => {
   const place = PLACES.find((entry) => entry.id === id)!;
-  return { x: place.x + x, y: place.y + y };
+  const k = STRETCHED.has(id) ? 2 : 1;
+  return { x: place.x + (x < 0 ? x : x * k), y: place.y + (y < 0 ? y : y * k) };
 };
 export const sizeOf = (id: PlaceId): { w: number; h: number } => ({ w: MAPS[id][0].length, h: MAPS[id].length });
 
@@ -109,18 +124,9 @@ export function cameraAt(x: number, y: number): { x: number; y: number } {
   return { x: clamp(x + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W), y: clamp(y + 0.5 - VIEW_H / 2, top, bottom - VIEW_H) };
 }
 
-/** The first map had a screen for each place, three to a row. Old saves still speak of it. */
-export function fromOldMap(x: number, y: number): { x: number; y: number } {
-  const [col, row] = [Math.floor(x / VIEW_W), Math.floor(y / VIEW_H)];
-  if (row >= 5) return { x, y: y - VIEW_H * 5 + WORLD_H };
-  const place = REGIONS[row * 3 + col];
-  // The first town has grown to the west and the south since: its old corner lies ten steps in.
-  return place ? { x: place.x + (x % VIEW_W) + (place.id === "vale" ? 10 : 0), y: place.y + (y % VIEW_H) } : { x, y };
-}
-
 // ---------------------------------------------------------------- the land between
 
-const SOLID = new Set<TileType>(["cave_wall", "wall", "tree", "dead_tree", "water", "bog", "lava", "palisade", "tent", "tomb", "cactus", "house", "torch", "npc", "crawl_door", "crawl_gate", "chest", "gate", "lever", "altar", "bookshelf", "epitaph", "stone_door", "hoard", "bell", "brazier", "slab", "waystone", "rift", "ship"]);
+const SOLID = new Set<TileType>(["cave_wall", "wall", "tree", "dead_tree", "water", "bog", "lava", "palisade", "tent", "tomb", "cactus", "house", "torch", "npc", "crawl_door", "crawl_gate", "chest", "gate", "lever", "altar", "bookshelf", "epitaph", "stone_door", "hoard", "bell", "brazier", "slab", "waystone", "rift", "ship", "temple", "keep", "inn", "smithy", "mill", "barn", "plot", "statue", "lamp", "crates"]);
 
 /** 0 to 1, the same for everybody. */
 export function dice(x: number, y: number, salt: number): number {
@@ -158,31 +164,50 @@ const BIOMES: Partial<Record<RegionId, Biome>> = {
   glacier: { ground: "snow", block: "dead_tree", thick: 0.24, pool: "water" },
   ashlands: { ground: "basalt", block: "dead_tree", thick: 0.2, pool: "lava" },
   reef: { ground: "sand", patch: "mud", block: "cactus", thick: 0.22, pool: "water" },
+  farms: { ...MEADOW, patch: undefined, thick: 0.18 },
+  lake: { ...MEADOW, thick: 0.36 },
+  hills: { ...MEADOW, thick: 0.26 },
+  havoc: { ground: "dark_grass", patch: "dirt", block: "dead_tree", thick: 0.24 },
+  canyon: { ...DUNES, pool: undefined, thick: 0.26 },
+  oasis: DUNES,
+  icelake: { ground: "snow", block: "dead_tree", thick: 0.22, pool: "water" },
+  crater: { ground: "basalt", block: "dead_tree", thick: 0.18, pool: "lava" },
+  wreck: { ground: "sand", patch: "mud", block: "cactus", thick: 0.18, pool: "water" },
   garden: { ground: "dark_grass", patch: "snow", block: "tree", thick: 0.34, pool: "water" },
 };
 
 /** Roads from one opening to another, two tiles wide. `walled` ones cannot be left on the way. */
 const ROADS: { from: [PlaceId, number, number]; to: [PlaceId, number, number]; walled?: TileType }[] = [
-  { from: ["vale", 28, 5], to: ["mine", -1, 5] },
-  { from: ["vale", 20, 22], to: ["forest", 10, -1] },
-  { from: ["vale", 9, 22], to: ["forest", 10, -1] },
-  { from: ["vale", -2, 13], to: ["dock_vale", 7, -1] },
-  { from: ["mine", 13, 12], to: ["warroad", 13, -1] },
+  { from: ["vale", 64, 23], to: ["farms", -1, 9] },
+  { from: ["vale", 31, -1], to: ["caves", 14, 18] },
+  { from: ["vale", 31, 46], to: ["forest", 10, -1] },
+  { from: ["vale", -2, 24], to: ["dock_vale", 10, 3] },
+  { from: ["farms", 15, -1], to: ["mine", 13, 12] },
+  { from: ["farms", 32, 9], to: ["hills", -1, 9] },
+  { from: ["farms", 15, 20], to: ["havoc", 13, -1] },
+  { from: ["havoc", 13, 16], to: ["warroad", 13, -1] },
+  { from: ["forest", -1, 5], to: ["lake", 26, 11] },
   { from: ["forest", 18, 5], to: ["warroad", -1, 5] },
   { from: ["forest", 5, 12], to: ["swamp", 5, -1] },
   { from: ["warroad", 18, 5], to: ["fortress", -1, 5], walled: "palisade" },
   { from: ["fortress", 8, -1], to: ["lair", 8, 12], walled: "cave_wall" },
   { from: ["warroad", 7, 12], to: ["crypt", 8, -1] },
   { from: ["swamp", 18, 7], to: ["crypt", -1, 7] },
-  { from: ["dock_vale", 10, 3], to: ["forest", 10, -1] },
   { from: ["dock_mirage", 10, 3], to: ["desert", -1, 4] },
   { from: ["greyport", 20, 3], to: ["glacier", -1, 6] },
   { from: ["lastport", 20, 3], to: ["reef", -1, 5] },
+  { from: ["glacier", 18, 6], to: ["icelake", -1, 8] },
+  { from: ["icelake", 28, 8], to: ["sanctum", -1, 6] },
   { from: ["sanctum", 18, 6], to: ["ashlands", -1, 6] },
-  { from: ["glacier", 18, 6], to: ["sanctum", -1, 6] },
-  { from: ["reef", 18, 5], to: ["garden", -1, 5] },
+  { from: ["ashlands", 18, 6], to: ["crater", -1, 9] },
+  { from: ["reef", 18, 5], to: ["wreck", -1, 10] },
+  { from: ["wreck", 28, 10], to: ["garden", -1, 5] },
   { from: ["garden", 18, 5], to: ["citadel", -1, 5] },
   { from: ["desert", 18, 6], to: ["mirage", -1, 7] },
+  { from: ["desert", 8, -1], to: ["canyon", 14, 20] },
+  { from: ["canyon", 30, 9], to: ["pyramid", 3, 9] },
+  { from: ["desert", 10, 12], to: ["oasis", 13, -1] },
+  { from: ["oasis", 26, 9], to: ["ruins", -1, 5] },
   { from: ["mirage", 10, -1], to: ["pyramid", 5, 9] },
   { from: ["mirage", 10, 16], to: ["ruins", 7, -1] },
   { from: ["burrow", 1, 3], to: ["desert", 18, 7] },
@@ -197,20 +222,46 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   const drawn = grow(false);
   const rim = grow(false);
   const inland = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < WORLD_H;
-  /** How far a tile is from a place, with ragged edges. */
-  const away = (place: Place, x: number, y: number) => Math.hypot(Math.max(place.x - x, 0, x - (place.x + wide(place) - 1)), Math.max(place.y - y, 0, y - (place.y + tall(place) - 1)));
+  /** How far each place is from the tile in hand. Everything below asks for it, so it is measured once. */
+  const spans = REGIONS.map((region) => [region.x, region.x + wide(region) - 1, region.y, region.y + tall(region) - 1]);
+  const afar = new Float64Array(REGIONS.length);
+  let [atX, atY, least0] = [-1, -1, 0];
+  const measure = (x: number, y: number): number => {
+    if (x === atX && y === atY) return least0;
+    [atX, atY, least0] = [x, y, Infinity];
+    for (let i = 0; i < spans.length; i += 1) {
+      const [a, b, c, d] = spans[i];
+      const dx = x < a ? a - x : x > b ? x - b : 0;
+      const dy = y < c ? c - y : y > d ? y - d : 0;
+      afar[i] = Math.sqrt(dx * dx + dy * dy);
+      if (afar[i] < least0) least0 = afar[i];
+    }
+    return least0;
+  };
 
   const owner = (x: number, y: number): (typeof REGIONS)[number] => {
+    measure(x, y);
+    let near = Infinity;
+    for (let i = 0; i < REGIONS.length; i += 1) if (REGIONS[i].sky && afar[i] < near) near = afar[i];
     let best: (typeof REGIONS)[number] = REGIONS[0];
     let least = Infinity;
-    for (const [i, region] of REGIONS.entries()) {
-      const far = away(region, x, y);
+    for (let i = 0; i < REGIONS.length; i += 1) {
+      const region = REGIONS[i];
+      const far = afar[i];
+      if (region.sky && far > near + 8) continue;
       // The mountain over a place without a sky reaches only a few steps.
       if (!region.sky && far > 2.4 + swell(x, y, 4, 12) * 2.4) continue;
       const score = region.sky ? far + (swell(x, y, 7, 20 + i) - 0.5) * 7 : far - 20;
       if (score < least) [best, least] = [region, score];
     }
     return best;
+  };
+  /** How much closer the next isle is than one would like: between two isles there is always sea. */
+  const strait = (isle: IsleId, x: number, y: number): boolean => {
+    let [own, other] = [Infinity, Infinity];
+    measure(x, y);
+    for (let i = 0; i < REGIONS.length; i += 1) { const far = afar[i]; if (REGIONS[i].isle === isle) own = Math.min(own, far); else other = Math.min(other, far); }
+    return other - own < 7;
   };
   // A city ends at its walls.
   const zoneOf = (id: RegionId): ZoneId => (id === "vale" || id === "dock_vale" ? "meadows" : id === "mirage" || id === "dock_mirage" ? "desert" : id === "greyport" ? "glacier" : id === "lastport" ? "reef" : id);
@@ -225,18 +276,21 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   /** How much land there is on a tile: every place of an isle adds to it, so that near places grow together. */
   const landAt = (isle: IsleId, x: number, y: number): number => {
     let sum = 0;
-    for (const region of REGIONS) if (region.isle === isle && !region.id.startsWith("dock")) sum += Math.exp(-away(region, x, y) / 5.2);
+    measure(x, y);
+    for (let i = 0; i < REGIONS.length; i += 1) if (afar[i] < 50 && REGIONS[i].isle === isle && !REGIONS[i].id.startsWith("dock")) sum += Math.exp(-afar[i] / 8.5);
     return sum + (swell(x, y, 6, 17) - 0.5) * 0.2 + (swell(x, y, 17, 27) - 0.5) * 0.12;
   };
   const biomeOf = (id: RegionId) => BIOMES[id] ?? MEADOW;
 
   for (let y = 0; y < WORLD_H; y += 1) {
     for (let x = 0; x < MAP_W; x += 1) {
+      // The high sea belongs to whoever is nearest, and nothing grows on it.
+      if (measure(x, y) > 30) { zones[y][x] = zoneOf(REGIONS[afar.indexOf(least0)].id); ground[y][x] = "water"; continue; }
       const region = owner(x, y);
       zones[y][x] = zoneOf(region.id);
       const land = landAt(region.isle, x, y);
       const edge = Math.min(x, y, MAP_W - 1 - x, WORLD_H - 1 - y);
-      ground[y][x] = land < 0.27 || edge < 3 ? "water" : !region.sky ? "cave_wall" : land < 0.36 ? "sand" : grows(biomeOf(region.id), x, y);
+      ground[y][x] = land < 0.27 || edge < 3 || strait(region.isle, x, y) ? "water" : !region.sky ? "cave_wall" : land < 0.36 ? "sand" : grows(biomeOf(region.id), x, y);
     }
   }
 
@@ -248,10 +302,11 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
       drawn[y][x] = true;
       let tile = charToTile(ch);
       zones[y][x] = ["mirage", "greyport", "lastport"].includes(place.id) ? (place.id as ZoneId) : region ? zoneOf(region.id) : place.zone!;
-      if (place.id === "vale") zones[y][x] = i <= 19 && j >= 6 ? "village" : i >= 10 && i <= 18 ? "caves" : i >= 22 && j <= 6 ? "havoc" : "meadows";
+      if (place.id === "vale") zones[y][x] = "village";
       // Open places have no fence: what stood at the edge of their screen thins out into the land.
-      const edge = i === 0 || j === 0 || i === w - 1 || j === h - 1;
-      if (edge && region?.sky && place.id !== "fortress" && !(place.id === "vale" && i <= 19 && (j >= 6 || i >= 10)) && ["tree", "dead_tree", "cave_wall"].includes(tile) && dice(x, y, 18) < 0.72) { tile = biomeOf(region.id).ground; rim[y][x] = true; }
+      const rows = STRETCHED.has(place.id) ? 2 : 1;
+      const edge = i < rows || j < rows || i >= w - rows || j >= h - rows;
+      if (edge && region?.sky && place.id !== "fortress" && place.id !== "vale" && ["tree", "dead_tree", "cave_wall"].includes(tile) && dice(x, y, 18) < 0.72) { tile = biomeOf(region.id).ground; rim[y][x] = true; }
       ground[y][x] = tile;
     }));
   }
@@ -268,34 +323,39 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   for (const road of ROADS) {
     const start = at(...road.from);
     const end = at(...road.to);
-    const goal = `${end.x},${end.y}`;
+    const key = (x: number, y: number) => y * MAP_W + x;
+    const [first, goal] = [key(start.x, start.y), key(end.x, end.y)];
     const free = (x: number, y: number) => inland(x, y) && x > 3 && y > 3 && x < MAP_W - 4 && y < WORLD_H - 4 && !drawn[y][x];
-    const fits = (x: number, y: number) => [[0, 0], [1, 0], [0, 1], [1, 1]].every(([i, j]) => free(x + i, y + j)) || `${x},${y}` === goal || (x === start.x && y === start.y);
-    const cost = new Map([[`${start.x},${start.y}`, 0]]);
-    const from = new Map<string, string>();
-    const open = [{ ...start, sum: 0 }];
+    const fits = (x: number, y: number) => (free(x, y) && free(x + 1, y) && free(x, y + 1) && free(x + 1, y + 1)) || key(x, y) === goal || key(x, y) === first;
+    const cost = new Float64Array(MAP_W * WORLD_H).fill(Infinity);
+    const from = new Int32Array(MAP_W * WORLD_H).fill(-1);
+    cost[first] = 0;
+    // Never less than what is left to walk: the search leans towards the goal.
+    const left = (x: number, y: number) => (Math.abs(x - end.x) + Math.abs(y - end.y)) * 0.2;
+    const open = [{ ...start, sum: 0, hope: left(start.x, start.y) }];
+    /** A heap: the cheapest spot is always the first. */
+    const push = (spot: { x: number; y: number; sum: number; hope: number }) => { let i = open.push(spot) - 1; while (i > 0) { const up = (i - 1) >> 1; if (open[up].hope <= open[i].hope) break; [open[up], open[i]] = [open[i], open[up]]; i = up; } };
+    const pull = () => { const top = open[0]; const last = open.pop()!; if (open.length > 0) { open[0] = last; for (let i = 0; ;) { let low = i; for (const k of [i * 2 + 1, i * 2 + 2]) if (k < open.length && open[k].hope < open[low].hope) low = k; if (low === i) break; [open[low], open[i]] = [open[i], open[low]]; i = low; } } return top; };
     while (open.length > 0) {
-      let least = 0;
-      for (let i = 1; i < open.length; i += 1) if (open[i].sum < open[least].sum) least = i;
-      const [spot] = open.splice(least, 1);
-      const key = `${spot.x},${spot.y}`;
-      if (key === goal) break;
-      if (spot.sum > cost.get(key)!) continue;
+      const spot = pull();
+      const here = key(spot.x, spot.y);
+      if (here === goal) break;
+      if (spot.sum > cost[here]) continue;
       for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const [x, y] = [spot.x + i, spot.y + j];
-        if (!fits(x, y)) continue;
+        if (!inland(x, y) || !fits(x, y)) continue;
         const tile = ground[y][x];
         const sum = spot.sum + 1 + swell(x, y, 4, 19) * 4 + (tile === "water" || tile === "bog" || tile === "lava" ? 6 : tile === "cave_wall" ? 3 : 0) - (paved[y][x] ? 0.8 : 0);
-        if (sum >= (cost.get(`${x},${y}`) ?? Infinity)) continue;
-        cost.set(`${x},${y}`, sum);
-        from.set(`${x},${y}`, key);
-        open.push({ x, y, sum });
+        if (sum >= cost[key(x, y)]) continue;
+        cost[key(x, y)] = sum;
+        from[key(x, y)] = here;
+        push({ x, y, sum, hope: sum + left(x, y) });
       }
     }
-    if (!from.has(goal)) throw new Error(`No room for the road from ${road.from[0]} to ${road.to[0]}`);
+    if (from[goal] < 0) throw new Error(`No room for the road from ${road.from[0]} to ${road.to[0]}`);
     const path = [goal];
-    while (from.has(path[0])) path.unshift(from.get(path[0])!);
-    const tiles = path.flatMap((entry) => { const [x, y] = entry.split(",").map(Number); return [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]; }).filter(([x, y]) => !drawn[y][x]);
+    while (from[path[0]] >= 0) path.unshift(from[path[0]]);
+    const tiles = path.flatMap((entry) => { const [x, y] = [entry % MAP_W, Math.floor(entry / MAP_W)]; return [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]; }).filter(([x, y]) => !drawn[y][x]);
     const lies = new Set(tiles.map(([x, y]) => `${x},${y}`));
     for (const [x, y] of tiles) {
       const mountain = ground[y][x] === "cave_wall";
@@ -304,17 +364,20 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     }
     // A road opens the fence it runs into.
     for (const [id, i, j] of [road.from, road.to]) {
-      const { w, h } = sizeOf(id);
-      const [di, dj] = [i < 0 || i >= w ? 0 : 1, j < 0 || j >= h ? 0 : 1];
-      for (const step of [0, 1]) {
-        const spot = at(id, Math.max(0, Math.min(w - 1, i)) + di * step, Math.max(0, Math.min(h - 1, j)) + dj * step);
-        const region = REGIONS.find((entry) => entry.id === id);
-        if (region?.sky && ["cave_wall", "tree", "dead_tree", "cactus"].includes(ground[spot.y][spot.x])) ground[spot.y][spot.x] = biomeOf(region.id).ground;
+      const place = PLACES.find((entry) => entry.id === id)!;
+      const region = REGIONS.find((entry) => entry.id === id);
+      if (!region?.sky) continue;
+      const mouth = at(id, i, j);
+      const [x, y] = [Math.max(place.x, Math.min(place.x + wide(place) - 1, mouth.x)), Math.max(place.y, Math.min(place.y + tall(place) - 1, mouth.y))];
+      const [ix, iy] = [mouth.x < place.x ? 1 : mouth.x >= place.x + wide(place) ? -1 : 0, mouth.y < place.y ? 1 : mouth.y >= place.y + tall(place) ? -1 : 0];
+      for (let deep = 0; deep < (STRETCHED.has(id) ? 3 : 2); deep += 1) for (const step of [0, 1]) {
+        const spot = { x: x + ix * deep + (iy ? step : 0), y: y + iy * deep + (ix ? step : 0) };
+        if (["cave_wall", "tree", "dead_tree", "cactus"].includes(ground[spot.y]?.[spot.x])) ground[spot.y][spot.x] = biomeOf(region.id).ground;
       }
     }
     if (road.walled) {
-      const thick = road.walled === "cave_wall" ? 2 : 1;
-      for (const [x, y] of tiles) for (let j = -thick; j <= thick; j += 1) for (let i = -thick; i <= thick; i += 1) if (!lies.has(`${x + i},${y + j}`) && !drawn[y + j][x + i]) walls.push({ x: x + i, y: y + j, tile: road.walled });
+      // Twice as thick at both ends, where it has to close the whole mouth of a large place.
+      for (const [x, y] of tiles) for (const thick of [road.walled === "cave_wall" || [start, end].some((mouth) => Math.max(Math.abs(mouth.x - x), Math.abs(mouth.y - y)) <= 3) ? 2 : 1]) for (let j = -thick; j <= thick; j += 1) for (let i = -thick; i <= thick; i += 1) if (!lies.has(`${x + i},${y + j}`) && !drawn[y + j][x + i]) walls.push({ x: x + i, y: y + j, tile: road.walled });
     }
   }
   for (const { x, y, tile } of walls) ground[y][x] = tile;
@@ -322,7 +385,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   // Ground nobody could ever reach is grown over.
   const seen = grow(false);
   const queue: number[][] = [];
-  for (const { x, y } of [at("vale", 9, 14), at("dock_mirage", 8, 3), at("greyport", 8, 4), at("lastport", 8, 4)]) {
+  for (const { x, y } of [at("vale", 32, 27), at("dock_mirage", 8, 3), at("greyport", 8, 4), at("lastport", 8, 4)]) {
     queue.push([x, y]);
     seen[y][x] = true;
   }
@@ -344,8 +407,8 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   // Under a torch lies whatever the floor of its place is.
   for (const place of PLACES) MAPS[place.id].forEach((line, j) => [...line].forEach((ch, i) => {
     if (ch !== "T") return;
-    const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", mirage: "cobble", greyport: "cobble", lastport: "cobble", pyramid: "sand" };
-    ground[place.y + j][place.x + i] = place.id === "vale" && j > 5 ? "cobble" : floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : "cave_floor");
+    const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", lastport: "cobble", pyramid: "sand" };
+    ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
   return { ground, objects, zones, drawn };
@@ -353,11 +416,21 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
 
 /** What a thing of this side is on the other. */
 const OTHER: Partial<Record<TileType, TileType>> = {
-  water: "mirror", bog: "mirror", ship: "mirror", gate: "dirt", merchant: "cobble", board: "cobble", waystone: "cobble", crawl_door: "tomb", stairs_up: "tomb", stairs_down: "tomb", bell: "tomb", brazier: "torch", slab: "tomb", lever: "tomb", altar: "tomb",
+  water: "mirror", bog: "mirror", ship: "mirror", gate: "dirt", merchant: "cobble", board: "cobble", waystone: "cobble", statue: "cobble", crops: "dark_grass", crawl_door: "tomb", stairs_up: "tomb", stairs_down: "tomb", bell: "tomb", brazier: "torch", slab: "tomb", lever: "tomb", altar: "tomb",
 };
 const TURNED_ZONE: Record<IsleId, ZoneId> = { vale: "turned_vale", mirage: "turned_mirage", eclipse: "turned_eclipse", broken: "turned_broken" };
 /** Lays the turned world: the isles once more, back to front, on a sea one can walk on. */
+const nearestIsle = (x: number, y: number): IsleId => {
+  let nearest: (typeof REGIONS)[number] = REGIONS[0];
+  let least = Infinity;
+  for (const region of REGIONS) {
+    const [dx, dy] = [region.x + wide(region) / 2 - x, region.y + tall(region) / 2 - y];
+    if (dx * dx + dy * dy < least) [nearest, least] = [region, dx * dx + dy * dy];
+  }
+  return nearest.isle;
+};
 function turn(ground: TileType[][], objects: TileType[][], zones: ZoneId[][], drawn: boolean[][]): void {
+  const isles: IsleId[] = [];
   for (let y = TURNED_Y; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) {
     const from = turnSpot(x, y);
     const rim = Math.min(x, MAP_W - 1 - x, y - TURNED_Y, MAP_H - 1 - y) < 2;
@@ -365,13 +438,7 @@ function turn(ground: TileType[][], objects: TileType[][], zones: ZoneId[][], dr
     objects[y][x] = flip(objects[from.y][from.x]);
     ground[y][x] = flip(ground[from.y][from.x]);
     drawn[y][x] = drawn[from.y][from.x];
-    let nearest: (typeof REGIONS)[number] = REGIONS[0];
-    let least = Infinity;
-    for (const region of REGIONS) {
-      const far = Math.hypot(region.x + wide(region) / 2 - from.x, region.y + tall(region) / 2 - from.y);
-      if (far < least) [nearest, least] = [region, far];
-    }
-    zones[y][x] = TURNED_ZONE[nearest.isle];
+    zones[y][x] = TURNED_ZONE[isles[(from.y >> 2) * MAP_W + (from.x >> 2)] ??= nearestIsle((from.x | 3) - 1, (from.y | 3) - 1)];
   }
   const seen = new Set<number>();
   const begin = turnSpot(at("citadel", 15, 5).x, at("citadel", 15, 5).y);
@@ -425,6 +492,12 @@ const STAIRS: [[PlaceId, number, number], [PlaceId, number, number]][] = [
   [["ruins1", 12, 13], ["ruins2", 1, 5]],
   [["burrow", 1, 1], ["burrows", 2, 1]],
   [["burrows", 30, 9], ["ruins1", 1, 7]],
+  [["vale", 19, 42], ["sewers", 20, 2]],
+  [["lake", 23, 12], ["sewers", 3, 16]],
+  [["mine", 13, 9], ["deepmine", 6, 3]],
+  [["hills", 12, 17], ["deepmine", 27, 14]],
+  [["hills", 15, 5], ["barrow", 2, 2]],
+  [["icelake", 20, 4], ["icecave", 4, 6]],
 ];
 const links = new Map<number, { x: number; y: number }>();
 for (const [a, b] of STAIRS) {

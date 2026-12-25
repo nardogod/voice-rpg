@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { applyHealToPlayer } from "../src/game/combat/coop.ts";
 import { madnessHeal } from "../src/game/combat/vocations.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";

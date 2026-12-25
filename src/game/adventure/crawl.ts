@@ -43,6 +43,9 @@ export interface CrawlDef {
   hint: Record<Lang, string>;
 }
 
+/** One stands to the north of these doors. */
+const before = (door: { x: number; y: number }) => ({ x: door.x, y: door.y - 1 });
+
 export const CRAWLS: Record<CrawlId, CrawlDef> = {
   belfry: {
     id: "belfry",
@@ -51,7 +54,7 @@ export const CRAWLS: Record<CrawlId, CrawlDef> = {
     people: 1,
     keyId: "ringer_key",
     door: at("crypt", 2, 11),
-    outside: at("crypt", 2, 10),
+    outside: before(at("crypt", 2, 11)),
     inside: at("belfry1", 1, 5),
     rooms: 3,
     tough: 1,
@@ -79,7 +82,7 @@ export const CRAWLS: Record<CrawlId, CrawlDef> = {
     people: 4,
     keyId: "maze_key",
     door: at("desert", 16, 5),
-    outside: at("desert", 16, 4),
+    outside: before(at("desert", 16, 5)),
     inside: at("maze1", 1, 5),
     rooms: 3,
     tough: 2.2,

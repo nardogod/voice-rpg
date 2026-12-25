@@ -1,5 +1,6 @@
 import { rememberSecret } from "../src/game/adventure/mysteries.ts";
-import { fromOldMap as was, inSight } from "../src/game/content/world.ts";
+import { inSight } from "../src/game/content/world.ts";
+import { fromOldMap as was } from "./old-map.ts";
 import { followed, questPrey, setFollow, wayToQuest } from "../src/game/adventure/guide.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
 import { CRAWL_LIST } from "../src/game/adventure/crawl.ts";

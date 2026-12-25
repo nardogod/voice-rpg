@@ -80,6 +80,18 @@ export function showGateOpen(open: boolean): void { gateOpen = open; }
 
 const standing = (key: string, draw: () => Figure) => cut(key, land.MIDDLE, land.FLOOR, draw);
 
+const enlarged = new Map<string, HTMLCanvasElement>();
+/** The classic picture has no drawings of its own for the large buildings: it shows a house, larger. */
+function larger(key: string, from: HTMLCanvasElement, by: number): HTMLCanvasElement {
+  const known = enlarged.get(key);
+  if (known) return known;
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [Math.round(from.width * by), Math.round(from.height * by)];
+  const c = canvas.getContext("2d");
+  if (c) { c.imageSmoothingEnabled = false; c.drawImage(from, 0, 0, canvas.width, canvas.height); }
+  enlarged.set(key, canvas);
+  return canvas;
+}
 /** The standing object on a tile, or null. Sprites are centred and rest on the tile's bottom edge. */
 export function objectSprite(tile: TileType, x: number, y: number, now: number): HTMLCanvasElement | null {
   beyond = isTurned(y);
@@ -116,6 +128,9 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
     case "torch": { const frame = (Math.floor(now / 130) + x) % 4; return cut(`torch${frame}`, 10, 43, () => land.torch(frame)); }
     case "house": if (homeOf(x, y) === "mirage") return cut(`adobe${(x + y) % 2}`, 42, 92, () => land.adobe(land.CLOTHS[(x + y) % 2]));
       return cut(`house${y % 2}`, 42, 96, () => land.cottage(y % 2 ? "blue" : "red"));
+    case "temple": case "keep": case "inn": case "smithy": case "mill": case "barn": return larger(`house${tile}`, cut(`house${tile === "keep" || tile === "temple" ? 1 : 0}`, 42, 96, () => land.cottage(tile === "keep" || tile === "temple" ? "blue" : "red")), { keep: 2.6, temple: 2.2, inn: 1.9, barn: 1.5, mill: 1.5, smithy: 1.4 }[tile]);
+    case "statue": return standing("grave", land.gravestone);
+    case "lamp": return cut("torch0", 10, 43, () => land.torch(0));
     case "merchant": return standing("stall", land.stall);
     case "board": return cut("board", 20, 40, land.board);
     case "fountain": { const frame = Math.floor(now / 180) % 4; return cut(`well${frame}`, 28, 53, () => land.well(frame)); }

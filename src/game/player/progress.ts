@@ -194,8 +194,10 @@ export const SHOP_ITEMS = [
   "elven_bow",
 ];
 
+/** Raised whenever the land is laid out anew: older characters wake up in their city with a dark map. */
+export const WORLD_AGE = 2;
 export function createProgress(): ProgressState {
-  return { kills: {}, materials: {}, stored: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [], dungeons: {}, shards: {} };
+  return { world: WORLD_AGE, kills: {}, materials: {}, stored: {}, forge: {}, contract: null, contractsDone: 0, craftXp: 0, quality: {}, story: {}, questItems: {}, gathered: [], dungeons: {}, shards: {} };
 }
 
 const count = (value: unknown, max = 1_000_000) => Math.max(0, Math.min(max, Math.floor(Number(value) || 0)));
@@ -244,6 +246,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
   const carried = pick(source.materials, (id) => id in MATERIALS);
   const required = count(saved?.required, 20);
   return {
+    ...(source.world ? { world: count(source.world, 99) } : {}),
     kills: pick(source.kills, (id) => id in MONSTERS),
     // Before the Depot held materials nothing was at risk: what an old save has starts out safe.
     materials: source.stored ? carried : {},
@@ -269,7 +272,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeArts(source),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
-    ...(typeof source.charted === "string" && /^[\w-]{0,900}$/.test(source.charted) ? { charted: source.charted } : {}),
+    ...(typeof source.charted === "string" && /^[\w-]{0,2000}$/.test(source.charted) ? { charted: source.charted } : {}),
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
     ...(names(source.drawn, 40).length > 0 ? { drawn: names(source.drawn, 40) } : {}),
     ...(names(source.found, 200).length > 0 ? { found: names(source.found, 200) } : {}),

@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { MAX_LEVEL, xpForLevel, xpPace } from "../src/game/content/config.ts";
 import { applyXpLoss } from "../src/game/player/death.ts";
 import { gainXp } from "../src/game/adventure/story.ts";

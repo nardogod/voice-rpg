@@ -31,11 +31,11 @@ export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9,
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Monsters are tough, and more so the further one goes: this much of a blow gets through, and theirs weigh this much more. */
-export const foeHide = (level: number): number => between([0.66, 0.62, 0.58, 0.54, 0.47, 0.42, 0.34, 0.3, 0.28], level);
+export const foeHide = (level: number): number => between([0.63, 0.56, 0.5, 0.46, 0.4, 0.36, 0.3, 0.27, 0.25], level);
 /** A boss is a long fight, and the last ones longer still. */
-export const bossHide = (level: number): number => (level < 13 ? 0.27 : level < 18 ? 0.2 : level < 25 ? 0.2 : 0.17);
-export const bossArm = (level: number): number => (level < 13 ? 1.65 : level < 18 ? 1.45 : 1.3);
-export const foeArm = (level: number): number => between([1.1, 1.25, 1.35, 1.4, 1.4, 1.4, 1.55, 1.65, 1.7], level);
+export const bossHide = (level: number): number => (level < 13 ? 0.25 : level < 18 ? 0.185 : level < 25 ? 0.2 : 0.17);
+export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : 1.3);
+export const foeArm = (level: number): number => between([1.2, 1.45, 1.7, 1.8, 1.85, 1.85, 1.9, 1.9, 1.95], level);
 /** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
 export const MAGIC_STEP = 0.01;
 export const spellForce = (player: PlayerState): number => 1 + magicSkillBonus(player) * MAGIC_STEP;
@@ -60,7 +60,7 @@ export function unitOf(player: PlayerState): number {
     const weapon = player.equippedWeapon;
     const strength = spellPowerBonus(player, weapon) + ((weapon?.minDmg ?? 1) + (weapon?.maxDmg ?? 3)) / 2;
     const ratio = Math.min(2, Math.max(0.3, strength / between(DRESSED[player.branch], player.level)));
-    unit = (between(HEALTH, player.level) / 14) * (0.4 + 0.6 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
+    unit = (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
     strengths.set(player, unit);
   }
   return unit;
@@ -72,5 +72,5 @@ export function blowOn(player: PlayerState, attack: number, element?: DamageElem
   const size = player.maxHp ** 0.65 * usual ** 0.35;
   const armour = incomingDamage({ ...player, shieldTurns: 0 }, 60) / between(ARMOURED[player.branch], player.level);
   const held = element ? 1 - gearResist(player, element) / 100 : 1;
-  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armour ** 1.5 * held * TOUGH[player.branch]);
+  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armour ** 1.8 * held * TOUGH[player.branch]);
 }

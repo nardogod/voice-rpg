@@ -42,7 +42,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
   const roll = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
   // The Hunter opens from bow range, on a straight stretch of open ground.
   const afar = shootsFromAfar(start);
-  let h = afar ? { ...start, ...at("vale", 12, 1) } : start;
+  let h = afar ? { ...start, ...at("vale", 22, 28) } : start;
   let health = plan.healthPotions;
   let manaLeft = plan.manaPotions ?? 0;
   const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale * bulk);

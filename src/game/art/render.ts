@@ -9,7 +9,9 @@ import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
 import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, hasSky, type NpcDef } from "../content/data";
 import { buildItemIcon } from "./itemIcons";
+import { isCityZone } from "../helpers";
 import { npcSprite } from "./npcArt";
+import { passersBy } from "./crowd";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
 import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
@@ -970,6 +972,7 @@ export function renderWorld(
       if (sprite) stand(sprite, x, y + 1);
     }
   }
+  const passers = isCityZone(state.player.x, state.player.y) ? passersBy(onScreen, wall) : [];
   for (const npc of people) stand(npcSprite(npc.id, 0), npc.x, npc.y + 1);
   for (const { m, at } of monstersAt) stand(monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), at.x, at.y + 1);
   for (const { peer, at } of peersAt) stand(playerSprite(peerToPlayerState(peer), at.moving, now), at.x, at.y + 1);
@@ -994,6 +997,7 @@ export function renderWorld(
     if (portal && portalAt.y === y) drawPortal(ctx, portalAt, now);
     for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
     for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
+    for (const passer of passers) if (Math.ceil(passer.y) === y) drawStanding(ctx, passer.sprite, passer.x * TILE_PX, passer.y * TILE_PX);
     for (const stone of state.gravestones ?? []) {
       if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawStanding(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
     }
@@ -1240,6 +1244,7 @@ export function renderDeep(
     looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
   }
   for (const npc of people) looks.push({ key: `n${npc.id}`, sprite: npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2), x: npc.x, y: npc.y, alpha: npc.id === "aldemar" ? 0.72 : 1 });
+  if (isCityZone(state.player.x, state.player.y)) for (const { id, x, y, sprite } of passersBy(onScreen, wall)) looks.push({ key: id, sprite, x, y });
   const blocks: Block[] = [];
   for (const node of nodes) nodeLooks(state, node, wall, now, looks, blocks);
   for (const tower of LOOKOUTS) if (onScreen(tower)) blocks.push({ key: tower.id, shape: build3.current?.lookout(hasFound(state.player, tower.id)) as Block["shape"], x: tower.x, y: tower.y });

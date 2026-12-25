@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { oldScreens as old } from "./old-map.ts";
 import { AREAS, CLEAVE } from "../src/game/content/areas.ts";
 import { ALL_SPELLS, BRANCHES } from "../src/game/content/data.ts";
 import { nextInLine, othersAnswer, reachOf, rousedOf, sees, victims } from "../src/game/combat/area.ts";

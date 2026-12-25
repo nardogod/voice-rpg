@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, TOP_LEVEL, tripPrize, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";

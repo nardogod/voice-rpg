@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { CRAWLS, beaten, enterCrawl, gateIsOpen, groupDrops, isCleared, leaveInTime, recordCrawlKill, sealCrawl, DOOR_MS } from "../src/game/adventure/crawl.ts";
 import { answerRoll, fallenFor, openGroupChest, settleRolls } from "../src/game/adventure/groupChest.ts";
 import { addThreat, fits, groupPrize, healThreat, pickTarget, shareOf, winnersOf, type GroupMember, type GroupPrize } from "../src/game/adventure/groupLoot.ts";

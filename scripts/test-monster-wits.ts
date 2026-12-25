@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { chebyshev } from "../src/game/combat/combat.ts";
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { elementFactor, elementTips, spellElement } from "../src/game/combat/elements.ts";

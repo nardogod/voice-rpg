@@ -1,5 +1,5 @@
 import { CALM } from "../src/game/battle/state.ts";
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { buffsOf, foeBuffsOf } from "../src/game/ui/BuffStrip.tsx";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { rollDrops } from "../src/game/content/drops.ts";

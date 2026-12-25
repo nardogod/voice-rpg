@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { oldScreens as old } from "./old-map.ts";
 import { actionsPerTurn, canSpendAction, chebyshev, clearShot, findKiteStep, spendAction, startCombatTurn, stepMonsterToward, targetFromAfar } from "../src/game/combat/combat.ts";
 import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { isWalkable } from "../src/game/helpers.ts";

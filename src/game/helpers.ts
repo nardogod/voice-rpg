@@ -42,6 +42,7 @@ export function isWalkable(tile: TileType): boolean {
     tile === "grass" ||
     tile === "dark_grass" ||
     tile === "cobble" ||
+    tile === "crops" ||
     tile === "dirt" ||
     tile === "cave_floor" ||
     tile === "crypt_floor" ||
@@ -227,6 +228,18 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   citadel: ["Cidadela Partida", "The Broken Citadel"],
   belfry: ["Cripta do Sineiro", "The Ringer's Crypt"],
   maze: ["Labirinto Enterrado", "The Buried Maze"],
+  farms: ["Campos de Trigo", "The Wheat Fields"],
+  lake: ["Lago das Garças", "Heron Lake"],
+  hills: ["Colinas Ocas", "Hollow Hills"],
+  canyon: ["Cânion Vermelho", "Red Canyon"],
+  oasis: ["Oásis das Tendas", "The Oasis"],
+  icelake: ["Gelo Partido", "The Broken Ice"],
+  crater: ["A Cratera", "The Crater"],
+  wreck: ["Cemitério de Navios", "Graveyard of Ships"],
+  sewers: ["Esgotos da Cidade", "The City Drains"],
+  deepmine: ["Mina Funda", "The Deep Mine"],
+  barrow: ["Túmulo do Gigante", "The Giant's Barrow"],
+  icecave: ["Gruta de Gelo", "The Ice Cave"],
 };
 
 export function getZoneName(zone: ZoneId, lang: Lang): string {
@@ -266,7 +279,7 @@ export function createInitialState(
       mana: pools.maxMana,
       maxMana: pools.maxMana,
       gold: 20,
-      ...at("vale", 9, 14),
+      ...at("vale", 32, 27),
       facing: "east",
       equippedWeapon: weapon,
       equippedRing: null,

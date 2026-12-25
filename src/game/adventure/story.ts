@@ -309,7 +309,7 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Ratos no Celeiro", en: "Rats in the Barn" },
     items: { rat_tail: 4 },
     hint: { pt: "Ratos, nos Campos Verdes", en: "Rats, in the Green Meadows" },
-    offer: { pt: "Primeira vez fora do muro? Comece pelos ratos do lago: comem mais trigo do que a vila inteira. Quatro rabos e eu pago, sem perguntas.", en: "First time outside the wall? Start with the rats by the pond: they eat more wheat than the whole village. Four tails and I pay, no questions asked." },
+    offer: { pt: "Primeira vez fora do muro? Comece pelos ratos dos trigais, a leste: comem mais trigo do que a vila inteira. Quatro rabos e eu pago, sem perguntas.", en: "First time outside the wall? Start with the rats in the wheat fields, to the east: they eat more wheat than the whole village. Four tails and I pay, no questions asked." },
     waiting: { pt: "Quatro rabos. Eu conto.", en: "Four tails. I do count." },
     thanks: { pt: "Um, dois, três, quatro. Bom trabalho. Leve estas tochas: as cavernas ao norte da vila são um breu.", en: "One, two, three, four. Good work. Take these torches: the caves north of the village are pitch dark." },
     reward: { gold: 35, xp: 30, items: { torch: 2 } },

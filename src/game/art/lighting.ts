@@ -103,6 +103,9 @@ export function sceneLamps(left: number, top: number, right: number, bottom: num
       else if (night && tile === "tent") add(0.6, 2.4, LAMP.torch, 0.8);
       else if (night && tile === "npc") add(0.4, 2.2, LAMP.window, 0.7);
       else if (night && tile === "house") add(0.7, 2.9, LAMP.window);
+      else if (night && tile === "lamp") add(0, 3.6 + Math.sin(now / 900 + x) * 0.1, LAMP.window);
+      else if (night && (tile === "keep" || tile === "temple" || tile === "inn")) add(0.2, 4.6, LAMP.window);
+      else if (tile === "smithy") add(-0.4, 2.8 + Math.sin(now / 130) * 0.16, LAMP.torch);
       else if (night && tile === "merchant") add(0.2, 3 + Math.sin(now / 170) * 0.08, LAMP.torch);
       else if (night && tile === "board") add(0.2, 1.8, LAMP.window, 0.7);
       else if (night && tile === "fountain") add(0.4, 2.2, LAMP.water, 0.6);

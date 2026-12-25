@@ -1,7 +1,7 @@
 import { findTrainerSpell } from "../src/game/player/spells.ts";
 import { POWER_WORDS } from "../src/game/voice/powerWords.ts";
 import { spellElement } from "../src/game/combat/elements.ts";
-import { fromOldMap as was } from "../src/game/content/world.ts";
+import { fromOldMap as was } from "./old-map.ts";
 import { LINES, LINE_IDS, TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { ownedMaterial, spendMaterials, storeMaterials } from "../src/game/player/materials.ts";
 import { maxCap } from "../src/game/player/capacity.ts";

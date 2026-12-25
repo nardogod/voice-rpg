@@ -183,7 +183,7 @@ export class World3 {
     });
 
     this.sea.material = isTurned(state.player.y) ? BEYOND : SEA;
-    this.sea.visible = sky || isTurned(state.player.y);
+    this.sea.visible = !isRoom(Math.round(state.player.y));
     this.sea.position.set(Math.round(cx), -0.28, Math.round(cz));
     const quake = magic.shake;
     this.camera.left = -lens.w / 2; this.camera.right = lens.w / 2; this.camera.top = lens.h / 2; this.camera.bottom = -lens.h / 2;

@@ -1,4 +1,4 @@
-import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, ROOMS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isTurned, turnSpot, fromOldMap, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
+import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, ROOMS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isTurned, turnSpot, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
 import { ISLES } from "../src/game/adventure/home.ts";
 import { RIFTS } from "../src/game/content/mysteries.ts";
 import { GATHER_NODES } from "../src/game/player/gathering.ts";
@@ -53,17 +53,13 @@ const behind = INITIAL_SPAWNS.filter((spawn) => !isTurned(spawn.y) && !sealed.ha
 assert(behind.length === 6 && behind.includes("boss5") && behind.includes("h13"), "the stone doors hide the bull and the last room of the ruins, and nothing else", behind);
 const stairs: { x: number; y: number }[] = [];
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (/^stairs/.test(TILE_GRID[y][x])) stairs.push({ x, y });
-assert(stairs.length === 14 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
+assert(stairs.length === 26 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
 const camped = INITIAL_SPAWNS.filter((spawn) => stairs.some(({ x, y }) => { const end = stairsAt(x, y)!; return chebyshev(end.x, end.y, spawn.x, spawn.y) < 3; }));
 assert(camped.length === 0, "no monster waits at the foot of the stairs", camped);
 assert(INITIAL_SPAWNS.every((spawn) => !isCityZone(spawn.x, spawn.y)), "no monster is born in a city");
 assert(INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).length >= 140 && INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).every((spawn) => isWild(spawn.x, spawn.y)), "the open land has life of its own", INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).length);
 assert(new Set(INITIAL_SPAWNS.map((spawn) => spawn.uid)).size === INITIAL_SPAWNS.length, "monster ids are unique");
 
-const zone = (x: number, y: number) => { const spot = fromOldMap(x, y); return getZoneAt(spot.x, spot.y); };
-assert(zone(5, 8) === "village" && zone(5, 20) === "forest" && zone(20, 8) === "mine", "the places of the old map kept their zones");
-assert(zone(3, 3) === "caves" && zone(10, 4) === "meadows" && zone(15, 5) === "havoc", "the vale keeps its corners");
-assert(REGIONS.slice(0, 15).every((place, i) => { const spot = fromOldMap((i % 3) * VIEW_W + 4, Math.floor(i / 3) * VIEW_H + 5); return spot.x === place.x + 4 + (place.id === "vale" ? 10 : 0) && spot.y === place.y + 5; }) && fromOldMap(3, 62).y === WORLD_H + 2, "a spot of an old save lands in the same place");
 const boxes = [...REGIONS, ...ROOMS, ...FLOORS].map((place) => ({ ...place, ...sizeOf(place.id) }));
 assert(boxes.every((a, i) => boxes.every((b, j) => i === j || a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)), "no place lies on another");
 assert(FLOORS.every((a) => FLOORS.every((b) => { const [p, q] = [{ ...a, ...sizeOf(a.id) }, { ...b, ...sizeOf(b.id) }]; return a === b || p.x >= q.x + q.w + 9 || q.x >= p.x + p.w + 9 || p.y >= q.y + q.h + 6 || q.y >= p.y + p.h + 6; })), "no floor can be seen from another");
@@ -80,7 +76,7 @@ assert(chat(30, 5) !== null && chat(5, MAP_H - 1) !== null && chat(MAP_W, 5) ===
 
 // Strolling
 const spawned: MapMonster[] = INITIAL_SPAWNS.map((spawn) => ({ ...spawn, hp: 9, maxHp: 9 }));
-const away = at("vale", 5, 8);
+const away = at("forest", 9, 4);
 let strolling = spawned;
 const visited = new Map(spawned.map((monster) => [monster.uid, new Set<string>()]));
 let problem = "";
@@ -90,17 +86,19 @@ for (let tick = 0; tick < 1200; tick += 1) {
   strolling.forEach((monster, i) => {
     const spawn = INITIAL_SPAWNS[i];
     visited.get(monster.uid)!.add(`${monster.x},${monster.y}`);
-    if (Math.abs(monster.x - before[i].x) + Math.abs(monster.y - before[i].y) > 1) problem = `${monster.uid} jumped`;
+    if (chebyshev(before[i].x, before[i].y, away.x, away.y) <= 24 && Math.abs(monster.x - before[i].x) + Math.abs(monster.y - before[i].y) > 1) problem = `${monster.uid} jumped`;
     if (!open(monster.x, monster.y) || chebyshev(monster.x, monster.y, spawn.x, spawn.y) > 2) problem = `${monster.uid} left its ground`;
     if (getZoneAt(monster.x, monster.y) !== getZoneAt(spawn.x, spawn.y)) problem = `${monster.uid} changed zone`;
   });
   if (new Set(strolling.map((monster) => `${monster.x},${monster.y}`)).size < strolling.length) problem = "two monsters share a tile";
 }
 assert(problem === "", "monsters stroll one tile at a time on their own ground", problem);
-assert([...visited.values()].filter((tiles) => tiles.size > 1).length >= spawned.length - 6, "monsters really walk around", [...visited].map(([uid, tiles]) => [uid, tiles.size]));
+const around = (uid: string) => { const spawn = INITIAL_SPAWNS.find((entry) => entry.uid === uid)!; return chebyshev(spawn.x, spawn.y, away.x, away.y) <= 22; };
+const walkers = [...visited].filter(([uid]) => around(uid));
+assert(walkers.length >= 12 && walkers.filter(([, tiles]) => tiles.size > 1).length >= walkers.length - 2, "monsters really walk around", [...visited].map(([uid, tiles]) => [uid, tiles.size]));
 const settle = (monsters: MapMonster[]) => {
   for (let tick = 0; tick < 60; tick += 1) monsters = wanderMonsters(monsters, { now: 9e6 + tick * WANDER_TICK_MS, player: away, others: [], held: new Set() });
-  return monsters.map(({ uid, x, y }) => `${uid}:${x},${y}`).join();
+  return monsters.filter(({ uid }) => around(uid)).map(({ uid, x, y }) => `${uid}:${x},${y}`).join();
 };
 assert(settle(spawned) === settle(strolling), "every player ends up seeing the monsters on the same tiles", settle(spawned).split(",").filter((part, i) => part !== settle(strolling).split(",")[i]));
 const near = { x: strolling[0].x + 2, y: strolling[0].y };

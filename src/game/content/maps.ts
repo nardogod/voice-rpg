@@ -13,6 +13,8 @@ import type { TileType } from "../types";
  * < stairs up   > stairs down
  * p planks      Y ship        Z stone of the way   N rift
  * I brazier     V slab with scratched letters      1 2 3 bells
+ * U temple   J keep   n inn   y smithy   u mill   v barn: the middle of the front of a large building, on a plot of j
+ * r statue   o lamp   q crates   w crops
  * l lever       A altar       S bookshelf  e epitaph     Q stone door   R chest of a mystery
  */
 const LEGEND: Record<string, TileType> = {
@@ -23,35 +25,369 @@ const LEGEND: Record<string, TileType> = {
   m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", G: "gate",
   O: "crawl_door", D: "crawl_gate", $: "chest",
   "<": "stairs_up", ">": "stairs_down", l: "lever", A: "altar", S: "bookshelf", e: "epitaph", Q: "stone_door", R: "hoard",
+  U: "temple", J: "keep", n: "inn", y: "smithy", u: "mill", v: "barn", j: "plot", r: "statue", o: "lamp", q: "crates", w: "crops",
   Z: "waystone", I: "brazier", V: "slab", N: "rift", p: "planks", Y: "ship", 1: "bell", 2: "bell", 3: "bell",
 };
 export const charToTile = (ch: string): TileType => LEGEND[ch] ?? "grass";
 
-export const MAPS = {
-  /** The walled town: a square with the fountain, the market and a pond; gates to every side. Dwarf caves behind it, the war road beyond. */
+/** As drawn, before some of them are laid out larger. */
+export const DRAWN = {
+  /** The first city: temple, keep, school, market, canal and four gates around the great square. */
   vale: [
-    "gtgggtgggtCCCCCCCCCtgdhhhhXh",
-    "ggggggttggCTffffffCggdhhhhhh",
-    "tggtgggggtCfffffffCtgdhhXhhh",
-    "ggggggggtgCffTffffCggdhhhhhX",
-    "gtgggtggggCfffffffCggddhhhhh",
-    "gggggggtggCCCfffCCCtgddddddd",
-    "#############...####gddddddd",
-    "#.H..H..H........H.#gdgWWghX",
-    "#...................ddWWWghh",
-    "#.....T......T......ddgWWghh",
-    "#.H..H............H#ddggghhX",
-    "#.....tg....gt..S..#ddgghhXt",
-    "#......B....Z......#ddggghgg",
-    "..........F........#ddgggggg",
-    "....T..............#ddtggtgg",
-    "#.....tg....gt.....#ddgggggg",
-    "#.M..M..........H..#ddggggtg",
-    "#.........WWWW.....#ddggtggg",
-    "#.M..M..g.WWWWg..T.#ddgggggg",
-    "#...T...t.gggggt...#ddggggtg",
-    "#.tg..gt........H..#ddgtgggg",
-    "########....########ddgggggg",
+    "#################WW############...##############################",
+    "#................WW............................................#",
+    "#.tgggggggggggtg.WW..tgggggggtT...T..............ggggggggggggg.#",
+    "#.gtgggggggggggg.WW..ggggggggg...................gtgggggtggtgg.#",
+    "#.ggggjjjjjggtgg.WW..gHggHggHg.......jjjjjjjjj...ggggggggggggg.#",
+    "#.ggggjjjjjggggg.WW..ggggggggg.......jjjjjjjjj...ggjjjjjgggggt.#",
+    "#.ggggjjjjjggggg.WW..................jjjjjjjjj...ggjjjjjgggggg.#",
+    "#.ggggjjUjjggggg.WW..ggggggggg.......jjjjjjjjj...ggjjnjjgggggg.#",
+    "#.gg.........ggg.WW..ggggggggg.......jjjjJjjjj...ggggggggSSSgg.#",
+    "#.gg.o.....o.....pp..gHggHggHg.................................#",
+    "#.gg.............pp..ggggggggg.................................#",
+    "#.gg.........ggg.WW.................o.........o...o..........o.#",
+    "#.tg.........ggg.WW..ggggggggg.o.o.gg.........gg...............#",
+    "#.gg.o.....o.gtg.WW..ggggtgggg.....tg.o.....o.gt.gtgggggggggtg.#",
+    "#.ggggg..ggggggg.WW..gHgggggHg.....gg.........gg.ggggggggggggg.#",
+    "#.gKgKg..ggKgKgg.WW..gggtggggg...................ggggggggggggg.#",
+    "#.ggggg..gtggggg.WW..............................ggHggHggHggHg.#",
+    "#.gKgKg..ggKgKgg.WW.........o.......o............ggggggggggggg.#",
+    "#.ggggg..ggggggg.WW.......t...........t........................#",
+    "#.tgggt..tggggtg.WW.....o.......r.......o........ggggggggggggg.#",
+    "#.ggggg..ggggggg.WW.............e................tgggggggggggt.#",
+    "#................WW.o.................Z.........o..............#",
+    "#..T.............WW...........g...g......jjjjj..............T..#",
+    ".................pp......................jjjjj..................",
+    ".................pp.............F........jjnjj..................",
+    ".................pp.....................o.....q.................",
+    "#..T.............WW...........g...g.........................T..#",
+    "#................WW........B...................................#",
+    "#.gggggggggggggg.WW.o...........................o.g............#",
+    "#.gggggggggggggg.WW...............................g.E...E......#",
+    "#.ggHggHggHggHgg.WW.....o.t...........t.o.........g.........o..#",
+    "#.gggggggggggggg.WW...............................tgggqggggggt.#",
+    "#................WW...............................gggggggggggg.#",
+    "#.gggggg.ggggggg.WW.o..............gggggggggggg...ggHggHggHggg.#",
+    "#.tgggggqggggggg.WW...M..M..M......ggjjjgggjjjg...gggggggggggg.#",
+    "#.ggggWWWWWggtgg.WW................ggjyjgggjyjg................#",
+    "#.gHgWWWWWWWgggg.WW..q..............q.........q...gggggggggggt.#",
+    "#.gggWWWWWWWg....pp...M..M..M....o.......o........gggggggggggg.#",
+    "#.gggWWWWWWWg....pp...............................ggHggHggHggg.#",
+    "#.gggWWWWWWWgggg.WW................gggtgggggggt...gggggggggggg.#",
+    "#.gggWWWWWWggggg.WW...M..M..M......gggggggggggg................#",
+    "#.gHggggggggggHg.WW................gHgggHgggHgg...gggggggggggt.#",
+    "#.gggggggggggggg.WW>...q...q.......gggggggggggg...gggggggggggg.#",
+    "#.tgggtggggggtgg.WW...........T...T...............tggggHggggHg.#",
+    "#................WW............................................#",
+    "#################WW############...##############################",
+  ],
+  /** Wheat, a mill and a barn: what feeds the city. */
+  farms: [
+    "gggggggggggggggddggggggggggggggg",
+    "gggggggggtgggggddggggggggggggggg",
+    "ggwwwwwwgggggggddgtggggggggWWWgg",
+    "ggwwwwwwgggjjjgddggggjjjggWWWWWg",
+    "ggwwwwwwgggjjjgddggggjujgggWWWgg",
+    "ggwwwwwwgggjvjgddggggggggggggggg",
+    "ggwwwwwwgqgggggddggggggggggggggg",
+    "gggggggggggggggddggHggggtggHgggg",
+    "gtggggggggggggoddgggggggggggggtg",
+    "dddddddddddddddddddddddddddddddd",
+    "dddddddddddddddddddddddddddddddd",
+    "gggggggggggggggddggggggggggggggg",
+    "gtgggggggggggggddgggwwwwwwwwwggg",
+    "gggwwwwwwwwggHgddgggwwwwwwwwwggg",
+    "gggwwwwwwwwggggddgggwwwwwwwwwggg",
+    "gggwwwwwwwwggggddgggwwwwwwwwwggg",
+    "gggwwwwwwwwggggddgggwwwwwwwwwggg",
+    "gggwwwwwwwwgtggddgggwwwwwwwwwggg",
+    "gggggggggggggggddgtgggggggggggtg",
+    "gggggggggggggggddggggggggggggggg",
+  ],
+  /** A lake with a hut on its island. The drains of the city come out beside it. */
+  lake: [
+    "gggggggggggggggggggggggggg",
+    "gggggggggggggggggggggtgXgg",
+    "gggggggtggggggggggtggggggg",
+    "ggggtggggggWWWgWggggtgtggg",
+    "ggggggWWWWWWWWWWWWWgggggtg",
+    "gggggWWWWWWWWWWWWWWWWggggg",
+    "gggWWWWWWWWWWWWWWWWWWggggg",
+    "gggWWWWWWWWWgWWWWWWWWgWggg",
+    "gggWWWWWWWgggggWWWWWWWWggg",
+    "gggWWWWWWWggegppppppppppgg",
+    "ggWWWWWWWWgtgggWWWWWWWgHgg",
+    "ggWWWWWWWWWWgWWWWWWWWWWggg",
+    "ggWWWWWWWWWWWWWWWWWWWWW>gg",
+    "gggWWWWWWWWWWWWWWWWWWWggXg",
+    "gggWWWWWWWWWWWWWWWWWWgmmmg",
+    "ggggWWWWWWWWWWWWWWWWgmmmmm",
+    "gggggggWWWWWWWWWWWgggmmmmm",
+    "ggggggggggWWWWWggggggmmmmm",
+    "ggggggggggggggggggggggmmmg",
+    "gggggggggggggggggggggggggg",
+  ],
+  /** Green hills with old stones on them, and a way into the mountain. */
+  hills: [
+    "gggggggggggggggggggggggggggggg",
+    "gggggghggggtggggggtggtgggCCCgg",
+    "ggCCCCChhhgggggggggggggCCCCCCg",
+    "ggCCCCCChhhggKggggKggggCCCCCCC",
+    "ghCCCCChhhhhghhhhhhggtgCCCCCCg",
+    "ghhhhhhhhhhhKhh>hhhKgggggCCCgg",
+    "hhhhhhhhXhhhghhhhhhggggggggggg",
+    "ghhhXhhhhhhhgKhhhhKCCCCgggtggg",
+    "ggghhhhhhhhgggggggCCCCCggggggg",
+    "gggggghgggggggggtgCCCCCggggggg",
+    "gggggggggggggggggghhhhhhhhhhgg",
+    "gggggggggggggggghhhhhhhhhXhhgg",
+    "gtggtggggggCCCghhhhhhhhhhhhhhh",
+    "ggggggggggCCCCCChhhXhhhhhhhhhh",
+    "ggCCgggggCCCCCCChhhhhhhhhhhhhh",
+    "ggCCCggggCCCCCChhhhhhhhhhhhhhh",
+    "gCCCCCggggCCCCghhhhhhhhhhhhhhh",
+    "ggCCCCgggggg>gggghhhhhhhhhhhhg",
+    "ggCCgggtggggggggghhhhhhhhhhggg",
+    "ggggggggggggggggggggggghhggggg",
+  ],
+  /** The orcs' first camp on this side of the road. */
+  havoc: [
+    "hhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+    "hhhhhhhhhhhhhhhhhhhhhhhhXhhh",
+    "hhhhhhPPPPPPdddPPPPPPPhhhhXh",
+    "hhhXhhPThhhhhhhhhhhhTPhhhhhh",
+    "hhhhhhPhdEddEdddddEdhPhhhhhh",
+    "hhXhhhPhddddddddddddhPhhhhhh",
+    "hhhhhhdhddddddddddddhdhhhhhh",
+    "dddddddddddddddddddddddddddd",
+    "dddddddddddddTdddddddddddddd",
+    "hhhhhhdhddddddddddddhdhhhhhh",
+    "hhhhhhPhddddddddddddhPhhhXhh",
+    "hhhhhhPhdEddddEdddEdhPhhhhhh",
+    "hhhhXhPThhhhhhhhhhhhTPhhhhhh",
+    "hhhhhhPPPPPPPPPPPPPPPPhhhhhh",
+    "hXhhhhhhhhhhhhhhhhhhhhhhhhhh",
+    "hhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+  ],
+  /** Dwarf caves behind the city. */
+  caves: [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCfTCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCfffffffCC",
+    "CCCCCCCCCfffCCCCCCCCCffffffffC",
+    "CCCCCCCCfffffTCCCfCCffffffffCC",
+    "CCCCCCCfffffffffffffffffffCCCC",
+    "CCCCCCCCffffffffffffffCCffCCCC",
+    "CCCCCCCCCfffCCCfffffCCCCffCCCC",
+    "CCCCCCCCCfffCCCCfffCCCCffffTCC",
+    "CCCCCCCCCfffCCfffffTfffffffffC",
+    "CCCCCCCCCffCCCfffffffffffffCfC",
+    "CCCCCCCfTfffCCffffffffffCffffC",
+    "CCCCCCCfffffCCffffffffCfffffCC",
+    "CCCCCCCffffCCCfffffffCCCCCCCCC",
+    "CCCCCCCCCCCCCCffCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCffCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCffCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCffCCCCCCCCCCCCCC",
+  ],
+  /** Red walls and dry riverbeds. */
+  canyon: [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCssssCCCCCCCCsssCCCCCCCCCCC",
+    "CCCCssssssCCCCCsssssCCCCCCCCCC",
+    "CCCsssssssCCCCCssscsCCCCCCCCCC",
+    "CCCsscssssCCCCCssssssCCCCCCCCC",
+    "CCCCssssCCCCCCsssssssssssCCCCC",
+    "CCCCssssCCCCCCsssssscsssssCCCC",
+    "CCCCsssCCCCCCsssssCsssssssCCCC",
+    "CCCCsssCCCCCCsssssssssssssssss",
+    "CCCsssssssssssssssssssssssssss",
+    "CCssssssssssscssssssCsssssssss",
+    "CsssssssssssssssssssCssssCCCCC",
+    "CssssssCssssscsssssssssssCCCCC",
+    "CCCCCCCCCCCCssssssssssssssssCC",
+    "CCCCCCCCCCCCsssssCsssssscsssCC",
+    "CCCCCCCCCCCssssssCCCCsssssssCC",
+    "CCCCCCCCCCCssssssCCCCCCCCCCCCC",
+    "CCCCCCCCCCCssssssCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCsssssCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCsssCCCCCCCCCCCCC",
+  ],
+  /** Water, shade and tents. */
+  oasis: [
+    "ssssssssssssssssssssssssss",
+    "scssssssssssssssssssssscss",
+    "ssssssssssssssssssssscssss",
+    "sssssscssssgggstsgssssssss",
+    "sssssssstggggggggggsssssss",
+    "sssssssgggggggggggtggsssss",
+    "sssssstgggggWWWggggggsssss",
+    "scsssggggWWWWWWWWWgggsgsss",
+    "sssssggggWWWWWWWWWggtggsss",
+    "sssssgggWWWWWWWWWWWggggsss",
+    "sssssggggWWWWWWWWWggggssss",
+    "sssssggggWWWWWWWWWggggssss",
+    "scsssggtgggWWWWWgggtggsscs",
+    "ssssssggggggggggggggqsssss",
+    "sssssssggggtggggEgsEssssss",
+    "ssssscssssggggggssTsssssss",
+    "ssssssssssssssssssssssssss",
+    "ssssssssssssssssssssssssss",
+  ],
+  /** Broken ice around the mouth of a cave. */
+  icelake: [
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "iiiiiiiiXiiiiXiiiCCCCCCCiiii",
+    "iiXiiiWiiiiiiiiiCCCCCCCCCiii",
+    "iiiiWWWWWWWiXiiiCCCC>CCCCiii",
+    "iiXiWWWWWWWiiiiiCCCiiiCCCiii",
+    "iiiiiWWWWWiiiiiiiCCCiCCCiiii",
+    "iiiiiiWiiiiiiiiiiiiiiiiiiiii",
+    "iiiXiiiiiiiiiiiiiiiiiiiiiiii",
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "iiiiiiiiiiiiiiiiiWWWWiiiiiii",
+    "iiiiiiiiiiiiiiiWWWWWWWiiiXii",
+    "iiiiiiWWWWWiiiiWWWWWWWiiiiii",
+    "iiiiiiWWWWWiiiiWWWWWWWiiiiii",
+    "iiiXiiiWWWWiiiiiWWWWWiiiiiii",
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiii",
+    "iiiiiiiiiiiiiiiiiiiiiiiiiiii",
+  ],
+  /** A ring of rock with fire in the middle. */
+  crater: [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaXaaaaaaaaaXaaaXaaa",
+    "aaaaaaXaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaCCCCCCCCCCaaaaaaaaa",
+    "aaaaaaaCCCCCCCCCCCCCCCaaaaaa",
+    "aaaaaaCCCCaaaaaaaaaCCCaaaaaa",
+    "aaaaaCCCaaaaaaaaaaaaaCCaaaaa",
+    "aaaaaCCCaaaaaLLLaaaaaCCCaaaa",
+    "aaaaaaaaaaaLLLLLLLaaaaCCaaaa",
+    "aaaaaaaaaaaLLLLLLLaaaaCCaaaa",
+    "aaaaaaaaaaaLLLLLLLaaaaCCCaaa",
+    "aaaaaCCCaaaaaLLaaaaaaCCCaaaa",
+    "aaaaaaCCaaaaaaaaaaaaaCCaaaaa",
+    "aaaaaaCCCCaaaaaaaaaCCCaaaaaa",
+    "aaaaaaaCCCCCCaaaCCCCCCaXaaaa",
+    "aaaaaaaaaCCCCaaaCCCCCaaaaaaa",
+    "aaaaaaaXaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  ],
+  /** Ships that were at sea when the sea left. */
+  wreck: [
+    "ssssssssssssssssssssssssssss",
+    "scssssssssssssssssssssssssss",
+    "sssssssssssssssssssssssWWWss",
+    "sssssscsssssssesssssssWWWWWs",
+    "ssssssssssqssssssscsssWWWWWs",
+    "ssssscsYssssssmppsssssWWWWWs",
+    "ssssssssssmmmmmmmmmssssWWWss",
+    "scssssssppmmmmmmmYmsssssssss",
+    "ssssspsssspmmmmmmmmmqsssssss",
+    "ssssssssssmmmmmmmmppssssssss",
+    "ssssssssssmmmmmmmmssssssssss",
+    "sssssssssssssqssssssssssssss",
+    "ssWWWWsssssppssssssssssscsss",
+    "sWWWWWWWsssssssssssssYssssss",
+    "sWWWWWWWsssssssssssssssqssss",
+    "sWWWWWWsssssWWWWWssspspsssss",
+    "ssWWWWsssssWWWWWWWssssssssss",
+    "ssssssssssssWWWWWWssssssssss",
+  ],
+  /** Under the city: two channels and what lives on what falls in them. */
+  sewers: [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCC<CCCCCCCCCCCCCCCCCCC",
+    "CCkkkkTkkkkkkkkkkTkkkkkkkkkkTkkkkkkkkkCC",
+    "CCkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkCC",
+    "CCWWppWWWWWWWppWWWWWWWppWWWWWWWppWWWWkCC",
+    "CCkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkCC",
+    "CCkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkCC",
+    "CCCCCCCkkkCCCCkTkkCkkkCCkkTkkCCkkkCCCCCC",
+    "CCCCCCCkkkCCCkkkkkkkkkkkkkkkkCCkkkCCCCCC",
+    "CCCCCCCkkkCCCCkkkkCkkkCCkkkkkCCkkkCCCCCC",
+    "CCCCCCCkkkCCCCCCCCCkkkCCCCCCCCCkkkCCCCCC",
+    "CCkkkkkkkkkTkkkkkkkkkkkkkTkkkkkkkkkTkkCC",
+    "CCkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkCC",
+    "CCWWppWWWWWWWppWWWWWWWppWWWWWWWppWWWWkCC",
+    "CCkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkCC",
+    "CCk<kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkCC",
+    "CCCkCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+  ],
+  /** Where the miners stopped digging. */
+  deepmine: [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCfffffCCCCCCCCTffffffffCCCCCCCC",
+    "CCCCCT<ffffffTffffffffffffffCCCCCCCC",
+    "CCCCffffffffffffffffffffffffCCCCCCCC",
+    "CCCCCfffffffffffffffCffffffffCCCCCCC",
+    "CCCCCfffffCCCCfffffCffffCCfffCCCCCCC",
+    "CCCCCfffCCCCCCCfffCffffCCCfffTCCCCCC",
+    "CCCCffffCCCCCCCfffffffCCCCfffffCCCCC",
+    "CCTffffCCCCCCCCCffCffCCCCCffffffCCCC",
+    "CffffffCCCCCCCCCfffffCCCCCfffffCCCCC",
+    "CCfffffCCCCCCCCCfffffCCCCCffffCCCCCC",
+    "CCCCfffCCCCCCCCCffffffCCCTfffCCCCCCC",
+    "CCCCCffTfCCCCCCCCfffffffffffCCCCCCCC",
+    "CCCCCfffffCCCCCCCCCCffffCff<fCCCCCCC",
+    "CCCCCfCfffCCCCCCCCCCCCfffffffCCCCCCC",
+    "CCCCCfffffCCCCCCCCCCCCCCfffffCCCCCCC",
+    "CCCCCCfffCCCCCCCCCCCCCCCCfffCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+  ],
+  /** A grave made for somebody larger than a king. */
+  barrow: [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCkkkCCCCC",
+    "CC<TkkkCCCCCCkkkTkkCCCCkkkkkkkCCCC",
+    "CkkkkkkkkTkkkkkkkkkkkkTkKkkkkkCCCC",
+    "CkkkkkkkkkkkkkKkkkkkkkkkkkkKkkCCCC",
+    "CkkkkkkkCCCCkkkkkkkCCCCCCCkkkCCCCC",
+    "CCCkkkkCCCCCCkkkKkCCCCCCCCCkkCCCCC",
+    "CCCkkkCCCCCCCCCkkkCCCCCCCCCkkkCCCC",
+    "CCCkkCCCCCCCCCCCkkCCCCCCCCCCkkkCCC",
+    "CCCkkkCCCCCCCCCkkkkTCCCCCCCkkkkkCC",
+    "CCCkkkCCCCCCCCkkkKkkkCCCCCkkkkkkkC",
+    "CCCCkkCCCCCCCCkkkkkkkCCCCCCkkkkkCC",
+    "CCCCkkCCCCCCCCkkkkkkkCCCCCkkkkCCCC",
+    "CCCkkkkCCCCCCCCkkkkkkkCCCkkkCCCCCC",
+    "CCCkkkkTkCCCCCCCCCCkkkkTkkkkCCCCCC",
+    "CCkkkkkkkCCCCCCCCCCCkkkkkkkCCCCCCC",
+    "CCCkKkkkkCCCCCCCCCCCCkKkkkkkCCCCCC",
+    "CCCkkkkCCCCCCCCCCCCCCkkkKkkCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCkkkkkCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+  ],
+  /** Under the ice. */
+  icecave: [
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCiiiiiCCCCCCCC",
+    "CCCCCCCCCiiTiiCCCCCCiiiiiiiCCCCCCC",
+    "CCCCCCCiiiiiiiiCCCCCiiiiiiiCCCCCCC",
+    "CCiiiiiiiiiiiiiCCCCCiiWiiiiCCCCCCC",
+    "CCiiWiiiiiiiWiiCCCCCCiiiiiCCCCCCCC",
+    "CCii<iiCCCiiiiCCCCCCCCCiiiCCCCCCCC",
+    "CCCiiiCCCCCiiCCCCCCCCCCiiCCCCCCCCC",
+    "CCCiiiCCCCCiiiCCCCCCCCiiiCCCCCCCCC",
+    "CCCiiiCCCCCiiiCCCCCCCiiiiiiTCCCCCC",
+    "CCCiiiCCCCCiWiCCCCCCiiiiiiiiiCCCCC",
+    "CCiiiiCCCCCiiiCCCCCiiiiiiiiiCCCCCC",
+    "CCiiiiiCCCCCiiiCiiiiiiiiiiCCCCCCCC",
+    "CCiiiiiTiCiiiWiiiiiiiiiiiCCCCCCCCC",
+    "CCiiiiiiiiiiiiiiiiiCCCiiiCCCCCCCCC",
+    "CCCiiiCiiiiiiiiiiiiiTiiiiCCCCCCCCC",
+    "CCCCCCCCCCCCiiiiiiiiiiiiiiCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCiiiiiiiCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCiCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
   ],
   mine: [
     "CCCCCCCCCCCCCCCCCC",
@@ -63,7 +399,7 @@ export const MAPS = {
     "ffffTCWWCfffCffffC",
     "CfffffCCffffffffCC",
     "CCffffffffCfffffCC",
-    "CTffCfffffCCfffTCC",
+    "CTffCfffffCCf>fTCC",
     "CCffCCffCCCCCffCCC",
     "CCCCCCCCCCCCCffCCC",
   ],
@@ -540,3 +876,47 @@ export const MAPS = {
     "WWWWWPPPPPPPPPPPPPss",
   ],
 };
+
+/**
+ * Places that were drawn when one screen was a whole land. They are laid out at twice their size:
+ * every square of the drawing covers four tiles, and what is a single thing stays one thing.
+ */
+export const STRETCHED: ReadonlySet<string> = new Set(["mine", "lair", "forest", "warroad", "fortress", "swamp", "crypt", "desert", "ashlands", "sanctum", "glacier", "reef", "garden", "citadel", "ruins"]);
+const SPREADS = new Set("CfkgdhWiambsL.".split(""));
+const FENCE = new Set(["#", "P", "G"]);
+const roll = (x: number, y: number, salt: number): number => { const v = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453; return v - Math.floor(v); };
+function stretch(map: readonly string[]): string[] {
+  const [w, h] = [map[0].length, map.length];
+  const open = (ch: string | undefined) => ch !== undefined && SPREADS.has(ch) && !"CWLb".includes(ch);
+  const count = new Map<string, number>();
+  for (const ch of map.join("")) if (open(ch)) count.set(ch, (count.get(ch) ?? 0) + 1);
+  const common = [...count].sort((a, b) => b[1] - a[1])[0][0];
+  /** What lies under a single thing: whatever is around it. */
+  const under = (x: number, y: number) => [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([i, j]) => map[y + j]?.[x + i]).find(open) ?? common;
+  const fence = (x: number, y: number) => { const ch = map[Math.min(h - 1, y)][Math.min(w - 1, x)]; return FENCE.has(ch) ? ch : null; };
+  const out = Array.from({ length: h * 2 }, () => Array<string>(w * 2).fill(common));
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const ch = map[y][x];
+    for (const j of [0, 1]) for (const i of [0, 1]) {
+      let tile = ch;
+      if (FENCE.has(ch)) {
+        const [a, b, c] = [fence(x + i, y), fence(x, y + j), fence(x + i, y + j)];
+        tile = !a || !b || !c ? under(x, y) : [ch, a, b, c].every((part) => part === "G") ? "G" : ch === "G" ? "P" : i + j === 0 ? ch : ch;
+      } else if (!SPREADS.has(ch)) tile = i + j === 0 ? ch : under(x, y);
+      else if (ch === "C" && i + j > 0) {
+        // Rock crumbles where it is thick, so that a cave has no straight sides.
+        const [ox, oy] = [i ? 1 : -1, j ? 1 : -1];
+        const near = map[y]?.[x + ox] !== undefined && open(map[y][x + ox]) ? [ox, 0] : map[y + oy] && open(map[y + oy][x]) ? [0, oy] : null;
+        if (near && map[y - near[1]]?.[x - near[0]] === "C" && roll(x * 2 + i, y * 2 + j, 3) < 0.42) tile = map[y + near[1]][x + near[0]];
+      }
+      out[y * 2 + j][x * 2 + i] = tile;
+    }
+  }
+  // A lone rock here and there in the wide halls, never in anybody's way.
+  for (let y = 3; y < h * 2 - 3; y += 2) for (let x = 3; x < w * 2 - 3; x += 2) {
+    if (roll(x, y, 9) > 0.13 || !"fk".includes(out[y][x])) continue;
+    if ([-1, 0, 1].every((j) => [-1, 0, 1].every((i) => "fk".includes(out[y + j][x + i])))) out[y][x] = "C";
+  }
+  return out.map((row) => row.join(""));
+}
+export const MAPS = Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])) as Record<keyof typeof DRAWN, string[]>;

@@ -31,7 +31,7 @@ function assert(ok: boolean, describe: string, detail?: unknown) {
 assert(normalizeWorldSlug("Amigos Nardo!") === "amigos-nardo", "room slug strips punctuation and spaces");
 assert(normalizeWorldSlug("Mundo 1") === "mundo-1", "room slug keeps default-style names");
 assert(normalizeWorldSlug("???") === "mundo-1", "empty room slug falls back to mundo-1");
-assert(worldTopic("Amigos Nardo") === "nardogod-voice-rpg/v4/amigos-nardo/events", "world topic uses the namespace prefix");
+assert(worldTopic("Amigos Nardo") === "nardogod-voice-rpg/v5/amigos-nardo/events", "world topic uses the namespace prefix");
 assert(
   inviteUrlForWorld("amigos-nardo", {
     hostname: "nardogod.github.io",

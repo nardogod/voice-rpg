@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { fromOldMap as old } from "./old-map.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { createInitialState, createStarterDepot, isWalkable } from "../src/game/helpers.ts";

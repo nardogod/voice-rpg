@@ -132,8 +132,11 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
       const [far, id, dx, dy] = cell(wx, wy, 17, 70);
       color = K[far < 1 ? 1 : dx + dy < -5 && far < 3 ? 4 : id + (cloud(wx, wy, 5, 9) - 0.5) * 0.4 > 0.5 ? 3 : 2];
     } else if (kind === "cobble") {
+      // Worn paving: pale stones, soft joints, and a little moss where few people walk.
       const [far, id, dx, dy] = cell(wx, wy, 11.5, 80);
-      color = far < 1.1 ? (id > 0.84 ? 0x34442a : C[0]) : C[far < 2.4 ? (dx + dy < 0 ? 4 : 1) : id > 0.6 ? 3 : 2];
+      const worn = cloud(wx, wy, 60, 81);
+      const stone = [0x8b8479, 0x979084, 0xa19a8d, 0xaca496][Math.min(3, Math.floor((id * 0.75 + worn * 0.45) * 3.4))];
+      color = far < 0.9 ? (worn < 0.36 && id > 0.5 ? 0x66734c : 0x6d675e) : far < 2 ? (dx + dy < 0 ? 0xbab2a3 : 0x7e776c) : stone;
     } else if (kind === "crypt") {
       const line = Math.floor(wy / 12);
       const [u, v] = [(wx + (line % 2) * 6) % 12, wy % 12];
