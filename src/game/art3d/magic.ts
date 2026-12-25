@@ -382,7 +382,7 @@ export class Magic {
   blood(x: number, z: number, n: number): void { this.spray({ look: "drop", n, at: [x, 0.8, z], out: 2.8, up: 2.6, fall: 9, life: 0.6, size: 0.17, color: "#e02a3c", color2: "#7a0c1c", solid: true }); }
   debris(x: number, z: number, n: number, color: string): void { this.spray({ look: "shard", n, at: [x, 0.2, z], wide: 0.4, out: 3.4, up: 4.4, fall: 11, life: 0.9, size: 0.22, to: 0.8, spin: 9, color, color2: color, solid: true }); }
   dust(x: number, z: number, n: number, wide = 0.6): void { this.spray({ look: "smoke", n, at: [x, 0.12, z], wide, out: 1.2, up: 0.5, drag: 2, life: 0.75, size: 0.7, to: 1.9, color: "#c8b89a", solid: true }); }
-  private whirl(reach: number, color: string, life: number, dusty = true): void { const a = Math.random() * 6; const { x, z } = this.hero; for (let i = 0; i < 3; i += 1) this.shapes.cut(x, 0.45 + i * 0.22, z, a + i * 2.1, reach * (1.05 - i * 0.08), 5.6, i === 1 ? "#ffffff" : color, life, 1.9, (i - 1) * 0.12); if (dusty) { this.dust(x, z, 14, reach * 0.7); this.shapes.ring(x, z, reach, color, 0.4, 1.2); } }
+  private whirl(reach: number, color: string, life: number, dusty = true): void { const a = Math.random() * 6; const { x, z } = this.hero; for (let i = 0; i < 3; i += 1) this.shapes.cut(x, 0.45 + i * 0.22, z, a + i * 2.1, reach * (1.05 - i * 0.08), 5.6, color, life, 1.45, (i - 1) * 0.12); if (dusty) { this.dust(x, z, 14, reach * 0.7); this.shapes.ring(x, z, reach, color, 0.4, 1.2); } }
 
   /** Takes what the engine told and turns it into pictures. `fresh` holds only what is new. */
   show(fresh: readonly Happening[]): void {

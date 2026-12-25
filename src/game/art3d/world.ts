@@ -178,7 +178,7 @@ export class World3 {
     const bright = [...magic.lights].sort((a, b) => b.power * (b.until - wall) - a.power * (a.until - wall));
     this.flares.forEach((flare, i) => {
       const light = bright[i];
-      flare.intensity = light ? light.power * 6 * Math.max(0, (light.until - wall) / (light.until - light.from)) : 0;
+      flare.intensity = light ? light.power * 4.2 * Math.min(1, Math.max(0, (light.until - wall) / (light.until - light.from))) : 0;
       if (light) { flare.color.set(light.color); flare.position.set(light.x, 1.4, light.y); flare.distance = light.radius * 1.6; }
     });
 

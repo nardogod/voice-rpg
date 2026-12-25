@@ -85,17 +85,6 @@ export function VoicePanel({ app }: { app: App }) {
           onCloseAndStartMic={resumeMicFromDiagnostic}
         />
 
-        <button
-          type="button"
-          className="btn btn-vorpal"
-          onClick={() =>
-            parseAndExecuteCommand(
-              lang === "pt" ? "atacar com Espada Vorpal" : "attack with Vorpal Sword",
-            )
-          }
-        >
-          {lang === "pt" ? "Testar: Espada Vorpal" : "Test: Vorpal Sword"}
-        </button>
       </div>
 
       <div className="cmd-row">
@@ -118,8 +107,8 @@ export function VoicePanel({ app }: { app: App }) {
           }}
           placeholder={
             lang === "pt"
-              ? 'Ex: "leste 3", "bola de fogo", "atacar com Espada Vorpal"'
-              : 'e.g. "east 3", "fireball", "attack with Vorpal Sword"'
+              ? 'Ex: "leste 3", "atacar", "curar", "abrir mapa"'
+              : 'e.g. "east 3", "attack", "heal", "open map"'
           }
         />
         <button

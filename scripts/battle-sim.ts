@@ -21,7 +21,7 @@ export const FIELD = (() => {
 export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : [6, ZENITH[branch]]);
 
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dressedFor(branch, level);
@@ -59,6 +59,12 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
         const way = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy })).filter((t) => open(t.x, t.y) && !s.monsters.some((m) => m.x === t.x && m.y === t.y)).sort((u, v) => Number(inside(u.x, u.y)) - Number(inside(v.x, v.y)) || random() - 0.5)[0];
         if (way) { s = { ...s, player: { ...s.player, x: way.x, y: way.y, facing: way.dir } }; walkAt = now + 210; continue; }
       }
+    }
+    // Those who fight from afar keep their distance.
+    if (kite && now > walkAt && near > 0 && b.breath > now && !lasts(b.curses.root, now)) {
+      const gap = (x: number, y: number) => Math.min(...alive.map((m) => farBetween(m, { x, y })));
+      const way = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy })).filter((t) => open(t.x, t.y) && Math.abs(t.x - FIELD.x) < 9 && Math.abs(t.y - FIELD.y) < 7 && !s.monsters.some((m) => m.x === t.x && m.y === t.y)).sort((q, w) => gap(w.x, w.y) - gap(q.x, q.y))[0];
+      if (way && gap(way.x, way.y) >= gap(p.x, p.y)) { s = { ...s, player: { ...s.player, x: way.x, y: way.y, facing: way.dir } }; walkAt = now + 260; continue; }
     }
     if (b.wanted) continue;
     if (target && b.chase !== target.uid && (["guardian", "berserker", "assassin"].includes(branch) || farBetween(target, p) > 6)) s = aimAt(s, target.uid, now, env).state;

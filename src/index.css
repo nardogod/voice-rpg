@@ -2473,11 +2473,12 @@ input {
 .art-slot.is-wanted { border-color: #7be08a; }
 .art-slot.is-shut { place-content: center; color: var(--text-secondary); border-style: dashed; cursor: default; }
 .art-slot.is-book { border-style: dashed; }
-.art-book { display: grid; gap: 8px; }
-.art-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.art-book { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.art-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .art-styles .btn { display: grid; justify-items: center; gap: 4px; padding: 8px 4px; }
-.art-row { display: flex; gap: 2px; }
-.art-choices { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.art-row { display: grid; grid-template-columns: 28px 28px; gap: 3px; }
+.art-icon { display: block; border-radius: 5px; }
+.art-choices { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .art-choice { display: grid; grid-template-columns: 36px 1fr; gap: 8px; padding: 7px; text-align: left; color: var(--text); font: inherit; background: rgba(20, 16, 29, 0.55); border: 2px solid var(--border); cursor: pointer; }
 .art-choice:hover:not(:disabled) { border-color: var(--bronze); }
 .art-choice.is-on { border-color: var(--gold); background: rgba(90, 66, 24, 0.5); }

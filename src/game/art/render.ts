@@ -1182,7 +1182,7 @@ export function renderDeep(
   };
   carry(playerAt, state.player.light);
   for (const { peer, at } of peersAt) carry(at, peer.light);
-  for (const flare of world.magic.lights) lamps.push({ x: flare.x + 0.5, y: flare.y + 0.5, radius: flare.radius, color: flare.color, power: flare.power * Math.max(0, (flare.until - wall) / (flare.until - flare.from)) });
+  for (const flare of world.magic.lights) lamps.push({ x: flare.x + 0.5, y: flare.y + 0.5, radius: flare.radius, color: flare.color, power: flare.power * Math.min(1, Math.max(0, (flare.until - wall) / (flare.until - flare.from))) });
   const lights = light && lightMap(view.x, view.y, lens.w, rows, lamps, now, wall, hasSky(state.player.x, state.player.y));
   if (light && lights) {
     if (light.width !== lights.width || light.height !== lights.height) { light.width = lights.width; light.height = lights.height; }

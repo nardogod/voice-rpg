@@ -1,3 +1,4 @@
+import { lookAround } from "../../game/adventure/explore";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { pulse, type Env, type Happening } from "../../game/battle/engine";
@@ -106,6 +107,12 @@ export function useBattle(app: State & Feedback & MonsterLife) {
     const timer = window.setInterval(() => {
       const before = gameRef.current;
       if (before.player.dead) return;
+      // A character who has never looked around opens the map where he stands.
+      if (!before.player.progress.charted) {
+        const first = lookAround(before.player, "pt");
+        if (first) { gameRef.current = { ...before, player: first.player }; setGame(gameRef.current); }
+        return;
+      }
       // Asked first on the side: most of the time nobody is near and the screen can rest.
       const lines: string[] = [];
       let shown: Happening[] = [];
