@@ -10,8 +10,8 @@ import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, HEAL_SLOT, PRICE, isGrand, type Art } from "./arts";
-import { blowOn, bossArm, bossHide, foeArm, foeHide, healForce, spellForce, swingForce, unitOf } from "./might";
-import { artFor, battleOf, kit, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
+import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, healForce, spellForce, swingForce, unitOf } from "./might";
+import { artFor, battleOf, guarding, kit, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { lineOf, natureOf } from "./temper";
 import type { DamageElement, Direction, GameState, Lang, MapMonster, PlayerState } from "../types";
 
@@ -26,7 +26,7 @@ export type Happening =
   | { kind: "say"; uid: string; x: number; y: number; text: string }
   | { kind: "cast"; art: Art; x: number; y: number; to: { x: number; y: number } | null; angle: number }
   | { kind: "swing"; to: { x: number; y: number } }
-  | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" }
+  | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" | "block" }
   | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
   | { kind: "aid"; art: Art; amount: number; reach: number }
   /** Not of a fight: a blow at a tree, a vein or a plant. `last` fells it. */
@@ -162,7 +162,7 @@ class Round {
     const { fx } = art;
     const boss = MONSTERS[monster.templateId].boss === true;
     const mind = this.rouse(monster);
-    let raw = unitOf(this.p) * spellForce(this.p) * art.power * share * (0.9 + this.env.random() * 0.2) * (this.on("rage") ? 1.5 : 1) * (this.under("sap") ? 0.75 : 1);
+    let raw = unitOf(this.p) * spellForce(this.p) * art.power * share * (0.9 + this.env.random() * 0.2) * (this.on("rage") ? 1.5 : 1) * (this.under("sap") ? 0.75 : 1) * (guarding(this.p) ? GUARD_GIVES : 1);
     if (fx.exec && monster.hp < monster.maxHp * 0.35) raw *= 2;
     if (art.power > 0 && art.shape !== "rush" && this.on("next")) { raw *= 2; this.b.buffs.next = 0; }
     if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4; mind.dot = undefined; }
@@ -199,19 +199,22 @@ class Round {
     const monster = this.get(uid);
     const tpl = monster ? MONSTERS[monster.templateId] : null;
     if (uid && this.ails(uid, "blind")) return this.number(p, 0, "#dfe8f4", "miss");
+    const guard = guarding(p);
+    // A shield stops steel, not spells and not the great blows that are marked on the ground.
+    if (monster && !trick && this.env.random() < blockChance(p, guard)) { this.number(p, 0, "#dfe8f4", "miss"); this.tell({ kind: "sound", what: "block" }); this.learnShield(guard); return; }
     const element = trick?.magic ? tpl?.magic?.element : undefined;
     let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(tpl.level) : foeArm(tpl?.level ?? 1)) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
     if (uid && this.ails(uid, "weak")) much *= 0.65;
     if (monster && natureOf(monster.templateId).has("rage") && monster.hp < monster.maxHp * 0.4) much *= 1.3;
     if (this.on("shield")) much *= 0.5;
+    if (guard) much *= GUARD_TAKES;
     if (b.zones.some((z) => ARTS[z.art].fx.guard && far(z, p) <= artFor(p, z.art).reach)) much *= 0.5;
     if (this.on("reflect") && uid) { this.harm(uid, much * 1.4 + unitOf(p) * 0.3, "earth"); much *= 0.65; }
     this.lose(Math.max(1, Math.round(much)), uid);
     if (this.p.dead) return;
     const thorns = perkSum(p, "thorns");
     if (thorns > 0 && uid && !trick) this.harm(uid, thorns, "physical");
-    const trained = trainShielding(this.p, this.env.lang);
-    this.s.player = trained.player;
+    if (monster) this.learnShield(guard);
     if (monster && natureOf(monster.templateId).has("leech") && this.get(uid!)) this.set(uid!, { hp: Math.min(monster.maxHp, this.get(uid!)!.hp + Math.round(monster.maxHp * 0.03)) });
     const poison = (each: number, color: string): Wound => ({ until: now + 4200, next: now + 1000, each, color });
     if (trick?.does === "burn") b.dot = poison(p.maxHp * 0.022, "#ff9a4a");
@@ -221,6 +224,13 @@ class Round {
     if (trick?.does === "sap") b.curses.sap = now + 4000;
     if (trick?.does === "drain") this.hero({ mana: Math.max(0, this.p.mana - Math.round(p.maxMana * 0.18)) });
     if (trick?.does === "dispel") for (const buff of ["shield", "reflect", "rage", "haste"] as const) b.buffs[buff] = 0;
+  }
+  /** Every blow that lands on somebody with a shield teaches a little. */
+  learnShield(guard: boolean): void {
+    const trained = trainShielding(this.p, this.env.lang, guard ? GUARD_LEARNS : 1);
+    this.s.player = trained.player;
+    for (const text of trained.messages) this.tell({ kind: "log", tone: "system", text });
+    if (trained.advanced) this.tell({ kind: "sound", what: "skill" });
   }
   /** Grey life goes first. */
   lose(much: number, uid: string | null): void {
@@ -363,7 +373,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     r.b.byHand = now + 2500;
   } else if (art.shape === "zone") {
     const center = drop ?? (fx.aim ? foe! : player);
-    r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000, next: now + 150 });
+    r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000, next: now + 150, ...(fx.roam ? { moved: now } : {}) });
   } else if (art.shape === "ally") {
     for (let i = 0; i < (fx.n ?? 1); i += 1) {
       const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: player.x + dx, y: player.y + dy })).find((t) => r.free(t.x, t.y) && !r.b.pets.some((pet) => pet.x === t.x && pet.y === t.y)) ?? at;
@@ -437,7 +447,7 @@ function arrive(r: Round, c: Coming): void {
   if (c.kind === "hit") {
     const m = r.get(c.uid);
     if (!m) return;
-    if (c.plain) { const raw = unitOf(r.p) * 0.6 * (SWING / 1800) * (0.85 + r.env.random() * 0.3) * (r.on("rage") ? 1.5 : 1) * swingForce(r.p) * (1 + perkSum(r.p, "basic") / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
+    if (c.plain) { const raw = unitOf(r.p) * 0.6 * (SWING / 1800) * (0.85 + r.env.random() * 0.3) * (r.on("rage") ? 1.5 : 1) * swingForce(r.p) * (guarding(r.p) ? GUARD_GIVES : 1) * (1 + perkSum(r.p, "basic") / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
     if (c.visit) { const spot = r.beside(m); if (spot) { r.leap(spot); r.hero({ facing: turnOf(r.p, m) }); } }
     r.strike(c.uid, artFor(r.p, c.art));
   } else if (c.kind === "land") {
@@ -463,6 +473,17 @@ function runZone(r: Round, zone: Zone): void {
   const art = artFor(r.p, zone.art);
   const { now } = r;
   if (art.fx.follow) { zone.x = r.p.x; zone.y = r.p.y; }
+  if (art.fx.roam) {
+    const seconds = Math.min(0.3, (now - (zone.moved ?? now)) / 1000);
+    zone.moved = now;
+    // After whoever is in the fight already: it does not wake the neighbours.
+    const prey = r.around(zone, 8).find((m) => r.b.foes[m.uid]);
+    if (prey) {
+      const [a, d] = [angleOf(zone, prey), Math.min(far(zone, prey), art.fx.roam * seconds)];
+      const to = { x: zone.x + Math.sin(a) * d, y: zone.y + Math.cos(a) * d };
+      if (isWalkable(TILE_GRID[Math.round(to.y)]?.[Math.round(to.x)])) { zone.x = to.x; zone.y = to.y; }
+    }
+  }
   if (zone.next <= now) {
     zone.next = now + 500;
     for (const m of r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);

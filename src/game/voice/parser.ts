@@ -399,6 +399,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:cavar|cava|cave|desenterrar|dig|dig up)(?: aqui| here)?$/.test(norm)) return { type: "dig_chest" };
   if (/^(?:voltar da coleta|parar (?:a )?coleta(?: afk)?|chamar de volta|stop gathering|back from gathering)$/.test(norm)) return { type: "toil_end" };
   if (/^(?:proximo|proxima|proximo alvo|outro alvo|trocar (?:de )?alvo|mudar (?:de )?alvo|next(?: target)?|switch target)$/.test(norm)) return { type: "aim", next: true };
+  if (/^(?:(?:ficar |entrar )?em guarda|(?:levantar|baixar|erguer|abaixar)(?: o)? escudo|treinar(?: a)?(?: defesa| escudo| com escudo)+|guarda baixa|on guard|(?:raise|lower)(?: the| my)? shield|train (?:defen[cs]e|shield(?:ing)?))$/.test(norm)) return { type: "guard_mode", up: !/baix|lower/.test(norm) };
   const grow = norm.match(/^(?:subir|treinar|evoluir|train|raise) (.+)$/)?.[1];
   if (grow && ctx.branch) { const art = hearArt(grow, ctx.branch); if (art) return { type: "art_rank", id: art.id }; }
   if (/^(?:vender|vende|sell)(?: todos?| tudo| all)?(?: os| the| meus| my)? (?:espolios|spoils|loot)$/.test(norm)) return { type: "sell_spoils" };

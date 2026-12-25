@@ -39,7 +39,7 @@ Create a character with a custom name and one of the 8 branches. After the first
 
 Each class has 24 spells in three trails, each with a one-word name (`Flama`, `Vórtex`, `Meteoro`). A character follows one trail, changes it freely out of a fight, and spends a point a level to make its spells grow.
 
-Fights are in real time. Click a monster to attack; `Tab` changes target, `1` to `9` cast the spells where the mouse points, `F` turns following on and off, `Q` and `E` drink potions, `R` flees, `K` opens the spells. Everything can also be said: the name of a spell, `atacar`, `próximo alvo`, `estilo fogo`. `corre leste` walks until `para`.
+Fights are in real time. Click a monster to attack; `Tab` changes target, `1` to `9` cast the spells where the mouse points, `F` turns following on and off, `G` raises the shield, `Q` and `E` drink potions, `R` flees, `K` opens the spells. Everything can also be said: the name of a spell, `atacar`, `próximo alvo`, `estilo fogo`. `corre leste` walks until `para`.
 
 ## Story, quests and music
 

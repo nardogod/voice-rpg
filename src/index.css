@@ -2518,7 +2518,12 @@ input {
 .art-points strong { font-size: 15px; color: var(--gold); }
 .art-points .muted { flex: 1 1 220px; }
 .art-slot small.has-points { font-weight: 700; color: #7be08a; }
-.art-slot.is-chase.is-on { border-color: #7be08a; }
+.art-modes { flex: 1 1 52px; display: grid; grid-template-rows: 1fr 1fr; gap: 4px; min-width: 0; }
+.art-mode { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 2px; color: var(--text); font: inherit; background: var(--well); border: 2px solid var(--bronze); cursor: pointer; }
+.art-mode small { font-size: 11px; }
+.art-mode kbd { display: none; }
+.art-mode.is-on { border-color: #7be08a; background: rgba(60, 120, 70, 0.35); }
+.art-mode.is-dry { opacity: 0.55; }
 .shift { transition: color 0.3s; }
 .shift small { margin-left: 3px; font-size: 0.85em; font-weight: 700; }
 .shift.is-up { color: #7bf08a; text-shadow: 0 0 6px rgba(80, 230, 110, 0.6); }

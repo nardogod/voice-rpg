@@ -7,7 +7,7 @@ import { isCityZone } from "../../game/helpers";
 import { playBlockedSfx } from "../../game/audio/sfx";
 import type { GameAction, GameState, MapMonster } from "../../game/types";
 import { recoverGrave, refuse, respawn, switchVocation, pickPerk } from "./character";
-import { aim, atPeace, castArt, chaseMode, rankArt, resetArts, castOther, kite, letGo, setArts } from "./battle";
+import { aim, atPeace, castArt, chaseMode, guardMode, rankArt, resetArts, castOther, kite, letGo, setArts } from "./battle";
 import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
@@ -96,6 +96,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return resetArts(ctx);
     case "chase_mode":
       return chaseMode(ctx);
+    case "guard_mode":
+      return guardMode(ctx, action.up);
     case "aim":
       return aim(ctx, action.uid, action.next);
     case "set_arts":

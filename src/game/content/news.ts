@@ -19,8 +19,15 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Luta", en: "Fighting" },
         lines: {
-          pt: ["A magia vai para onde o mouse aponta. Prefere sempre no alvo? Menu, Mira.", "Tecla F: seguir o alvo ou lutar parado.", "Monstros aguentam mais e batem mais forte. Leve poções.", "A vida do monstro aparece em número sobre a cabeça.", "Dano e cura aparecem em manchas sobre o corpo.", "Cada nível de magia vale 1% a mais em magias e curas."],
-          en: ["Spells go where the mouse points. Always at the target instead? Menu, Aim.", "Key F: follow the target or stand and fight.", "Monsters last longer and hit harder. Bring potions.", "A monster's health shows as a number over its head.", "Damage and heals show as stains on the body.", "Each magic level is worth 1% more on spells and heals."],
+          pt: ["A magia vai para onde o mouse aponta. Prefere sempre no alvo? Menu, Mira.", "Tecla F: seguir o alvo ou lutar parado.", "Monstros aguentam mais e batem mais forte. Leve poções.", "A vida do monstro aparece em número sobre a cabeça.", "Dano e cura aparecem em manchas sobre o corpo.", "Cada nível de magia vale 1% a mais em magias e curas.", "Tempestade, Ciclone e Tornado agora andam sozinhos atrás dos monstros."],
+          en: ["Spells go where the mouse points. Always at the target instead? Menu, Aim.", "Key F: follow the target or stand and fight.", "Monsters last longer and hit harder. Bring potions.", "A monster's health shows as a number over its head.", "Damage and heals show as stains on the body.", "Each magic level is worth 1% more on spells and heals.", "Tempestade, Ciclone and Tornado now walk after the monsters by themselves."],
+        },
+      },
+      {
+        title: { pt: "Treinar o escudo", en: "Training the shield" },
+        lines: {
+          pt: ["Todo escudo agora pode bloquear um golpe inteiro. Quanto maior o Shielding, mais ele bloqueia.", "Tecla G: em guarda. Você sofre 20% menos, bloqueia mais, bate 40% menos e treina escudo 3 vezes mais rápido.", "Escudo não para magia nem os golpes marcados no chão. Desses, saia."],
+          en: ["Any shield can now stop a whole blow. The higher your Shielding, the more it stops.", "Key G: on guard. You take 20% less, block more, hit 40% softer and learn the shield 3 times faster.", "A shield does not stop spells or the blows marked on the ground. Step out of those."],
         },
       },
       {

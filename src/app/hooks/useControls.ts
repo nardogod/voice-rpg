@@ -45,6 +45,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
           e: () => drink("healMana"),
           r: () => runAction({ type: "flee" }),
           f: () => runAction({ type: "chase_mode" }),
+          g: () => runAction({ type: "guard_mode" }),
           t: () => runAction({ type: "use_item", itemQuery: "torch" }),
           // The same key closes the window it opened.
           j: () => (journeyTab === "story" ? closeJourney() : openJourney("story")),

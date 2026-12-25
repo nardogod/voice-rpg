@@ -31,6 +31,7 @@ export class Magic {
   /** Where somebody is drawn right now, while walking between two tiles. */
   spotOf: (uid: string) => Vec | null = () => null;
   private now = 0;
+  private walkers = new Map<number, { x: number; z: number }>();
   private beats = new Map<string, number>();
 
   constructor() { this.group.add(this.sparks.group, this.shapes.group); }
@@ -206,7 +207,7 @@ export class Magic {
       case "berserker_02": slash("#ff8a5a", 2.7, 2.8, { life: 0.34, power: 2.2 }); this.shapes.after(0.07, () => slash("#ffe0c8", 2.3, 2.4, { back: true, y: 0.5 })); this.dust(x, z, 8); break;
       case "berserker_10": along(9, (px, pz, t) => { this.shapes.cut(px, 0.5, pz, angle + (t * 9) % 1 - 0.5, 1.1, 3, "#ff4a5e", 0.3, 1.8, 0.6); this.blood(px, pz, 5); this.shapes.mark("crack", px, pz, 0.7, "#a01828", 1.2); }, 0.28); break;
       case "berserker_11": for (let i = 0; i < 5; i += 1) this.shapes.after(i * 0.07, () => this.shapes.ring(me.x, me.z, reach * (0.6 + i * 0.15), i % 2 ? "#ffd48a" : color, 0.5, 1.5, 0.4 + i * 0.1)); this.dust(x, z, 30, reach); this.spray({ look: "streak", n: 50, at: [x, 0.8, z], out: 9, drag: 3, life: 0.45, size: 0.6, aim: true, color: "#fff0d0", color2: color }); this.quake(0.32); break;
-      case "berserker_12": this.whirl(reach, color, 0.5); break;
+      case "berserker_12": this.whirl(reach, color, 0.5); for (let i = 0; i < 8; i += 1) { const a = (i / 8) * 6.28; const [px, pz] = [x + Math.sin(a) * 1.15, z + Math.cos(a) * 1.15]; this.shapes.after(i * 0.025, () => { this.shapes.cut(px, 0.7, pz, a + 1.4, 0.75, 2.4, i % 2 ? "#ffffff" : "#ff8a6a", 0.3, 1.7, 0.15); this.spray({ look: "streak", n: 4, at: [px, 0.6, pz], push: [Math.sin(a) * 4, 0.6, Math.cos(a) * 4], drag: 4, life: 0.3, size: 0.5, aim: true, color: "#ffffff", color2: "#ff6a4a" }); }); } this.quake(0.12); break;
       case "berserker_20": this.blood(x, z, 34); this.spray({ look: "drop", n: 34, at: [x, 0.2, z], wide: 1, rim: true, up: 2.6, swirl: 5, life: 0.8, size: 0.2, color: "#ff6a7a", color2: "#a00c20" }); this.shapes.mark("runes", x, z, 1.4, "#ff2a3c", 1.3, { spin: -2, follow: me }); this.light(x, z, 4, color, 600); break;
       case "berserker_22": for (let i = 0; i < 3; i += 1) this.shapes.after(i * 0.08, () => this.shapes.ring(me.x, me.z, 1.5, color, 0.35, 1.5, 0.3 + i * 0.4)); aura(color, "streak", 40); break;
       case "berserker_30": this.spray({ look: "flame", n: 90, at, wide: 1.1, up: 3, swirl: 3, life: 0.9, size: 0.8, color: "#ffd24a", color2: "#d01c08" }); pillar("#ff5a2c", 2.4, 5); this.shapes.mark("crack", x, z, 2.2, "#ff4a1c", 1.8); this.quake(0.35); break;
@@ -338,10 +339,14 @@ export class Magic {
   private lasting(battle: Battle, now: number, dt: number): void {
     const rate = (n: number) => { const owed = n * dt; return Math.floor(owed) + (Math.random() < owed % 1 ? 1 : 0); };
     const some = (n: number, s: Omit<Spray, "n">) => { const many = rate(n); if (many > 0) this.spray({ ...s, n: many }); };
+    if (battle.zones.length === 0 && this.walkers.size > 0) this.walkers.clear();
     for (const zone of battle.zones) {
       const art = ARTS[zone.art];
       if (!art) continue;
-      const [x, z] = art.fx.follow ? [this.hero.x, this.hero.z] : [zone.x, zone.y];
+      // What walks by itself slides between the places the engine gives it.
+      let walker = this.walkers.get(zone.id);
+      if (art.fx.roam) { if (!walker) this.walkers.set(zone.id, (walker = { x: zone.x, z: zone.y })); const k = Math.min(1, dt * 9); walker.x += (zone.x - walker.x) * k; walker.z += (zone.y - walker.z) * k; }
+      const [x, z] = art.fx.follow ? [this.hero.x, this.hero.z] : walker ? [walker.x, walker.z] : [zone.x, zone.y];
       const at: [number, number, number] = [x, 0.05, z];
       const { reach, color } = art;
       const key = `z${zone.id}`;
@@ -351,14 +356,22 @@ export class Magic {
       const strike = (seconds: number, make: (px: number, pz: number) => void) => { if (this.every(key, seconds, now)) { const a = Math.random() * 6.3; const r = Math.sqrt(Math.random()) * reach; make(x + Math.sin(a) * r, z + Math.cos(a) * r); } };
       switch (zone.art) {
         case "elemental_20": if (first) { this.shapes.mark("scorch", x, z, reach * 1.15, "", left, {}); this.shapes.mark("crack", x, z, reach, "#ff5a1c", left, { power: 1.4 }); } some(110, { look: "flame", at, wide: reach, up: 1.9, life: 0.7, size: 0.8, color: "#ffd24a", color2: "#e01c04" }); some(26, { look: "ember", at, wide: reach, up: 2.4, jitter: 0.8, life: 1.2, size: 0.09, color: "#fff0a0", color2: "#ff5a1c" }); some(9, { look: "smoke", at: [x, 0.6, z], wide: reach, up: 1.1, life: 1.4, size: 1, to: 1.8, color: "#2a1c1a", solid: true }); break;
-        case "elemental_31": if (first) { this.shapes.mark("runes", x, z, reach * 1.05, "#a88cff", left, { spin: 0.6 }); } some(26, { look: "smoke", at: [x, 5, z], wide: reach, life: 1.1, size: 2.4, to: 1.3, color: "#2c2848", solid: true, swirl: 0.6 }); some(40, { look: "streak", at: [x, 4, z], wide: reach, up: -9, life: 0.4, size: 0.5, color: "#a8b8ff" }); strike(0.13, (px, pz) => { this.shapes.bolt(new THREE.Vector3(px + (Math.random() - 0.5) * 2, 6, pz - 0.6), new THREE.Vector3(px, 0, pz), Math.random() > 0.5 ? "#c39bff" : "#ffe85c", 0.3, 0.4, 0.9, 2.2); this.hit(px, pz, "energy", 1, "#c39bff"); this.shapes.mark("scorch", px, pz, 0.6, "", 1.4, {}); this.quake(0.13); }); break;
+        case "elemental_31": {
+          if (first) this.shapes.mark("runes", x, z, reach * 1.05, "#a88cff", left, { spin: 0.6, follow: walker });
+          // The cloud: a dark belly, a lighter top, and rain under it.
+          some(80, { look: "smoke", at: [x, 2.9, z], wide: reach * 0.62, tall: 0.5, life: 0.8, size: 2.3, to: 1.2, color: "#241f42", solid: true, swirl: 0.8 });
+          some(44, { look: "smoke", at: [x, 3.6, z - 0.2], wide: reach * 0.5, tall: 0.4, life: 0.7, size: 1.6, to: 1.2, color: "#6a62a0", solid: true, swirl: 0.8 });
+          some(44, { look: "streak", at: [x, 3, z], wide: reach * 0.8, up: -9, life: 0.32, size: 0.45, color: "#a8b8ff" });
+          strike(0.13, (px, pz) => { const tint = Math.random() > 0.5 ? "#c39bff" : "#ffe85c"; this.spray({ look: "glow", n: 1, at: [px, 3.4, pz], size: 2.4, to: 1.2, life: 0.14, color: tint }); this.shapes.bolt(new THREE.Vector3(px + (Math.random() - 0.5), 3.5, pz - 0.2), new THREE.Vector3(px, 0, pz), tint, 0.28, 0.36, 0.8, 2.2); this.hit(px, pz, "energy", 1, "#c39bff"); this.shapes.mark("scorch", px, pz, 0.6, "", 1.4, {}); this.quake(0.1); });
+          break;
+        }
         case "berserker_32": if (this.every(key, 0.13, now)) this.whirl(reach, color, 0.26, false); some(60, { look: "streak", at: [x, 0.5, z], wide: reach, rim: true, swirl: 11, up: 0.6, life: 0.5, size: 0.6, aim: true, color: "#fff0e8", color2: color }); some(22, { look: "smoke", at, wide: reach, swirl: 6, up: 0.9, life: 0.7, size: 0.9, to: 1.6, color: "#8a7a68", solid: true }); break;
         case "classic_11": case "classic_31": if (first) { this.shapes.mark("sun", x, z, reach * 1.05, "#ffd45a", left, { spin: 0.35, power: 1.1 }); if (zone.art === "classic_31") { this.shapes.mark("runes", x, z, reach * 1.02, "#fff0b0", left, { spin: -0.3 }); this.shapes.dome({ x, z }, reach, "#ffd98a", left, () => true, 0.3); } } some(28, { look: "streak", at, wide: reach, up: 2.4, life: 1, size: 0.55, aim: true, color: "#fffbe0", color2: "#ffc84a" }); some(9, { look: "cross", at, wide: reach, up: 1.4, life: 1.1, size: 0.24, color: "#fff6c0", color2: "#8ae08a" }); break;
         case "naturalist_12": case "naturalist_31": if (first) { this.shapes.mark("vines", x, z, reach * 1.08, "#7ad05a", left, { from: 0.05 }); this.shapes.mark("flowers", x, z, reach * 0.8, "#ffd0e0", left, { from: 0.05, power: 0.7 }); this.shapes.spikes(x, z, reach, zone.art === "naturalist_31" ? 54 : 20, "#3f8a3a", left, { dark: true, high: zone.art === "naturalist_31" ? 1.4 : 0.6, delay: (far) => far * 0.08 }); } some(22, { look: "leaf", at, wide: reach, up: 1.5, swirl: 1.4, life: 1.1, size: 0.26, spin: 4, color: "#b8f07a", color2: "#3a7a2c", solid: true }); some(16, { look: "glow", at, wide: reach, up: 1.2, life: 1.2, size: 0.2, color: "#e4ffa0", color2: "#5ac04a" }); break;
         case "assassin_10": if (first) this.shapes.mark("pool", x, z, reach * 1.1, "#6aa81c", left, { power: 0.8 }); some(44, { look: "smoke", at: [x, 0.25, z], wide: reach, up: 0.5, swirl: 0.7, life: 1.4, size: 1.5, to: 1.4, color: "#5a8a24", solid: true }); some(16, { look: "bubble", at, wide: reach, up: 0.9, life: 0.9, size: 0.24, to: 1.5, color: "#c8f04a" }); break;
         case "hunter_21": if (first) { this.shapes.mark("trap", x, z, reach * 1.05, "#cfd8e2", left, { power: 1.2 }); this.shapes.spikes(x, z, reach, 26, "#b8c4d0", left, { dark: true, high: 0.4, lean: 0.4 }); } some(6, { look: "star", at, wide: reach, life: 0.5, size: 0.3, color: "#ffffff" }); break;
         case "hunter_32": if (first) this.shapes.mark("trap", x, z, reach * 1.05, "#bcd0e8", left, { spin: 0.4 }); strike(0.055, (px, pz) => { this.arrow(new THREE.Vector3(px + 1.8, 7, pz - 1.2), new THREE.Vector3(px, 0.1, pz), 0.24, color, 1.25, art); this.shapes.after(0.24, () => this.dust(px, pz, 2, 0.2)); }); break;
-        default: if (art.slot > 3) stayNew(this, art, x, z, first, left, some, strike); else some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
+        default: if (art.slot > 3) stayNew(this, art, x, z, first, left, some, strike, walker); else some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
       }
     }
     const { buffs } = battle;
@@ -395,6 +408,13 @@ export class Magic {
   blood(x: number, z: number, n: number): void { this.spray({ look: "drop", n, at: [x, 0.8, z], out: 2.8, up: 2.6, fall: 9, life: 0.6, size: 0.17, color: "#e02a3c", color2: "#7a0c1c", solid: true }); }
   debris(x: number, z: number, n: number, color: string): void { this.spray({ look: "shard", n, at: [x, 0.2, z], wide: 0.4, out: 3.4, up: 4.4, fall: 11, life: 0.9, size: 0.22, to: 0.8, spin: 9, color, color2: color, solid: true }); }
   dust(x: number, z: number, n: number, wide = 0.6): void { this.spray({ look: "smoke", n, at: [x, 0.12, z], wide, out: 1.2, up: 0.5, drag: 2, life: 0.75, size: 0.7, to: 1.9, color: "#c8b89a", solid: true }); }
+  /** The dust a tornado drags along; its body is `shapes.funnel`. */
+  twister(x: number, z: number, reach: number, color: string, dust: string, some: (n: number, s: Omit<Spray, "n">) => void): void {
+    const high = 1.6 + reach * 1.1;
+    some(46, { look: "smoke", at: [x, 0.15, z], wide: reach * 0.7, rim: true, swirl: 8, up: 0.5, life: 0.5, size: 0.8, to: 1.6, color: dust, solid: true });
+    some(18, { look: "streak", at: [x, 0.3, z], wide: reach * 0.7, rim: true, tall: high * 0.7, swirl: 12, up: 2.6, life: 0.35, size: 0.4, aim: true, color, color2: color });
+    some(14, { look: "ember", at: [x, 0.3, z], wide: reach * 0.5, rim: true, tall: high * 0.5, swirl: 11, up: 2.2, life: 0.6, size: 0.12, color: "#6a4a30", color2: "#6a4a30", solid: true });
+  }
   private whirl(reach: number, color: string, life: number, dusty = true): void { const a = Math.random() * 6; const { x, z } = this.hero; for (let i = 0; i < 3; i += 1) this.shapes.cut(x, 0.45 + i * 0.22, z, a + i * 2.1, reach * (1.05 - i * 0.08), 5.6, color, life, 1.45, (i - 1) * 0.12); if (dusty) { this.dust(x, z, 14, reach * 0.7); this.shapes.ring(x, z, reach, color, 0.4, 1.2); } }
 
   /** Takes what the engine told and turns it into pictures. `fresh` holds only what is new. */

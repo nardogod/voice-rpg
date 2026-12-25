@@ -232,6 +232,10 @@
   .hotbar .art-slot strong { font-size: clamp(8.5px, 0.72vw, 11.5px); letter-spacing: -0.2px; }
   .hotbar .art-face, .hotbar .art-face .art-icon { width: 38px; height: 38px; }
   .hotbar .art-slot kbd { top: -2px; left: -2px; padding: 0 4px; color: #1b1424; font-size: 12px; background: var(--gold); }
+  .hotbar .art-modes { grid-row: span 2; width: 100%; height: 86px; }
+  .hotbar .art-mode { flex-direction: column; gap: 0; padding: 0; }
+  .hotbar .art-mode small { margin: 0; font-size: 9.5px; letter-spacing: -0.2px; }
+  .hotbar .art-mode kbd { display: block; top: -2px; left: -2px; padding: 0 3px; color: #1b1424; font-size: 10px; background: var(--gold); }
   .hotbar .art-slot small { margin: 0; font-size: 10px; letter-spacing: -0.2px; }
 
   /* ---- left: what is worn, the bag, the village */
@@ -331,7 +335,7 @@
 /* Laptops are short: smaller buttons leave the room to the world. */
 @media (min-width: 1000px) and (max-height: 820px) {
   .hotbar { gap: 3px; grid-template-rows: repeat(2, 38px); }
-  .hotbar .art-slot { height: 79px; }
+  .hotbar .art-slot, .hotbar .art-modes { height: 79px; }
   .art-face, .art-face .spell-icon { width: 34px; height: 34px; }
   .hotbar:not(:has(.is-packed)) { grid-auto-columns: minmax(0, 68px); }
   .hotbar .btn:not(.is-tool) { padding: 3px 1px 2px; }

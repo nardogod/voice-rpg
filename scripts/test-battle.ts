@@ -2,6 +2,7 @@ import { ARTS, MAX_RANK, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "
 import { aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { artPoints, battleOf, fighting, kit, lasts } from "../src/game/battle/state.ts";
+import { blockChance } from "../src/game/battle/might.ts";
 import { lineOf, natureOf, temperLine } from "../src/game/battle/temper.ts";
 import { AREAS_OF_MAP, BURIED, LOOKOUTS, LOST_PAGES, PIECES, addPiece, buyMap, chartSkill, chestNear, digUp, drawMap, inkFor, isDrawn, isSeen, lookAround, mapPrice, riddleOf, riddleText, shareSeen } from "../src/game/adventure/explore.ts";
 import { BRANCHES, ITEMS, MONSTERS, NPCS, TILE_GRID, at } from "../src/game/content/data.ts";
@@ -82,6 +83,28 @@ for (const branch of CLASSES) {
   const near = scene("guardian", [["orc", 4, 0]]);
   const still = run(aimAt({ ...near, player: { ...near.player, progress: { ...near.player.progress, stand: true } } }, "f0", 1000, env).state, 1000, 400).s.player;
   check(still.x === near.player.x && still.y === near.player.y && run(aimAt(near, "f0", 1000, env).state, 1000, 900).s.player.x > near.player.x, "standing still is a choice, following another");
+}
+
+// The shield, and what walks by itself
+{
+  const shielded = scene("guardian", [["orc", 1, 0]], 12);
+  const up = { ...shielded, player: { ...shielded.player, hp: 9999, maxHp: 9999, progress: { ...shielded.player.progress, guard: true } } };
+  const low = { ...up, player: { ...up.player, progress: { ...up.player.progress, guard: undefined } } };
+  let seed = 7;
+  const dice: Env = { ...env, random: () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; } };
+  const fight = (s0: GameState) => { let s = s0; let blocks = 0; let taken = 0; for (let now = 1000; now < 41000; now += 100) { const step = pulse({ ...s, monsters: s.monsters.map((m) => ({ ...m, hp: m.maxHp })), player: { ...s.player, hp: 9999 } }, now, dice); s = step.state; blocks += step.out.filter((e) => e.kind === "sound" && e.what === "block").length; taken += 9999 - s.player.hp; } const { level, tries } = s.player.skills.shielding; return { blocks, taken, learned: level * 1000 + tries, dealt: 0 }; };
+  const [a, b] = [fight(up), fight(low)];
+  check(Boolean(up.player.equipment.shield) && a.blocks > 0 && a.taken < b.taken && a.learned > b.learned, "on guard more is stopped, less is felt and the shield is learned faster", [a, b]);
+  check(blockChance({ ...up.player, equipment: { ...up.player.equipment, shield: null } } as never, true) === 0 && blockChance({ ...up.player, skills: { ...up.player.skills, shielding: { level: 90, tries: 0 } } }, true) === 0.5, "no shield stops nothing, and no shield stops everything");
+  check(sanitizeProgress({ guard: true } as never).guard === true, "the guard is saved");
+  for (const [branch, id, trail] of [["elemental", "elemental_31", 1], ["berserker", "berserker_42", 2], ["hunter", "hunter_52", 2]] as const) {
+    const s0 = scene(branch, [["orc", 1, 0], ["orc", 6, 0]], 20);
+    const on = { ...s0, player: { ...s0.player, hp: 9999, maxHp: 9999, mana: 999, maxMana: 999, progress: { ...s0.player.progress, arts: [trail] } } };
+    const thrown = cast(on, id, 1000, env, { x: on.player.x - 3, y: on.player.y });
+    const from = battleOf(thrown.state).zones[0]?.x;
+    const later = run({ ...thrown.state, battle: { ...battleOf(thrown.state), foes: { f0: { mad: 90000, step: 90000, blow: 90000, trick: 90000 } } } }, 1000, 1500);
+    check(thrown.ok && battleOf(later.s).zones[0]?.x > from + 1 && later.s.monsters.some((m) => m.uid === "f0" ? m.hp < m.maxHp : false) || !later.s.monsters.some((m) => m.uid === "f0"), `${ARTS[id].name} walks after the monster`, [from, battleOf(later.s).zones, later.s.monsters]);
+  }
 }
 const poor = scene("elemental", [["orc", 2, 0]], 12, { mana: 0 });
 check(!cast(poor, "elemental_00", 1000, env).ok && Boolean(cast(poor, "elemental_00", 1000, env).why) && !cast(poor, "curse_00", 1000, env).ok, "not without mana, and not the spell of another calling");

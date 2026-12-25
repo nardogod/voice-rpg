@@ -29,6 +29,8 @@ const ICONS: Record<BranchId, string> = {
 export const artIcon = (art: Art): string => (art.branch ? ICONS[art.branch].split(" | ")[art.slot % 4].split(" ")[art.pick] : "exura");
 
 /** How a spell reaches the foes, in one or two words. */
+/** What to call the shape of a spell. */
+export const shapeName = (art: Art, lang: Lang): string => (art.fx.roam ? (lang === "pt" ? "persegue os monstros" : "hunts the monsters") : SHAPE_NAMES[art.shape][lang]);
 export const SHAPE_NAMES: Record<Shape, Record<Lang, string>> = {
   one: { pt: "um alvo", en: "one target" }, cone: { pt: "leque à frente", en: "cone ahead" }, line: { pt: "linha reta", en: "straight line" }, around: { pt: "em volta de você", en: "around you" },
   rain: { pt: "área no alvo", en: "area on the target" }, chain: { pt: "salta entre alvos", en: "jumps between targets" }, rush: { pt: "avança no alvo", en: "rushes the target" }, back: { pt: "recua", en: "leaps back" },

@@ -125,9 +125,10 @@ export function trainWeaponSkill(
 export function trainShielding(
   player: PlayerState,
   lang: Lang,
+  tries = 1,
 ): { player: PlayerState; messages: string[]; advanced: boolean } {
   if (!player.equipment.shield) return { player, messages: [], advanced: false };
-  return trainSkill(player, "shielding", 1, lang);
+  return trainSkill(player, "shielding", tries, lang);
 }
 
 export function trainMagic(

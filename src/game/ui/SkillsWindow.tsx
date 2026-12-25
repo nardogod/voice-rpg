@@ -12,6 +12,7 @@ import { ITEMS } from "../content/data";
 import { ItemIcon } from "../art/icons";
 import { PixelText } from "../art/pixelSvg";
 import { SKILL_IDS, SKILL_LABELS, skillProgressPct, triesForNextSkill, weaponSkillId } from "../player/skills";
+import { blockChance } from "../battle/might";
 import { SkillIcon, SpellIcon } from "../art/spellIcons";
 import { spellBlurb, spellBook, type SpellBookEntry } from "../player/skillTree";
 import { healPowerBonus, spellPowerBonus } from "../combat/stats";
@@ -24,7 +25,7 @@ function training(player: PlayerState, skill: SkillId, pt: boolean): string {
   const { level, tries } = player.skills[skill];
   const left = Math.max(1, triesForNextSkill(player.vocation, skill, level) - tries);
   if (skill === "magic") return pt ? `Gaste mais ${left} de mana em magias` : `Spend ${left} more mana on spells`;
-  if (skill === "shielding") return pt ? `Receba mais ${left} ataques com escudo` : `Take ${left} more attacks with a shield`;
+  if (skill === "shielding") { const block = Math.round(blockChance(player, false) * 100); return pt ? `Faltam ${left} golpes no escudo. Bloqueia ${block}%. Em guarda (G) treina 3x` : `${left} more blows on the shield. Blocks ${block}%. On guard (G) it learns 3x`; }
   return pt ? `Acerte mais ${left} golpes` : `Land ${left} more hits`;
 }
 

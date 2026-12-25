@@ -101,6 +101,17 @@ export function chaseMode(ctx: ActionContext): GameState {
   return { ...prev, player: { ...prev.player, progress: stand ? { ...rest, stand: true } : rest }, battle: { ...battleOf(prev), chase: stand ? undefined : (battleOf(prev).prey ?? undefined), byHand: 0 }, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
 
+/** Raises the shield, or lowers it to strike with all the strength. */
+export function guardMode(ctx: ActionContext, up = !ctx.prev.player.progress.guard): GameState {
+  const { prev } = ctx;
+  const { guard: _old, ...rest } = prev.player.progress;
+  const guard = !up;
+  if (!guard && !prev.player.equipment.shield) return prev.player.branch === "berserker" ? no(ctx, "Berserker luta sem escudo.", "A Berserker fights without a shield.") : no(ctx, "Equipe um escudo primeiro.", "Equip a shield first.");
+  ctx.spoken = ctx.curLang === "pt" ? (guard ? "Guarda baixa: dano normal." : "Em guarda: bloqueia mais, bate menos e treina escudo 3 vezes mais rápido.") : guard ? "Guard down: normal damage." : "On guard: you block more, hit softer and learn the shield 3 times faster.";
+  ctx.queueSfx(playUiSfx);
+  return { ...prev, player: { ...prev.player, progress: guard ? rest : { ...rest, guard: true } }, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+}
+
 /** One step away from the target, still facing it. */
 export function kite(ctx: ActionContext): GameState {
   const { prev } = ctx;

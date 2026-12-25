@@ -307,6 +307,15 @@ export function playBlockedSfx() {
   });
 }
 
+/** Steel on a shield. */
+export function playShieldSfx() {
+  withAudio((ctx, dest, now) => {
+    tone(ctx, dest, "triangle", 1250, now, 0.16, 0.16, 1080);
+    tone(ctx, dest, "square", 2130, now, 0.07, 0.05, 1900);
+    tone(ctx, dest, "sine", 190, now, 0.1, 0.28, 90);
+  });
+}
+
 export function playStepSfx() {
   withAudio((ctx, dest, now) => {
     noiseBurst(ctx, dest, now, 0.035, 0.06, 700, "bandpass");

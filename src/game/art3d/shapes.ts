@@ -56,6 +56,9 @@ const ringOf = lit("float x=vU.x;vec2 p=vU*2.-1.;float r=length(p);float k=smoot
 const beamOf = lit("float x=abs(vU.x*2.-1.);float g=n(vec2(vU.x*8.,vU.y*3.-t*7.));float k=(exp(-x*x*7.)*.75+exp(-x*x*60.)*1.3)*(.7+.5*g);float fade=t<.12?t/.12:1.-(t-.12)/.88;k*=fade*(1.-smoothstep(.72,1.,vU.y))*smoothstep(0.,.03,vU.y);gl_FragColor=vec4(mix(color,vec3(1.),exp(-x*x*40.))*k*power,k);");
 const domeOf = lit("vec2 g=vU*vec2(30.,11.);g.x+=mod(floor(g.y),2.)*.5;vec2 c=abs(fract(g)-.5);float hex=smoothstep(.4,.5,max(c.x*1.1,c.y));float rim=pow(1.-abs(vU.y-.0),3.);float sweep=smoothstep(.12,0.,abs(fract(vU.y-t*2.4)-.5)-.38);float k=(hex*.5+rim*.55+sweep*.12)*(t<.1?t*10.:1.);gl_FragColor=vec4(color*k*power,k);");
 const boltOf = lit("float x=abs(vU.x*2.-1.);float k=exp(-x*x*9.)*.5+exp(-x*x*90.)*1.6;gl_FragColor=vec4(mix(color,vec3(1.),exp(-x*x*50.))*k*power,k);");
+/** The skin of a tornado: bands of dust that climb and turn. */
+const windOf = lit("float turn=vU.x*6.2832;float s=clock*9.;float band=.5+.5*sin(turn*2.+vU.y*13.-s);float fine=.5+.5*sin(turn*5.+vU.y*31.-s*1.7);float g=n(vec2(cos(turn-s*.5)*2.+vU.y*9.,sin(turn-s*.5)*2.+vU.y*4.-clock*3.));float light=band*.55+fine*.2+g*.45;float fade=smoothstep(0.,.05,vU.y)*(1.-smoothstep(.78,1.,vU.y+g*.12));float k=(.62+.5*smoothstep(.25,.95,light))*fade*(t<.08?t/.08:1.)*(t>.88?(1.-t)/.12:1.)*power;vec3 c=mix(color*.22,mix(color,vec3(1.),.7),smoothstep(.35,1.,light));gl_FragColor=vec4(c,min(1.,k*1.3));", { clock: { value: 0 } });
+const FUNNEL = new THREE.LatheGeometry(Array.from({ length: 15 }, (_, i) => new THREE.Vector2(0.24 + 0.76 * (i / 14) ** 1.6, i / 14)), 28);
 /** The warning under a blow that is coming: it fills up until it falls. */
 const warnOf = lit("vec2 p=vU*2.-1.;float d,f;if(form<.5){d=length(p);f=d;}else if(form<1.5){float a=abs(atan(p.x,p.y));if(a>span*.5)discard;d=max(length(p),a/(span*.5));f=length(p);}else{if(p.y<0.||abs(p.x)>span)discard;d=max(abs(p.x)/span,p.y);f=p.y;}if(d>1.)discard;float edge=smoothstep(.9,.97,d);float fill=step(f,t)*.34+.13;float beat=.85+.15*sin(t*40.);float k=(edge*.95+fill)*beat;gl_FragColor=vec4(color*k*power,k*.9);", { form: { value: 0 }, span: { value: 1.5 } });
 
@@ -105,6 +108,14 @@ export class Shapes {
   }
   front(x: number, z: number, angle: number, reach: number, span: number, color: string, life = 0.6, power = 1.6, y = 0.12): void {
     this.glow(frontOf, FLAT, color, life, power, (m, u) => { u.span.value = span; m.position.set(x, y, z); m.rotation.y = angle + Math.PI; m.scale.set(reach, 1, reach); });
+  }
+  funnel(at: { x: number; z: number }, reach: number, high: number, color: string, life: number): void {
+    for (const [size, power] of [[1, 0.9], [0.62, 1]] as const)
+      this.glow(windOf, FUNNEL, color, life, power, (m) => { (m.material as THREE.ShaderMaterial).blending = THREE.NormalBlending; m.scale.set(reach * size, high, reach * size); }, (m, _t, age) => {
+        (m.material as THREE.ShaderMaterial).uniforms.clock.value = age * (size < 1 ? 1.4 : 1);
+        m.position.set(at.x, 0, at.z);
+        m.rotation.set(Math.sin(age * 4.1) * 0.1, 0, Math.sin(age * 5.3) * 0.16);
+      }, 17);
   }
   beam(x: number, z: number, wide: number, high: number, color: string, life = 0.8, power = 1): void {
     this.glow(beamOf, UPRIGHT, color, life, power, (m) => { m.position.set(x, 0, z); m.scale.set(wide, high * 1.52, 1); });

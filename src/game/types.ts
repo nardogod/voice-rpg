@@ -605,6 +605,8 @@ export interface ProgressState {
   ranks?: Record<string, number>;
   /** The character stands still in a fight and does not walk after the target. */
   stand?: boolean;
+  /** Fighting behind the shield. */
+  guard?: boolean;
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
   mastery?: Partial<Record<MasteryId, number>>;
   perks?: Record<string, number>;
@@ -828,6 +830,7 @@ export type GameAction =
   | { type: "art_rank"; id: string }
   | { type: "art_reset" }
   | { type: "chase_mode" }
+  | { type: "guard_mode"; up?: boolean }
   /** A target: this one, the next one, or without either the nearest. */
   | { type: "aim"; uid?: string; next?: boolean }
   /** Which of the three spells goes on each place of the bar. */

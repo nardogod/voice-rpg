@@ -525,6 +525,7 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 - A character follows one trail (`progress.arts[0]`) and casts only its spells. Points (`artPoints`, one a level) go into `progress.ranks`; `artFor` gives the spell as grown by them. Each trail keeps its own points.
 - `might.ts` also holds how tough monsters and bosses are (`foeHide`, `foeArm`, `bossHide`, `bossArm`) and what a magic level is worth (`MAGIC_STEP`).
 - `cast` takes an optional point: where the mouse is (`app/pointer.ts`). `progress.stand` turns following off.
+- `progress.guard` is the stance behind the shield (`guarding`); `blockChance` in `might.ts` says how often a blow is stopped. Zones with `fx.roam` walk after the nearest monster already in the fight.
 - The trainer sells only lights and spells for friends (`stillTaught`). `schooled` gives the old spells by level to AFK dungeons.
 - `temper.ts` gives each monster a nature: how it moves, what it does and what it says.
 - `scripts/battle-sim.ts` plays real fights with the engine. Use it to measure any change of balance; `scripts/test-battle.ts` holds the floor.

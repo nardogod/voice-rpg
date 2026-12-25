@@ -268,6 +268,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...sanitizeArts(source),
     ...(source.stand === true ? { stand: true } : {}),
+    ...(source.guard === true ? { guard: true } : {}),
     ...(typeof source.charted === "string" && /^[\w-]{0,900}$/.test(source.charted) ? { charted: source.charted } : {}),
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
     ...(names(source.drawn, 40).length > 0 ? { drawn: names(source.drawn, 40) } : {}),

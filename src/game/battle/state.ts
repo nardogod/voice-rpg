@@ -20,7 +20,7 @@ export interface Mind extends Partial<Record<Ail, number>> {
 }
 export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next";
 export type Curse = "root" | "mute" | "sap" | "slow";
-export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number }
+export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number }
 export interface Pet { id: string; art: string; look: string; x: number; y: number; until: number; step: number; blow: number; west?: boolean }
 /** Something already on its way: a spell that falls, a jump of a chain, or the trick of a monster. */
 export type Coming =
@@ -77,6 +77,8 @@ export function artPoints(player: PlayerState): { all: number; spent: number; le
   const spent = [...trailArts(player.branch, trailOf(player)), VITA].reduce((sum, art) => sum + RANK_COST.slice(0, rankOf(player, art.id)).reduce<number>((a, b) => a + b, 0), 0);
   return { all, spent, left: Math.max(0, all - spent) };
 }
+/** Behind the shield: more blows are stopped, one's own are softer, and the shield is learned three times as fast. */
+export const guarding = (player: PlayerState): boolean => player.progress?.guard === true && Boolean(player.equipment?.shield);
 /** In a fight: something is after the player, or was a moment ago. */
 export const fighting = (state: Pick<GameState, "battle" | "activeMonsterUid">): boolean => Object.keys(battleOf(state).foes).length > 0;
 

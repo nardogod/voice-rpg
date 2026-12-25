@@ -42,6 +42,16 @@ export const spellForce = (player: PlayerState): number => 1 + magicSkillBonus(p
 export const healForce = (player: PlayerState): number => 1 + magicSkillBonus(player) * MAGIC_STEP + perkSum(player, "heal") / 100;
 export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSkillBonus(player), distanceSkillBonus(player)) * MAGIC_STEP;
 
+/** How often a shield stops a blow whole, from 0 to 1. */
+export function blockChance(player: PlayerState, guard: boolean): number {
+  if (!player.equipment.shield) return 0;
+  return Math.min(guard ? 0.5 : 0.3, 0.05 + Math.max(0, (player.skills?.shielding.level ?? 10) - 10) * 0.007 + (guard ? 0.15 : 0));
+}
+/** In guard: what is left of a blow taken, and of a blow given. */
+export const GUARD_TAKES = 0.8;
+export const GUARD_GIVES = 0.6;
+export const GUARD_LEARNS = 3;
+
 const strengths = new WeakMap<PlayerState, number>();
 /** One second of plain work. */
 export function unitOf(player: PlayerState): number {

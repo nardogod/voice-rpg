@@ -23,6 +23,7 @@ export interface ArtEffects {
   /** For ground: seconds on it, falling on the target, following the character, healing or guarding who stands inside. */
   hold?: number; aim?: number; follow?: number; bless?: number; guard?: number;
   /** Seconds before it lands. */ late?: number;
+  /** For ground: tiles a second it walks by itself, after the nearest monster. */ roam?: number;
   splash?: number; behind?: number; visit?: number; pet?: string;
 }
 export interface Art {
@@ -93,7 +94,7 @@ const LIST: Art[] = [
   art("elemental", 2, 1, "Faísca", "back", 5, 0, 8, {}, "#c39bff", "energy", "Some e aparece longe do perigo.", "Vanishes and shows up away from danger."),
   art("elemental", 2, 2, "Geada", "around", 3, 0.4, 10, { root: 2.2 }, "#a5ecff", "ice", "Prende os pés de quem está colado.", "Holds the feet of whoever is close."),
   art("elemental", 3, 0, "Meteoro", "rain", 3.2, 3.2, 28, { late: 1.1, dot: 1 }, "#ff5722", "fire", "Demora a cair. Acerta o grupo inteiro.", "Takes a while to fall. Hits the whole group."),
-  art("elemental", 3, 1, "Tempestade", "zone", 3.4, 0.6, 30, { hold: 4, aim: 1 }, "#c39bff", "energy", "Raios caem na área por 4 segundos.", "Bolts fall on the area for 4 seconds."),
+  art("elemental", 3, 1, "Tempestade", "zone", 3.2, 0.52, 30, { hold: 5, aim: 1, roam: 1.7 }, "#c39bff", "energy", "Uma nuvem de raios persegue os monstros por 5 segundos.", "A cloud of lightning hunts the monsters for 5 seconds."),
   art("elemental", 3, 2, "Avalanche", "cone", 7, 2.6, 28, { stun: 1.6 }, "#eaffff", "ice", "Onda enorme de neve que derruba.", "A huge wave of snow that knocks down."),
   art("curse", 0, 0, "Cicuta", "one", 7, 0.5, 2.5, { dot: 2 }, "#8ade5a", "earth", "Veneno forte que rói aos poucos.", "Strong poison that gnaws little by little."),
   art("curse", 0, 1, "Umbra", "one", 7, 1, 3, { drain: 1 }, "#d14fa8", "death", "Rouba vida do alvo.", "Steals health from the target."),
@@ -170,7 +171,7 @@ const LIST: Art[] = [
   art("guardian", 7, 2, "Cataclismo", "zone", 4, 0.7, 48, { hold: 5, follow: 1, slow: 1 }, "#c9873f", "earth", "A terra racha embaixo dos seus pés e anda com você.", "The earth cracks under your feet and walks with you."),
   art("berserker", 4, 0, "Dilacerar", "cone", 2.4, 0.8, 5, { dot: 1.5 }, "#ff2a4a", "physical", "Rasga quem está na frente. Sangra muito.", "Tears whoever is ahead. Bleeds a lot."),
   art("berserker", 4, 1, "Esmagar", "one", 1.7, 1.5, 5, { stun: 0.8 }, "#d9b0a0", "physical", "Golpe de cima para baixo que atordoa.", "A blow from above that stuns."),
-  art("berserker", 4, 2, "Ciclone", "line", 5, 1, 5, { push: 1 }, "#ffc0b0", "physical", "Um redemoinho em linha que empurra.", "A twister in a line that pushes."),
+  art("berserker", 4, 2, "Ciclone", "zone", 1.4, 0.2, 5, { hold: 3, aim: 1, roam: 2.6 }, "#ffc0b0", "physical", "Solta um tornado pequeno que corre atrás deles.", "Lets loose a small tornado that runs after them."),
   art("berserker", 5, 0, "Hemorragia", "around", 3, 0.7, 9, { burst: 1 }, "#c0122c", "physical", "Todo o sangramento em volta explode de uma vez.", "All the bleeding around bursts at once."),
   art("berserker", 5, 1, "Guilhotina", "rain", 2, 1.6, 10, { late: 0.6, exec: 1 }, "#c8d0dc", "physical", "Uma lâmina cai do alto. Dobra em quem está mal.", "A blade falls from above. Double on the badly hurt."),
   art("berserker", 5, 2, "Trovoada", "around", 3.4, 1.1, 9, { stun: 0.8 }, "#ffb07a", "physical", "Bate o pé e tudo em volta treme.", "Stamps the ground and everything shakes."),
@@ -245,7 +246,7 @@ const LIST: Art[] = [
   art("hunter", 4, 2, "Rajada", "chain", 8, 0.8, 5, { n: 3 }, "#a8d8ff", "physical", "Uma flecha para cada um, até três.", "An arrow for each one, up to three."),
   art("hunter", 5, 0, "Ponteira", "one", 9, 1, 9, { mark: 1, stun: 1 }, "#ffb04a", "physical", "Acha o ponto fraco: atordoa e marca.", "Finds the weak spot: stuns and marks."),
   art("hunter", 5, 1, "Mina", "rain", 2.6, 1.3, 9, { stun: 0.8 }, "#ff7a2c", "fire", "Joga uma mina que explode.", "Throws a mine that blows up."),
-  art("hunter", 5, 2, "Ventania", "cone", 5.5, 1.05, 9, { push: 1 }, "#c8f0ff", "physical", "Flechas de vento empurram todos.", "Arrows of wind push everybody."),
+  art("hunter", 5, 2, "Tornado", "zone", 2, 0.24, 10, { hold: 4, aim: 1, roam: 2.2, slow: 1 }, "#c8f0ff", "physical", "Um tornado enorme anda pelo grupo e atrasa todos.", "A huge tornado walks through the group and slows it."),
   art("hunter", 6, 0, "Calma", "self", 0, 0, 15, { rage: 5, next: 1, heal: 0.16 }, "#ffe8c0", "physical", "Respira fundo: cura, mais força, e o próximo tiro dobra.", "A deep breath: heals, more strength, and the next shot doubles."),
   art("hunter", 6, 1, "Camuflagem", "self", 0, 0, 16, { hide: 3, haste: 3 }, "#7a9a5a", "physical", "Some no mato. Eles perdem você.", "Vanishes in the brush. They lose you."),
   art("hunter", 6, 2, "Brisa", "back", 5, 0, 11, { haste: 4, heal: 0.12 }, "#b0ffe8", "physical", "Salta com o vento, cura um pouco e acelera.", "Leaps with the wind, heals a little and speeds up."),

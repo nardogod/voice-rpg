@@ -1,19 +1,23 @@
 import { useEffect, useState } from "react";
 import { HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
-import { SHAPE_NAMES } from "../battle/look";
-import { artPoints, battleOf, kit } from "../battle/state";
+import { shapeName } from "../battle/look";
+import { blockChance } from "../battle/might";
+import { artPoints, battleOf, guarding, kit } from "../battle/state";
 import { ITEMS } from "../content/data";
 import { ItemIcon } from "../art/icons";
 import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
 
 /** The nine keys of the free combat, with the wait of each one winding down over its picture. */
-export function ArtBar({ game, lang, onCast, onAim, onBook, onChase }: { game: GameState; lang: Lang; onCast: (id: string) => void; onAim: (id: string | null) => void; onBook: () => void; onChase: () => void }) {
+export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: { game: GameState; lang: Lang; onCast: (id: string) => void; onAim: (id: string | null) => void; onBook: () => void; onChase: () => void; onGuard: () => void }) {
   const pt = lang === "pt";
   const [, tick] = useState(0);
   const { ready, breath, wanted } = battleOf(game);
   const now = Date.now();
+  const { stand } = game.player.progress;
+  const guard = guarding(game.player);
+  const { shield } = game.player.equipment;
   const points = artPoints(game.player).left;
   const running = breath > now || Object.values(ready).some((at) => at > now);
   useEffect(() => {
@@ -31,7 +35,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase }: { game: G
         const share = Math.max(rest / (art.wait * 1000), pause > rest ? pause / BREATH : 0);
         return (
           <button key={slot} type="button" className={`art-slot${rest > 0 ? " is-waiting" : ""}${game.player.mana < cost ? " is-dry" : ""}${wanted === art.id ? " is-wanted" : ""}`} data-testid={`art-${slot + 1}`}
-            title={`${art.name}: ${art.text[lang]} (${SHAPE_NAMES[art.shape][lang]}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
+            title={`${art.name}: ${art.text[lang]} (${shapeName(art, lang)}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
             <kbd>{slot + 1}</kbd>
             <span className="art-face">
               <ArtIcon id={art.id} size={40} />
@@ -49,12 +53,15 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase }: { game: G
         <strong>{pt ? "Trilha" : "Trail"}</strong>
         <small className={points > 0 ? "has-points" : ""}>{points > 0 ? `${points} ${points === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}` : pt ? "magias" : "spells"}</small>
       </button>
-      <button type="button" className={`art-slot is-chase${game.player.progress.stand ? "" : " is-on"}`} data-testid="chase-mode" aria-pressed={!game.player.progress.stand} title={pt ? "Seguir o alvo ou lutar parado" : "Follow the target or stand and fight"} onClick={onChase}>
-        <kbd>F</kbd>
-        <span className="art-face"><ItemIcon item={ITEMS.leather_boots} size={36} /></span>
-        <strong>{pt ? "Seguir" : "Follow"}</strong>
-        <small>{game.player.progress.stand ? (pt ? "não" : "off") : pt ? "sim" : "on"}</small>
-      </button>
+      <div className="art-modes">
+        <button type="button" className={`art-mode${stand ? "" : " is-on"}`} data-testid="chase-mode" aria-pressed={!stand} title={pt ? "Seguir o alvo ou lutar parado (F)" : "Follow the target or stand and fight (F)"} onClick={onChase}>
+          <kbd>F</kbd><ItemIcon item={ITEMS.leather_boots} size={24} /><small>{pt ? "Seguir" : "Follow"}</small>
+        </button>
+        <button type="button" className={`art-mode${guard ? " is-on" : ""}${shield ? "" : " is-dry"}`} data-testid="guard-mode" aria-pressed={guard}
+          title={pt ? `Guarda (G): bloqueia ${Math.round(blockChance(game.player, true) * 100)}% dos golpes, sofre 20% menos, bate 40% menos. Treina escudo 3 vezes mais rápido.` : `Guard (G): blocks ${Math.round(blockChance(game.player, true) * 100)}% of blows, takes 20% less, hits 40% softer. The shield is learned 3 times faster.`} onClick={onGuard}>
+          <kbd>G</kbd><ItemIcon item={shield ?? ITEMS.wooden_shield} size={24} /><small>{pt ? "Guarda" : "Guard"}</small>
+        </button>
+      </div>
     </div>
   );
 }

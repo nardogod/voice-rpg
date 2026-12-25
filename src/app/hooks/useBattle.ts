@@ -7,7 +7,7 @@ import { artFxKind, artPower } from "../../game/battle/look";
 import { show3d } from "../../game/battle/stage";
 import { MONSTERS } from "../../game/content/data";
 import { markElement } from "../../game/art/elementFx";
-import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playDeathSfx, playEnemyHitSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playShieldSfx, playDeathSfx, playEnemyHitSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
 import { playArtSfx } from "../../game/audio/artSfx";
 import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
 import { isCrawlMonster } from "../../game/adventure/crawl";
@@ -90,6 +90,7 @@ export function useBattle(app: State & Feedback & MonsterLife) {
         if (event.what === "hurt") ring("hurt", playEnemyHitSfx);
         else if (event.what === "skill") ring("skill", playSkillUpSfx);
         else if (event.what === "blocked") ring("no", playBlockedSfx);
+        else if (event.what === "block") ring("block", playShieldSfx);
         else if (event.what === "step") ring("step", playStepSfx);
       } else if (event.kind === "aid" && event.reach > 0) {
         // What heals around the healer also heals the friends who stand there.
