@@ -1,4 +1,5 @@
 import { autoFight } from "../combat/autoFight";
+import { schooled } from "../player/spells";
 import { tryAddGold } from "../player/capacity";
 import { goldFromStacks } from "../player/coins";
 import { ITEMS, MONSTERS, hardship } from "../content/data";
@@ -115,7 +116,7 @@ export function dungeonUnlocked(player: PlayerState, id: DungeonId): boolean {
 
 function playOnce(player: PlayerState, dungeon: DungeonDef, style: HuntStyle, potions: number, random: () => number, level: number, route: HuntRoute) {
   const { healBelow, dealt, taken, rest } = HUNT_STYLES[style];
-  let hero: PlayerState = { ...player, hp: player.maxHp, mana: player.maxMana, dead: false, shieldTurns: 0 };
+  let hero: PlayerState = { ...schooled(player), hp: player.maxHp, mana: player.maxMana, dead: false, shieldTurns: 0 };
   let [health, mana, turns] = [0, 0, 0];
   for (const foe of foesOf(dungeon, route)) {
     const [atk, hp] = [2, 1].map((what) => {

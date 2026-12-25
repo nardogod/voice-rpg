@@ -1,4 +1,4 @@
-import { fromOldMap as old } from "../src/game/content/world.ts";
+import { at, fromOldMap as old } from "../src/game/content/world.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import { chebyshev, findKiteStep } from "../src/game/combat/combat.ts";
 import { COMBAT_FX_MS, spellFxKind, weaponFxKind } from "../src/game/art/fx.ts";
@@ -68,24 +68,26 @@ assert(
   openKite,
 );
 
-const wallPlayer = { ...mage.player, ...old(1, 8) };
-const wallMonster = monsterAt(2, 8, "wall");
+/** A corner of the town: walls to the north and the west. */
+const city = (x: number, y: number) => at("vale", x, y);
+const wallPlayer = { ...mage.player, ...city(1, 7) };
+const wallMonster = { ...monsterAt(2, 8, "wall"), ...city(2, 7) };
 const wallKite = findKiteStep(wallPlayer, wallMonster, [wallMonster]);
 assert(Boolean(wallKite), "kaitar sidesteps when the direct-away tile is a village wall", wallKite);
 assert(
-  Boolean(wallKite) && !(wallKite!.x === old(0, 8).x && wallKite!.y === old(0, 8).y),
+  Boolean(wallKite) && !(wallKite!.x === city(0, 7).x && wallKite!.y === city(0, 7).y),
   "kaitar never walks into the blocked west wall",
   wallKite,
 );
 assert(
-  Boolean(wallKite) && wallKite!.x === old(1, 9).x && wallKite!.y === old(1, 9).y,
+  Boolean(wallKite) && wallKite!.x === city(1, 8).x && wallKite!.y === city(1, 8).y,
   "kaitar takes the open south escape tile beside the wall",
   wallKite,
 );
 
-const boxedPlayer = { ...mage.player, ...old(1, 8) };
-const boxedEast = monsterAt(2, 8, "east");
-const boxedSouth = monsterAt(1, 9, "south");
+const boxedPlayer = { ...mage.player, ...city(1, 7) };
+const boxedEast = { ...monsterAt(2, 8, "east"), ...city(2, 7) };
+const boxedSouth = { ...monsterAt(1, 9, "south"), ...city(1, 8) };
 const boxedKite = findKiteStep(boxedPlayer, boxedEast, [boxedEast, boxedSouth]);
 assert(boxedKite === null, "kaitar reports blocked only when every adjacent tile is closed", boxedKite);
 

@@ -63,12 +63,12 @@ assert(new Set(INITIAL_SPAWNS.map((spawn) => spawn.uid)).size === INITIAL_SPAWNS
 const zone = (x: number, y: number) => { const spot = fromOldMap(x, y); return getZoneAt(spot.x, spot.y); };
 assert(zone(5, 8) === "village" && zone(5, 20) === "forest" && zone(20, 8) === "mine", "the places of the old map kept their zones");
 assert(zone(3, 3) === "caves" && zone(10, 4) === "meadows" && zone(15, 5) === "havoc", "the vale keeps its corners");
-assert(REGIONS.slice(0, 15).every((place, i) => { const spot = fromOldMap((i % 3) * VIEW_W + 4, Math.floor(i / 3) * VIEW_H + 5); return spot.x === place.x + 4 && spot.y === place.y + 5; }) && fromOldMap(3, 62).y === WORLD_H + 2, "a spot of an old save lands in the same place");
+assert(REGIONS.slice(0, 15).every((place, i) => { const spot = fromOldMap((i % 3) * VIEW_W + 4, Math.floor(i / 3) * VIEW_H + 5); return spot.x === place.x + 4 + (place.id === "vale" ? 10 : 0) && spot.y === place.y + 5; }) && fromOldMap(3, 62).y === WORLD_H + 2, "a spot of an old save lands in the same place");
 const boxes = [...REGIONS, ...ROOMS, ...FLOORS].map((place) => ({ ...place, ...sizeOf(place.id) }));
 assert(boxes.every((a, i) => boxes.every((b, j) => i === j || a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)), "no place lies on another");
 assert(FLOORS.every((a) => FLOORS.every((b) => { const [p, q] = [{ ...a, ...sizeOf(a.id) }, { ...b, ...sizeOf(b.id) }]; return a === b || p.x >= q.x + q.w + 9 || q.x >= p.x + p.w + 9 || p.y >= q.y + q.h + 6 || q.y >= p.y + p.h + 6; })), "no floor can be seen from another");
 
-assert(inSight(40, 40, 48, 45) && !inSight(40, 40, 49, 40) && !inSight(40, 40, 40, 46) && !inSight(17, WORLD_H + 5, 18, WORLD_H + 5) && inSight(0, WORLD_H + 1, 17, WORLD_H + 11), "one sees what is near, and a whole dungeon room");
+assert(inSight(40, 40, 51, 50) && !inSight(40, 40, 53, 40) && !inSight(40, 40, 40, 51) && !inSight(17, WORLD_H + 5, 18, WORLD_H + 5) && inSight(0, WORLD_H + 1, 17, WORLD_H + 11), "one sees what is near, and a whole dungeon room");
 const middle = cameraAt(70, 60);
 assert(middle.x + VIEW_W / 2 === 70.5 && middle.y + VIEW_H / 2 === 60.5 && cameraAt(1, 1).x === 0 && cameraAt(MAP_W - 1, WORLD_H - 1).y === WORLD_H - VIEW_H, "the camera follows, and stops at the coast");
 assert([[3, 4], [100, 90]].every(([x, y]) => { const there = turnSpot(x, y); const back = turnSpot(there.x, there.y); return isTurned(there.y) && back.x === x && back.y === y; }) && !inSight(50, WORLD_H - 1, 50, WORLD_H + 1), "the other side is the same place, there and back");

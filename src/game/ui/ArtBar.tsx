@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
-import { artIcon, SHAPE_NAMES } from "../battle/look";
+import { SHAPE_NAMES } from "../battle/look";
 import { battleOf, kit } from "../battle/state";
 import { OPENS } from "../battle/arts";
-import { SpellIcon } from "../art/spellIcons";
+import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
 
 /** The five places of the free combat, with the wait of each one winding down over its picture. */
@@ -32,7 +32,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook }: { game: GameState;
             title={`${art.name}: ${art.text[lang]} (${SHAPE_NAMES[art.shape][lang]}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
             <kbd>{slot + 1}</kbd>
             <span className="art-face">
-              <SpellIcon spellId={artIcon(art)} size={40} />
+              <ArtIcon id={art.id} size={40} />
               {share > 0 ? <i style={{ height: `${Math.min(1, share) * 100}%` }} /> : null}
               {rest > 950 ? <b>{Math.ceil(rest / 1000)}</b> : null}
             </span>

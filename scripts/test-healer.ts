@@ -1,3 +1,4 @@
+import { stillTaught } from "../src/game/player/spells.ts";
 import { fromOldMap as old } from "../src/game/content/world.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { WARD_HITS, exuraSioHealAmount, lightTarget, planAid, receiveAid, type PartyMemberView } from "../src/game/combat/coop.ts";
@@ -31,9 +32,10 @@ const plan = (id: string, members: PartyMemberView[], name?: string, player = pr
 const reached = (result: ReturnType<typeof plan>) => (result.ok ? result.targets.map((target) => target.id).join() : result.reason);
 
 for (const branch of ["classic", "naturalist"] as const) {
-  const wrong = PARTY_SPELLS.filter(({ spell }) => say(POWER_WORDS[spell.id], branch) !== `${spell.id}:`).map(({ spell }) => [spell.id, say(POWER_WORDS[spell.id], branch)]);
+  const taught = PARTY_SPELLS.filter(({ spell }) => stillTaught(spell.id));
+  const wrong = taught.filter(({ spell }) => say(POWER_WORDS[spell.id], branch) !== `${spell.id}:`).map(({ spell }) => [spell.id, say(POWER_WORDS[spell.id], branch)]);
   assert(wrong.length === 0, `${branch}: every party spell is understood`, wrong);
-  const names = PARTY_SPELLS.filter(({ spell }) => ![`${spell.id}:`].includes(String(say(spell.namePt, branch)))).map(({ spell }) => [spell.id, say(spell.namePt, branch)]);
+  const names = taught.filter(({ spell }) => ![`${spell.id}:`].includes(String(say(spell.namePt, branch)))).map(({ spell }) => [spell.id, say(spell.namePt, branch)]);
   assert(names.length === 0, `${branch}: the plain names work too`, names);
 }
 const heard: [string, string][] = [["gênese", "exura_sio:"], ["Gênesis Nardo", "exura_sio:Nardo"], ["gênesis gran", "exura_gran_sio:"], ["Gênesis grande Bia", "exura_gran_sio:Bia"], ["gênesis gran vis", "exura_vis_sio:"], ["gênesis em Bia", "exura_sio:Bia"], ["harmonia", "harmony:"], ["glória", "glory:"], ["vita gran", "exura_heal"]];

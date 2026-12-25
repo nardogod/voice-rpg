@@ -17,6 +17,7 @@ import {
   scaledMonsterAttack,
   simulateMonsterTurn,
 } from "../src/game/combat/monsterTurn.ts";
+import { kit } from "../src/game/battle/state.ts";
 import { incomingDamage } from "../src/game/combat/stats.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import type { MapMonster } from "../src/game/types.ts";
@@ -109,10 +110,8 @@ assert(book.some((entry) => entry.requiredLevel === 3 && entry.spell.id === "exe
 assert(book.every((entry, i) => i === 0 || entry.requiredLevel >= book[i - 1].requiredLevel), "spells are listed by level");
 assert(statusOf(guardian, "shield_slam") === "need_level", "level 2 spell starts locked by level");
 assert(statusOf({ ...guardian, learnedSpells: ["exura", "guard"] }, "guard") === "learned", "a learned spell shows as learned");
-const optionsFor = (learnedSpells: string[]) =>
-  getVoiceOptions({ lang: "pt", vocation: "knight", branch: "guardian", learnedSpells, inCombat: true, mapOpen: false, nearFountain: false, nearMerchant: false, inVillage: false }).map((option) => option.n);
-assert(optionsFor(["exura"]).join() === "1,4,5,6", "combat options hide spells that were not learned", optionsFor(["exura"]));
-assert(optionsFor(["exura", "guard"]).join() === "1,3,4,5,6", "a learned spell keeps its own number", optionsFor(["exura", "guard"]));
+const optionsFor = (level: number) => getVoiceOptions({ lang: "pt", arts: kit({ ...guardian, level }), inCombat: true, mapOpen: false, nearFountain: false, nearMerchant: false, inVillage: false }).map((option) => option.n);
+assert(optionsFor(1).join() === "1,5,6" && optionsFor(10).join() === "1,2,3,4,5,6", "in a fight the numbers are the keys, and shut places stay out", [optionsFor(1), optionsFor(10)]);
 
 const ready = {
   ...guardian,

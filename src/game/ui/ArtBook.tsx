@@ -1,7 +1,7 @@
 import { artsOf, OPENS, opensAt, PRICE, STYLES } from "../battle/arts";
-import { artIcon, SHAPE_NAMES } from "../battle/look";
+import { SHAPE_NAMES } from "../battle/look";
 import { kit } from "../battle/state";
-import { SpellIcon } from "../art/spellIcons";
+import { ArtIcon } from "../art/spellIcons";
 import type { Lang, PlayerState } from "../types";
 
 const PLACES = { pt: ["Ataque principal", "Ataque de área ou controle", "Defesa e movimento", "Suprema"], en: ["Main attack", "Area or control", "Defence and movement", "Ultimate"] };
@@ -20,7 +20,7 @@ export function ArtBook({ player, lang, fighting, onPick }: { player: PlayerStat
           const on = worn.slice(0, 4).every((art) => !art || art.pick === pick);
           return (
             <button key={name} type="button" className={`btn${on ? " btn-primary" : ""}`} data-testid={`style-${pick}`} disabled={fighting} onClick={() => onPick([pick, pick, pick, pick])}>
-              <span className="art-row">{mine.map((art) => <SpellIcon key={art.id} spellId={artIcon(art)} size={24} />)}</span>
+              <span className="art-row">{mine.map((art) => <ArtIcon key={art.id} id={art.id} size={28} />)}</span>
               {name}
             </button>
           );
@@ -35,7 +35,7 @@ export function ArtBook({ player, lang, fighting, onPick }: { player: PlayerStat
               const on = worn[slot]?.id === art.id;
               return (
                 <button key={art.id} type="button" className={`art-choice${on ? " is-on" : ""}${shut ? " is-shut" : ""}`} data-testid={`pick-${art.id}`} disabled={shut || fighting} aria-pressed={on} onClick={() => onPick(OPENS.map((_, i) => (i === slot ? art.pick : undefined)))}>
-                  <SpellIcon spellId={artIcon(art)} size={36} />
+                  <ArtIcon id={art.id} size={36} />
                   <span>
                     <strong>{art.name}</strong>
                     <em>{shut ? `${pt ? "Nível" : "Level"} ${opensAt(art)}` : `${SHAPE_NAMES[art.shape][lang]} · ${art.wait} s`}</em>

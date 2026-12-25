@@ -1,3 +1,6 @@
+import { paintArt } from "./artIcons";
+import { ARTS } from "../battle/arts";
+import { artIcon } from "../battle/look";
 import { buildSkillIcon } from "./pixelIcons";
 import { buildSpellIcon, buildUnknownSpellIcon } from "./spellArt";
 import { PixSvg } from "./pixelSvg";
@@ -27,4 +30,10 @@ export function SkillIcon({ skillId, size = 18 }: { skillId: SkillId; size?: num
       height={size}
     />
   );
+}
+
+/** The painted picture of a spell of the bar. */
+export function ArtIcon({ id, size = 40 }: { id: string; size?: number }) {
+  const src = paintArt(id);
+  return src ? <img className="art-icon" src={src} width={size} height={size} alt="" draggable={false} data-testid={`art-icon-${id}`} /> : <SpellIcon spellId={artIcon(ARTS[id])} size={size} />;
 }

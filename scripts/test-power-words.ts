@@ -3,6 +3,7 @@ import { parseCommand } from "../src/game/voice/parser.ts";
 import { POWER_WORDS, hasLongerPower, hearPower, pickGuess, soundKey } from "../src/game/voice/powerWords.ts";
 import { sameSpell } from "../src/game/combat/paths.ts";
 import { buildContinuousTranscript } from "../src/game/voice/speech.ts";
+import { ARTS, VITA, artsOf } from "../src/game/battle/arts.ts";
 import type { BranchId, SpellDef } from "../src/game/types.ts";
 
 let failed = 0;
@@ -25,10 +26,10 @@ for (const id of Object.keys(BRANCHES) as BranchId[]) {
   const book: SpellDef[] = [STARTER_SPELL, ...lights, ...BRANCHES[id].spells];
   const shield = (spellId: string) => sameSpell(spellId, "magic_shield");
   assert(new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.filter((spell) => !shield(spell.id) || spell.id === "magic_shield").length, `${id}: no two spells share their words`);
-  const wrong = book.flatMap((spell) => (["pt", "en"] as const).filter((lang) => { const got = casts(POWER_WORDS[spell.id], id, lang); return got !== spell.id && !(shield(spell.id) && shield(String(got))); }).map((lang) => [spell.id, lang, casts(POWER_WORDS[spell.id], id, lang)]));
-  assert(wrong.length === 0, `${id}: saying the words casts the right spell`, wrong);
-  const names = book.filter((spell) => casts(spell.namePt, id) !== spell.id || casts(spell.name, id, "en") !== spell.id).map((spell) => [spell.id, casts(spell.namePt, id), casts(spell.name, id, "en")]);
-  assert(names.length === 0, `${id}: the plain names still work`, names);
+  const missed = [...artsOf(id), VITA].flatMap((art) => [art.name, art.name.toLowerCase(), `lançar ${art.name}`].filter((text) => { const cmd = say(text, id); return cmd?.type !== "art" || cmd.id !== art.id; }));
+  assert(missed.length === 0, `${id}: saying the name of a spell casts it`, missed);
+  assert(new Set(artsOf(id).map((art) => soundKey(art.name))).size === 12, `${id}: its twelve spells sound different`);
+  assert(lights.every((spell) => casts(POWER_WORDS[spell.id], id) === spell.id), `${id}: the lights keep their words`);
   const byLevel = book.filter((spell) => / Gran/.test(POWER_WORDS[spell.id])).filter((spell) => {
     const base = book.find((other) => POWER_WORDS[other.id] === POWER_WORDS[spell.id].replace(/ Vis$| Gran$/, ""));
     return !base || (base.level ?? 1) > (spell.level ?? 3);
@@ -38,12 +39,10 @@ for (const id of Object.keys(BRANCHES) as BranchId[]) {
 
 assert(soundKey("exura") === soundKey("ezura") && soundKey("exura") === soundKey("esura"), "x, z and s sound the same");
 const heard: [string, BranchId, string][] = [
-  ["Flama grande", "elemental", "flame_wave"], ["flama grão vez", "elemental", "meteor"], ["chama gran", "elemental", "flame_wave"], ["fama", "elemental", "fireball"],
-  ["vida", "guardian", "exura"], ["vida grande", "classic", "exura_heal"], ["vita eterna", "classic", "salvation"], ["Fulgór", "elemental", "energy_beam"],
-  ["titã", "berserker", "heavy_strike"], ["sicuta", "curse", "poison"], ["luz", "assassin", "utevo_lux"], ["vórtice", "berserker", "whirlwind"],
-  ["phoenix", "classic", "renew"], ["sagita grande", "hunter", "arrow_rain"], ["umbra umbra", "assassin", "shadow_strike"], ["lançar boreal", "elemental", "ice_spike"],
+  ["fama", "elemental", "Flama"], ["flamma", "elemental", "Flama"], ["bola de fogo", "elemental", "Flama"], ["Fulgór", "elemental", "Fulgor"], ["vida", "guardian", "Vita"], ["curar", "classic", "Vita"], ["titã", "guardian", "Titan"],
+  ["sicuta", "curse", "Cicuta"], ["vórtice", "berserker", "Vórtex"], ["phoenix", "classic", "Fênix"], ["sagitta", "hunter", "Sagita"], ["umbra umbra", "curse", "Umbra"], ["tempestad", "elemental", "Tempestade"], ["furacao", "berserker", "Furacão"],
 ];
-for (const [text, branch, spell] of heard) assert(casts(text, branch) === spell, `"${text}" is understood as ${spell}`, casts(text, branch));
+for (const [text, branch, name] of heard) { const cmd = say(text, branch); assert(cmd?.type === "art" && ARTS[cmd.id].name === name, `"${text}" is understood as ${name}`, cmd); }
 
 const others: [string, string][] = [
   ["leste 3", "move"], ["norte", "move"], ["sul", "move"], ["oeste dois", "move"], ["atacar", "attack"], ["fugir", "flee"], ["kaitar", "kaitar"], ["auto atacar", "auto_attack"], ["mapa", "map_open"],

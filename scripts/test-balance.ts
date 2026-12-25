@@ -2,7 +2,6 @@ import { fromOldMap as old } from "../src/game/content/world.ts";
 import { seededRandom } from "../src/game/player/death.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { BRANCHES, MONSTERS } from "../src/game/content/data.ts";
-import { parseCommand } from "../src/game/voice/parser.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
 import type { BranchId, MapMonster } from "../src/game/types.ts";
 import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";
@@ -67,15 +66,8 @@ for (const name of ["soldier6", "orc7", "spider9"]) {
 assert(average(trained, "boss9") <= 20, "the boss is out of reach at level 9");
 
 for (const branch of branches) {
-  const { spells, vocation } = BRANCHES[branch];
+  const { spells } = BRANCHES[branch];
   assert(spells.length >= 8 && new Set(spells.map((spell) => spell.id)).size === spells.length, `${branch} has at least eight spells`);
-  const misheard = spells.filter((spell) =>
-    [spell.namePt, spell.name].some((said, i) => {
-      const heard = parseCommand(said, { lang: i === 0 ? "pt" : "en", vocation, branch, inCombat: true } as Parameters<typeof parseCommand>[1]);
-      return heard?.type !== "spell" || heard.spell.id !== spell.id;
-    }),
-  );
-  assert(misheard.length === 0, `${branch} can say every spell in both languages ${misheard.map((spell) => spell.id).join()}`);
 }
 
 // The Berserker lives dangerously in his madness, and still the Guardian outlasts him.

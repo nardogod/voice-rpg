@@ -93,10 +93,12 @@ export const isRoom = inRooms;
 export const isDeep = (y: number): boolean => y >= DEEP_Y && !isTurned(y);
 const floorAt = (x: number, y: number) => FLOORS.find((floor) => holds(floor, x, y));
 
+/** Half of what the 2.5D picture shows. */
+const [SIGHT_X, SIGHT_Y] = [12.5, 10.5];
 /** Whether two tiles belong to the same picture: near each other, and on the same floor. */
 export function inSight(ax: number, ay: number, bx: number, by: number): boolean {
   if (inRooms(ay) || inRooms(by)) return inRooms(ay) && inRooms(by) && Math.floor(ax / VIEW_W) === Math.floor(bx / VIEW_W) && Math.floor(ay / VIEW_H) === Math.floor(by / VIEW_H);
-  return isDeep(ay) === isDeep(by) && isTurned(ay) === isTurned(by) && Math.abs(ax - bx) < VIEW_W / 2 && Math.abs(ay - by) < VIEW_H / 2;
+  return isDeep(ay) === isDeep(by) && isTurned(ay) === isTurned(by) && Math.abs(ax - bx) < SIGHT_X && Math.abs(ay - by) < SIGHT_Y;
 }
 
 /** The corner of the picture around a spot. It stops at the coast and stands still in dungeon rooms. */

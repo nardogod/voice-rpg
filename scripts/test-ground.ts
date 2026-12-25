@@ -1,3 +1,4 @@
+import { CALM } from "../src/game/battle/state.ts";
 import { fromOldMap as old } from "../src/game/content/world.ts";
 import { buffsOf, foeBuffsOf } from "../src/game/ui/BuffStrip.tsx";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
@@ -27,7 +28,7 @@ const one = takeGround(field, "health_potion", "pt", now);
 check(one.ok && has(one.player, "health_potion") === 3 && has(one.player, "orc_helmet") === 0 && groundHere(one.player, now).length === 1, "one kind at a time", one.message);
 const all = takeGround(field, null, "pt", now);
 check(has(all.player, "orc_helmet") === 1 && groundHere(all.player, now).length === 0 && all.player.progress.ground === undefined, "or everything at once");
-check(!takeGround({ ...field, x: field.x + 12 }, null, "pt", now).ok && groundHere({ ...field, x: field.x + 12 }, now).length === 0, "not from out of sight");
+check(!takeGround({ ...field, x: field.x + 14 }, null, "pt", now).ok && groundHere({ ...field, x: field.x + 14 }, now).length === 0, "not from out of sight");
 check(groundHere(field, now + GROUND_MS + 1).length === 0 && !takeGround(field, null, "pt", now + GROUND_MS + 1).ok, "gone after ten minutes");
 check(groundHere(leaveGround(field, "orc_helmet", "pt", now).player, now).length === 1 && groundHere(leaveGround(field, null, "pt", now).player, now).length === 0, "leaving one or all");
 const many = putOnGround(hero, "orc_armor", 40, hero, now);
@@ -46,8 +47,8 @@ check(takeAt(thrown.player, thrown.player, "pt", true, now) === null && has(take
 // Effects on screen
 const calm = { ...base, player: hero };
 check(buffsOf(calm, now).length === 0 && foeBuffsOf(calm).length === 0, "nothing working, nothing shown");
-const busy = { ...calm, activeMonsterUid: "x", player: { ...hero, shieldTurns: 2 }, effects: { ...base.effects, rageTicks: 3, venomTicks: 1, bleedTicks: 2 } };
-check(buffsOf(busy, now).map((b) => b.id + b.left).join() === "shield2,rage3,venom1" && foeBuffsOf(busy).map((b) => b.id).join() === "bleed", "what works on each side is shown with its turns", buffsOf(busy, now));
+const busy = { ...calm, activeMonsterUid: "x", battle: { ...CALM, buffs: { shield: now + 3500, rage: now - 1 }, curses: { mute: now + 900 }, foes: { x: { mad: now + 1, step: 0, blow: 0, trick: 0, stun: now + 1500 } } } };
+check(buffsOf(busy, now).map((b) => b.id + b.left).join() === "shield4,mute1" && foeBuffsOf(busy, now).map((b) => b.id).join() === "stun", "what works on each side is shown with its seconds", buffsOf(busy, now));
 
 // Drops with sense
 const beasts = ["rat", "wolf", "bear", "snake", "giant_spider", "ditch_crab", "walking_cap", "quarry_golem", "void_hound", "star_eater", "rust_moth", "frost_hydra"];

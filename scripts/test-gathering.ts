@@ -1,4 +1,3 @@
-import { SPELL_KEYS } from "../src/game/ui/SpellBar.tsx";
 import { findTrainerSpell } from "../src/game/player/spells.ts";
 import { POWER_WORDS } from "../src/game/voice/powerWords.ts";
 import { spellElement } from "../src/game/combat/elements.ts";
@@ -33,7 +32,7 @@ const master = (player: PlayerState, ...trades: (typeof TRADE_IDS)[number][]): P
 
 // Where
 const far = (node: { x: number; y: number }, list: { x: number; y: number }[], tiles: number) => list.every((entry) => Math.max(Math.abs(entry.x - node.x), Math.abs(entry.y - node.y)) >= tiles);
-const badNodes = GATHER_NODES.filter((node) => !isWalkable(TILE_GRID[node.y][node.x]) || !far(node, INITIAL_SPAWNS, 2) || !far(node, NPCS, 1) || !far(node, GATHER_SPOTS, 1));
+const badNodes = GATHER_NODES.filter((node) => isWalkable(TILE_GRID[node.y][node.x]) === Boolean(node.wild) || !far(node, INITIAL_SPAWNS, 2) || !far(node, NPCS, 1) || !far(node, GATHER_SPOTS, 1));
 check(badNodes.length === 0, "every spot is on open ground, away from where monsters are born", badNodes.map((node) => node.id));
 
 // Work
@@ -131,7 +130,7 @@ check(["fireball", "ember_lance", "flame_shield"].every((id) => hasLearnedSpell(
 for (const path of PATH_IDS) {
   const walker = { ...mage, progress: { ...mage.progress, path } };
   const book = bookOf(walker);
-  check(book.filter((spell) => spell.kind === "damage" && spell.id !== "unravel").every((spell) => spellElement(spell) === PATHS[path].element) && new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.length && book.length <= SPELL_KEYS.length, `${path}: every attack is of its element, with words and a key of its own`, book.map((spell) => spell.id));
+  check(book.filter((spell) => spell.kind === "damage" && spell.id !== "unravel").every((spell) => spellElement(spell) === PATHS[path].element) && new Set(book.map((spell) => POWER_WORDS[spell.id])).size === book.length, `${path}: every attack is of its element, with words and a key of its own`, book.map((spell) => spell.id));
   check(book.every((spell) => trainerCatalogFor(walker).some((entry) => entry.spell === spell)) && inForm(walker, BRANCHES.elemental.spells[0]).id === FORMS.fireball[path] && findTrainerSpell(walker, "Flama")?.spell.id === FORMS.fireball[path], `${path}: the trainer teaches it, and the old words still work`);
 }
 check(PATH_IDS.every((path) => PATHS[path].spells.length === 4 && PATHS[path].spells.every((id) => BRANCHES.elemental.spells.some((spell) => spell.id === id))), "four spells on each path");
@@ -141,7 +140,7 @@ check(Math.max(...power) / Math.min(...power) < 1.35, "no path leaves the others
 check(dustFrom(3, false, () => 0).length === 0 && dustFrom(9, false, () => 0).length === 1 && dustFrom(20, true)[0][1] === 3, "dust falls from the strong");
 
 // Voice and saves
-for (const [text, type] of [["minerar", "gather"], ["cortar lenha", "gather"], ["colher linho", "gather"], ["caminho do gelo", "choose_path"], ["guardar materiais", "depot_store"], ["depositar os materiais", "depot_store"], ["guardar tudo", "depot_deposit_all"], ["bolsa de criação", "craft_open"], ["capas", "journey_open"], ["tarefas", "journey_open"]]) check(parseCommand(text, { lang: "pt", vocation: "mage", branch: "elemental", inventory: [], inCombat: false, inVillage: true } as Parameters<typeof parseCommand>[1])?.type === type, `"${text}" is understood`);
+for (const [text, type] of [["minerar", "gather"], ["cortar lenha", "gather"], ["colher linho", "gather"], ["caminho do gelo", "set_arts"], ["estilo fogo", "set_arts"], ["agora", "strike"], ["cavar", "dig_chest"], ["voltar da coleta", "toil_end"], ["guardar materiais", "depot_store"], ["depositar os materiais", "depot_store"], ["guardar tudo", "depot_deposit_all"], ["bolsa de criação", "craft_open"], ["capas", "journey_open"], ["tarefas", "journey_open"]]) check(parseCommand(text, { lang: "pt", vocation: "mage", branch: "elemental", inventory: [], inCombat: false, inVillage: true } as Parameters<typeof parseCommand>[1])?.type === type, `"${text}" is understood`);
 const saved = sanitizeProgress({ trades: { mining: 500, magic: 9 } as never, materials: { ore: 2 }, haul: { ore: 7 }, path: "ice" } as never);
 check(saved.trades?.mining === 500 && saved.stored.ore === 9 && !saved.materials.ore && !("haul" in saved) && saved.path === "ice" && !("magic" in saved.trades), "crafts and path are saved, and an old save starts with everything in the Depot");
 if (failed) process.exit(1);

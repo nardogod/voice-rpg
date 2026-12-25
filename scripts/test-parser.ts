@@ -70,7 +70,7 @@ const cases: Case[] = [
   {
     input: "bola de fogo",
     describe: "cast fireball",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "fireball",
+    expect: (cmd) => cmd?.type === "art" && cmd.id === "elemental_00",
   },
   {
     input: "atacar com Espada Vorpal",
@@ -127,42 +127,13 @@ const cases: Case[] = [
     describe: "exploration option 6 opens depot",
     expect: (cmd) => cmd?.type === "depot_open",
   },
-  {
-    input: "1",
-    ctx: combatCtx,
-    describe: "combat option 1 attack",
-    expect: (cmd) => cmd?.type === "attack" && !cmd.namedItem,
-  },
-  {
-    input: "dois",
-    ctx: combatCtx,
-    describe: "combat option 2 fireball",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "fireball",
-  },
-  {
-    input: "3.",
-    ctx: combatCtx,
-    describe: "combat option 3 energy beam",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "energy_beam",
-  },
-  {
-    input: "four",
-    ctx: combatCtx,
-    describe: "combat option 4 kaitar",
-    expect: (cmd) => cmd?.type === "kaitar",
-  },
-  {
-    input: "cinco",
-    ctx: combatCtx,
-    describe: "combat option 5 auto attack",
-    expect: (cmd) => cmd?.type === "auto_attack",
-  },
-  {
-    input: "6",
-    ctx: combatCtx,
-    describe: "combat option 6 flee",
-    expect: (cmd) => cmd?.type === "flee",
-  },
+  { input: "1", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option 1 is the first spell", expect: (cmd) => cmd?.type === "art" && cmd.id === "a" },
+  { input: "dois", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option 2 is the second", expect: (cmd) => cmd?.type === "art" && cmd.id === "b" },
+  { input: "3.", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option 3 is the third", expect: (cmd) => cmd?.type === "art" && cmd.id === "c" },
+  { input: "four", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option 4 is still shut", expect: (cmd) => cmd?.type === "blocked" },
+  { input: "cinco", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option 5 heals", expect: (cmd) => cmd?.type === "art" && cmd.id === "vita" },
+  { input: "6", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option 6 is the weapon", expect: (cmd) => cmd?.type === "attack" },
+  { input: "próximo alvo", ctx: { ...combatCtx, arts: ["a", "b", "c", null, "vita"] }, describe: "combat option next target", expect: (cmd) => cmd?.type === "aim" && cmd.next === true },
   {
     input: "três",
     describe: "spoken tres is option 3",
@@ -609,8 +580,8 @@ const cases: Case[] = [
   },
   {
     input: "curar",
-    describe: "plain curar casts the starter Exura heal",
-    expect: (cmd) => cmd?.type === "spell" && cmd.spell.id === "exura",
+    describe: "plain curar casts the heal of everybody",
+    expect: (cmd) => cmd?.type === "art" && cmd.id === "vita",
   },
   {
     input: "trocar com Nardo",

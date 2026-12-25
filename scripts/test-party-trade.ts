@@ -174,7 +174,7 @@ assert(parseCommand("convidar grupo Nardo", healerCtx)?.type === "party_invite",
 assert(parseCommand("party Nardo", healerCtx)?.type === "party_invite", "party name parses the invite");
 assert(parseCommand("aceitar grupo", healerCtx)?.type === "party_accept", "aceitar grupo accepts the invite");
 assert(parseCommand("trocar com Nardo", healerCtx)?.type === "trade_request", "trocar com parses a trade request");
-assert(parseCommand("curar", healerCtx)?.type === "spell", "plain curar still casts the self heal");
+assert(parseCommand("curar", healerCtx)?.type === "art", "plain curar still casts the self heal");
 
 if (failed > 0) {
   console.error(`\n${failed} party/trade tests failed`);
