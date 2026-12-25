@@ -380,7 +380,7 @@ function drawSpeechBubble(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.font = "bold 10px monospace";
-  const width = Math.min(120, Math.max(36, ctx.measureText(text).width + 10));
+  const width = Math.min(190, Math.max(36, ctx.measureText(text).width + 10));
   const bx = Math.max(view.x * TILE_PX + 2, Math.min((view.x + lens.w) * TILE_PX - width - 2, px + 16 - width / 2));
   const by = Math.max(view.y * lens.k * TILE_PX + 2, py - 44);
   ctx.fillStyle = "#ffe45e";

@@ -1,3 +1,4 @@
+import { atPeace } from "./battle";
 import { fighting } from "../../game/battle/state";
 import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
 import { applySharedXp } from "../../game/online/multiplayer";
@@ -18,7 +19,9 @@ export function crawl(ctx: ActionContext, action: ActionOf<"crawl_enter" | "craw
   if (!result.message) return prev;
   ctx.spoken = result.message;
   queueSfx(result.ok ? playUiSfx : playBlockedSfx);
-  return { ...result.state, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: ctx.logId };
+  // Whoever is through the door leaves the chase outside.
+  const state = result.ok && action.type !== "crawl_seal" ? atPeace(result.state) : result.state;
+  return { ...state, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
 export function recall(ctx: ActionContext): GameState {

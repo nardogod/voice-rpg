@@ -5,6 +5,48 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-free",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "O Mundo Solto", en: "The World Unbound" },
+    groups: [
+      {
+        title: { pt: "Luta livre", en: "Free combat" },
+        lines: {
+          pt: ["A luta não tem mais turnos. Você e os monstros andam, batem e fogem ao mesmo tempo.", "Clique em um monstro para atacar. Tab troca de alvo, 1 a 5 lançam as magias, Q e E são as poções, R foge.", "O chão vermelho avisa onde o golpe vai cair. Saia de cima.", "Cada tipo de monstro tem um jeito: há os que caçam em bando, os que fogem feridos, os que cercam e os que guardam distância. Alguns falam.", "Os monstros demoram mais para voltar."],
+          en: ["Fights have no turns any more. You and the monsters walk, strike and flee at the same time.", "Click a monster to attack. Tab changes target, 1 to 5 cast the spells, Q and E are the potions, R flees.", "Red ground shows where a blow will land. Step off it.", "Each kind of monster has its ways: some hunt in packs, some flee when hurt, some surround you, some keep their distance. A few talk.", "Monsters take longer to come back."],
+        },
+      },
+      {
+        title: { pt: "96 magias novas", en: "96 new spells" },
+        lines: {
+          pt: ["Cada classe tem 12 magias novas: três para cada um dos quatro espaços da barra.", "Escolha um dos três estilos da classe ou misture. Trocar é grátis, fora de luta, na tecla K.", "As magias abrem com o nível, sem comprar. Basta dizer o nome: \"Flama\", \"Meteoro\", \"Vórtex\".", "Cada uma tem ícone e efeito próprios."],
+          en: ["Every class has 12 new spells: three for each of the four places on the bar.", "Pick one of the three styles of the class, or mix them. Changing is free, out of a fight, on the K key.", "Spells open with your level, with nothing to buy. Just say the name: \"Flama\", \"Meteoro\", \"Vórtex\".", "Each has an icon and an effect of its own."],
+        },
+      },
+      {
+        title: { pt: "Visual novo no computador", en: "A new look on the computer" },
+        lines: {
+          pt: ["O mundo ganhou volume, sombra e luz, e a câmera ficou mais longe.", "Se o seu computador engasgar, o jogo baixa a qualidade sozinho. Em Menu você pode voltar para o visual clássico.", "A Vila Segura cresceu: muralha, quatro portões, praça, mercado e lago.", "O passo segue a lógica do Tibia: o nível, o tipo de chão e a pressa mudam a velocidade."],
+          en: ["The world has depth, shadows and light, and the camera stands further away.", "If your computer struggles, the game lowers the quality by itself. Menu brings the classic look back.", "Safe Village grew: walls, four gates, a square, a market and a pond.", "Walking follows Tibia's logic: level, kind of ground and haste change your speed."],
+        },
+      },
+      {
+        title: { pt: "Explorar", en: "Exploring" },
+        lines: {
+          pt: ["O mapa começa escuro e se abre por onde você passa.", "Há mais três jeitos: comprar o mapa na cidade, ganhar em missão ou desenhar o seu com Cartografia, uma habilidade nova. Só o mapa desenhado mostra onde coletar.", "15 mirantes abrem uma região grande de uma vez. 12 páginas perdidas contam o que ninguém conta.", "Três pedaços de mapa rasgado formam um enigma. Ache o lugar e cave: há 45 baús enterrados."],
+          en: ["The map starts dark and opens where you walk.", "There are three more ways: buy the map in a city, win it in a quest, or draw your own with Cartography, a new skill. Only a drawn map shows where to gather.", "15 lookouts open a wide stretch at once. 12 lost pages tell what nobody tells.", "Three pieces of a torn map make a riddle. Find the place and dig: 45 chests are buried."],
+        },
+      },
+      {
+        title: { pt: "Viver de coleta", en: "Living off the land" },
+        lines: {
+          pt: ["Há 172 pontos de coleta, muitos soltos pelo mundo. Os ricos rendem mais.", "Quando o golpe certo brilhar, aperte Espaço. Acertos seguidos rendem mais.", "Coletar também dá experiência de personagem e pode achar gemas, poeira e pedaços de mapa.", "Na cidade, em Coleta, mande o personagem coletar sozinho. É bem mais lento, vai até 10 horas e funciona com o jogo fechado."],
+          en: ["There are 172 places to gather, many of them out in the wild. Rich ones give more.", "When the right moment shines, press Space. Hits in a row give more.", "Gathering also gives character experience and may turn up gems, dust and map pieces.", "In a city, under Gathering, send your character to gather alone. It is much slower, lasts up to 10 hours and works with the game closed."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-paths",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "O Caminho Muda Tudo", en: "The Path Changes Everything" },

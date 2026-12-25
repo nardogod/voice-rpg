@@ -6,7 +6,6 @@ import { isCityZone, isNearTile, normalizeText, ownedEntries } from "../../game/
 import { describeParsedOutcome } from "../../game/voice/options";
 import { parseCommand, parseNumberedOption } from "../../game/voice/parser";
 import { nextGoal } from "../../game/player/progress";
-import { playBlockedSfx } from "../../game/audio/sfx";
 import { listTrainerLines, tryLearnSpell } from "../../game/player/spells";
 import { findNpc, npcNear, talkEntries } from "../../game/adventure/story";
 import { tradeLockedMessage } from "../shared";
@@ -312,8 +311,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       const outcome = runAction(parsed);
       if (outcome) return outcome;
       if (parsed.type === "blocked") return parsed.reason;
-      playBlockedSfx();
-      return curLang === "pt" ? "Comando não reconhecido" : "Unrecognized command";
+      // Some orders are done without a word: the picture answers.
+      return curLang === "pt" ? "Feito" : "Done";
     },
     [
       runAction,

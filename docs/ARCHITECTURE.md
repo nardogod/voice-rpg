@@ -131,10 +131,8 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 - Forge materials are stored in `progress.materials` and shown as extra bag slots.
 - Monsters stroll up to 2 tiles from their spawn (the boss 1) and stop when a player is within 2 tiles or fighting them. The step comes from the monster id and the clock, so every player computes the same place without network messages. They never walk up to the player.
 - Walkable tiles: grass, dark grass, cobble, dirt, cave floor, crypt floor, sand, mud, fountain, merchant, board.
-- Combat gives **2 actions per turn**. After the second action the monster also takes **2 actions**, starting **1.3s** later and spaced **400ms** apart. Out of melee, action 1 steps 1 SQM closer and action 2 attacks if now in range (or steps again). In melee, action 1 is a primary hit and action 2 is a second strike or monster special. Per-action damage is scaled so level 1 fights stay fair.
-- `kaitar` / `kite` steps 1 SQM away, preferring open tiles, then attacks or casts if still in range.
+- Fights are free and in real time: see **Free combat**. The old turns live on only inside `combat/autoFight.ts`, which plays the AFK dungeons.
 - `corre <dir>` / `run` walks tile by tile until `para` / `parar` / `chega`.
-- `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends.
 - Cap starts at 400 and grows by vocation (`knight 25`, `archer 20`, `mage/healer 10` per level). Overweight blocks pickups.
 - Death: lose 10% total XP, drop backpack items at 50% and equipped items at 10%. Surviving loot stays on a gravestone (`lápide`) at the death tile and can be recovered by walking there.
 - Global Depot is shared, saved per character, and usable only in Safe Village.
@@ -519,3 +517,30 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 - `adventure/story.ts` holds the 12 chapters. `or` lets a secret finish a chapter, `secret` asks for one.
 - `content/mysteries.ts` and `adventure/mysteries.ts`: braziers, bells, slabs, the king's name. Speaking the name writes `name:spoken` in `progress.secrets`; that opens the rifts to the turned world.
 - The turned world is the isles rotated by half a turn, with its own zones (`turned_*`), echoes (`creatures4.ts`) and colours (`turned()` in `figures/floor.ts`).
+
+## Free combat
+
+- `src/game/battle/engine.ts` is a pure function of the state and the clock: `pulse(state, now, env)` returns the next state and a list of `Happening`s (blows, shots, bursts, words). `useBattle.ts` calls it every 100 ms and hands the happenings to sound, to the picture (`stage.ts`) and to friends (what changed among the monsters, every 400 ms).
+- `arts.ts` holds the 96 spells, 8 classes x 4 places x 3 styles, as data: shape, reach, power, wait and effects. `power` 1 is what a character deals in one second of plain work, so numbers do not need to change with the level (`might.ts`).
+- `progress.arts` holds the pick for each place. Spells open by level (`OPENS`); the trainer sells only lights and spells for friends (`stillTaught`). `schooled` gives the old spells by level to AFK dungeons.
+- `temper.ts` gives each monster a nature: how it moves, what it does and what it says.
+- `scripts/battle-sim.ts` plays real fights with the engine. Use it to measure any change of balance; `scripts/test-battle.ts` holds the floor.
+- Voice: `voice/hearArt.ts`. A name is taken exactly early in the parser and loosely late, so directions are never heard as spells.
+
+## The 2.5D picture
+
+- `art3d/world.ts` (three.js, its own chunk) draws land, buildings and figures with a tilted flat camera (`art/lens.ts`). `art/render.ts` still paints names, bars and warnings on a second canvas, and light on a third.
+- `magic.ts` has a picture for each spell, made from `sparks.ts` (particles) and `shapes.ts` (blades, rings, beams, domes).
+- `app/look.ts` picks the picture: 2.5D on computers, classic on phones, and classic if WebGL fails. `World3` lowers its own quality when frames are slow.
+- `art/artIcons.ts` paints the icon of each spell on a canvas the first time it is shown.
+- `player/pace.ts` sets how long a step takes from level, ground and haste, as Tibia does.
+
+## Exploring
+
+- `adventure/explore.ts`: `progress.charted` keeps the squares of the map that are open, six to a letter. Walking, lookouts, bought maps, quests (`MAP_GIFTS`) and drawing (Cartography) open them. Only a drawn map shows gathering spots.
+- Three torn pieces make a riddle that leads to one of the buried chests; `content/pages.ts` holds the lost pages.
+
+## Gathering alone
+
+- `startToil` / `endToil` in `player/gathering.ts`: from a city, much slower than by hand, 10 hours at most, into the Depot. The clock does the work, so the game may be closed.
+- By hand, `strikeWell` pays more when Space comes at the right moment.

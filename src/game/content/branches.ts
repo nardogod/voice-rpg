@@ -260,8 +260,8 @@ export const BRANCHES: Record<BranchId, BranchDef> = {
     vocation: "archer",
     name: "Hunter",
     namePt: "Caçador",
-    summary: "Shoots from afar and acts three times a turn, with lighter shots.",
-    summaryPt: "Atira de longe e age três vezes por turno, com tiros mais leves.",
+    summary: "Shoots from afar, fast, and never stops moving.",
+    summaryPt: "Atira de longe, rápido, sem parar de se mover.",
     starterWeapon: ITEMS.hunter_bow,
     spells: [
       {

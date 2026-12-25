@@ -168,13 +168,14 @@ class Round {
     if (art.power > 0 && art.shape !== "rush" && this.on("next")) { raw *= 2; this.b.buffs.next = 0; }
     if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4; mind.dot = undefined; }
     const done = raw > 0 ? this.harm(uid, raw, art.element) : 0;
-    if (fx.drain && done > 0) this.gulp(done * 0.35);
+    const sips = (fx.drain ? 0.35 : 0) + perkSum(this.p, "leech") / 100;
+    if (sips > 0 && done > 0) this.gulp(done * sips);
     this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: art.slot >= 3 ? 2 : 1, uid, art: art.id });
     if (!this.get(uid)) return;
     const { now } = this;
     if (fx.dot) mind.dot = { until: now + 4200, next: now + 1000, each: unitOf(this.p) * 0.2 * fx.dot, color: art.color };
     for (const ail of ["slow", "weak", "mark"] as const) if (fx[ail]) mind[ail] = now + 4000;
-    for (const ail of ["stun", "root", "blind"] as const) if (fx[ail]) mind[ail] = Math.max(mind[ail] ?? 0, now + fx[ail]! * (boss ? 400 : 1000));
+    for (const ail of ["stun", "root", "blind"] as const) if (fx[ail]) mind[ail] = Math.max(mind[ail] ?? 0, now + fx[ail]! * (boss ? 400 : 1000) * (ail === "stun" ? 1 + perkSum(this.p, "stun") / 100 : 1));
     if (fx.stun) this.b.coming = this.b.coming.filter((c) => c.kind !== "trick" || c.uid !== uid);
     if (fx.fear && !boss) mind.fear = now + 1600;
     if ((fx.push || fx.pull) && !boss) this.shove(monster, fx.push ? 2 : -3);
@@ -208,6 +209,8 @@ class Round {
     if (this.on("reflect") && uid) { this.harm(uid, much * 1.4 + unitOf(p) * 0.3, "earth"); much *= 0.65; }
     this.lose(Math.max(1, Math.round(much)), uid);
     if (this.p.dead) return;
+    const thorns = perkSum(p, "thorns");
+    if (thorns > 0 && uid && !trick) this.harm(uid, thorns, "physical");
     const trained = trainShielding(this.p, this.env.lang);
     this.s.player = trained.player;
     if (monster && natureOf(monster.templateId).has("leech") && this.get(uid!)) this.set(uid!, { hp: Math.min(monster.maxHp, this.get(uid!)!.hp + Math.round(monster.maxHp * 0.03)) });
@@ -359,6 +362,8 @@ function own(r: Round, art: Art): void {
   if (fx.hide) { r.b.foes = {}; r.b.coming = r.b.coming.filter((c) => c.kind !== "trick"); r.s.activeMonsterUid = null; }
 }
 
+/** What gear and masteries give back each second. */
+const manaOf = (p: PlayerState): number => Math.round((Object.values(p.equipment).reduce((sum: number, item) => sum + (item?.manaRegen ?? 0), 0) + perkSum(p, "mana")) / 2);
 const quiet = (b: Battle, now: number) => Object.keys(b.foes).length === 0 && b.zones.length === 0 && b.coming.length === 0 && b.pets.length === 0 && !b.wanted && !b.chase && !lasts(b.buffs.regen, now) && !b.dot;
 
 /** Everything that happened since the last time: some ten times a second. Returns the same state when nothing did. */
@@ -380,7 +385,9 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
   if (b.tick <= now) {
     b.tick = now + 1000;
     if (r.on("regen")) r.heal(0.07, true);
-    if (r.p.mana < r.p.maxMana) r.hero({ mana: Math.min(r.p.maxMana, r.p.mana + Math.max(1, Math.round(r.p.maxMana * 0.018))) });
+    if (r.p.mana < r.p.maxMana) r.hero({ mana: Math.min(r.p.maxMana, r.p.mana + Math.max(1, Math.round(r.p.maxMana * 0.018)) + manaOf(r.p)) });
+    const calmly = perkSum(r.p, "regen");
+    if (calmly > 0 && r.p.hp < r.p.maxHp) r.hero({ hp: Math.min(r.p.maxHp, r.p.hp + Math.max(1, Math.round((r.p.maxHp * calmly) / 200))) });
   }
   if (b.dot) { if (b.dot.next <= now) { const { each } = b.dot; b.dot.next += 1000; r.lose(Math.max(1, Math.round(each)), null); } if (b.dot && b.dot.until <= now) b.dot = undefined; }
   if (r.p.dead) return done(r);

@@ -55,7 +55,7 @@ export function SituationBar({ app }: { app: App }) {
               ? `${getZoneName(getZoneAt(game.player.x, game.player.y), "pt")}. Aqui dentro ninguém ataca você.`
               : `${getZoneName(getZoneAt(game.player.x, game.player.y), "en")}. Nobody attacks you in here.`
             : lang === "pt"
-              ? "Clique em um monstro ou aperte Tab para lutar."
+              ? "Toque em um monstro ou aperte Tab para lutar."
               : "Click a monster or press Tab to fight."}
         </span>
       )}

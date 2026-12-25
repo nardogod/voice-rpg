@@ -30,12 +30,12 @@ check(pathTo(player, [], player.x, player.y) === null && pathTo(player, [], play
 const elder = NPCS[0];
 const talk = pathTo(player, [], elder.x, elder.y)!;
 check(follow(talk).at(-1)!.join() === `${elder.x},${elder.y}`, "a click on somebody walks into them, which opens the talk");
-const at = { ...player, ...spot("vale", 11, 8) };
-const straight = pathTo(at, [], ...v(15, 8));
-const around = pathTo(at, [foe(13, 7)], ...v(15, 8));
-if (straight && around) check(around.length > straight.length || follow(around, at.x, at.y).every(([x, y]) => Math.abs(x - v(13, 7)[0]) + Math.abs(y - v(13, 7)[1]) > 1), "it walks around a monster in the way", around);
+const at = { ...player, ...spot("vale", 11, 17) };
+const straight = pathTo(at, [], ...v(15, 17));
+const around = pathTo(at, [foe(13, 17)], ...v(15, 17));
+check(Boolean(straight && around) && follow(around!, at.x, at.y).every(([x, y]) => x !== v(13, 17)[0] || y !== v(13, 17)[1]), "it walks around a monster in the way", around);
 check(pathTo(player, [foe(10, 8)], ...v(13, 11)) !== null, "a monster in the only gate does not leave the click without an answer");
-check(pathTo(at, [foe(13, 7)], ...v(13, 7)) !== null, "a click on a monster goes to it");
+check(pathTo(at, [foe(13, 17)], ...v(13, 17)) !== null, "a click on a monster goes to it");
 const nodes = GATHER_NODES.filter((node) => canStepOn(player, node.x, node.y));
 check(nodes.length > 0, "gathering spots can be stood on");
 const goal = spot("mirage", 12, 7);

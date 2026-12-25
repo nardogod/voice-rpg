@@ -66,7 +66,7 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
     item.atkBonus ? `ATK +${item.atkBonus}` : "",
     item.spellBonus ? `MAG +${item.spellBonus}` : "",
     item.power ? `${powerName(player)} +${item.power}` : "",
-    item.manaRegen ? `+${item.manaRegen} MP/${lang === "pt" ? "turno" : "turn"}` : "",
+    item.manaRegen ? `+${item.manaRegen} MP/2 s` : "",
     item.stun ? `${lang === "pt" ? "Atordoa" : "Stuns"} ${stunChance(player, item)}%` : "",
     ...Object.entries(item.resist ?? {}).map(([element, share]) => `${lang === "pt" ? "Resiste a" : "Resists"} ${ELEMENT_NAMES[element as DamageElement][lang].toLowerCase()} ${share}%`),
     item.thorns ? `${lang === "pt" ? "Espinhos" : "Thorns"} ${item.thorns}` : "",

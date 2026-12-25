@@ -1,3 +1,4 @@
+import { fighting } from "../battle/state";
 import { TILE_GRID, isRoom } from "../content/data";
 import { getZoneAt, isCityZone, isWalkable } from "../helpers";
 import { defOf, dropRun, isCrawlMonster, outsideOf } from "./crawl";
@@ -33,7 +34,7 @@ export function takePortal(state: GameState, lang: Lang, now = Date.now()): { ok
   const no = (ptText: string, enText: string) => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
   const { player } = state;
   if (!portalOpen(state, now)) return no("Não há portal aberto. O Retorno abre um.", "There is no open portal. Recall opens one.");
-  if (state.activeMonsterUid || player.run) return no("O portal fica na cidade.", "The portal is in the city.");
+  if (fighting(state) || player.run) return no("O portal fica na cidade.", "The portal is in the city.");
   if (!isCityZone(player.x, player.y)) return no("O portal fica na cidade.", "The portal is in the city.");
   const { portal, ...progress } = player.progress;
   const { paused, ...traveller } = player;

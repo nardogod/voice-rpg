@@ -20,7 +20,7 @@ import type { LightState,
 } from "../types";
 
 /** Raised whenever the map or the monsters move, so an old open tab never shares a room with a new one. */
-export const MULTIPLAYER_PREFIX = "nardogod-voice-rpg/v3";
+export const MULTIPLAYER_PREFIX = "nardogod-voice-rpg/v4";
 export const DEFAULT_WORLD_ID = "mundo-1";
 export const PRESENCE_HEARTBEAT_MS = 4000;
 export const STALE_PEER_MS = 15000;

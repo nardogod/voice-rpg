@@ -21,7 +21,7 @@ On iPhone Safari, tap **Ativar Voz (Mãos Livres)**. Recognition starts in the t
 
 Tap **Testar Voz** / **Test Voice** to run a diagnostic: it speaks a TTS confirmation, then **Testar Mic** starts recognition in that tap without moving the character. The card shows API support, live interim text, and the exact error code if the microphone is blocked. Closing the card after a successful mic check starts the game microphone in the same tap so play can continue hands-free.
 
-Examples: `leste`, `sul`, `10 passos à esquerda`, `10 passos ao sul`, `abrir mapa`, `fechar mapa`, `bola de fogo`, `atacar com Espada Vorpal`.
+Examples: `leste`, `sul`, `10 passos à esquerda`, `10 passos ao sul`, `abrir mapa`, `fechar mapa`, `flama`, `atacar`.
 
 The 2D screen has fixed edge labels: Norte on top, Sul on the bottom, Leste on the right, and Oeste on the left. Spoken directions such as `leste`, `leste 3`, and `3 passos ao leste` still move the character.
 
@@ -35,11 +35,11 @@ Online mode is on by default. The game joins `mundo-1` over free public MQTT Web
 
 Co-op parties use `convidar grupo <nome>`, `aceitar grupo`, and `sair do grupo`. Healers can cast `exura sio` on a party member, Guardians can `exeta res` to taunt nearby monsters, and two players can open a safe trade with `trocar com <nome>`.
 
-Create a character with a custom name and one of the 8 branches. After the first save, the start screen shows the character roster and `+ Criar Novo Personagem`. `TEST_ALLOW_VOCATION_SWITCH` in `src/game/content/config.ts` is currently `true` for playtesting: in Safe Village you can switch branches with `"mudar para mago"`, `"escolher berserker"`, and the other branch commands, or with the `[Modo Teste] Trocar Vocação` picker. Set the flag to `false` to restore the permanent-vocation lock. Use-based skills (`Sword`, `Axe`, `Club`, `Distance`, `Shielding`, `Magic Level`) train as you fight. Open `Habilidades e Magias` or say `abrir habilidades` to see your skills and spells. Every character starts knowing only `Exura`. Other vocation spells are learned from `Mestre de Magias` in town with `aprender <magia>`. Each branch has 8 spells, from level 2 to 12; the ones not learned yet show `???`. In town, say `criar itens` to open the workshop or `criar arco do lobo` to craft by name. At night and underground, light the way with `acender tocha`, `lux`, `lux gran` or `lux gran vis`.
+Create a character with a custom name and one of the 8 branches. After the first save, the start screen shows the character roster and `+ Criar Novo Personagem`. `TEST_ALLOW_VOCATION_SWITCH` in `src/game/content/config.ts` is currently `true` for playtesting: in Safe Village you can switch branches with `"mudar para mago"`, `"escolher berserker"`, and the other branch commands, or with the `[Modo Teste] Trocar Vocação` picker. Set the flag to `false` to restore the permanent-vocation lock. Use-based skills (`Sword`, `Axe`, `Club`, `Distance`, `Shielding`, `Magic Level`) train as you fight. Open `Habilidades e Magias` or say `abrir habilidades` to see your skills and spells. `Mestre de Magias` in town sells lights and spells for friends. In town, say `criar itens` to open the workshop or `criar arco do lobo` to craft by name. At night and underground, light the way with `acender tocha`, `lux`, `lux gran` or `lux gran vis`.
 
-Spells are cast with power words: one word for the weakest (`Flama`), then `Gran` and `Gran Vis` for the stronger ones of the family. The plain names (`bola de fogo`, `exura`) still work. The words live in `src/game/voice/powerWords.ts`.
+Each class has 12 spells in three styles, each with a one-word name (`Flama`, `Vórtex`, `Meteoro`). They open by level and can be mixed freely out of a fight.
 
-In combat you get 2 actions per turn, then the monster also takes 2 actions after 1.3s. `kaitar` / `kite` steps 1 SQM away and attacks. `atacar até o monstro morrer` / `auto atacar` loops basic attacks until the fight ends. `corre leste` / `corre norte 5` walks tile by tile. Say `para`, `parar`, or `chega` to stop auto-walk or auto-attack.
+Fights are in real time. Click a monster to attack; `Tab` changes target, `1` to `5` cast the spells, `Q` and `E` drink potions, `R` flees, `K` opens the spells. Everything can also be said: the name of a spell, `atacar`, `próximo alvo`, `estilo fogo`. `corre leste` walks until `para`.
 
 ## Story, quests and music
 

@@ -1,3 +1,4 @@
+import { fighting } from "../battle/state";
 import { tryAddGold, tryAddItem } from "../player/capacity";
 import { ITEMS, MONSTERS } from "../content/data";
 import { rollDrops } from "../content/drops";
@@ -183,7 +184,6 @@ export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId
   const { player } = state;
   const no = (ptText: string, enText: string): Result => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
   if (player.dead || player.run) return no("Você já está em uma masmorra.", "You are already in a dungeon.");
-  if (state.activeMonsterUid) return no("Termine a luta antes de entrar.", "Finish the fight before going in.");
   const def = doorBeside(player);
   if (!def) return no("Não há entrada de masmorra ao seu lado.", "There is no dungeon door next to you.");
   const follows = open && open.crawl === def.id && now < open.openedAt + DOOR_MS ? open : null;
@@ -239,7 +239,7 @@ export function quitCrawl(state: GameState, lang: Lang): Result {
   const pt = lang === "pt";
   if (!state.player.run) return { ok: false, state, message: pt ? "Você não está em uma masmorra." : "You are not in a dungeon." };
   if (isCleared(state.player) && !state.player.run.group) return openChest(state, lang);
-  if (state.activeMonsterUid) return { ok: false, state, message: pt ? "REGRA BLOQUEADA: Não dá para desistir no meio da luta." : "RULE BLOCKED: You cannot give up in the middle of a fight." };
+  if (fighting(state)) return { ok: false, state, message: pt ? "REGRA BLOQUEADA: Não dá para desistir no meio da luta." : "RULE BLOCKED: You cannot give up in the middle of a fight." };
   const inTime = leaveInTime(state, lang);
   if (inTime) return inTime;
   return { ok: true, state: outside(state), message: pt ? "Você desistiu. A chave e tudo o que estava no baú ficaram para trás." : "You gave up. The key and everything in the chest stay behind." };

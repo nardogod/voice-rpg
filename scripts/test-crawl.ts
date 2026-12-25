@@ -1,3 +1,4 @@
+import { CALM, fresh } from "../src/game/battle/state.ts";
 import { fromOldMap as old } from "../src/game/content/world.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
@@ -35,7 +36,7 @@ check(!sealCrawl(inside, "pt", now + DOOR_MS - 1).ok && leaveInTime(inside, "pt"
 const sealed = sealCrawl(inside, "pt", now + DOOR_MS).state;
 const quit = quitCrawl(sealed, "pt");
 check(quit.ok && keysOf(quit.state.player) === 0 && goldFromStacks(quit.state.player.inventory) === 0, "giving up loses the key and brings nothing");
-check(!quitCrawl({ ...sealed, activeMonsterUid: "crawl_1a" }, "pt").ok, "nobody gives up in the middle of a fight");
+check(!quitCrawl({ ...sealed, battle: { ...CALM, foes: { crawl_1a: fresh(now) } } }, "pt").ok, "nobody gives up in the middle of a fight");
 
 let state = sealed;
 const slay = (uid: string) => {

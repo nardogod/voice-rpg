@@ -28,7 +28,7 @@ const one = takeGround(field, "health_potion", "pt", now);
 check(one.ok && has(one.player, "health_potion") === 3 && has(one.player, "orc_helmet") === 0 && groundHere(one.player, now).length === 1, "one kind at a time", one.message);
 const all = takeGround(field, null, "pt", now);
 check(has(all.player, "orc_helmet") === 1 && groundHere(all.player, now).length === 0 && all.player.progress.ground === undefined, "or everything at once");
-check(!takeGround({ ...field, x: field.x + 14 }, null, "pt", now).ok && groundHere({ ...field, x: field.x + 14 }, now).length === 0, "not from out of sight");
+check(!takeGround({ ...field, x: field.x + 20 }, null, "pt", now).ok && groundHere({ ...field, x: field.x + 20 }, now).length === 0, "not from out of sight");
 check(groundHere(field, now + GROUND_MS + 1).length === 0 && !takeGround(field, null, "pt", now + GROUND_MS + 1).ok, "gone after ten minutes");
 check(groundHere(leaveGround(field, "orc_helmet", "pt", now).player, now).length === 1 && groundHere(leaveGround(field, null, "pt", now).player, now).length === 0, "leaving one or all");
 const many = putOnGround(hero, "orc_armor", 40, hero, now);

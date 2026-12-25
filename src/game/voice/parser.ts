@@ -752,7 +752,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     };
   }
 
-  if (/\b(atacar|attack|bater|hit|lutar|fight)\b/.test(norm)) {
+  if (/\b(atacar|ataque|ataca|attack|bater|bate|matar|mata|hit|kill|lutar|luta|fight)\b/.test(norm)) {
     return { type: "attack" };
   }
 
@@ -780,7 +780,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     type: "blocked",
     reason:
       curLang === "pt"
-        ? `Comando não reconhecido: "${cleaned}". Tente: norte, sul, leste, oeste, bolsa, atacar, bola de fogo, poção, fugir.`
+        ? `Comando não reconhecido: "${cleaned}". Tente: norte, sul, leste, oeste, bolsa, atacar, curar, poção, fugir.`
         : `Unrecognized command: "${cleaned}". Try: north, south, east, west, bag, attack, fireball, potion, flee.`,
   };
 }

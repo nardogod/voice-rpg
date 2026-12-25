@@ -336,11 +336,11 @@ export function useOnline(app: State & Feedback) {
         if (message.targetId !== playerIdRef.current || !partyRef.current.memberIds.includes(message.id)) return;
         const pt = langRef.current === "pt";
         const said = {
-          ward: pt ? "protegeu você: metade do dano por 3 turnos." : "shields you: half damage for 3 turns.",
-          bless: pt ? "abençoou você: +50% de dano por 3 turnos." : "blesses you: +50% damage for 3 turns.",
+          ward: pt ? "protegeu você: metade do dano por 6 segundos." : "shields you: half damage for 6 seconds.",
+          bless: pt ? "abençoou você: +50% de dano por 6 segundos." : "blesses you: +50% damage for 6 seconds.",
           cleanse: pt ? "tirou o veneno e a teia de você." : "clears poison and web from you.",
-          regen: pt ? "deixou você se curando por 3 turnos." : "leaves you healing for 3 turns.",
-          prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 10 turnos.` : `covered you with a Prism: ${message.amount}% less magic for 10 turns.`,
+          regen: pt ? "deixou você se curando por 6 segundos." : "leaves you healing for 6 seconds.",
+          prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 6 segundos.` : `covered you with a Prism: ${message.amount}% less magic for 6 seconds.`,
           revive: pt ? "levantou você! O XP perdido voltou, e seus itens estão na lápide." : "raised you! Your lost XP is back, and your items are in the gravestone.",
         }[message.aid];
         const state = gameRef.current;
