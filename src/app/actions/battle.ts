@@ -1,6 +1,6 @@
-import { ARTS } from "../../game/battle/arts";
+import { ARTS, MAX_RANK, RANK_COST, STYLES, trailArts } from "../../game/battle/arts";
 import { aimAt, cast, nextTarget, type Happening } from "../../game/battle/engine";
-import { battleOf, CALM, fighting, kit } from "../../game/battle/state";
+import { artPoints, battleOf, CALM, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
 import { opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
 import { MONSTERS, STARTER_SPELL } from "../../game/content/data";
@@ -9,7 +9,7 @@ import { spellFxKind, spellPower } from "../../game/art/fx";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { trainMagic } from "../../game/player/skills";
 import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells";
-import { playBlockedSfx, playSpellSfx, playStepSfx, playUiSfx } from "../../game/audio/sfx";
+import { playBlockedSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playUiSfx } from "../../game/audio/sfx";
 import type { GameState } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
 
@@ -38,33 +38,67 @@ export function aim(ctx: ActionContext, uid?: string, next = false): GameState {
 }
 
 /** Casts a spell of the bar. */
-export function castArt(ctx: ActionContext, id: string): GameState {
+export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: number }): GameState {
   const { prev } = ctx;
   const art = ARTS[id];
   if (!art) return prev;
   if (art.branch && art.branch !== prev.player.branch) return no(ctx, `${art.name} é de outra classe.`, `${art.name} belongs to another calling.`);
   if (prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
   const lines: string[] = [];
-  const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines));
+  const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point);
   if (why) return no(ctx, why, why);
   return finish(ctx, state, out, lines);
 }
 
-/** Changes which spells are on the bar: any time but in the middle of a fight. */
+/** Takes another trail: any time but in the middle of a fight. The points of the old one wait there. */
 export function setArts(ctx: ActionContext, action: ActionOf<"set_arts">): GameState {
   const { prev } = ctx;
-  if (fighting(prev)) return no(ctx, "Termine a luta antes de trocar as magias.", "Finish the fight before changing spells.");
-  const arts = [0, 1, 2, 3].map((slot) => {
-    const old = prev.player.progress.arts?.[slot] ?? 0;
-    const want = action.picks[slot] ?? old;
-    const art = ARTS[`${prev.player.branch}_${slot}${want}`];
-    return art && prev.player.level >= opensAt(art) ? want : old;
-  });
-  const player = { ...prev.player, progress: { ...prev.player.progress, arts } };
-  const names = kit(player).slice(0, 4).filter((art) => art !== null).map((art) => art.name).join(", ");
-  ctx.spoken = ctx.curLang === "pt" ? `Suas magias: ${names}.` : `Your spells: ${names}.`;
+  const trail = action.picks.find((pick) => pick !== undefined);
+  if (trail === undefined || !STYLES[prev.player.branch][ctx.curLang][trail]) return prev;
+  if (fighting(prev)) return no(ctx, "Termine a luta antes de trocar de trilha.", "Finish the fight before changing trails.");
+  const player = { ...prev.player, progress: { ...prev.player.progress, arts: [trail] } };
+  const { left } = artPoints(player);
+  const name = STYLES[player.branch][ctx.curLang][trail];
+  ctx.spoken = ctx.curLang === "pt" ? `Trilha: ${name}.${left > 0 ? ` Você tem ${left} ${left === 1 ? "ponto" : "pontos"} para usar.` : ""}` : `Trail: ${name}.${left > 0 ? ` You have ${left} ${left === 1 ? "point" : "points"} to use.` : ""}`;
   ctx.queueSfx(playUiSfx);
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+}
+
+/** Puts points into a spell of the trail. */
+export function rankArt(ctx: ActionContext, id: string): GameState {
+  const { prev } = ctx;
+  const art = ARTS[id];
+  if (!art || !kit(prev.player).some((entry) => entry?.id === id)) return no(ctx, "Essa magia ainda não é sua.", "That spell is not yours yet.");
+  const rank = rankOf(prev.player, id);
+  if (rank >= MAX_RANK) return no(ctx, `${art.name} já está no máximo.`, `${art.name} is already at its best.`);
+  const cost = RANK_COST[rank];
+  if (artPoints(prev.player).left < cost) return no(ctx, cost > 1 ? `Este passo custa ${cost} pontos. Suba de nível para ganhar mais.` : "Sem pontos. Você ganha um por nível.", cost > 1 ? `This step costs ${cost} points. Level up to earn more.` : "No points left. You earn one a level.");
+  const player = { ...prev.player, progress: { ...prev.player.progress, ranks: { ...prev.player.progress.ranks, [id]: rank + 1 } } };
+  ctx.spoken = ctx.curLang === "pt" ? `${art.name} subiu para ${rank + 1}.` : `${art.name} is now ${rank + 1}.`;
+  ctx.queueSfx(playSkillUpSfx);
+  return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+}
+
+/** Takes back every point of the trail, to put them somewhere else. */
+export function resetArts(ctx: ActionContext): GameState {
+  const { prev } = ctx;
+  if (fighting(prev)) return no(ctx, "Termine a luta antes.", "Finish the fight first.");
+  const mine = new Set([...trailArts(prev.player.branch, trailOf(prev.player)).map((art) => art.id), "vita"]);
+  const ranks = Object.fromEntries(Object.entries(prev.player.progress.ranks ?? {}).filter(([id]) => !mine.has(id)));
+  const player = { ...prev.player, progress: { ...prev.player.progress, ranks } };
+  ctx.spoken = ctx.curLang === "pt" ? "Pontos de volta. Distribua de novo." : "Points are back. Put them where you like.";
+  ctx.queueSfx(playUiSfx);
+  return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+}
+
+/** Whether the character walks after the target by itself, or stands and fights. */
+export function chaseMode(ctx: ActionContext): GameState {
+  const { prev } = ctx;
+  const stand = !prev.player.progress.stand;
+  const { stand: _old, ...rest } = prev.player.progress;
+  ctx.spoken = ctx.curLang === "pt" ? (stand ? "Parado: você não segue o alvo." : "Seguindo: você anda atrás do alvo.") : stand ? "Standing: you do not follow the target." : "Following: you walk after the target.";
+  ctx.queueSfx(playUiSfx);
+  return { ...prev, player: { ...prev.player, progress: stand ? { ...rest, stand: true } : rest }, battle: { ...battleOf(prev), chase: stand ? undefined : (battleOf(prev).prey ?? undefined), byHand: 0 }, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
 
 /** One step away from the target, still facing it. */
@@ -74,7 +108,7 @@ export function kite(ctx: ActionContext): GameState {
   const step = foe ? findKiteStep(prev.player, foe, prev.monsters) : null;
   if (!step || !canStepOn(prev.player, step.x, step.y)) return no(ctx, "Não há para onde recuar.", "There is nowhere to step back.");
   ctx.queueSfx(playStepSfx);
-  return { ...prev, player: { ...prev.player, x: step.x, y: step.y, facing: step.dir }, battle: { ...battleOf(prev), chase: undefined, wanted: undefined } };
+  return { ...prev, player: { ...prev.player, x: step.x, y: step.y, facing: step.dir }, battle: { ...battleOf(prev), chase: undefined, wanted: undefined, byHand: Date.now() + 1500 } };
 }
 
 /** Stops striking and chasing. Whoever runs far enough is left alone. */
@@ -83,7 +117,7 @@ export function letGo(ctx: ActionContext): GameState {
   const back = kit(prev.player).find((art) => art && (art.shape === "back" || art.fx.hide));
   if (back && fighting(prev) && (battleOf(prev).ready[back.id] ?? 0) <= Date.now()) return castArt(ctx, back.id);
   ctx.spoken = fighting(prev) ? (ctx.curLang === "pt" ? "Corra! Longe o bastante, eles desistem." : "Run! Far enough, they give up.") : ctx.curLang === "pt" ? "Ninguém está atrás de você." : "Nobody is after you.";
-  return { ...prev, activeMonsterUid: null, battle: { ...battleOf(prev), chase: undefined, wanted: undefined } };
+  return { ...prev, activeMonsterUid: null, battle: { ...battleOf(prev), chase: undefined, wanted: undefined, prey: undefined } };
 }
 
 /** Spells outside the bar: the lights, and the first heal under its old name. */

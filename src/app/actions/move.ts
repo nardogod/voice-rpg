@@ -26,7 +26,7 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
     return prev;
   }
   // Whoever takes a step decides where to go: nothing pulls the character towards its target any more.
-  const battle = prev.battle && (prev.battle.chase || prev.battle.wanted) ? { ...prev.battle, chase: undefined, wanted: undefined } : prev.battle;
+  const battle = prev.battle && (prev.battle.chase || prev.battle.wanted || prev.battle.prey) ? { ...prev.battle, chase: undefined, wanted: undefined, byHand: Date.now() + 900 } : prev.battle;
   const inFight = fighting(prev);
 
   let cx = prev.player.x;

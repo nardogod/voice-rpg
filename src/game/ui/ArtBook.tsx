@@ -1,52 +1,71 @@
-import { artsOf, OPENS, opensAt, PRICE, STYLES } from "../battle/arts";
+import { MAX_RANK, PLACES, PRICE, RANK_COST, STYLES, VITA, grown, opensAt, trailArts, type Art } from "../battle/arts";
+import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { SHAPE_NAMES } from "../battle/look";
-import { kit } from "../battle/state";
+import { artPoints, rankOf, trailOf } from "../battle/state";
 import { ArtIcon } from "../art/spellIcons";
+import { magicSkillBonus } from "../player/skills";
 import type { Lang, PlayerState } from "../types";
 
-const PLACES = { pt: ["Ataque principal", "Ataque de área ou controle", "Defesa e movimento", "Suprema"], en: ["Main attack", "Area or control", "Defence and movement", "Ultimate"] };
-
-/** Where a player decides how the calling is played: a whole style at once, or one spell for each place. */
-export function ArtBook({ player, lang, fighting, onPick }: { player: PlayerState; lang: Lang; fighting: boolean; onPick: (picks: (number | undefined)[]) => void }) {
+const seconds = (n: number, pt: boolean) => `${n.toLocaleString(pt ? "pt-BR" : "en")} s`;
+/** What the next step brings, in a few words. */
+function nextStep(art: Art, rank: number, lang: Lang): string {
   const pt = lang === "pt";
-  const worn = kit(player);
-  const list = artsOf(player.branch);
+  const [now, then] = [grown(art, rank), grown(art, rank + 1)];
+  const parts: string[] = [];
+  if (art.power > 0) parts.push(pt ? "+12% de força" : "+12% strength");
+  parts.push(`${seconds(now.wait, pt)} → ${seconds(then.wait, pt)}`);
+  if (then.reach > now.reach) parts.push(pt ? "área maior" : "larger area");
+  if ((then.fx.n ?? 0) > (now.fx.n ?? 0)) parts.push(pt ? "+1 alvo ou aliado" : "+1 target or ally");
+  if (art.power === 0) parts.push(pt ? "dura ou cura mais" : "lasts or heals more");
+  return parts.join(", ");
+}
+
+/** The trail of the character: which of the three, and where its points go. */
+export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { player: PlayerState; lang: Lang; fighting: boolean; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
+  const pt = lang === "pt";
+  const trail = trailOf(player);
+  const { all, left } = artPoints(player);
+  const magic = magicSkillBonus(player);
   return (
     <div className="art-book" data-testid="art-book-window">
-      <p className="muted">{fighting ? (pt ? "Termine a luta para trocar." : "Finish the fight to change.") : pt ? "Escolha um estilo pronto ou misture: uma magia para cada espaço. Trocar é grátis, fora de luta." : "Pick a ready style or mix: one spell for each place. Changing is free, out of a fight."}</p>
+      <p className="muted">{fighting ? (pt ? "Termine a luta para trocar de trilha." : "Finish the fight to change trails.") : pt ? "Escolha uma trilha: você usa só as magias dela. Trocar é grátis fora de luta, e cada trilha guarda os seus pontos." : "Pick a trail: you only use its spells. Changing is free out of a fight, and each trail keeps its own points."}</p>
       <div className="art-styles">
-        {STYLES[player.branch][lang].map((name, pick) => {
-          const mine = list.filter((art) => art.pick === pick);
-          const on = worn.slice(0, 4).every((art) => !art || art.pick === pick);
+        {STYLES[player.branch][lang].map((name, pick) => (
+          <button key={name} type="button" className={`btn${trail === pick ? " btn-primary" : ""}`} data-testid={`style-${pick}`} disabled={fighting} aria-pressed={trail === pick} onClick={() => onPick([pick])}>
+            <span className="art-row">{trailArts(player.branch, pick).map((art) => <ArtIcon key={art.id} id={art.id} size={26} />)}</span>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div className="art-points">
+        <strong data-testid="art-points">{pt ? `Pontos: ${left} de ${all}` : `Points: ${left} of ${all}`}</strong>
+        <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível vale ${MAGIC_STEP * 100}%.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each level is worth ${MAGIC_STEP * 100}%.`}</span>
+        <button type="button" className="btn btn-compact" data-testid="art-reset" disabled={fighting || left === all} onClick={onReset}>{pt ? "Devolver pontos" : "Take points back"}</button>
+      </div>
+      <div className="art-choices">
+        {[...trailArts(player.branch, trail), VITA].map((base, i) => {
+          const rank = rankOf(player, base.id);
+          const art = grown(base, rank);
+          const shut = player.level < opensAt(base);
+          const cost = rank < MAX_RANK ? RANK_COST[rank] : 0;
+          const slot = PLACES[i] ?? base.slot;
           return (
-            <button key={name} type="button" className={`btn${on ? " btn-primary" : ""}`} data-testid={`style-${pick}`} disabled={fighting} onClick={() => onPick([pick, pick, pick, pick])}>
-              <span className="art-row">{mine.map((art) => <ArtIcon key={art.id} id={art.id} size={28} />)}</span>
-              {name}
-            </button>
+            <div key={art.id} className={`art-choice${shut ? " is-shut" : ""}${rank > 1 ? " is-on" : ""}`} data-testid={`spell-${art.id}`}>
+              <ArtIcon id={art.id} size={44} />
+              <span>
+                <strong><kbd>{i + 1}</kbd> {art.name}{base.slot === 3 || base.slot === 7 ? <b className="art-grand">{pt ? "suprema" : "ultimate"}</b> : null}</strong>
+                <em>{shut ? `${pt ? "Abre no nível" : "Opens at level"} ${opensAt(base)}` : `${SHAPE_NAMES[art.shape][lang]} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
+                <span>{art.text[lang]}</span>
+                <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
+                  <i>{Array.from({ length: MAX_RANK }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
+                  {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost} title={nextStep(base, rank, lang)} onClick={() => onRank(art.id)}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
+                </span>
+                {rank < MAX_RANK && !shut ? <small>{pt ? "Próximo: " : "Next: "}{nextStep(base, rank, lang)}</small> : null}
+              </span>
+            </div>
           );
         })}
       </div>
-      {PLACES[lang].map((title, slot) => (
-        <section key={title}>
-          <h3 className="skill-section">{slot + 1}. {title} <small>{Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP</small></h3>
-          <div className="art-choices">
-            {list.filter((art) => art.slot === slot).map((art) => {
-              const shut = player.level < opensAt(art);
-              const on = worn[slot]?.id === art.id;
-              return (
-                <button key={art.id} type="button" className={`art-choice${on ? " is-on" : ""}${shut ? " is-shut" : ""}`} data-testid={`pick-${art.id}`} disabled={shut || fighting} aria-pressed={on} onClick={() => onPick(OPENS.map((_, i) => (i === slot ? art.pick : undefined)))}>
-                  <ArtIcon id={art.id} size={36} />
-                  <span>
-                    <strong>{art.name}</strong>
-                    <em>{shut ? `${pt ? "Nível" : "Level"} ${opensAt(art)}` : `${SHAPE_NAMES[art.shape][lang]} · ${art.wait} s`}</em>
-                    <span>{art.text[lang]}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      ))}
     </div>
   );
 }

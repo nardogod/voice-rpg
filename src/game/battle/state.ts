@@ -1,4 +1,4 @@
-import { ARTS, OPENS, VITA, type Art } from "./arts";
+import { ARTS, MAX_RANK, RANK_COST, VITA, grown, opensAt, trailArts, type Art } from "./arts";
 import type { GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
@@ -46,6 +46,12 @@ export interface Battle {
   pets: Pet[];
   /** Asked for from too far away: it is cast as soon as the character gets there. */
   wanted?: string;
+  /** Where the mouse was when it was asked for. */
+  wantedAt?: { x: number; y: number };
+  /** Until then the character is being walked by hand, and does not run after the target. */
+  byHand?: number;
+  /** The monster the player picked: only that one is followed. */
+  prey?: string;
   /** The monster the player clicked: a melee fighter walks up to it. */
   chase?: string;
   tick: number;
@@ -56,14 +62,20 @@ export const CALM: Battle = { foes: {}, ready: {}, breath: 0, swing: 0, step: 0,
 export const battleOf = (state: Pick<GameState, "battle">): Battle => state.battle ?? CALM;
 export const lasts = (moment: number | undefined, now: number): boolean => moment !== undefined && moment > now;
 
-/** The spell on each place, or null while the place is still shut. */
+/** The trail the character follows: 0, 1 or 2. */
+export const trailOf = (player: PlayerState): number => player.progress?.arts?.[0] ?? 0;
+export const rankOf = (player: PlayerState, id: string): number => Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[id] ?? 1));
+/** A spell as this character casts it, with the points put into it. */
+export const artFor = (player: PlayerState, id: string): Art => grown(ARTS[id], rankOf(player, id));
+/** The nine keys of the bar, or null while the place is still shut. */
 export function kit(player: PlayerState): (Art | null)[] {
-  const picks = player.progress?.arts ?? [];
-  return [...OPENS.map((levels, slot) => {
-    if (player.level < levels[0]) return null;
-    const pick = picks[slot] ?? 0;
-    return ARTS[`${player.branch}_${slot}${player.level >= (levels[pick] ?? 99) ? pick : 0}`];
-  }), VITA];
+  return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) ? artFor(player, art.id) : null));
+}
+/** One point a level from the second on. What was put into another trail is waiting there and does not count. */
+export function artPoints(player: PlayerState): { all: number; spent: number; left: number } {
+  const all = Math.max(0, player.level - 1);
+  const spent = [...trailArts(player.branch, trailOf(player)), VITA].reduce((sum, art) => sum + RANK_COST.slice(0, rankOf(player, art.id)).reduce<number>((a, b) => a + b, 0), 0);
+  return { all, spent, left: Math.max(0, all - spent) };
 }
 /** In a fight: something is after the player, or was a moment ago. */
 export const fighting = (state: Pick<GameState, "battle" | "activeMonsterUid">): boolean => Object.keys(battleOf(state).foes).length > 0;

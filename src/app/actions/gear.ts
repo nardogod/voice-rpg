@@ -190,7 +190,7 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
   };
   const iName = curLang === "pt" ? found.item.namePt : found.item.name;
   if (found.item.healHp) {
-    pushFx(prev.player.x, prev.player.y, `+${found.item.healHp}`, "#16a34a");
+    pushFx(prev.player.x, prev.player.y, String(found.item.healHp), "#16a34a", "heal");
     pushCombatFx("heal_sparkles", prev.player.x, prev.player.y, prev.player.x, prev.player.y);
   }
   if (found.item.healMana) {

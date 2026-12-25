@@ -5,7 +5,7 @@ import { type MultiplayerTransport, presenceFromPlayer } from "../../game/online
 import { playLevelUpSfx, resumeAudioContext } from "../../game/audio/sfx";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
 import { bothConfirmed, executeTradeSwap, type TradeSession } from "../../game/online/trade";
-import type { CombatFxKind, GameState, Lang, LogEntry, PlayerState } from "../../game/types";
+import type { CombatFxKind, FloatingFx, GameState, Lang, LogEntry, PlayerState } from "../../game/types";
 import type { State } from "./useGameState";
 
 /** How the game answers: voice, effects on the map, the log and messages to other players. */
@@ -57,15 +57,19 @@ export function useFeedback(app: State) {
     [ttsEnabled],
   );
 
-  const pushFx = useCallback((x: number, y: number, text: string, color: string) => {
+  const pushFx = useCallback((x: number, y: number, text: string, color: string, splat?: FloatingFx["splat"]) => {
+    // Stains do not climb over each other: each takes the next free place on the body.
+    const near = splat ? fxRef.current.filter((fx) => fx.splat && Math.abs(fx.x - x) < 0.6 && Math.abs(fx.y - y) < 0.6 && Date.now() - fx.bornAt < 1000) : [];
+    const seat = [0, 1, 2, 3].find((n) => !near.some((fx) => fx.seat === n)) ?? fxIdRef.current % 4;
     fxRef.current.push({
+      ...(splat ? { splat, seat } : {}),
       id: fxIdRef.current++,
       x,
       y,
       text,
       color,
       bornAt: Date.now(),
-      durationMs: 1150,
+      durationMs: splat ? 1250 : 1150,
     });
   }, []);
 

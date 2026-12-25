@@ -1,3 +1,5 @@
+import { SellSpoils } from "./SellSpoils";
+import { isSpoil } from "../player/progress";
 import { capTone, carriedWeight, freeCap, maxCap } from "../player/capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "../player/coins";
 import { countMaterials } from "../player/materials";
@@ -8,7 +10,7 @@ import { ELEMENT_NAMES } from "../combat/elements";
 import type { DamageElement, EquipSlot, InventoryEntry, ItemDef, Lang, MaterialId, PlayerState } from "../types";
 
 /** "craft" holds the materials: they weigh nothing and never take room in the bag. */
-export type HudContainer = "bag" | "craft" | "depot";
+export type HudContainer = "bag" | "craft" | "spoils" | "depot";
 
 export type HudSelection =
   | {
@@ -69,7 +71,7 @@ export function conciseItemStats(item: ItemDef): string {
     if (item.light) return `Luz/Light ${item.light.minutes} min`;
     return item.healHp ? `+${item.healHp} HP` : `+${item.healMana ?? 0} MP`;
   }
-  if (item.kind === "product") return "";
+  if (item.kind === "product") return "Espólio/Spoil";
   if (item.kind === "coin") {
     return `${item.value} gp`;
   }
@@ -104,6 +106,8 @@ interface TibiaHudProps {
   onExpand: () => void;
   onShowBag: () => void;
   onShowCraft: () => void;
+  onShowSpoils: () => void;
+  onSellSpoils: () => void;
   onShowDepot: () => void;
   onEquip: (item: ItemDef) => void;
   onUnequip: (slot: EquipSlot | "ring") => void;
@@ -132,6 +136,8 @@ export function TibiaHud({
   onExpand,
   onShowBag,
   onShowCraft,
+  onShowSpoils,
+  onSellSpoils,
   onShowDepot,
   onEquip,
   onUnequip,
@@ -146,7 +152,8 @@ export function TibiaHud({
   const pt = lang === "pt";
   const showingDepot = inVillage && container === "depot";
   const showingCraft = container === "craft";
-  const containerItems = showingCraft ? [] : splitCoinDisplayStacks(showingDepot ? depot : player.inventory);
+  const showingSpoils = container === "spoils";
+  const containerItems = showingCraft ? [] : splitCoinDisplayStacks(showingDepot ? depot : player.inventory.filter(({ item }) => isSpoil(item) === showingSpoils));
   const pile = showingCraft ? player.progress.materials : showingDepot ? player.progress.stored : {};
   const materials = (Object.keys(MATERIALS) as MaterialId[]).filter((id) => (pile[id] ?? 0) > 0);
   const used = containerItems.length + materials.length;
@@ -303,7 +310,7 @@ export function TibiaHud({
             <div className="tibia-pack-tabs">
               <button
                 type="button"
-                className={`tibia-tab${!showingDepot && !showingCraft ? " is-active" : ""}`}
+                className={`tibia-tab${!showingDepot && !showingCraft && !showingSpoils ? " is-active" : ""}`}
                 onClick={onShowBag}
               >
                 {pt ? "Bolsa" : "Backpack"}
@@ -316,6 +323,15 @@ export function TibiaHud({
                 onClick={onShowCraft}
               >
                 {pt ? "Criação" : "Crafting"}
+              </button>
+              <button
+                type="button"
+                className={`tibia-tab${showingSpoils ? " is-active" : ""}`}
+                data-testid="spoils-tab"
+                title={pt ? "Espólios só servem para vender." : "Spoils are only for selling."}
+                onClick={onShowSpoils}
+              >
+                {pt ? "Espólios" : "Spoils"}
               </button>
               {inVillage ? (
                 <button
@@ -336,8 +352,9 @@ export function TibiaHud({
               ×
             </button>
           </div>
+          {bagOpen && showingSpoils ? <SellSpoils player={player} lang={lang} inVillage={inVillage} onSell={onSellSpoils} /> : null}
           {bagOpen ? (
-            <div className="tibia-slot-grid tibia-pack-grid" data-testid={`pack-${showingCraft ? "craft" : showingDepot ? "depot" : "bag"}`}>
+            <div className="tibia-slot-grid tibia-pack-grid" data-testid={`pack-${showingCraft ? "craft" : showingSpoils ? "spoils" : showingDepot ? "depot" : "bag"}`}>
               {Array.from({ length: slots }, (_, index) => {
                 const entry = containerItems[index];
                 const material = materials[index - containerItems.length];

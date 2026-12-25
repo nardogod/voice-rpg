@@ -84,7 +84,7 @@ export function musicOutput(): { ctx: AudioContext; destination: AudioNode } | n
   return ctx ? { ctx, destination: ctx.destination } : null;
 }
 
-function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+export function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
   const length = Math.max(1, Math.floor(ctx.sampleRate * 0.4));
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
@@ -117,7 +117,7 @@ function applyAdsr(
   g.exponentialRampToValueAtTime(0.0001, start + attack + decay + sustain + Math.max(release, 0.008));
 }
 
-function tone(
+export function tone(
   ctx: AudioContext,
   dest: AudioNode,
   type: OscillatorType,
@@ -145,7 +145,7 @@ function tone(
   osc.stop(start + duration + 0.03);
 }
 
-function noiseBurst(
+export function noiseBurst(
   ctx: AudioContext,
   dest: AudioNode,
   start: number,
@@ -169,7 +169,7 @@ function noiseBurst(
   src.stop(start + duration + 0.02);
 }
 
-function withAudio(play: (ctx: AudioContext, dest: GainNode, now: number) => void) {
+export function withAudio(play: (ctx: AudioContext, dest: GainNode, now: number) => void) {
   try {
     if (!sfxEnabled) return;
     resumeAudioContext();

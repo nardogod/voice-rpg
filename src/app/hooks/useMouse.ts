@@ -12,6 +12,7 @@ import { MONSTERS, npcAt } from "../../game/content/data";
 import { unlockAudio } from "../../game/audio/sfx";
 import { stepMs } from "../../game/player/pace";
 import type { Direction } from "../../game/types";
+import { pointAt } from "../pointer";
 import { windowInTheWay } from "./useWide";
 import type { State } from "./useGameState";
 import type { Walking } from "./useWalking";
@@ -68,6 +69,8 @@ export function useMouse(app: State & Walking) {
   };
 
   const onPoint = (e: PointerEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    pointAt(e.pointerType === "mouse" ? { col: (e.clientX - box.left) / box.width, row: (e.clientY - box.top) / box.height } : null);
     const tile = e.pointerType === "mouse" ? tileOf(e) : null;
     if (!tile) return setPointed(null);
     const { monsters, player } = gameRef.current;
@@ -159,5 +162,5 @@ export function useMouse(app: State & Walking) {
     return true;
   };
 
-  return { pointed, walkTo, onPoint, onStrike, onTap, clearPoint: () => setPointed(null) };
+  return { pointed, walkTo, onPoint, onStrike, onTap, clearPoint: () => { pointAt(null); setPointed(null); } };
 }

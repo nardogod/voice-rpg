@@ -23,8 +23,8 @@ export interface OptionUiContext {
 export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
   const pt = ctx.lang === "pt";
 
-  // The numbers are the keys: 1 to 5 the bar, 6 the weapon.
-  if (ctx.inCombat) return [...ctx.arts.flatMap((art, i) => (art ? [{ n: i + 1, label: art.name, say: String(i + 1) }] : [])), { n: 6, label: pt ? "Atacar" : "Attack", say: "6" }];
+  // The numbers are the keys: 1 to 9 the bar, 10 the weapon.
+  if (ctx.inCombat) return [...ctx.arts.flatMap((art, i) => (art ? [{ n: i + 1, label: art.name, say: String(i + 1) }] : [])), { n: 10, label: pt ? "Atacar" : "Attack", say: "10" }];
 
   let option5 = pt ? "Atacar" : "Attack";
   if (ctx.nearFountain) option5 = pt ? "Curar na Fonte" : "Heal at Fountain";

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { scene, setPicture } from "../look";
+import { mouseSpot } from "../pointer";
 import { renderDeep, renderWorld } from "../../game/art/render";
 import { kit } from "../../game/battle/state";
 import { npcNear } from "../../game/adventure/story";
@@ -35,7 +36,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
       } else if (!e.repeat && !windowInTheWay()) {
         const { player } = gameRef.current;
         const art = kit(player)[Number(e.key) - 1];
-        if (art) return void runAction({ type: "art", id: art.id });
+        if (art) return void runAction({ type: "art", id: art.id, at: mouseSpot() });
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {
           tab: next,
@@ -43,6 +44,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
           q: () => drink("healHp"),
           e: () => drink("healMana"),
           r: () => runAction({ type: "flee" }),
+          f: () => runAction({ type: "chase_mode" }),
           t: () => runAction({ type: "use_item", itemQuery: "torch" }),
           // The same key closes the window it opened.
           j: () => (journeyTab === "story" ? closeJourney() : openJourney("story")),

@@ -1,3 +1,4 @@
+import { DRAW2 } from "./artIcons2";
 import { ARTS } from "../battle/arts";
 
 /**
@@ -13,7 +14,7 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 const mix = (hex: string, to: number): string => `rgb(${rgb(hex).map((v) => Math.round(to > 0 ? v + (255 - v) * to : v * (1 + to))).join(",")})`;
 const clear = (hex: string, a: number) => `rgba(${rgb(hex).join(",")},${a})`;
 
-class Brush {
+export class Brush {
   readonly c: C;
   readonly main: string;
   constructor(c: C, main: string) { this.c = c; this.main = main; }
@@ -107,10 +108,11 @@ class Brush {
 }
 function mix2(a: string, b: string): string { const [p, q] = [rgb(a), rgb(b)]; return `#${p.map((v, i) => Math.round((v + q[i]) / 2).toString(16).padStart(2, "0")).join("")}`; }
 /** Several of the same thing in a ring. */
-const around = (n: number, r: number, draw: (x: number, y: number, a: number, i: number) => void, start = -Math.PI / 2, cx = 50, cy = 50) => { for (let i = 0; i < n; i += 1) { const a = start + (i / n) * TAU; draw(cx + Math.cos(a) * r, cy + Math.sin(a) * r, a, i); } };
+export const around = (n: number, r: number, draw: (x: number, y: number, a: number, i: number) => void, start = -Math.PI / 2, cx = 50, cy = 50) => { for (let i = 0; i < n; i += 1) { const a = start + (i / n) * TAU; draw(cx + Math.cos(a) * r, cy + Math.sin(a) * r, a, i); } };
 const Q = Math.PI / 4;
 
 const DRAW: Record<string, (b: Brush) => void> = {
+  ...DRAW2,
   // Guardian
   guardian_00: (b) => b.cracks(50, 76, 0.9).hammer(47, 44, 0.98, 0.5, "#e6d6a8").glow(66, 24, 20, "#ffd45a", 0.6).sparks(9, 3),
   guardian_01: (b) => b.glow(50, 44, 46, "#fff0a8", 0.7).sword(50, 48, 1.02, 0, "#fff3c4").sparks(12, 5),

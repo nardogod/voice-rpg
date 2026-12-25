@@ -104,6 +104,8 @@ export function Windows({ app }: { app: App }) {
           onPerk={(mastery, tier, pick) => setSkillsNotice(runAction({ type: "choose_perk", mastery, tier, pick }))}
           fighting={Object.keys(game.battle?.foes ?? {}).length > 0}
           onArts={(picks) => setSkillsNotice(runAction({ type: "set_arts", picks }))}
+          onRank={(id) => setSkillsNotice(runAction({ type: "art_rank", id }))}
+          onReset={() => setSkillsNotice(runAction({ type: "art_reset" }))}
           onLearn={(spell) => {
             const result = tryLearnSpell(gameRef.current, spell.id, lang);
             gameRef.current = result.state;

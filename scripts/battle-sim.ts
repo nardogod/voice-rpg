@@ -3,6 +3,7 @@ import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
+import { RANK_COST } from "../src/game/battle/arts.ts";
 import type { BranchId, Direction, GameState, MapMonster } from "../src/game/types.ts";
 import { ANCIENT, FAR, ZENITH, hero, type Gear } from "./balance-sim.ts";
 
@@ -26,7 +27,14 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dressedFor(branch, level);
   const player = { ...hero(branch, level, forge, gear), x: FIELD.x, y: FIELD.y };
-  player.progress = { ...player.progress, arts: picks };
+  // Points and skills as somebody of that level has them.
+  const ranks: Record<string, number> = {};
+  let points = level - 1;
+  const order = [0, 1, 8, 4, 5, 2, 3, 6, 7].map((slot) => (slot === 8 ? "vita" : `${branch}_${slot}${picks[0]}`));
+  for (const top of [3, 5]) for (const id of order) while ((ranks[id] ?? 1) < top && points >= RANK_COST[ranks[id] ?? 1]) { points -= RANK_COST[ranks[id] ?? 1]; ranks[id] = (ranks[id] ?? 1) + 1; }
+  player.progress = { ...player.progress, arts: picks, ranks };
+  const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
+  player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };
   const monsters: MapMonster[] = [];
   foes.forEach((templateId, i) => {
     const a = random() * 0.5 + (i / foes.length) * Math.PI * 2;
@@ -73,14 +81,14 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const choose = usable.find((a) => {
       if (!a) return false;
       const e = a.fx;
-      if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * (a.slot === 3 ? 0.4 : 0.72);
+      if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);
       if (a.shape === "back") return near > 0 && p.hp < p.maxHp * 0.6;
       if (e.undying) return p.hp < p.maxHp * 0.3;
       if (e.shield || e.reflect || e.regen) return p.hp < p.maxHp * 0.8 && near > 0;
       if (e.hide) return p.hp < p.maxHp * 0.3;
       if (e.pay) return p.hp > p.maxHp * 0.6;
-      if (e.exec && a.slot === 3) return Boolean(target && target.hp < target.maxHp * 0.35);
-      if (a.slot === 3 && alive.length > 1 && ["around", "cone"].includes(a.shape)) return near >= Math.min(2, alive.length);
+      if (e.exec && (a.slot === 3 || a.slot === 7)) return Boolean(target && target.hp < target.maxHp * 0.35);
+      if ((a.slot === 3 || a.slot === 7) && alive.length > 1 && ["around", "cone"].includes(a.shape)) return near >= Math.min(2, alive.length);
       if (needsFoe(a) && !target) return false;
       if (["around", "zone"].includes(a.shape) && !e.aim) return near >= 1;
       return !needsFoe(a) || !target || farBetween(target, p) <= spanOf(a) + 1.5;

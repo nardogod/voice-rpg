@@ -31,7 +31,7 @@ import type {
 
 /** "estilo gelo", "caminho do fogo", "style ice": all four places at once. */
 function styleSaid(norm: string, branch: BranchId): number | null {
-  const said = norm.match(/^(?:escolher |seguir |usar |choose |use )?(?:(?:o )?(?:estilo|caminho)(?: d[aeo]s?)?|(?:the )?(?:style|path)(?: of)?) (.+)$/)?.[1];
+  const said = norm.match(/^(?:escolher |seguir |usar |choose |use )?(?:(?:o )?(?:estilo|caminho|trilha)(?: d[aeo]s?)?|(?:the )?(?:style|path|trail)(?: of)?) (.+)$/)?.[1];
   if (!said) return null;
   const pick = [0, 1, 2].find((i) => (["pt", "en"] as const).some((lang) => normalizeText(STYLES[branch][lang][i]) === said));
   return pick ?? null;
@@ -299,11 +299,11 @@ function resolveNumberedOption(
   numbered: { option: number; steps: number },
   ctx: ParseContext,
 ): ParsedCommand {
-  // In a fight the numbers are the keys: 1 to 5 the bar, 6 the weapon.
+  // In a fight the numbers are the keys: 1 to 9 the bar, 10 the weapon.
   if (ctx.inCombat) {
     const id = ctx.arts?.[numbered.option - 1];
     if (id) return { type: "art", id };
-    if (numbered.option < 5) return { type: "blocked", reason: ctx.lang === "pt" ? "Esse espaço de magia ainda está fechado." : "That spell place is still shut." };
+    if (numbered.option < 9) return { type: "blocked", reason: ctx.lang === "pt" ? "Esse espaço de magia ainda está fechado." : "That spell place is still shut." };
     return { type: "attack" };
   }
 
@@ -398,6 +398,10 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:cavar|cava|cave|desenterrar|dig|dig up)(?: aqui| here)?$/.test(norm)) return { type: "dig_chest" };
   if (/^(?:voltar da coleta|parar (?:a )?coleta(?: afk)?|chamar de volta|stop gathering|back from gathering)$/.test(norm)) return { type: "toil_end" };
   if (/^(?:proximo|proxima|proximo alvo|outro alvo|trocar (?:de )?alvo|mudar (?:de )?alvo|next(?: target)?|switch target)$/.test(norm)) return { type: "aim", next: true };
+  const grow = norm.match(/^(?:subir|treinar|evoluir|train|raise) (.+)$/)?.[1];
+  if (grow && ctx.branch) { const art = hearArt(grow, ctx.branch); if (art) return { type: "art_rank", id: art.id }; }
+  if (/^(?:vender|vende|sell)(?: todos?| tudo| all)?(?: os| the| meus| my)? (?:espolios|spoils|loot)$/.test(norm)) return { type: "sell_spoils" };
+  if (/^(?:seguir|perseguir|parar de seguir|nao seguir)(?: o)? ?(?:alvo|monstro|inimigo)?$|^(?:follow|chase)(?: the)?(?: target| monster)?$/.test(norm) && !/missao|quest/.test(norm)) return { type: "chase_mode" };
   const style = ctx.branch ? styleSaid(norm, ctx.branch) : null;
   if (style !== null) return { type: "set_arts", picks: [style, style, style, style] };
   if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {

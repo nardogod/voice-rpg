@@ -52,6 +52,13 @@ export function GearPanel({ app }: { app: App }) {
           bagOpenRef.current = true;
           setBagOpen(true);
         }}
+        onShowSpoils={() => {
+          setHudContainer("spoils");
+          setHudSelection(null);
+          bagOpenRef.current = true;
+          setBagOpen(true);
+        }}
+        onSellSpoils={() => runAction({ type: "sell_spoils" })}
         onShowDepot={() => {
           if (!inVillage) {
             runAction({

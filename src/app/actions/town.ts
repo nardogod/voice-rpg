@@ -45,7 +45,7 @@ export function rest(ctx: ActionContext): GameState {
   };
 }
 
-export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "refine" | "tool" | "dismantle" | "shop_buy" | "shop_sell">): GameState {
+export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "refine" | "tool" | "dismantle" | "shop_buy" | "shop_sell" | "sell_spoils">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
   const inTown = isCityZone(prev.player.x, prev.player.y);

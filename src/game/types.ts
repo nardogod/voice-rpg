@@ -434,6 +434,10 @@ export interface FloatingFx {
   color: string;
   bornAt: number;
   durationMs: number;
+  /** Written on a stain that sits on the body: a wound, a miss, poison or a heal. */
+  splat?: "hit" | "miss" | "venom" | "heal" | "mine";
+  /** Which of the four places around the body it takes. */
+  seat?: number;
 }
 
 export interface SpellFlash {
@@ -597,6 +601,10 @@ export interface ProgressState {
   toil?: { material: MaterialId; since: number };
   /** Which of the three spells sits on each place of the bar. */
   arts?: number[];
+  /** How far each spell has grown, by its id. Every trail keeps its own. */
+  ranks?: Record<string, number>;
+  /** The character stands still in a fight and does not walk after the target. */
+  stand?: boolean;
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
   mastery?: Partial<Record<MasteryId, number>>;
   perks?: Record<string, number>;
@@ -619,7 +627,9 @@ export type JourneyAction =
   | { type: "tool"; trade: TradeId }
   | { type: "dismantle"; itemId: string }
   | { type: "shop_buy"; itemId: string }
-  | { type: "shop_sell"; itemId: string };
+  | { type: "shop_sell"; itemId: string }
+  /** Everything in the bag of spoils at once. */
+  | { type: "sell_spoils" };
 
 export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string };
 
@@ -814,7 +824,10 @@ export type GameAction =
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
   /** A spell of the bar, by its id. */
-  | { type: "art"; id: string }
+  | { type: "art"; id: string; at?: { x: number; y: number } }
+  | { type: "art_rank"; id: string }
+  | { type: "art_reset" }
+  | { type: "chase_mode" }
   /** A target: this one, the next one, or without either the nearest. */
   | { type: "aim"; uid?: string; next?: boolean }
   /** Which of the three spells goes on each place of the bar. */

@@ -1,3 +1,4 @@
+import { ARTS, MAX_RANK } from "../battle/arts";
 import { sanitizeGround } from "./ground";
 import { ECHO_ENTRIES } from "../content/creatures4";
 import { sanitizeTales } from "../adventure/lore";
@@ -209,11 +210,22 @@ function withOldLoad(materials: ProgressState["materials"], load: unknown): Prog
 
 const names = (raw: unknown, most: number): string[] => (Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string" && id.length < 40))].slice(0, most) : []);
 
-/** The bar of spells. Whoever walked an Elemental path before keeps it as a style. */
-function sanitizeArts({ arts, path }: Partial<ProgressState>): Pick<ProgressState, "arts"> {
-  if (Array.isArray(arts)) return { arts: [0, 1, 2, 3].map((slot) => count(arts[slot], 2)) };
-  const style = ["fire", "lightning", "ice"].indexOf(path ?? "");
-  return style > 0 ? { arts: [style, style, style, style] } : {};
+/** The trail of spells. Whoever mixed styles before goes on with the one they used most. */
+function sanitizeArts({ arts, path, ranks }: Partial<ProgressState>): Pick<ProgressState, "arts" | "ranks"> {
+  const out: Pick<ProgressState, "arts" | "ranks"> = {};
+  if (Array.isArray(arts) && arts.length > 0) {
+    const picks = arts.map((pick) => count(pick, 2));
+    const times = [0, 1, 2].map((trail) => picks.filter((pick) => pick === trail).length);
+    out.arts = [times.indexOf(Math.max(...times))];
+  } else {
+    const style = ["fire", "lightning", "ice"].indexOf(path ?? "");
+    if (style > 0) out.arts = [style];
+  }
+  if (ranks && typeof ranks === "object") {
+    const kept = Object.fromEntries(Object.entries(ranks).filter(([id, rank]) => id in ARTS && count(rank, MAX_RANK) > 1).map(([id, rank]) => [id, count(rank, MAX_RANK)]));
+    if (Object.keys(kept).length > 0) out.ranks = kept;
+  }
+  return out;
 }
 
 export function sanitizeProgress(raw: unknown): ProgressState {
@@ -255,6 +267,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...sanitizeArts(source),
+    ...(source.stand === true ? { stand: true } : {}),
     ...(typeof source.charted === "string" && /^[\w-]{0,900}$/.test(source.charted) ? { charted: source.charted } : {}),
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
     ...(names(source.drawn, 40).length > 0 ? { drawn: names(source.drawn, 40) } : {}),
@@ -488,6 +501,13 @@ export function sellableQty(player: PlayerState, item: ItemDef): number {
   return player.inventory.find((entry) => entry.item.id === item.id)?.qty ?? 0;
 }
 
+/** Spoils serve for nothing but gold: they lie in a bag of their own and are sold in one go. */
+export const isSpoil = (item: ItemDef): boolean => item.kind === "product";
+export function spoilsOf(player: PlayerState): { qty: number; gold: number } {
+  const all = player.inventory.filter(({ item }) => isSpoil(item));
+  return { qty: all.reduce((sum, { qty }) => sum + qty, 0), gold: all.reduce((sum, { item, qty }) => sum + sellPrice(item) * qty, 0) };
+}
+
 // ---------------------------------------------------------------- actions
 
 export function applyJourneyAction(
@@ -524,6 +544,12 @@ export function applyJourneyAction(
     };
   }
 
+  if (action.type === "sell_spoils") {
+    const { qty, gold } = spoilsOf(player);
+    if (qty === 0) return fail("Você não tem espólios para vender.", "You have no spoils to sell.");
+    const paid = addGoldValue({ ...player, inventory: player.inventory.filter(({ item }) => !isSpoil(item)) }, gold);
+    return { ok: true, player: paid, message: pt ? `Vendeu ${qty} ${qty === 1 ? "espólio" : "espólios"} por ${gold}g.` : `Sold ${qty} ${qty === 1 ? "spoil" : "spoils"} for ${gold}g.` };
+  }
   if (action.type === "craft") return craftItem(player, action.itemId, lang);
   if (action.type === "refine") return refine(player, action.material ?? null, action.all === true, lang);
   if (action.type === "tool") return makeTool(player, action.trade, lang);

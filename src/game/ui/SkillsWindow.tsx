@@ -57,7 +57,7 @@ export function SkillsWindow({
   onClose,
   onLearn,
   fighting,
-  onArts,
+  onArts, onRank, onReset,
   onPerk,
 }: {
   tab: SkillsTab;
@@ -70,6 +70,8 @@ export function SkillsWindow({
   onLearn: (spell: SpellDef) => void;
   fighting: boolean;
   onArts: (picks: (number | undefined)[]) => void;
+  onRank: (id: string) => void;
+  onReset: () => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {
   const pt = lang === "pt";
@@ -181,7 +183,7 @@ export function SkillsWindow({
     };
     return (
       <>
-        <ArtBook player={player} lang={lang} fighting={fighting} onPick={onArts} />
+        <ArtBook player={player} lang={lang} fighting={fighting} onPick={onArts} onRank={onRank} onReset={onReset} />
         <h3 className="skill-section">{pt ? "Outras magias" : "Other spells"}</h3>
         {known.map(row)}
         {next.map(row)}

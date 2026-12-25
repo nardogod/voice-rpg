@@ -1,3 +1,4 @@
+import { Shift } from "../../game/ui/Shift";
 import type { App } from "../useGame";
 
 /** Health, mana and experience. */
@@ -10,7 +11,7 @@ export function Bars({ app }: { app: App }) {
         <div className="bar-label">
           <span>HP</span>
           <span>
-            {game.player.hp}/{game.player.maxHp}
+            {game.player.hp}/<Shift value={game.player.maxHp} />
             {game.player.overheal ? <b className="grey-life" data-testid="grey-life"> +{game.player.overheal}</b> : null}
           </span>
         </div>
@@ -23,7 +24,7 @@ export function Bars({ app }: { app: App }) {
         <div className="bar-label">
           <span>MP</span>
           <span>
-            {game.player.mana}/{game.player.maxMana}
+            {game.player.mana}/<Shift value={game.player.maxMana} />
           </span>
         </div>
         <div className="bar-track">

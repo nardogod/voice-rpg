@@ -322,11 +322,11 @@ export function useOnline(app: State & Feedback) {
             gameRef.current = next;
             return next;
           });
-          pushFx(local.player.x, local.player.y, `+${message.amount}`, "#16a34a");
+          pushFx(local.player.x, local.player.y, String(message.amount), "#16a34a", "heal");
           playHealSfx();
         } else {
           const peer = peersRef.current[message.targetId];
-          pushFx(peer?.x ?? message.x, peer?.y ?? message.y, `+${message.amount}`, "#16a34a");
+          pushFx(peer?.x ?? message.x, peer?.y ?? message.y, String(message.amount), "#16a34a", "heal");
         }
         return;
       }
@@ -356,7 +356,7 @@ export function useOnline(app: State & Feedback) {
         };
         gameRef.current = next;
         setGame(next);
-        if (got.healed > 0) pushFx(got.player.x, got.player.y, `+${got.healed}`, "#16a34a");
+        if (got.healed > 0) pushFx(got.player.x, got.player.y, String(got.healed), "#16a34a", "heal");
         playHealSfx();
         speak(`${message.healerName} ${said}`);
         return;

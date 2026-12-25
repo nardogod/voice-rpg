@@ -13,7 +13,7 @@ export function artFxKind(art: Art): CombatFxKind {
   if (art.shape === "one") return art.element === "physical" ? (art.fx.dot ? "bleed_slash" : art.branch === "guardian" ? "blunt" : "slash") : bolt;
   return art.shape === "ally" || art.shape === "back" ? "sigil" : wide;
 }
-export const artPower = (art: Art): number => [0, 1, 1, 3, 0][art.slot];
+export const artPower = (art: Art): number => [0, 1, 1, 3, 1, 1, 1, 3, 0][art.slot];
 
 /** The picture of each spell on the bar, three to a place. */
 const ICONS: Record<BranchId, string> = {
@@ -26,7 +26,7 @@ const ICONS: Record<BranchId, string> = {
   assassin: "envenom expose_weakness thousand_cuts | smoke_bomb fan_of_knives quick_hands | shadow_veil shadow_strike vanish | widows_kiss assassinate death_dance",
   hunter: "double_shot snare volley | comet_arrow explosive_arrow arrow_rain | eagle_eye vine_grip hunting_hawk | prey_mark steady_aim end_of_the_hunt",
 };
-export const artIcon = (art: Art): string => (art.branch ? ICONS[art.branch].split(" | ")[art.slot].split(" ")[art.pick] : "exura");
+export const artIcon = (art: Art): string => (art.branch ? ICONS[art.branch].split(" | ")[art.slot % 4].split(" ")[art.pick] : "exura");
 
 /** How a spell reaches the foes, in one or two words. */
 export const SHAPE_NAMES: Record<Shape, Record<Lang, string>> = {

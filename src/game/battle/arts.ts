@@ -1,8 +1,8 @@
 import type { BranchId, DamageElement, Lang } from "../types";
 
 /**
- * The spells of the free combat. Every calling has four places on the bar and three spells for each, so
- * two players of the same calling can play in different ways. A row is a style; mixing is allowed.
+ * The spells of the free combat. Every calling has three trails of eight spells. A character follows
+ * one trail at a time and only casts its spells; points earned with the levels make them grow.
  */
 export type Shape =
   /** One target. */ | "one"
@@ -28,7 +28,7 @@ export interface ArtEffects {
 export interface Art {
   id: string;
   branch: BranchId | null;
-  /** Place on the bar, 0 to 3, and which of the three. The heal of everybody sits in place 4. */
+  /** Which of the eight kinds of spell of a trail: main, area, defence, ultimate, second attack, second area, help, grand ultimate. */
   slot: number;
   pick: number;
   name: string;
@@ -72,11 +72,11 @@ const LIST: Art[] = [
   art("guardian", 3, 1, "Juízo", "rain", 2.8, 3.2, 30, {}, "#ffe27a", "holy", "Um raio de luz cai no meio do grupo.", "A ray of light falls amid the group."),
   art("guardian", 3, 2, "Terremoto", "around", 3.6, 2, 30, { stun: 2 }, "#c9873f", "earth", "Derruba todos em volta por 2 segundos.", "Knocks down everybody around for 2 seconds."),
   art("berserker", 0, 0, "Rubra", "one", 1.7, 1, 3, { dot: 1 }, "#ff4a5e", "physical", "Abre uma ferida que sangra.", "Opens a wound that bleeds."),
-  art("berserker", 0, 1, "Machado", "one", 5.5, 1.2, 4, {}, "#d9e2ec", "physical", "Arremessa: alcança quem foge.", "Thrown: it reaches whoever runs."),
-  art("berserker", 0, 2, "Talho", "cone", 2.4, 1, 3, {}, "#ff8a5a", "physical", "Golpe largo, pega quem está na frente.", "Wide blow at everybody in front."),
+  art("berserker", 0, 1, "Machado", "one", 5.5, 1.35, 4, {}, "#d9e2ec", "physical", "Arremessa: alcança quem foge.", "Thrown: it reaches whoever runs."),
+  art("berserker", 0, 2, "Talho", "cone", 2.4, 1.2, 3, {}, "#ff8a5a", "physical", "Golpe largo, pega quem está na frente.", "Wide blow at everybody in front."),
   art("berserker", 1, 0, "Rasgo", "line", 5, 1.2, 6, { dot: 1 }, "#ff4a5e", "physical", "Corta em linha e deixa todos sangrando.", "Cuts in a line and leaves all bleeding."),
   art("berserker", 1, 1, "Rugido", "around", 3.4, 0.4, 8, { weak: 1, fear: 1 }, "#ffb03a", "physical", "Assusta: eles recuam e batem fraco.", "Scares them: they back off and hit softer."),
-  art("berserker", 1, 2, "Vórtex", "around", 2.4, 1.3, 6, {}, "#ffd0c0", "physical", "Gira a arma em volta.", "Spins the weapon around."),
+  art("berserker", 1, 2, "Vórtex", "around", 2.4, 1.5, 6, {}, "#ffd0c0", "physical", "Gira a arma em volta.", "Spins the weapon around."),
   art("berserker", 2, 0, "Sacrifício", "self", 0, 0, 12, { pay: 0.15, rage: 6 }, "#ff3b4a", "physical", "Perde vida, bate 50% mais forte.", "Loses health, hits 50% harder."),
   art("berserker", 2, 1, "Bote", "rush", 6, 1, 8, { splash: 1 }, "#ff7a3c", "physical", "Salta e cai batendo em volta.", "Leaps and lands striking around."),
   art("berserker", 2, 2, "Frenesi", "self", 0, 0, 12, { haste: 5 }, "#ffd84a", "physical", "Anda e ataca muito mais rápido.", "Walks and attacks much faster."),
@@ -133,7 +133,7 @@ const LIST: Art[] = [
   art("naturalist", 3, 2, "Matilha", "ally", 0, 0.42, 36, { pet: "wolf", n: 3 }, "#b0b8c8", "earth", "Três lobos caçam com você.", "Three wolves hunt with you."),
   art("assassin", 0, 0, "Cicuta", "one", 1.7, 0.6, 3, { dot: 2 }, "#a8f04a", "earth", "Lâmina envenenada.", "A poisoned blade."),
   art("assassin", 0, 1, "Punhal", "one", 1.7, 1.4, 3, {}, "#d9e0ee", "physical", "Facada precisa em um alvo.", "A precise stab at one target."),
-  art("assassin", 0, 2, "Leque", "cone", 3, 1.15, 3.5, {}, "#e8eef5", "physical", "Facas abertas para a frente.", "Knives fanned out ahead."),
+  art("assassin", 0, 2, "Leque", "cone", 3, 1.35, 3.5, {}, "#e8eef5", "physical", "Facas abertas para a frente.", "Knives fanned out ahead."),
   art("assassin", 1, 0, "Névoa", "zone", 2.4, 0.3, 8, { hold: 5, slow: 1 }, "#8ac926", "earth", "Fumaça tóxica no chão.", "Toxic smoke on the ground."),
   art("assassin", 1, 1, "Lâminas", "around", 2.4, 1.2, 6, {}, "#c8a0ff", "physical", "Gira cortando em volta.", "Spins cutting all around."),
   art("assassin", 1, 2, "Ricochete", "chain", 6, 1, 6, { n: 4 }, "#ffd45a", "physical", "A faca pula entre quatro.", "The knife jumps between four."),
@@ -155,18 +155,143 @@ const LIST: Art[] = [
   art("hunter", 3, 0, "Oráculo", "one", 9, 3.4, 26, {}, "#ff7a54", "physical", "Um tiro só, com tudo.", "One single shot, with everything."),
   art("hunter", 3, 1, "Horizonte", "self", 0, 0, 30, { rage: 6, haste: 6 }, "#ffe27a", "physical", "Mais força e mais velocidade por 6 segundos.", "More strength and speed for 6 seconds."),
   art("hunter", 3, 2, "Temporal", "zone", 3.6, 0.6, 30, { hold: 4, aim: 1 }, "#bcd0e8", "physical", "Chuva de flechas por 4 segundos.", "A rain of arrows for 4 seconds."),
+  // The second half of each trail: a quick attack, an area, a help and a grand ultimate.
+  art("guardian", 4, 0, "Escudada", "one", 1.7, 1, 5, { stun: 0.8 }, "#8fb4ff", "physical", "Bate com o escudo e atordoa por um instante.", "Bashes with the shield and stuns for a moment."),
+  art("guardian", 4, 1, "Veredito", "one", 1.7, 1.5, 5, { mark: 1 }, "#ffe27a", "holy", "Golpe de luz que marca: o alvo sofre mais.", "A blow of light that marks: the target suffers more."),
+  art("guardian", 4, 2, "Lança", "line", 5, 1.1, 5, {}, "#ffd0a0", "physical", "Estocada longa que atravessa a fila.", "A long thrust through the whole line."),
+  art("guardian", 5, 0, "Bastião", "zone", 2.6, 0.2, 12, { hold: 6, guard: 1 }, "#a8ccff", "holy", "Chão firme: dentro dele você sofre metade.", "Firm ground: inside it you suffer half."),
+  art("guardian", 5, 1, "Martírio", "around", 3, 1.1, 9, { drain: 1 }, "#ffc84a", "holy", "Fere todos em volta e devolve vida.", "Wounds everybody around and gives health back."),
+  art("guardian", 5, 2, "Estandarte", "zone", 3, 0.35, 11, { hold: 6, slow: 1, weak: 1 }, "#ff9a5a", "physical", "Finca a bandeira: eles ficam lentos e fracos.", "Plants the banner: they are slow and weak."),
+  art("guardian", 6, 0, "Vigília", "self", 0, 0, 16, { regen: 6, reflect: 4 }, "#cfe0ff", "holy", "Vida volta aos poucos e quem bate se fere.", "Health comes back and whoever hits you is hurt."),
+  art("guardian", 6, 1, "Fervor", "self", 0, 0, 15, { rage: 6 }, "#ffb83a", "holy", "Bate 50% mais forte por 6 segundos.", "Hits 50% harder for 6 seconds."),
+  art("guardian", 6, 2, "Marcha", "self", 0, 0, 15, { haste: 5, regen: 4 }, "#ffd48a", "physical", "Acelera e recupera vida.", "Speeds up and recovers health."),
+  art("guardian", 7, 0, "Colosso", "self", 0, 0, 55, { undying: 5, shield: 8, rage: 5 }, "#dfe8ff", "holy", "Vira pedra viva: não cai, sofre metade e bate mais.", "Living stone: cannot fall, suffers half, hits harder."),
+  art("guardian", 7, 1, "Apocalipse", "rain", 4.2, 4.2, 48, { late: 0.9, dot: 1 }, "#fff0a8", "holy", "O céu se abre sobre todo o grupo.", "The sky opens over the whole group."),
+  art("guardian", 7, 2, "Cataclismo", "zone", 4, 0.7, 48, { hold: 5, follow: 1, slow: 1 }, "#c9873f", "earth", "A terra racha embaixo dos seus pés e anda com você.", "The earth cracks under your feet and walks with you."),
+  art("berserker", 4, 0, "Dilacerar", "cone", 2.4, 0.8, 5, { dot: 1.5 }, "#ff2a4a", "physical", "Rasga quem está na frente. Sangra muito.", "Tears whoever is ahead. Bleeds a lot."),
+  art("berserker", 4, 1, "Esmagar", "one", 1.7, 1.5, 5, { stun: 0.8 }, "#d9b0a0", "physical", "Golpe de cima para baixo que atordoa.", "A blow from above that stuns."),
+  art("berserker", 4, 2, "Ciclone", "line", 5, 1, 5, { push: 1 }, "#ffc0b0", "physical", "Um redemoinho em linha que empurra.", "A twister in a line that pushes."),
+  art("berserker", 5, 0, "Hemorragia", "around", 3, 0.7, 9, { burst: 1 }, "#c0122c", "physical", "Todo o sangramento em volta explode de uma vez.", "All the bleeding around bursts at once."),
+  art("berserker", 5, 1, "Guilhotina", "rain", 2, 1.6, 10, { late: 0.6, exec: 1 }, "#c8d0dc", "physical", "Uma lâmina cai do alto. Dobra em quem está mal.", "A blade falls from above. Double on the badly hurt."),
+  art("berserker", 5, 2, "Trovoada", "around", 3.4, 1.1, 9, { stun: 0.8 }, "#ffb07a", "physical", "Bate o pé e tudo em volta treme.", "Stamps the ground and everything shakes."),
+  art("berserker", 6, 0, "Transe", "self", 0, 0, 16, { regen: 6, rage: 4 }, "#ff5a6a", "physical", "A dor vira força e vida.", "Pain turns into strength and health."),
+  art("berserker", 6, 1, "Algoz", "self", 0, 0, 14, { next: 1, haste: 4 }, "#a01838", "physical", "Acelera, e o próximo golpe dobra.", "Speeds up, and the next blow doubles."),
+  art("berserker", 6, 2, "Ímpeto", "rush", 7, 0.9, 11, { splash: 1, haste: 3 }, "#ffd84a", "physical", "Atropela o alvo e sai correndo.", "Runs the target over and keeps running."),
+  art("berserker", 7, 0, "Carnificina", "zone", 2.8, 0.75, 48, { hold: 6, follow: 1, drain: 1 }, "#ff1f3c", "physical", "Um turbilhão de sangue que cura você.", "A whirl of blood that heals you."),
+  art("berserker", 7, 1, "Ruína", "chain", 6, 2.4, 48, { n: 4, visit: 1, exec: 1 }, "#d01838", "physical", "Salta de um em um executando quatro.", "Leaps from one to the next, executing four."),
+  art("berserker", 7, 2, "Ragnarok", "around", 4.6, 4, 50, { stun: 2 }, "#ff9a5a", "fire", "O fim do mundo em volta de você.", "The end of the world around you."),
+  art("elemental", 4, 0, "Brasa", "rain", 1.6, 1, 5, { dot: 1.5 }, "#ff9a3c", "fire", "Carvões que caem e queimam uma área pequena.", "Coals that fall and burn a small area."),
+  art("elemental", 4, 1, "Voltagem", "one", 7, 1.35, 5, { stun: 0.5 }, "#d0b8ff", "energy", "Descarga forte que trava o alvo um instante.", "A strong discharge that locks the target for a moment."),
+  art("elemental", 4, 2, "Estaca", "line", 7, 1.1, 5, {}, "#bfeaff", "ice", "Uma fila de gelo pontudo sai do chão.", "A row of sharp ice comes out of the ground."),
+  art("elemental", 5, 0, "Explosão", "around", 3.2, 1.3, 9, { push: 1, dot: 1 }, "#ff6a1c", "fire", "Estoura em volta e joga todos para longe.", "Bursts around and throws everybody away."),
+  art("elemental", 5, 1, "Esfera", "zone", 2.4, 0.4, 10, { hold: 5, aim: 1, slow: 1 }, "#b48cff", "energy", "Bola de raios parada no ar.", "A ball of lightning hanging in the air."),
+  art("elemental", 5, 2, "Glacial", "zone", 2.8, 0.35, 10, { hold: 5, aim: 1, slow: 1 }, "#8fd8ff", "ice", "Chão de gelo que fere e atrasa.", "A floor of ice that wounds and slows."),
+  art("elemental", 6, 0, "Fornalha", "self", 0, 0, 15, { rage: 6, reflect: 4 }, "#ffb03a", "fire", "Você pega fogo: bate mais e queima quem encosta.", "You catch fire: hit harder and burn whoever touches you."),
+  art("elemental", 6, 1, "Sobrecarga", "self", 0, 0, 15, { haste: 5, next: 1 }, "#ffe85c", "energy", "Acelera, e a próxima magia dobra.", "Speeds up, and the next spell doubles."),
+  art("elemental", 6, 2, "Espelho", "self", 0, 0, 15, { shield: 4, reflect: 4 }, "#dff6ff", "ice", "Placas de gelo: metade do dano volta.", "Plates of ice: half the damage goes back."),
+  art("elemental", 7, 0, "Vulcão", "zone", 4, 0.8, 48, { hold: 6, aim: 1, dot: 1 }, "#ff4a12", "fire", "Um vulcão nasce ali e cospe pedra e lava.", "A volcano is born there and spits rock and lava."),
+  art("elemental", 7, 1, "Trovão", "rain", 4, 4.2, 48, { late: 0.9, stun: 2 }, "#fff0a0", "energy", "Um raio só, do tamanho do céu.", "One bolt, as large as the sky."),
+  art("elemental", 7, 2, "Absoluto", "around", 4.6, 3.4, 48, { root: 3 }, "#ffffff", "ice", "Tudo em volta congela.", "Everything around freezes."),
+  art("curse", 4, 0, "Peçonha", "one", 7, 0.6, 5, { dot: 2, weak: 1 }, "#7ac83a", "earth", "Veneno que também enfraquece.", "Poison that also weakens."),
+  art("curse", 4, 1, "Dízimo", "one", 7, 1.25, 5, { drain: 1 }, "#ff4a7a", "death", "Cobra a sua parte: rouba vida.", "Takes its share: steals health."),
+  art("curse", 4, 2, "Lamento", "cone", 5, 0.95, 5, { weak: 1 }, "#a8c0ff", "death", "Um grito dos mortos à sua frente.", "A cry of the dead ahead of you."),
+  art("curse", 5, 0, "Pântano", "zone", 2.8, 0.25, 10, { hold: 6, aim: 1, slow: 1, dot: 1 }, "#8aa82a", "earth", "Lama podre que prende e envenena.", "Rotten mud that holds and poisons."),
+  art("curse", 5, 1, "Tormento", "rain", 2.6, 1.1, 9, { fear: 1, drain: 1 }, "#c0265a", "death", "Mãos saem do chão. Eles fogem.", "Hands come out of the ground. They flee."),
+  art("curse", 5, 2, "Assombro", "around", 3.6, 0.8, 9, { fear: 1, blind: 1.5 }, "#8a9af0", "death", "Assombra todos em volta.", "Haunts everybody around."),
+  art("curse", 6, 0, "Simbiose", "self", 0, 0, 15, { regen: 6, shield: 3 }, "#a8e07a", "earth", "Fungos fecham suas feridas.", "Fungi close your wounds."),
+  art("curse", 6, 1, "Vínculo", "self", 0, 0, 15, { reflect: 5, regen: 4 }, "#ff5a8a", "death", "O que dói em você dói neles.", "What hurts you hurts them."),
+  art("curse", 6, 2, "Éter", "self", 0, 0, 15, { hide: 2.5, haste: 4 }, "#c8d8ff", "death", "Vira fantasma por um instante.", "You are a ghost for a moment."),
+  art("curse", 7, 0, "Pandemia", "chain", 8, 1.2, 48, { n: 9, dot: 3 }, "#c8f04a", "earth", "A doença pula entre nove monstros.", "The disease jumps between nine monsters."),
+  art("curse", 7, 1, "Abismo", "rain", 4, 3.8, 48, { late: 0.8, drain: 1, pull: 1 }, "#7a1f5a", "death", "Um buraco negro engole o grupo.", "A black hole swallows the group."),
+  art("curse", 7, 2, "Necrópole", "zone", 4, 0.75, 48, { hold: 6, aim: 1, mark: 1, slow: 1 }, "#9ab0ff", "death", "Um cemitério inteiro se levanta.", "A whole graveyard rises."),
+  art("classic", 4, 0, "Radiante", "one", 6.5, 1.1, 5, { blind: 1 }, "#fff6c8", "holy", "Clarão no rosto: o alvo erra por um instante.", "A flash in the face: the target misses for a moment."),
+  art("classic", 4, 1, "Selo", "one", 6.5, 1, 5, { weak: 1 }, "#ffd98a", "holy", "Um selo no alvo: ele bate mais fraco.", "A seal on the target: it hits softer."),
+  art("classic", 4, 2, "Flagelo", "chain", 7, 0.8, 5, { n: 3 }, "#ffb84a", "holy", "Corrente de luz entre três monstros.", "A chain of light between three monsters."),
+  art("classic", 5, 0, "Alvorada", "cone", 5, 1.1, 9, { heal: 0.1 }, "#ffd8a0", "holy", "O sol nasce à sua frente e cura você.", "The sun rises ahead of you and heals you."),
+  art("classic", 5, 1, "Barreira", "around", 3, 0.8, 9, { push: 1 }, "#ffe8b0", "holy", "Uma parede de luz empurra todos.", "A wall of light pushes everybody."),
+  art("classic", 5, 2, "Penitência", "rain", 2.6, 1.1, 9, { stun: 1 }, "#ffc03a", "holy", "O grupo cai de joelhos.", "The group falls to its knees."),
+  art("classic", 6, 0, "Bálsamo", "self", 0, 0, 15, { heal: 0.2, regen: 5 }, "#ffe0b0", "holy", "Cura na hora e continua curando.", "Heals at once and keeps healing."),
+  art("classic", 6, 1, "Amparo", "self", 0, 0, 15, { shield: 5, heal: 0.1 }, "#fff0c0", "holy", "Asas fecham em volta de você.", "Wings close around you."),
+  art("classic", 6, 2, "Convicção", "self", 0, 0, 15, { rage: 6 }, "#ffa82a", "holy", "Bate 50% mais forte por 6 segundos.", "Hits 50% harder for 6 seconds."),
+  art("classic", 7, 0, "Ascensão", "around", 4.5, 2.8, 48, { heal: 0.5 }, "#fffbe8", "holy", "Você sobe em luz: fere todos e se cura.", "You rise in light: hurt them all and heal."),
+  art("classic", 7, 1, "Templo", "zone", 4, 0.5, 50, { hold: 8, bless: 1, guard: 1 }, "#ffe0a0", "holy", "Um templo de luz por 8 segundos.", "A temple of light for 8 seconds."),
+  art("classic", 7, 2, "Redenção", "rain", 4.2, 4.2, 48, { late: 0.9 }, "#ffb02a", "holy", "Espadas de luz caem do céu.", "Swords of light fall from the sky."),
+  art("naturalist", 4, 0, "Acúleo", "line", 6.5, 1, 5, { dot: 1 }, "#8ad05a", "earth", "Espinhos saem do chão em linha.", "Thorns come out of the ground in a line."),
+  art("naturalist", 4, 1, "Tronco", "one", 6.5, 1.15, 5, { stun: 0.6 }, "#b07a44", "earth", "Um tronco derruba o alvo.", "A log knocks the target down."),
+  art("naturalist", 4, 2, "Garra", "one", 6.5, 1.2, 5, { dot: 1 }, "#ffa85a", "physical", "Uma garra enorme rasga o alvo.", "A huge claw tears the target."),
+  art("naturalist", 5, 0, "Roseira", "zone", 2.6, 0.3, 9, { hold: 5, aim: 1, dot: 1 }, "#ff7a9a", "earth", "Um roseiral que corta quem passa.", "A rose bush that cuts whoever passes."),
+  art("naturalist", 5, 1, "Cipoal", "cone", 5, 0.9, 9, { root: 1.6 }, "#5fa84a", "earth", "Cipós varrem a frente e prendem.", "Vines sweep ahead and hold."),
+  art("naturalist", 5, 2, "Manada", "line", 7, 1.25, 9, { push: 1 }, "#c89a6a", "earth", "Uma manada passa por cima de todos.", "A herd runs over everybody."),
+  art("naturalist", 6, 0, "Seiva", "self", 0, 0, 15, { regen: 5, reflect: 4 }, "#b0f07a", "earth", "Vida volta e a pele se enche de espinhos.", "Health comes back and the skin grows thorns."),
+  art("naturalist", 6, 1, "Carvalho", "self", 0, 0, 15, { shield: 5, heal: 0.1 }, "#a07a4a", "earth", "Pele de carvalho: metade do dano.", "Skin of oak: half damage."),
+  art("naturalist", 6, 2, "Instinto", "self", 0, 0, 16, { rage: 5, haste: 5 }, "#ffd06a", "earth", "Mais força e velocidade por 5 segundos.", "More strength and speed for 5 seconds."),
+  art("naturalist", 7, 0, "Espinheiro", "around", 4.4, 3.4, 48, { dot: 2, root: 1.5 }, "#5aa83a", "earth", "Um mar de espinhos em volta de você.", "A sea of thorns around you."),
+  art("naturalist", 7, 1, "Ancestral", "rain", 4, 3.8, 48, { late: 0.8, root: 2.5 }, "#7fd07a", "earth", "Uma árvore antiga brota no meio deles.", "An ancient tree bursts up among them."),
+  art("naturalist", 7, 2, "Alfa", "ally", 0, 0.6, 50, { pet: "bear", n: 3 }, "#e8b87a", "earth", "Três ursos enormes atendem ao chamado.", "Three huge bears answer the call."),
+  art("assassin", 4, 0, "Víbora", "chain", 6, 0.6, 5, { n: 3, dot: 1.5 }, "#8ade3a", "earth", "Uma cobra de veneno morde três.", "A snake of poison bites three."),
+  art("assassin", 4, 1, "Cutilada", "one", 1.7, 1.4, 5, { blind: 1 }, "#b080ff", "death", "Corte nos olhos: ele erra por um instante.", "A cut at the eyes: it misses for a moment."),
+  art("assassin", 4, 2, "Estocada", "line", 4, 1.4, 5, {}, "#f0f4ff", "physical", "Atravessa todos em linha reta.", "Goes through everybody in a straight line."),
+  art("assassin", 5, 0, "Ácido", "cone", 4, 0.8, 9, { dot: 2, weak: 1 }, "#d0f03a", "earth", "Ácido que derrete e enfraquece.", "Acid that melts and weakens."),
+  art("assassin", 5, 1, "Penumbra", "around", 3.2, 0.8, 9, { blind: 2.5 }, "#5a3f9a", "death", "Escurece tudo: eles erram.", "Darkens everything: they miss."),
+  art("assassin", 5, 2, "Moinho", "zone", 2.4, 0.34, 10, { hold: 4, follow: 1 }, "#ffd0e8", "physical", "Lâminas giram com você por 4 segundos.", "Blades spin with you for 4 seconds."),
+  art("assassin", 6, 0, "Antídoto", "self", 0, 0, 14, { regen: 5, haste: 3 }, "#7ae0a0", "earth", "Limpa o corpo, cura e acelera.", "Cleans the body, heals and speeds up."),
+  art("assassin", 6, 1, "Vulto", "self", 0, 0, 15, { shield: 3, next: 1 }, "#7a5ad0", "death", "Difícil de acertar, e o próximo golpe dobra.", "Hard to hit, and the next blow doubles."),
+  art("assassin", 6, 2, "Destreza", "self", 0, 0, 15, { haste: 5, rage: 3 }, "#ff8ad8", "physical", "Mãos rápidas por 5 segundos.", "Quick hands for 5 seconds."),
+  art("assassin", 7, 0, "Escorpião", "rain", 3.4, 2.6, 48, { late: 0.7, burst: 1, dot: 3 }, "#a0d020", "earth", "O ferrão cai e todo veneno estoura.", "The sting falls and all poison bursts."),
+  art("assassin", 7, 1, "Breu", "chain", 7, 2.2, 48, { n: 6, visit: 1, exec: 1 }, "#6a2ab0", "death", "No escuro, seis golpes pelas costas.", "In the dark, six blows from behind."),
+  art("assassin", 7, 2, "Enxame", "zone", 3.8, 0.8, 48, { hold: 5, aim: 1 }, "#ff6ac8", "physical", "Mil facas giram naquele lugar.", "A thousand knives spin in that place."),
+  art("hunter", 4, 0, "Dardo", "one", 8, 1.35, 5, {}, "#ffe0b0", "physical", "Tiro rápido e forte.", "A quick, strong shot."),
+  art("hunter", 4, 1, "Rede", "one", 8, 0.8, 5, { root: 1.5 }, "#c8b89a", "physical", "Uma rede prende o alvo.", "A net catches the target."),
+  art("hunter", 4, 2, "Rajada", "chain", 8, 0.8, 5, { n: 3 }, "#a8d8ff", "physical", "Uma flecha para cada um, até três.", "An arrow for each one, up to three."),
+  art("hunter", 5, 0, "Ponteira", "one", 9, 1, 9, { mark: 1, stun: 1 }, "#ffb04a", "physical", "Acha o ponto fraco: atordoa e marca.", "Finds the weak spot: stuns and marks."),
+  art("hunter", 5, 1, "Mina", "rain", 2.6, 1.3, 9, { stun: 0.8 }, "#ff7a2c", "fire", "Joga uma mina que explode.", "Throws a mine that blows up."),
+  art("hunter", 5, 2, "Ventania", "cone", 5.5, 1.05, 9, { push: 1 }, "#c8f0ff", "physical", "Flechas de vento empurram todos.", "Arrows of wind push everybody."),
+  art("hunter", 6, 0, "Calma", "self", 0, 0, 15, { rage: 5, next: 1 }, "#ffe8c0", "physical", "Respira fundo: mais força e o próximo tiro dobra.", "A deep breath: more strength, and the next shot doubles."),
+  art("hunter", 6, 1, "Camuflagem", "self", 0, 0, 16, { hide: 3, haste: 3 }, "#7a9a5a", "physical", "Some no mato. Eles perdem você.", "Vanishes in the brush. They lose you."),
+  art("hunter", 6, 2, "Brisa", "back", 5, 0, 11, { haste: 4 }, "#b0ffe8", "physical", "Salta com o vento e acelera.", "Leaps with the wind and speeds up."),
+  art("hunter", 7, 0, "Cometa", "line", 10, 4.4, 48, {}, "#fff0c0", "physical", "Uma flecha de luz que atravessa tudo.", "An arrow of light that goes through everything."),
+  art("hunter", 7, 1, "Emboscada", "zone", 4, 0.7, 48, { hold: 6, aim: 1, root: 1, dot: 1 }, "#d8a86a", "physical", "O chão inteiro era uma armadilha.", "The whole ground was a trap."),
+  art("hunter", 7, 2, "Dilúvio", "zone", 4.4, 0.8, 48, { hold: 5, aim: 1 }, "#8fc0ff", "physical", "O céu fica preto de flechas.", "The sky turns black with arrows."),
 ];
+/** Eight places for the trail, and the ninth for the heal. */
+export const HEAL_SLOT = 8;
 /** The heal everybody has. It keeps its own time, so healing never costs an attack. */
-export const VITA: Art = { id: "vita", branch: null, slot: 4, pick: 0, name: "Vita", shape: "self", reach: 0, power: 0, wait: 6, fx: { heal: 0.24 }, color: "#6fe08a", element: "holy", text: { pt: "Cura. Não atrapalha as magias de ataque.", en: "Heals. It never gets in the way of attack spells." } };
+export const VITA: Art = { id: "vita", branch: null, slot: HEAL_SLOT, pick: 0, name: "Vita", shape: "self", reach: 0, power: 0, wait: 6, fx: { heal: 0.24 }, color: "#6fe08a", element: "holy", text: { pt: "Cura. Não atrapalha as magias de ataque.", en: "Heals. It never gets in the way of attack spells." } };
 
 export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, VITA].map((entry) => [entry.id, entry]));
 export const artsOf = (branch: BranchId): Art[] => LIST.filter((entry) => entry.branch === branch);
 
-/** The level at which each of the three spells of a place opens. */
-export const OPENS = [[1, 2, 4], [3, 5, 8], [6, 9, 11], [10, 13, 16]] as const;
-export const opensAt = (entry: Art): number => (entry.slot > 3 ? 1 : OPENS[entry.slot][entry.pick]);
+/** The order of the bar, by the level at which each place opens. */
+export const PLACES = [0, 4, 1, 5, 2, 6, 3, 7] as const;
+/** The level at which each place opens. */
+export const OPENS = [1, 3, 6, 10, 2, 5, 8, 16] as const;
+export const opensAt = (entry: Art): number => (entry.slot === HEAL_SLOT ? 1 : OPENS[entry.slot]);
 /** Share of the full mana that a spell of each place takes. */
-export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.06] as const;
+export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.06] as const;
+/** The two spells of each trail that shake the screen. */
+export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7;
 
-/** `picks` holds which of the three is on each place. */
-export const kitOf = (branch: BranchId, picks: readonly number[] | undefined): Art[] => [...[0, 1, 2, 3].map((slot) => ARTS[`${branch}_${slot}${picks?.[slot] ?? 0}`]), VITA];
+// ---------------------------------------------------------------- the trail and its points
+
+/** The eight spells of a trail in the order of the bar. */
+export const trailArts = (branch: BranchId, trail: number): Art[] => PLACES.map((slot) => ARTS[`${branch}_${slot}${trail}`]);
+/** What each step of a spell costs in points: the last ones are dear, so nobody has everything. */
+export const RANK_COST = [0, 1, 1, 2, 2] as const;
+export const MAX_RANK = RANK_COST.length;
+const ranked = new Map<string, Art>();
+/** The same spell grown by its points: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
+export function grown(art: Art, rank: number): Art {
+  if (rank <= 1) return art;
+  const key = `${art.id}:${rank}`;
+  let out = ranked.get(key);
+  if (!out) {
+    const up = rank - 1;
+    const fx: ArtEffects = { ...art.fx };
+    for (const k of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "hold", "root", "stun", "blind", "heal", "dot"] as const) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.07 * up) * 1000) / 1000;
+    const wide = ["cone", "around", "rain", "zone"].includes(art.shape) ? (rank >= 5 ? 0.8 : rank >= 3 ? 0.4 : 0) : 0;
+    if (fx.n) fx.n += rank >= 5 ? 2 : rank >= 3 ? 1 : 0;
+    out = { ...art, power: art.power * (1 + 0.12 * up), wait: Math.round(art.wait * (1 - 0.04 * up) * 10) / 10, reach: art.reach + wide, fx };
+    ranked.set(key, out);
+  }
+  return out;
+}

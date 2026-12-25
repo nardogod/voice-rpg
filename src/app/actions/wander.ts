@@ -1,3 +1,4 @@
+import { playWorkSfx } from "../../game/audio/artSfx";
 import { buyMap, digUp, drawMap, giveMap, lookAround, MAP_GIFTS } from "../../game/adventure/explore";
 import { fighting } from "../../game/battle/state";
 import { showWork } from "../../game/battle/stage";
@@ -60,7 +61,7 @@ export function strike(ctx: ActionContext): GameState {
   if (!blow.hit) { ctx.queueSfx(playStepSfx); return { ...prev, player: blow.player }; }
   ctx.app.pushFx(node.x, node.y, `+${blow.got}${blow.combo > 1 ? ` x${blow.combo}` : ""}`, "#ffd84a");
   showWork({ kind: "work", x: node.x, y: node.y, trade: node.trade, color: "#ffe27a", strike: true, last: blow.done !== null });
-  ctx.queueSfx(playSkillUpSfx);
+  ctx.queueSfx(() => playWorkSfx(node.trade, true, blow.done !== null));
   const news = [...blow.lines, ...(blow.done ? [blow.done] : [])];
   if (news.length > 0) ctx.spoken = news.join(" ");
   return { ...prev, player: blow.player, logs: news.reduce((logs, text) => ctx.addLog(logs, "loot", text), prev.logs), nextLogId: ctx.logId };

@@ -1,8 +1,10 @@
 import * as THREE from "three";
-import { ARTS, type Art } from "../battle/arts";
+import { ARTS, isGrand, type Art } from "../battle/arts";
 import { battleOf, type Battle } from "../battle/state";
 import type { Happening } from "../battle/engine";
 import type { DamageElement, GameState } from "../types";
+import { HEAL_SLOT } from "../battle/arts";
+import { castNew, fallNew, landNew, stayNew, strikeNew } from "./trails";
 import { Shapes } from "./shapes";
 import { Sparks, type Spray } from "./sparks";
 
@@ -33,7 +35,7 @@ export class Magic {
 
   constructor() { this.group.add(this.sparks.group, this.shapes.group); }
 
-  private spray(s: Spray): void { this.sparks.add(s); }
+  spray(s: Spray): void { this.sparks.add(s); }
   light(x: number, y: number, radius: number, color: string, ms = 350, power = 1): void { this.lights.push({ x, y, radius, color, from: this.now, until: this.now + ms, power }); }
   quake(much: number): void { this.shake = Math.min(0.5, Math.max(this.shake, much)); }
   /** True every so many seconds, for whatever keeps going. */
@@ -99,6 +101,7 @@ export class Magic {
     const head = (size: number, tint: string) => { const g = new THREE.Object3D(); return { g, each: (at: THREE.Vector3) => { this.spray({ look: "glow", n: 2, at: [at.x, at.y, at.z], life: 0.07, size, to: 0.8, color: tint }); } }; };
     this.light(from.x, from.y, 2.4, color, 200, 0.6);
     const name = art?.id ?? "";
+    if (name === "naturalist_42" || name === "berserker_71") return;
     if (name === "berserker_01" || name.startsWith("assassin")) {
       // Something thrown: it spins and shines.
       const spin = trail("star", { size: 0.2, life: 0.18, color: "#ffffff" }, 40);
@@ -106,7 +109,7 @@ export class Magic {
       this.shapes.fly(a, b, go, 0.5, (at, _t, dt) => { turn += dt * 26; const r = name === "berserker_01" ? 0.42 : 0.26; this.shapes.cut(at.x, at.y, at.z, turn, r, 3.4, color, 0.12, 1.4); spin(at, dt); if (element === "earth") this.spray({ look: "drop", n: 1, at: [at.x, at.y, at.z], fall: 5, life: 0.4, size: 0.14, color }); });
       return;
     }
-    if (element === "physical" || art?.branch === "hunter") { this.arrow(a, b, go, color, art?.slot === 3 ? 2.4 : art ? 1.25 : 1, art); return; }
+    if (element === "physical" || art?.branch === "hunter") { this.arrow(a, b, go, color, (art && isGrand(art)) ? 2.4 : art ? 1.25 : 1, art); return; }
     if (element === "energy" && art?.shape === "chain") {
       // Lightning is there at once; the wait before it only shows the jump.
       const early = Math.max(0, go - 0.1);
@@ -145,7 +148,7 @@ export class Magic {
     if (art?.id === "curse_02") this.shapes.after(go, () => this.shapes.mark("eye", to.x, to.y, 0.9, color, 1.6, { spin: 1 }));
   }
 
-  private arrow(a: THREE.Vector3, b: THREE.Vector3, seconds: number, color: string, size: number, art?: Art): void {
+  arrow(a: THREE.Vector3, b: THREE.Vector3, seconds: number, color: string, size: number, art?: Art): void {
     const g = new THREE.Group();
     const wood = new THREE.MeshLambertMaterial({ color: "#e8cfa0", emissive: color, emissiveIntensity: art ? 0.5 : 0.1 });
     const stick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.62), wood);
@@ -155,13 +158,13 @@ export class Magic {
     g.scale.setScalar(size);
     const fire = art?.element === "fire";
     let owed = 0;
-    this.shapes.fly(a, b, seconds, art?.slot === 3 ? 0 : 0.25, (at, _t, dt) => {
+    this.shapes.fly(a, b, seconds, (art && isGrand(art)) ? 0 : 0.25, (at, _t, dt) => {
       if (!art) return;
       owed += dt * 70;
       const n = Math.floor(owed); owed -= n;
       if (n <= 0) return;
       this.spray({ look: fire ? "flame" : "glow", n, at: [at.x, at.y, at.z], life: 0.28, size: 0.24 * size, color: "#ffffff", color2: color });
-      if (art.slot === 3) this.spray({ look: "star", n, at: [at.x, at.y, at.z], jitter: 1.4, life: 0.4, size: 0.4, spin: 3, color: "#ffe9c0", color2: color });
+      if (isGrand(art)) this.spray({ look: "star", n, at: [at.x, at.y, at.z], jitter: 1.4, life: 0.4, size: 0.4, spin: 3, color: "#ffe9c0", color2: color });
     }, () => { wood.dispose(); (tail.material as THREE.Material).dispose(); }, g);
   }
 
@@ -169,19 +172,21 @@ export class Magic {
 
   /** The moment a spell leaves the hand. Everything that is not a shot or a landing is drawn here. */
   private cast(art: Art, x: number, z: number, to: Vec | null, angle: number): void {
-    const { color, element, reach, slot } = art;
+    const { color, element, reach } = art;
+    const grand = isGrand(art);
     const [main, light, dark] = PALE[element];
     const me = this.hero;
     const [fx, fz] = [Math.sin(angle), Math.cos(angle)];
     const at: [number, number, number] = [x, 0.1, z];
     // A ring of signs under whoever casts: larger the stronger the spell.
-    if (element !== "physical" || slot === 3) this.shapes.mark(slot === 3 ? "runes" : "circle", x, z, slot === 3 ? 1.7 : 0.85, color, slot === 3 ? 1.5 : 0.5, { spin: slot === 3 ? 1.6 : 3, follow: me, power: slot === 3 ? 1.3 : 0.9 });
-    if (slot === 3) { this.light(x, z, 5, color, 900, 1); this.spray({ look: "streak", n: 26, at, wide: 1.4, rim: true, up: 3.4, life: 0.7, size: 0.55, aim: true, color: light, color2: color }); this.quake(0.12); }
+    if (element !== "physical" || grand) this.shapes.mark(grand ? "runes" : "circle", x, z, grand ? 1.7 : 0.85, color, grand ? 1.5 : 0.5, { spin: grand ? 1.6 : 3, follow: me, power: grand ? 1.3 : 0.9 });
+    if (grand) { this.light(x, z, 5, color, 900, 1); this.spray({ look: "streak", n: 26, at, wide: 1.4, rim: true, up: 3.4, life: 0.7, size: 0.55, aim: true, color: light, color2: color }); this.quake(0.12); }
     const along = (n: number, each: (px: number, pz: number, t: number) => void, seconds: number) => { for (let i = 1; i <= n; i += 1) this.shapes.after((seconds * i) / n, () => each(x + (fx * reach * i) / n, z + (fz * reach * i) / n, i / n)); };
     const slash = (tint: string, r: number, span: number, o: { life?: number; y?: number; tilt?: number; back?: boolean; power?: number } = {}) => this.shapes.cut(x, o.y ?? 0.7, z, angle, r, span, tint, o.life ?? 0.3, o.power ?? 1.7, o.tilt ?? 0, o.back);
     const aura = (tint: string, looks: Spray["look"], n = 30) => { this.spray({ look: looks, n, at, wide: 0.7, rim: true, up: 2.2, swirl: 4, life: 0.8, size: 0.32, spin: 3, color: "#ffffff", color2: tint }); this.shapes.ring(x, z, 1.5, tint, 0.5, 1.4); this.light(x, z, 3.5, tint, 500, 0.9); };
     const pillar = (tint: string, wide = 1.6, high = 5) => { this.shapes.beam(x, z, wide, high, tint, 0.9, 1.2); this.light(x, z, 4.5, tint, 800, 1.1); };
 
+    if (art.slot > 3 && art.slot !== HEAL_SLOT) return castNew(this, art, x, z, to, angle);
     switch (art.id) {
       // Guardian: gold, stone and weight
       case "guardian_00": slash("#ffe08a", 1.9, 2.1, { tilt: 0.7, power: 2 }); if (to) { this.shapes.after(0.08, () => { this.shapes.mark("crack", to.x, to.y, 0.9, "#ffd45a", 0.9); this.debris(to.x, to.y, 7, "#a89a88"); this.quake(0.08); }); } break;
@@ -261,6 +266,7 @@ export class Magic {
     const s = ms / 1000;
     const { reach, color } = art;
     const drops = (n: number, make: (px: number, pz: number, at: number) => void) => { for (let i = 0; i < n; i += 1) { const a = Math.random() * 6.3; const r = Math.sqrt(Math.random()) * reach; make(x + Math.sin(a) * r, z + Math.cos(a) * r, (i / n) * s); } };
+    if (art.slot > 3) return fallNew(this, art, x, z, ms);
     if (art.id === "elemental_30") {
       this.shapes.mark("runes", x, z, reach * 1.1, "#ff5a1c", s + 0.3, { spin: 1.2, power: 1.5 });
       this.shapes.warn("around", x, z, 0, reach, ms, "#ff8a2c");
@@ -277,6 +283,7 @@ export class Magic {
   private landing(art: Art, x: number, z: number): void {
     const { reach, color, element } = art;
     this.blast(x, z, element, reach, color);
+    if (art.slot > 3) return landNew(this, art, x, z);
     const at: [number, number, number] = [x, 0.2, z];
     switch (art.id) {
       case "elemental_30":
@@ -306,12 +313,17 @@ export class Magic {
     const at: [number, number, number] = [x + Math.sin(a) * 0.3, trade === "harvesting" ? 0.35 : 0.6, z + Math.cos(a) * 0.3];
     if (trade === "woodcutting") {
       this.spray({ look: "shard", n: 6 * n, at, out: 2, up: 2.6, push: [Math.sin(a) * 1.4, 0, Math.cos(a) * 1.4], fall: 9, life: 0.7, size: 0.16, to: 0.9, spin: 9, color: "#e8c98a", color2: "#a87446", solid: true });
-      this.spray({ look: "leaf", n: 3 * n, at: [x, 2.1, z], wide: 0.7, up: -0.3, jitter: 0.8, fall: 0.7, life: 1.3, size: 0.22, spin: 4, color: color, color2: "#4a8a34", solid: true });
+      this.shapes.cut(at[0], at[1], at[2], a + Math.PI, 0.7, 1.6, "#fff0c8", 0.16, 1.2, 1.1);
+      this.dust(at[0], at[2], 2, 0.15);
+      this.spray({ look: "leaf", n: 5 * n, at: [x, 2.1, z], wide: 0.8, up: -0.3, jitter: 0.8, fall: 0.7, life: 1.3, size: 0.22, spin: 4, color: color, color2: "#4a8a34", solid: true });
       if (last) { this.shapes.after(0.75, () => { this.dust(x + 1, z, 26, 1.2); this.spray({ look: "leaf", n: 40, at: [x + 1.4, 0.4, z], wide: 1.1, out: 1.6, up: 2.2, fall: 3, life: 1.4, size: 0.28, spin: 5, color: "#8ac85a", color2: "#3a7a2c", solid: true }); this.quake(0.22); }); }
     } else if (trade === "mining") {
       this.spray({ look: "streak", n: 7 * n, at, out: 4, up: 2, fall: 6, life: 0.32, size: 0.36, aim: true, color: "#fff6d0", color2: "#ffb04a" });
       this.spray({ look: "shard", n: 4 * n, at, out: 2.2, up: 2.8, fall: 10, life: 0.7, size: 0.17, to: 0.9, spin: 8, color: "#9a90a0", color2: color, solid: true });
-      this.light(x, z, 1.8, "#ffd08a", 120, 0.5);
+      this.shapes.cut(at[0], at[1], at[2], a + Math.PI, 0.65, 1.4, "#e8f0ff", 0.14, 1.2, 1.2);
+      this.spray({ look: "glow", n: 1, at, size: 1.1, to: 0.6, life: 0.1, color: "#fff0b0" });
+      this.dust(at[0], at[2], 3, 0.2);
+      this.light(x, z, 2.2, "#ffd08a", 140, 0.7);
       if (last) { this.debris(x, z, 26, "#7a7080"); this.dust(x, z, 14, 0.6); this.quake(0.14); }
     } else {
       this.spray({ look: "leaf", n: 5 * n, at, wide: 0.3, out: 1, up: 1.7, fall: 2.4, life: 0.9, size: 0.2, spin: 6, color: "#a8d870", color2: "#4a8a34", solid: true });
@@ -345,7 +357,7 @@ export class Magic {
         case "assassin_10": if (first) this.shapes.mark("pool", x, z, reach * 1.1, "#6aa81c", left, { power: 0.8 }); some(44, { look: "smoke", at: [x, 0.25, z], wide: reach, up: 0.5, swirl: 0.7, life: 1.4, size: 1.5, to: 1.4, color: "#5a8a24", solid: true }); some(16, { look: "bubble", at, wide: reach, up: 0.9, life: 0.9, size: 0.24, to: 1.5, color: "#c8f04a" }); break;
         case "hunter_21": if (first) { this.shapes.mark("trap", x, z, reach * 1.05, "#cfd8e2", left, { power: 1.2 }); this.shapes.spikes(x, z, reach, 26, "#b8c4d0", left, { dark: true, high: 0.4, lean: 0.4 }); } some(6, { look: "star", at, wide: reach, life: 0.5, size: 0.3, color: "#ffffff" }); break;
         case "hunter_32": if (first) this.shapes.mark("trap", x, z, reach * 1.05, "#bcd0e8", left, { spin: 0.4 }); strike(0.055, (px, pz) => { this.arrow(new THREE.Vector3(px + 1.8, 7, pz - 1.2), new THREE.Vector3(px, 0.1, pz), 0.24, color, 1.25, art); this.shapes.after(0.24, () => this.dust(px, pz, 2, 0.2)); }); break;
-        default: some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
+        default: if (art.slot > 3) stayNew(this, art, x, z, first, left, some, strike); else some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
       }
     }
     const { buffs } = battle;
@@ -397,7 +409,7 @@ export class Magic {
         else { const art = e.art ? ARTS[e.art] : undefined; if (art?.shape === "rain") this.falling(art, e.x, e.y, e.ms); else if (art?.shape === "rush") { this.blast(e.x, e.y, "physical", e.reach, e.color); this.shapes.mark("crack", e.x, e.y, e.reach, e.color, 1.2); this.debris(e.x, e.y, 14, "#9a8468"); } }
       } else if (e.kind === "burst") {
         if (e.size >= 3 && e.art) this.landing(ARTS[e.art], e.x, e.y);
-        else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
+        else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art && ARTS[e.art].slot > 3) strikeNew(this, ARTS[e.art], e.x, e.y); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
       }
     }
   }

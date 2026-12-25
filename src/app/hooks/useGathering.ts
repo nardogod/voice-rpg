@@ -5,7 +5,8 @@ import { LINES, LINE_IDS } from "../../game/content/tiers";
 import { MATERIALS } from "../../game/player/progress";
 import { fighting } from "../../game/battle/state";
 import { useEffect } from "react";
-import { playSkillUpSfx, playStepSfx } from "../../game/audio/sfx";
+import { playWorkSfx } from "../../game/audio/artSfx";
+import { playSkillUpSfx } from "../../game/audio/sfx";
 import { gatherOnce, nodeOf, unitMs } from "../../game/player/gathering";
 import type { GameState, LogEntry } from "../../game/types";
 import type { Feedback } from "./useFeedback";
@@ -48,11 +49,28 @@ export function useGathering(app: State & Feedback) {
       });
       if (work.got > 0) {
         pushFx(node.x, node.y, `+${work.got}`, "#7be08a");
-        playStepSfx();
+        playWorkSfx(node.trade, false, work.done !== null);
       }
       if (work.lines.length > 0) playSkillUpSfx();
       if (news.length > 0) speak(news.join(" "));
     }, pace);
     return () => window.clearInterval(timer);
   }, [pace]);
+
+  // Between one unit and the next the tool keeps coming down.
+  useEffect(() => {
+    if (pace === 0) return;
+    const timer = window.setInterval(() => {
+      const { dig: at } = gameRef.current.player;
+      if (!at) return;
+      const node = nodeOf(at.node);
+      const pale = LINES[LINE_IDS.find((line) => LINES[line].trade === node.trade)!].raw.find((entry) => entry.id === node.material)!.palette.accent;
+      showWork({ kind: "work", x: node.x, y: node.y, trade: node.trade, color: pale });
+      playWorkSfx(node.trade);
+    }, beatOf(pace));
+    return () => window.clearInterval(timer);
+  }, [pace]);
 }
+
+/** Three blows for each unit, and never faster than an arm. */
+const beatOf = (pace: number): number => Math.max(520, Math.round(pace / 3));

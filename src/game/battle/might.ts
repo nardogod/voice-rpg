@@ -1,4 +1,5 @@
 import { gearResist, incomingDamage, spellPowerBonus } from "../combat/stats";
+import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
 import { perkSum } from "../player/mastery";
 import type { BranchId, DamageElement, PlayerState } from "../types";
 
@@ -28,6 +29,15 @@ const ARMOURED: Record<BranchId, number[]> = {
 /** How much of a hit each calling feels, and how hard its work is: measured with scripts/test-battle.ts. */
 export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9, elemental: 1, curse: 1, classic: 0.95, naturalist: 0.95, assassin: 0.95, hunter: 1 };
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
+
+/** Monsters are tough, and more so the further one goes: this much of a blow gets through, and theirs weigh this much more. */
+export const foeHide = (level: number): number => between([0.66, 0.62, 0.58, 0.54, 0.46, 0.4, 0.37, 0.35, 0.34], level);
+export const foeArm = (level: number): number => between([1.1, 1.25, 1.35, 1.4, 1.4, 1.4, 1.55, 1.65, 1.7], level);
+/** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
+export const MAGIC_STEP = 0.01;
+export const spellForce = (player: PlayerState): number => 1 + magicSkillBonus(player) * MAGIC_STEP;
+export const healForce = (player: PlayerState): number => 1 + magicSkillBonus(player) * MAGIC_STEP + perkSum(player, "heal") / 100;
+export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSkillBonus(player), distanceSkillBonus(player)) * MAGIC_STEP;
 
 const strengths = new WeakMap<PlayerState, number>();
 /** One second of plain work. */

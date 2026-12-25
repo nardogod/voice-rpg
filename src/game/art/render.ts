@@ -1,5 +1,5 @@
 import { ITEMS } from "../content/items";
-import type { GroundItem } from "../types";
+import type { GroundItem, ItemDef } from "../types";
 import { portalOpen } from "../adventure/portal";
 import { isSpent, stoneDoorOpen, thingAt } from "../adventure/mysteries";
 import { homeOf } from "../adventure/home";
@@ -342,6 +342,18 @@ function drawHealthBar(ctx: CanvasRenderingContext2D, px: number, py: number, ra
   ctx.fillRect(px + 6, py + 2, ratio > 0 ? Math.max(2, snap(20 * ratio)) : 0, 2);
 }
 
+/** A wide bar with the health in numbers over it, for a monster in a fight. */
+function drawFoeBar(ctx: CanvasRenderingContext2D, px: number, py: number, hp: number, maxHp: number, active: boolean) {
+  const ratio = Math.max(0, hp / maxHp);
+  const wide = active ? 46 : 34;
+  const x = px + 16 - wide / 2;
+  ctx.fillStyle = "#120c1a"; ctx.fillRect(x - 1, py - 1, wide + 2, 7);
+  ctx.fillStyle = "#5a1512"; ctx.fillRect(x, py, wide, 5);
+  ctx.fillStyle = ratio > 0.5 ? "#2ecc40" : ratio > 0.25 ? "#f5a623" : "#ff4a3a"; ctx.fillRect(x, py, Math.max(hp > 0 ? 1 : 0, wide * ratio), 5);
+  ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.fillRect(x, py, wide * ratio, 1.6);
+  drawPixelText(ctx, active ? `${hp}/${maxHp}` : String(hp), px + 16, py - 10, active ? "#ffffff" : "#d8d0e4", active ? 1.4 : 1.2);
+}
+
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
   player: PlayerState,
@@ -475,7 +487,51 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
 }
 
 /** A number that jumps out of the body, falls to one side and fades. */
+/** Stains of the old kind: flat, with a dark rim and points all around. Drawn once for each kind. */
+const STAINS = { hit: ["#c81e14", "#7a0c08", "#ff5a48"], mine: ["#c81e14", "#7a0c08", "#ff5a48"], miss: ["#2a4ed0", "#142a80", "#6a90ff"], venom: ["#2f9a1c", "#17560c", "#7ae05a"], heal: ["#a03ad8", "#561a80", "#dc92ff"] } as const;
+const stains = new Map<string, HTMLCanvasElement>();
+function stainOf(kind: keyof typeof STAINS): HTMLCanvasElement {
+  let canvas = stains.get(kind);
+  if (canvas) return canvas;
+  const [main, dark, light] = STAINS[kind];
+  canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 84;
+  const c = canvas.getContext("2d")!;
+  c.scale(3, 3);
+  c.translate(14, 14);
+  const shape = (k: number) => {
+    c.beginPath();
+    if (kind === "heal") { for (let a = 0; a <= 40; a += 1) { const t = (a / 40) * Math.PI * 2; const r = (9.6 + Math.sin(t * 8) * 0.9) * k; c.lineTo(Math.cos(t) * r * 1.12, Math.sin(t) * r); } }
+    else if (kind === "miss") { c.moveTo(0, -11 * k); for (const [x, y] of [[9, -8], [10, 2], [6, 8], [0, 11.5], [-6, 8], [-10, 2], [-9, -8]]) c.lineTo(x * k, y * k); }
+    else for (let i = 0; i < 20; i += 1) { const t = (i / 20) * Math.PI * 2 - Math.PI / 2; const long = [12.4, 10.6, 13, 11, 12][Math.floor(i / 2) % 5]; const r = (i % 2 ? 8 : long) * k; c.lineTo(Math.cos(t) * r * 1.08, Math.sin(t) * r); }
+    c.closePath();
+  };
+  shape(1.1); c.fillStyle = "#120808"; c.fill();
+  shape(1); c.fillStyle = dark; c.fill();
+  shape(0.86); c.fillStyle = main; c.fill();
+  c.save(); shape(0.86); c.clip(); c.globalAlpha = 0.45; c.fillStyle = light; c.beginPath(); c.ellipse(-2.5, -6, 8, 4, -0.3, 0, 7); c.fill(); c.restore();
+  stains.set(kind, canvas);
+  return canvas;
+}
+/** The four places a stain takes on a body, in dots from its middle. */
+const SEATS = [[0, 0], [0, -21], [-17, -10], [17, -10]] as const;
+function drawStain(ctx: CanvasRenderingContext2D, fx: FloatingFx, p: number): void {
+  const [dx, dy] = SEATS[fx.seat ?? 0];
+  const [x, y] = [fx.x * TILE_PX + 16 + dx, fx.y * TILE_PX + 8 + dy];
+  const born = p < 0.07 ? 0.6 + (p / 0.07) * 0.6 : p < 0.13 ? 1.2 - ((p - 0.07) / 0.06) * 0.2 : 1;
+  const size = (fx.text.length > 3 ? 33 : fx.text.length > 2 ? 29 : 25) * born;
+  ctx.save();
+  // It sits there and is gone, as it was in those years: no floating, no slow fading.
+  ctx.globalAlpha = p > 0.92 ? (1 - p) / 0.08 : 1;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(stainOf(fx.splat!), x - size / 2, y - size / 2, size, size);
+  ctx.imageSmoothingEnabled = false;
+  drawPixelText(ctx, fx.text, x, y - 4 * born, "#ffffff", (fx.text.length > 3 ? 1.4 : 1.6) * born);
+  ctx.restore();
+}
+
 function drawNumber(ctx: CanvasRenderingContext2D, fx: FloatingFx, p: number): void {
+  if (fx.splat) return drawStain(ctx, fx, p);
   const isNumber = /^[-+]?\d+$/.test(fx.text);
   const side = isNumber ? (fx.id % 2 ? 1 : -1) * (0.7 + (fx.id % 3) * 0.25) : 0;
   const x = fx.x * TILE_PX + 16 + side * 20 * p;
@@ -558,10 +614,16 @@ function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: n
 
 const FALL_MS = 850;
 /** What one can gather, as the scene shows it: trees that come down, veins that wear away, plants that are cut. */
+/** When each tree, vein or plant was last struck. */
+const struck = new Map<string, number>();
+/** What the hand holds while working. */
+const toolItem = (id: string, primary: string, accent: string): ItemDef => ({ id, name: "", namePt: "", kind: "weapon", weight: 0, value: 0, weaponFamily: "axe", visual: { shape: "axe", palette: { primary, secondary: "#7a4f33", accent } }, aliases: [] });
+const TOOLS: Record<string, ItemDef> = { woodcutting: toolItem("hand_hatchet", "#c8d2dc", "#ffffff"), mining: toolItem("hand_pick", "#8d95a3", "#d8dee8"), harvesting: toolItem("hand_sickle", "#e0c070", "#fff0b0"), skinning: toolItem("hand_knife", "#c8d2dc", "#ffffff") };
 function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number, looks: Look[], blocks: Block[]): void {
   const ready = nodeReady(state.player, node, wall);
   const dig = state.player.dig?.node === node.id ? state.player.dig : null;
-  const shake = dig && Math.floor(now / 90) % 7 === 0 ? 1 : 0;
+  const since0 = now - (struck.get(`${node.x},${node.y}`) ?? -9e9);
+  const shake = dig && since0 < 320 ? Math.sin(since0 / 24) * (1 - since0 / 320) * 1.6 : 0;
   const line = LINES[LINE_IDS.find((entry) => LINES[entry].trade === node.trade)!];
   const { palette } = line.raw.find((entry) => entry.id === node.material)!;
   const size = [1, 1.22, 1.5][node.grade];
@@ -974,7 +1036,8 @@ export function renderWorld(
     }
     for (const aura of aurasOf(m.uid, active, state.effects, state.player, now)) drawAura(ctx, aura, px, py, now);
     const top = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
-    drawHealthBar(ctx, px, top - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
+    const known = m.hp < m.maxHp || active;
+    if (known) drawFoeBar(ctx, px, top - 8, m.hp, m.maxHp, active);
     const level = MONSTER_LEVEL[m.templateId];
     if (m.rare) for (const side of [-1, 1]) {
       const [cx, cy] = [px + 16 + side * 17, top - 15];
@@ -985,8 +1048,8 @@ export function renderWorld(
         ctx.fill();
       }
     }
-    drawPixelText(ctx, String(level), px + 16, top - 22, threatColor(level, state.player.level));
-    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, top - 28, now, false, markOf(m));
+    drawPixelText(ctx, String(level), px + 16, top - (known ? 32 : 16), threatColor(level, state.player.level));
+    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, top - (known ? 38 : 28), now, false, markOf(m));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
   if (state.effects.webTicks > 0 && state.activeMonsterUid) drawAura(ctx, "web", snap(playerAt.x * TILE_PX), snap(playerAt.y * TILE_PX), now);
@@ -1144,13 +1207,16 @@ export function renderDeep(
   const leaning = new Map<string, Shift>();
   for (const { event: e, at } of news) {
     const age = now - at;
+    // An axe at a tree comes down like an axe at an orc, and the tree feels it.
+    if (e.kind === "work") { struck.set(`${e.x},${e.y}`, at); if (age < SWING_MS) { swing = age / SWING_MS; toward = lunge(playerAt, e, Math.min(age, LUNGE_MS)); } }
     if ((e.kind === "swing" || e.kind === "cast") && age < SWING_MS) { swing = age / SWING_MS; const to = e.to; if (to) toward = lunge(playerAt, to, age); }
     if (e.kind === "bolt" && e.color === "" && age < LUNGE_MS) { const who = monstersAt.find(({ m }) => Math.abs(m.x - e.from.x) + Math.abs(m.y - e.from.y) < 1.2); if (who) leaning.set(who.m.uid, lunge(e.from, e.to, age)); }
   }
   const looks: Look[] = [];
   const pain = sting(`me:${state.profileId}`, state.player.hp, now);
   const shake = (hurt: number) => (hurt > 0 ? Math.sin(now / 14) * 0.12 * hurt : 0);
-  const me = state.hunt ? { ...state.player, afk: true } : state.player;
+  const digging = state.player.dig ? GATHER_NODES.find((node) => node.id === state.player.dig!.node) : undefined;
+  const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player;
   const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
   looks.push({ key: "me", sprite: playerSprite(me, playerAt.moving, now, swing), x: playerAt.x + toward.x / TILE_PX + shake(pain), y: playerAt.y + toward.y / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
   for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, sprite: playerSprite(peerToPlayerState(peer), at.moving, now), x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
@@ -1219,9 +1285,9 @@ export function renderDeep(
       continue;
     }
     const high = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
-    if (m.hp < m.maxHp || active) drawHealthBar(ctx, px, high - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
-    drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 22 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
-    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - 28, now, false, markOf(m));
+    if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
+    drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 32 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
+    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 38 : 28), now, false, markOf(m));
   }
   const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
   if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);

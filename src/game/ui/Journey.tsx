@@ -1,3 +1,4 @@
+import { SellSpoils } from "./SellSpoils";
 import { GRADES, gradeOf } from "../content/drops";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
@@ -334,6 +335,7 @@ export function JourneyModal({
           </div>
         ))}
       <div className="log-title">{pt ? "VENDER (O QUE NÃO ESTÁ EM USO)" : "SELL (WHAT YOU ARE NOT WEARING)"}</div>
+      <SellSpoils player={player} lang={lang} inVillage={inVillage} onSell={() => onAction({ type: "sell_spoils" })} />
       {player.inventory
         .filter((entry) => sellableQty(player, entry.item) > 0)
         .map(({ item }) => (

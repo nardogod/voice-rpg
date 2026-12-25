@@ -7,7 +7,8 @@ import { artFxKind, artPower } from "../../game/battle/look";
 import { show3d } from "../../game/battle/stage";
 import { MONSTERS } from "../../game/content/data";
 import { markElement } from "../../game/art/elementFx";
-import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playDeathSfx, playEnemyHitSfx, playHealSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playDeathSfx, playEnemyHitSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { playArtSfx } from "../../game/audio/artSfx";
 import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
 import { isCrawlMonster } from "../../game/adventure/crawl";
 import { rally } from "../../game/combat/might";
@@ -73,7 +74,7 @@ export function useBattle(app: State & Feedback & MonsterLife) {
     let rang = "";
     const ring = (what: string, play: () => void) => { if (rang.includes(what)) return; rang += what; play(); };
     for (const event of out) {
-      if (event.kind === "number") pushFx(event.x, event.y, event.text, event.color);
+      if (event.kind === "number") pushFx(event.x, event.y, event.text, event.color, event.splat);
       else if (event.kind === "burst") {
         if (event.uid) markElement(event.uid, event.element);
         if (event.uid) pushFlash(event.x, event.y, event.color);
@@ -83,7 +84,7 @@ export function useBattle(app: State & Feedback & MonsterLife) {
         const at = ["self", "around", "ally", "back"].includes(art.shape) || !foe ? player : foe;
         pushCombatFx(artFxKind(art), player.x, player.y, at.x, at.y, artPower(art));
         pushFx(player.x, player.y - 1, art.name, "#ffe27a");
-        ring("spell", () => (art.shape === "self" ? playHealSfx() : playSpellSfx("damage")));
+        ring("spell", () => playArtSfx(art));
       } else if (event.kind === "swing") { swungRef.current = performance.now(); ring("swing", playAttackSfx); }
       else if (event.kind === "sound") {
         if (event.what === "hurt") ring("hurt", playEnemyHitSfx);

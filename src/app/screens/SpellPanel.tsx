@@ -23,6 +23,7 @@ export function SpellPanel({ app }: { app: App }) {
         game={game}
         lang={lang}
         onAim={app.setAimed}
+        onChase={() => runAction({ type: "chase_mode" })}
         onBook={() => app.openSkills("spells")}
         onCast={(id) => {
           unlockAudio();

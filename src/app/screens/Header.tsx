@@ -1,3 +1,4 @@
+import { setAimMode, useAimMode } from "../pointer";
 import { deepAble, setPicture, usePicture } from "../look";
 import { goldFromStacks } from "../../game/player/coins";
 import { getZoneName } from "../../game/helpers";
@@ -18,6 +19,7 @@ export function Header({ app }: { app: App }) {
   } = app;
   const wide = useWide();
   const picture = usePicture();
+  const aim = useAimMode();
 
   return (
     <>
@@ -148,6 +150,9 @@ export function Header({ app }: { app: App }) {
               {lang === "pt" ? "Visual" : "Look"}: {picture === "deep" ? "2.5D" : lang === "pt" ? "Clássico" : "Classic"}
             </button>
           ) : null}
+          <button type="button" className="btn btn-compact" data-testid="aim-toggle" onClick={() => setAimMode(aim === "mouse" ? "target" : "mouse")}>
+            {lang === "pt" ? "Mira" : "Aim"}: {aim === "mouse" ? "mouse" : lang === "pt" ? "alvo" : "target"}
+          </button>
           <button type="button" className="btn btn-compact" data-testid="music-toggle" onClick={() => switchMusic(!musicEnabled)}>
             {lang === "pt" ? "Música" : "Music"}: {musicEnabled ? "ON" : "OFF"}
           </button>
