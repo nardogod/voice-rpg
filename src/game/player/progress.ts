@@ -1,4 +1,6 @@
 import { sanitizeGround } from "./ground";
+import { ECHO_ENTRIES } from "../content/creatures4";
+import { sanitizeTales } from "../adventure/lore";
 import { sanitizeSecrets } from "../adventure/mysteries";
 import { sanitizePortal } from "../adventure/portal";
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
@@ -120,6 +122,8 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   star_eater: ["voidfiber", 4],
   last_confessor: ["glasswood", 4],
   nameless_king: ["crest", 6],
+  // Echoes leave the last step of each line.
+  ...Object.fromEntries(ECHO_ENTRIES.map(({ id, type, boss }): [string, [MaterialId, number]] => [id, boss ? ["crest", 6] : type === "beast" || type === "dragon" || type === "reptile" ? ["voidhide", 5] : type === "giant" || type === "undead" ? ["voidore", 5] : type === "vermin" ? ["voidfiber", 5] : ["glasswood", 5]])),
 };
 
 /** Level of each monster, weakest first: a character of the same level is a fair match. */
@@ -234,7 +238,9 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeStory(source),
     ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
     ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
-    ...(source.home === "mirage" ? { home: source.home } : {}),
+    ...(["mirage", "greyport", "lastport"].includes(source.home ?? "") ? { home: source.home } : {}),
+    ...(source.viaAt ? { viaAt: count(source.viaAt, Date.now()) } : {}),
+    ...(Array.isArray(source.tales) ? { tales: sanitizeTales(source.tales) } : {}),
     ...(sanitizeSecrets(source.secrets).length > 0 ? { secrets: sanitizeSecrets(source.secrets) } : {}),
     ...(source.autoLoot === true ? { autoLoot: true } : {}),
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),

@@ -1,5 +1,7 @@
 import { dwarf, orc, rat, rotworm, viper, wolf } from "./beasts";
-import { Figure, ramp, rand, type Ramp } from "./brush";
+import { ECHO_OF } from "../../content/creatures4";
+import { turned } from "./floor";
+import { EMPTY, Figure, ramp, rand, type Ramp } from "./brush";
 import { BRASS, INK, IRON, LEATHER, LINEN, RED, STEEL, WOOD } from "./folk";
 import { biped, blade, BONE, club, crown, EMBER, HOLLOW, hound, legs, robed, skull, sparks, staff, wings } from "./parts";
 
@@ -546,13 +548,19 @@ export const CREATURES: Record<string, Creature> = {
   nameless_king: make(king),
 };
 
+/** A picture in the colours of the other side. */
+export function turnFigure(figure: Figure): Figure {
+  figure.c.forEach((color, i) => { if (color !== EMPTY) figure.c[i] = turned(color); });
+  return figure;
+}
+
 const made = new Map<string, Figure>();
 /** `frame` 0-1 stands and breathes, 2-3 walks. Looks east unless told otherwise. */
 export function creature(id: string, frame: number, west: boolean): Figure {
   const key = `${id}|${frame}|${west}`;
   let figure = made.get(key);
   if (!figure) {
-    const art = CREATURES[id] ?? CREATURES.rat;
+    const art = CREATURES[ECHO_OF[id] ?? id] ?? CREATURES.rat;
     let plain = art.draw(frame < 2 ? 0 : frame === 2 ? 1 : 3, frame === 1 ? 1 : 0).fit(art.cx, art.foot);
     if (frame === 3) {
       // Some have a single step: they go back to standing between one and the next.
@@ -560,6 +568,7 @@ export function creature(id: string, frame: number, west: boolean): Figure {
       if (other.c.length === plain.c.length && other.c.every((color, i) => color === plain.c[i])) plain = art.draw(0, 0).fit(art.cx, art.foot);
     }
     figure = (art.west ? !west : west) ? plain.mirror() : plain;
+    if (ECHO_OF[id]) figure = turnFigure(figure.mirror());
     made.set(key, figure);
   }
   return figure;

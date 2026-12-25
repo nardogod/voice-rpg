@@ -6,7 +6,7 @@ import { PATHS, PATH_DUST, PATH_IDS, choosePath, dustFrom } from "../src/game/co
 import { castRecall, recallPrice } from "../src/game/combat/escape.ts";
 import { equipBlock } from "../src/game/combat/weapons.ts";
 import { BRANCHES, GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
-import { TROPHIES, trophyFrom } from "../src/game/content/trophies.ts";
+import { TROPHIES, trophyFrom, trophyOf } from "../src/game/content/trophies.ts";
 import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
 import { createInitialState, isWalkable } from "../src/game/helpers.ts";
 import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
@@ -105,11 +105,11 @@ check(BUNDLED.every((id) => ITEMS[bundleId(id)]?.kind === "consumable"), "materi
 
 // Trophies
 const families = Object.values(TROPHIES).flat() as string[];
-check(Object.keys(MONSTERS).every((id) => families.filter((entry) => entry === id).length === 1) && families.every((id) => MONSTERS[id]), "every monster belongs to one family", Object.keys(MONSTERS).filter((id) => !families.includes(id)));
+check(Object.keys(MONSTERS).every((id) => trophyOf(id) !== null) && Object.keys(MONSTERS).filter((id) => !id.startsWith("echo_")).every((id) => families.filter((entry) => entry === id).length === 1) && families.every((id) => MONSTERS[id]), "every monster belongs to one family", Object.keys(MONSTERS).filter((id) => !families.includes(id)));
 check(trophyFrom("orc", false, () => 0)[0]?.[0] === "horn" && trophyFrom("orc", false, () => 0.9).length === 0 && trophyFrom("dragon", true)[0][1] === 2, "one in four leaves it, a boss always does");
 check((Object.keys(TROPHIES) as MaterialId[]).every((id) => RECIPES.some((row) => row.materials[id])), "the workshop has a use for each trophy");
 const own = Object.values(MONSTERS).filter((tpl) => !tpl.drops.some((drop) => ITEMS[drop.itemId].kind !== "consumable" && Object.values(MONSTERS).filter((other) => other.drops.some((entry) => entry.itemId === drop.itemId)).length === 1));
-check(own.length === 0, "every monster drops a piece that no other does", own.map((tpl) => tpl.id));
+check(own.every((tpl) => tpl.id.startsWith("echo_") && tpl.drops.some((drop) => drop.itemId.startsWith("turned_"))), "every monster drops a piece that no other does, and echoes share the arms of the other side", own.map((tpl) => tpl.id));
 
 // Paths
 const mage = { ...hero("elemental", 12, 2, true), ...was(5, 8), progress: { ...hero("elemental", 12, 2, true).progress, path: undefined, materials: {} as Partial<Record<MaterialId, number>> } };

@@ -3,7 +3,7 @@ import { cloud } from "./land";
 
 /** The floor of the whole world, painted one screen at a time. Coordinates are the world's, so screens meet without a seam. */
 export const T = 24;
-export type Soil = "grass" | "ash" | "dirt" | "sand" | "snow" | "mud" | "basalt" | "cobble" | "crypt" | "cave" | "water" | "bog" | "lava" | "rock" | "wall" | "palisade";
+export type Soil = "grass" | "ash" | "dirt" | "sand" | "snow" | "mud" | "basalt" | "cobble" | "crypt" | "cave" | "water" | "bog" | "lava" | "rock" | "wall" | "palisade" | "mirror" | "planks";
 type Five = readonly [number, number, number, number, number];
 
 const G: Five = [0x20401c, 0x2f5a26, 0x3f7430, 0x588f3a, 0x7cae4c];
@@ -17,7 +17,7 @@ const C: Five = [0x24262c, 0x3e424a, 0x5a5e66, 0x767a80, 0x969a9c];
 const V: Five = [0x14121c, 0x2a2834, 0x403e4c, 0x565466, 0x747284];
 const K: Five = [0x18141c, 0x28222e, 0x3a323e, 0x4e4452, 0x665a68];
 /** Rock walls take the colour of the region they close. */
-const ROCKS: Record<string, readonly [face: Five, top: Five]> = {
+const ROCKS = {
   plain: [[0x0c0a10, 0x16121a, 0x342e3a, 0x443c48, 0x786c7c], [0x0e0c12, 0x1a161f, 0x221e28, 0x2c2633, 0x4c4452]],
   desert: [[0x20120a, 0x3a2214, 0x7a5030, 0x946840, 0xd0a468], [0x24160e, 0x4a301e, 0x5a3c26, 0x6c4a30, 0xa07c50]],
   ice: [[0x0c1828, 0x1c3450, 0x3c6488, 0x5480a4, 0xc0e4f4], [0x101c2c, 0x203850, 0x2a4660, 0x385870, 0x88b4cc]],
@@ -25,10 +25,16 @@ const ROCKS: Record<string, readonly [face: Five, top: Five]> = {
   eclipse: [[0x0a0812, 0x141024, 0x2c2448, 0x3a3058, 0xb08c40], [0x0c0a16, 0x18142a, 0x201b36, 0x2a2442, 0x584a78]],
   glass: [[0x0c1c28, 0x1a3c4c, 0x347080, 0x4c909c, 0xb8f0ec], [0x0e2028, 0x1c4048, 0x245058, 0x30626a, 0x7cc4c4]],
   reef: [[0x181410, 0x342820, 0x6c5444, 0x86705c, 0xe0b8a0], [0x1c1814, 0x40342c, 0x4e4036, 0x5e4e42, 0xa88c78]],
-};
-const THEMES: Record<string, string> = { "2,2": "desert", "0,3": "ice", "1,3": "eclipse", "2,3": "ember", "0,4": "reef", "1,4": "glass", "2,4": "eclipse", "2,0": "ember" };
+} satisfies Record<string, readonly [face: Five, top: Five]>;
+export type Theme = keyof typeof ROCKS;
+/** The colours of the world seen from the other side: green turns violet and sand turns to dusk. */
+export function turned(color: number): number {
+  const [r, g, b] = [color >> 16, (color >> 8) & 255, color & 255];
+  const to = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  return (to(g * 0.62 + b * 0.22) << 16) | (to(r * 0.3 + b * 0.28) << 8) | to(g * 0.5 + r * 0.28 + b * 0.4 + 14);
+}
 
-const SOFT = new Set<Soil>(["grass", "ash", "dirt", "sand", "snow", "mud", "basalt", "water", "bog", "lava", "cave"]);
+const SOFT = new Set<Soil>(["grass", "ash", "dirt", "sand", "snow", "mud", "basalt", "water", "bog", "lava", "cave", "mirror"]);
 const WET = new Set<Soil>(["water", "bog", "lava"]);
 const TALL = new Set<Soil>(["rock", "wall", "palisade"]);
 
@@ -45,12 +51,19 @@ function cell(x: number, y: number, size: number, seed: number): [number, number
   return [b - a, id, dx, dy];
 }
 
-export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col: number, row: number, tw: number, th: number): Figure {
+export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col: number, row: number, tw: number, th: number, themeAt: (tx: number, ty: number) => Theme = () => "plain", isTurned = false): Figure {
   const [w, h] = [tw * T, th * T];
   const [ox, oy] = [col * w, row * h];
   const out = new Figure(w, h);
-  const [FACE, TOP] = ROCKS[THEMES[`${col},${row}`] ?? "plain"];
-  const glassy = THEMES[`${col},${row}`] === "glass";
+  let [FACE, TOP]: readonly [Five, Five] = ROCKS.plain;
+  let glassy = false;
+  const themes = Array.from({ length: tw * th }, (_, i) => themeAt(col * tw + (i % tw), row * th + Math.floor(i / tw)));
+  /** Colours follow the place a pixel lies in. */
+  const dress = (x: number, y: number) => {
+    const theme = themes[Math.floor(y / T) * tw + Math.floor(x / T)] ?? "plain";
+    [FACE, TOP] = ROCKS[theme];
+    glassy = theme === "glass";
+  };
   /** Soils of the tiles in view, with two around it. */
   const pad = 2;
   const grid: Soil[] = [];
@@ -89,6 +102,7 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
   const at = (x: number, y: number) => kinds[(Math.max(-edge, Math.min(h + edge - 1, y)) + edge) * span + Math.max(-edge, Math.min(w + edge - 1, x)) + edge];
 
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    dress(x, y);
     const kind = at(x, y);
     const [wx, wy] = [x + ox, y + oy];
     const big = cloud(wx, wy, 34, 1) * 0.6 + cloud(wx, wy, 13, 2) * 0.4;
@@ -129,6 +143,17 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
     } else if (kind === "water") {
       const wave = Math.sin(wx * 0.17 + Math.sin(wy * 0.31) * 2.1) + Math.sin(wy * 0.5) + (cloud(wx, wy, 6, 12) - 0.5) * 1.2;
       color = wave > 1.25 ? 0x68a8d0 : wave > 0.9 ? 0x4488b8 : wave < -1.1 ? 0x1c4478 : 0x2c6498;
+    } else if (kind === "planks") {
+      const v = wy % 10;
+      const seam = (wx + Math.floor(wy / 10) * 17) % 34;
+      const grain = cloud(wx, wy * 5, 9, 98);
+      color = v === 0 ? 0x2c1c14 : seam === 0 ? 0x3c281c : v === 1 ? 0xb48858 : grain > 0.62 ? 0x9c7044 : grain < 0.34 ? 0x744e30 : 0x88603c;
+    } else if (kind === "mirror") {
+      // A sea of dark glass with the stars below it.
+      const star = rand(Math.floor(wx / 3), Math.floor(wy / 3), 95);
+      const drift = cloud(wx, wy, 26, 96);
+      const [far] = cell(wx, wy, 44, 97);
+      color = star > 0.992 && wx % 3 === 1 && wy % 3 === 1 ? 0xffffff : star > 0.975 && wx % 3 === 1 && wy % 3 === 1 ? 0x9cb4f0 : far < 0.7 ? 0x4c5ca0 : drift > 0.66 ? 0x2a2460 : drift > 0.5 ? 0x1c1a48 : 0x121236;
     } else if (kind === "bog") {
       const wave = Math.sin(wx * 0.13 + Math.sin(wy * 0.27) * 2) + Math.sin(wy * 0.42) + (cloud(wx, wy, 7, 13) - 0.5) * 1.4;
       color = wave > 1.2 ? 0x74844c : wave > 0.8 ? 0x546c3c : wave < -1 ? 0x1c2c20 : 0x34482c;
@@ -144,6 +169,8 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
   const stone = (tones: Five, k: number) => ({ s: tones[4], m: tones[3], d: tones[2], k });
   for (let gy = Math.floor(oy / 7); gy < (oy + h) / 7; gy += 1) for (let gx = Math.floor(ox / 7); gx < (ox + w) / 7; gx += 1) {
     const [x, y] = [Math.floor(gx * 7 + rand(gx, gy, 20) * 6) - ox, Math.floor(gy * 7 + rand(gx, gy, 21) * 6) - oy];
+    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+    dress(x, y);
     const [luck, pick] = [rand(gx, gy, 22), rand(gx, gy, 23)];
     if (luck < 0.62 && free(x, y, 6, 5, "grass")) {
       if (pick < 0.55) out.stamp(x, y, ["h..h..", "hl.hl.", ".kl.kl"], { h: G[4], l: G[3], k: G[0] });
@@ -175,6 +202,7 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
   // Where two soils meet
   const base = out.c.slice();
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    dress(x, y);
     const kind = at(x, y);
     const set = (color: number) => { out.c[y * w + x] = color; };
     const near = (i: number, j: number) => at(x + i, y + j);
@@ -199,6 +227,7 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
 
   // Standing rock, masonry and logs: a top seen from above and a face seen from the front
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    dress(x, y);
     const kind = at(x, y);
     if (!TALL.has(kind)) continue;
     const [wx, wy] = [x + ox, y + oy];
@@ -234,8 +263,10 @@ export function paintFloor(soilAt: (tx: number, ty: number) => Soil | null, col:
   }
   // What it throws on the ground in front of it
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    dress(x, y);
     if (TALL.has(at(x, y))) continue;
     for (let k = 1; k <= 7; k += 1) if (TALL.has(at(x, y - k))) { out.c[y * w + x] = blend(out.c[y * w + x], 0x0c0a16, 0.55 - k * 0.06); break; }
   }
+  if (isTurned) for (let i = 0; i < out.c.length; i += 1) if (kinds[(Math.floor(i / w) + edge) * span + (i % w) + edge] !== "mirror") out.c[i] = turned(out.c[i]);
   return out;
 }

@@ -1,20 +1,21 @@
 import { useEffect, useRef, type MouseEvent } from "react";
-import { MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, sizeOf, zoneAt } from "../content/data";
+import { MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, isTurned, sizeOf, zoneAt } from "../content/data";
 import { getZoneName } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
 import { wayToQuest } from "../adventure/guide";
 import { npcMark, visibleSpots } from "../adventure/story";
-import type { GameState, Lang } from "../types";
+import { ISLES, knowsWay } from "../adventure/home";
+import type { GameState, IsleId, Lang } from "../types";
 
-const LANDMARKS: Partial<Record<string, string>> = { fountain: "F", merchant: "M", board: "Q", crawl_door: "D", stairs_down: "▼", stairs_up: "▲" };
+const LANDMARKS: Partial<Record<string, string>> = { fountain: "F", merchant: "M", board: "Q", crawl_door: "D", stairs_down: "▼", stairs_up: "▲", ship: "⛵", waystone: "◆", rift: "◈" };
 
 /** The land, or the floor one is on. A click walks there. */
-export function WorldMap({ game, lang, onWalk, onClose }: { game: GameState; lang: Lang; onWalk: (x: number, y: number) => void; onClose: () => void }) {
+export function WorldMap({ game, lang, onWalk, onVia, onClose }: { game: GameState; lang: Lang; onWalk: (x: number, y: number) => void; onVia: (to: IsleId) => void; onClose: () => void }) {
   const pt = lang === "pt";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { player } = game;
-  const below = isDeep(player.y) || isRoom(player.y);
+  const below = isDeep(player.y) || isRoom(player.y) || isTurned(player.y);
   const floor = (below ? floorBounds(player.x, player.y) : null) ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
   const { x: left, y: top, w, h } = floor;
 
@@ -56,16 +57,21 @@ export function WorldMap({ game, lang, onWalk, onClose }: { game: GameState; lan
       <div className="map-modal world-modal">
         <div className="map-head">
           <PixelText text={below ? getZoneName(zoneAt(player.x, player.y), lang) : pt ? "Mapa do Mundo" : "World Map"} />
+          <span className="map-ways">
+            {ISLES.filter(({ id }) => knowsWay(player, id)).map(({ id, names }) => (
+              <button key={id} type="button" className="btn btn-compact" data-testid={`via-${id}`} title={pt ? "Metade da mana e 2 poeiras" : "Half your mana and 2 dust"} onClick={() => onVia(id)}>Via {names[lang]}</button>
+            ))}
+          </span>
           <button type="button" className="btn btn-primary btn-compact" onClick={onClose}>
             {pt ? "Fechar Mapa" : "Close Map"}
           </button>
         </div>
         <div className="world-sheet" style={{ aspectRatio: `${w} / ${h}`, maxWidth: `calc((100dvh - 190px) * ${w / h})` }} data-testid="world-sheet" onClick={walk}>
           <canvas ref={canvasRef} width={w * MAP_CELL} height={h * MAP_CELL} />
-          {below ? null : REGIONS.map((region) => {
+          {below ? null : REGIONS.filter((region) => !region.id.startsWith("dock")).map((region) => {
             const size = sizeOf(region.id);
             return (
-              <span key={region.id} className={`world-name${region.id === "mirage" ? " is-city" : ""}`} data-testid={`world-${region.id}`} style={spotOf({ x: region.x + size.w / 2, y: region.y - 1.2 })}>
+              <span key={region.id} className={`world-name${["vale", "mirage", "greyport", "lastport"].includes(region.id) ? " is-city" : ""}`} data-testid={`world-${region.id}`} style={spotOf({ x: region.x + size.w / 2, y: region.y - 1.2 })}>
                 <strong>{region.id === "vale" ? getZoneName("village", lang) : pt ? region.namePt : region.name}</strong> {region.level}
               </span>
             );
@@ -80,7 +86,7 @@ export function WorldMap({ game, lang, onWalk, onClose }: { game: GameState; lan
           <span><i className="world-mark is-monster" /> {pt ? "Monstro" : "Monster"}</span>
           <span><i className="world-mark is-goal" /> {pt ? "Seu objetivo" : "Your goal"}</span>
           <span><b className="world-quest">!</b> {pt ? "Missão" : "Quest"} <b className="world-quest">?</b> {pt ? "Entregar" : "Deliver"}</span>
-          <span>▼ {pt ? "Escada" : "Stairs"} · D {pt ? "Masmorra" : "Dungeon"} · F {pt ? "Fonte" : "Fountain"} · M {pt ? "Mercador" : "Merchant"} · Q {pt ? "Contratos" : "Contracts"} · † {pt ? "Lápide" : "Gravestone"}</span>
+          <span>⛵ {pt ? "Barco" : "Boat"} · ◆ {pt ? "Pedra do Via" : "Via stone"} · ▼ {pt ? "Escada" : "Stairs"} · D {pt ? "Masmorra" : "Dungeon"} · F {pt ? "Fonte" : "Fountain"} · M {pt ? "Mercador" : "Merchant"} · Q {pt ? "Contratos" : "Contracts"} · † {pt ? "Lápide" : "Gravestone"}</span>
         </div>
       </div>
     </div>

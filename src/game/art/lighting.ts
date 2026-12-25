@@ -1,4 +1,4 @@
-import { GROUND_GRID, TILE_GRID, TILE_PX, VIEW_H, VIEW_W, isDeep } from "../content/data";
+import { GROUND_GRID, TILE_GRID, TILE_PX, VIEW_H, VIEW_W, isDeep, isTurned } from "../content/data";
 import { DARK_BELOW, ambientLight, daylight, isUnderground } from "../player/light";
 import { hash } from "./pixelArt";
 import { isCrystal } from "./props";
@@ -23,18 +23,21 @@ type Rgb = [number, number, number];
 const NOON: Rgb = [255, 253, 246];
 const DUSK: Rgb = [255, 172, 128];
 const MIDNIGHT: Rgb = [82, 96, 164];
+/** The other side has no hours: it is always just after the sun went. */
+const BEYOND: Rgb = [196, 176, 236];
 const CAVERN: Rgb = [100, 88, 132];
 
 const blend = (a: Rgb, b: Rgb, t: number) => a.map((value, i) => Math.round(value + (b[i] - value) * t)) as Rgb;
 
 function airOf(x: number, y: number, now: number): Rgb {
+  if (isTurned(y)) return BEYOND;
   if (isDeep(y) || isUnderground(GROUND_GRID[y]?.[x] ?? "cave_wall")) return CAVERN;
   const day = daylight(now);
   return day > 0.5 ? blend(DUSK, NOON, day * 2 - 1) : blend(MIDNIGHT, DUSK, day * 2);
 }
 
 /** The light no lamp gives. Under the ground there is none, whatever the floor is. */
-const lightAt = (x: number, y: number, nowMs: number) => ambientLight(isDeep(y) ? "cave_floor" : GROUND_GRID[y]?.[x] ?? "grass", nowMs);
+const lightAt = (x: number, y: number, nowMs: number) => isTurned(y) ? 0.72 : ambientLight(isDeep(y) ? "cave_floor" : GROUND_GRID[y]?.[x] ?? "grass", nowMs);
 
 const glows = new Map<string, HTMLCanvasElement>();
 const GLOW = 96;
@@ -75,6 +78,10 @@ const FX_LIGHT: Partial<Record<CombatFxKind, string>> = {
   sigil: "#c890ff",
 };
 
+let burns: (x: number, y: number) => boolean = () => false;
+/** Which braziers are lit, for whoever is playing. */
+export function showBurning(isIt: (x: number, y: number) => boolean): void { burns = isIt; }
+
 /** Lamps that belong to the map, plus the flash of every spell in the air. */
 export function sceneLamps(left: number, top: number, right: number, bottom: number, now: number, fx: CombatFx[], nowMs: number): Lamp[] {
   const lamps: Lamp[] = [];
@@ -88,6 +95,9 @@ export function sceneLamps(left: number, top: number, right: number, bottom: num
       if (tile === "torch") add(0.1, 4 + Math.sin(now / 140 + x) * 0.12 + Math.sin(now / 57 + y) * 0.08, LAMP.torch);
       else if (tile === "cave_wall" && isCrystal(x, y)) add(0.8, 2.3 + Math.sin(now / 900 + x) * 0.25, LAMP.crystal, 0.75);
       else if (tile === "stairs_up") add(0, 2.6, "#fff0c4", 0.8);
+      else if (tile === "brazier" && burns(x, y)) add(0.1, 3.4 + Math.sin(now / 120 + x) * 0.14, LAMP.torch);
+      else if (tile === "waystone") add(0.2, 2, LAMP.vis, 0.6);
+      else if (tile === "rift") add(0.2, 2.6 + Math.sin(now / 500) * 0.3, "#c890ff", 0.8);
       else if (tile === "altar") add(0.2, 1.8, LAMP.vis, 0.6);
       else if (tile === "lava" && (x + y) % 2 === 0) add(0.5, 2.6 + Math.sin(now / 700 + x * 2 + y) * 0.2, "#ff7a32", 0.8);
       else if (night && tile === "tent") add(0.6, 2.4, LAMP.torch, 0.8);

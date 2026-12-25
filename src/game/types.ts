@@ -52,7 +52,8 @@ export type SpellEffect =
   /** Feeds on what already ails the monster. */
   | "combust";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel";
+export type IsleId = "vale" | "mirage" | "eclipse" | "broken";
+export type ZoneId = "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel";
 export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -189,7 +190,18 @@ export type TileType =
   | "bookshelf"
   | "epitaph"
   | "stone_door"
-  | "hoard";
+  | "hoard"
+  | "bell"
+  | "brazier"
+  | "slab"
+  /** A stone that remembers the way back, for the travelling spells. */
+  | "waystone"
+  /** Where the world can be turned. */
+  | "rift"
+  | "planks"
+  | "ship"
+  /** The sea of the turned world, hard as glass. */
+  | "mirror";
 
 export interface SpellDef {
   id: string;
@@ -544,6 +556,9 @@ export interface ProgressState {
   follow?: string;
   /** The last city walked into. */
   home?: string;
+  /** When the travelling spell was last used, and the tales already told. */
+  viaAt?: number;
+  tales?: string[];
   /** Steps of the mysteries already taken, and cities already seen (adventure/mysteries.ts). */
   secrets?: string[];
   crafts?: Partial<Record<CraftId, number>>;
@@ -589,7 +604,7 @@ export type JourneyAction =
 
 export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string };
 
-export type JourneyTab = "story" | "contracts" | "gather" | "craft" | "forge" | "shop" | "bestiary" | "items" | "news";
+export type JourneyTab = "story" | "chronicles" | "contracts" | "gather" | "craft" | "forge" | "shop" | "bestiary" | "items" | "news";
 
 /** A light the character carries. `until` is a clock time in milliseconds. */
 export interface LightState {
@@ -791,7 +806,11 @@ export type GameAction =
   | { type: "portal" }
   /** Uses the lever, altar, book or chest beside the player. */
   | { type: "touch"; material?: MaterialId; at?: { x: number; y: number } }
-  | { type: "caravan"; to: "village" | "mirage" }
+  | { type: "sail"; to: IsleId }
+  | { type: "via"; to: IsleId }
+  /** The name of the king, said aloud. */
+  | { type: "speak_name" }
+  | { type: "tale_seen"; id: string }
   /** Without a name, everything that lies here. */
   | { type: "loot_take"; itemQuery?: string; at?: { x: number; y: number } }
   | { type: "loot_leave"; itemQuery?: string }

@@ -2428,3 +2428,21 @@ input {
 .dungeon-picks .btn { padding: 8px 2px; font-size: 13px; }
 .dungeon-picks .is-active { outline: 3px solid var(--gold); outline-offset: -3px; }
 .dungeon-styles.is-counting b { opacity: 0.45; }
+
+/* The story, told in full */
+.tale-overlay { background: rgba(8, 5, 14, 0.86); }
+.tale-modal { max-width: 640px; padding: 22px 26px; gap: 12px; }
+.tale-modal p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--text); }
+.tale-modal p.is-own { border-left: 3px solid var(--gold); padding-left: 12px; color: #f4e3b8; }
+.tale-modal.is-turn, .tale-modal.is-end { border-color: #9a6ae0; }
+.tale-act { color: var(--gold); font-size: 13px; font-weight: 700; }
+.tale-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.chronicle p { margin: 4px 0 0; line-height: 1.5; }
+.chronicle p.is-secret { border-left: 3px solid #9a6ae0; padding-left: 10px; color: #dcc8ff; }
+.chronicle.is-own { border-color: var(--gold); }
+.chronicle-title { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.name-pieces { display: flex; gap: 6px; margin: 6px 0; }
+.name-pieces b { min-width: 44px; padding: 6px 4px; text-align: center; border: 2px solid var(--border); color: var(--text-secondary); font-size: 18px; }
+.name-pieces b.is-read { border-color: var(--gold); color: var(--gold); }
+.map-ways { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.origin-line { font-size: 12px; color: #ffe6a8; }

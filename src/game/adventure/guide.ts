@@ -1,4 +1,7 @@
 import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isRoom, stairsAt } from "../content/data";
+import { KING, RIFTS, SLABS, STONE_DOORS } from "../content/mysteries";
+import { ISLES } from "./home";
+import { isSolved, nameRead } from "./mysteries";
 import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
@@ -51,7 +54,14 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
   const status = questStatus(player, quest);
   if (status === "ready") return person(receiverOf(quest));
   if (status === "offer") return person(quest.giver);
+  if (quest.secret) {
+    // The unread slabs first, nearest by nearest, and then the throne.
+    const unread = SLABS.filter((slab) => !nameRead(player).includes(slab.piece));
+    return unread.length > 0 ? unread : monsters.some((m) => m.templateId === KING && m.hp > 0) ? beasts((beast) => beast === KING) : [RIFTS[0]];
+  }
   const items = missing(player, quest);
+  // Behind a door that is still shut: first the door.
+  if (items.includes("bull_oath") && !isSolved(player, "pyramid")) return STONE_DOORS.filter((door) => door.mystery === "pyramid");
   const found = items.flatMap((item) => [
     ...GATHER_SPOTS.filter((spot) => spot.itemId === item && !player.progress.gathered.includes(spot.id)),
     ...(QUEST_ITEMS[item].from ? beasts((beast) => QUEST_ITEMS[item].from!.monsters.includes(beast)) : []),
@@ -62,6 +72,7 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
 
 export interface Way { target: Spot; steps: number; /** The first tiles of the way, as far as one can see. */ path: Spot[]; /** The first tile out of sight. */ exit?: Spot }
 
+const PIERS = new Set(ISLES.map(({ pier }) => pier.y * MAP_W + pier.x));
 /** The shortest walk to the nearest of these spots, stairs included. People stand on their tile: the way ends on it all the same. */
 export function routeTo(player: PlayerState, spots: Spot[]): Spot[] | null {
   if (isRoom(player.y) || spots.length === 0) return null;
@@ -83,7 +94,12 @@ export function routeTo(player: PlayerState, spots: Spot[]): Spot[] | null {
       from[next] = queue[i];
       if (goal) { end = next; break; }
       const stairs = stairsAt(nx, ny);
-      if (!stairs) { queue.push(next); continue; }
+      if (!stairs) {
+        queue.push(next);
+        // From one pier a ship reaches all the others.
+        if (PIERS.has(next)) for (const pier of PIERS) if (from[pier] < 0) { from[pier] = next; queue.push(pier); }
+        continue;
+      }
       const landing = key(stairs);
       if (from[landing] >= 0) continue;
       from[landing] = next;

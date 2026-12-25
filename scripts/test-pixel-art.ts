@@ -1,3 +1,4 @@
+import { ECHO_OF } from "../src/game/content/creatures4.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { createInitialState, slotForItem } from "../src/game/helpers.ts";
 import { CREATURES, creature } from "../src/game/art/figures/creatures.ts";
@@ -52,7 +53,7 @@ for (const facing of directions) {
 assert(directions.every((facing) => look(gear, facing, "swing1") !== look(gear, facing, "swing3")), "a blow swings the weapon");
 assert(directions.every((facing) => look(bare, facing, "idle", true) !== look(bare, facing, "idle")), "a girl and a boy look different from every side");
 assert(seen("rat", 0, false) !== seen("rat", 0, true), "monsters turn to face the player");
-assert(Object.keys(MONSTERS).every((id) => CREATURES[id]), "every monster has its own art");
+assert(Object.keys(MONSTERS).every((id) => CREATURES[ECHO_OF[id] ?? id]), "every monster has its own art");
 assert(creature("not_a_monster", 0, false).w > 0, "an unknown monster from the network still draws");
 const ground = buildGround();
 assert(same(ground, buildGround()), "the ground is the same for every player and visit");

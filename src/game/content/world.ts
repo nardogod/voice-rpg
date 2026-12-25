@@ -1,5 +1,5 @@
 import type { TileType, ZoneId } from "../types";
-import { MAP_W, TILE_GRID, WORLD_H, at, dice, isWild, zoneAt, type PlaceId } from "./atlas";
+import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, turnSpot, zoneAt, type PlaceId } from "./atlas";
 
 /**
  * Who lives in the world and what lies on its ground. The land itself is in atlas.ts and the places
@@ -7,7 +7,7 @@ import { MAP_W, TILE_GRID, WORLD_H, at, dice, isWild, zoneAt, type PlaceId } fro
  */
 export * from "./atlas";
 
-export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar";
+export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina";
 
 export interface NpcDef {
   id: NpcId;
@@ -28,7 +28,11 @@ export const NPCS: NpcDef[] = [
   { id: "sela", name: "Sister Sela", namePt: "Irmã Sela", aliases: ["sela", "irma", "sister"], ...at("swamp", 1, 1) },
   { id: "aldemar", name: "King Aldemar", namePt: "Rei Aldemar", aliases: ["aldemar", "rei", "fantasma", "king", "ghost"], ...at("crypt", 4, 1) },
   { id: "salim", name: "Salim the Trader", namePt: "Salim, o Viajante", aliases: ["salim", "viajante", "trader"], ...at("desert", 3, 3) },
-  { id: "nadir", name: "Nadir of the Caravan", namePt: "Nadir da Caravana", aliases: ["nadir", "caravaneiro", "caravaner"], ...at("mirage", 3, 9) },
+  { id: "nadir", name: "Captain Nadir", namePt: "Capitão Nadir", aliases: ["nadir", "capitao nadir"], ...at("dock_mirage", 3, 3) },
+  { id: "brisa", name: "Captain Brisa", namePt: "Capitã Brisa", aliases: ["brisa", "capita", "capita brisa", "captain"], ...at("dock_vale", 3, 3) },
+  { id: "olavo", name: "Olavo of the Lighthouse", namePt: "Olavo do Farol", aliases: ["olavo", "faroleiro"], ...at("greyport", 3, 4) },
+  { id: "iris", name: "Iris of Last Port", namePt: "Íris do Último Porto", aliases: ["iris"], ...at("lastport", 3, 4) },
+  { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 5, 9).x, at("vale", 5, 9).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
 ];
@@ -54,6 +58,10 @@ const ROAMERS: Partial<Record<ZoneId, [count: number, ...kinds: string[]]>> = {
   ashlands: [18, "ember_newt", "cinder_bones", "ash_hound", "slag_giant"],
   glacier: [12, "rime_weaver", "mute_wraith", "frost_hydra"],
   reef: [10, "coral_knight", "tide_serpent", "drowned_bell", "pearl_widow"],
+  turned_vale: [54, "echo_wolf", "echo_rat", "echo_goblin", "echo_troll", "echo_bear", "echo_orc", "echo_skeleton", "echo_giant_spider"],
+  turned_mirage: [34, "echo_minotaur", "echo_bronze_scarab", "echo_dune_harpy", "echo_cyclops"],
+  turned_eclipse: [32, "echo_ash_hound", "echo_rime_weaver", "echo_slag_giant"],
+  turned_broken: [30, "echo_coral_knight", "echo_glass_stag", "echo_mirror_twin"],
   garden: [10, "glass_stag", "mirror_twin", "sun_moth", "thorn_gardener"],
 };
 /** Spread over the land by the same numbers for everybody: apart from each other and off the roads. */
@@ -62,7 +70,8 @@ function wildlife(): Spawn[] {
   const free = (x: number, y: number) => [-1, 0, 1].every((j) => [-1, 0, 1].every((i) => WILD_GROUND.has(TILE_GRID[y + j]?.[x + i])));
   for (const [zone, [count, ...kinds]] of Object.entries(ROAMERS) as [ZoneId, [number, ...string[]]][]) {
     const spots: { x: number; y: number }[] = [];
-    for (let y = 4; y < WORLD_H - 4; y += 1) for (let x = 4; x < MAP_W - 4; x += 1) if (zoneAt(x, y) === zone && isWild(x, y) && free(x, y)) spots.push({ x, y });
+    const top = zone.startsWith("turned") ? TURNED_Y : 0;
+    for (let y = top + 4; y < (top ? MAP_H : WORLD_H) - 4; y += 1) for (let x = 4; x < MAP_W - 4; x += 1) if (zoneAt(x, y) === zone && isWild(x, y) && free(x, y)) spots.push({ x, y });
     spots.sort((a, b) => dice(a.x, a.y, 41) - dice(b.x, b.y, 41));
     const chosen: { x: number; y: number }[] = [];
     for (const spot of spots) {
@@ -73,6 +82,9 @@ function wildlife(): Spawn[] {
   }
   return placed;
 }
+
+/** The same spot, on the other side. */
+const beyond = (uid: string, templateId: string, place: PlaceId, x: number, y: number): Spawn => ({ uid, templateId, ...turnSpot(at(place, x, y).x, at(place, x, y).y) });
 
 export const INITIAL_SPAWNS: Spawn[] = [
   spawn("m1", "rat", "vale", 12, 9),
@@ -258,6 +270,11 @@ export const INITIAL_SPAWNS: Spawn[] = [
   spawn("h13", "velvet_vampire", "ruins2", 8, 3),
   spawn("h14", "velvet_vampire", "ruins2", 8, 8),
   spawn("h15", "velvet_vampire", "ruins2", 13, 5),
+
+  beyond("boss6", "echo_dragon", "lair", 9, 3),
+  beyond("boss7", "echo_orc_warlord", "fortress", 13, 5),
+  beyond("boss8", "echo_bull_king", "mirage", 11, 7),
+  beyond("boss9", "echo_eclipse_lord", "sanctum", 9, 9),
 
   spawn("v1", "rotworm", "burrows", 4, 6),
   spawn("v2", "gravel_mole", "burrows", 9, 3),

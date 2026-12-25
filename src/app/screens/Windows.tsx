@@ -7,6 +7,8 @@ import { PixelText } from "../../game/art/pixelSvg";
 import { SkillsWindow } from "../../game/ui/SkillsWindow";
 import { tryLearnSpell } from "../../game/player/spells";
 import { TalkWindow } from "../../game/ui/TalkWindow";
+import { taleDue } from "../../game/adventure/lore";
+import { TaleWindow } from "../../game/ui/TaleWindow";
 import { WorldMap } from "../../game/ui/WorldMap";
 import { GroupChest } from "../../game/ui/GroupChest";
 import { useSideWindow } from "../hooks/useSideWindow";
@@ -23,8 +25,11 @@ export function Windows({ app }: { app: App }) {
   } = app;
   useSideWindow(app);
 
+  const tale = game.started && !game.activeMonsterUid ? taleDue(game.player) : null;
+
   return (
     <>
+      {tale ? <TaleWindow key={tale.id} tale={tale} player={game.player} lang={lang} onSpeak={speak} onClose={() => runAction({ type: "tale_seen", id: tale.id })} /> : null}
       {journeyTab ? (
         <JourneyModal
           tab={journeyTab}
@@ -48,7 +53,7 @@ export function Windows({ app }: { app: App }) {
           onClose={closeTalk}
         />
       ) : null}
-      {showMap ? <WorldMap game={game} lang={lang} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
+      {showMap ? <WorldMap game={game} lang={lang} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onVia={(to) => { runAction({ type: "via", to }); setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
       {showWorldPicker && (
         <div className="map-overlay">
           <div className="map-modal">

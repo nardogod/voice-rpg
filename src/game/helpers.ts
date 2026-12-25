@@ -52,6 +52,8 @@ export function isWalkable(tile: TileType): boolean {
     tile === "fountain" ||
     tile === "merchant" ||
     tile === "board" ||
+    tile === "planks" ||
+    tile === "mirror" ||
     tile === "stairs_up" ||
     tile === "stairs_down"
   );
@@ -60,7 +62,7 @@ export function isWalkable(tile: TileType): boolean {
 export const getZoneAt = zoneAt;
 export { inSight };
 
-const CITIES = new Set<ZoneId>(["village", "mirage"]);
+const CITIES = new Set<ZoneId>(["village", "mirage", "greyport", "lastport"]);
 /** Inside the walls of a city: no monsters, and the Depot, the market and the workshop at hand. */
 export function isCityZone(x: number, y: number): boolean {
   return CITIES.has(getZoneAt(x, y));
@@ -197,6 +199,12 @@ function withSlot(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef |
 const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   village: ["Vila Segura", "Safe Village"],
   mirage: ["Miragem", "Mirage"],
+  greyport: ["Porto Cinza", "Greyport"],
+  lastport: ["Último Porto", "Last Port"],
+  turned_vale: ["Vale do Avesso", "The Turned Vale"],
+  turned_mirage: ["Miragem do Avesso", "The Turned Mirage"],
+  turned_eclipse: ["Eclipse do Avesso", "The Turned Eclipse"],
+  turned_broken: ["Cidadela do Avesso", "The Turned Citadel"],
   pyramid: ["Pirâmide do Touro", "Bull Pyramid"],
   ruins: ["Ruínas Caladas", "Hushed Ruins"],
   burrows: ["Tocas dos Vermes", "Worm Burrows"],

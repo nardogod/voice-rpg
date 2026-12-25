@@ -21,7 +21,7 @@ export interface Track {
   melody: string;
 }
 
-export const TRACKS = {
+const SONGS = {
   village: {
     name: "Fonte da Vila", bpm: 92, meter: 4, lead: "flute", backing: "harp", pattern: "02132312", drum: "none", pad: true,
     chords: "G D Em C G D C D Em Bm C G Am G D G",
@@ -173,6 +173,23 @@ export const TRACKS = {
       |A5:2 F5 C5|B4 D5 G5:2|E5:1.5 D5:.5 C5 A4|G4 C5 E5 G5|F5 E5 C5 A4|D5:1.5 E5:.5 G5 D5|E5 G#4 B4 E5|A4:3 -`,
   },
 } satisfies Record<string, Track>;
+
+/** The other side plays the songs of this one from the last bar to the first, slower and in another voice. */
+const beyond = (song: Track, name: string, lead: Voice): Track => ({
+  ...song, name, lead, bpm: Math.round(song.bpm * 0.8), drum: "heart", pad: true,
+  chords: song.chords.trim().split(/\s+/).reverse().join(" "),
+  melody: song.melody.split("|").map((bar) => bar.trim()).filter(Boolean).reverse().join("|"),
+});
+export const TRACKS = {
+  ...SONGS,
+  greyport: { ...beyond(SONGS.village, "Farol sem Barco", "strings"), drum: "none" as const },
+  lastport: { ...beyond(SONGS.mirage, "O Último Cais", "flute"), drum: "none" as const },
+  turned_vale: beyond(SONGS.meadows, "O Vale de Trás para Frente", "bell"),
+  turned_mirage: beyond(SONGS.desert, "Miragem de uma Miragem", "strings"),
+  turned_eclipse: beyond(SONGS.glacier, "Antes do Eclipse", "horn"),
+  turned_broken: beyond(SONGS.citadel, "O Nome Dito", "harp"),
+} satisfies Record<string, Track>;
+
 
 export type TrackId = keyof typeof TRACKS;
 

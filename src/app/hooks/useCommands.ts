@@ -47,7 +47,6 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         inVillage: isCityZone(state.player.x, state.player.y),
         rolling: Boolean(state.player.run?.rolls),
         loot: groundHere(state.player).length > 0,
-        home: state.player.progress.home,
       });
       if (!parsed) {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
@@ -357,7 +356,6 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       inVillage: isCityZone(state.player.x, state.player.y),
         rolling: Boolean(state.player.run?.rolls),
         loot: groundHere(state.player).length > 0,
-        home: state.player.progress.home,
     };
     const parsed = parseCommand(tail, ctx);
     if (!parsed || parsed.type === "blocked") return null;
@@ -377,7 +375,9 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       parsed.type === "recall" ||
       parsed.type === "portal" ||
       parsed.type === "touch" ||
-      parsed.type === "caravan" ||
+      parsed.type === "sail" ||
+      parsed.type === "via" ||
+      parsed.type === "speak_name" ||
       ((parsed.type === "loot_take" || parsed.type === "loot_leave") && /\b(?:tudo|all)$/.test(norm)) ||
       parsed.type === "crawl_enter" ||
       parsed.type === "use_item" ||

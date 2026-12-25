@@ -2,14 +2,11 @@ import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
 import { unlockAudio } from "../../game/audio/sfx";
 import type { BranchId, VocationId } from "../../game/types";
-import { CITIES, FARE, homeId } from "../../game/adventure/home";
 import type { App } from "../useGame";
 
 /** What the village offers. */
 export function VillageActions({ app }: { app: App }) {
   const { inVillage, openJourney, openSkills, lang, setShowVocSwitch, showVocSwitch, game, levelUpBanner, runAction } = app;
-
-  const other = homeId(game.player) === "mirage" ? "village" : "mirage";
 
   return (
     <>
@@ -47,9 +44,6 @@ export function VillageActions({ app }: { app: App }) {
               {lang === "pt" ? "[Modo Teste] Trocar Vocação" : "[Test Mode] Switch Vocation"}
             </button>
           ) : null}
-          <button type="button" className="btn btn-compact" data-testid="caravan" onClick={() => runAction({ type: "caravan", to: other })}>
-            {lang === "pt" ? `Caravana: ${CITIES[other].names.pt} (${FARE}g)` : `Caravan: ${CITIES[other].names.en} (${FARE}g)`}
-          </button>
           <button type="button" className="btn btn-compact" onClick={() => runAction({ type: "rest" })}>
             {lang === "pt" ? "Fonte (Curar)" : "Fountain (Rest)"}
           </button>

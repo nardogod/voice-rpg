@@ -16,7 +16,9 @@ export type TrophyId = keyof typeof TROPHIES;
 export const TROPHY_CHANCE = 0.25;
 
 export function trophyOf(templateId: string): TrophyId | null {
-  return (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(templateId)) ?? null;
+  // An echo leaves what the creature would.
+  const kind = templateId.replace(/^echo_/, "");
+  return (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(kind)) ?? null;
 }
 
 /** One in four kills leaves the trophy of the family; a boss always leaves two. */

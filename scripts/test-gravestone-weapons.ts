@@ -328,7 +328,7 @@ assert(reloaded.gravestones[0].items.length > 0, "reloaded gravestone keeps the 
 
 memory.set(
   SAVE_KEY,
-  JSON.stringify({
+  JSON.stringify({ season: 1,
     version: 2,
     accountName: "Conta Local",
     activeProfileId: "mage-illegal",

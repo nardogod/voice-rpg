@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isRoom } from "../content/data";
+import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isRoom, isTurned } from "../content/data";
 import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { questPrey, wayToQuest } from "../adventure/guide";
@@ -20,7 +20,7 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
     // Under the ground only the floor one stands on is known; a dungeon room fits whole.
-    const floor = isDeep(player.y) || isRoom(player.y) ? floorBounds(player.x, player.y) : null;
+    const floor = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) ? floorBounds(player.x, player.y) : null;
     const under = floor !== null;
     const span = floor ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
     const from = (at: number, start: number, size: number, shown: number) => (size <= shown ? start - (shown - size) / 2 : Math.max(start, Math.min(start + size - shown, Math.round(at - shown / 2))));

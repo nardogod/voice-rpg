@@ -75,7 +75,7 @@ assert(owned(back.player) === owned(town.player), "a new save reloads unchanged"
 const account = loadAccount();
 const oldProfile = { ...account.profiles[0], inventory: ownedEntries(town.player).map((entry) => ({ id: entry.item.id, qty: entry.qty })) } as Record<string, unknown>;
 delete oldProfile.gearApart;
-memory.set(SAVE_KEY, JSON.stringify({ ...account, profiles: [oldProfile] }));
+memory.set(SAVE_KEY, JSON.stringify({ season: 1, ...account, profiles: [oldProfile] }));
 back = applyPersistedProgress(start("guardian"));
 assert(owned(back.player) === owned(town.player), "an old save loses only the bag copy of worn gear", [owned(back.player), owned(town.player)]);
 for (let i = 0; i < 3; i += 1) {

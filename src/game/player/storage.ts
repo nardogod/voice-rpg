@@ -1,5 +1,5 @@
 import { homeOf } from "../adventure/home";
-import { at, fromOldMap } from "../content/world";
+import { at } from "../content/world";
 import { ownsTab } from "./tab";
 import { retailor } from "./retailor";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
@@ -95,16 +95,17 @@ export interface SavedProfile {
   light?: LightState | null;
   /** Turns left for each spell, so that reloading the page is no shortcut. */
   cooldowns?: Record<string, number>;
-  /** Which map the saved places belong to. */
-  land?: number;
   /** Worn gear is stored in `equipment` only. Older saves listed it in the bag as well. */
   gearApart: true;
 }
 
-const LAND = 2;
+/** Everybody began again with the first act. What came before is kept on the device, in case it is missed. */
+export const SEASON = 1;
+const BEFORE_KEY = "voice-rpg-before-act-1";
 
 export interface AccountSave {
   version: 2;
+  season?: number;
   accountName: string;
   activeProfileId: string;
   profiles: SavedProfile[];
@@ -277,7 +278,6 @@ function profileFromLegacyCharacter(
     learnedSpells: starterLearnedSpells(),
     quests: [],
     progress: createProgress(),
-    land: LAND,
     gearApart: true,
   };
 }
@@ -390,21 +390,8 @@ function curseSpells(raw: unknown): unknown {
   return Array.isArray(raw) && raw.includes("arcane_burst") ? [...raw, "shackles"] : raw;
 }
 
-/** Everything a save remembers by its place on the old map of fifteen screens moves with that place. */
-function onNewLand(raw: Partial<SavedProfile>): Partial<SavedProfile> {
-  if (raw.land === LAND) return raw;
-  const moved = <T extends { x: number; y: number }>(spot: T): T => ({ ...spot, ...fromOldMap(Math.floor(Number(spot?.x) || 0), Math.floor(Number(spot?.y) || 0)) });
-  const { portal, ground, ...progress } = raw.progress ?? ({} as Partial<ProgressState>);
-  return {
-    ...raw,
-    ...(Array.isArray(raw.gravestones) ? { gravestones: raw.gravestones.map(moved) } : {}),
-    ...(raw.progress ? { progress: { ...progress, ...(portal ? { portal: moved(portal) } : {}), ...(Array.isArray(ground) ? { ground: ground.map(moved) } : {}) } as ProgressState } : {}),
-  };
-}
-
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
   if (!raw) return null;
-  raw = onNewLand(raw);
   const vocation = migrateVocationId(raw.vocation);
   if (!vocation) return null;
   const branch = migrateBranchId(vocation, raw.branch);
@@ -449,7 +436,6 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     progress: sanitizeProgress(raw.progress),
     light: sanitizeLight(raw.light),
     cooldowns: sanitizeCooldowns(raw.cooldowns),
-    land: LAND,
     gearApart: true,
   };
 }
@@ -484,7 +470,6 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     progress: sanitizeProgress(state.player.progress),
     light: sanitizeLight(state.player.light),
     cooldowns: sanitizeCooldowns(state.effects.cooldowns),
-    land: LAND,
     gearApart: true,
   };
 }
@@ -518,6 +503,10 @@ export function loadAccount(): AccountSave {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return emptyAccount();
     const parsed = JSON.parse(raw) as Partial<AccountSave> & LegacySaveData;
+    if (parsed.season !== SEASON) {
+      if (!localStorage.getItem(BEFORE_KEY)) localStorage.setItem(BEFORE_KEY, raw);
+      return { ...emptyAccount(), accountName: String(parsed.accountName || "Conta Local").slice(0, 24) };
+    }
     if (parsed.version === 2 && Array.isArray(parsed.profiles)) {
       const profiles = parsed.profiles.map((profile) => sanitizeProfile(profile)).filter((profile): profile is SavedProfile => Boolean(profile));
       const activeProfileId =
@@ -544,7 +533,7 @@ export const freezeSaves = (): void => void (frozen = true);
 export function saveAccount(account: AccountSave): void {
   if (!storageAvailable() || frozen || !ownsTab()) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(account));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...account, season: SEASON }));
   } catch {
     // Safari private mode can throw; gameplay continues without persistence.
   }

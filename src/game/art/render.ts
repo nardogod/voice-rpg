@@ -29,7 +29,7 @@ import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
 import { activeLight } from "../player/light";
-import { LAMP, drawLighting, drawVignette, isDark, sceneLamps, visibility } from "./lighting";
+import { LAMP, drawLighting, drawVignette, isDark, sceneLamps, showBurning, visibility } from "./lighting";
 import type {
   CombatFx,
   FloatingFx,
@@ -734,7 +734,7 @@ export function renderWorld(
   view.y = snap(camera.y * TILE_PX) / TILE_PX;
   const [left, top, right, bottom] = [Math.floor(view.x), Math.floor(view.y), Math.ceil(view.x + VIEW_W), Math.ceil(view.y + VIEW_H)];
   /** Something tall just below the picture still reaches into it. */
-  const [west, east, south] = [Math.max(0, left - 1), Math.min(MAP_W, right + 1), Math.min(MAP_H, bottom + 3)];
+  const [west, east, south] = [Math.max(0, left - 2), Math.min(MAP_W, right + 2), Math.min(MAP_H, bottom + 3)];
   const onScreen = (entry: { x: number; y: number }) => entry.x >= west && entry.x < east && entry.y >= top - 1 && entry.y < bottom + 1;
   // Someone gliding in from outside is still there for half a step.
   const rowOf = (y: number) => Math.max(top, Math.min(south - 1, Math.round(y)));
@@ -754,6 +754,8 @@ export function renderWorld(
   for (const fx of combatFx) drawFloorFx(ctx, fx, Date.now(), TILE_PX);
   const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now) }));
   const wall = Date.now();
+  const spentAt = (x: number, y: number) => { const thing = thingAt(x, y); return thing !== null && isSpent(state.player, thing); };
+  showBurning(spentAt);
   const lamps = sceneLamps(left, top, right, bottom, now, combatFx, wall);
   /** Everybody carries a faint glow, so nobody ever loses sight of their own character. */
   const carry = (at: Shift, light: PlayerState["light"]) => {
@@ -780,7 +782,7 @@ export function renderWorld(
   drawAmbience(ctx, left, top, now, wall, false);
   showGateOpen(hasGateKey(state.player));
   showOpenDoors((x, y) => (TILE_GRID[y][x] === "stone_door" ? stoneDoorOpen(state.player, x, y) : TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
-  showSpent((x, y) => { const thing = thingAt(x, y); return thing !== null && isSpent(state.player, thing); });
+  showSpent(spentAt);
   const portalAt = homeOf(state.player).portal;
   const portal = onScreen(portalAt) && portalOpen(state);
   const ground = (state.player.progress.ground ?? []).filter((entry) => onScreen(entry) && entry.until > Date.now());

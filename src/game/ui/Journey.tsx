@@ -40,10 +40,13 @@ import {
   sellableQty,
   type Goal,
 } from "../player/progress";
+import { QUEST_ITEMS } from "../adventure/story";
+import { ChronicleTab } from "./ChronicleTab";
 import type { DamageElement, GameAction, ItemDef, JourneyTab, Lang, PlayerState, QuestState } from "../types";
 
 const TABS: { id: JourneyTab; pt: string; en: string }[] = [
   { id: "story", pt: "História", en: "Story" },
+  { id: "chronicles", pt: "Crônicas", en: "Chronicles" },
   { id: "contracts", pt: "Caça", en: "Hunt" },
   { id: "gather", pt: "Coleta", en: "Gather" },
   { id: "craft", pt: "Criar", en: "Craft" },
@@ -161,7 +164,7 @@ export function JourneyModal({
                 <span className="quest-parts">
                   {questParts(player, quest, lang).map((part) => (
                     <span key={part.id} className={part.have >= part.need ? "is-complete" : undefined}>
-                      <QuestPartIcon id={part.id} size={22} /> {part.label} {part.have}/{part.need}
+                      {QUEST_ITEMS[part.id] || part.id === "study" ? <QuestPartIcon id={part.id} size={22} /> : null} {part.label} {part.have}/{part.need}
                     </span>
                   ))}
                 </span>
@@ -466,11 +469,11 @@ export function JourneyModal({
             {notice}
           </div>
         ) : null}
-        {!inVillage && tab !== "bestiary" && tab !== "items" && tab !== "news" && tab !== "story" && tab !== "gather" ? (
+        {!inVillage && tab !== "bestiary" && tab !== "items" && tab !== "news" && tab !== "story" && tab !== "chronicles" && tab !== "gather" ? (
           <div className="journey-notice">{pt ? "Volte a uma cidade para negociar." : "Return to a city to do business."}</div>
         ) : null}
         <div className="journey-list">
-          {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? <WorkshopTab player={player} lang={lang} inVillage={inVillage} stats={(item) => itemStats(item, player, lang)} onAction={onAction} /> : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
+          {tab === "story" ? story() : tab === "chronicles" ? <ChronicleTab player={player} lang={lang} /> : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? <WorkshopTab player={player} lang={lang} inVillage={inVillage} stats={(item) => itemStats(item, player, lang)} onAction={onAction} /> : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
         </div>
       </div>
     </div>

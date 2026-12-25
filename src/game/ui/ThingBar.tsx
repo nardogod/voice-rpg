@@ -1,9 +1,15 @@
+import { ISLES, fare, pierNear } from "../adventure/home";
 import { ALTARS, OFFERING } from "../content/mysteries";
+import type { Thing } from "../content/mysteries";
 import { describe, isSpent, thingBeside } from "../adventure/mysteries";
 import { MATERIALS } from "../player/progress";
 import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
 
-const VERB = { lever: { pt: "Puxar", en: "Pull" }, hoard: { pt: "Abrir", en: "Open" } };
+const VERB: Partial<Record<Thing["kind"], Record<Lang, string>>> = {
+  lever: { pt: "Puxar", en: "Pull" }, hoard: { pt: "Abrir", en: "Open" }, brazier: { pt: "Mexer no fogo", en: "Stir the fire" }, bell: { pt: "Tocar", en: "Ring" }, slab: { pt: "Ler", en: "Read" }, stone: { pt: "Tocar", en: "Touch" }, rift: { pt: "Atravessar", en: "Cross over" },
+};
+/** These can be used as often as one likes. */
+const AGAIN = new Set<Thing["kind"]>(["brazier", "bell", "slab", "rift"]);
 
 /** Beside a lever, an altar, a book or a chest of the mysteries: what it is and what can be done. */
 export function ThingBar({ player, fighting, lang, onAction }: { player: PlayerState; fighting: boolean; lang: Lang; onAction: (action: GameAction) => void }) {
@@ -16,11 +22,27 @@ export function ThingBar({ player, fighting, lang, onAction }: { player: PlayerS
   return (
     <div className="crawl-bar thing-bar" data-testid="thing-bar">
       <strong>{words}{spent && thing.kind === "altar" ? ` · ${ALTARS.filter((altar) => isSpent(player, altar)).length}/${ALTARS.length}` : ""}</strong>
-      {!spent && (thing.kind === "lever" || thing.kind === "hoard") ? (
-        <button type="button" className="btn btn-primary btn-compact" data-testid="thing-use" onClick={() => onAction({ type: "touch" })}>{VERB[thing.kind][lang]}</button>
+      {VERB[thing.kind] && (AGAIN.has(thing.kind) ? thing.kind !== "rift" || spent : !spent) ? (
+        <button type="button" className="btn btn-primary btn-compact" data-testid="thing-use" onClick={() => onAction({ type: "touch" })}>{VERB[thing.kind]![lang]}</button>
       ) : null}
       {gifts.map((id) => (
         <button key={id} type="button" className="btn btn-compact" onClick={() => onAction({ type: "touch", material: id })}>{MATERIALS[id][lang === "pt" ? "namePt" : "name"]}</button>
+      ))}
+    </div>
+  );
+}
+
+/** At the end of a pier: where the ship goes, for how much, and how hard it is over there. */
+export function PierBar({ player, fighting, lang, onAction }: { player: PlayerState; fighting: boolean; lang: Lang; onAction: (action: GameAction) => void }) {
+  const here = pierNear(player);
+  if (!here || fighting || player.dead) return null;
+  return (
+    <div className="crawl-bar thing-bar" data-testid="pier-bar">
+      <strong>{lang === "pt" ? "Barco para" : "Boat to"}</strong>
+      {ISLES.filter(({ id }) => id !== here.id).map(({ id, names, level }) => (
+        <button key={id} type="button" className="btn btn-primary btn-compact" data-testid={`sail-${id}`} onClick={() => onAction({ type: "sail", to: id })}>
+          {names[lang]} · {lang === "pt" ? "Nv" : "Lv"} {level} · {fare(here.id, id)}g
+        </button>
       ))}
     </div>
   );

@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-act-1",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Ato I: O Nome Riscado", en: "Act I: The Struck Name" },
+    groups: [
+      {
+        title: { pt: "Uma história com começo e fim", en: "A story with a beginning and an end" },
+        lines: {
+          pt: ["O Ato I tem 12 capítulos, do nível 1 ao rei da Cidadela Partida. Cada classe tem o seu motivo para estar aqui.", "Moradores, chefes e lugares têm história própria. Ela se abre conforme você joga, em Jornada, Crônicas.", "Todos os personagens recomeçaram do zero. Os antigos ficaram guardados."],
+          en: ["Act I has 12 chapters, from level 1 to the king of the Broken Citadel. Every class has its own reason to be here.", "Townsfolk, bosses and places have a story of their own. It opens as you play, in Journey, Chronicles.", "Every character started again from nothing. The old ones were kept aside."],
+        },
+      },
+      {
+        title: { pt: "Quatro ilhas", en: "Four isles" },
+        lines: {
+          pt: ["O barco leva de uma ilha à outra: vá até o píer e diga \"navegar para Miragem\". A passagem fica mais cara com a distância.", "Toque a Pedra do Via de uma cidade e volte para lá com \"Via Vale\", \"Via Miragem\"... Custa metade da mana e 2 Poeiras.", "Porto Cinza e Último Porto são as duas cidades novas."],
+          en: ["The ship sails between the isles: walk to the pier and say \"sail to Mirage\". The fare grows with the distance.", "Touch a city's Via Stone and return there with \"Via Vale\", \"Via Mirage\"... It costs half your mana and 2 Dust.", "Greyport and Last Port are the two new cities."],
+        },
+      },
+      {
+        title: { pt: "Combate e segredos", en: "Combat and secrets" },
+        lines: {
+          pt: ["Todo monstro atingido por um golpe em área agora revida.", "Resolver o mistério de um lugar aumenta em 50% a chance de loot ali, para sempre.", "O rei não tem só um final. Leia as lápides."],
+          en: ["Every monster hit by an area attack now strikes back.", "Solving the mystery of a place raises its loot chance by 50%, for good.", "The king has more than one ending. Read the slabs."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-world",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Um Mundo Só", en: "One World" },

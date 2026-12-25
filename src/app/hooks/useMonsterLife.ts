@@ -6,6 +6,7 @@ import { addThreat } from "../../game/adventure/groupLoot";
 import { groupDrops, isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/data";
 import { statsForLevel } from "../../game/player/death";
+import { insight } from "../../game/adventure/mysteries";
 import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
 import { isWalkable, randInt, inSight } from "../../game/helpers";
@@ -85,7 +86,7 @@ export function useMonsterLife(app: State & Feedback) {
 
     // A rare one always leaves the best it has.
     const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
-    const luck = luckOf(monster) * studiedLuck(player, tpl.id);
+    const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
     const haul: Haul["items"] = [];
     for (const { itemId, qty, chance } of shared ? [] : rollDrops(tpl.id, luck, Math.random, best)) {
       const item = ITEMS[itemId];

@@ -316,7 +316,8 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
               // The ones hurt by an area spell come over and strike as well.
               const answer = kept.line ? { state: kept.state, lines: [], hits: [] } : othersAnswer(kept.state, curLang, randInt);
               let final = answer.state;
-              for (const dmg of answer.hits) {
+              for (const { dmg, from } of answer.hits) {
+                pushCombatFx("slash", from.x, from.y, final.player.x, final.player.y);
                 pushFx(final.player.x, final.player.y, `-${dmg}`, "#dc2626");
                 pushFlash(final.player.x, final.player.y, "#dc2626");
               }

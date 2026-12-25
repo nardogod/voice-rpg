@@ -1,3 +1,4 @@
+import { getZoneAt, getZoneName } from "../../game/helpers";
 import { rousedOf } from "../../game/combat/area";
 import { actionsPerTurn } from "../../game/combat/combat";
 import { elementTips } from "../../game/combat/elements";
@@ -57,8 +58,8 @@ export function SituationBar({ app }: { app: App }) {
         <span className="muted">
           {inVillage
             ? lang === "pt"
-              ? game.player.progress.home === "mirage" ? "Miragem. Os portões ficam a norte, sul e oeste." : "Vila Segura. Saia pelo leste para caçar."
-              : game.player.progress.home === "mirage" ? "Mirage. The gates are north, south and west." : "Safe Village. Leave by the east to hunt."
+              ? `${getZoneName(getZoneAt(game.player.x, game.player.y), "pt")}. Aqui dentro ninguém ataca você.`
+              : `${getZoneName(getZoneAt(game.player.x, game.player.y), "en")}. Nobody attacks you in here.`
             : lang === "pt"
               ? "Ande até um monstro para lutar."
               : "Walk up to a monster to fight."}

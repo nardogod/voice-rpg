@@ -1,4 +1,4 @@
-import { TILE_GRID } from "../content/data";
+import { MONSTERS, TILE_GRID } from "../content/data";
 import type { AreaDef } from "../content/areas";
 import { isWalkable, inSight } from "../helpers";
 import type { GameState, Lang, MapMonster, PlayerState } from "../types";
@@ -60,9 +60,11 @@ export function reachOf(def: AreaDef, player: { x: number; y: number }, target: 
 
 // ---------------------------------------------------------------- the others answer
 
-/** How many of the wounded strike each turn besides the one being fought, and how hard. */
-export const JOINERS = 2;
-export const JOIN_SHARE = 0.5;
+/** How hard each of the wounded strikes besides the one being fought. All of them do: hitting a crowd means facing one. */
+export const JOIN_SHARE = 0.45;
+/** These hurt from where they stand. */
+const SHOOTERS = new Set(["throw", "caster", "breath"]);
+const SHOT = 5;
 
 /** Whoever was hurt and still stands, near enough to matter. */
 export const rousedOf = (state: GameState): MapMonster[] =>
@@ -78,22 +80,28 @@ function besidePlayer(state: GameState, monster: MapMonster): { x: number; y: nu
 }
 const move = (state: GameState, monster: MapMonster, to: { x: number; y: number }): GameState => ({ ...state, monsters: state.monsters.map((m) => (m.uid === monster.uid ? { ...m, ...to } : m)) });
 
-/** After the monster being fought is done, up to two of the wounded come over, or strike when they are already there. */
-export function othersAnswer(state: GameState, lang: Lang, roll: (min: number, max: number) => number): { state: GameState; lines: string[]; hits: number[] } {
+/** After the monster being fought is done, every one of the wounded comes over and strikes, or shoots from where it stands. */
+export function othersAnswer(state: GameState, lang: Lang, roll: (min: number, max: number) => number): { state: GameState; lines: string[]; hits: { dmg: number; from: { x: number; y: number } }[] } {
   const lines: string[] = [];
-  const hits: number[] = [];
+  const hits: { dmg: number; from: { x: number; y: number } }[] = [];
   if (state.player.dead || !state.activeMonsterUid) return { state, lines, hits };
-  for (const { uid } of rousedOf(state).slice(0, JOINERS)) {
-    const monster = state.monsters.find((m) => m.uid === uid)!;
-    if (chebyshev(monster.x, monster.y, state.player.x, state.player.y) > 1) {
+  const nearest = rousedOf(state).sort((a, b) => chebyshev(a.x, a.y, state.player.x, state.player.y) - chebyshev(b.x, b.y, state.player.x, state.player.y));
+  for (const { uid } of nearest) {
+    let monster = state.monsters.find((m) => m.uid === uid)!;
+    const far = chebyshev(monster.x, monster.y, state.player.x, state.player.y);
+    const shoots = far > 1 && far <= SHOT && (MONSTERS[monster.templateId].wits ?? []).some((wit) => SHOOTERS.has(wit)) && sees(monster.x, monster.y, state.player.x, state.player.y);
+    if (far > 1 && !shoots) {
       const to = besidePlayer(state, monster);
-      if (to) state = move(state, monster, to);
-      continue;
+      if (!to) continue;
+      state = move(state, monster, to);
+      // Whoever came from farther than two steps spends the turn on the way.
+      if (far > 3) continue;
+      monster = { ...monster, ...to };
     }
     const struck = joinStrike(state.player, monster, state.effects, JOIN_SHARE, lang, roll);
     state = { ...state, player: struck.player };
     lines.push(struck.text);
-    hits.push(struck.dmg);
+    hits.push({ dmg: struck.dmg, from: { x: monster.x, y: monster.y } });
     if (struck.player.dead) break;
   }
   return { state, lines, hits };

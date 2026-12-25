@@ -1,5 +1,5 @@
 import { settle } from "../../game/adventure/home";
-import { rideCaravan, useThing } from "./world";
+import { callKing, closeTale, travel, useThing } from "./world";
 import { handleGround, throughPortal } from "./ground";
 import { countMaterials } from "../../game/player/materials";
 import { isCityZone } from "../../game/helpers";
@@ -75,6 +75,7 @@ export function performAction(ctx: ActionContext, action: GameAction): GameState
 function answer(ctx: ActionContext, action: GameAction): GameState {
   if (action.type === "class_switch") return switchVocation(ctx, action);
   if (action.type === "blocked") return refuse(ctx, action);
+  if (action.type === "tale_seen") return closeTale(ctx, action);
   if (action.type === "respawn") return respawn(ctx);
   if (action.type === "crawl_fallen") return friendStruck(ctx, action);
   if (action.type === "pack_fallen") return packFell(ctx, action);
@@ -172,8 +173,11 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return throughPortal(ctx);
     case "touch":
       return useThing(ctx, action);
-    case "caravan":
-      return rideCaravan(ctx, action);
+    case "sail":
+    case "via":
+      return travel(ctx, action);
+    case "speak_name":
+      return callKing(ctx);
     case "recall":
       return recall(ctx);
     case "flee":

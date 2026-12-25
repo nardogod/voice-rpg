@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from "react";
 import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
 import { createStarterEquipment } from "../../game/helpers";
+import { ORIGINS } from "../../game/content/lore";
 import { CharacterPortrait, PixelText } from "../../game/art/pixelSvg";
 import { createNamedCharacter, listProfiles, playSavedProfile, rosterScreenMode } from "../../game/player/profiles";
 import { unlockAudio } from "../../game/audio/sfx";
@@ -198,6 +199,7 @@ export function StartScreen({ app }: { app: App }) {
                         }}
                       >
                         <span>{lang === "pt" ? spec.namePt : spec.name}</span>
+                        <span className="origin-line">{ORIGINS[branchId].title[lang]}</span>
                         <span className="faint">
                           {lang === "pt" ? spec.starterWeapon.namePt : spec.starterWeapon.name}
                           {" · "}

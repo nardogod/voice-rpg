@@ -71,6 +71,7 @@ const TIDE = p("#3a8f9a", "#1c4a58", "#e8fff6");
 const METEOR = p("#4a4458", "#221e2e", "#ff6a3c");
 const NIGHT = p("#2e3a5a", "#161c30", "#7fd8ff");
 const STAR = p("#3a2f7a", "#1a1444", "#fff0a8");
+const TURNED = p("#7a4ab8", "#2a1450", "#ffe0ff");
 const DAWN = p("#2a1e34", "#120c1a", "#ff4d8a");
 
 export const WAYFARER_ARMS = arsenal("wayfarer", 5, {
@@ -85,6 +86,12 @@ export const DAWN_ARMS = arsenal("dawn", 28, {
   sword: ["Black Dawn Sword", "Espada da Aurora Negra"], axe: ["Black Dawn Axe", "Machado da Aurora Negra"], club: ["Black Dawn Mace", "Maça da Aurora Negra"], bow: ["Black Dawn Bow", "Arco da Aurora Negra"],
   spear: ["Black Dawn Spear", "Lança da Aurora Negra"], dagger: ["Black Dawn Dagger", "Adaga da Aurora Negra"], wand: ["Black Dawn Wand", "Varinha da Aurora Negra"], rod: ["Black Dawn Rod", "Cajado da Aurora Negra"],
 }, [43, 57, 70], [39, 63, 50], [25, 30], { hit: [19, 27, 30], stun: 38 }, 18, DAWN);
+
+/** What the turned world makes of a weapon: the best there is, and only echoes carry it. */
+export const TURNED_ARMS = arsenal("turned", 30, {
+  sword: ["Turned Blade", "Lâmina do Avesso"], axe: ["Turned Axe", "Machado do Avesso"], club: ["Turned Mace", "Maça do Avesso"], bow: ["Turned Bow", "Arco do Avesso"],
+  spear: ["Turned Spear", "Lança do Avesso"], dagger: ["Turned Dagger", "Adaga do Avesso"], wand: ["Turned Wand", "Varinha do Avesso"], rod: ["Turned Rod", "Cajado do Avesso"],
+}, [46, 61, 75], [42, 67, 54], [27, 32], { hit: [20, 29, 32], stun: 40 }, 19, TURNED);
 
 /** The gifts of the road: whoever helps the valley is dressed for their own class. */
 export const WAYFARER: Record<Make, Record<Slot, string>> = {
@@ -134,6 +141,7 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   ...set(["starwoven_hat", "starwoven_robe", "starwoven_legs", "starwoven_boots"], [["Starwoven Hat", "Chapéu Constelar"], ["Starwoven Robe", "Manto Constelar"], ["Starwoven Trousers", "Calça Constelar"], ["Starwoven Shoes", "Sapatos Constelares"]], TIERS.zenith, "cloth", STAR, { death: 4, energy: 4 }),
   wear("meteor_shield", ["Meteor Aegis", "Égide de Meteoro"], "shield", 19, 82, METEOR, 36, { minLevel: 27, resist: { death: 6, energy: 6 }, value: 900 }),
   ...Object.values(DAWN_ARMS),
+  ...Object.values(TURNED_ARMS),
   ring("dawn_ring", ["Black Dawn Ring", "Anel da Aurora Negra"], 28, 12, 46, DAWN),
 
   // Amulets. Five from the workshop, one for each element; the others are found or earned.
@@ -150,6 +158,11 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   amulet("prism_amulet", ["Prism Amulet", "Amuleto do Prisma"], 18, 19, everything(7), p("#eaffff", "#8a7ad8", "#ff9ec7")),
   amulet("eclipse_eye", ["Eclipse Eye", "Olho do Eclipse"], 20, 22, { death: 15, energy: 8 }, p("#1f1a36", "#6a5aa8", "#ffb03a")),
   amulet("tide_amulet", ["Dry Sea Shell", "Concha do Mar Seco"], 20, 22, { ice: 15, earth: 8 }, p("#f0c8b8", "#3a8f9a", "#ffffff")),
+  ring("turned_ring", ["Ring Said Aloud", "Anel Dito em Voz Alta"], 28, 14, 48, p("#ffd84a", "#7a4ab8", "#ffffff")),
+  ring("fifth_isle_band", ["Band of the Fifth Isle", "Argola da Quinta Ilha"], 28, 15, 44, p("#a86ac0", "#4a2a6a", "#ffb0a0")),
+  ring("oathless_nose_ring", ["Oathless Nose Ring", "Argola sem Juramento"], 29, 16, 40, p("#ffd0a0", "#8a3a7a", "#ffffa0")),
+  amulet("ember_promise", ["Ember's Promise", "Promessa de Brasa"], 30, 35, { fire: 22, death: 14, energy: 10 }, p("#ff8a3a", "#6a2a8a", "#ffe08a")),
+  amulet("noon_amulet", ["Noon", "Meio-Dia"], 30, 35, { death: 22, ice: 14, earth: 10 }, p("#ffd070", "#b8782a", "#ffffff")),
   amulet("nameless_seal", ["Nameless Seal", "Selo Sem Nome"], 30, 34, everything(12), p("#3a2a52", "#e0a83a", "#ffd84a")),
 
   // What only one creature carries.

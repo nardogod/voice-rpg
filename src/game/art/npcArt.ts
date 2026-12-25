@@ -17,6 +17,10 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   sela: () => outfit({ head: dyed(ITEMS.leather_helmet, "#dfe8d8", "#8fae8a", "#dfe8d8"), armor: dyed(ITEMS.mage_robe, "#5f8f5a", "#dfe8d8", "#f6c945") }),
   aldemar: () => outfit({ head: dyed(ITEMS.warlord_helmet, "#e8c25a", "#a86a1c", "#6fd0ff"), armor: dyed(ITEMS.arcane_robe, "#4a5a9a", "#e8c25a", "#ffffff") }),
   nadir: () => outfit({ head: dyed(ITEMS.leather_helmet, "#3a7ac8", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#c98a4a", "#5a3a24", "#ffe08a"), legs: ITEMS.leather_legs }),
+  brisa: () => outfit({ head: dyed(ITEMS.leather_helmet, "#2a4a7a", "#d8e8f0", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#3a6a9a", "#1a2a4a", "#ffffff"), legs: ITEMS.leather_legs }),
+  olavo: () => outfit({ head: dyed(ITEMS.leather_helmet, "#5a5a6a", "#3a3a4a", "#ffb04a"), armor: dyed(ITEMS.mage_robe, "#4a4a5e", "#ffb04a", "#fff0c0"), weapon: ITEMS.training_spear }),
+  iris: () => outfit({ armor: dyed(ITEMS.mage_robe, "#5ab0b8", "#f0d8c0", "#ffffff") }),
+  menina: () => outfit({ armor: dyed(ITEMS.mage_robe, "#f0e0a0", "#c88a4a", "#ffffff") }),
   zara: () => outfit({ armor: dyed(ITEMS.mage_robe, "#c8482e", "#ffb03a", "#fff0a8"), weapon: ITEMS.snakebite_rod }),
   omar: () => outfit({ head: dyed(ITEMS.mage_hat, "#2f6f6a", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#e8dcc0", "#2f6f6a", "#ffd84a") }),
   salim: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f2ece0", "#c98a4a", "#d9483f"), armor: dyed(ITEMS.mage_robe, "#d98a3a", "#7a2a62", "#ffe08a") }),
@@ -25,7 +29,7 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
 /** Who they are under the clothes. */
 const BODIES: Record<NpcId, Body> = {
   maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },
-  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
+  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, brisa: { girl: true, branch: "hunter" }, olavo: { branch: "guardian", beard: true }, iris: { girl: true, branch: "classic" }, menina: { girl: true, branch: "elemental" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
 };
 
 const canvases = new Map<string, HTMLCanvasElement>();

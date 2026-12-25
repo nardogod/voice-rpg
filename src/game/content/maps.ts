@@ -11,6 +11,8 @@ import type { TileType } from "../types";
  * P palisade    E tent        G gate
  * O way into a dungeon   D barred door   $ chest at the end of a dungeon
  * < stairs up   > stairs down
+ * p planks      Y ship        Z stone of the way   N rift
+ * I brazier     V slab with scratched letters      1 2 3 bells
  * l lever       A altar       S bookshelf  e epitaph     Q stone door   R chest of a mystery
  */
 const LEGEND: Record<string, TileType> = {
@@ -21,6 +23,7 @@ const LEGEND: Record<string, TileType> = {
   m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", G: "gate",
   O: "crawl_door", D: "crawl_gate", $: "chest",
   "<": "stairs_up", ">": "stairs_down", l: "lever", A: "altar", S: "bookshelf", e: "epitaph", Q: "stone_door", R: "hoard",
+  Z: "waystone", I: "brazier", V: "slab", N: "rift", p: "planks", Y: "ship", 1: "bell", 2: "bell", 3: "bell",
 };
 export const charToTile = (ch: string): TileType => LEGEND[ch] ?? "grass";
 
@@ -37,7 +40,7 @@ export const MAPS = {
     "#H....B..#gdgWWghX",
     "#...F....dddWWWghh",
     "#..M....H#ddgWWghh",
-    "#H.......#ddggghhX",
+    "#H......Z#ddggghhX",
     "##########ddhhhhXt",
   ],
   mine: [
@@ -128,7 +131,7 @@ export const MAPS = {
   ],
   crypt: [
     "CCCCCCCCkkCCCCCCCC",
-    "CkkkkTCCkkCCTkkkkC",
+    "CkVkkTCCkkCCTkkkkC",
     "CkKkKkkkkkkkkKkKkC",
     "CkkkkkCCkkCCkkkkkC",
     "CkKkKkCCkkCCkKkkkk",
@@ -261,13 +264,13 @@ export const MAPS = {
     "CkkkkkkCCCCkkkkkkC",
     "CkKkkKkkkkkkKkkKkC",
     "CkkkkkkkTTkkkkkkkC",
-    "CCCkkkkkkkkkkkkCCC",
-    "CkkkkTkkkkkkTkkkkC",
+    "CCCkkkkkIkkkkkkCCC",
+    "CkkkkTIkkkkITkkkkC",
     "kkkkkkkkWWkkkkkkkk",
     "kkkkkkkkWWkkkkkkkk",
-    "CCCkkTkkkkkkTkkCCC",
+    "CCCkkTIkkkkITkkCCC",
     "CkkkkkkkkkkkkkkkkC",
-    "CkKkkKkCCCCkKkkKkC",
+    "CkKkkKkCVCCkKkkKkC",
     "CCCCCCCCCCCCCCCCCC",
   ],
   glacier: [
@@ -289,14 +292,14 @@ export const MAPS = {
     "CCCCCCCCCssCCCCCCC",
     "CsssscsssssssscssC",
     "CsWWsssssssssWWssC",
-    "CWWWWssscsssWWWWsC",
+    "CWWWWss1c2s3WWWWsC",
     "CsWWsssssssssWWssC",
     "Cssssssmmsssssssss",
     "Cscsssmmmmssssscss",
     "CsssssmWWmsssssssC",
     "CWWsssmmmmssscsssC",
     "CWWWssscssssssWWsC",
-    "CWWWsssssssscsWWWC",
+    "CWWWsssssVsscsWWWC",
     "CCCCCCCCCCCCCCCCCC",
   ],
   /** Lawns under glass, cut in the shape of a wheel. */
@@ -321,7 +324,7 @@ export const MAPS = {
     "CkTkkkkLLkkkkkTkkC",
     "CkkkkkLLLLkkCkkkkC",
     "CCCkkkkLLkkkCCkkCC",
-    "kkkkkkkkkkkkkkkkkC",
+    "kkkkkkkkkkkkkkkkNC",
     "kkkkKkkkkkkkkkkKkC",
     "CkkkkkkkkkkkkkkkkC",
     "CCCkkkkLLkkkCCkkCC",
@@ -336,7 +339,7 @@ export const MAPS = {
     "#ssHsssHss..ssS.Ssscs#",
     "#sssssssss..ss....sss#",
     "#sscsscsss..sssssHssH#",
-    "#sssWWssss..sscssssss#",
+    "#sssWWsssZ..sscssssss#",
     "#sscWWsc....F...cssss#",
     ".................ssss#",
     "..........B......ssss#",
@@ -421,7 +424,7 @@ export const MAPS = {
     "CCCTssssssssssTCCC",
     "CCssssssssssssssCC",
     "CssKssssssssssKssC",
-    "CssssssssssssssssC",
+    "CsssssssssssssssVC",
     "C<ssssssssssssssRC",
     "CssssssssssssssssC",
     "CssssssssssssssssC",
@@ -478,5 +481,52 @@ export const MAPS = {
     "CCCCCCCCCfffffCCCCCffCCCCCCCCC>ffC",
     "CCCCCCCCCCfffCCCCCCCCCCCCCCCCCfffC",
     "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+  ],
+  /** Piers. The ship lies at the end, the captain stands before it. */
+  dock_vale: [
+    "WWWWWWWddd",
+    "WWWWWWWddd",
+    "WWWWWWWddd",
+    "WWYppppddd",
+    "WWWWWWWddd",
+    "WWWWWWWddd",
+    "WWWWWWWddd",
+  ],
+  dock_mirage: [
+    "WWWWWWWsss",
+    "WWWWWWWsss",
+    "WWWWWWWscs",
+    "WWYppppsss",
+    "WWWWWWWsss",
+    "WWWWWWWscs",
+    "WWWWWWWsss",
+  ],
+  /** Greyport: the only lamps between the ice and the ash. */
+  greyport: [
+    "WWWWW#############ii",
+    "WWWWW#T.........T#ii",
+    "WWWWW#..H..H..H..#ii",
+    "WWWWWW............ii",
+    "WWYpppp....F......ii",
+    "WWWWWW............ii",
+    "WWWWW#..M......S.#ii",
+    "WWWWW#...Z..B....#ii",
+    "WWWWW#..H..H..H..#ii",
+    "WWWWW#T.........T#ii",
+    "WWWWW#############ii",
+  ],
+  /** Last Port: tents on the edge of what is left of the king's isle. */
+  lastport: [
+    "WWWWWPPPPPPPPPPPPPss",
+    "WWWWWPT.........TPss",
+    "WWWWWP..E..E..E..Pss",
+    "WWWWWW............ss",
+    "WWYpppp....F......ss",
+    "WWWWWW............ss",
+    "WWWWWP..M......S.Pss",
+    "WWWWWP...Z..B....Pss",
+    "WWWWWP..E..E..E..Pss",
+    "WWWWWPT.........TPss",
+    "WWWWWPPPPPPPPPPPPPss",
   ],
 };

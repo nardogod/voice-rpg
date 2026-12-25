@@ -1,11 +1,13 @@
 import { WILD_LORE, WILD_MONSTERS } from "./creatures2";
 import { FAR_LORE, FAR_MONSTERS } from "./creatures3";
+import { ECHO_LORE, ECHO_MONSTERS } from "./creatures4";
 import type { Lang, MonsterDraft } from "../types";
 
 /** Creatures added with the Orc Fortress. The first seven live in data.ts. */
 export const NEW_MONSTERS: Record<string, MonsterDraft> = {
   ...WILD_MONSTERS,
   ...FAR_MONSTERS,
+  ...ECHO_MONSTERS,
   snake: {
     id: "snake", name: "Snake", namePt: "Cobra", level: 1, zone: "meadows",
     maxHp: 16, minAtk: 4, maxAtk: 6, xp: 16, minGold: 3, maxGold: 8,
@@ -125,6 +127,7 @@ export const CLASS_NAMES: Record<CreatureClass, Record<Lang, string>> = {
 export const LORE: Record<string, { type: CreatureClass; pt: string; en: string }> = {
   ...WILD_LORE,
   ...FAR_LORE,
+  ...ECHO_LORE,
   rat: { type: "beast", pt: "Vive do trigo da vila e foge da luz. Quase sempre anda com outro por perto.", en: "Lives on the village wheat and shuns the light. There is almost always another nearby." },
   snake: { type: "reptile", pt: "Dorme na beira da água. Só ataca quem chega perto demais.", en: "Sleeps at the water's edge. It only strikes whoever comes too close." },
   wolf: { type: "beast", pt: "Caça em matilha: ao lado de outro lobo, morde mais forte.", en: "Hunts in packs: next to another wolf, it bites harder." },

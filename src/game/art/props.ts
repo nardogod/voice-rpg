@@ -1,16 +1,22 @@
-import { LEVERS } from "../content/mysteries";
-import { TILE_GRID, WORLD_H, zoneAt } from "../content/data";
+import { BELLS, LEVERS } from "../content/mysteries";
+import { TILE_GRID, WORLD_H, isTurned, turnSpot, zoneAt } from "../content/data";
 import type { MaterialId, TileType } from "../types";
 import { ramp, type Figure } from "./figures/brush";
+import { turnFigure } from "./figures/creatures";
 import * as land from "./figures/land";
 import { hash } from "./pixelArt";
 import { figureCanvas } from "./sprite";
 
 /** Which drawing stands on which tile. */
 const made = new Map<string, HTMLCanvasElement>();
-const cut = (key: string, cx: number, foot: number, draw: () => Figure): HTMLCanvasElement => {
+/** The place a tile belongs to, whichever side of the world it is on. */
+const homeOf = (x: number, y: number) => { const spot = isTurned(y) ? turnSpot(x, y) : { x, y }; return zoneAt(spot.x, spot.y); };
+/** On the other side everything stands in other colours. */
+let beyond = false;
+const cut = (name: string, cx: number, foot: number, draw: () => Figure): HTMLCanvasElement => {
+  const key = beyond ? `beyond,${name}` : name;
   let sprite = made.get(key);
-  if (!sprite) made.set(key, (sprite = figureCanvas(draw().fit(cx, foot))));
+  if (!sprite) made.set(key, (sprite = figureCanvas(beyond ? turnFigure(draw().fit(cx, foot)) : draw().fit(cx, foot))));
   return sprite;
 };
 
@@ -56,6 +62,7 @@ const standing = (key: string, draw: () => Figure) => cut(key, land.MIDDLE, land
 
 /** The standing object on a tile, or null. Sprites are centred and rest on the tile's bottom edge. */
 export function objectSprite(tile: TileType, x: number, y: number, now: number): HTMLCanvasElement | null {
+  beyond = isTurned(y);
   switch (tile) {
     case "tree": {
       const kind = Math.floor(hash(x, y, 62) * 5);
@@ -63,7 +70,7 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
       return kind >= 3 ? cut(`spruce${kind},${sway}`, 26, 84, () => land.spruce(kind, sway)) : cut(`oak${kind},${sway}`, 33, 75, () => land.oak(kind, sway));
     }
     case "cave_wall": return isCrystal(x, y) ? standing(`crystal${x % 2}`, () => land.crystal(x % 2)) : null;
-    case "cactus": if (zoneAt(x, y) === "mirage") { const kind = (x * 7 + y) % 6; const sway = [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(now / 480 + x) % 8]; return cut(`palm${kind},${sway}`, 33, 80, () => land.palm(kind, sway)); }
+    case "cactus": if (homeOf(x, y) === "mirage") { const kind = (x * 7 + y) % 6; const sway = [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(now / 480 + x) % 8]; return cut(`palm${kind},${sway}`, 33, 80, () => land.palm(kind, sway)); }
       return standing(`cactus${(x * 7 + y) % 6}`, () => land.cactus((x * 7 + y) % 6));
     case "tomb": return standing("tomb", land.tomb);
     case "tent": return cut("tent", 36, land.FLOOR, land.tent);
@@ -74,6 +81,12 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
     case "stairs_down": return standing("steps_down", () => land.steps(true));
     case "lever": { const down = spent(x, y); const id = LEVERS.find((entry) => entry.x === x && entry.y === y)?.id ?? "sun"; return standing(`lever_${id}${down}`, () => land.lever(down, land.KNOBS[id])); }
     case "altar": { const lit = spent(x, y); return standing(`altar${lit}`, () => land.altar(lit)); }
+    case "ship": return cut("ship", land.SHIP[0], land.SHIP[1], land.ship);
+    case "bell": { const tone = BELLS.find((entry) => entry.x === x && entry.y === y)?.tone ?? 0; return standing(`bell${tone}`, () => land.bell(tone)); }
+    case "brazier": { const lit = spent(x, y); return standing(`brazier${lit}${lit ? Math.floor(now / 160) % 3 : 0}`, () => land.brazier(lit, Math.floor(now / 160) % 3)); }
+    case "slab": { const read = spent(x, y); return standing(`slab${read}`, () => land.slab(read)); }
+    case "waystone": { const known = spent(x, y); return standing(`way${known}`, () => land.waystone(known)); }
+    case "rift": { const open = isTurned(y) || spent(x, y); return standing(`rift${open}`, () => land.throne(open)); }
     case "bookshelf": return standing("shelf", land.shelf);
     case "epitaph": return standing("grave", land.gravestone);
     case "stone_door": { const open = openDoor(x, y); return standing(`bars${open}`, () => land.arch(open ? "open" : "bars")); }
@@ -81,7 +94,7 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
     case "chest": { const open = openDoor(x, y); return standing(`chest${open}`, () => land.chest(open)); }
     case "dead_tree": { const kind = Math.floor(hash(x, y, 63) * 4); return cut(`dead${kind}`, 29, 69, () => land.deadTree(kind + 1)); }
     case "torch": { const frame = (Math.floor(now / 130) + x) % 4; return cut(`torch${frame}`, 10, 43, () => land.torch(frame)); }
-    case "house": if (zoneAt(x, y) === "mirage") return cut(`adobe${(x + y) % 2}`, 42, 92, () => land.adobe(land.CLOTHS[(x + y) % 2]));
+    case "house": if (homeOf(x, y) === "mirage") return cut(`adobe${(x + y) % 2}`, 42, 92, () => land.adobe(land.CLOTHS[(x + y) % 2]));
       return cut(`house${y % 2}`, 42, 96, () => land.cottage(y % 2 ? "blue" : "red"));
     case "merchant": return standing("stall", land.stall);
     case "board": return cut("board", 20, 40, land.board);

@@ -1,4 +1,6 @@
-import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, ROOMS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, fromOldMap, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
+import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, ROOMS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isTurned, turnSpot, fromOldMap, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
+import { ISLES } from "../src/game/adventure/home.ts";
+import { RIFTS } from "../src/game/content/mysteries.ts";
 import { GATHER_NODES } from "../src/game/player/gathering.ts";
 import { chebyshev } from "../src/game/combat/combat.ts";
 import { createInitialState, getZoneAt, isCityZone, isWalkable } from "../src/game/helpers.ts";
@@ -16,8 +18,9 @@ const inRooms = (y: number) => y >= WORLD_H && y < DEEP_Y;
 const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && !inRooms(y) && (isWalkable(TILE_GRID[y][x]) || ["gate", "stone_door"].includes(TILE_GRID[y][x]));
 /** Everything that can be walked to from the village, stairs included. */
 function walkAll(shut: string[]): Set<string> {
-  const seen = new Set([`${player.x},${player.y}`]);
-  const queue = [[player.x, player.y]];
+  const starts = [player, ...ISLES.map(({ pier }) => pier), ...(shut.length > 0 ? [] : [turnSpot(RIFTS[0].x - 1, RIFTS[0].y)])];
+  const seen = new Set(starts.map(({ x, y }) => `${x},${y}`));
+  const queue = starts.map(({ x, y }) => [x, y]);
   while (queue.length > 0) {
     const [x, y] = queue.pop()!;
     const stairs = stairsAt(x, y);
@@ -34,19 +37,19 @@ assert(TILE_GRID.length === MAP_H && MAP_H > WORLD_H && TILE_GRID.every((row) =>
 
 const seen = walkAll([]);
 const lost = INITIAL_SPAWNS.filter((spawn) => !seen.has(`${spawn.x},${spawn.y}`));
-assert(lost.length === 0, "every monster can be reached on foot from the village", lost);
+assert(lost.length === 0, "every monster can be reached from the piers and the throne", lost.slice(0, 6));
 const trapped: string[] = [];
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (open(x, y) && !seen.has(`${x},${y}`)) trapped.push(`${x},${y}`);
-assert(trapped.length === 0, "no pocket of ground is cut off", trapped);
+assert(trapped.length === 0, "no pocket of ground is cut off", trapped.slice(0, 12));
 
 const locked = walkAll(["gate"]);
-const inside = INITIAL_SPAWNS.filter((spawn) => !locked.has(`${spawn.x},${spawn.y}`)).map((spawn) => getZoneAt(spawn.x, spawn.y));
+const inside = INITIAL_SPAWNS.filter((spawn) => !isTurned(spawn.y) && !locked.has(`${spawn.x},${spawn.y}`)).map((spawn) => getZoneAt(spawn.x, spawn.y));
 assert(inside.length > 0 && inside.every((zone) => zone === "fortress" || zone === "lair"), "the gate shuts off the fortress and the lair, and nothing else", inside);
-assert(NPCS.every((npc) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => locked.has(`${npc.x + dx},${npc.y + dy}`))), "everybody can be reached without the gate key");
+assert(NPCS.filter((npc) => npc.id !== "menina").every((npc) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => locked.has(`${npc.x + dx},${npc.y + dy}`))), "everybody can be reached without the gate key");
 assert(GATHER_SPOTS.every((spot) => seen.has(`${spot.x},${spot.y}`)), "everything on the ground can be reached", GATHER_SPOTS.filter((spot) => !seen.has(`${spot.x},${spot.y}`)));
 assert(GATHER_NODES.every((node) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${node.x + dx},${node.y + dy}`))), "every vein, log and plant can be reached");
 const sealed = walkAll(["stone_door"]);
-const behind = INITIAL_SPAWNS.filter((spawn) => !sealed.has(`${spawn.x},${spawn.y}`)).map((spawn) => spawn.uid);
+const behind = INITIAL_SPAWNS.filter((spawn) => !isTurned(spawn.y) && !sealed.has(`${spawn.x},${spawn.y}`)).map((spawn) => spawn.uid);
 assert(behind.length === 6 && behind.includes("boss5") && behind.includes("h13"), "the stone doors hide the bull and the last room of the ruins, and nothing else", behind);
 const stairs: { x: number; y: number }[] = [];
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (/^stairs/.test(TILE_GRID[y][x])) stairs.push({ x, y });
@@ -68,6 +71,7 @@ assert(FLOORS.every((a) => FLOORS.every((b) => { const [p, q] = [{ ...a, ...size
 assert(inSight(40, 40, 48, 45) && !inSight(40, 40, 49, 40) && !inSight(40, 40, 40, 46) && !inSight(17, WORLD_H + 5, 18, WORLD_H + 5) && inSight(0, WORLD_H + 1, 17, WORLD_H + 11), "one sees what is near, and a whole dungeon room");
 const middle = cameraAt(70, 60);
 assert(middle.x + VIEW_W / 2 === 70.5 && middle.y + VIEW_H / 2 === 60.5 && cameraAt(1, 1).x === 0 && cameraAt(MAP_W - 1, WORLD_H - 1).y === WORLD_H - VIEW_H, "the camera follows, and stops at the coast");
+assert([[3, 4], [100, 90]].every(([x, y]) => { const there = turnSpot(x, y); const back = turnSpot(there.x, there.y); return isTurned(there.y) && back.x === x && back.y === y; }) && !inSight(50, WORLD_H - 1, 50, WORLD_H + 1), "the other side is the same place, there and back");
 const room = cameraAt(20, WORLD_H + 3);
 assert(room.x === 18 && room.y === WORLD_H, "it stands still in a dungeon room");
 

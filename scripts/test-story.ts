@@ -1,3 +1,4 @@
+import { rememberSecret } from "../src/game/adventure/mysteries.ts";
 import { fromOldMap as was, inSight } from "../src/game/content/world.ts";
 import { followed, questPrey, setFollow, wayToQuest } from "../src/game/adventure/guide.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
@@ -87,6 +88,7 @@ for (const quest of QUESTS) {
   if (quest.study) for (const monster of Object.keys(MONSTERS).slice(0, quest.study)) for (let i = 0; i < 5; i += 1) hero = recordKill(hero, monster, "pt").player;
   assert(hasGateKey(hero) === (hero.progress.story[GATE_QUEST] === "done"), "the key comes only from its quest");
   hero = { ...hero, inventory: hero.inventory.filter((entry) => entry.item.kind === "coin") };
+  if (quest.secret) hero = rememberSecret(hero, quest.secret);
   const done = applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt");
   assert(done.ok, `${quest.id} is completed`, done.message);
   hero = done.player;

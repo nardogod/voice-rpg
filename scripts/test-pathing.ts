@@ -40,7 +40,7 @@ const nodes = GATHER_NODES.filter((node) => canStepOn(player, node.x, node.y));
 check(nodes.length > 0, "gathering spots can be stood on");
 const goal = spot("mirage", 12, 7);
 const trek = routeTo(player, [goal]);
-check(trek !== null && trek.length > 100 && trek.at(-1)!.x === goal.x, "there is a way on foot from the village to Mirage", trek?.length);
+check(trek !== null && trek.length > 60 && trek.at(-1)!.x === goal.x, "there is a way from the village to Mirage, by ship", trek?.length);
 const deep = spot("pyramid1", 15, 7);
 check(routeTo(player, [deep])?.at(-1)!.y === deep.y, "a route goes down the stairs");
 check(routeTo(player, [spot("pyramid3", 8, 5)]) === null, "and not through a stone door");

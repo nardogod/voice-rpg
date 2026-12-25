@@ -1,16 +1,17 @@
-import { ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, REWARDS, STONE_DOORS, THINGS, type MysteryId, type Thing } from "../content/mysteries";
-import { ITEMS, MONSTERS } from "../content/data";
+import { BELLS, BELL_CALL, BRAZIERS, KING, KING_LISTENS, LIT_AT_FIRST, NAME_PIECES, RIFTS, SLABS, WAYSTONES, ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, REWARDS, STONE_DOORS, THINGS, type MysteryId, type Thing } from "../content/mysteries";
+import { ITEMS, MONSTERS, isTurned, turnSpot, zoneAt } from "../content/data";
 import { canCarry, overweightMessage, tryAddItem } from "../player/capacity";
 import { addGoldValue } from "../player/coins";
 import { MATERIALS } from "../player/progress";
 import { gainXp } from "./story";
-import type { Lang, MaterialId, PlayerState } from "../types";
+import type { GameState, Lang, MaterialId, PlayerState, ZoneId } from "../types";
 
 /** The rules of the mysteries in content/mysteries.ts: pure steps from one player to the next. */
 export interface Touch { ok: boolean; player: PlayerState; message: string; /** Something opened. */ solved?: boolean }
 
-const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "seen:mirage"]);
-export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret)) : []);
+const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`)]);
+const RUNG = /^rung:[0-2]{1,4}$/;
+export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret) || RUNG.test(secret)) : []);
 
 export const knows = (player: PlayerState, secret: string): boolean => (player.progress.secrets ?? []).includes(secret);
 const learn = (player: PlayerState, ...secrets: string[]): PlayerState => ({ ...player, progress: { ...player.progress, secrets: [...new Set([...(player.progress.secrets ?? []), ...secrets])] } });
@@ -20,7 +21,20 @@ const spots = new Map(THINGS.map((thing) => [`${thing.x},${thing.y}`, thing]));
 export const thingAt = (x: number, y: number): Thing | null => spots.get(`${x},${y}`) ?? null;
 export const thingBeside = (player: PlayerState): Thing | null => [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => thingAt(player.x + dx, player.y + dy)).find((thing) => thing !== null) ?? null;
 
-export const isSolved = (player: PlayerState, mystery: MysteryId): boolean => (mystery === "pyramid" ? knows(player, "open:pyramid") : ALTARS.every(({ id }) => knows(player, `gave:${id}`)));
+export const isSolved = (player: PlayerState, mystery: MysteryId): boolean => (mystery === "ruins" ? ALTARS.every(({ id }) => knows(player, `gave:${id}`)) : knows(player, `open:${mystery}`));
+/** Pieces of the king's name read so far, in the order of the name. */
+export const nameRead = (player: PlayerState): string[] => NAME_PIECES.filter((piece) => knows(player, `name:${piece}`));
+export const worldTurns = (player: PlayerState): boolean => knows(player, "name:spoken");
+/** The fires that burn now: those of old, turned by every touch since. */
+export const fires = (player: PlayerState): boolean[] => {
+  if (isSolved(player, "sanctum")) return BRAZIERS.map(() => true);
+  const touched = BRAZIERS.map(({ n }) => knows(player, `turned:${n}`));
+  return BRAZIERS.map(({ n }) => [n, (n + 1) % 5, (n + 4) % 5].reduce((lit, i) => lit !== touched[i], LIT_AT_FIRST.includes(n)));
+};
+/** Whoever has understood a place finds more in it: the guards no longer hide what they keep. */
+const KEPT: Partial<Record<ZoneId, MysteryId>> = { pyramid: "pyramid", ruins: "ruins", sanctum: "sanctum", reef: "reef" };
+export const INSIGHT = 1.5;
+export const insight = (player: PlayerState): number => { const mystery = KEPT[zoneAt(player.x, player.y)]; return mystery && isSolved(player, mystery) ? INSIGHT : 1; };
 export function stoneDoorOpen(player: PlayerState, x: number, y: number): boolean {
   const door = STONE_DOORS.find((entry) => entry.x === x && entry.y === y);
   return door !== undefined && isSolved(player, door.mystery);
@@ -32,6 +46,10 @@ const pulled = (player: PlayerState): string[] => (player.progress.secrets ?? []
 export function isSpent(player: PlayerState, thing: Thing): boolean {
   if (thing.kind === "lever") return isSolved(player, "pyramid") || pulled(player).includes(thing.id);
   if (thing.kind === "altar") return knows(player, `gave:${thing.id}`);
+  if (thing.kind === "brazier") return fires(player)[thing.n];
+  if (thing.kind === "slab") return knows(player, `name:${thing.piece}`);
+  if (thing.kind === "stone") return knows(player, `way:${thing.isle}`);
+  if (thing.kind === "rift") return worldTurns(player);
   return thing.kind === "hoard" && knows(player, thing.id);
 }
 
@@ -40,6 +58,11 @@ export function describe(player: PlayerState, thing: Thing, lang: Lang): string 
   const pt = lang === "pt";
   const name = thing.name[lang];
   if (thing.kind === "writing") return `${name}. ${thing.text[lang]}`;
+  if (thing.kind === "slab") return `${name}. ${isSpent(player, thing) ? thing.text[lang] : pt ? 'Há letras nela. Diga "ler".' : 'There are letters on it. Say "read".'}`;
+  if (thing.kind === "brazier") return isSpent(player, thing) ? (pt ? `${name} aceso.` : `${name}, burning.`) : pt ? `${name} apagado. Diga "acender".` : `${name}, out. Say "light".`;
+  if (thing.kind === "bell") return pt ? `${name}. Diga "tocar".` : `${name}. Say "ring".`;
+  if (thing.kind === "stone") return isSpent(player, thing) ? (pt ? `${name}. Ela já conhece você: diga "Via" e o nome da ilha, de qualquer lugar.` : `${name}. It knows you already: say "Via" and the name of the isle, from anywhere.`) : pt ? `${name}. Diga "tocar pedra".` : `${name}. Say "touch the stone".`;
+  if (thing.kind === "rift") return isSpent(player, thing) ? (pt ? `${name}. Diga "atravessar".` : `${name}. Say "cross over".`) : pt ? "O trono está virado para a parede. Alguém riscou o nome dele com muita força." : "The throne faces the wall. Somebody scratched out its name with great force.";
   if (thing.kind === "lever") return isSpent(player, thing) ? (pt ? `${name}. Está abaixada.` : `${name}. It is down.`) : pt ? `${name}. Diga "puxar".` : `${name}. Say "pull".`;
   if (thing.kind === "altar") return isSpent(player, thing) ? (pt ? `${name}. Uma luz calma arde sobre ele.` : `${name}. A calm light burns on it.`) : pt ? `${name}. Está vazio. Diga "oferecer" e o material.` : `${name}. It is empty. Say "offer" and the material.`;
   return isSpent(player, thing) ? (pt ? `${name}. Está vazio.` : `${name}. It is empty.`) : pt ? `${name}. Diga "abrir tesouro".` : `${name}. Say "open the hoard".`;
@@ -76,7 +99,7 @@ function offer(player: PlayerState, id: string, material: MaterialId | undefined
 function openHoard(player: PlayerState, mystery: MysteryId, id: string, lang: Lang): Touch {
   const pt = lang === "pt";
   if (knows(player, id)) return { ok: false, player, message: pt ? "O baú está vazio." : "The chest is empty." };
-  const { gold, xp, items, guard } = REWARDS[mystery];
+  const { gold, xp, items, guard } = REWARDS[mystery]!;
   if (guard && !player.progress.kills[guard]) return { ok: false, player, message: pt ? `Não com ${MONSTERS[guard].namePt} de pé.` : `Not while ${MONSTERS[guard].name} stands.` };
   const things = Object.entries(items);
   const load = things.map(([item, qty]) => ({ item: ITEMS[item], qty }));
@@ -91,6 +114,41 @@ function openHoard(player: PlayerState, mystery: MysteryId, id: string, lang: La
   return { ok: true, solved: true, player: grown.player, message: [pt ? `Mistério resolvido! ${gold} de ouro, ${xp} XP, ${names}.` : `Mystery solved! ${gold} gold, ${xp} XP, ${names}.`, ...grown.lines].join(" ") };
 }
 
+function stir(player: PlayerState, n: number, lang: Lang): Touch {
+  const pt = lang === "pt";
+  if (isSolved(player, "sanctum")) return { ok: false, player, message: pt ? "Os cinco fogos ardem firmes. Não há mais o que mexer." : "The five fires burn steady. There is nothing left to stir." };
+  const secret = `turned:${n}`;
+  const secrets = player.progress.secrets ?? [];
+  const next = { ...player, progress: { ...player.progress, secrets: secrets.includes(secret) ? secrets.filter((entry) => entry !== secret) : [...secrets, secret] } };
+  const lit = fires(next).filter(Boolean).length;
+  if (lit < BRAZIERS.length) return { ok: true, player: next, message: pt ? `O fogo muda, e os dois vizinhos também. ${lit} de 5 acesos.` : `The fire changes, and so do both its neighbours. ${lit} of 5 are burning.` };
+  const clean = { ...next, progress: { ...next.progress, secrets: (next.progress.secrets ?? []).filter((entry) => !entry.startsWith("turned:")) } };
+  return { ok: true, solved: true, player: learn(clean, "open:sanctum"), message: pt ? "Os cinco fogos se erguem juntos. Atrás do poço, uma laje mostra o que tinha escondido." : "The five fires rise together. Behind the pit, a slab shows what it was hiding." };
+}
+
+function ring(player: PlayerState, tone: number, lang: Lang): Touch {
+  const pt = lang === "pt";
+  const name = BELLS[tone].name[lang];
+  if (isSolved(player, "reef")) return { ok: true, player, message: pt ? `${name}. Longe, alguma coisa responde.` : `${name}. Far away, something answers.` };
+  const secrets = (player.progress.secrets ?? []).filter((secret) => !secret.startsWith("rung:"));
+  const rung = [...((player.progress.secrets ?? []).find((secret) => secret.startsWith("rung:"))?.slice(5) ?? ""), String(tone)].map(Number);
+  const cleared = { ...player, progress: { ...player.progress, secrets } };
+  if (rung.length < BELL_CALL.length) return { ok: true, player: { ...cleared, progress: { ...cleared.progress, secrets: [...secrets, `rung:${rung.join("")}`] } }, message: pt ? `${name}. ${rung.length} de ${BELL_CALL.length} toques.` : `${name}. ${rung.length} of ${BELL_CALL.length} strokes.` };
+  if (rung.some((entry, i) => entry !== BELL_CALL[i])) return { ok: false, player: cleared, message: pt ? "O quarto toque morre no ar. A maré não veio. É preciso começar de novo." : "The fourth stroke dies in the air. The tide did not come. It has to be started over." };
+  return { ok: true, solved: true, player: learn(cleared, "open:reef"), message: pt ? "Quatro toques, e o chão fica úmido por um instante. Ao sul do recife, a areia descobriu uma laje." : "Four strokes, and the ground turns damp for a moment. South of the reef, the sand has uncovered a slab." };
+}
+
+function readSlab(player: PlayerState, id: string, lang: Lang): Touch {
+  const pt = lang === "pt";
+  const slab = SLABS.find((entry) => entry.id === id)!;
+  const { mystery, quest } = slab.needs ?? {};
+  if ((mystery && !isSolved(player, mystery)) || (quest && player.progress.story[quest] !== "done")) return { ok: false, player, message: slab.shut[lang] };
+  const next = learn(player, `name:${slab.piece}`);
+  const read = nameRead(next);
+  const whole = read.length === NAME_PIECES.length;
+  return { ok: true, solved: whole && nameRead(player).length < read.length, player: next, message: `${slab.text[lang]} ${whole ? (pt ? "Os quatro pedaços formam um nome. Só falta dizer, em voz alta, a quem ele pertence." : "The four pieces make a name. All that is left is to say it aloud to the one it belongs to.") : pt ? `${read.length} de 4 pedaços do nome.` : `${read.length} of 4 pieces of the name.`}` };
+}
+
 /** Uses whatever stands beside the player, or the thing pointed at. */
 export function touch(player: PlayerState, lang: Lang, how: { material?: MaterialId; at?: { x: number; y: number } } = {}): Touch {
   const pt = lang === "pt";
@@ -99,5 +157,34 @@ export function touch(player: PlayerState, lang: Lang, how: { material?: Materia
   if (near.kind === "lever") return pull(player, near.id, lang);
   if (near.kind === "altar") return offer(player, near.id, how.material, lang);
   if (near.kind === "hoard") return openHoard(player, near.mystery, near.id, lang);
+  if (near.kind === "brazier") return stir(player, near.n, lang);
+  if (near.kind === "bell") return ring(player, near.tone, lang);
+  if (near.kind === "slab") return readSlab(player, near.id, lang);
+  if (near.kind === "stone") {
+    const known = isSpent(player, near);
+    return { ok: true, solved: !known, player: learn(player, `way:${near.isle}`), message: known ? describe(player, near, lang) : pt ? `${near.name.pt}. A pedra esquenta e aprende a sua voz. De qualquer lugar, diga "Via" e o nome da ilha para voltar.` : `${near.name.en}. The stone grows warm and learns your voice. From anywhere, say "Via" and the name of the isle to return.` };
+  }
+  if (near.kind === "rift") {
+    if (!worldTurns(player)) return { ok: false, player, message: describe(player, near, lang) };
+    const landing = turnSpot(player.x, player.y);
+    return { ok: true, solved: true, player: { ...player, ...landing }, message: isTurned(landing.y) ? (pt ? "O teto vira chão. Você está no Avesso." : "The ceiling becomes the floor. You are in the Turned World.") : pt ? "O chão volta a ser chão. Você está de volta." : "The floor is the floor again. You are back." };
+  }
   return { ok: true, player, message: describe(player, near, lang) };
+}
+
+/** Saying the king's name. It only means something to him, when he is worn out enough to listen. */
+export function speakName(state: GameState, lang: Lang): { ok: boolean; message: string; /** The fight ends here. */ king?: string } {
+  const pt = lang === "pt";
+  const { player } = state;
+  const no = (ptText: string, enText: string) => ({ ok: false, message: pt ? ptText : enText });
+  const missing = NAME_PIECES.length - nameRead(player).length;
+  if (missing > 0) return no(`Um nome dito sem saber de onde veio não chama ninguém. Faltam ${missing} pedaços: leia as lajes riscadas.`, `A name said without knowing where it came from calls nobody. ${missing} pieces are missing: read the scratched slabs.`);
+  if (worldTurns(player)) return no("Ele já lembra. O trono na cidadela agora leva ao Avesso.", "He remembers already. The throne in the citadel now leads to the Turned World.");
+  const [throne] = RIFTS;
+  if (zoneAt(player.x, player.y) !== "citadel" || isTurned(player.y) || Math.abs(player.x - throne.x) > 9) return no("O nome ecoa e se perde. É preciso dizê-lo a ele, na sala do trono da cidadela.", "The name echoes and is lost. It has to be said to him, in the throne room of the citadel.");
+  const king = state.monsters.find((monster) => monster.templateId === KING && monster.hp > 0);
+  if (!king) return no("O trono está vazio. Espere ele voltar: ele sempre volta.", "The throne is empty. Wait for him to come back: he always does.");
+  if (state.activeMonsterUid !== king.uid) return no("Ele vira a cabeça, mas a mão já está na espada. Vai ser preciso cansá-lo antes.", "He turns his head, but his hand is already on the sword. He will have to be worn out first.");
+  if (king.hp > king.maxHp * KING_LISTENS) return no("Ele hesita... e ataca de novo. Ainda está inteiro demais para ouvir.", "He falters... and strikes again. He is still too whole to hear.");
+  return { ok: true, king: king.uid, message: pt ? "\"Aurélio.\" O rei para no meio do golpe." : "\"Aurelio.\" The king stops in the middle of a blow." };
 }

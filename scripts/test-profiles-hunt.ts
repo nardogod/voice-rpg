@@ -54,7 +54,7 @@ withMemoryStorage();
 
 localStorage.setItem(
   SAVE_KEY,
-  JSON.stringify({
+  JSON.stringify({ season: 1,
     depot: [{ id: "chain_armor", qty: 1 }],
     selectedVocation: "knight",
     selectedBranch: "guardian",

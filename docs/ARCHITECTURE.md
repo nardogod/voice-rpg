@@ -42,7 +42,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/content/world.ts` | People, monsters, wildlife and things on the ground |
 | `src/game/content/mysteries.ts` | Levers, altars, writings, stone doors and hoards |
 | `src/game/adventure/mysteries.ts` | The rules of the mysteries |
-| `src/game/adventure/home.ts` | Cities: where one wakes up, and the caravan |
+| `src/game/adventure/home.ts` | Cities, isles, the ship (`sail`) and the teleport (`via`) |
 | `src/game/art/atlasMap.ts` | The drawn map used by the map window and the small map |
 | `src/game/content/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
 | `src/game/art/figures/creatures.ts` | How every monster is painted (`CREATURES`, one entry each) |
@@ -116,7 +116,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 
 ## Core game rules
 
-- The world is one grid of 144×204 tiles in three sheets (`atlas.ts`): the open land, the dungeon rooms (`isRoom`) and the floors under the ground (`isDeep`). Positions are always world coordinates. `inSight` is the one rule for who can see, hit or reach whom; in a dungeon room it means the whole room.
+- The world is one grid of 180×396 tiles in four sheets (`atlas.ts`): the isles, the dungeon rooms (`isRoom`), the floors under the ground (`isDeep`) and the turned world (`isTurned`, `turnSpot` goes there and back). Positions are always world coordinates. `inSight` is the one rule for who can see, hit or reach whom; in a dungeon room it means the whole room.
 
   | | West | Middle | East |
   | --- | --- | --- | --- |
@@ -507,8 +507,15 @@ What each creature leaves is one table, `content/drops.ts` (chance and largest p
 
 `render.ts` moves the camera with the gliding player (`view`). The floor is painted in pieces of 18×12 tiles, ordered five tiles before they show. What React puts over the picture sits in `.tile-layer`, placed by tile and carried along each frame.
 
-Saves carry `land: 2`. Anything older has its spots moved by `fromOldMap`. The multiplayer prefix went up to v3, because old and new tabs do not share a map.
+Saves carry `season: 1` (`SEASON` in `player/storage.ts`). A save of another season is copied to `voice-rpg-before-act-1` and replaced by an empty account, so raising `SEASON` resets everybody. The multiplayer prefix went up to v3, because old and new tabs do not share a map.
 
 ## Mysteries
 
 Every clue is in the game: books in Mirage, a wall in the pyramid and four graves in the ruins. Steps are kept in `progress.secrets`; a stone door opens for each character apart. `scripts/test-mysteries.ts` walks to every piece with nothing solved, checks the clues against the answers and opens both hoards.
+
+## Act I
+
+- `content/lore.ts` holds the words (origins, tales, chronicles); `adventure/lore.ts` decides when they open. `progress.tales` remembers what was told.
+- `adventure/story.ts` holds the 12 chapters. `or` lets a secret finish a chapter, `secret` asks for one.
+- `content/mysteries.ts` and `adventure/mysteries.ts`: braziers, bells, slabs, the king's name. Speaking the name writes `name:spoken` in `progress.secrets`; that opens the rifts to the turned world.
+- The turned world is the isles rotated by half a turn, with its own zones (`turned_*`), echoes (`creatures4.ts`) and colours (`turned()` in `figures/floor.ts`).

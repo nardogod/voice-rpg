@@ -7,6 +7,7 @@ const product = (id: string, en: string, pt: string, value: number, weight: numb
 ];
 
 export const PRODUCTS: Record<string, ItemDef> = Object.fromEntries([
+  product("echo_shard", "Echo Shard", "Lasca de Eco", 420, 1, "ore", "#b87ae8", "#5a2a8a", "#fff0ff"),
   product("cheese", "Cheese", "Queijo", 12, 2, "cheese", "#f2c84b", "#b8862c", "#fff0b0"),
   product("raw_meat", "Raw Meat", "Carne Crua", 18, 4, "meat", "#c4584a", "#e8a08a", "#f3ecd4"),
   product("sticky_gland", "Sticky Gland", "Glândula Pegajosa", 24, 1, "potion", "#a8d04a", "#6f9f3a", "#e6f7a0"),

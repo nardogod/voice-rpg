@@ -1,4 +1,5 @@
-import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W } from "../content/data";
+import { turned } from "./figures/floor";
+import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W, isTurned } from "../content/data";
 import { ART_TILE, Pix, darker, hash, lighter, mix, smoothNoise } from "./pixelArt";
 import type { TileType } from "../types";
 
@@ -16,6 +17,7 @@ function groundOf(tile: TileType): Ground {
     case "merchant":
     case "board":
     case "house":
+    case "waystone":
     case "bookshelf":
       return "cobble";
     case "wall":
@@ -30,8 +32,11 @@ function groundOf(tile: TileType): Ground {
     case "epitaph":
       return "ash";
     case "water":
+    case "ship":
+    case "mirror":
       return "water";
     case "sand":
+    case "bell":
     case "cactus":
       return "sand";
     case "snow":
@@ -46,6 +51,9 @@ function groundOf(tile: TileType): Ground {
     case "stairs_up":
     case "stairs_down":
     case "lever":
+    case "brazier":
+    case "slab":
+    case "rift":
     case "altar":
     case "stone_door":
     case "hoard":
@@ -59,6 +67,7 @@ function groundOf(tile: TileType): Ground {
     case "palisade":
       return "palisade";
     case "gate":
+    case "planks":
     case "tent":
     case "npc":
       return "dirt";
@@ -271,6 +280,7 @@ export function buildGround(col = 0, row = 0): Pix {
   const pix = new Pix(VIEW_W * ART_TILE, VIEW_H * ART_TILE);
   const left = col * VIEW_W;
   const top = row * VIEW_H;
+  const beyond = isTurned(top);
   const ox = left * ART_TILE;
   const oy = top * ART_TILE;
   for (let ay = oy; ay < oy + pix.h; ay += 1) {
@@ -300,7 +310,7 @@ export function buildGround(col = 0, row = 0): Pix {
       if (!solid(ground) && ay % ART_TILE < 3 && solid(groundAt(ax, ay - ART_TILE))) {
         color = darker(color, 0.34 - (ay % ART_TILE) * 0.09);
       }
-      pix.set(ax - ox, ay - oy, color);
+      pix.set(ax - ox, ay - oy, !beyond ? color : ground === "water" ? "#1c1a48" : /^#[0-9a-f]{6}$/i.test(color) ? `#${turned(parseInt(color.slice(1), 16)).toString(16).padStart(6, "0")}` : color);
     }
   }
   // Flowers, only on open grass.

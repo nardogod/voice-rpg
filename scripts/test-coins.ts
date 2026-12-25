@@ -147,7 +147,7 @@ assert(
 
 localStorage.setItem(
   SAVE_KEY,
-  JSON.stringify({
+  JSON.stringify({ season: 1,
     depot: [],
     characters: {
       knight: {
