@@ -7,7 +7,7 @@ import { questPrey, wayToQuest, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
-import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, hasSky, npcAt, type NpcDef } from "../content/data";
+import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, hasSky, type NpcDef } from "../content/data";
 import { buildItemIcon } from "./itemIcons";
 import { npcSprite } from "./npcArt";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
@@ -650,32 +650,6 @@ function drawQuestWay(ctx: CanvasRenderingContext2D, from: Shift, { path, steps,
     if (line) { ctx.strokeStyle = color; ctx.lineWidth = line; ctx.lineJoin = "round"; ctx.stroke(); }
   }
   ctx.restore();
-}
-
-/** The small picture as it is: the maps are painted once and shrunk. */
-function drawFlat(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, x: number, y: number) {
-  ctx.drawImage(sprite, x, y, wideOf(sprite), tallOf(sprite));
-}
-
-/** Still picture of one screen and its landmarks, for the world map window. */
-export function paintScreen(canvas: HTMLCanvasElement, col: number, row: number): void {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  ctx.imageSmoothingEnabled = false;
-  drawFlat(ctx, groundCanvas(col, row), 0, 0);
-  for (let y = 0; y < VIEW_H; y += 1) {
-    for (let x = 0; x < VIEW_W; x += 1) {
-      const wx = col * VIEW_W + x;
-      const wy = row * VIEW_H + y;
-      const sprite = objectSprite(TILE_GRID[wy][wx], wx, wy, 0);
-      if (sprite) drawFlat(ctx, sprite, x * TILE_PX + 16 - wideOf(sprite) / 2, (y + 1) * TILE_PX - tallOf(sprite));
-      const npc = npcAt(wx, wy);
-      if (npc) {
-        const body = npcSprite(npc.id, 0);
-        drawFlat(ctx, body, x * TILE_PX + 16 - wideOf(body) / 2, (y + 1) * TILE_PX - tallOf(body));
-      }
-    }
-  }
 }
 
 const toHex = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "#ffffff");

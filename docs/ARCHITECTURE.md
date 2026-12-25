@@ -37,7 +37,13 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/content/config.ts` | `TEST_ALLOW_VOCATION_SWITCH` |
 | `src/game/types.ts` | Shared game, item, combat, and action types |
 | `src/game/content/data.ts` | The door to `items.ts`, `branches.ts`, `vocations.ts`, `spells.ts`, `monsters.ts` and `world.ts`; first monsters and quests of a new game |
-| `src/game/content/world.ts` | The nine maps, screens, zones, people, spawns, things on the ground, exits |
+| `src/game/content/maps.ts` | The hand-drawn places, one character for each tile |
+| `src/game/content/atlas.ts` | Where they lie, the land grown between them, roads, stairs, the camera and what is in sight |
+| `src/game/content/world.ts` | People, monsters, wildlife and things on the ground |
+| `src/game/content/mysteries.ts` | Levers, altars, writings, stone doors and hoards |
+| `src/game/adventure/mysteries.ts` | The rules of the mysteries |
+| `src/game/adventure/home.ts` | Cities: where one wakes up, and the caravan |
+| `src/game/art/atlasMap.ts` | The drawn map used by the map window and the small map |
 | `src/game/content/creatures.ts` | The other 14 monsters and the bestiary text of all of them |
 | `src/game/art/figures/creatures.ts` | How every monster is painted (`CREATURES`, one entry each) |
 | `src/game/adventure/story.ts` | Quests, quest items, the fortress gate, dialogue, rewards |
@@ -54,7 +60,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 | `src/game/player/skills.ts` | Use-based Tibia skill bars |
 | `src/game/player/skillTree.ts` | Spell book: known spells and spells to learn |
 | `src/game/ui/SkillsWindow.tsx` | Skills and Spells window (also the trainer) |
-| `src/game/ui/WorldMap.tsx` | World map window, one picture per screen |
+| `src/game/ui/WorldMap.tsx` | World map window: a click walks there |
 | `src/game/art/spellIcons.tsx` | Spell and skill icon components |
 | `src/game/combat/monsterTurn.ts` | Monster 2-action turns, step/attack/specials |
 | `src/game/voice/powerWords.ts` | The words that cast each spell, and matching them by sound |
@@ -110,7 +116,7 @@ To add an action: a type in `types.ts`, words in `parser.ts`, a handler in `src/
 
 ## Core game rules
 
-- The world is one 54×36 grid of nine 18×12 screens (`SCREENS` in `world.ts`), 32 px per tile. Positions are always world coordinates. Fights and monster steps stay on one screen (`sameScreen`). Player starts at `(5, 8)` in Safe Village.
+- The world is one grid of 144×204 tiles in three sheets (`atlas.ts`): the open land, the dungeon rooms (`isRoom`) and the floors under the ground (`isDeep`). Positions are always world coordinates. `inSight` is the one rule for who can see, hit or reach whom; in a dungeon room it means the whole room.
 
   | | West | Middle | East |
   | --- | --- | --- | --- |
@@ -450,7 +456,7 @@ From 1000 px of width on (`useWide`, `src/desktop.css`) the game fills the windo
 - Enter goes to the command box, sends and gives the keys back. J, K, B, M open the windows and Esc closes them.
 - Windows open over the left side and the game goes on beside them (`useSideWindow.ts`: one at a time; the key that opened one closes it). A `map-overlay` with `is-center`, like the world map, covers the game and stops the keys: ask `windowInTheWay()`.
 - `ItemCard.tsx` shows gear beside what is worn when the mouse is over it. Any `ItemIcon` in a side panel or window gets it, through `data-item`. `combat/compareGear.ts` dresses the character and asks the fight's own formulas, so forge and stars count.
-- `MiniMap.tsx` paints each screen once and keeps it.
+- `MiniMap.tsx` cuts its piece out of `atlasMap()`, which is painted once.
 
 The bar of buttons is two short rows: a fight button takes both, a tool (`is-tool`: potions, flee, lights, the way home) takes one. Past eight spells (`is-packed`) the fight buttons take one row too, so the bar never grows and the world never shrinks. Names that would be cut give way to the icon, with the name in the tip.
 
@@ -494,3 +500,15 @@ What each creature leaves is one table, `content/drops.ts` (chance and largest p
 ## Area attacks
 
 `content/areas.ts` lists the spells that reach several monsters (shape, radius, how many, share) and the cleave of axes. `actions/splash.ts` applies it; `combat/area.ts` finds the victims and keeps `game.roused`, the hurt ones that joined the fight: up to two strike at half strength after the main monster, and `nextInLine` hands them the fight when it falls. Fleeing leaves them behind. New screens are designed for a computer first.
+
+## One world
+
+`atlas.ts` lays the drawn places on the map (`REGIONS`) and grows the land between them from fixed numbers, so every player has the same one: each tile belongs to the nearest place and its biome, mountains cover the places without a sky, `RIDGES` part lands that should not meet, and `ROADS` join the openings (a `walled` road cannot be left, which is what keeps the orc gate shut). Ground nobody can reach is grown over. To add a place: draw it in `maps.ts`, give it a spot in `REGIONS` (or `FLOORS`, at least 9 columns or 6 rows from any other), a biome, a road and its `ROAMERS` in `world.ts`. `scripts/test-world.ts` checks that all of it can be reached.
+
+`render.ts` moves the camera with the gliding player (`view`). The floor is painted in pieces of 18×12 tiles, ordered five tiles before they show. What React puts over the picture sits in `.tile-layer`, placed by tile and carried along each frame.
+
+Saves carry `land: 2`. Anything older has its spots moved by `fromOldMap`. The multiplayer prefix went up to v3, because old and new tabs do not share a map.
+
+## Mysteries
+
+Every clue is in the game: books in Mirage, a wall in the pyramid and four graves in the ruins. Steps are kept in `progress.secrets`; a stone door opens for each character apart. `scripts/test-mysteries.ts` walks to every piece with nothing solved, checks the clues against the answers and opens both hoards.

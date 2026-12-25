@@ -52,7 +52,7 @@ function pull(player: PlayerState, id: string, lang: Lang): Touch {
   if (isSolved(player, "pyramid") || done.includes(id)) return { ok: false, player, message: pt ? `${lever.name.pt}: já está abaixada.` : `${lever.name.en}: already down.` };
   if (lever.rusty && !hasOil(player)) return { ok: false, player, message: pt ? "A ferrugem segura a alavanca. Com óleo de lanterna ela cederia. Em Miragem há quem cuide das lanternas." : "Rust holds the lever. Lamp oil would loosen it. Somebody in Mirage looks after the lamps." };
   const order = [...done, id];
-  if (order.length < LEVER_ORDER.length) return { ok: true, player: learn(player, `pull:${id}`), message: pt ? `${lever.name.pt} abaixada. Já são ${order.length} de ${LEVER_ORDER.length}.` : `${lever.name.en} is down. That makes ${order.length} of ${LEVER_ORDER.length}.` };
+  if (order.length < LEVER_ORDER.length) return { ok: true, player: learn(player, `pull:${id}`), message: pt ? `${lever.name.pt} abaixada. ${order.length} de ${LEVER_ORDER.length}.` : `${lever.name.en} is down. ${order.length} of ${LEVER_ORDER.length}.` };
   const cleared = { ...player, progress: { ...player.progress, secrets: (player.progress.secrets ?? []).filter((secret) => !secret.startsWith("pull:")) } };
   if (order.some((entry, i) => entry !== LEVER_ORDER[i])) return { ok: false, player: cleared, message: pt ? "Um estalo, e as quatro alavancas voltam para cima. A ordem não era essa." : "A click, and the four levers go back up. That was not the order." };
   return { ok: true, solved: true, player: learn(cleared, "open:pyramid"), message: pt ? "A pedra ronca. A porta no meio do andar desceu para dentro do chão." : "The stone rumbles. The door in the middle of the floor sank into the ground." };

@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-world",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Um Mundo Só", en: "One World" },
+    groups: [
+      {
+        title: { pt: "Mapa contínuo", en: "One continuous map" },
+        lines: {
+          pt: ["As telas separadas acabaram: a câmera segue você por um mundo cinco vezes maior, com mar em volta, estradas, lagos e montanhas entre os lugares.", "Clique em qualquer ponto do mapa (tecla M) para andar até lá. O personagem para se um monstro entrar no caminho.", "Seus personagens, lápides e portais mudaram junto com os lugares."],
+          en: ["The separate screens are gone: the camera follows you over a world five times as large, with the sea around it and roads, lakes and mountains between the places.", "Click anywhere on the map (key M) to walk there. The character stops if a monster gets in the way.", "Your characters, gravestones and portals moved along with the places."],
+        },
+      },
+      {
+        title: { pt: "Miragem, a cidade do deserto", en: "Mirage, the city of the desert" },
+        lines: {
+          pt: ["Fica a leste do Deserto dos Minotauros, com Depot, mercado, forja e três moradores novos. A última cidade em que você entrou é onde você renasce.", "Depois da primeira visita, a caravana leva de uma cidade à outra por 40 de ouro: \"viajar\"."],
+          en: ["It lies east of the Minotaur Desert, with a Depot, a market, a forge and three new people. The last city you walked into is where you wake up.", "After the first visit the caravan rides between the cities for 40 gold: \"travel\"."],
+        },
+      },
+      {
+        title: { pt: "Debaixo da terra", en: "Under the ground" },
+        lines: {
+          pt: ["Pirâmide do Touro, Ruínas Caladas e Tocas dos Vermes têm andares ligados por escadas.", "A pirâmide e as ruínas escondem um mistério cada. As pistas estão nos livros de Miragem, nas paredes e nos túmulos.", "Por voz: \"ler\", \"puxar alavanca\", \"oferecer seda\", \"abrir tesouro\"."],
+          en: ["The Bull Pyramid, the Hushed Ruins and the Worm Burrows have floors joined by stairs.", "The pyramid and the ruins hide a mystery each. The clues are in the books of Mirage, on the walls and on the graves.", "By voice: \"read\", \"pull lever\", \"offer silk\", \"open the hoard\"."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-area",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Golpes em Área", en: "Area Attacks" },
