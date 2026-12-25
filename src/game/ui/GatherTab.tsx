@@ -1,7 +1,7 @@
 import { MaterialIcon, PixImage } from "../art/icons";
 import { characterSprite } from "../art/sprites";
 import {
-  BUNDLE, BUNDLED, GATHER_NODES, CAP_PER_CAPE, MASTERIES, MAX_TRADE_SKILL, TRADES, TRADE_IDS, bundleId, capeName, capeTier, tradeSkill,
+  BUNDLE, BUNDLED, TOILS, canToil, toilRate, GATHER_NODES, CAP_PER_CAPE, MASTERIES, MAX_TRADE_SKILL, TRADES, TRADE_IDS, bundleId, capeName, capeTier, tradeSkill,
 } from "../player/gathering";
 import { ownedMaterial } from "../player/materials";
 import { MATERIALS } from "../player/progress";
@@ -54,6 +54,15 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
           </div>
         );
       })}
+      <div className="log-title">{pt ? "COLETA AFK: MAIS LENTA, MAS SOZINHA" : "AFK GATHERING: SLOWER, BUT ALONE"}</div>
+      <span className="journey-reward">{pt ? "O personagem sai da cidade e coleta por até 10 horas, mesmo com o jogo fechado. Vai tudo para o Depot. Com as próprias mãos rende umas dez vezes mais." : "The character leaves the city and gathers for up to 10 hours, even with the game closed. It all goes to the Depot. By hand you make some ten times more."}</span>
+      <div className="toil-list">
+        {TOILS.filter((id) => canToil(player, id)).map((id) => (
+          <button key={id} type="button" className="btn btn-compact" data-testid={`toil-${id}`} disabled={!inTown || Boolean(player.progress.toil)} title={inTown ? "" : pt ? "Só na cidade" : "City only"} onClick={() => onAction({ type: "toil", material: id })}>
+            <MaterialIcon id={id} size={22} /> {MATERIALS[id][pt ? "namePt" : "name"]} <small>{toilRate(player, id)}/h</small>
+          </button>
+        ))}
+      </div>
       <div className="log-title">{pt ? `FARDOS DE ${BUNDLE}: PARA TROCAR OU VENDER` : `BUNDLES OF ${BUNDLE}: TO TRADE OR SELL`}</div>
       {BUNDLED.filter((id) => (have(id)) >= BUNDLE || player.inventory.some((entry) => entry.item.id === bundleId(id))).map((id) => {
         const tied = player.inventory.find((entry) => entry.item.id === bundleId(id))?.qty ?? 0;

@@ -1,3 +1,4 @@
+import { addPiece } from "../../game/adventure/explore";
 import { useCallback } from "react";
 import { RARE, RARE_SPAWN, canBeRare, fullHealth, luckOf, payOf, rally } from "../../game/combat/might";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
@@ -116,6 +117,12 @@ export function useMonsterLife(app: State & Feedback) {
         materials[id] = (materials[id] ?? 0) + qty;
       }
       player = { ...player, progress: { ...player.progress, materials } };
+    }
+    // Now and then somebody carried a piece of an old map.
+    if (!inRun && Math.random() < (tpl.boss || monster.rare ? 0.5 : 0.03)) {
+      const piece = addPiece(player, Math.random, curLang);
+      player = piece.player;
+      lootLines.push(piece.line);
     }
     const gained = (Object.entries(player.progress.materials) as [MaterialId, number][]).map(([id, qty]): [MaterialId, number] => [id, qty - (before[id] ?? 0)]).filter(([, qty]) => qty > 0);
     const got = [

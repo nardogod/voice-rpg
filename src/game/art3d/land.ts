@@ -193,7 +193,7 @@ export function parcel(col: number, row: number): Parcel {
   const lit: THREE.Mesh[] = [];
   const windows = plant(panes.flatMap(({ x, z, turn, up }) => [{ shape: build.PANES, x, y: 0, z, turn }, ...(up ? [{ shape: build.PANES_UP, x, y: 0, z, turn }] : [])]));
   if (windows) { owned.push(windows); const m = new THREE.Mesh(windows, GLOW); lit.push(m); group.add(m); }
-  if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.88, 0.88, 0.06, 14); owned.push(g); const m = new THREE.Mesh(g, SEA); m.position.set(x, 0.3, y); group.add(m); }
+  if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.86, 0.86, 0.04, 14); owned.push(g); const m = new THREE.Mesh(g, SEA); m.position.set(x, 0.35, y); group.add(m); }
 
   const m4 = new THREE.Matrix4();
   const meshes: THREE.InstancedMesh[] = [];

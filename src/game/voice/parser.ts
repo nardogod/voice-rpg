@@ -394,6 +394,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     const heard = hearArt(cleaned, ctx.branch);
     if (heard) return { type: "art", id: heard.id };
   }
+  if (/^(?:agora|golpe certo|now|strike)$/.test(norm)) return { type: "strike" };
+  if (/^(?:cavar|cava|cave|desenterrar|dig|dig up)(?: aqui| here)?$/.test(norm)) return { type: "dig_chest" };
+  if (/^(?:voltar da coleta|parar (?:a )?coleta(?: afk)?|chamar de volta|stop gathering|back from gathering)$/.test(norm)) return { type: "toil_end" };
   if (/^(?:proximo|proxima|proximo alvo|outro alvo|trocar (?:de )?alvo|mudar (?:de )?alvo|next(?: target)?|switch target)$/.test(norm)) return { type: "aim", next: true };
   const style = ctx.branch ? styleSaid(norm, ctx.branch) : null;
   if (style !== null) return { type: "set_arts", picks: [style, style, style, style] };

@@ -27,6 +27,8 @@ export type Happening =
   | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" }
   | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
   | { kind: "aid"; art: Art; amount: number; reach: number }
+  /** Not of a fight: a blow at a tree, a vein or a plant. `last` fells it. */
+  | { kind: "work"; x: number; y: number; trade: string; color: string; strike?: boolean; last?: boolean }
   | { kind: "start"; uid: string }
   | { kind: "dead"; uid: string | null };
 
@@ -363,7 +365,7 @@ const quiet = (b: Battle, now: number) => Object.keys(b.foes).length === 0 && b.
 export function pulse(prev: GameState, now: number, env: Env): { state: GameState; out: Happening[] } {
   const { player } = prev;
   const b0 = battleOf(prev);
-  if (player.dead || prev.hunt) return { state: prev, out: [] };
+  if (player.dead || prev.hunt || player.progress.toil) return { state: prev, out: [] };
   const safe = isCityZone(player.x, player.y);
   const hidden = lasts(b0.buffs.hide, now);
   // Who sees the player? Nobody bothers with somebody far above them.

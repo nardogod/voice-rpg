@@ -343,7 +343,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   for (const place of PLACES) MAPS[place.id].forEach((line, j) => [...line].forEach((ch, i) => {
     if (ch !== "T") return;
     const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", mirage: "cobble", greyport: "cobble", lastport: "cobble", pyramid: "sand" };
-    ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : "cave_floor");
+    ground[place.y + j][place.x + i] = place.id === "vale" && j > 5 ? "cobble" : floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
   return { ground, objects, zones, drawn };

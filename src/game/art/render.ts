@@ -24,15 +24,17 @@ import { natureOf } from "../battle/temper";
 import { battleOf, type Zone } from "../battle/state";
 import { ARTS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
-import type { Look } from "../art3d/figure";
+import type { Block, Look } from "../art3d/figure";
+import { LOOKOUTS, LOST_PAGES, hasFound, riddleOf } from "../adventure/explore";
+import { LINES, LINE_IDS } from "../content/tiers";
 import { WALK_STEP_MS } from "../ui/heldWalk";
 import { MONSTER_LEVEL, threatColor } from "../player/progress";
 import { ART_SCALE, Pix, hash, lighter } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { characterSprite, monsterEyes, monsterSprite, type Body, type Pose } from "./sprites";
-import { GATHER_NODES, capeTier, nodeReady, type GatherNode } from "../player/gathering";
+import { GATHER_NODES, NODE_REST_MS, NODE_UNITS, capeTier, nodeReady, tradeSkill, MARK_MS, type GatherNode } from "../player/gathering";
 import { groundCanvas } from "./pixelTiles";
-import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
+import { gravestoneSprite, nodeSprite, woodSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
 import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
@@ -515,7 +517,7 @@ function drawBanner(ctx: CanvasRenderingContext2D, zone: string, name: string, n
   if (banner.zone !== zone) banner = { zone, since: now };
   const age = now - banner.since;
   if (age > BANNER_MS) return;
-  const middle = (VIEW_W * TILE_PX) / 2;
+  const middle = (lens.w * TILE_PX) / 2;
   const open = Math.min(1, age / 260);
   ctx.globalAlpha = Math.min(1, age / 220, (BANNER_MS - age) / 500);
   const half = Math.round(open * 190);
@@ -554,12 +556,28 @@ function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: n
   }
 }
 
-/** What one can gather, as the scene shows it. */
-function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number): Look[] {
+const FALL_MS = 850;
+/** What one can gather, as the scene shows it: trees that come down, veins that wear away, plants that are cut. */
+function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number, looks: Look[], blocks: Block[]): void {
   const ready = nodeReady(state.player, node, wall);
-  const worked = state.player.dig?.node === node.id;
-  return [{ key: `d${node.id}`, sprite: nodeSprite(node.material), x: node.x + (worked && Math.floor(now / 90) % 6 === 0 ? 0.07 : 0), y: node.y, alpha: ready ? 1 : 0.4 }];
+  const dig = state.player.dig?.node === node.id ? state.player.dig : null;
+  const shake = dig && Math.floor(now / 90) % 7 === 0 ? 1 : 0;
+  const line = LINES[LINE_IDS.find((entry) => LINES[entry].trade === node.trade)!];
+  const { palette } = line.raw.find((entry) => entry.id === node.material)!;
+  const size = [1, 1.22, 1.5][node.grade];
+  const seed = (node.x * 7 + node.y * 13) % 5;
+  if (node.trade === "woodcutting") {
+    const since = NODE_REST_MS - ((state.player.spent?.[node.id] ?? 0) - wall);
+    if (!ready) blocks.push({ key: `s${node.id}`, shape: build3.current?.stump(palette.primary, palette.accent) as Block["shape"], x: node.x, y: node.y, size });
+    // It goes over away from whoever cut it, and lies there for a breath.
+    if (ready || since < FALL_MS + 500) looks.push({ key: `d${node.id}`, sprite: woodSprite(node.material, seed), x: node.x + shake * 0.05, y: node.y, size: size * 1.05, tilt: ready ? shake * 0.02 : -(state.player.x <= node.x ? 1 : -1) * Math.min(1, (since / FALL_MS) ** 2) * 1.45, alpha: ready ? 1 : Math.min(1, Math.max(0.02, (FALL_MS + 500 - since) / 400)) });
+  } else if (node.trade === "mining") {
+    const left = !ready ? 0 : dig ? Math.max(1, Math.ceil((dig.left / NODE_UNITS[node.grade]) * 3)) : 3;
+    blocks.push({ key: `s${node.id}`, shape: build3.current?.vein(palette.primary, palette.secondary, seed, left) as Block["shape"], x: node.x, y: node.y, size: size * 1.5, turn: seed, shake });
+  } else for (let i = 0; i < 2 + node.grade; i += 1) looks.push({ key: `d${node.id}${i}`, sprite: nodeSprite(node.material), x: node.x + [0, 0.42, -0.4, 0.1][i] + shake * 0.04, y: node.y + [0, 0.2, 0.12, -0.25][i], size: (ready ? 1.1 : 0.4) * (i ? 0.85 : 1) });
 }
+/** The builders of the scene come with it, and it only loads when it is wanted. */
+export const build3: { current: typeof import("../art3d/buildings") | null } = { current: null };
 
 /** A vein, a fallen log or flax. Spent ones are pale; the one being worked shakes. */
 function drawNode(ctx: CanvasRenderingContext2D, node: GatherNode, ready: boolean, worked: boolean, now: number): void {
@@ -894,6 +912,8 @@ export function renderWorld(
       drawStanding(ctx, sprite, x * TILE_PX, y * TILE_PX);
       ctx.globalAlpha = 1;
     }
+    for (const tower of LOOKOUTS) if (tower.y === y && onScreen(tower)) drawStanding(ctx, objectSprite("waystone", tower.x, tower.y, now)!, tower.x * TILE_PX, tower.y * TILE_PX);
+    for (const page of LOST_PAGES) if (page.y === y && onScreen(page) && !hasFound(state.player, page.id)) drawPage(ctx, page.x * TILE_PX + 16, page.y * TILE_PX + 18);
     for (const node of nodes) if (node.y === y) drawNode(ctx, node, nodeReady(state.player, node, wall), state.player.dig?.node === node.id, now);
     for (const [i, entry] of ground.entries()) if (entry.y === y) drawLoot(ctx, entry, i, now);
     if (portal && portalAt.y === y) drawPortal(ctx, portalAt, now);
@@ -933,6 +953,7 @@ export function renderWorld(
   drawAmbience(ctx, left, top, now, wall, true);
   drawChips(ctx, now);
 
+  drawWork(ctx, state, nodes, wall, now, (at) => at);
   for (const npc of people) {
     const mark = npcMark(state.player, npc.id);
     if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
@@ -1032,6 +1053,40 @@ export function renderWorld(
   return { flashes: nextFlashes, fxList: nextFx, combatFx: nextCombatFx };
 }
 
+function drawPage(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  glow(ctx, x, y, 22, "#ffd45a", 0.4);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.25);
+  for (const [color, grow] of [["#1b1424", 2], ["#f6ecd0", 0]] as const) { ctx.fillStyle = color; ctx.fillRect(-7 - grow, -9 - grow, 14 + grow * 2, 18 + grow * 2); }
+  ctx.fillStyle = "#8a7450";
+  for (let i = 0; i < 4; i += 1) ctx.fillRect(-4, -5 + i * 4, i === 3 ? 5 : 8, 1.5);
+  ctx.restore();
+}
+/** What each spot gives, for whoever stands near, and the ring that closes on the right moment of a blow. */
+function drawWork(ctx: CanvasRenderingContext2D, state: GameState, nodes: GatherNode[], wall: number, now: number, place: (at: { x: number; y: number }) => { x: number; y: number }): void {
+  const { player } = state;
+  for (const node of nodes) {
+    const far = Math.hypot(node.x - player.x, node.y - player.y);
+    if (far > 6 || !nodeReady(player, node, wall)) continue;
+    const at = place(node);
+    const [x, y] = [at.x * TILE_PX + 16, at.y * TILE_PX];
+    const dig = player.dig?.node === node.id ? player.dig : null;
+    if (dig?.mark && dig.mark > wall) {
+      const t = (dig.mark - wall) / MARK_MS;
+      ctx.lineWidth = 4;
+      for (const [r, color] of [[17, "#ffffff"], [17 + t * 34, "#ffd45a"]] as const) { ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(x, y + 8, r, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    if (dig) { const share = dig.left / NODE_UNITS[node.grade]; ctx.fillStyle = "#1b1424"; ctx.fillRect(x - 17, y - 34, 34, 7); ctx.fillStyle = "#ffd45a"; ctx.fillRect(x - 15, y - 32, 30 * share, 3); }
+    else if (far > 1.5) {
+      const able = tradeSkill(player, node.trade).level >= node.needs;
+const [mx, my] = [x, y - (node.trade === "woodcutting" ? 58 : 18) + Math.sin(now / 300 + node.x) * 2];
+      if (!able) drawPixelText(ctx, String(node.needs), mx, my, "#a89aa8");
+      else for (const [r, color] of [[7, "#1b1424"], [4.5, ["#e8f0d8", "#ffd45a", "#d08aff"][node.grade]]] as const) { ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(mx, my - r); ctx.lineTo(mx + r, my); ctx.lineTo(mx, my + r); ctx.lineTo(mx - r, my); ctx.fill(); }
+    }
+  }
+}
+
 let drawnUpTo = -1;
 /**
  * The same world in 2.5D. The scene draws the land, the bodies and the magic; this canvas lies over it
@@ -1106,11 +1161,16 @@ export function renderDeep(
     looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
   }
   for (const npc of people) looks.push({ key: `n${npc.id}`, sprite: npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2), x: npc.x, y: npc.y, alpha: npc.id === "aldemar" ? 0.72 : 1 });
-  for (const node of nodes) looks.push(...nodeLooks(state, node, wall, now));
+  const blocks: Block[] = [];
+  for (const node of nodes) nodeLooks(state, node, wall, now, looks, blocks);
+  for (const tower of LOOKOUTS) if (onScreen(tower)) blocks.push({ key: tower.id, shape: build3.current?.lookout(hasFound(state.player, tower.id)) as Block["shape"], x: tower.x, y: tower.y });
+  for (const page of LOST_PAGES) if (onScreen(page) && !hasFound(state.player, page.id)) { const breath = Math.sin(now / 420 + page.x); if (Math.random() < 0.16) world.magic.sparks.add({ look: "star", n: 1, at: [page.x, 0.3, page.y], wide: 0.4, up: 0.9, life: 1, size: 0.3 + breath * 0.05, spin: 1, color: "#fffbe0", color2: "#ffd45a" }); }
+  const riddle = riddleOf(state.player);
+  if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, sprite: gravestoneSprite(), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
-  world.draw(state, looks, playerAt, target, now, fresh.map((entry) => entry.event));
+  world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));
 
   // The light of day and of every lamp, laid over the scene by the page itself.
   const [left, top] = [Math.floor(view.x), Math.floor(view.y)];
@@ -1144,6 +1204,8 @@ export function renderDeep(
     if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, at.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
   }
   for (const { door, level } of CRAWL_LIST) if (onScreen(door)) { const at = flat(door); drawPixelText(ctx, String(level), at.x * TILE_PX + 16, at.y * TILE_PX - 30, threatColor(level, state.player.level), 3); }
+  for (const page of LOST_PAGES) if (onScreen(page) && !hasFound(state.player, page.id)) { const at = lying(page); drawPage(ctx, at.x * TILE_PX + 16, at.y * TILE_PX + 12 + Math.sin(now / 420) * 2); }
+  drawWork(ctx, state, nodes, wall, now, flat);
   const prey = questPrey(state.player, state.quests);
   const markOf = (m: MapMonster) => (prey.get(m.templateId) === "quest" ? QUEST_GOLD : "#b9c4d6");
   for (const { m, at: spot } of monstersAt) {

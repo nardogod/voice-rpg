@@ -1,7 +1,8 @@
 import { MONSTERS } from "../content/data";
-import type { Lang, MaterialId, PlayerState, TradeId } from "../types";
-import { at } from "../content/world";
+import type { Lang, MaterialId, PlayerState, TradeId, ZoneId } from "../types";
+import { GROUND_GRID, INITIAL_SPAWNS, MAP_W, NPCS, TILE_GRID, WORLD_H, at, dice, isWild, stairsAt, zoneAt } from "../content/world";
 import { masteredWorkshop, toolTier } from "./crafting";
+import type { LineId } from "../types";
 import { HIDE_LEVELS, LINES, LINE_IDS, TIER_NEEDS, TOOL_HIDE, TOOL_SPEED } from "../content/tiers";
 import { MATERIALS } from "./progress";
 
@@ -18,9 +19,9 @@ export const TRADES: Record<TradeId, { pt: string; en: string; verb: Record<Lang
 };
 export const TRADE_IDS = Object.keys(TRADES) as TradeId[];
 
-export interface GatherNode { id: string; trade: TradeId; material: MaterialId; needs: number; x: number; y: number }
-const nodes = (trade: TradeId, material: MaterialId, needs: number, spots: { x: number; y: number }[]): GatherNode[] => spots.map((spot, i) => ({ id: `${material}_${i + 1}`, trade, material, needs, ...spot }));
-export const GATHER_NODES: GatherNode[] = [
+export interface GatherNode { id: string; trade: TradeId; material: MaterialId; needs: number; x: number; y: number; /** 0 common, 1 rich, 2 ancient: more to take, and better finds. */ grade: number; /** Grew by itself: nobody walks through it. */ wild?: boolean }
+const nodes = (trade: TradeId, material: MaterialId, needs: number, spots: { x: number; y: number }[]): GatherNode[] => spots.map((spot, i) => ({ id: `${material}_${i + 1}`, trade, material, needs, ...spot, grade: 0 }));
+const PLANTED: GatherNode[] = [
   ...nodes("mining", "ore", 1, [at("vale", 15, 5), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
   ...nodes("woodcutting", "wood", 1, [at("forest", 1, 2), at("forest", 1, 4), at("forest", 9, 1), at("warroad", 1, 9), at("warroad", 15, 4)]),
   ...nodes("harvesting", "fiber", 1, [at("vale", 23, 6), at("vale", 25, 6), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
@@ -38,9 +39,41 @@ export const GATHER_NODES: GatherNode[] = [
   ...nodes("harvesting", "voidfiber", 35, [at("citadel", 1, 7), at("citadel", 12, 2), at("garden", 1, 2)]),
 ];
 
+/** What grows and lies in the open land of each place, by step of the ladder, and how many spots there are. */
+const GROWS: Partial<Record<ZoneId, [count: number, ...kinds: [LineId, number][]]>> = {
+  meadows: [16, ["wood", 0], ["cloth", 0], ["metal", 0]], forest: [18, ["wood", 0], ["wood", 1], ["cloth", 0]], swamp: [12, ["cloth", 0], ["cloth", 1], ["wood", 1]], warroad: [10, ["metal", 0], ["wood", 1], ["metal", 1]], fortress: [8, ["metal", 1], ["wood", 1]],
+  desert: [14, ["metal", 1], ["cloth", 1]], pyramid: [6, ["metal", 1], ["metal", 2]], ruins: [7, ["cloth", 1], ["metal", 2]], glacier: [10, ["wood", 2], ["cloth", 2], ["metal", 2]], ashlands: [11, ["metal", 2], ["wood", 2]],
+  reef: [10, ["wood", 3], ["cloth", 3], ["metal", 3]], garden: [11, ["cloth", 3], ["wood", 4], ["cloth", 4], ["metal", 4]],
+};
+function wildNodes(): GatherNode[] {
+  const spots = new Map<ZoneId, { x: number; y: number }[]>();
+  const open = (x: number, y: number) => ["grass", "dark_grass", "mud", "sand", "snow", "basalt"].includes(TILE_GRID[y]?.[x]);
+  for (let y = 4; y < WORLD_H - 4; y += 1) for (let x = 4; x < MAP_W - 4; x += 1) {
+    if (!(zoneAt(x, y) in GROWS) || !isWild(x, y) || ![-1, 0, 1].every((j) => [-1, 0, 1].every((i) => open(x + i, y + j)))) continue;
+    if (stairsAt(x, y) || NPCS.some((npc) => Math.hypot(npc.x - x, npc.y - y) < 3) || PLANTED.some((node) => Math.hypot(node.x - x, node.y - y) < 4) || INITIAL_SPAWNS.some((beast) => Math.hypot(beast.x - x, beast.y - y) < 2)) continue;
+    spots.set(zoneAt(x, y), [...(spots.get(zoneAt(x, y)) ?? []), { x, y }]);
+  }
+  const out: GatherNode[] = [];
+  for (const [zone, [count, ...kinds]] of Object.entries(GROWS) as [ZoneId, [number, ...[LineId, number][]]][]) {
+    const chosen: { x: number; y: number }[] = [];
+    for (const spot of (spots.get(zone) ?? []).sort((a, b) => dice(a.x, a.y, 91) - dice(b.x, b.y, 91))) { if (chosen.length >= count) break; if (chosen.every((other) => Math.hypot(other.x - spot.x, other.y - spot.y) >= 4)) chosen.push(spot); }
+    chosen.forEach((spot, i) => {
+      const [line, step] = kinds[i % kinds.length];
+      const luck = dice(spot.x, spot.y, 92);
+      out.push({ id: `wild_${spot.x}_${spot.y}`, trade: LINES[line].trade, material: LINES[line].raw[step].id, needs: TIER_NEEDS[step], ...spot, grade: luck > 0.9 ? 2 : luck > 0.64 ? 1 : 0, wild: true });
+    });
+  }
+  return out;
+}
+export const GATHER_NODES: GatherNode[] = [...PLANTED, ...wildNodes()];
+// The body of a tree or a rock: solid, over whatever ground it stands on.
+for (const node of GATHER_NODES) if (node.wild) TILE_GRID[node.y][node.x] = "npc";
+export const GRADES: Record<Lang, string>[] = [{ pt: "", en: "" }, { pt: "rico", en: "rich" }, { pt: "ancestral", en: "ancient" }];
+export const groundUnder = (node: GatherNode) => GROUND_GRID[node.y][node.x];
+
 export const MAX_TRADE_SKILL = 50;
-const NODE_UNITS = 45;
-const NODE_REST_MS = 120_000;
+export const NODE_UNITS = [45, 70, 110];
+export const NODE_REST_MS = 120_000;
 /** Extra Cap that each cape of mastery lends. */
 export const CAP_PER_CAPE = 12;
 /** Experience for each unit, by step of the ladder. */
@@ -110,22 +143,21 @@ export function startGathering(player: PlayerState, inFight: boolean, lang: Lang
   if (!nodeReady(player, node, now)) return no("Este ponto acabou. Ele volta em até dois minutos.", "This spot is spent. It comes back within two minutes.");
   return {
     ok: true,
-    player: { ...player, dig: { node: node.id, left: NODE_UNITS, x: player.x, y: player.y } },
+    player: { ...player, dig: { node: node.id, left: NODE_UNITS[node.grade], x: player.x, y: player.y } },
     message: pt ? `${trade.verb.pt}: ${MATERIALS[node.material].namePt}. Eu continuo sozinho até este ponto acabar.` : `${trade.verb.en}: ${MATERIALS[node.material].name}. I go on alone until this spot is spent.`,
   };
 }
 
-/** One unit of work. `done` says why it stopped, when it did. */
-export function gatherOnce(player: PlayerState, inFight: boolean, lang: Lang, random: () => number = Math.random, now = Date.now()): { player: PlayerState; got: number; lines: string[]; done: string | null } {
+/** How long the right moment lasts. Enough for a key, and for a word. */
+export const MARK_MS = 2100;
+export const COMBO = 5;
+export interface Work { player: PlayerState; got: number; lines: string[]; done: string | null; /** Something else came out: a gem, dust, a piece of map. */ find?: "piece" | "gem" | "dust" }
+/** Takes `amount` units out of the spot, with the experience they are worth. */
+function take(player: PlayerState, node: GatherNode, amount: number, lang: Lang, now: number): Work {
   const pt = lang === "pt";
-  const { dig } = player;
-  const { dig: _dig, ...still } = player;
-  if (!dig) return { player, got: 0, lines: [], done: null };
-  if (inFight || player.dead || player.x !== dig.x || player.y !== dig.y) return { player: still, got: 0, lines: [], done: pt ? "Você parou de coletar." : "You stopped gathering." };
-  const node = nodeOf(dig.node);
-  const { level } = tradeSkill(player, node.trade);
-  const got = Math.min(dig.left, random() < (level - node.needs) * 0.01 ? 2 : 1);
-  const trained = trainTrade(player, node.trade, UNIT_XP[TIER_NEEDS.indexOf(node.needs)] * got, lang);
+  const dig = player.dig!;
+  const got = Math.min(dig.left, amount);
+  const trained = trainTrade(player, node.trade, UNIT_XP[TIER_NEEDS.indexOf(node.needs)] * got * (1 + node.grade * 0.2), lang);
   const materials = { ...player.progress.materials, [node.material]: (player.progress.materials[node.material] ?? 0) + got };
   const next: PlayerState = { ...trained.player, progress: { ...trained.player.progress, materials }, dig: { ...dig, left: dig.left - got } };
   const lines = trained.line ? [trained.line] : [];
@@ -134,6 +166,72 @@ export function gatherOnce(player: PlayerState, inFight: boolean, lang: Lang, ra
   const taken = `${MATERIALS[node.material][pt ? "namePt" : "name"]}: ${materials[node.material]}`;
   const done = pt ? `Este ponto acabou e volta em dois minutos. ${taken} na bolsa de criação.` : `This spot is spent and comes back in two minutes. ${taken} in the crafting bag.`;
   return { player: { ...resting, spent: { ...next.spent, [node.id]: now + NODE_REST_MS } }, got, lines, done };
+}
+/** One unit of work. `done` says why it stopped, when it did. */
+export function gatherOnce(player: PlayerState, inFight: boolean, lang: Lang, random: () => number = Math.random, now = Date.now()): Work {
+  const pt = lang === "pt";
+  const { dig } = player;
+  const { dig: _dig, ...still } = player;
+  if (!dig) return { player, got: 0, lines: [], done: null };
+  if (inFight || player.dead || player.x !== dig.x || player.y !== dig.y) return { player: still, got: 0, lines: [], done: pt ? "Você parou de coletar." : "You stopped gathering." };
+  const node = nodeOf(dig.node);
+  const { level } = tradeSkill(player, node.trade);
+  // The right moment comes every few blows. One left to pass breaks the run.
+  const missed = dig.mark !== undefined && dig.mark <= now;
+  const calls = (dig.mark === undefined || missed) && (dig.rest ?? 2) <= 0 && random() < 0.4;
+  const beat: PlayerState = { ...player, dig: { ...dig, combo: missed ? 0 : dig.combo, rest: calls ? 3 : Math.max(0, (dig.rest ?? 2) - 1), mark: calls ? now + MARK_MS : missed ? undefined : dig.mark } };
+  const work = take(beat, node, random() < (level - node.needs) * 0.01 ? 2 : 1, lang, now);
+  const luck = random();
+  const rate = 1 + node.grade;
+  const find = luck < 0.004 * rate ? "piece" : luck < 0.009 * rate ? "gem" : luck < 0.013 * rate ? "dust" : undefined;
+  return find ? { ...work, find } : work;
+}
+/** The blow at the right moment: more material, and more still for each one in a row. */
+export function strikeWell(player: PlayerState, lang: Lang, now = Date.now()): Work & { hit: boolean; combo: number } {
+  const { dig } = player;
+  if (!dig) return { player, got: 0, lines: [], done: null, hit: false, combo: 0 };
+  if (dig.mark === undefined || dig.mark <= now) return { player: { ...player, dig: { ...dig, combo: 0 } }, got: 0, lines: [], done: null, hit: false, combo: 0 };
+  const combo = Math.min(COMBO, (dig.combo ?? 0) + 1);
+  return { ...take({ ...player, dig: { ...dig, combo, mark: undefined, rest: 3 } }, nodeOf(dig.node), 1 + combo, lang, now), hit: true, combo };
+}
+
+// ---------------------------------------------------------------- working alone
+
+/** Gathering while the player is away: a fifth of what the hands would do, for as long as a night. */
+export const TOIL_SHARE = 0.2;
+export const TOIL_MAX_MS = 10 * 3_600_000;
+const stepOf = (material: MaterialId): { trade: TradeId; step: number } | null => { for (const line of LINE_IDS) { const step = LINES[line].raw.findIndex((entry) => entry.id === material); if (step >= 0 && line !== "leather") return { trade: LINES[line].trade, step }; } return null; };
+export const TOILS: MaterialId[] = LINE_IDS.filter((line) => line !== "leather").flatMap((line) => LINES[line].raw.map((entry) => entry.id));
+export const canToil = (player: PlayerState, material: MaterialId): boolean => { const kind = stepOf(material); return kind !== null && tradeSkill(player, kind.trade).level >= TIER_NEEDS[kind.step]; };
+/** Units in an hour of working alone. */
+export function toilRate(player: PlayerState, material: MaterialId): number {
+  const node = GATHER_NODES.find((entry) => entry.material === material);
+  // Walking from spot to spot takes the other half of the time.
+  return node ? Math.max(1, Math.round((3_600_000 / unitMs(player, node)) * TOIL_SHARE * 0.5)) : 0;
+}
+export const toilUnits = (player: PlayerState, now = Date.now()): number => { const { toil } = player.progress; return toil ? Math.floor((Math.min(TOIL_MAX_MS, Math.max(0, now - toil.since)) / 3_600_000) * toilRate(player, toil.material)) : 0; };
+export function startToil(player: PlayerState, material: MaterialId, inTown: boolean, lang: Lang, now = Date.now()): Result {
+  const pt = lang === "pt";
+  const no = (ptText: string, enText: string): Result => ({ ok: false, player, message: pt ? ptText : enText });
+  if (player.progress.toil) return no("Você já está coletando sozinho.", "You are already working alone.");
+  if (!inTown) return no("Comece a coleta AFK na cidade: é de lá que o personagem sai e para lá que ele volta.", "Start AFK gathering in a city: that is where the character leaves from and comes back to.");
+  if (!canToil(player, material)) { const kind = stepOf(material); return no(kind ? `Exige ${TRADES[kind.trade].pt} ${TIER_NEEDS[kind.step]}.` : "Isso não se coleta assim.", kind ? `Needs ${TRADES[kind.trade].en} ${TIER_NEEDS[kind.step]}.` : "That is not gathered this way."); }
+  const { dig: _dig, ...still } = player;
+  const name = MATERIALS[material][pt ? "namePt" : "name"];
+  return { ok: true, player: { ...still, progress: { ...still.progress, toil: { material, since: now } } }, message: pt ? `Seu personagem saiu para coletar ${name}: cerca de ${toilRate(player, material)} por hora, até ${TOIL_MAX_MS / 3_600_000} horas. Pode fechar o jogo.` : `Your character went out for ${name}: about ${toilRate(player, material)} an hour, up to ${TOIL_MAX_MS / 3_600_000} hours. You can close the game.` };
+}
+/** Comes home. What was gathered goes straight to the Depot. */
+export function endToil(player: PlayerState, lang: Lang, now = Date.now()): Result {
+  const pt = lang === "pt";
+  const { toil } = player.progress;
+  if (!toil) return { ok: false, player, message: pt ? "Você não está em coleta AFK." : "You are not gathering AFK." };
+  const kind = stepOf(toil.material)!;
+  const units = toilUnits(player, now);
+  const { toil: _over, ...rest } = player.progress;
+  const home: PlayerState = { ...player, progress: { ...rest, stored: { ...rest.stored, ...(units > 0 ? { [toil.material]: (rest.stored[toil.material] ?? 0) + units } : {}) } } };
+  const trained = trainTrade(home, kind.trade, UNIT_XP[kind.step] * units * 0.5, lang);
+  const name = MATERIALS[toil.material][pt ? "namePt" : "name"];
+  return { ok: true, player: trained.player, message: `${pt ? `De volta! ${units} ${name} guardados no Depot.` : `Back home! ${units} ${name} stored in the Depot.`}${trained.line ? ` ${trained.line}` : ""}` };
 }
 
 // ---------------------------------------------------------------- skinning

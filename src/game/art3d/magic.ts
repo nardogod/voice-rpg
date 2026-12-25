@@ -187,7 +187,7 @@ export class Magic {
       case "guardian_00": slash("#ffe08a", 1.9, 2.1, { tilt: 0.7, power: 2 }); if (to) { this.shapes.after(0.08, () => { this.shapes.mark("crack", to.x, to.y, 0.9, "#ffd45a", 0.9); this.debris(to.x, to.y, 7, "#a89a88"); this.quake(0.08); }); } break;
       case "guardian_01": slash("#fff6d0", 1.9, 1.8, { power: 2 }); if (to) this.shapes.after(0.08, () => this.shapes.beam(to.x, to.y, 1.1, 4.5, "#ffe9a0", 0.5, 1.2)); break;
       case "guardian_02": slash("#eaf2ff", 2.6, 2.9, { life: 0.36, power: 2 }); slash("#ffd45a", 2.2, 2.7, { life: 0.42, y: 0.45 }); this.dust(x, z, 8); break;
-      case "guardian_10": this.blast(x, z, "earth", reach, color); this.shapes.mark("crack", x, z, reach, "#ffb05a", 1.4, { from: 0.1 }); this.shapes.spikes(x, z, reach, 16, "#8a6a48", 0.9, { dark: true, high: 0.7, delay: (far) => far * 0.05 }); this.debris(x, z, 22, "#9a8468"); break;
+      case "guardian_10": this.blast(x, z, "physical", reach, color); this.shapes.mark("crack", x, z, reach, "#ffb05a", 1.4, { from: 0.1 }); this.shapes.spikes(x, z, reach, 16, "#8a6a48", 0.9, { dark: true, high: 0.7, delay: (far) => far * 0.05 }); this.debris(x, z, 22, "#9a8468"); break;
       case "guardian_11": this.shapes.front(x, z, angle, reach * 1.15, 1.5, "#ffe08a", 0.65, 2.2); this.shapes.front(x, z, angle, reach, 1.3, "#ffffff", 0.5, 1); along(7, (px, pz) => { this.shapes.beam(px, pz, 0.7, 2.4, "#fff0b0", 0.4); this.spray({ look: "star", n: 4, at: [px, 0.5, pz], wide: 0.7, up: 1.5, life: 0.5, size: 0.36, spin: 2, color: "#ffffff", color2: color }); }, 0.3); this.light(x + fx * 2, z + fz * 2, 5, color, 600); break;
       case "guardian_12": for (let i = 0; i < 4; i += 1) this.shapes.after(i * 0.09, () => this.shapes.ring(me.x, me.z, reach * (1 - i * 0.22), i % 2 ? "#ffe0a0" : color, 0.4, 1.3, 0.5)); this.spray({ look: "streak", n: 60, at: [x, 0.5, z], wide: reach, rim: true, out: -8, life: 0.42, size: 0.5, aim: true, color: "#ffe9c0", color2: color }); this.quake(0.1); break;
       case "guardian_20": aura("#8fb4ff", "star"); break;
@@ -195,7 +195,7 @@ export class Magic {
       case "guardian_22": aura("#c39bff", "shard"); break;
       case "guardian_30": pillar("#bfe0ff", 2.2, 6); aura("#8fb4ff", "cross", 44); this.shapes.mark("sun", x, z, 2.3, "#a8ccff", 1.8, { spin: 0.6, follow: me }); break;
       case "guardian_31": break;
-      case "guardian_32": this.blast(x, z, "earth", reach, "#ffb05a"); this.shapes.mark("crack", x, z, reach * 1.15, "#ff8a2c", 2.6, { from: 0.1, power: 1.4 }); this.shapes.mark("scorch", x, z, reach, "", 3, {}); this.shapes.spikes(x, z, reach, 40, "#7a5a3c", 1.5, { dark: true, high: 1.3, delay: (far) => far * 0.07 }); this.debris(x, z, 60, "#8a7458"); this.dust(x, z, 26, reach); this.quake(0.5); break;
+      case "guardian_32": this.blast(x, z, "physical", reach, "#ffb05a"); this.shapes.mark("crack", x, z, reach * 1.15, "#ff8a2c", 2.6, { from: 0.1, power: 1.4 }); this.shapes.mark("scorch", x, z, reach, "", 3, {}); this.shapes.spikes(x, z, reach, 40, "#7a5a3c", 1.5, { dark: true, high: 1.3, delay: (far) => far * 0.07 }); this.debris(x, z, 60, "#8a7458"); this.dust(x, z, 26, reach); this.quake(0.5); break;
       // Berserker: blood, iron and wind
       case "berserker_00": slash("#ff4a5e", 2, 2.2, { tilt: -0.6, power: 2.2 }); if (to) this.blood(to.x, to.y, 16); break;
       case "berserker_02": slash("#ff8a5a", 2.7, 2.8, { life: 0.34, power: 2.2 }); this.shapes.after(0.07, () => slash("#ffe0c8", 2.3, 2.4, { back: true, y: 0.5 })); this.dust(x, z, 8); break;
@@ -299,6 +299,27 @@ export class Magic {
     }
   }
 
+  /** Chips, sparks and leaves of a blow at a tree, a vein or a plant. */
+  private work({ x, y: z, trade, color, strike, last }: Extract<Happening, { kind: "work" }>): void {
+    const n = last ? 4 : strike ? 2.4 : 1;
+    const a = Math.atan2(this.hero.x - x, this.hero.z - z);
+    const at: [number, number, number] = [x + Math.sin(a) * 0.3, trade === "harvesting" ? 0.35 : 0.6, z + Math.cos(a) * 0.3];
+    if (trade === "woodcutting") {
+      this.spray({ look: "shard", n: 6 * n, at, out: 2, up: 2.6, push: [Math.sin(a) * 1.4, 0, Math.cos(a) * 1.4], fall: 9, life: 0.7, size: 0.16, to: 0.9, spin: 9, color: "#e8c98a", color2: "#a87446", solid: true });
+      this.spray({ look: "leaf", n: 3 * n, at: [x, 2.1, z], wide: 0.7, up: -0.3, jitter: 0.8, fall: 0.7, life: 1.3, size: 0.22, spin: 4, color: color, color2: "#4a8a34", solid: true });
+      if (last) { this.shapes.after(0.75, () => { this.dust(x + 1, z, 26, 1.2); this.spray({ look: "leaf", n: 40, at: [x + 1.4, 0.4, z], wide: 1.1, out: 1.6, up: 2.2, fall: 3, life: 1.4, size: 0.28, spin: 5, color: "#8ac85a", color2: "#3a7a2c", solid: true }); this.quake(0.22); }); }
+    } else if (trade === "mining") {
+      this.spray({ look: "streak", n: 7 * n, at, out: 4, up: 2, fall: 6, life: 0.32, size: 0.36, aim: true, color: "#fff6d0", color2: "#ffb04a" });
+      this.spray({ look: "shard", n: 4 * n, at, out: 2.2, up: 2.8, fall: 10, life: 0.7, size: 0.17, to: 0.9, spin: 8, color: "#9a90a0", color2: color, solid: true });
+      this.light(x, z, 1.8, "#ffd08a", 120, 0.5);
+      if (last) { this.debris(x, z, 26, "#7a7080"); this.dust(x, z, 14, 0.6); this.quake(0.14); }
+    } else {
+      this.spray({ look: "leaf", n: 5 * n, at, wide: 0.3, out: 1, up: 1.7, fall: 2.4, life: 0.9, size: 0.2, spin: 6, color: "#a8d870", color2: "#4a8a34", solid: true });
+      this.spray({ look: "petal", n: 3 * n, at, wide: 0.3, out: 0.7, up: 1.5, fall: 1.2, life: 1.1, size: 0.16, spin: 4, color, color2: color });
+    }
+    if (strike) { this.shapes.ring(x, z, 1.1, "#ffd45a", 0.4, 1.6); this.spray({ look: "star", n: 8 * n, at, out: 2.4, up: 1, life: 0.5, size: 0.4, spin: 3, color: "#ffffff", color2: "#ffd45a" }); this.light(x, z, 2.4, "#ffd45a", 260, 0.8); }
+  }
+
   // ---------------------------------------------------------------- what lasts
 
   private lasting(battle: Battle, now: number, dt: number): void {
@@ -368,6 +389,7 @@ export class Magic {
     for (const e of fresh) {
       if (e.kind === "cast") this.cast(e.art, e.x, e.y, e.to, e.angle);
       else if (e.kind === "bolt") { if (e.ms > 0) this.shot(e.from, e.to, e.ms, e.element, e.color || PALE[e.element][0], e.art ? ARTS[e.art] : undefined); else if (e.color === "") { const a = Math.atan2(e.to.x - e.from.x, e.to.y - e.from.y); this.shapes.after(0.08, () => this.shapes.cut(e.to.x - Math.sin(a) * 0.35, 0.8, e.to.y - Math.cos(a) * 0.35, a, 0.8, 2.2, "#ffd8c8", 0.2, 1.3, 0.5)); } }
+      else if (e.kind === "work") this.work(e);
       else if (e.kind === "swing") { const { x, z } = this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
       else if (e.kind === "ground") {
         if (e.foe && e.ms > 300) this.shapes.warn(e.shape, e.x, e.y, e.angle, e.reach, e.ms, e.color);

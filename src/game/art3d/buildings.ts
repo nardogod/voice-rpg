@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BRICK, PLANK, PLASTER, ROCK, TILE, join } from "./materials";
+import { BRICK, EARTH, PLANK, PLASTER, ROCK, TILE, join } from "./materials";
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
 const rod = (a: number, b: number, h: number, n = 7) => new THREE.CylinderGeometry(a, b, h, n);
@@ -66,3 +66,22 @@ export const ship = () => once("ship", () => {
 /** What makes a town look lived in. They stand on tiles nobody can walk on, or are flat enough to walk over. */
 export const crates = () => once("crates", () => [[box(0.44, 0.44, 0.44), "#9a6c40", PLANK, -0.2, 0.22, 0.05, 0, 0.2], [box(0.36, 0.36, 0.36), "#8a5e36", PLANK, 0.25, 0.18, 0.12, 0, -0.3], [box(0.34, 0.34, 0.34), "#a87848", PLANK, -0.1, 0.6, 0.02, 0, 0.6], [rod(0.2, 0.18, 0.5, 9), "#7a4c2a", PLANK, 0.28, 0.25, -0.3]]);
 export const lampPost = () => once("lamp", () => [[rod(0.05, 0.08, 1.7, 6), "#3c3844", 0, 0, 0.85, 0], [rod(0.16, 0.16, 0.08, 6), "#3c3844", 0, 0, 0.04, 0], [box(0.24, 0.3, 0.24), "#ffd890", 0, 0, 1.82, 0], [cone(0.24, 0.2, 4), "#3c3844", 0, 0, 2.08, 0, 0, 0.785]]);
+
+/** Rock with something in it. `left` is how much of it still stands, from 0 to 3. */
+export const vein = (stone: string, ore: string, seed: number, left: number) => once(`vein${stone}${ore}${seed}${left}`, () => {
+  const roll = (i: number) => { const v = Math.sin(seed * 37.1 + i * 91.3) * 43758.5; return v - Math.floor(v); };
+  const out: Pieces = [];
+  const lumps = [1, 3, 5, 7][left];
+  for (let i = 0; i < lumps; i += 1) { const a = i * 2.4 + roll(i); const r = i === 0 ? 0 : 0.3 + roll(i + 9) * 0.16; const size = (i === 0 ? 0.46 : 0.24 + roll(i + 3) * 0.14) * (left === 0 ? 0.4 : 1); out.push([ball(size, 0), stone, ROCK, Math.sin(a) * r, size * 0.62, Math.cos(a) * r * 0.8, roll(i) * 3, roll(i + 1) * 3, 0, 1, 1.15, 1]); }
+  if (left > 0) for (let i = 0; i < left * 4 + 2; i += 1) { const a = roll(i + 20) * 6.3; const r = 0.12 + roll(i + 30) * 0.34; out.push([cone(0.07 + roll(i + 40) * 0.05, 0.26 + roll(i + 50) * 0.3, 5), ore, 0, Math.sin(a) * r, 0.3 + (0.42 - r) * 0.75, Math.cos(a) * r * 0.8 + 0.06, Math.cos(a) * 0.9 * (r / 0.4), 0, -Math.sin(a) * 0.9 * (r / 0.4)]); }
+  for (let i = 0; i < (left === 0 ? 7 : 3); i += 1) out.push([ball(0.08 + roll(i + 60) * 0.06, 0), stone, ROCK, (roll(i + 70) - 0.5) * 1.1, 0.05, (roll(i + 80) - 0.5) * 0.9]);
+  return out;
+});
+export const stump = (bark: string, wood: string) => once(`stump${bark}${wood}`, () => [[rod(0.22, 0.3, 0.34, 9), bark, PLANK, 0, 0.17, 0], [rod(0.2, 0.2, 0.03, 9), wood, 0, 0, 0.35, 0], [rod(0.1, 0.1, 0.035, 9), bark, 0, 0, 0.352, 0], [rod(0.07, 0.07, 0.037, 9), wood, 0, 0, 0.353, 0], ...[0, 1, 2, 3].map((i) => [cone(0.1, 0.36, 4), bark, 0, Math.sin(i * 1.6) * 0.28, 0.06, Math.cos(i * 1.6) * 0.24, Math.cos(i * 1.6) * 1.3, 0, -Math.sin(i * 1.6) * 1.3] as Pieces[number]), [box(0.09, 0.05, 0.05), wood, 0, 0.4, 0.03, 0.2, 0, 0.6], [box(0.07, 0.05, 0.05), wood, 0, -0.36, 0.03, 0.25, 0, 1.2]]);
+/** From up there one sees far. */
+export const lookout = (climbed: boolean) => once(`lookout${climbed}`, () => [
+  ...[[-0.4, -0.35], [0.4, -0.35], [-0.4, 0.35], [0.4, 0.35]].map(([x, z]) => [rod(0.05, 0.08, 2.5, 5), "#6b4a2c", PLANK, x, 1.25, z, z * -0.12, 0, x * 0.12] as Pieces[number]),
+  [box(1.05, 0.1, 0.95), "#9a6c40", PLANK, 0, 2.4, 0], ...[-0.48, 0.48].map((x) => [box(0.06, 0.3, 0.9), "#7a5432", PLANK, x, 2.6, 0] as Pieces[number]), [box(1, 0.06, 0.06), "#7a5432", PLANK, 0, 2.72, 0.44], ...[0, 1, 2, 3, 4, 5].map((i) => [box(0.34, 0.05, 0.05), "#8a5e36", 0, 0, 0.35 + i * 0.36, 0.42] as Pieces[number]),
+  ...[-0.42, 0.42].map((x) => [rod(0.03, 0.03, 0.95, 4), "#6b4a2c", 0, x, 2.9, 0] as Pieces[number]), [cone(0.86, 0.6, 4), "#a8482f", TILE, 0, 3.6, 0, 0, 0.785], [rod(0.02, 0.02, 0.7, 4), "#5a3a24", 0, 0, 4.1, 0], [box(0.44, 0.24, 0.02), climbed ? "#ffd45a" : "#b8b0a4", 0, 0.24, 4.3, 0],
+]);
+export const pit = () => once("pit", () => [[rod(0.42, 0.5, 0.1, 9), "#5a4028", EARTH, 0, 0.05, 0], [rod(0.3, 0.36, 0.11, 9), "#2a1c12", 0, 0, 0.056, 0]]);

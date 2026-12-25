@@ -4,6 +4,8 @@ import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { questPrey, wayToQuest } from "../adventure/guide";
 import { npcMark, visibleSpots } from "../adventure/story";
+import { fogOver } from "../art/fog";
+import { isSeen } from "../adventure/explore";
 import type { GameState, Lang } from "../types";
 
 /** Pixels for each tile, and how much of the world fits. */
@@ -29,6 +31,7 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     ctx.fillStyle = "#0e0a14";
     ctx.fillRect(0, 0, SPAN_X * CELL, SPAN_Y * CELL);
     ctx.drawImage(atlasMap(), span.x * CELL, span.y * CELL, span.w * CELL, span.h * CELL, (span.x - left) * CELL, (span.y - top) * CELL, span.w * CELL, span.h * CELL);
+    fogOver(ctx, player, left, top, SPAN_X, SPAN_Y, CELL);
     const dot = (x: number, y: number, color: string, size: number) => {
       const [px, py] = [Math.round((x + 0.5 - left) * CELL), Math.round((y + 0.5 - top) * CELL)];
       ctx.fillStyle = "#0e0a14";
@@ -37,8 +40,8 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
       ctx.fillRect(px - size / 2, py - size / 2, size, size);
     };
     if (!under) {
-      for (const spot of visibleSpots(player)) dot(spot.x, spot.y, "#7be08a", 4);
-      for (const npc of NPCS) dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
+      for (const spot of visibleSpots(player)) if (isSeen(player, spot.x, spot.y)) dot(spot.x, spot.y, "#7be08a", 4);
+      for (const npc of NPCS) if (isSeen(player, npc.x, npc.y)) dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
     }
     const prey = questPrey(player, quests);
     for (const m of monsters) if (m.hp > 0 && inSight(m.x, m.y, player.x, player.y)) dot(m.x, m.y, prey.get(m.templateId) === "quest" ? "#ffb52e" : "#ff5252", prey.get(m.templateId) === "quest" ? 6 : 4);

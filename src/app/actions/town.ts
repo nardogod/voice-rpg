@@ -1,3 +1,5 @@
+import { MAP_GIFTS } from "../../game/adventure/explore";
+import { mapWith } from "./wander";
 import { setFollow } from "../../game/adventure/guide";
 import { canCarry, overweightMessage } from "../../game/player/capacity";
 import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
@@ -71,6 +73,10 @@ export function answerQuest(ctx: ActionContext, action: ActionOf<"quest_accept" 
   const { presentLevelUp } = ctx.app;
 
   const result = applyQuestAction(prev.player, action, curLang);
+  if (result.ok && action.type === "quest_deliver" && MAP_GIFTS[action.questId]) {
+    result.player = mapWith(result.player, action.questId);
+    result.message += curLang === "pt" ? " Você ganhou o mapa de uma região nova." : " You were given the map of a new land.";
+  }
   ctx.spoken = result.message;
   queueSfx(result.ok ? (action.type === "quest_deliver" ? () => playVictorySfx(false) : playUiSfx) : playBlockedSfx);
   if (result.player.level > prev.player.level) presentLevelUp(result.player, prev.player.level, result.player.level, curLang);

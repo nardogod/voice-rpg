@@ -4,10 +4,10 @@ import type { Direction, MapMonster, PlayerState } from "../types";
 
 /**
  * The way to a clicked tile, for playing with the mouse. It stays around what is in view and walks
- * around monsters when it can, because passing beside one starts a fight.
+ * around monsters when it can, because passing beside one wakes it.
  */
 const STEPS: [Direction, number, number][] = [["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]];
-const DANGER = 12;
+const DANGER = 3;
 /** Through a monster only when it closes the one way there is, as in the gate of the village: the walk ends in a fight. */
 const BLOCKED = 200;
 
@@ -15,7 +15,7 @@ export function pathTo(player: PlayerState, monsters: MapMonster[], tx: number, 
   // Only what is in the picture can be clicked, but the walk may go a little around it.
   const inRoom = isRoom(player.y);
   const camera = cameraAt(player.x, player.y);
-  const around = inRoom ? 0 : 3;
+  const around = inRoom ? 0 : 7;
   const inView = (x: number, y: number) => x > camera.x - 1 - around && x < camera.x + VIEW_W + around && y > camera.y - 1 - around && y < camera.y + VIEW_H + around;
   if (!inView(tx, ty) || (tx === player.x && ty === player.y)) return null;
   const isTarget = (x: number, y: number) => x === tx && y === ty;

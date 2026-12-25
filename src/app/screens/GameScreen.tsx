@@ -1,3 +1,4 @@
+import { RiddleBar, ToilBar } from "../../game/ui/WanderBar";
 import { GatherBar } from "../../game/ui/GatherBar";
 import { CrawlBar } from "../../game/ui/CrawlBar";
 import { GoalCard } from "../../game/ui/Journey";
@@ -56,7 +57,9 @@ export function GameScreen({ app }: { app: App }) {
             <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={app.inFight} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
             <PierBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
             <ThingBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
-            <GatherBar player={game.player} fighting={app.inFight} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
+            <ToilBar player={game.player} lang={lang} onAction={runAction} />
+            <RiddleBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
+            <GatherBar player={game.player} fighting={app.inFight} lang={lang} onStrike={() => runAction({ type: "strike" })} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           </div>
           <SituationBar app={app} />
           <div className="hotbar">

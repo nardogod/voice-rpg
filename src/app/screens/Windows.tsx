@@ -53,7 +53,7 @@ export function Windows({ app }: { app: App }) {
           onClose={closeTalk}
         />
       ) : null}
-      {showMap ? <WorldMap game={game} lang={lang} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onVia={(to) => { runAction({ type: "via", to }); setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
+      {showMap ? <WorldMap game={game} lang={lang} onAction={runAction} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onVia={(to) => { runAction({ type: "via", to }); setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
       {showWorldPicker && (
         <div className="map-overlay">
           <div className="map-modal">

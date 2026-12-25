@@ -1,3 +1,5 @@
+import { GATHER_NODES } from "../../game/player/gathering";
+import { gather } from "./gather";
 import { battleOf, fighting, lasts } from "../../game/battle/state";
 import { aim } from "./battle";
 import { openGroupChest } from "../../game/adventure/groupChest";
@@ -108,6 +110,9 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
       return { ...left.state, logs: addLog(prev.logs, "loot", left.message), nextLogId: ctx.logId };
     }
   }
+
+  const vein = hitWall && moved === 0 ? GATHER_NODES.find((node) => node.x === cx + dx && node.y === cy + dy) : undefined;
+  if (vein && !inFight) return prev.player.dig?.node === vein.id ? prev : gather({ ...ctx, prev: { ...prev, player: nextPlayer } });
 
   if (beside && moved === 0) {
     const text = describe(walker, beside, curLang);

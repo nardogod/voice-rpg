@@ -207,6 +207,8 @@ function withOldLoad(materials: ProgressState["materials"], load: unknown): Prog
   return all;
 }
 
+const names = (raw: unknown, most: number): string[] => (Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string" && id.length < 40))].slice(0, most) : []);
+
 /** The bar of spells. Whoever walked an Elemental path before keeps it as a style. */
 function sanitizeArts({ arts, path }: Partial<ProgressState>): Pick<ProgressState, "arts"> {
   if (Array.isArray(arts)) return { arts: [0, 1, 2, 3].map((slot) => count(arts[slot], 2)) };
@@ -253,6 +255,15 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...sanitizeArts(source),
+    ...(typeof source.charted === "string" && /^[\w-]{0,900}$/.test(source.charted) ? { charted: source.charted } : {}),
+    ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
+    ...(names(source.drawn, 40).length > 0 ? { drawn: names(source.drawn, 40) } : {}),
+    ...(names(source.found, 200).length > 0 ? { found: names(source.found, 200) } : {}),
+    ...(source.pieces ? { pieces: count(source.pieces, 9) } : {}),
+    ...(typeof source.riddle === "string" ? { riddle: source.riddle.slice(0, 40) } : {}),
+    ...(typeof source.lastChest === "string" ? { lastChest: source.lastChest.slice(0, 40) } : {}),
+    ...(source.chests ? { chests: count(source.chests, 1_000_000) } : {}),
+    ...(source.toil && source.toil.material in MATERIALS && count(source.toil.since, Date.now()) > 0 ? { toil: { material: source.toil.material, since: count(source.toil.since, Date.now()) } } : {}),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
     ...(typeof source.follow === "string" && source.follow.length < 40 ? { follow: source.follow } : {}),
     ...filled("crafts", pick(source.crafts, (id) => (CRAFT_IDS as string[]).includes(id), 10_000_000)),

@@ -1,4 +1,4 @@
-import { view } from "../../game/art/render";
+import { build3, view } from "../../game/art/render";
 import { lens } from "../../game/art/lens";
 import { ARTS } from "../../game/battle/arts";
 import { covers, spanOf } from "../../game/battle/engine";
@@ -20,8 +20,9 @@ export function WorldView({ app }: { app: App }) {
     let gone = false;
     const lost = (event: Event) => { event.preventDefault(); setPicture("classic", false); };
     canvas.addEventListener("webglcontextlost", lost);
-    void import("../../game/art3d/world").then(({ World3 }) => {
+    void Promise.all([import("../../game/art3d/world"), import("../../game/art3d/buildings")]).then(([{ World3 }, builders]) => {
       if (gone) return;
+      build3.current = builders;
       scene.world = new World3(canvas);
       scene.light = lightRef.current;
     }).catch(() => setPicture("classic", false));

@@ -1,7 +1,7 @@
 import { BELLS, LEVERS } from "../content/mysteries";
 import { TILE_GRID, WORLD_H, isTurned, turnSpot, zoneAt } from "../content/data";
 import type { MaterialId, TileType } from "../types";
-import { ramp, type Figure } from "./figures/brush";
+import { EMPTY, ramp, type Figure } from "./figures/brush";
 import { turnFigure } from "./figures/creatures";
 import * as land from "./figures/land";
 import { hash } from "./pixelArt";
@@ -44,6 +44,26 @@ const NODES: Partial<Record<MaterialId, () => Figure>> = {
   moonfiber: () => land.flax(ramp("141c3c 2c4070 4c68a8 7c98d8 b4ccf8"), ramp("4c7488 90b8c8 c8e8f0 f0ffff ffffff")),
 };
 export const nodeSprite = (material: MaterialId): HTMLCanvasElement => cut(`node ${material}`, land.MIDDLE, land.FLOOR, NODES[material] ?? NODES.ore!);
+/** Trees one can fell: the shapes of the woods, in the colours of what they give. */
+const CROWNS: Partial<Record<MaterialId, [leaves: string, bark: string, spruce?: boolean]>> = {
+  wood: ["24401c 3c6c28 5c9438 8cc04c c8e47c", "2a1a10 4c3420 6e4e30 946e44 bc9864"], oak: ["5c2c10 8c4818 b86c24 dc9c3c f8d470", "180c08 3a1c10 5c3018 80482c a86a44"],
+  ironwood: ["28304c 40507c 5c78a8 8ca8d0 d0e4fc", "120c14 2c2230 4c3e50 6c5c70 94849c", true], amberwood: ["8c3808 c06810 ec9c20 ffcc50 fff4b0", "2c1408 5c2c10 8c4c1c c07830 e4a858"], glasswood: ["1c5868 38909c 6cc8cc b0f0ec ffffff", "0c2430 1c4858 347484 5ca4ac 9cd8d8", true],
+};
+export function woodSprite(material: MaterialId, seed: number): HTMLCanvasElement {
+  beyond = false;
+  const [leaves, bark, spruce] = CROWNS[material] ?? CROWNS.wood!;
+  return cut(`fell ${material}${seed}`, spruce ? 26 : 33, spruce ? 84 : 75, () => {
+    const figure = spruce ? land.spruce(seed) : land.oak(seed);
+    const [crown, trunk] = [ramp(leaves), ramp(bark)];
+    figure.c.forEach((color, i) => {
+      if (color === EMPTY) return;
+      const [r, g, b] = [color >> 16, (color >> 8) & 255, color & 255];
+      const step = Math.min(4, Math.floor(((r * 0.3 + g * 0.6 + b * 0.1) / 190) * 5));
+      figure.c[i] = (g > r * 1.04 ? crown : trunk)[step];
+    });
+    return figure;
+  });
+}
 export const gravestoneSprite = (): HTMLCanvasElement => cut("grave", land.MIDDLE, land.FLOOR, land.gravestone);
 export const pineSprite = (): HTMLCanvasElement => cut("spruce1,0", 26, 84, () => land.spruce(1));
 export const treeSprite = (): HTMLCanvasElement => cut("oak1,0", 33, 75, () => land.oak(1));

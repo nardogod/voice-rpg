@@ -33,9 +33,14 @@ export interface Look {
   gold?: boolean;
   alpha?: number;
   lift?: number;
+  /** Leaning over, in radians: a tree on its way down. */
+  tilt?: number;
   /** No shadow of its own: doors, stairs and what is set in the ground. */
   flat?: boolean;
 }
+
+/** Something with a body of its own: a vein, a stump, a lookout. */
+export interface Block { key: string; shape: THREE.BufferGeometry; x: number; y: number; turn?: number; size?: number; shake?: number }
 
 const DISC = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
 const DARK = new THREE.MeshBasicMaterial({ color: 0x0a0810, transparent: true, opacity: 0.34, depthWrite: false });
@@ -56,7 +61,7 @@ export class Figure3 {
     this.foot.renderOrder = 4;
     this.group.add(this.seen, this.shade, this.foot);
   }
-  wear({ sprite, x, y, size = 1, flash = 0, gold, alpha = 1, lift = 0, flat }: Look): void {
+  wear({ sprite, x, y, size = 1, flash = 0, gold, alpha = 1, lift = 0, tilt = 0, flat }: Look): void {
     const map = textureOf(sprite);
     if (map !== this.map) { this.map = map; this.seen.material.map = map; this.shade.customDepthMaterial = shadeOf(map); }
     const [w, h] = [(wideOf(sprite) / 32) * size, (tallOf(sprite) / 32) * size];
@@ -65,6 +70,7 @@ export class Figure3 {
     this.foot.scale.set(w * 0.3, 1, w * 0.17);
     this.foot.visible = this.shade.visible = !flat;
     this.seen.position.y = lift;
+    this.seen.rotation.z = this.shade.rotation.z = tilt;
     this.group.position.set(x, 0, y + 0.2);
     const { emissive } = this.seen.material;
     emissive.set(gold ? 0xffb020 : 0xffffff);

@@ -6,10 +6,10 @@ import { lens, rowsSeen, TILT } from "../art/lens";
 import { view } from "../art/render";
 import type { Happening } from "../battle/engine";
 import type { GameState } from "../types";
-import { Figure3, type Look } from "./figure";
+import { Figure3, type Block, type Look } from "./figure";
 import { BEYOND, SEA, parcel, type Parcel } from "./land";
 import { Magic } from "./magic";
-import { clock, heroAt } from "./materials";
+import { PAINT, clock, heroAt } from "./materials";
 
 /** From the best picture down to the one an old machine can still draw. */
 const GRADES = [{ sharp: 1.5, shadow: 2048, rich: 1 }, { sharp: 1, shadow: 1024, rich: 0.6 }, { sharp: 0.75, shadow: 0, rich: 0.35 }];
@@ -27,6 +27,7 @@ export class World3 {
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly parcels = new Map<string, Parcel & { used: number }>();
   private readonly figures = new Map<string, Figure3>();
+  private readonly blocks = new Map<string, THREE.Mesh>();
   private last = 0;
   private frame = 0;
   private slow = 16;
@@ -111,7 +112,7 @@ export class World3 {
     return seen;
   }
 
-  draw(state: GameState, looks: Look[], hero: { x: number; y: number }, target: { x: number; y: number } | null, now: number, fresh: readonly Happening[]): void {
+  draw(state: GameState, looks: Look[], blocks: Block[], hero: { x: number; y: number }, target: { x: number; y: number } | null, now: number, fresh: readonly Happening[]): void {
     const dt = Math.min(0.06, Math.max(0.001, (now - this.last) / 1000));
     this.pace(now, now - this.last);
     this.last = now;
@@ -150,6 +151,17 @@ export class World3 {
       figure.wear(look);
     }
     for (const [key, figure] of this.figures) if (figure.stamp !== this.frame) { this.scene.remove(figure.group); figure.drop(); this.figures.delete(key); }
+
+    const kept = new Set(blocks.map((block) => block.key));
+    for (const { key, shape, x, y, turn = 0, size = 1, shake = 0 } of blocks) {
+      let mesh = this.blocks.get(key);
+      if (!mesh) { mesh = new THREE.Mesh(shape, PAINT); mesh.castShadow = mesh.receiveShadow = true; this.blocks.set(key, mesh); this.scene.add(mesh); }
+      mesh.geometry = shape;
+      mesh.position.set(x + (shake > 0 ? Math.sin(now / 18) * 0.05 * shake : 0), 0, y);
+      mesh.rotation.y = turn;
+      mesh.scale.setScalar(size);
+    }
+    for (const [key, mesh] of this.blocks) if (!kept.has(key)) { this.scene.remove(mesh); this.blocks.delete(key); }
 
     this.ring.visible = target !== null;
     if (target) { this.ring.position.set(target.x, 0.07, target.y + 0.12); this.ring.scale.setScalar(1 + Math.sin(now / 160) * 0.06); }

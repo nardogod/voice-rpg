@@ -101,12 +101,12 @@ export function useMouse(app: State & Walking) {
     const use = () => runActionRef.current({ type: "touch", at: { x: tile.x, y: tile.y } });
     if (thing && Math.abs(player.x - tile.x) + Math.abs(player.y - tile.y) === 1) return use();
     const path = pathTo(player, monsters, tile.x, tile.y);
-    if (!path) {
+    if (!path || (works && Math.max(Math.abs(player.x - tile.x), Math.abs(player.y - tile.y)) <= 1)) {
       if (works) runActionRef.current({ type: "gather" });
       return;
     }
     // The last step would only bump into it: the hand does the rest.
-    if (thing) path.pop();
+    if (thing || (works && !canStepOn(player, tile.x, tile.y))) path.pop();
     follow(path, () => { if (thing) use(); else if (works) runActionRef.current({ type: "gather" }); });
   };
 

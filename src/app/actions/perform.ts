@@ -1,3 +1,4 @@
+import { chart, digChest, noticed, strike, toil } from "./wander";
 import { settle } from "../../game/adventure/home";
 import { callKing, closeTale, travel, useThing } from "./world";
 import { handleGround, throughPortal } from "./ground";
@@ -31,7 +32,7 @@ function settled(state: GameState): GameState {
 /** Sends one action to whoever knows its rules. */
 export function performAction(ctx: ActionContext, action: GameAction): GameState {
   let next = answer(ctx, action);
-  if (!next.player.dead) next = settled(next);
+  if (!next.player.dead) next = noticed(ctx, settled(next));
   // Coming home with materials at risk: say so once, at the gate.
   const { player } = next;
   const carried = countMaterials(player.progress.materials);
@@ -73,7 +74,20 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
   const { activeMonsterUid, monsters } = ctx.prev;
   ctx.activeMonster = activeMonsterUid ? (monsters.find((m: MapMonster) => m.uid === activeMonsterUid) ?? null) : null;
 
+  if (ctx.prev.player.progress.toil && action.type !== "toil_end") {
+    return deny(ctx, "blocked", "Seu personagem está coletando sozinho. Diga \"voltar da coleta\" para chamá-lo de volta.", "Your character is gathering alone. Say \"stop gathering\" to call it back.");
+  }
   switch (action.type) {
+    case "strike":
+      return strike(ctx);
+    case "toil":
+    case "toil_end":
+      return toil(ctx, action);
+    case "map_buy":
+    case "map_draw":
+      return chart(ctx, action);
+    case "dig_chest":
+      return digChest(ctx);
     case "art":
       return castArt(ctx, action.id);
     case "aim":

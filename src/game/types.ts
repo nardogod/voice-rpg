@@ -582,6 +582,19 @@ export interface ProgressState {
   /** Experience in each craft. */
   trades?: Partial<Record<TradeId, number>>;
   path?: PathId;
+  /** Squares of the world map already open (adventure/explore.ts), experience of the Cartographer, and maps drawn by hand. */
+  charted?: string;
+  chartXp?: number;
+  drawn?: string[];
+  /** Lookouts climbed, pages read and lands known from end to end. */
+  found?: string[];
+  /** Pieces of torn map, the buried chest the riddle speaks of, the last one dug up and how many in all. */
+  pieces?: number;
+  riddle?: string;
+  lastChest?: string;
+  chests?: number;
+  /** Working alone since then: gathering while the player is away. */
+  toil?: { material: MaterialId; since: number };
   /** Which of the three spells sits on each place of the bar. */
   arts?: number[];
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
@@ -656,7 +669,7 @@ export interface PlayerState {
   /** A dungeon left through the spell home, waiting behind the portal. Not saved. */
   paused?: { x: number; y: number; run: DungeonRun; monsters: MapMonster[] };
   /** The spot being worked right now, and the spots already spent. Neither is saved. */
-  dig?: { node: string; left: number; x: number; y: number };
+  dig?: { node: string; left: number; x: number; y: number; /** The right moment ends then; blows at the right moment in a row; blows until the next chance. */ mark?: number; combo?: number; rest?: number };
   spent?: Record<string, number>;
   /** Looks only: a woman when true. */
   girl?: boolean;
@@ -805,6 +818,15 @@ export type GameAction =
   /** A target: this one, the next one, or without either the nearest. */
   | { type: "aim"; uid?: string; next?: boolean }
   /** Which of the three spells goes on each place of the bar. */
+  /** The right moment of a blow while gathering. */
+  | { type: "strike" }
+  /** Leaves the character gathering alone, and calls it back. */
+  | { type: "toil"; material: MaterialId }
+  | { type: "toil_end" }
+  /** Maps of a land: bought, or drawn by hand. */
+  | { type: "map_buy"; area: string }
+  | { type: "map_draw"; area: string }
+  | { type: "dig_chest" }
   | { type: "set_arts"; picks: (number | undefined)[] }
   | { type: "use_item"; itemQuery: string }
   | { type: "equip_item"; itemQuery: string }

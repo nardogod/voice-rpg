@@ -1,17 +1,23 @@
 import { useEffect, useRef, type MouseEvent } from "react";
 import { MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, isTurned, sizeOf, zoneAt } from "../content/data";
-import { getZoneName } from "../helpers";
+import { getZoneName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
 import { wayToQuest } from "../adventure/guide";
 import { npcMark, visibleSpots } from "../adventure/story";
 import { ISLES, knowsWay } from "../adventure/home";
-import type { GameState, IsleId, Lang } from "../types";
+import { fogOver } from "../art/fog";
+import { AREAS_OF_MAP, LOOKOUTS, PIECES, chartSkill, inkFor, isDrawn, isSeen, hasFound, knowsIsle, mapPrice, riddleOf, riddleText, shareSeen, walkedFor, LOST_PAGES } from "../adventure/explore";
+import { GATHER_NODES, tradeSkill } from "../player/gathering";
+import { MATERIALS } from "../player/progress";
+import { ownedMaterial } from "../player/materials";
+import { goldFromStacks } from "../player/coins";
+import type { GameAction, GameState, MaterialId, IsleId, Lang } from "../types";
 
 const LANDMARKS: Partial<Record<string, string>> = { fountain: "F", merchant: "M", board: "Q", crawl_door: "D", stairs_down: "▼", stairs_up: "▲", ship: "⛵", waystone: "◆", rift: "◈" };
 
 /** The land, or the floor one is on. A click walks there. */
-export function WorldMap({ game, lang, onWalk, onVia, onClose }: { game: GameState; lang: Lang; onWalk: (x: number, y: number) => void; onVia: (to: IsleId) => void; onClose: () => void }) {
+export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { game: GameState; lang: Lang; onWalk: (x: number, y: number) => void; onVia: (to: IsleId) => void; onAction: (action: GameAction) => void; onClose: () => void }) {
   const pt = lang === "pt";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { player } = game;
@@ -27,24 +33,34 @@ export function WorldMap({ game, lang, onWalk, onVia, onClose }: { game: GameSta
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   useEffect(() => {
-    canvasRef.current?.getContext("2d")?.drawImage(atlasMap(), left * MAP_CELL, top * MAP_CELL, w * MAP_CELL, h * MAP_CELL, 0, 0, w * MAP_CELL, h * MAP_CELL);
-  }, [left, top, w, h]);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(atlasMap(), left * MAP_CELL, top * MAP_CELL, w * MAP_CELL, h * MAP_CELL, 0, 0, w * MAP_CELL, h * MAP_CELL);
+    fogOver(ctx, player, left, top, w, h, MAP_CELL);
+  }, [left, top, w, h, player.progress.charted]);
 
   const here = ({ x, y }: { x: number; y: number }) => x >= left && y >= top && x < left + w && y < top + h;
   const marks: { x: number; y: number; kind: string; text: string; name?: string }[] = [];
   for (let y = top; y < top + h; y += 1) {
     for (let x = left; x < left + w; x += 1) {
       const text = LANDMARKS[TILE_GRID[y][x]];
-      if (text) marks.push({ x, y, kind: "place", text });
+      if (text && isSeen(player, x, y)) marks.push({ x, y, kind: "place", text });
     }
   }
-  for (const npc of NPCS.filter(here)) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
-  for (const spot of visibleSpots(player).filter(here)) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });
-  for (const m of game.monsters) if (m.hp > 0 && here(m)) marks.push({ x: m.x, y: m.y, kind: "monster", text: "" });
+  for (const npc of NPCS.filter((npc) => here(npc) && isSeen(player, npc.x, npc.y))) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
+  for (const spot of visibleSpots(player).filter((spot) => here(spot) && isSeen(player, spot.x, spot.y))) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });
+  for (const m of game.monsters) if (m.hp > 0 && here(m) && isSeen(player, m.x, m.y)) marks.push({ x: m.x, y: m.y, kind: "monster", text: "" });
   for (const stone of game.gravestones) if (stone.items.length > 0 && here(stone)) marks.push({ x: stone.x, y: stone.y, kind: "grave", text: "†" });
   const goal = isRoom(player.y) ? null : wayToQuest(player, game.monsters)?.target;
   if (goal && here(goal)) marks.push({ ...goal, kind: "goal", text: "" });
+  for (const tower of LOOKOUTS) if (here(tower) && isSeen(player, tower.x, tower.y)) marks.push({ x: tower.x, y: tower.y, kind: "place", text: "⌂", name: pt ? "Mirante" : "Lookout" });
+  // Only a map drawn by one's own hand shows where things grow.
+  for (const area of AREAS_OF_MAP) if (isDrawn(player, area.id)) for (const node of GATHER_NODES) if (here(node) && area.squares.includes(Math.floor(node.y / 4) * 45 + Math.floor(node.x / 4)) && tradeSkill(player, node.trade).level >= node.needs) marks.push({ x: node.x, y: node.y, kind: `node is-grade${node.grade}`, text: "", name: MATERIALS[node.material][pt ? "namePt" : "name"] });
   marks.push({ x: player.x, y: player.y, kind: "player", text: "" });
+  const town = isCityZone(player.x, player.y);
+  const gold = goldFromStacks(player.inventory);
+  const skill = chartSkill(player);
+  const riddle = riddleOf(player);
 
   const spotOf = ({ x, y }: { x: number; y: number }) => ({ left: `${((x - left + 0.5) / w) * 100}%`, top: `${((y - top + 0.5) / h) * 100}%` });
   const walk = (event: MouseEvent<HTMLElement>) => {
@@ -66,10 +82,12 @@ export function WorldMap({ game, lang, onWalk, onVia, onClose }: { game: GameSta
             {pt ? "Fechar Mapa" : "Close Map"}
           </button>
         </div>
+        <div className="world-body">
         <div className="world-sheet" style={{ aspectRatio: `${w} / ${h}`, maxWidth: `calc((100dvh - 190px) * ${w / h})` }} data-testid="world-sheet" onClick={walk}>
           <canvas ref={canvasRef} width={w * MAP_CELL} height={h * MAP_CELL} />
           {below ? null : REGIONS.filter((region) => !region.id.startsWith("dock")).map((region) => {
             const size = sizeOf(region.id);
+            if (!isSeen(player, region.x + Math.floor(size.w / 2), region.y + Math.floor(size.h / 2))) return null;
             return (
               <span key={region.id} className={`world-name${["vale", "mirage", "greyport", "lastport"].includes(region.id) ? " is-city" : ""}`} data-testid={`world-${region.id}`} style={spotOf({ x: region.x + size.w / 2, y: region.y - 1.2 })}>
                 <strong>{region.id === "vale" ? getZoneName("village", lang) : pt ? region.namePt : region.name}</strong> {region.level}
@@ -79,6 +97,30 @@ export function WorldMap({ game, lang, onWalk, onVia, onClose }: { game: GameSta
           {marks.map((mark, index) => (
             <span key={index} title={mark.name} className={`world-mark is-${mark.kind}`} style={spotOf(mark)}>{mark.text}</span>
           ))}
+        </div>
+        <div className="area-list" data-testid="area-list">
+          <div className="area-row">
+            <div><strong>{pt ? "Cartografia" : "Cartography"} {skill.level}</strong><span className="muted">{skill.next ? `${skill.xp}/${skill.next}` : ""}</span></div>
+            <span className="muted">{pt ? `Explore, compre mapas na cidade ou desenhe os seus. Mapa desenhado mostra onde coletar. Páginas perdidas: ${LOST_PAGES.filter((page) => hasFound(player, page.id)).length} de ${LOST_PAGES.length}.` : `Explore, buy maps in a city or draw your own. A map you draw shows where to gather. Lost pages: ${LOST_PAGES.filter((page) => hasFound(player, page.id)).length} of ${LOST_PAGES.length}.`}</span>
+            <span className="muted">{riddle ? `${pt ? "Charada" : "Riddle"}: ${riddleText(riddle, lang)}` : pt ? `Pedaços de mapa rasgado: ${player.progress.pieces ?? 0} de ${PIECES}.` : `Pieces of torn map: ${player.progress.pieces ?? 0} of ${PIECES}.`}</span>
+          </div>
+          {AREAS_OF_MAP.filter((area) => knowsIsle(player, area.isle)).map((area) => {
+            const share = shareSeen(player, area);
+            const ink = Object.entries(inkFor(area)) as [MaterialId, number][];
+            const drawn = isDrawn(player, area.id);
+            const ready = share >= walkedFor(player) && ink.every(([id, n]) => ownedMaterial(player, id) >= n);
+            return (
+              <div key={area.id} className={`area-row${share >= 1 ? " is-whole" : ""}`} data-testid={`area-${area.id}`}>
+                <div><strong>{share > 0 || drawn ? area.name[lang] : pt ? "Terra desconhecida" : "Unknown land"}</strong><span>{Math.floor(share * 100)}%</span></div>
+                <div className="bar-track"><div className="bar-fill bar-xp" style={{ width: `${share * 100}%` }} /></div>
+                <div className="area-acts">
+                  {share < 1 ? <button type="button" className="btn btn-compact" disabled={!town || gold < mapPrice(area)} title={town ? "" : pt ? "Só na cidade" : "City only"} onClick={() => onAction({ type: "map_buy", area: area.id })}>{pt ? "Comprar" : "Buy"} {mapPrice(area)}g</button> : null}
+                  {drawn ? <span className="muted">{pt ? "Desenhado por você" : "Drawn by you"}</span> : <button type="button" className="btn btn-compact" disabled={!ready} title={ink.map(([id, n]) => `${n} ${MATERIALS[id][pt ? "namePt" : "name"]}`).join(", ") + (pt ? ` · conhecer ${Math.round(walkedFor(player) * 100)}%` : ` · know ${Math.round(walkedFor(player) * 100)}%`)} onClick={() => onAction({ type: "map_draw", area: area.id })}>{pt ? "Desenhar" : "Draw"}</button>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
         </div>
         <div className="world-legend">
           <span>{pt ? "Clique no mapa para andar até lá." : "Click the map to walk there."}</span>
