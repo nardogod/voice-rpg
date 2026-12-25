@@ -1,4 +1,6 @@
 import { useCallback } from "react";
+import { goOn } from "../nextFoe";
+import { othersAnswer } from "../../game/combat/area";
 import { flushSync } from "react-dom";
 import { startCombatTurn } from "../../game/combat/combat";
 import { shouldSkipCounterattack, tauntAggroPoint, tickTaunts } from "../../game/combat/coop";
@@ -134,8 +136,10 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                   logs: lootLogs,
                   nextLogId,
                 };
-                gameRef.current = next;
-                return next;
+                const kept = goOn(prev, next, curLang);
+                counterVoice += ` ${kept.line}`;
+                gameRef.current = kept.state;
+                return kept.state;
               }
               gameRef.current = working;
               return working;
@@ -205,7 +209,9 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
               counterVoice = [...notes, result.text, deathNote, settled.note].filter(Boolean).join(" ");
               return settled.state;
             };
-            const afterFirst = runBeat(0, working, ticked.notes);
+            const first = goOn(prev, runBeat(0, working, ticked.notes), curLang);
+            const afterFirst = first.state;
+            if (first.line) counterVoice += ` ${first.line}`;
             gameRef.current = afterFirst;
             return afterFirst;
           });
@@ -306,9 +312,24 @@ export function useMonsterTurn(app: State & Feedback & MonsterLife) {
                 nextLogId: logId,
               };
               const settled = settleThorns(next, result);
-              secondVoice = [result.text, deathNote, settled.note].filter(Boolean).join(" ");
-              gameRef.current = settled.state;
-              return settled.state;
+              const kept = goOn(prev, settled.state, curLang);
+              // The ones hurt by an area spell come over and strike as well.
+              const answer = kept.line ? { state: kept.state, lines: [], hits: [] } : othersAnswer(kept.state, curLang, randInt);
+              let final = answer.state;
+              for (const dmg of answer.hits) {
+                pushFx(final.player.x, final.player.y, `-${dmg}`, "#dc2626");
+                pushFlash(final.player.x, final.player.y, "#dc2626");
+              }
+              const tail = [...answer.lines];
+              if (final.player.dead) {
+                const penalty = applyDeathPenalty(final);
+                tail.push(formatDeathReport(penalty.report, curLang));
+                final = { ...penalty.state, activeMonsterUid: null, combatTurn: null, roused: undefined, effects: { ...EMPTY_EFFECTS, cooldowns: final.effects.cooldowns } };
+              }
+              for (const text of tail) final = { ...final, logs: [{ id: final.nextLogId, kind: "combat" as const, text }, ...final.logs].slice(0, 30), nextLogId: final.nextLogId + 1 };
+              secondVoice = [result.text, deathNote, settled.note, kept.line, ...tail].filter(Boolean).join(" ");
+              gameRef.current = final;
+              return final;
             });
           });
           publishMonsterChanges(beforeSecond);

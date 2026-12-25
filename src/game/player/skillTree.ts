@@ -1,3 +1,4 @@
+import { areaText } from "../content/areas";
 import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../content/data";
 import { EXTRA_TRAINER_SPELLS, hasLearnedSpell, trainerCatalogFor, trainerSpellStatus } from "./spells";
 import type { PlayerState, SpellDef } from "../types";
@@ -33,7 +34,9 @@ const SPELL_BLURBS: Record<string, { pt: string; en: string }> = {
 };
 
 export function spellBlurb(spell: SpellDef): { pt: string; en: string } {
-  return spell.blurb ?? SPELL_BLURBS[spell.id] ?? { pt: spell.namePt, en: spell.name };
+  const base = spell.blurb ?? SPELL_BLURBS[spell.id] ?? { pt: spell.namePt, en: spell.name };
+  const area = areaText(spell.id);
+  return area ? { pt: `${base.pt} ${area.pt}`, en: `${base.en} ${area.en}` } : base;
 }
 
 export function allGameSpells(): SpellDef[] {

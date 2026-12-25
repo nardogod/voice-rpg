@@ -115,7 +115,8 @@ export function useGameLoop(app: State) {
       const now = Date.now();
       for (const [uid, until] of heldMonstersRef.current) if (until < now) heldMonstersRef.current.delete(uid);
       setGame((prev) => {
-        const held = new Set(heldMonstersRef.current.keys());
+        // The ones an area spell brought into the fight neither rest nor stroll.
+        const held = new Set([...heldMonstersRef.current.keys(), ...(prev.roused ?? [])]);
         if (prev.activeMonsterUid) held.add(prev.activeMonsterUid);
         const others = Object.values(peersRef.current);
         const rested = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;

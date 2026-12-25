@@ -2,6 +2,7 @@ import { LIGHT_SPELLS } from "../content/data";
 import { activeLight, minutesLeft } from "../player/light";
 import { wordsFor } from "../voice/powerWords";
 import { hasLearnedSpell } from "../player/spells";
+import { AREAS, areaText } from "../content/areas";
 import { SpellIcon } from "../art/spellIcons";
 import type { BranchDef, GameState, Lang, SpellDef } from "../types";
 import { cooldownLeft } from "../combat/vocations";
@@ -20,6 +21,8 @@ export interface PartySpell {
   hint?: string;
   /** Not for the fight: on a computer it sits with the potions, small. */
   tool?: boolean;
+  /** Reaches more than one monster. */
+  wide?: boolean;
   cast: () => void;
 }
 
@@ -30,16 +33,19 @@ export function SpellBar({
   lang,
   partySpells,
   onCast,
+  onAim,
 }: {
   game: GameState;
   branch: BranchDef;
   lang: Lang;
   partySpells: PartySpell[];
   onCast: (spell: SpellDef) => void;
+  /** The mouse rests on a spell: the map shows whom it would reach. */
+  onAim: (spellId: string | null) => void;
 }) {
   const known = branch.spells.flatMap((spell, index) =>
     hasLearnedSpell(game.player, spell.id)
-      ? [{ id: spell.id, name: wordsFor(spell, lang === "pt"), hint: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], cast: () => onCast(spell) }]
+      ? [{ id: spell.id, name: wordsFor(spell, lang === "pt"), hint: lang === "pt" ? spell.namePt : spell.name, manaCost: spell.manaCost, key: SPELL_KEYS[index], wide: spell.id in AREAS, cast: () => onCast(spell) }]
       : [],
   );
   const light = activeLight(game.player, Date.now());
@@ -62,7 +68,7 @@ export function SpellBar({
         const wait = cooldownLeft(game.effects, slot.id);
         const dim = wait > 0 || game.player.mana < slot.manaCost || slot.dim;
         return (
-          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}${slot.tool ? " is-tool" : ""}`} data-testid={`cast-${slot.id}`} title={[slot.name, slot.hint === slot.name ? "" : slot.hint, `${slot.manaCost} MP`].filter(Boolean).join(" · ")} onClick={slot.cast}>
+          <button key={slot.id} type="button" className={`btn${dim ? " is-dim" : ""}${slot.tool ? " is-tool" : ""}${slot.wide ? " is-area" : ""}`} data-testid={`cast-${slot.id}`} title={[slot.name, slot.hint === slot.name ? "" : slot.hint, `${slot.manaCost} MP`, areaText(slot.id)?.[lang] ?? ""].filter(Boolean).join(" · ")} onClick={slot.cast} onPointerEnter={(e) => e.pointerType === "mouse" && onAim(slot.wide ? slot.id : null)} onPointerLeave={() => onAim(null)}>
             {slot.key ? <kbd>{slot.key.toUpperCase()}</kbd> : null}
             <span className="spell-art">
               <SpellIcon spellId={slot.id} size={32} />

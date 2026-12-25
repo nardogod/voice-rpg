@@ -490,3 +490,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 `player/ground.ts`: items fall on the ground (`progress.ground`, private to each player, ten minutes, reachable from the whole screen) unless `progress.autoLoot`. Thrown away items land there too. `adventure/portal.ts`: Recall opens a one-use portal (`progress.portal`). A dungeon walked alone waits in `player.paused`, which is not saved: after a reload the portal leads to its door.
 
 What each creature leaves is one table, `content/drops.ts` (chance and largest pile), after Tibia's rule: only what the creature is or carries. Goods that are only sold are in `content/products.ts` (kind `product`). `player.haul` holds everything the last monster left, for `LootBar`.
+
+## Area attacks
+
+`content/areas.ts` lists the spells that reach several monsters (shape, radius, how many, share) and the cleave of axes. `actions/splash.ts` applies it; `combat/area.ts` finds the victims and keeps `game.roused`, the hurt ones that joined the fight: up to two strike at half strength after the main monster, and `nextInLine` hands them the fight when it falls. Fleeing leaves them behind. New screens are designed for a computer first.

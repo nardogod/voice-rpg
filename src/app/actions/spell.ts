@@ -21,6 +21,8 @@ import {
   sharedLight, shieldHits, spellHit,
 } from "../../game/combat/vocations";
 import { extraActionMessage, SPLAT_COLORS } from "../shared";
+import { sumHauls } from "../../game/combat/area";
+import { splash } from "./splash";
 import type { ActionContext, ActionOf } from "./context";
 
 /** Casting a spell on the monster or on oneself. */
@@ -130,7 +132,7 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     mana: prev.player.mana - sp.manaCost,
   };
   const trainedMagic = trainMagic(spentPlayer, sp.manaCost, curLang);
-  const nextPlayer: PlayerState = { ...ownPrice(trainedMagic.player, sp) };
+  let nextPlayer: PlayerState = { ...ownPrice(trainedMagic.player, sp) };
   if (trainedMagic.advanced) queueSfx(playSkillUpSfx);
   let logs = prev.logs;
   for (const line of trainedMagic.messages) {
@@ -215,6 +217,8 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
     const spellBonus = spellPowerBonus(prev.player, prev.player.equippedWeapon);
     const dmg = withBestiaryBonus(prev.player, activeMonster.templateId, spellHit(prev.effects, sp, activeMonster, randInt(sp.minVal, sp.maxVal), spellBonus, prev.player));
     const nextMhp = Math.max(0, activeMonster.hp - dmg);
+    const area = splash(ctx, sp, nextPlayer, activeMonster);
+    nextPlayer = { ...area.player };
     const nextEffects = effectsAfterCast(prev.effects, sp, prev.player, activeMonster.templateId);
     const drained = Math.min(nextPlayer.maxHp - nextPlayer.hp, drainedHealth(sp, dmg, nextPlayer) + madnessHeal(nextPlayer, dmg));
     if (drained > 0) {
@@ -251,12 +255,14 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
         : `${spName} (-${sp.manaCost} MP) hit ${mName} for ${dmg} damage (HP ${nextMhp}/${activeMonster.maxHp})!`,
     );
 
+    for (const line of area.lines) logs = addLog(logs, line.kind, line.text);
+
     if (nextMhp === 0) {
       const victory = handleVictory(
         nextPlayer,
         activeMonster,
-        prev.monsters,
-        prev.quests,
+        area.monsters,
+        area.quests,
         curLang,
       );
       for (const line of victory.lootLines) {
@@ -270,7 +276,8 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
       }
       return {
         ...prev,
-        player: victory.player,
+        player: { ...victory.player, haul: sumHauls(area.haul, victory.player.haul) },
+        roused: area.roused,
         monsters: victory.monsters,
         quests: victory.quests,
         activeMonsterUid: null,
@@ -281,11 +288,12 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
       };
     }
 
-    const updatedMonsters = prev.monsters.map((m: MapMonster) =>
+    const updatedMonsters = area.monsters.map((m: MapMonster) =>
       m.uid === activeMonster.uid ? { ...m, hp: nextMhp } : m,
     );
     ctx.spoken =
       curLang === "pt" ? `${spName} causou ${dmg} em ${mName}.` : `${spName} dealt ${dmg} to ${mName}.`;
+    if (area.lines.length > 0) ctx.spoken += ` ${area.lines[0].text}`;
     const nextTurn = spendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), "spell");
     if (nextTurn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
 
@@ -293,6 +301,8 @@ export function castSpell(ctx: ActionContext, action: ActionOf<"spell">): GameSt
       ...prev,
       player: nextPlayer,
       monsters: updatedMonsters,
+      quests: area.quests,
+      roused: area.roused,
       combatTurn: { ...nextTurn, autoAttack: false },
       effects: nextEffects,
       logs,

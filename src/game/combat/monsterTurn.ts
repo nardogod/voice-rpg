@@ -151,6 +151,14 @@ function applyHit(
   };
 }
 
+/** A lighter blow from a monster that joined the fight. It does nothing else: no spells, no tricks. */
+export function joinStrike(player: PlayerState, monster: MapMonster, effects: CombatEffects, share: number, lang: Lang, roll: (min: number, max: number) => number): { player: PlayerState; text: string; dmg: number } {
+  const tpl = MONSTERS[monster.templateId];
+  const hit = applyHit(player, monster, roll(tpl.minAtk, tpl.maxAtk) * mightOf(monster), lang, "também acertou", "also hit for", false, undefined, effects.undyingTicks > 0, 100 - share * 100);
+  // The shield is spent by the monster being fought alone.
+  return { player: { ...hit.player, shieldTurns: player.shieldTurns }, text: hit.text, dmg: hit.dmg };
+}
+
 /** One of the monster's two actions, and then the bite of the curses it carries. */
 export function executeMonsterAction(input: Parameters<typeof act>[0]): MonsterActionResult {
   const result = act(input);

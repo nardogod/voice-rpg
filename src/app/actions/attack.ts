@@ -9,6 +9,8 @@ import { playAttackSfx, playBlockedSfx, playSkillUpSfx, playVictorySfx } from ".
 import { trainWeaponSkill } from "../../game/player/skills";
 import type { GameState, MapMonster } from "../../game/types";
 import { basicAttackDamage, basicHit, dazeAfterHit, effectsAfterFight, layCurse, madnessHeal, spendFocus } from "../../game/combat/vocations";
+import { sumHauls } from "../../game/combat/area";
+import { splash } from "./splash";
 import type { ActionContext, ActionOf } from "./context";
 
 /** A plain attack with the weapon in hand. */
@@ -128,12 +130,15 @@ export function attack(ctx: ActionContext, action: ActionOf<"attack" | "auto_att
   const dazed = nextMhp > 0 && struck !== prev.effects;
   if (dazed) logs = addLog(logs, "combat", `${mName}: ${foeIntent(effects, curLang)}.`);
 
+  const area = splash(ctx, null, trainedAttack.player, activeMonster);
+  for (const line of area.lines) logs = addLog(logs, line.kind, line.text);
+
   if (nextMhp === 0) {
     const victory = handleVictory(
-      trainedAttack.player,
+      area.player,
       activeMonster,
-      prev.monsters,
-      prev.quests,
+      area.monsters,
+      area.quests,
       curLang,
     );
     for (const line of victory.lootLines) {
@@ -147,7 +152,8 @@ export function attack(ctx: ActionContext, action: ActionOf<"attack" | "auto_att
     }
     return {
       ...prev,
-      player: victory.player,
+      player: { ...victory.player, haul: sumHauls(area.haul, victory.player.haul) },
+      roused: area.roused,
       monsters: victory.monsters,
       quests: victory.quests,
       activeMonsterUid: null,
@@ -158,7 +164,7 @@ export function attack(ctx: ActionContext, action: ActionOf<"attack" | "auto_att
     };
   }
 
-  const updatedMonsters = prev.monsters.map((m: MapMonster) =>
+  const updatedMonsters = area.monsters.map((m: MapMonster) =>
     m.uid === activeMonster.uid ? { ...m, hp: nextMhp } : m,
   );
   ctx.spoken =
@@ -172,8 +178,10 @@ export function attack(ctx: ActionContext, action: ActionOf<"attack" | "auto_att
 
   return {
     ...prev,
-    player: trainedAttack.player,
+    player: area.player,
     monsters: updatedMonsters,
+    quests: area.quests,
+    roused: area.roused,
     combatTurn: nextTurn,
     effects,
     logs,

@@ -7,11 +7,10 @@ import { nextGoal } from "../../game/player/progress";
 import { unlockAudio } from "../../game/audio/sfx";
 import { SpellBar } from "../../game/ui/SpellBar";
 import { hasLearnedSpell } from "../../game/player/spells";
-import { combatEffectBadges } from "../../game/combat/vocations";
 import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
-/** Spells, the next goal and what is active in the fight. */
+/** Spells and the next goal. What is active in the fight shows over the map (BuffStrip). */
 export function SpellPanel({ app }: { app: App }) {
   const { game, lang, branch, activeMonster, runAction, castPartySpell, castExetaRes, openJourney } = app;
   const wide = useWide();
@@ -32,21 +31,13 @@ export function SpellPanel({ app }: { app: App }) {
             : []),
           ...(canCastExetaRes(game.player) && hasLearnedSpell(game.player, "exeta_res") ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
         ]}
+        onAim={app.setAimed}
         onCast={(spell) => {
           unlockAudio();
           runAction({ type: "spell", spell });
         }}
       />
       {wide ? null : <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />}
-      {activeMonster && combatEffectBadges(game, lang).length > 0 ? (
-        <div className="effect-badges">
-          {combatEffectBadges(game, lang).map((badge) => (
-            <span key={badge} className="effect-badge">
-              {badge}
-            </span>
-          ))}
-        </div>
-      ) : null}
     </>
   );
 }

@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-area",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Golpes em Área", en: "Area Attacks" },
+    groups: [
+      {
+        title: { pt: "Vários monstros de uma vez", en: "Several monsters at once" },
+        lines: {
+          pt: ["Magias de todas as classes agora atingem mais de um monstro: o alvo leva o golpe inteiro e os outros, uma parte. Quanto mais alta a magia, mais monstros.", "Machados atingem mais um monstro colado em você a cada golpe.", "Quem for ferido e sobreviver entra na luta: até dois vêm bater em você também. Quando o alvo cai, o próximo assume.", "No PC, passe o mouse sobre uma magia com o anel dourado para ver no mapa quem ela alcança."],
+          en: ["Spells of every class now hit more than one monster: the target takes the whole blow and the others a share. The higher the spell, the more monsters.", "Axes hit one more monster beside you with each blow.", "Whoever is hurt and survives joins the fight: up to two come and strike you too. When the target falls, the next one takes over.", "On a computer, rest the mouse on a spell with the golden ring to see on the map whom it reaches."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-buffs",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Loot de Verdade", en: "Real Loot" },

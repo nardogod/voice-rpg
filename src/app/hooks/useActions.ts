@@ -6,6 +6,7 @@ import type { GameAction, GameState } from "../../game/types";
 import type { NpcId } from "../../game/content/world";
 import { type ActionApp, createContext } from "../actions/context";
 import { performAction } from "../actions/perform";
+import { goOn } from "../nextFoe";
 import { tradeLockedMessage } from "../shared";
 
 /** Runs one action of the player: the rules answer in actions/, and this shows and announces the result. */
@@ -27,8 +28,8 @@ export function useActions(app: ActionApp) {
         setGame((prev: GameState) => {
           sounds.length = 0;
           const ctx = createContext(app, prev, curLang, (play) => sounds.push(play));
-          const next = performAction(ctx, action);
-          spoken = ctx.spoken;
+          const { state: next, line } = goOn(prev, performAction(ctx, action), curLang);
+          spoken = [ctx.spoken, line].filter(Boolean).join(" ");
           bumped = ctx.bumped;
           gameRef.current = next;
           return next;

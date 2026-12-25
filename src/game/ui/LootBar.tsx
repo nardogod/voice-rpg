@@ -26,7 +26,7 @@ export function LootBar({ player, fighting, lang, onAction }: { player: PlayerSt
   return (
     <div className="crawl-bar loot-bar" data-testid="loot-bar">
       <div className="loot-list">
-        <strong>{monster ? `${pt ? "Loot de" : "Loot of"} ${pt ? monster.namePt : monster.name}${last?.rare ? " ★" : ""}` : pt ? "No chão" : "On the ground"}</strong>
+        <strong>{monster ? `${pt ? "Loot de" : "Loot of"} ${pt ? monster.namePt : monster.name}${last?.rare ? " ★" : ""}${last?.more ? (pt ? ` e mais ${last.more}` : ` and ${last.more} more`) : ""}` : pt ? "No chão" : "On the ground"}</strong>
         {last ? <span className="loot-chip"><ItemIcon item={ITEMS.gold_coin} size={20} /> {last.gold}g</span> : null}
         {last?.materials.map(([id, qty]) => <span key={id} className="loot-chip"><MaterialIcon id={id} size={20} /> {MATERIALS[id][pt ? "namePt" : "name"]} x{qty}</span>)}
         {last?.items.filter((entry) => entry.inBag || rows.some(({ item }) => item.id === entry.itemId)).map(({ itemId, qty, inBag }) => (

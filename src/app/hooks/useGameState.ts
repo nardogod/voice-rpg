@@ -32,6 +32,8 @@ export function useGameState() {
   const [lastHeard, setLastHeard] = useState<string>("");
   const [interimHeard, setInterimHeard] = useState<string>("");
   const [voiceStatus, setVoiceStatus] = useState<string>("");
+  /** Spell under the mouse, for the map to show its reach. */
+  const [aimed, setAimed] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"inventory" | "quests">("inventory");
   const [showMap, setShowMap] = useState<boolean>(false);
   const [bagOpen, setBagOpen] = useState<boolean>(true);
@@ -303,6 +305,8 @@ export function useGameState() {
     pulsedStats,
     activeTab,
     setActiveTab,
+    aimed,
+    setAimed,
     journeyTab,
     journeyNotice,
     talkTo,

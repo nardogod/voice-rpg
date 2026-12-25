@@ -1,3 +1,4 @@
+import { rousedOf } from "../../game/combat/area";
 import { actionsPerTurn } from "../../game/combat/combat";
 import { elementTips } from "../../game/combat/elements";
 import { nearbyGravestone } from "../../game/player/gravestone";
@@ -38,6 +39,7 @@ export function SituationBar({ app }: { app: App }) {
               elementTips(activeMonster.templateId, lang)
             )}
           </span>
+          {rousedOf(game).length > 0 ? <strong className="foe-heavy" data-testid="roused">+{rousedOf(game).length} {lang === "pt" ? "na luta" : "in the fight"}</strong> : null}
           <strong className="combat-actions">
             {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? actionsPerTurn(game.player)}/{actionsPerTurn(game.player)}
             {game.combatTurn?.autoAttack ? " · AUTO" : ""}

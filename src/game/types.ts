@@ -609,7 +609,7 @@ export interface DungeonRun {
 /** `most` is the largest pile; without it one falls at a time. */
 export interface DropDef { itemId: string; chance: number; most?: number }
 /** Everything the last monster left, for the loot bar. */
-export interface Haul { templateId: string; rare: boolean; gold: number; materials: [MaterialId, number][]; items: { itemId: string; qty: number; chance: number; inBag: boolean }[]; x: number; y: number }
+export interface Haul { templateId: string; rare: boolean; gold: number; materials: [MaterialId, number][]; items: { itemId: string; qty: number; chance: number; inBag: boolean }[]; /** Others that fell to the same blow. */ more?: number; x: number; y: number }
 
 /** Something on the ground, for this player alone. */
 export interface GroundItem { itemId: string; qty: number; x: number; y: number; until: number; /** Thrown away on purpose: walking over it does not take it back. */ tossed?: boolean }
@@ -747,6 +747,8 @@ export interface GameState {
   depot: InventoryEntry[];
   combatTurn: CombatTurnState | null;
   effects: CombatEffects;
+  /** Monsters hurt by an area spell that are now part of the fight. */
+  roused?: string[];
   deathReport: DeathReport | null;
   gravestones: Gravestone[];
   hunt: AfkHunt | null;
