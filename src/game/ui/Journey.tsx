@@ -1,3 +1,4 @@
+import { GRADES, gradeOf } from "../content/drops";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
 import { useEffect } from "react";
@@ -357,8 +358,7 @@ export function JourneyModal({
   const bestiary = () => {
     const ids = Object.keys(MONSTER_LEVEL);
     const seen = ids.filter((id) => progress.kills[id] > 0).length;
-    const rarity = (chance: number) =>
-      chance >= 0.3 ? (pt ? "comum" : "common") : chance >= 0.15 ? (pt ? "incomum" : "uncommon") : chance >= 0.1 ? (pt ? "semirraro" : "semi-rare") : pt ? "raro" : "rare";
+    const rarity = (chance: number) => <span style={{ color: GRADES[gradeOf(chance)].color }}>{GRADES[gradeOf(chance)][lang]}</span>;
     return (
       <>
         <div className="log-title">{pt ? `CRIATURAS CONHECIDAS: ${seen}/${ids.length}` : `CREATURES KNOWN: ${seen}/${ids.length}`}</div>
@@ -398,7 +398,7 @@ export function JourneyModal({
                 {stage >= 1 ? (
                   <span className="bestiary-loot">
                     {tpl.drops.map((drop) => {
-                      const shown = stage >= 2 || drop.chance >= 0.2;
+                      const shown = stage >= 2 || gradeOf(drop.chance) === "common";
                       const item = ITEMS[drop.itemId];
                       return (
                         <span key={drop.itemId} title={shown ? (pt ? item.namePt : item.name) : "???"}>

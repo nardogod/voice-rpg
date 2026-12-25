@@ -1,7 +1,8 @@
 import { NEW_MONSTERS } from "./creatures";
-import type { MonsterTemplate } from "../types";
+import { DROPS } from "./drops";
+import type { MonsterDraft, MonsterTemplate } from "../types";
 
-const DRAFT: Record<string, MonsterTemplate> = {
+const DRAFT: Record<string, MonsterDraft> = {
   ...NEW_MONSTERS,
   rat: {
     id: "rat",
@@ -18,11 +19,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 10,
     bodyColor: "#8d6e63",
     eyeColor: "#ff5252",
-    drops: [
-      { itemId: "ratcatcher_hood", chance: 0.06 },
-      { itemId: "health_potion", chance: 0.25 },
-      { itemId: "mana_potion", chance: 0.15 },
-    ],
   },
   wolf: {
     id: "wolf",
@@ -41,11 +37,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 15,
     bodyColor: "#78909c",
     eyeColor: "#ffca28",
-    drops: [
-      { itemId: "health_potion", chance: 0.3 },
-      { itemId: "iron_sword", chance: 0.22 },
-      { itemId: "leather_boots", chance: 0.12 },
-    ],
   },
   dwarf: {
     id: "dwarf",
@@ -64,14 +55,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 24,
     bodyColor: "#a1887f",
     eyeColor: "#ffd54f",
-    drops: [
-      { itemId: "miner_helmet", chance: 0.07 },
-      { itemId: "mana_potion", chance: 0.3 },
-      { itemId: "torch", chance: 0.35 },
-      { itemId: "iron_sword", chance: 0.25 },
-      { itemId: "dwarf_ring", chance: 0.18 },
-      { itemId: "chain_armor", chance: 0.12 },
-    ],
   },
   dwarf_soldier: {
     id: "dwarf_soldier",
@@ -90,15 +73,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 34,
     bodyColor: "#607d8b",
     eyeColor: "#ffab40",
-    drops: [
-      { itemId: "deep_hammer", chance: 0.07 },
-      { itemId: "health_potion", chance: 0.35 },
-      { itemId: "dwarven_axe", chance: 0.28 },
-      { itemId: "runic_wand", chance: 0.24 },
-      { itemId: "dwarf_ring", chance: 0.22 },
-      { itemId: "brass_shield", chance: 0.16 },
-      { itemId: "chain_armor", chance: 0.14 },
-    ],
   },
   orc: {
     id: "orc",
@@ -116,12 +90,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 44,
     bodyColor: "#558b2f",
     eyeColor: "#ff1744",
-    drops: [
-      { itemId: "warband_boots", chance: 0.07 },
-      { itemId: "health_potion", chance: 0.4 },
-      { itemId: "dwarven_axe", chance: 0.35 },
-      { itemId: "runic_wand", chance: 0.3 },
-    ],
   },
   giant_spider: {
     id: "giant_spider",
@@ -140,12 +108,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 70,
     bodyColor: "#37474f",
     eyeColor: "#ff1744",
-    drops: [
-      { itemId: "weaver_shoes", chance: 0.07 },
-      { itemId: "dwarven_axe", chance: 0.45 },
-      { itemId: "runic_wand", chance: 0.45 },
-      { itemId: "dwarf_ring", chance: 0.4 },
-    ],
   },
   orc_warlord: {
     id: "orc_warlord",
@@ -165,11 +127,6 @@ const DRAFT: Record<string, MonsterTemplate> = {
     maxGold: 400,
     bodyColor: "#8a2f2a",
     eyeColor: "#ffd54f",
-    drops: [
-      { itemId: "warlord_helmet", chance: 0.3 },
-      { itemId: "warlord_ring", chance: 0.15 },
-      { itemId: "health_potion", chance: 1 },
-    ],
   },
 };
 
@@ -181,6 +138,6 @@ export function hardship(level: number): { hp: number; atk: number } {
 export const MONSTERS: Record<string, MonsterTemplate> = Object.fromEntries(
   Object.entries(DRAFT).map(([id, tpl]) => {
     const { hp, atk } = hardship(tpl.boss ? 0 : tpl.level);
-    return [id, { ...tpl, maxHp: Math.round(tpl.maxHp * hp), minAtk: Math.round(tpl.minAtk * atk), maxAtk: Math.round(tpl.maxAtk * atk) }];
+    return [id, { ...tpl, drops: DROPS[id], maxHp: Math.round(tpl.maxHp * hp), minAtk: Math.round(tpl.minAtk * atk), maxAtk: Math.round(tpl.maxAtk * atk) }];
   }),
 );

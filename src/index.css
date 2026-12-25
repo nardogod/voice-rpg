@@ -2288,7 +2288,19 @@ input {
 .crawl-bar .muted { font-weight: 400; margin-left: 4px; }
 
 .loot-bar { padding: 5px 10px; }
-.loot-icons { display: flex; align-items: center; gap: 4px; }
+.buff-strip { position: absolute; inset: 4px 4px auto; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; }
+.buff-side { display: flex; flex-wrap: wrap; gap: 3px; max-width: 48%; padding: 0; background: none; border: 0; font: inherit; cursor: pointer; pointer-events: auto; }
+.buff-side.is-foe { margin-left: auto; justify-content: flex-end; }
+.buff { display: flex; align-items: center; gap: 3px; padding: 1px 4px 1px 1px; color: var(--text); font-size: 12px; line-height: 1; background: rgba(20, 16, 29, 0.86); border: 1px solid #7be08a; }
+.buff.is-bad { border-color: #ff6b5a; }
+.buff em { font-style: normal; font-size: 11px; }
+.buff-strip.is-named .buff-side { flex-direction: column; align-items: flex-start; }
+.buff-strip.is-named .is-foe { align-items: flex-end; }
+.loot-price { color: var(--gold); font-weight: 700; }
+.loot-list { flex: 1 1 200px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12px; }
+.loot-list strong { flex: 1 0 100%; font-size: 13px; }
+.loot-chip { display: inline-flex; align-items: center; gap: 3px; color: var(--text-secondary); }
+.loot-chip.is-waiting { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .loot-all { display: flex; gap: 6px; }
 .loot-rows { flex: 1 0 100%; display: grid; gap: 4px; max-height: 214px; overflow-y: auto; }
 .loot-row { display: flex; align-items: center; gap: 6px; }

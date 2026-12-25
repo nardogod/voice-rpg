@@ -6,6 +6,7 @@ import { addThreat } from "../../game/adventure/groupLoot";
 import { groupDrops, isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/data";
 import { statsForLevel } from "../../game/player/death";
+import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
 import { isWalkable, randInt, sameScreen } from "../../game/helpers";
 import type { RemotePeer } from "../../game/online/multiplayer";
@@ -15,7 +16,7 @@ import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
 import { MATERIALS, recordKill, studiedLuck } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
-import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState } from "../../game/types";
+import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState, Haul } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
 
@@ -58,6 +59,7 @@ export function useMonsterLife(app: State & Feedback) {
       monster,
     );
     const xpGain = partyXpWithBonus(tpl.xp * payOf(monster), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
+    const before = player.progress.materials;
     const journey = recordKill(player, tpl.id, curLang, !player.run, monster.rare ? RARE.kills : 1);
     player = journey.player;
     let nextXp = player.xp + xpGain + journey.xp;
@@ -73,40 +75,34 @@ export function useMonsterLife(app: State & Feedback) {
     let nextGoldGain = (inRun ? 0 : goldGain) + journey.gold;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
-    const fallen: string[] = [];
 
     const mName = curLang === "pt" ? tpl.namePt : tpl.name;
     lootLines.push(
       curLang === "pt"
-        ? `${mName} derrotado! +${xpGain} XP, +${goldGain} ouro.`
-        : `${mName} defeated! +${xpGain} XP, +${goldGain} gold.`,
+        ? `${mName} derrotado! +${xpGain} XP${inRun ? `, +${goldGain} ouro` : ""}.`
+        : `${mName} defeated! +${xpGain} XP${inRun ? `, +${goldGain} gold` : ""}.`,
     );
 
     // A rare one always leaves the best it has.
     const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
     const luck = luckOf(monster) * studiedLuck(player, tpl.id);
-    for (const drop of shared ? [] : tpl.drops) {
-      if (drop === best || Math.random() <= drop.chance * luck) {
-        const item = ITEMS[drop.itemId];
-        if (inRun) {
-          forChest.push(item);
-          continue;
-        }
-        const loot = player.progress.autoLoot ? tryAddItem({ ...player, inventory: nextInv }, item, 1, curLang) : null;
-        if (loot) nextInv = loot.player.inventory;
-        const iName = curLang === "pt" ? item.namePt : item.name;
-        if (loot && loot.taken > 0) {
-          lootLines.push(curLang === "pt" ? `Loot obtido: ${iName}!` : `Loot drop: ${iName}!`);
-          continue;
-        }
-        // Struck down by a friend on the next screen, it still falls where this player can reach it.
-        player = putOnGround(player, item.id, 1, sameScreen(monster.x, monster.y, player.x, player.y) ? monster : player);
-        fallen.push(iName);
+    const haul: Haul["items"] = [];
+    for (const { itemId, qty, chance } of shared ? [] : rollDrops(tpl.id, luck, Math.random, best)) {
+      const item = ITEMS[itemId];
+      if (inRun) {
+        for (let i = 0; i < qty; i += 1) forChest.push(item);
+        continue;
       }
+      const loot = player.progress.autoLoot ? tryAddItem({ ...player, inventory: nextInv }, item, qty, curLang) : { player: { inventory: nextInv }, taken: 0 };
+      nextInv = loot.player.inventory;
+      if (loot.taken > 0) haul.push({ itemId, qty: loot.taken, chance, inBag: true });
+      if (loot.taken === qty) continue;
+      // Struck down by a friend on the next screen, it still falls where this player can reach it.
+      player = putOnGround(player, itemId, qty - loot.taken, sameScreen(monster.x, monster.y, player.x, player.y) ? monster : player);
+      haul.push({ itemId, qty: qty - loot.taken, chance, inBag: false });
     }
-
-    if (fallen.length > 0) lootLines.push(curLang === "pt" ? `No chão: ${fallen.join(", ")}. Diga "pegar tudo".` : `On the ground: ${fallen.join(", ")}. Say "take all".`);
-    lootLines.push(...journey.lines);
+    // Materials are told together with the rest of the loot, below.
+    lootLines.push(...journey.lines.filter((line) => !line.startsWith("+")));
     const skinned = skin(player, tpl.id, curLang);
     player = skinned.player;
     const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)];
@@ -115,10 +111,17 @@ export function useMonsterLife(app: State & Feedback) {
       const materials = { ...player.progress.materials };
       for (const [id, qty] of extras) {
         materials[id] = (materials[id] ?? 0) + qty;
-        lootLines.push(`+${qty} ${curLang === "pt" ? MATERIALS[id].namePt : MATERIALS[id].name}`);
       }
       player = { ...player, progress: { ...player.progress, materials } };
     }
+    const gained = (Object.entries(player.progress.materials) as [MaterialId, number][]).map(([id, qty]): [MaterialId, number] => [id, qty - (before[id] ?? 0)]).filter(([, qty]) => qty > 0);
+    const got = [
+      ...(inRun ? [] : [curLang === "pt" ? `${goldGain} de ouro` : `${goldGain} gold`]),
+      ...gained.map(([id, qty]) => `${qty} ${curLang === "pt" ? MATERIALS[id].namePt : MATERIALS[id].name}`),
+      ...haul.map(({ itemId, qty, inBag }) => `${qty > 1 ? `${qty} ` : ""}${curLang === "pt" ? ITEMS[itemId].namePt : ITEMS[itemId].name}${inBag ? "" : curLang === "pt" ? " (no chão)" : " (on the ground)"}`),
+    ];
+    if (got.length > 0) lootLines.push(curLang === "pt" ? `Loot de ${mName}: ${got.join(", ")}.` : `Loot of ${mName}: ${got.join(", ")}.`);
+    if (!inRun) player = { ...player, haul: { templateId: tpl.id, rare: monster.rare === true, gold: goldGain, materials: gained, items: haul, x: player.x, y: player.y } };
     if (inRun) {
       const counted = recordCrawlKill(player, monster, goldGain, forChest, curLang);
       player = counted.player;

@@ -334,6 +334,16 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
     p.solid(pelt, c.primary, 4).texture((x, y) => pelt(x, y) - 3.4, () => null).solid((x, y) => pelt(x, y) - 3, c.secondary, 5)
       .texture((x, y) => pelt(x, y) - 3, (x, y, color) => (hash(x, y, 42) > 0.84 ? mix(color, SHADOW, 0.3) : null));
   },
+  cheese(p, c) {
+    const wedge = poly([3, 18], [22, 7], [29, 16], [29, 27], [3, 27]);
+    p.solid(wedge, c.primary, 3).solid(poly([3, 18], [22, 7], [29, 16]), c.accent, 1.4)
+      .solid(oval(10, 23, 2.6, 2.2), c.secondary, 0.8).solid(oval(20, 21.5, 2, 1.8), c.secondary, 0.8).solid(oval(25, 25, 1.5, 1.4), c.secondary, 0.6);
+  },
+  gem(p, c) {
+    const cut = poly([10, 5], [22, 5], [29, 13], [16, 29], [3, 13]);
+    p.solid(cut, c.primary, 3, "gloss").solid(poly([10, 5], [16, 13], [3, 13]), c.accent, 1).solid(poly([22, 5], [29, 13], [16, 13]), c.secondary, 1)
+      .solid(poly([11, 14.5], [21, 14.5], [16, 27]), c.accent, 1.4);
+  },
   bar(p, c, metal) {
     // Two ingots with a third across the top.
     const ingot = (x: number, y: number) => {

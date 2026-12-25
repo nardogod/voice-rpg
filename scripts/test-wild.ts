@@ -25,7 +25,7 @@ function assert(ok: boolean, describe: string, got?: unknown) {
 const wild = [...Object.values(WILD_MONSTERS), ...Object.values(FAR_MONSTERS)];
 assert(wild.length === 44 && wild.every((tpl) => MONSTERS[tpl.id] && CREATURES[tpl.id] && LORE[tpl.id] && tpl.magic), "forty-four creatures, each with art, a page in the bestiary and a spell");
 assert(wild.every((tpl) => INITIAL_SPAWNS.some((spawn) => spawn.templateId === tpl.id)), "all of them live somewhere", wild.filter((tpl) => !INITIAL_SPAWNS.some((spawn) => spawn.templateId === tpl.id)).map((tpl) => tpl.id));
-assert(wild.every((tpl) => tpl.drops.every((drop) => ITEMS[drop.itemId])), "they drop real items");
+assert(wild.every((tpl) => MONSTERS[tpl.id].drops.every((drop) => ITEMS[drop.itemId])), "they drop real items");
 assert(new Set(wild.map((tpl) => [...(tpl.wits ?? [])].sort().join())).size === 44, "no two of them fight alike");
 const weakTo = (element: string) => Object.values(MONSTERS).filter((tpl) => tpl.weak?.includes(element as "fire")).length;
 const spread = ["fire", "ice", "energy", "earth"].map(weakTo);

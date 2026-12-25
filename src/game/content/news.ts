@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-buffs",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Loot de Verdade", en: "Real Loot" },
+    groups: [
+      {
+        title: { pt: "Drops novos", en: "New drops" },
+        lines: {
+          pt: ["Cada criatura agora deixa o que combina com ela. Feras, insetos e golens não carregam mais poção; orcs, magos e chefes ainda podem carregar.", "20 itens novos só para vender, do Queijo do rato à Lasca de Estrela da Cidadela.", "A barra de loot mostra tudo o que o monstro deixou: ouro, materiais e itens. A cor diz a raridade: verde é incomum, azul é raro, roxo é muito raro."],
+          en: ["Each creature now leaves what suits it. Beasts, insects and golems no longer carry potions; orcs, mages and bosses still may.", "20 new goods just for selling, from the rat's Cheese to the Citadel's Star Splinter.", "The loot bar shows all the monster left: gold, materials and items. The colour tells the rarity: green is uncommon, blue is rare, purple is very rare."],
+        },
+      },
+      {
+        title: { pt: "Mais fácil de ver", en: "Easier to see" },
+        lines: {
+          pt: ["Seus efeitos ativos aparecem no canto esquerdo do mapa e os do monstro no direito, com o tempo que falta. Toque neles para ver os nomes.", "Cada item no chão e na mochila mostra por quanto vende na loja.", "Passe por cima do loot para pegar, ou toque nele no mapa."],
+          en: ["Your active effects show in the left corner of the map and the monster's in the right, with the time left. Tap them for their names.", "Every item on the ground and in the bag shows what the shop pays for it.", "Walk over loot to take it, or tap it on the map."],
+        },
+      },
+      {
+        title: { pt: "Correção", en: "Fix" },
+        lines: {
+          pt: ["Dava para tomar poções sem parar enquanto o monstro esperava para bater. Agora cada poção custa uma ação do turno, como sempre devia ter sido."],
+          en: ["One could drink potions endlessly while the monster waited to strike. Now each potion costs an action of the turn, as it always should have."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-loot",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Escolha o Seu Loot", en: "Choose Your Loot" },

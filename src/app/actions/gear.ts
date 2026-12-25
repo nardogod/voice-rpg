@@ -146,6 +146,13 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
     queueSfx(playBlockedSfx);
     return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
   }
+  // Every potion used to push the monster's answer further away, so a full belt meant never being struck.
+  if (activeMonster && found.item.kind === "consumable" && !found.item.light && prev.combatTurn?.waitingCounter) {
+    const msg = curLang === "pt" ? "Aguarde o contra-ataque do monstro." : "Wait for the monster counterattack.";
+    ctx.spoken = msg;
+    queueSfx(playBlockedSfx);
+    return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
+  }
   if (found.item.kind !== "consumable") {
     const iName = curLang === "pt" ? found.item.namePt : found.item.name;
     const msg =

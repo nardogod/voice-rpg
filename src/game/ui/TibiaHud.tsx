@@ -1,7 +1,7 @@
 import { capTone, carriedWeight, freeCap, maxCap } from "../player/capacity";
 import { goldFromStacks, isCoinItem, splitCoinDisplayStacks } from "../player/coins";
 import { countMaterials } from "../player/materials";
-import { MATERIALS, forgeLevel, forgedName } from "../player/progress";
+import { MATERIALS, forgeLevel, forgedName, sellPrice } from "../player/progress";
 import { ItemIcon, MaterialIcon, SlotIcon } from "../art/icons";
 import { equipBlock } from "../combat/weapons";
 import { ELEMENT_NAMES } from "../combat/elements";
@@ -65,9 +65,11 @@ export function conciseItemStats(item: ItemDef): string {
     return [item.power ? `+${item.power} ATK/ARQ/MAG` : `Atk ${item.atkBonus ?? 0}`, `Def ${item.defBonus ?? 0}`].join(" · ");
   }
   if (item.kind === "consumable") {
+    if (!item.healHp && !item.healMana && !item.light) return "";
     if (item.light) return `Luz/Light ${item.light.minutes} min`;
     return item.healHp ? `+${item.healHp} HP` : `+${item.healMana ?? 0} MP`;
   }
+  if (item.kind === "product") return "";
   if (item.kind === "coin") {
     return `${item.value} gp`;
   }
@@ -628,6 +630,7 @@ function renderActionBar({
       <div className="tibia-action-copy">
         <strong>{forgedName(player, selectedItem, lang)}</strong>
         <span>{conciseItemStats(selectedItem)}</span>
+        {sellPrice(selectedItem) > 0 ? <span className="loot-price">{pt ? "Vende por" : "Sells for"} {sellPrice(selectedItem)}g</span> : null}
         {blocked ? <span className="incompatible-tag">{blocked}</span> : null}
       </div>
       <div className="tibia-action-btns">
@@ -637,7 +640,7 @@ function renderActionBar({
           </button>
         ) : (
           <>
-            {selectedItem.kind === "coin" ? null : selectedItem.kind === "consumable" ? (
+            {selectedItem.kind === "coin" || selectedItem.kind === "product" ? null : selectedItem.kind === "consumable" ? (
               <button type="button" className="btn btn-compact" onClick={() => onUse(selectedItem)}>
                 {pt ? "Usar" : "Use"}
               </button>

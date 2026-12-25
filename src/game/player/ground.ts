@@ -29,11 +29,11 @@ export function groundHere(player: PlayerState, now = Date.now()): { item: ItemD
   return [...rows.values()];
 }
 
-export function putOnGround(player: PlayerState, itemId: string, qty: number, spot: { x: number; y: number } = player, now = Date.now()): PlayerState {
+export function putOnGround(player: PlayerState, itemId: string, qty: number, spot: { x: number; y: number } = player, now = Date.now(), tossed = false): PlayerState {
   const ground = lying(player, now);
-  const same = ground.find((entry) => entry.itemId === itemId && entry.x === spot.x && entry.y === spot.y);
+  const same = ground.find((entry) => entry.itemId === itemId && entry.x === spot.x && entry.y === spot.y && Boolean(entry.tossed) === tossed);
   const rest = ground.filter((entry) => entry !== same);
-  return withGround(player, [...rest, { itemId, qty: qty + (same?.qty ?? 0), x: spot.x, y: spot.y, until: now + GROUND_MS }]);
+  return withGround(player, [...rest, { itemId, qty: qty + (same?.qty ?? 0), x: spot.x, y: spot.y, until: now + GROUND_MS, ...(tossed ? { tossed } : {}) }]);
 }
 
 /** Takes one kind of item, or everything there is room for. */
@@ -78,8 +78,18 @@ export function dropFromBag(player: PlayerState, query: string, qty: number | nu
   if (entry.item.kind === "coin") return { ok: false, player, message: pt ? "Ouro não se joga fora." : "Gold is not thrown away." };
   const count = Math.max(1, Math.min(entry.qty, qty ?? entry.qty));
   const name = forgedName(player, entry.item, lang);
-  const next = putOnGround({ ...player, inventory: removeInventoryItem(player.inventory, entry.item.id, count) }, entry.item.id, count, player, now);
+  const next = putOnGround({ ...player, inventory: removeInventoryItem(player.inventory, entry.item.id, count) }, entry.item.id, count, player, now, true);
   return { ok: true, player: next, message: pt ? `Você jogou fora: ${name}${count > 1 ? ` x${count}` : ""}. Some em 10 minutos.` : `You threw away: ${name}${count > 1 ? ` x${count}` : ""}. It is gone in 10 minutes.` };
+}
+
+/** What walking over a tile, or tapping it, picks up there. */
+export function takeAt(player: PlayerState, spot: { x: number; y: number }, lang: Lang, onFoot: boolean, now = Date.now()): Result | null {
+  const ground = lying(player, now);
+  const here = ground.filter((entry) => entry.x === spot.x && entry.y === spot.y && !(onFoot && entry.tossed));
+  if (here.length === 0) return null;
+  const away = ground.filter((entry) => !here.includes(entry));
+  const got = takeGround(withGround(player, here), null, lang, now);
+  return { ...got, player: withGround(got.player, [...away, ...(got.player.progress.ground ?? [])]) };
 }
 
 export function sanitizeGround(raw: unknown, now = Date.now()): GroundItem[] {
@@ -88,6 +98,6 @@ export function sanitizeGround(raw: unknown, now = Date.now()): GroundItem[] {
     if (!entry || typeof entry.itemId !== "string" || !ITEMS[entry.itemId]) return [];
     const [qty, x, y, until] = [entry.qty, entry.x, entry.y, entry.until].map((value) => Math.floor(Number(value)));
     if (![qty, x, y, until].every(Number.isFinite) || qty < 1 || x < 0 || y < 0 || until <= now) return [];
-    return [{ itemId: entry.itemId, qty: Math.min(999, qty), x, y, until: Math.min(until, now + GROUND_MS) }];
+    return [{ itemId: entry.itemId, qty: Math.min(999, qty), x, y, until: Math.min(until, now + GROUND_MS), ...(entry.tossed === true ? { tossed: true } : {}) }];
   }).slice(-GROUND_MAX);
 }

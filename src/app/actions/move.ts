@@ -5,6 +5,7 @@ import { leaveInTime, openChest } from "../../game/adventure/crawl";
 import { MAP_H, MAP_W, MONSTERS, npcAt, SCREENS, TILE_GRID } from "../../game/content/data";
 import { getZoneAt, getZoneName, isWalkable, sameScreen } from "../../game/helpers";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { takeAt } from "../../game/player/ground";
 import { blockedBy, canStepOn, pickUpAt } from "../../game/adventure/story";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
 import { effectsAtStart } from "../../game/combat/vocations";
@@ -113,6 +114,12 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
       pushFx(cx, cy, "+1", "#7be08a");
       queueSfx(playSkillUpSfx);
     }
+    const loot = takeAt(walker, { x: cx, y: cy }, curLang, true);
+    if (loot) {
+      walker = loot.player;
+      found.push(loot.message);
+      if (loot.ok) queueSfx(playSkillUpSfx);
+    }
     const adj = prev.monsters.find(
       (m: MapMonster) => Math.abs(m.x - cx) + Math.abs(m.y - cy) === 1,
     );
@@ -170,6 +177,7 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
       curLang === "pt"
         ? `${stepNotePt}entrou em combate com ${mName}, nível ${tpl.level} (HP ${foe.hp}/${foe.maxHp}) em ${zName}!${note}`
         : `${stepNoteEn}level ${tpl.level} ${mName} (HP ${foe.hp}/${foe.maxHp}) blocks your path in ${zName}!${note}`;
+    if (found.length > 0) msg = `${found.join(" ")} ${msg}`;
     ctx.spoken = msg;
     return {
       ...prev,

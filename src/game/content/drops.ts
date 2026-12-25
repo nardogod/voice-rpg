@@ -1,0 +1,108 @@
+import type { DropDef } from "../types";
+
+/**
+ * What each creature leaves, besides gold and its material. The rule is Tibia's: a creature leaves what it
+ * is or what it carries. Beasts, insects, plants and things of stone have no pockets, so no potions fall
+ * from them. What sells is common, plain gear is uncommon, good gear is rare, and the piece that only
+ * that creature has is the reason to hunt it.
+ */
+const COMMON = 0.3;
+const UNCOMMON = 0.1;
+const RARE = 0.04;
+const VERY_RARE = 0.015;
+/** The piece that belongs to one creature alone. */
+const OWN = 0.05;
+
+type Row = [itemId: string, chance: number, most?: number];
+const TABLE: Record<string, Row[]> = {
+  rat: [["cheese", COMMON], ["ratcatcher_hood", OWN]],
+  snake: [["sticky_gland", COMMON], ["serpent_ring", OWN]],
+  thistle_imp: [["spore_sack", COMMON], ["thistle_sling", OWN], ["sniper_bow", RARE]],
+  goblin: [["worn_tool", COMMON], ["torch", UNCOMMON], ["health_potion", 0.06], ["leather_helmet", UNCOMMON], ["training_spear", UNCOMMON]],
+  wolf: [["raw_meat", COMMON], ["leather_boots", RARE]],
+  mire_toad: [["sticky_gland", COMMON], ["mud_boots", OWN]],
+  ditch_crab: [["hard_shell", COMMON], ["ditch_buckler", OWN]],
+  troll: [["raw_meat", 0.2], ["health_potion", 0.06], ["studded_club", UNCOMMON], ["wooden_shield", UNCOMMON], ["leather_legs", UNCOMMON]],
+  walking_cap: [["spore_sack", COMMON], ["spore_hat", OWN]],
+  bear: [["raw_meat", 0.45, 2], ["leather_armor", OWN]],
+  rotworm: [["sticky_gland", COMMON], ["mace", OWN]],
+  dwarf: [["worn_tool", COMMON], ["torch", 0.15], ["health_potion", 0.06], ["dwarf_ring", OWN], ["iron_sword", RARE], ["chain_armor", RARE], ["miner_helmet", OWN]],
+  vault_bat: [["dusty_wing", COMMON], ["vault_fang", OWN]],
+  gravel_mole: [["raw_meat", COMMON], ["mole_mitts", OWN]],
+  bog_candle: [["cold_wax", COMMON], ["torch", UNCOMMON], ["candle_rod", OWN]],
+  skeleton: [["rusty_medal", COMMON], ["iron_sword", UNCOMMON], ["brass_shield", RARE], ["rib_shield", OWN], ["ringer_key", 0.03]],
+  reed_stalker: [["raw_meat", COMMON], ["reed_spear", OWN], ["wolf_dagger", RARE]],
+  orc_spearman: [["orc_tooth", COMMON], ["raw_meat", UNCOMMON], ["health_potion", 0.05], ["hunter_bow", OWN], ["raider_legs", OWN]],
+  dwarf_soldier: [["worn_tool", COMMON], ["health_potion", 0.08], ["dwarven_axe", OWN], ["brass_shield", UNCOMMON], ["chain_armor", OWN], ["dwarf_ring", RARE], ["deep_hammer", OWN]],
+  rust_moth: [["dusty_wing", COMMON], ["rust_cloak", OWN]],
+  ghoul: [["rusty_medal", COMMON], ["runic_wand", RARE], ["grave_shroud", OWN], ["ringer_key", 0.05]],
+  orc: [["orc_tooth", COMMON], ["raw_meat", UNCOMMON], ["health_potion", 0.06], ["dwarven_axe", OWN], ["warband_boots", OWN]],
+  bandaged_king: [["rusty_medal", COMMON], ["dwarf_ring", OWN], ["linen_robe", OWN], ["maze_key", 0.04]],
+  living_lantern: [["cold_wax", COMMON], ["wand_of_vortex", RARE], ["lantern_wand", OWN], ["ringer_key", 0.06]],
+  orc_shaman: [["orc_tooth", COMMON], ["strong_mana_potion", 0.1], ["wand_of_vortex", OWN], ["snakebite_rod", OWN]],
+  minotaur: [["heavy_buckle", COMMON], ["raw_meat", 0.2, 2], ["health_potion", 0.06], ["dwarven_axe", OWN], ["steel_boots", RARE], ["maze_axe", OWN], ["maze_key", 0.04]],
+  bronze_scarab: [["hard_shell", COMMON, 2], ["scarab_shield", OWN]],
+  war_drummer: [["orc_tooth", COMMON], ["strong_health_potion", 0.06], ["iron_sword", UNCOMMON], ["drum_shield", OWN]],
+  orc_berserker: [["orc_tooth", COMMON], ["strong_health_potion", 0.08], ["hatchet", UNCOMMON], ["steel_helmet", RARE], ["vorpal_sword", RARE]],
+  giant_spider: [["spider_jaw", COMMON], ["dwarven_axe", RARE], ["runic_wand", RARE], ["dwarf_ring", UNCOMMON], ["weaver_shoes", OWN]],
+  dune_harpy: [["dune_feather", COMMON], ["harpy_hood", OWN]],
+  powder_keg: [["worn_gear", COMMON], ["torch", 0.2], ["keg_axe", OWN]],
+  cyclops: [["heavy_buckle", COMMON], ["raw_meat", COMMON, 2], ["strong_health_potion", 0.06], ["tower_shield", RARE], ["steel_legs", RARE], ["boulder_shield", OWN], ["maze_key", 0.05]],
+  quarry_golem: [["worn_gear", COMMON], ["tower_shield", RARE], ["steel_helmet", RARE], ["quarry_legs", OWN]],
+  sand_ray: [["dune_feather", COMMON], ["ray_dagger", OWN], ["maze_key", 0.04]],
+  choir_of_teeth: [["black_candle", COMMON], ["strong_mana_potion", 0.06], ["choir_wand", OWN], ["ringer_key", 0.06]],
+  velvet_vampire: [["black_candle", COMMON], ["strong_health_potion", 0.1], ["arcane_robe", RARE], ["velvet_robe", OWN]],
+  bridge_ogre: [["heavy_buckle", COMMON, 2], ["strong_health_potion", 0.08], ["steel_legs", RARE], ["toll_belt_legs", OWN]],
+  ember_newt: [["ember_heart", COMMON], ["ember_rod", OWN]],
+  cinder_bones: [["rusty_medal", 0.4, 2], ["steel_sword", RARE], ["cinder_sword", OWN]],
+  ash_hound: [["ember_heart", 0.25], ["raw_meat", COMMON], ["hound_boots", OWN]],
+  rime_weaver: [["spider_jaw", COMMON], ["dwarf_ring", OWN], ["rime_legs", OWN]],
+  slag_giant: [["ember_heart", COMMON], ["strong_health_potion", 0.08], ["steel_legs", OWN], ["slag_maul", OWN]],
+  mute_wraith: [["black_candle", COMMON], ["strong_mana_potion", 0.08], ["arcane_hat", OWN], ["hush_ring", OWN]],
+  elder_lantern: [["cold_wax", 0.5, 3], ["strong_mana_potion", 0.1], ["wand_of_dragonbreath", RARE], ["seven_lights", OWN]],
+  frost_hydra: [["ice_fang", COMMON], ["raw_meat", COMMON, 3], ["steel_armor", RARE], ["hydra_armor", OWN]],
+  hollow_priest: [["black_candle", 0.4, 2], ["strong_mana_potion", 0.15], ["moonlight_rod", RARE], ["hollow_hat", OWN]],
+  coral_knight: [["black_pearl", 0.25], ["strong_health_potion", 0.12], ["coral_helm", OWN], ["reef_mail", 0.03], ["tidal_blade", 0.02]],
+  drowned_bell: [["black_pearl", 0.25], ["sunken_ring", OWN], ["reef_shield", 0.03], ["reef_hood", 0.03], ["tidal_rod", 0.02]],
+  tide_serpent: [["black_pearl", 0.25], ["ice_fang", UNCOMMON], ["serpent_spear", OWN], ["reef_coat", 0.03], ["tidal_bow", 0.02]],
+  pearl_widow: [["black_pearl", 0.35, 2], ["spider_jaw", COMMON], ["pearl_hat", OWN], ["reef_robe", 0.03], ["tidal_wand", 0.02]],
+  glass_stag: [["mirror_shard", 0.25], ["raw_meat", 0.2, 3], ["antler_bow", OWN], ["reef_legs", 0.03], ["tidal_dagger", 0.02]],
+  mirror_twin: [["mirror_shard", COMMON], ["strong_health_potion", 0.1], ["strong_mana_potion", 0.1], ["twin_ring", OWN], ["reef_greaves", 0.03], ["tidal_mace", 0.02]],
+  thorn_gardener: [["mirror_shard", 0.2], ["spore_sack", 0.4, 3], ["strong_health_potion", 0.12], ["gardener_rod", OWN], ["reef_trousers", 0.03], ["tidal_axe", 0.02]],
+  sun_moth: [["dusty_wing", 0.4, 3], ["mirror_shard", 0.2], ["moth_robe", OWN], ["reef_boots", 0.03], ["tidal_spear", 0.02]],
+  hourglass: [["mirror_shard", COMMON], ["worn_gear", 0.4, 3], ["hourglass_boots", OWN], ["reef_shoes", 0.03], ["reef_slippers", 0.03]],
+  void_hound: [["star_splinter", 0.2], ["void_hood", OWN]],
+  broken_sentinel: [["star_splinter", 0.25], ["worn_gear", 0.4, 3], ["sentinel_shield", OWN]],
+  star_eater: [["star_splinter", 0.35, 2], ["starless_wand", OWN]],
+  last_confessor: [["black_candle", 0.5, 3], ["star_splinter", 0.2], ["great_mana_potion", 0.06], ["great_health_potion", 0.04], ["confessor_legs", OWN]],
+
+  // Bosses carry supplies and always leave something worth the fight.
+  bell_ringer: [["strong_health_potion", 1, 2], ["black_candle", 1, 2], ["tolling_ring", 0.3], ["steel_helmet", 0.2], ["arcane_hat", 0.2]],
+  necromancer: [["strong_mana_potion", 1, 2], ["black_candle", 1, 3], ["ringer_key", 0.25], ["arcane_hat", 0.2], ["grave_rod", 0.15], ["arcane_robe", 0.1]],
+  orc_warlord: [["orc_tooth", 1, 5], ["strong_health_potion", 0.8, 2], ["warlord_helmet", 0.3], ["warlord_ring", 0.15]],
+  architect: [["heavy_buckle", 1, 4], ["strong_health_potion", 1, 3], ["steel_armor", 0.3], ["arcane_robe", 0.3], ["tanned_coat", 0.3], ["warlord_ring", 0.12]],
+  dragon: [["raw_meat", 1, 6], ["ember_heart", 1, 3], ["strong_health_potion", 0.8, 3], ["steel_armor", 0.35], ["elven_bow", 0.25], ["dragon_tear", 0.12], ["warlord_ring", 0.12]],
+  eclipse_lord: [["black_candle", 1, 5], ["great_health_potion", 0.5], ["strong_mana_potion", 1, 4], ["steel_armor", 0.4], ["eclipse_spear", 0.3], ["warlord_ring", 0.25], ["eclipse_eye", 0.15]],
+  nameless_king: [["star_splinter", 1, 5], ["great_health_potion", 1, 3], ["great_mana_potion", 1, 2], ["warlord_ring", 0.4], ["nameless_crown", 0.25]],
+};
+
+export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
+  Object.entries(TABLE).map(([id, rows]) => [id, rows.map(([itemId, chance, most]) => ({ itemId, chance, ...(most ? { most } : {}) }))]),
+);
+
+/** How a player speaks of a chance. The names and the colours go together all over the game. */
+export type DropGrade = "common" | "uncommon" | "rare" | "veryRare";
+export const gradeOf = (chance: number): DropGrade => (chance >= 0.15 ? "common" : chance >= 0.06 ? "uncommon" : chance > VERY_RARE * 2 ? "rare" : "veryRare");
+export const GRADES: Record<DropGrade, { pt: string; en: string; color: string }> = {
+  common: { pt: "comum", en: "common", color: "#d8d0e4" },
+  uncommon: { pt: "incomum", en: "uncommon", color: "#7be08a" },
+  rare: { pt: "raro", en: "rare", color: "#5ab0ff" },
+  veryRare: { pt: "muito raro", en: "very rare", color: "#d08aff" },
+};
+
+/** Pieces that fall from a creature this time. `luck` never touches what is certain anyway. */
+export function rollDrops(templateId: string, luck: number, random: () => number, sure?: DropDef): { itemId: string; qty: number; chance: number }[] {
+  return DROPS[templateId].flatMap((drop) =>
+    drop === sure || random() < drop.chance * luck ? [{ itemId: drop.itemId, qty: 1 + Math.floor(random() * (drop.most ?? 1)), chance: drop.chance }] : [],
+  );
+}

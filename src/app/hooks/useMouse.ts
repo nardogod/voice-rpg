@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { VIEW_H, VIEW_W } from "../../game/content/data";
 import { GATHER_NODES } from "../../game/player/gathering";
 import { pathTo } from "../../game/player/pathing";
@@ -37,13 +37,25 @@ export function useMouse(app: State & Walking) {
     return () => window.removeEventListener("keydown", stopPath);
   }, [stopPath]);
 
-  const tileOf = (e: PointerEvent<HTMLElement>) => {
+  const tileOf = (e: MouseEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     const col = Math.floor(((e.clientX - box.left) / box.width) * VIEW_W);
     const row = Math.floor(((e.clientY - box.top) / box.height) * VIEW_H);
     if (col < 0 || row < 0 || col >= VIEW_W || row >= VIEW_H) return null;
     const { player } = gameRef.current;
     return { col, row, x: Math.floor(player.x / VIEW_W) * VIEW_W + col, y: Math.floor(player.y / VIEW_H) * VIEW_H + row };
+  };
+
+  /** Loot on the tile, unless a monster stands on it. */
+  const lootAt = (tile: { x: number; y: number }) => {
+    const { player, monsters, activeMonsterUid } = gameRef.current;
+    return !activeMonsterUid && !player.dead && !monsters.some((m) => m.x === tile.x && m.y === tile.y) && (player.progress.ground ?? []).some((entry) => entry.x === tile.x && entry.y === tile.y && entry.until > Date.now());
+  };
+  /** A finger scrolls the page, but a tap on loot takes it. */
+  const onTap = (e: MouseEvent<HTMLElement>) => {
+    if ((e.nativeEvent as globalThis.PointerEvent).pointerType === "mouse") return;
+    const tile = tileOf(e);
+    if (tile && lootAt(tile)) runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
   };
 
   const onPoint = (e: PointerEvent<HTMLElement>) => {
@@ -70,6 +82,7 @@ export function useMouse(app: State & Walking) {
     heldWalk.stop();
     const { player, monsters, activeMonsterUid } = gameRef.current;
     if (player.dead) return;
+    if (lootAt(tile)) return runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
     const monster = monsters.find((m) => m.x === tile.x && m.y === tile.y);
     if (activeMonsterUid) {
       // In a fight a click is one action: strike the foe, or take one step that way.
@@ -105,5 +118,5 @@ export function useMouse(app: State & Walking) {
     walk();
   };
 
-  return { pointed, onPoint, onStrike, clearPoint: () => setPointed(null) };
+  return { pointed, onPoint, onStrike, onTap, clearPoint: () => setPointed(null) };
 }

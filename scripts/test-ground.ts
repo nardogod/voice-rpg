@@ -1,9 +1,12 @@
-import { ITEMS } from "../src/game/content/data.ts";
+import { buffsOf, foeBuffsOf } from "../src/game/ui/BuffStrip.tsx";
+import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
+import { rollDrops } from "../src/game/content/drops.ts";
+import { PRODUCTS } from "../src/game/content/products.ts";
 import { CRAWL, enterCrawl } from "../src/game/adventure/crawl.ts";
 import { PORTAL_MS, openPortal, portalOpen, takePortal } from "../src/game/adventure/portal.ts";
 import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
-import { GROUND_MS, dropFromBag, groundHere, leaveGround, putOnGround, takeGround } from "../src/game/player/ground.ts";
-import { sanitizeProgress } from "../src/game/player/progress.ts";
+import { GROUND_MS, dropFromBag, groundHere, leaveGround, putOnGround, takeAt, takeGround } from "../src/game/player/ground.ts";
+import { sanitizeProgress, sellPrice } from "../src/game/player/progress.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import type { PlayerState } from "../src/game/types.ts";
 
@@ -35,6 +38,27 @@ const thrown = dropFromBag(stocked, "poção de vida", 2, "pt", now);
 check(thrown.ok && has(thrown.player, "health_potion") === 3 && groundHere(thrown.player, now)[0].qty === 2 && has(takeGround(thrown.player, null, "pt", now).player, "health_potion") === 5, "what is thrown away can be taken back", thrown.message);
 check(!dropFromBag(stocked, ITEMS.gold_coin.namePt, null, "pt", now).ok && !dropFromBag(stocked, "dragão", null, "pt", now).ok, "no gold and nothing that is not there");
 check(sanitizeProgress(field.progress).ground?.length === 3 && sanitizeProgress({ ground: [{ itemId: "nope", qty: 1, x: 1, y: 1, until: now + 9e9 }, null, { itemId: "orc_helmet", qty: -3 }], autoLoot: "x" }).ground === undefined, "it is saved, and damaged saves are cleaned");
+
+check(takeAt(field, { x: 25, y: 8 }, "pt", true, now)!.player.inventory.length === 1 && groundHere(takeAt(field, { x: 25, y: 8 }, "pt", true, now)!.player, now).length === 1 && takeAt(field, { x: 24, y: 8 }, "pt", true, now) === null, "walking over loot takes what is on that tile");
+check(takeAt(thrown.player, thrown.player, "pt", true, now) === null && has(takeAt(thrown.player, thrown.player, "pt", false, now)!.player, "health_potion") === 5, "what was thrown away comes back with a tap, not by walking over it");
+
+// Effects on screen
+const calm = { ...base, player: hero };
+check(buffsOf(calm, now).length === 0 && foeBuffsOf(calm).length === 0, "nothing working, nothing shown");
+const busy = { ...calm, activeMonsterUid: "x", player: { ...hero, shieldTurns: 2 }, effects: { ...base.effects, rageTicks: 3, venomTicks: 1, bleedTicks: 2 } };
+check(buffsOf(busy, now).map((b) => b.id + b.left).join() === "shield2,rage3,venom1" && foeBuffsOf(busy).map((b) => b.id).join() === "bleed", "what works on each side is shown with its turns", buffsOf(busy, now));
+
+// Drops with sense
+const beasts = ["rat", "wolf", "bear", "snake", "giant_spider", "ditch_crab", "walking_cap", "quarry_golem", "void_hound", "star_eater", "rust_moth", "frost_hydra"];
+const drinks = (id: string) => MONSTERS[id].drops.filter((drop) => ITEMS[drop.itemId].healHp || ITEMS[drop.itemId].healMana);
+check(beasts.every((id) => drinks(id).length === 0), "beasts, insects, plants and stone carry no potions", beasts.filter((id) => drinks(id).length > 0));
+check(Object.values(MONSTERS).filter((tpl) => !tpl.boss).every((tpl) => drinks(tpl.id).every((drop) => drop.chance <= 0.15)), "and nobody but a boss leaves them often");
+check(Object.values(MONSTERS).every((tpl) => tpl.drops?.length > 0 && tpl.drops.every((drop) => ITEMS[drop.itemId])), "everybody leaves something real", Object.values(MONSTERS).filter((tpl) => !tpl.drops?.every((drop) => ITEMS[drop.itemId])).map((tpl) => tpl.id));
+check(Object.values(MONSTERS).filter((tpl) => !tpl.boss).every((tpl) => tpl.drops.every((drop) => ITEMS[drop.itemId].kind === "product" || drop.itemId === "torch" || drop.chance <= 0.15)), "gear is never common");
+check(Object.keys(PRODUCTS).every((id) => sellPrice(ITEMS[id]) > 0 && Object.values(MONSTERS).some((tpl) => tpl.drops.some((drop) => drop.itemId === id))), "all goods fall from somebody and sell");
+const always = rollDrops("bear", 1, () => 0);
+check(always.length === 2 && rollDrops("bear", 1, () => 0.99).length === 0 && rollDrops("bear", 1, () => 0.99, MONSTERS.bear.drops[1]).length === 1, "luck decides, and a rare one is sure of its best");
+check(parseCommand("pegar carne crua", { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], loot: true } as unknown as Parameters<typeof parseCommand>[1])?.type === "loot_take", "goods can be taken by voice");
 
 // The portal
 const inWild = { ...base, player: hero };

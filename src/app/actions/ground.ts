@@ -1,7 +1,7 @@
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
 import { takePortal } from "../../game/adventure/portal";
 import { findOwnedItemByQuery } from "../../game/helpers";
-import { dropFromBag, groundHere, leaveGround, takeGround } from "../../game/player/ground";
+import { dropFromBag, groundHere, leaveGround, takeAt, takeGround } from "../../game/player/ground";
 import type { GameState } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
 
@@ -23,6 +23,10 @@ export function handleGround(ctx: ActionContext, action: ActionOf<"loot_take" | 
   if (action.type === "drop_item") {
     const result = dropFromBag(player, action.itemQuery, action.qty ?? null, curLang);
     return say(result.ok, result.player, result.message);
+  }
+  if (action.type === "loot_take" && action.at) {
+    const got = takeAt(player, action.at, curLang, false);
+    return got ? say(got.ok, got.player, got.message) : prev;
   }
   let itemId: string | null = null;
   if (action.itemQuery) {

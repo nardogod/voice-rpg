@@ -1,5 +1,6 @@
 import { tryAddGold, tryAddItem } from "../player/capacity";
 import { ITEMS, MONSTERS } from "../content/data";
+import { rollDrops } from "../content/drops";
 import { spawnGravestone } from "../player/gravestone";
 import { gearFits } from "../combat/weapons";
 import { isWalkable, removeInventoryItem } from "../helpers";
@@ -249,7 +250,7 @@ export function quitCrawl(state: GameState, lang: Lang): Result {
 export function groupDrops(monster: MapMonster): { gold: number; items: ItemDef[] } {
   const tpl = MONSTERS[monster.templateId];
   const random = seededFor(monster.uid);
-  return { gold: tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1)), items: tpl.drops.filter((drop) => random() < drop.chance).map((drop) => ITEMS[drop.itemId]) };
+  return { gold: tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1)), items: rollDrops(monster.templateId, 1, random).flatMap(({ itemId, qty }) => Array.from({ length: qty }, () => ITEMS[itemId])) };
 }
 
 export function seededFor(text: string): () => number {

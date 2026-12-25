@@ -64,7 +64,9 @@ export type ItemKind =
   | "legs"
   | "boots"
   | "shield"
-  | "coin";
+  | "coin"
+  /** Only good for selling (content/products.ts). */
+  | "product";
 export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow" | "dagger";
 /** Crafts trained outside fights, and hunting to order. */
 export type TradeId = "mining" | "woodcutting" | "harvesting" | "skinning" | "hunting";
@@ -93,6 +95,8 @@ export type ItemShape =
   | "cloth"
   | "leather"
   | "sickle"
+  | "cheese"
+  | "gem"
   | "dagger"
   | "helmet"
   | "hat"
@@ -340,6 +344,9 @@ export interface MonsterMagic {
   element: DamageElement;
 }
 
+/** A creature as it is written down; content/drops.ts adds what it leaves. */
+export type MonsterDraft = Omit<MonsterTemplate, "drops">;
+
 export interface MonsterTemplate {
   id: string;
   name: string;
@@ -353,7 +360,7 @@ export interface MonsterTemplate {
   maxGold: number;
   bodyColor: string;
   eyeColor: string;
-  drops: { itemId: string; chance: number }[];
+  drops: DropDef[];
   /** Control spells only stop one of its two actions. */
   boss?: boolean;
   level: number;
@@ -599,10 +606,17 @@ export interface DungeonRun {
   materials: Partial<Record<MaterialId, number>>;
 }
 
+/** `most` is the largest pile; without it one falls at a time. */
+export interface DropDef { itemId: string; chance: number; most?: number }
+/** Everything the last monster left, for the loot bar. */
+export interface Haul { templateId: string; rare: boolean; gold: number; materials: [MaterialId, number][]; items: { itemId: string; qty: number; chance: number; inBag: boolean }[]; x: number; y: number }
+
 /** Something on the ground, for this player alone. */
-export interface GroundItem { itemId: string; qty: number; x: number; y: number; until: number }
+export interface GroundItem { itemId: string; qty: number; x: number; y: number; until: number; /** Thrown away on purpose: walking over it does not take it back. */ tossed?: boolean }
 
 export interface PlayerState {
+  /** Not saved. */
+  haul?: Haul;
   run?: DungeonRun;
   /** A dungeon left through the spell home, waiting behind the portal. Not saved. */
   paused?: { x: number; y: number; run: DungeonRun; monsters: MapMonster[] };
@@ -760,7 +774,7 @@ export type GameAction =
   | { type: "recall" }
   | { type: "portal" }
   /** Without a name, everything that lies here. */
-  | { type: "loot_take"; itemQuery?: string }
+  | { type: "loot_take"; itemQuery?: string; at?: { x: number; y: number } }
   | { type: "loot_leave"; itemQuery?: string }
   | { type: "loot_auto"; on: boolean }
   /** Without a number, the whole stack. */
