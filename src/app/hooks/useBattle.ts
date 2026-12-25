@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
+import { pulse, type Env, type Happening } from "../../game/battle/engine";
+import { battleOf } from "../../game/battle/state";
+import { artFxKind, artPower } from "../../game/battle/look";
+import { show3d } from "../../game/battle/stage";
+import { MONSTERS } from "../../game/content/data";
+import { markElement } from "../../game/art/elementFx";
+import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playDeathSfx, playEnemyHitSfx, playHealSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
+import { isCrawlMonster } from "../../game/adventure/crawl";
+import { rally } from "../../game/combat/might";
+import { partyViewsFromWorld } from "../../game/online/party";
+import type { GameState, LogEntry, MapMonster } from "../../game/types";
+import type { State } from "./useGameState";
+import type { Feedback } from "./useFeedback";
+import type { MonsterLife } from "./useMonsterLife";
+
+const PULSE_MS = 100;
+/** Blows go to the friends in handfuls, not one by one. */
+const TELL_MS = 400;
+
+/** The free combat on the screen: its clock, what it shows, what it sounds like and what friends hear of it. */
+export function useBattle(app: State & Feedback & MonsterLife) {
+  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId } = app;
+  const swungRef = useRef(0);
+
+  /** The rules the engine asks the game about. `lines` collects what the victories have to say. */
+  const battleEnv = useCallback((lines: string[]): Env => ({
+    lang: langRef.current,
+    random: Math.random,
+    others: (uid) => { const { run } = gameRef.current.player; const target = run?.group ? run.targets?.[uid] : undefined; return Boolean(run?.group && target && target !== "me"); },
+    fell: (state, monster) => {
+      const won = handleVictory(state.player, monster, state.monsters, state.quests, langRef.current);
+      let { logs, nextLogId } = state;
+      for (const text of won.lootLines) logs = [{ id: nextLogId++, kind: "loot" as const, text }, ...logs].slice(0, 30);
+      lines.push(...won.lootLines.slice(1));
+      if (won.leveledUp) presentLevelUp(won.player, won.fromLevel, won.toLevel, langRef.current);
+      playVictorySfx(won.leveledUp);
+      return { ...state, player: won.player, monsters: won.monsters, quests: won.quests, logs, nextLogId };
+    },
+  }), [handleVictory, presentLevelUp]);
+
+  /** Writes into the state what the fight has to say, and pays the price of a defeat. */
+  const settleBattle = useCallback((state: GameState, out: Happening[], lines: string[]): GameState => {
+    let next = state;
+    const log = (kind: LogEntry["kind"], text: string) => { next = { ...next, logs: [{ id: next.nextLogId, kind, text }, ...next.logs].slice(0, 30), nextLogId: next.nextLogId + 1 }; };
+    for (const event of out) {
+      if (event.kind === "log") log(event.tone, event.text);
+      else if (event.kind === "start") {
+        // It grows to face the friends beside the player.
+        const monster = next.monsters.find((entry) => entry.uid === event.uid);
+        if (!monster) continue;
+        const friends = partyRef.current.memberIds.filter((id) => id !== playerIdRef.current).flatMap((id) => (peersRef.current[id] ? [peersRef.current[id]] : []));
+        const people = 1 + friends.filter((peer) => Math.abs(peer.x - monster.x) <= 9 && Math.abs(peer.y - monster.y) <= 7).length;
+        const grown: MapMonster = isCrawlMonster(monster.uid) || monster.uid.includes("~") ? monster : rally(monster, people);
+        if (grown !== monster) next = { ...next, monsters: next.monsters.map((entry) => (entry.uid === grown.uid ? grown : entry)) };
+      } else if (event.kind === "dead") {
+        const { state: fallen, report } = applyDeathPenalty(next);
+        next = { ...fallen, activeMonsterUid: null };
+        const text = formatDeathReport(report, langRef.current);
+        lines.push(text);
+        log("narrator", text);
+      }
+    }
+    return next;
+  }, []);
+
+  /** Pictures and sounds. */
+  const showBattle = useCallback((out: Happening[], player: GameState["player"]) => {
+    show3d(out);
+    let rang = "";
+    const ring = (what: string, play: () => void) => { if (rang.includes(what)) return; rang += what; play(); };
+    for (const event of out) {
+      if (event.kind === "number") pushFx(event.x, event.y, event.text, event.color);
+      else if (event.kind === "burst") {
+        if (event.uid) markElement(event.uid, event.element);
+        if (event.uid) pushFlash(event.x, event.y, event.color);
+      } else if (event.kind === "cast") {
+        const { art } = event;
+        const foe = gameRef.current.monsters.find((monster) => monster.uid === gameRef.current.activeMonsterUid);
+        const at = ["self", "around", "ally", "back"].includes(art.shape) || !foe ? player : foe;
+        pushCombatFx(artFxKind(art), player.x, player.y, at.x, at.y, artPower(art));
+        pushFx(player.x, player.y - 1, art.name, "#ffe27a");
+        ring("spell", () => (art.shape === "self" ? playHealSfx() : playSpellSfx("damage")));
+      } else if (event.kind === "swing") { swungRef.current = performance.now(); ring("swing", playAttackSfx); }
+      else if (event.kind === "sound") {
+        if (event.what === "hurt") ring("hurt", playEnemyHitSfx);
+        else if (event.what === "skill") ring("skill", playSkillUpSfx);
+        else if (event.what === "blocked") ring("no", playBlockedSfx);
+        else if (event.what === "step") ring("step", playStepSfx);
+      } else if (event.kind === "aid" && event.reach > 0) {
+        // What heals around the healer also heals the friends who stand there.
+        const state = gameRef.current;
+        for (const friend of partyViewsFromWorld(playerIdRef.current, state.player, state.profileName, partyRef.current, peersRef.current)) {
+          if (friend.id === playerIdRef.current || Math.hypot(friend.x - player.x, friend.y - player.y) > event.reach + 0.5 || friend.hp >= friend.maxHp) continue;
+          publishMmo({ type: "party_heal", packetId: nextPacketId(), id: playerIdRef.current, healerName: state.profileName, targetId: friend.id, x: friend.x, y: friend.y, updatedAt: Date.now(), amount: Math.max(1, event.amount) });
+        }
+      } else if (event.kind === "start") ring("start", playBattleStartSfx);
+      else if (event.kind === "dead") ring("dead", playDeathSfx);
+    }
+  }, [pushFx, pushFlash, pushCombatFx, publishMmo, nextPacketId]);
+
+  useEffect(() => {
+    if (!game.started) return;
+    const timer = window.setInterval(() => {
+      const before = gameRef.current;
+      if (before.player.dead) return;
+      // Asked first on the side: most of the time nobody is near and the screen can rest.
+      const lines: string[] = [];
+      let shown: Happening[] = [];
+      let changed = false;
+      const work = (prev: GameState): GameState => {
+        lines.length = 0;
+        const { state, out } = pulse(prev, Date.now(), battleEnv(lines));
+        if (state === prev) return prev;
+        changed = true;
+        shown = out;
+        const next = settleBattle(state, out, lines);
+        gameRef.current = next;
+        return next;
+      };
+      if (!stirs(before)) return;
+      flushSync(() => setGame(work));
+      if (!changed) return;
+      showBattle(shown, gameRef.current.player);
+      if (lines.length > 0) speak(lines.join(" "));
+    }, PULSE_MS);
+    return () => window.clearInterval(timer);
+  }, [game.started, battleEnv, settleBattle, showBattle, speak]);
+
+  // What changed among the monsters since the friends last heard of it.
+  useEffect(() => {
+    if (!game.started) return;
+    let told = gameRef.current.monsters;
+    const timer = window.setInterval(() => {
+      const now = gameRef.current.monsters;
+      if (now === told) return;
+      const before = told.filter((monster) => !monster.uid.includes("~"));
+      told = now;
+      publishMonsterChanges(before);
+    }, TELL_MS);
+    return () => window.clearInterval(timer);
+  }, [game.started, publishMonsterChanges]);
+
+  return { battleEnv, settleBattle, showBattle, swungRef };
+}
+
+/** Whether the engine has anything to do: a fight, something in the air, or a monster close enough to see the player. */
+function stirs(state: GameState): boolean {
+  const b = battleOf(state);
+  if (Object.keys(b.foes).length > 0 || b.zones.length > 0 || b.coming.length > 0 || b.pets.length > 0 || b.wanted || b.chase || b.dot || (b.buffs.regen ?? 0) > Date.now()) return true;
+  const { x, y } = state.player;
+  return state.monsters.some((m) => Math.abs(m.x - x) <= 7 && Math.abs(m.y - y) <= 7 && m.hp > 0 && state.player.level < MONSTERS[m.templateId].level + 7);
+}
+
+export type BattleHook = ReturnType<typeof useBattle>;

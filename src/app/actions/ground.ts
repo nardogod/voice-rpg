@@ -1,3 +1,4 @@
+import { fighting } from "../../game/battle/state";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
 import { takePortal } from "../../game/adventure/portal";
 import { findOwnedItemByQuery } from "../../game/helpers";
@@ -19,7 +20,7 @@ export function handleGround(ctx: ActionContext, action: ActionOf<"loot_take" | 
     const { autoLoot: _old, ...progress } = player.progress;
     return say(true, { ...player, progress: action.on ? { ...progress, autoLoot: true } : progress }, action.on ? (pt ? "Loot automático ligado: tudo o que couber vai para a mochila." : "Auto loot on: whatever fits goes to the bag.") : pt ? "Agora você escolhe o loot." : "Now you choose the loot.");
   }
-  if (ctx.activeMonster) return say(false, player, pt ? "REGRA BLOQUEADA: Termine a luta antes de mexer no loot." : "RULE BLOCKED: Finish the fight before handling loot.");
+  if (fighting(ctx.prev)) return say(false, player, pt ? "REGRA BLOQUEADA: Termine a luta antes de mexer no loot." : "RULE BLOCKED: Finish the fight before handling loot.");
   if (action.type === "drop_item") {
     const result = dropFromBag(player, action.itemQuery, action.qty ?? null, curLang);
     return say(result.ok, result.player, result.message);

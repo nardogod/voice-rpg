@@ -19,8 +19,7 @@ export function useWalking(app: State & Actions) {
     createHeldWalk((dir, repeat) => {
       if (repeat && windowInTheWay()) return false;
       runActionRef.current({ type: "move", dir, steps: 1, quiet: repeat });
-      // A fight takes over the controls: from there on, one press is one step.
-      return !gameRef.current.activeMonsterUid && !gameRef.current.player.dead;
+      return !gameRef.current.player.dead;
     }),
   );
   const walkButton = (dir: Direction, pt: string, en: string) => (
@@ -71,7 +70,7 @@ export function useWalking(app: State & Actions) {
       runActionRef.current({ type: "move", dir: walk.dir, steps: 1 });
       const after = gameRef.current;
       const moved = after.player.x !== before.player.x || after.player.y !== before.player.y;
-      if (!moved || after.player.dead || after.activeMonsterUid) {
+      if (!moved || after.player.dead) {
         stopAutoWalk();
         return;
       }

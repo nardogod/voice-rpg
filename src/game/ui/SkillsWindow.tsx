@@ -1,15 +1,13 @@
-import { BRANCHES } from "../content/data";
-import { ownedMaterial } from "../player/materials";
-import { FORMS, PATHS, PATH_DUST, PATH_IDS, PATH_LEVEL } from "../combat/paths";
 import { aidRange } from "../combat/coop";
 import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
 import { useEffect } from "react";
+import { ArtBook } from "./ArtBook";
+import { stillTaught } from "../player/spells";
 import { MasteryBoard } from "./MasteryBoard";
 import { openPerks } from "../player/mastery";
 import { carriedWeight, maxCap } from "../player/capacity";
 import { goldFromStacks } from "../player/coins";
-import { isInstant } from "../combat/combat";
 import { ITEMS } from "../content/data";
 import { ItemIcon } from "../art/icons";
 import { PixelText } from "../art/pixelSvg";
@@ -17,7 +15,7 @@ import { SKILL_IDS, SKILL_LABELS, skillProgressPct, triesForNextSkill, weaponSki
 import { SkillIcon, SpellIcon } from "../art/spellIcons";
 import { spellBlurb, spellBook, type SpellBookEntry } from "../player/skillTree";
 import { healPowerBonus, spellPowerBonus } from "../combat/stats";
-import type { Lang, MasteryId, PathId, PlayerState, SkillId, SpellDef } from "../types";
+import type { Lang, MasteryId, PlayerState, SkillId, SpellDef } from "../types";
 import { spellHitDamage } from "../combat/vocations";
 
 export type SkillsTab = "skills" | "mastery" | "spells";
@@ -58,7 +56,8 @@ export function SkillsWindow({
   onTab,
   onClose,
   onLearn,
-  onPath,
+  fighting,
+  onArts,
   onPerk,
 }: {
   tab: SkillsTab;
@@ -69,7 +68,8 @@ export function SkillsWindow({
   onTab: (tab: SkillsTab) => void;
   onClose: () => void;
   onLearn: (spell: SpellDef) => void;
-  onPath: (path: PathId) => void;
+  fighting: boolean;
+  onArts: (picks: (number | undefined)[]) => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {
   const pt = lang === "pt";
@@ -158,7 +158,7 @@ export function SkillsWindow({
   };
 
   const spells = () => {
-    const book = spellBook(player);
+    const book = spellBook(player).filter((entry) => stillTaught(entry.spell.id));
     const known = book.filter((entry) => entry.status === "learned");
     const next = book.filter((entry) => entry.status !== "learned");
     const row = (entry: SpellBookEntry) => {
@@ -171,7 +171,7 @@ export function SkillsWindow({
             <strong>{pt ? spell.namePt : spell.name}</strong>
             {POWER_WORDS[spell.id] ? <span className="spell-words">{pt ? "Diga" : "Say"}: “{POWER_WORDS[spell.id]}”</span> : null}
             <span className="spell-note">
-              {[`${spell.manaCost} MP`, effect(player, spell, pt), isInstant(spell) && (pt ? "Não gasta ação" : "Takes no action"), spell.cooldown && (pt ? `Recarga: ${spell.cooldown} turnos` : `Wait: ${spell.cooldown} turns`)].filter(Boolean).join(" · ")}
+              {[`${spell.manaCost} MP`, effect(player, spell, pt)].filter(Boolean).join(" · ")}
             </span>
             <span className="spell-note">{spellBlurb(spell)[lang]}</span>
           </div>
@@ -179,42 +179,12 @@ export function SkillsWindow({
         </div>
       );
     };
-    const paths = player.branch === "elemental" && player.level >= PATH_LEVEL ? (
-      <>
-        <h3 className="skill-section">{player.progress.path ? (pt ? `Seu caminho: ${PATHS[player.progress.path].pt}` : `Your path: ${PATHS[player.progress.path].en}`) : pt ? "Escolha o seu caminho" : "Choose your path"}</h3>
-        {player.progress.path ? null : <p className="muted">{pt ? "O caminho muda todas as suas magias de ataque e o escudo. O que você já aprendeu vai junto." : "The path changes all your attack spells and the shield. What you already learned comes along."}</p>}
-        {PATH_IDS.map((id) => (
-          <div key={id} className="journey-row is-slim" data-testid={`path-${id}`}>
-            <SpellIcon spellId={PATHS[id].spells[0]} size={32} />
-            <div className="journey-copy">
-              <strong>{PATHS[id][lang]}</strong>
-              <span className="spell-note">{PATHS[id].gift[lang]}</span>
-              <span className="path-spells" data-testid={`path-spells-${id}`}>
-                {[...Object.values(FORMS).map((forms) => forms[id]), ...PATHS[id].spells].map((spellId) => {
-                  const spell = BRANCHES.elemental.spells.find((entry) => entry.id === spellId)!;
-                  return <span key={spellId} title={`${pt ? spell.namePt : spell.name} · ${pt ? "Nível" : "Level"} ${spell.level ?? 2}`}><SpellIcon spellId={spellId} size={24} /></span>;
-                })}
-              </span>
-            </div>
-            {player.progress.path === id ? (
-              <span className="spell-note">{pt ? "Escolhido" : "Chosen"}</span>
-            ) : (
-              <button type="button" className="btn btn-primary btn-compact" disabled={!inVillage || (Boolean(player.progress.path) && (ownedMaterial(player, "dust")) < PATH_DUST)} onClick={() => onPath(id)}>
-                {!inVillage ? (pt ? "Só na cidade" : "City only") : player.progress.path ? (pt ? "Trocar" : "Change") : pt ? "Seguir" : "Walk"}
-                <small>{player.progress.path ? `${ownedMaterial(player, "dust")}/${PATH_DUST} ${pt ? "poeira" : "dust"}` : pt ? "Grátis" : "Free"}</small>
-              </button>
-            )}
-          </div>
-        ))}
-      </>
-    ) : null;
     return (
       <>
-        {paths}
-        <h3 className="skill-section">{pt ? "Suas magias" : "Your spells"}</h3>
+        <ArtBook player={player} lang={lang} fighting={fighting} onPick={onArts} />
+        <h3 className="skill-section">{pt ? "Outras magias" : "Other spells"}</h3>
         {known.map(row)}
-        <h3 className="skill-section">{pt ? "Para aprender com o Mestre de Magias" : "To learn from the Spell Trainer"}</h3>
-        {next.length > 0 ? next.map(row) : <p className="muted">{pt ? "Você já sabe todas as magias da sua vocação." : "You know every spell of your vocation."}</p>}
+        {next.map(row)}
       </>
     );
   };

@@ -1,22 +1,22 @@
+import { fighting } from "../../game/battle/state";
 import { useEffect } from "react";
 import { BRANCHES, MONSTERS, VOCATIONS } from "../../game/content/data";
 import { getZoneAt, isCityZone } from "../../game/helpers";
 import { activeLight } from "../../game/player/light";
-import { foeIntent } from "../../game/combat/monsterTurn";
 import type { MapMonster } from "../../game/types";
 import type { State } from "./useGameState";
 
 /** Values the screen derives from the game on every render. */
 export function useScene(app: State) {
-  const { game, lang, hudContainer, setHudContainer } = app;
+  const { game, hudContainer, setHudContainer } = app;
 
-  const intent = foeIntent(game.effects, lang);
   const voc = VOCATIONS[game.player.vocation];
   const branch = BRANCHES[game.player.branch];
   const activeMonster = game.activeMonsterUid
     ? (game.monsters.find((m: MapMonster) => m.uid === game.activeMonsterUid) ?? null)
     : null;
   const activeMonsterTpl = activeMonster ? MONSTERS[activeMonster.templateId] : null;
+  const inFight = fighting(game);
   const currentZone = getZoneAt(game.player.x, game.player.y);
   const inVillage = isCityZone(game.player.x, game.player.y);
   const light = activeLight(game.player, Date.now());
@@ -40,7 +40,7 @@ export function useScene(app: State) {
     xpPct,
     activeMonster,
     activeMonsterTpl,
-    intent,
+    inFight,
     inVillage,
     light,
   };

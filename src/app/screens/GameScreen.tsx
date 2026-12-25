@@ -32,7 +32,7 @@ import { Windows } from "./Windows";
  * fills the window: gear on the left, the world in the middle, the small map, voice and log on the right.
  */
 export function GameScreen({ app }: { app: App }) {
-  const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, activeMonster, runAction, askToQuitCrawl, setShowMap, openJourney } = app;
+  const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, runAction, askToQuitCrawl, setShowMap, openJourney } = app;
   const wide = useWide();
   const cloud = useCloud();
 
@@ -51,12 +51,12 @@ export function GameScreen({ app }: { app: App }) {
           </div>
           <Bars app={app} />
           <div className="game-notes">
-            <LootBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onAction={runAction} />
-            {portalOpen(game) && app.inVillage && !activeMonster ? <PortalBar minutes={portalMinutes(game)} dungeon={portalToDungeon(game)} lang={lang} onEnter={() => runAction({ type: "portal" })} /> : null}
-            <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
-            <PierBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onAction={runAction} />
-            <ThingBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onAction={runAction} />
-            <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
+            <LootBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
+            {portalOpen(game) && app.inVillage && !app.inFight ? <PortalBar minutes={portalMinutes(game)} dungeon={portalToDungeon(game)} lang={lang} onEnter={() => runAction({ type: "portal" })} /> : null}
+            <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={app.inFight} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
+            <PierBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
+            <ThingBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
+            <GatherBar player={game.player} fighting={app.inFight} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           </div>
           <SituationBar app={app} />
           <div className="hotbar">

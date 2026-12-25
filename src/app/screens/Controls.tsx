@@ -1,11 +1,9 @@
-import { ITEMS, STARTER_SPELL } from "../../game/content/data";
-import { fleeChance } from "../../game/combat/escape";
+import { ITEMS } from "../../game/content/data";
 import { inventoryQty, quickPotion } from "../../game/helpers";
 import { ItemIcon } from "../../game/art/icons";
 import { minutesLeft } from "../../game/player/light";
-import { POWER_WORDS } from "../../game/voice/powerWords";
 import { unlockAudio } from "../../game/audio/sfx";
-import { SkillIcon, SpellIcon } from "../../game/art/spellIcons";
+import { SkillIcon } from "../../game/art/spellIcons";
 import type { App } from "../useGame";
 
 /** Walking and the quick buttons. */
@@ -32,29 +30,15 @@ export function Controls({ app }: { app: App }) {
         <button
           type="button"
           className="btn"
-          title={lang === "pt" ? "Atacar" : "Attack"}
+          title={lang === "pt" ? "Atacar o mais perto" : "Attack the nearest"}
           onClick={() => {
             unlockAudio();
-            runAction({ type: "attack" });
+            runAction({ type: "aim", next: Boolean(activeMonster) });
           }}
         >
-          <kbd>1</kbd>
+          <kbd>Tab</kbd>
           {game.player.equipment.weapon ? <ItemIcon item={game.player.equipment.weapon} size={24} /> : <SkillIcon skillId="sword" size={24} />}
-          <span>{lang === "pt" ? "Atacar" : "Attack"}</span>
-        </button>
-        <button
-          type="button"
-          className="btn"
-          data-testid="exura-starter"
-          title={`${POWER_WORDS.exura} · ${STARTER_SPELL.manaCost} MP`}
-          onClick={() => runAction({ type: "spell", spell: STARTER_SPELL })}
-        >
-          <kbd>2</kbd>
-          <SpellIcon spellId="exura" size={24} />
-          <span>
-            {POWER_WORDS.exura}
-            <small>{STARTER_SPELL.manaCost} MP</small>
-          </span>
+          <span>{activeMonster ? (lang === "pt" ? "Outro alvo" : "Next target") : lang === "pt" ? "Atacar" : "Attack"}</span>
         </button>
         <button
           type="button"
@@ -62,7 +46,7 @@ export function Controls({ app }: { app: App }) {
           title={lang === "pt" ? "Poção HP" : "HP Potion"}
           onClick={() => drink("healHp")}
         >
-          <kbd>5</kbd>
+          <kbd>Q</kbd>
           <ItemIcon item={quickPotion(game.player, "healHp").item} size={24} />
           <span>
             {lang === "pt" ? "Poção HP" : "HP Potion"}
@@ -75,7 +59,7 @@ export function Controls({ app }: { app: App }) {
           title={lang === "pt" ? "Poção MP" : "MP Potion"}
           onClick={() => drink("healMana")}
         >
-          <kbd>6</kbd>
+          <kbd>E</kbd>
           <ItemIcon item={quickPotion(game.player, "healMana").item} size={24} />
           <span>
             {lang === "pt" ? "Poção MP" : "MP Potion"}
@@ -83,15 +67,14 @@ export function Controls({ app }: { app: App }) {
           </span>
         </button>
         <button type="button" className="btn is-tool" title={lang === "pt" ? "Fugir" : "Flee"} onClick={() => runAction({ type: "flee" })}>
-          <kbd>7</kbd>
+          <kbd>R</kbd>
           <ItemIcon item={ITEMS.leather_boots} size={24} />
           <span>
             {lang === "pt" ? "Fugir" : "Flee"}
-            {activeMonster ? <small data-testid="flee-chance">{fleeChance(game.player, activeMonster.templateId, game.effects)}%</small> : null}
           </span>
         </button>
         <button type="button" className="btn is-tool" title={lang === "pt" ? "Tocha" : "Torch"} data-testid="light-torch" onClick={() => runAction({ type: "use_item", itemQuery: "torch" })}>
-          <kbd>8</kbd>
+          <kbd>T</kbd>
           <ItemIcon item={ITEMS.torch} size={24} />
           <span>
             {lang === "pt" ? "Tocha" : "Torch"}

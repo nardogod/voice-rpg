@@ -61,6 +61,18 @@ export function hasLearnedSpell(player: PlayerState, spellId: string): boolean {
   return learned.includes(spellId) && onPath(player, spellId);
 }
 
+/** An AFK dungeon is still fought with the old spells of the calling: they come with its levels, nobody has to buy them. */
+export function schooled(player: PlayerState): PlayerState {
+  const own = BRANCHES[player.branch].spells.filter((spell, i) => player.level >= (spell.level ?? BRANCH_COSTS[i]?.requiredLevel ?? 3)).map((spell) => spell.id);
+  return { ...player, learnedSpells: [...new Set([...(player.learnedSpells ?? []), ...own])] };
+}
+
+/** What the Spell Trainer still sells: lights and what is cast on friends. The bar of the fight opens by itself. */
+export function stillTaught(spellId: string): boolean {
+  const words = ["purity", "miracle", "springtime"];
+  return !words.includes(spellId) && (spellId === "exeta_res" || LIGHT_SPELLS.some(({ spell }) => spell.id === spellId) || PARTY_SPELLS.some(({ spell }) => spell.id === spellId));
+}
+
 export function trainerCatalogFor(player: PlayerState): TrainerSpell[] {
   const branch = BRANCHES[player.branch];
   const branchSpells = branch.spells.map((spell, index) => ({ spell, index })).filter(({ spell }) => onPath(player, spell.id)).map(({ spell, index }) => ({
@@ -193,7 +205,7 @@ export function tryLearnSpell(
 }
 
 export function listTrainerLines(player: PlayerState, lang: Lang): string[] {
-  return trainerCatalogFor(player).map((entry) => {
+  return trainerCatalogFor(player).filter((entry) => stillTaught(entry.spell.id)).map((entry) => {
     const name = lang === "pt" ? entry.spell.namePt : entry.spell.name;
     const status = trainerSpellStatus(player, entry);
     if (status === "learned") return `✅ ${name}`;

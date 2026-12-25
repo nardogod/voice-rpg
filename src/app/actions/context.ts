@@ -3,10 +3,10 @@ import type { NpcId } from "../../game/content/world";
 import type { Feedback } from "../hooks/useFeedback";
 import type { State } from "../hooks/useGameState";
 import type { MonsterLife } from "../hooks/useMonsterLife";
-import type { MonsterTurn } from "../hooks/useMonsterTurn";
+import type { BattleHook } from "../hooks/useBattle";
 
 /** What an action may reach outside the game state: effects on the map, timers and victories. */
-export type ActionApp = State & Feedback & MonsterLife & MonsterTurn;
+export type ActionApp = State & Feedback & MonsterLife & BattleHook;
 
 /** One action being answered. A handler returns the next state and leaves here what to say about it. */
 export interface ActionContext {

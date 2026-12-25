@@ -207,6 +207,13 @@ function withOldLoad(materials: ProgressState["materials"], load: unknown): Prog
   return all;
 }
 
+/** The bar of spells. Whoever walked an Elemental path before keeps it as a style. */
+function sanitizeArts({ arts, path }: Partial<ProgressState>): Pick<ProgressState, "arts"> {
+  if (Array.isArray(arts)) return { arts: [0, 1, 2, 3].map((slot) => count(arts[slot], 2)) };
+  const style = ["fire", "lightning", "ice"].indexOf(path ?? "");
+  return style > 0 ? { arts: [style, style, style, style] } : {};
+}
+
 export function sanitizeProgress(raw: unknown): ProgressState {
   const source = (raw && typeof raw === "object" ? raw : {}) as Partial<ProgressState>;
   const pick = (rows: unknown, known: (id: string) => boolean, max?: number) => {
@@ -245,6 +252,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.autoLoot === true ? { autoLoot: true } : {}),
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
+    ...sanitizeArts(source),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
     ...(typeof source.follow === "string" && source.follow.length < 40 ? { follow: source.follow } : {}),
     ...filled("crafts", pick(source.crafts, (id) => (CRAFT_IDS as string[]).includes(id), 10_000_000)),

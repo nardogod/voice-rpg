@@ -1,10 +1,10 @@
-import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
+import { battleOf } from "../../game/battle/state";
 import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, removeInventoryItem, slotForItem } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
 import type { GameState, MaterialId, PlayerState } from "../../game/types";
 import { equipBlock } from "../../game/combat/weapons";
-import { extraActionMessage } from "../shared";
+
 import { bundle } from "./gather";
 import type { ActionContext, ActionOf } from "./context";
 
@@ -123,8 +123,8 @@ export function unequip(ctx: ActionContext, action: ActionOf<"unequip_item">): G
 }
 
 export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameState {
-  const { prev, curLang, queueSfx, addLog, activeMonster } = ctx;
-  const { pushFx, pushCombatFx, scheduleCounterattack } = ctx.app;
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const { pushFx, pushCombatFx } = ctx.app;
 
   const found = findOwnedItemByQuery(prev.player.inventory, action.itemQuery);
   if (!found) {
@@ -140,18 +140,12 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
       nextLogId: ctx.logId,
     };
   }
-  if (activeMonster && canSpendAction(prev.combatTurn, "other").reason === "basic") {
-    const msg = extraActionMessage(curLang);
-    ctx.spoken = msg;
+  // One bottle every two seconds.
+  const sip = battleOf(prev).sip - Date.now();
+  if (found.item.kind === "consumable" && !found.item.light && sip > 0) {
+    ctx.spoken = curLang === "pt" ? "Espere um instante para beber outra." : "Wait a moment before the next one.";
     queueSfx(playBlockedSfx);
-    return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
-  }
-  // Every potion used to push the monster's answer further away, so a full belt meant never being struck.
-  if (activeMonster && found.item.kind === "consumable" && !found.item.light && prev.combatTurn?.waitingCounter) {
-    const msg = curLang === "pt" ? "Aguarde o contra-ataque do monstro." : "Wait for the monster counterattack.";
-    ctx.spoken = msg;
-    queueSfx(playBlockedSfx);
-    return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
+    return prev;
   }
   if (found.item.kind !== "consumable") {
     const iName = curLang === "pt" ? found.item.namePt : found.item.name;
@@ -211,20 +205,10 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
   );
   ctx.spoken = logs[0].text;
   queueSfx(playHealSfx);
-  if (activeMonster) {
-    const turn = spendAction(prev.combatTurn ?? startCombatTurn(false, prev.player), "other");
-    if (turn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
-    return {
-      ...prev,
-      player: nextPlayer,
-      combatTurn: { ...turn, autoAttack: false },
-      logs,
-      nextLogId: ctx.logId,
-    };
-  }
   return {
     ...prev,
     player: nextPlayer,
+    battle: { ...battleOf(prev), sip: Date.now() + 2000 },
     logs,
     nextLogId: ctx.logId,
   };

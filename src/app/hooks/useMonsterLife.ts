@@ -21,6 +21,8 @@ import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, Que
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
 
+/** A cleared place stays quiet for a while. */
+const RESPAWN_MS = 90_000;
 /** What happens when a monster falls, and how it comes back. */
 export function useMonsterLife(app: State & Feedback) {
   const {
@@ -171,7 +173,7 @@ export function useMonsterLife(app: State & Feedback) {
       "#fbbf24",
     );
     if (origSpawn && !byFriend) {
-      scheduleMonsterRespawn(origSpawn, tpl.boss ? 180000 : undefined);
+      scheduleMonsterRespawn(origSpawn, tpl.boss ? 300_000 : RESPAWN_MS + Math.random() * 45_000);
     }
 
     const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);
@@ -211,7 +213,7 @@ export function useMonsterLife(app: State & Feedback) {
 
   const scheduleMonsterRespawn = (
     spawn: { uid: string; templateId: string; x: number; y: number },
-    delayMs = 20000,
+    delayMs = RESPAWN_MS,
   ) => {
     const timerId = window.setTimeout(() => {
       respawnTimersRef.current = respawnTimersRef.current.filter((id) => id !== timerId);
@@ -268,10 +270,12 @@ export function useMonsterLife(app: State & Feedback) {
   const publishMonsterChanges = useCallback(
     (monstersBefore: MapMonster[]) => {
       const afterMonsters = gameRef.current.monsters;
+      const now = new Map(afterMonsters.map((monster) => [monster.uid, monster]));
       for (const before of monstersBefore) {
+        if (now.get(before.uid) === before) continue;
         // A dungeon belongs to whoever is in it.
         if (isCrawlMonster(before.uid) && !gameRef.current.player.run?.group) continue;
-        const after = afterMonsters.find((monster) => monster.uid === before.uid);
+        const after = now.get(before.uid);
         if (!after && creditedKillsRef.current.delete(`pack:${before.uid}`)) continue;
         if (!after && creditedKillsRef.current.has(`crawl:${before.uid}`)) continue;
         if (!after) {

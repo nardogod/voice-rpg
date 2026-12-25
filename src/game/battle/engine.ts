@@ -1,0 +1,630 @@
+import { MONSTERS, TILE_GRID } from "../content/data";
+import { inSight, stairsAt } from "../content/world";
+import { chebyshev, stepMonsterToward } from "../combat/combat";
+import { elementFactor } from "../combat/elements";
+import { sees } from "../combat/area";
+import { canStepOn } from "../adventure/story";
+import { isCityZone, isWalkable } from "../helpers";
+import { perkSum } from "../player/mastery";
+import { withBestiaryBonus } from "../player/progress";
+import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
+import { ARTS, PRICE, type Art } from "./arts";
+import { blowOn, unitOf } from "./might";
+import { battleOf, kit, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
+import { lineOf, natureOf } from "./temper";
+import type { DamageElement, Direction, GameState, Lang, MapMonster, PlayerState } from "../types";
+
+/** What the screen has to show or say. The engine itself never touches the screen. */
+export type Happening =
+  | { kind: "number"; x: number; y: number; text: string; color: string }
+  | { kind: "ground"; shape: "around" | "line" | "cone"; x: number; y: number; reach: number; angle: number; color: string; ms: number; foe?: boolean }
+  | { kind: "bolt"; art?: string; from: { x: number; y: number }; to: { x: number; y: number }; element: DamageElement; color: string; ms: number }
+  | { kind: "burst"; x: number; y: number; element: DamageElement; color: string; size: number; uid?: string }
+  | { kind: "say"; uid: string; x: number; y: number; text: string }
+  | { kind: "cast"; art: Art }
+  | { kind: "swing" }
+  | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" }
+  | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
+  | { kind: "aid"; art: Art; amount: number; reach: number }
+  | { kind: "start"; uid: string }
+  | { kind: "dead"; uid: string | null };
+
+export interface Env {
+  lang: Lang;
+  random: () => number;
+  /** A monster has fallen: the prize, the quests and what is left of the list. */
+  fell: (state: GameState, monster: MapMonster) => GameState;
+  /** Whom a monster of a shared dungeon is after, when it is not this player. */
+  others?: (uid: string) => boolean;
+}
+
+export const BREATH = 1000;
+const SWING = 1800;
+const FORGET = 8000;
+/** A boss is a long fight: this much of every blow gets through, and its own weigh more. */
+const BOSS_HIDE = 0.36;
+const BOSS_ARM = 1.6;
+const OWN_STEP = 220;
+const COLORS: Record<DamageElement, string> = { physical: "#ffe9c8", fire: "#ff9a4a", ice: "#8fe3ff", energy: "#d0b0ff", earth: "#a8e05a", holy: "#ffe08a", death: "#e07ac0" };
+
+type Spot = { x: number; y: number };
+const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+const angleOf = (from: Spot, to: Spot) => Math.atan2(to.x - from.x, to.y - from.y);
+const turnOf = (from: Spot, to: Spot): Direction => (Math.abs(to.x - from.x) > Math.abs(to.y - from.y) ? (to.x > from.x ? "east" : "west") : to.y > from.y ? "south" : "north");
+export const reachOfWeapon = (player: PlayerState): number => { const reach = player.equippedWeapon?.range ?? 1; return reach > 1 ? Math.min(7, reach + 1.5) : 1.5; };
+/** How far a spell goes from the character; what falls from the sky goes far whatever its size. */
+export const spanOf = (art: Art): number => (art.shape === "rain" || art.fx.aim ? 7.5 : art.reach);
+export const needsFoe = (art: Art): boolean => ["one", "cone", "line", "rain", "chain", "rush"].includes(art.shape) || Boolean(art.fx.aim);
+
+/** Whether a spot lies inside a shape. */
+export function covers(shape: "around" | "line" | "cone" | "rain", at: Spot, reach: number, angle: number, spot: Spot): boolean {
+  const [dx, dy] = [spot.x - at.x, spot.y - at.y];
+  const d = Math.hypot(dx, dy);
+  if (shape === "cone") return d <= reach + 0.3 && (d < 0.8 || Math.cos(Math.atan2(dx, dy) - angle) > 0.55);
+  if (shape === "line") { const along = dx * Math.sin(angle) + dy * Math.cos(angle); return along > -0.3 && along < reach + 0.3 && Math.abs(dx * Math.cos(angle) - dy * Math.sin(angle)) < 0.95; }
+  return d <= reach + 0.25;
+}
+
+/** One stretch of the fight being worked out: everything is copied first, and `done` hands back the new state. */
+class Round {
+  s: GameState;
+  b: Battle;
+  out: Happening[] = [];
+  private copied = false;
+  readonly now: number;
+  readonly env: Env;
+  constructor(prev: GameState, now: number, env: Env) {
+    this.now = now;
+    this.env = env;
+    this.s = { ...prev };
+    this.b = structuredClone(battleOf(prev));
+  }
+  get p(): PlayerState { return this.s.player; }
+  hero(change: Partial<PlayerState>): void { this.s.player = { ...this.s.player, ...change }; }
+  tell(event: Happening): void { this.out.push(event); }
+  number(at: Spot, text: string | number, color: string): void { this.tell({ kind: "number", x: at.x, y: at.y, text: String(text), color }); }
+  get(uid: string | undefined | null): MapMonster | undefined { return uid ? this.s.monsters.find((m) => m.uid === uid) : undefined; }
+  set(uid: string, change: Partial<MapMonster>): void {
+    if (!this.copied) { this.s.monsters = this.s.monsters.slice(); this.copied = true; }
+    const i = this.s.monsters.findIndex((m) => m.uid === uid);
+    if (i >= 0) this.s.monsters[i] = { ...this.s.monsters[i], ...change };
+  }
+  on(buff: keyof Battle["buffs"]): boolean { return lasts(this.b.buffs[buff], this.now); }
+  under(curse: keyof Battle["curses"]): boolean { return lasts(this.b.curses[curse], this.now); }
+  ails(uid: string, ail: Ail): boolean { return lasts(this.b.foes[uid]?.[ail], this.now); }
+  /** Everybody alive that the character could reach from where it stands. */
+  around(at: Spot, reach: number): MapMonster[] {
+    const { p } = this;
+    return this.s.monsters.filter((m) => m.hp > 0 && Math.abs(m.x - at.x) <= reach && Math.abs(m.y - at.y) <= reach && far(m, at) <= reach && inSight(m.x, m.y, p.x, p.y)).sort((a, b) => far(a, at) - far(b, at));
+  }
+  free(x: number, y: number, but?: string): boolean {
+    return isWalkable(TILE_GRID[y]?.[x]) && !stairsAt(x, y) && inSight(x, y, this.p.x, this.p.y) && !(x === this.p.x && y === this.p.y) && !this.s.monsters.some((m) => m.uid !== but && m.x === x && m.y === y);
+  }
+  schedule(coming: { at: number } & Record<string, unknown>): void { this.b.coming.push({ ...coming, id: this.b.nextId++ } as Coming); }
+
+  /** The monster turns on the player, and its own come along. */
+  rouse(monster: MapMonster, quiet = false): Mind {
+    const { now } = this;
+    let mind = this.b.foes[monster.uid];
+    if (mind) { mind.mad = now + FORGET; return mind; }
+    const nature = natureOf(monster.templateId);
+    mind = this.b.foes[monster.uid] = { mad: now + FORGET, step: now + 250, blow: now + 700 + this.env.random() * 500, trick: now + 2200 + this.env.random() * 3000 };
+    const line = lineOf(monster.templateId, 0, this.env.lang);
+    if (line && !quiet) this.tell({ kind: "say", uid: monster.uid, x: monster.x, y: monster.y, text: line });
+    if (nature.has("pack")) for (const kin of this.around(monster, 6)) if (kin.templateId === monster.templateId && !this.b.foes[kin.uid]) this.rouse(kin, true);
+    if (!this.get(this.s.activeMonsterUid)) { this.s.activeMonsterUid = monster.uid; this.tell({ kind: "start", uid: monster.uid }); }
+    return mind;
+  }
+
+  heal(share: number, quiet = false): number {
+    const { p } = this;
+    const much = Math.max(1, Math.round(p.maxHp * share * (1 + perkSum(p, "heal") / 100)));
+    const got = Math.min(p.maxHp - p.hp, much);
+    if (got > 0) this.hero({ hp: p.hp + got });
+    if (got > 0 || !quiet) this.number(p, `+${Math.max(got, 0)}`, "#6fe08a");
+    return much;
+  }
+
+  /** Takes health from a monster and, when it was the last of it, brings home the prize. */
+  harm(uid: string, raw: number, element: DamageElement, plain = false): number {
+    const monster = this.get(uid);
+    if (!monster || monster.hp <= 0) return 0;
+    const mind = this.rouse(monster);
+    const guard = this.ails(uid, "guard") && element !== "energy" ? 0.5 : 1;
+    const much = Math.max(1, Math.round(withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? BOSS_HIDE : 1) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
+    const hp = Math.max(0, monster.hp - much);
+    this.number(monster, guard < 1 ? `${much} ⛨` : much, plain ? "#ffd9a0" : COLORS[element]);
+    this.set(uid, { hp });
+    if (hp > 0) {
+      if (hp < monster.maxHp * 0.35 && monster.hp >= monster.maxHp * 0.35) { const line = lineOf(monster.templateId, 1, this.env.lang); if (line) this.tell({ kind: "say", uid, x: monster.x, y: monster.y, text: line }); }
+      return much;
+    }
+    this.tell({ kind: "burst", x: monster.x, y: monster.y, element, color: "#d8c8b0", size: 1 });
+    this.buried(uid, mind);
+    if (uid.includes("~")) this.s = { ...this.s, monsters: this.s.monsters.filter((m) => m.uid !== uid) };
+    else this.s = { ...this.env.fell(this.s, { ...monster, hp: 0 }) };
+    this.copied = false;
+    if (this.s.activeMonsterUid === uid || !this.get(this.s.activeMonsterUid)) this.s.activeMonsterUid = null;
+    return much;
+  }
+  private buried(uid: string, mind: Mind): void {
+    delete this.b.foes[uid];
+    if (this.b.chase === uid) this.b.chase = undefined;
+    this.b.coming = this.b.coming.filter((c) => !("uid" in c) || c.uid !== uid);
+    if (mind.called) for (const m of this.s.monsters) if (m.uid.startsWith(`${uid}~`)) this.b.foes[m.uid] = { mad: this.now + FORGET, step: this.now, blow: this.now + 1000, trick: Infinity };
+  }
+
+  /** One spell on one monster. */
+  strike(uid: string, art: Art, share = 1): void {
+    const monster = this.get(uid);
+    if (!monster || monster.hp <= 0) return;
+    const { fx } = art;
+    const boss = MONSTERS[monster.templateId].boss === true;
+    const mind = this.rouse(monster);
+    let raw = unitOf(this.p) * art.power * share * (0.9 + this.env.random() * 0.2) * (this.on("rage") ? 1.5 : 1) * (this.under("sap") ? 0.75 : 1);
+    if (fx.exec && monster.hp < monster.maxHp * 0.35) raw *= 2;
+    if (art.power > 0 && art.shape !== "rush" && this.on("next")) { raw *= 2; this.b.buffs.next = 0; }
+    if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4; mind.dot = undefined; }
+    const done = raw > 0 ? this.harm(uid, raw, art.element) : 0;
+    if (fx.drain && done > 0) this.gulp(done * 0.35);
+    this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: art.slot >= 3 ? 2 : 1, uid });
+    if (!this.get(uid)) return;
+    const { now } = this;
+    if (fx.dot) mind.dot = { until: now + 4200, next: now + 1000, each: unitOf(this.p) * 0.2 * fx.dot, color: art.color };
+    for (const ail of ["slow", "weak", "mark"] as const) if (fx[ail]) mind[ail] = now + 4000;
+    for (const ail of ["stun", "root", "blind"] as const) if (fx[ail]) mind[ail] = Math.max(mind[ail] ?? 0, now + fx[ail]! * (boss ? 400 : 1000));
+    if (fx.stun) this.b.coming = this.b.coming.filter((c) => c.kind !== "trick" || c.uid !== uid);
+    if (fx.fear && !boss) mind.fear = now + 1600;
+    if ((fx.push || fx.pull) && !boss) this.shove(monster, fx.push ? 2 : -3);
+  }
+  gulp(much: number): void { const got = Math.min(this.p.maxHp - this.p.hp, Math.round(much)); if (got > 0) { this.hero({ hp: this.p.hp + got }); this.number(this.p, `+${got}`, "#6fe08a"); } }
+  /** Pushed away, or pulled when `by` is negative, one tile at a time until something is in the way. */
+  shove(monster: MapMonster, by: number): void {
+    let at: Spot = { x: monster.x, y: monster.y };
+    for (let i = 0; i < Math.abs(by); i += 1) {
+      const a = by > 0 ? angleOf(this.p, at) : angleOf(at, this.p);
+      const next = { x: at.x + Math.round(Math.sin(a)), y: at.y + Math.round(Math.cos(a)) };
+      if (!this.free(next.x, next.y, monster.uid) || (by < 0 && chebyshev(at.x, at.y, this.p.x, this.p.y) <= 1)) break;
+      at = next;
+    }
+    this.set(monster.uid, at);
+  }
+
+  /** A blow of a monster on the player. */
+  wound(uid: string | null, share: number, trick?: Trick): void {
+    const { p, now, b } = this;
+    if (p.dead || p.hp <= 0) return;
+    const monster = this.get(uid);
+    const tpl = monster ? MONSTERS[monster.templateId] : null;
+    if (uid && this.ails(uid, "blind")) return this.number(p, this.env.lang === "pt" ? "errou" : "missed", "#dfe8f4");
+    const element = trick?.magic ? tpl?.magic?.element : undefined;
+    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? BOSS_ARM : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
+    if (uid && this.ails(uid, "weak")) much *= 0.65;
+    if (monster && natureOf(monster.templateId).has("rage") && monster.hp < monster.maxHp * 0.4) much *= 1.3;
+    if (this.on("shield")) much *= 0.5;
+    if (b.zones.some((z) => ARTS[z.art].fx.guard && far(z, p) <= ARTS[z.art].reach)) much *= 0.5;
+    if (this.on("reflect") && uid) { this.harm(uid, much * 1.4 + unitOf(p) * 0.3, "earth"); much *= 0.65; }
+    this.lose(Math.max(1, Math.round(much)), uid);
+    if (this.p.dead) return;
+    const trained = trainShielding(this.p, this.env.lang);
+    this.s.player = trained.player;
+    if (monster && natureOf(monster.templateId).has("leech") && this.get(uid!)) this.set(uid!, { hp: Math.min(monster.maxHp, this.get(uid!)!.hp + Math.round(monster.maxHp * 0.03)) });
+    const poison = (each: number, color: string): Wound => ({ until: now + 4200, next: now + 1000, each, color });
+    if (trick?.does === "burn") b.dot = poison(p.maxHp * 0.022, "#ff9a4a");
+    if (trick?.does === "poison" || (!trick && monster && natureOf(monster.templateId).has("venom") && this.env.random() < 0.35)) b.dot = poison(p.maxHp * 0.018, "#a8e05a");
+    if (trick?.does === "root") b.curses.root = now + 1500;
+    if (trick?.does === "mute") b.curses.mute = now + 2200;
+    if (trick?.does === "sap") b.curses.sap = now + 4000;
+    if (trick?.does === "drain") this.hero({ mana: Math.max(0, this.p.mana - Math.round(p.maxMana * 0.18)) });
+    if (trick?.does === "dispel") for (const buff of ["shield", "reflect", "rage", "haste"] as const) b.buffs[buff] = 0;
+  }
+  /** Grey life goes first. */
+  lose(much: number, uid: string | null): void {
+    const { p } = this;
+    const grey = Math.min(p.overheal ?? 0, much);
+    let hp = p.hp - (much - grey);
+    if (hp <= 0 && this.on("undying")) hp = 1;
+    this.number(p, `-${much}`, "#ff6a5a");
+    this.tell({ kind: "sound", what: "hurt" });
+    this.hero({ hp: Math.max(0, hp), ...(p.overheal ? { overheal: p.overheal - grey } : {}) });
+    if (hp <= 0) { this.b = { ...structuredClone(battleOf({})), ready: this.b.ready, nextId: this.b.nextId }; this.s.activeMonsterUid = null; this.tell({ kind: "dead", uid }); this.hero({ dead: true }); }
+  }
+  leap(to: Spot): void { this.tell({ kind: "burst", x: this.p.x, y: this.p.y, element: "energy", color: "#dfe8ff", size: 1 }); this.hero({ x: to.x, y: to.y }); this.tell({ kind: "burst", x: to.x, y: to.y, element: "energy", color: "#dfe8ff", size: 1 }); }
+  beside(foe: Spot, behind = false): Spot | null {
+    const a = angleOf(this.p, foe);
+    const spots = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: foe.x + dx, y: foe.y + dy })).filter((t) => (t.x === this.p.x && t.y === this.p.y) || (this.free(t.x, t.y) && canStepOn(this.p, t.x, t.y)));
+    const score = (t: Spot) => (behind ? -1 : 1) * ((t.x - foe.x) * Math.sin(a) + (t.y - foe.y) * Math.cos(a));
+    return spots.sort((s, t) => score(s) - score(t))[0] ?? null;
+  }
+  after(ms: number, coming: Record<string, unknown>): void { this.schedule({ at: this.now + ms, ...coming }); }
+}
+
+/** Turns on who the spells and the plain attack go to. */
+export function aimAt(prev: GameState, uid: string, now: number, env: Env): { state: GameState; out: Happening[] } {
+  const r = new Round(prev, now, env);
+  const monster = r.get(uid);
+  if (!monster || r.p.dead) return { state: prev, out: [] };
+  r.s.activeMonsterUid = uid;
+  r.b.chase = uid;
+  return done(r);
+}
+/** The next monster in reach of the eye, for whoever plays with the keyboard. */
+export function nextTarget(state: GameState): string | null {
+  const { player } = state;
+  const near = state.monsters.filter((m) => m.hp > 0 && inSight(m.x, m.y, player.x, player.y) && far(m, player) < 10 && sees(player.x, player.y, m.x, m.y)).sort((a, b) => far(a, player) - far(b, player));
+  if (near.length === 0) return null;
+  return near[(near.findIndex((m) => m.uid === state.activeMonsterUid) + 1) % near.length].uid;
+}
+
+const done = (r: Round): { state: GameState; out: Happening[] } => ({ state: { ...r.s, battle: r.b }, out: r.out });
+const refuse = (prev: GameState, pt: string, en: string, lang: Lang): Cast => ({ ok: false, state: prev, out: [{ kind: "sound", what: "blocked" }], why: lang === "pt" ? pt : en });
+export interface Cast { ok: boolean; state: GameState; out: Happening[]; why?: string }
+
+/** Casts a spell of the bar. Too far away, it is kept in mind and cast on arrival: nobody loses a spell for one step. */
+export function cast(prev: GameState, artId: string, now: number, env: Env): Cast {
+  const { player } = prev;
+  const art = ARTS[artId];
+  const pt = env.lang === "pt";
+  if (!art || player.dead) return { ok: false, state: prev, out: [] };
+  if (!kit(player).some((entry) => entry?.id === artId)) return refuse(prev, `${art.name} não está na sua barra. Abra Magias para trocar.`, `${art.name} is not on your bar. Open Spells to change it.`, env.lang);
+  const b = battleOf(prev);
+  const wait = Math.max(b.ready[artId] ?? 0, art.slot > 3 || art.shape === "self" ? 0 : b.breath) - now;
+  // Voice takes a moment: a spell asked for a little too early still comes out.
+  if (wait > 700) return refuse(prev, `${art.name}: espere ${Math.ceil(wait / 1000)} s.`, `${art.name}: wait ${Math.ceil(wait / 1000)} s.`, env.lang);
+  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId } }, out: [] };
+  if (lasts(b.curses.mute, now) && art.slot < 4) return refuse(prev, "Você está em silêncio por um instante.", "You are silenced for a moment.", env.lang);
+  const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
+  if (player.mana < cost) return refuse(prev, `Falta mana para ${art.name}: ${cost} MP.`, `Not enough mana for ${art.name}: ${cost} MP.`, env.lang);
+  const r = new Round(prev, now, env);
+  const { fx } = art;
+  let foe = r.get(prev.activeMonsterUid);
+  if (needsFoe(art)) {
+    if (!foe || far(foe, player) > 12) foe = r.around(player, 9).find((m) => sees(player.x, player.y, m.x, m.y));
+    if (!foe) return refuse(prev, "Nenhum monstro por perto.", "No monster nearby.", env.lang);
+    r.s.activeMonsterUid = foe.uid;
+    if (far(foe, player) > spanOf(art) + 0.3 || !sees(player.x, player.y, foe.x, foe.y)) {
+      r.b.wanted = artId;
+      r.b.chase = foe.uid;
+      return { ...done(r), ok: false };
+    }
+  }
+  r.b.wanted = undefined;
+  r.b.ready[artId] = now + art.wait * 1000;
+  if (art.slot < 4 && art.shape !== "self") r.b.breath = now + BREATH;
+  r.b.buffs.hide = 0;
+  const trained = trainMagic({ ...player, mana: player.mana - cost }, cost, env.lang);
+  r.s.player = trained.player;
+  for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
+  if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
+  if (foe) r.hero({ facing: turnOf(player, foe) });
+  r.tell({ kind: "cast", art });
+  r.tell({ kind: "log", tone: "combat", text: pt ? `Você lançou ${art.name}.` : `You cast ${art.name}.` });
+  const at = { x: player.x, y: player.y };
+  const angle = foe ? angleOf(player, foe) : 0;
+  if (art.shape === "one") {
+    if (art.reach <= 2) r.strike(foe!.uid, art);
+    else { const ms = 90 + far(foe!, player) * 45; r.tell({ kind: "bolt", art: art.id, from: at, to: foe!, element: art.element, color: art.color, ms }); r.after(ms, { kind: "hit", art: art.id, uid: foe!.uid, from: at }); }
+  } else if (art.shape === "cone" || art.shape === "line" || art.shape === "around") {
+    r.tell({ kind: "ground", shape: art.shape, ...at, reach: art.reach, angle, color: art.color, ms: 450 });
+    for (const m of r.around(at, art.reach + 0.6)) if (covers(art.shape, at, art.reach, angle, m) && sees(at.x, at.y, m.x, m.y)) r.strike(m.uid, art);
+  } else if (art.shape === "rain") {
+    const ms = (fx.late ?? 0.35) * 1000;
+    r.tell({ kind: "ground", shape: "around", x: foe!.x, y: foe!.y, reach: art.reach, angle: 0, color: art.color, ms });
+    r.after(ms, { kind: "land", art: art.id, x: foe!.x, y: foe!.y });
+  } else if (art.shape === "chain") {
+    const list = [foe!];
+    while (list.length < (fx.n ?? 1)) {
+      const last = list[list.length - 1];
+      const next = r.around(last, 4.2).find((m) => !list.some((seen) => seen.uid === m.uid));
+      if (!next) break;
+      list.push(next);
+    }
+    list.forEach((m, i) => { const from = i === 0 ? at : list[i - 1]; r.tell({ kind: "bolt", art: art.id, from: { x: from.x, y: from.y }, to: m, element: art.element, color: art.color, ms: 90 + i * 110 }); r.after(60 + i * 110, { kind: "hit", art: art.id, uid: m.uid, from, visit: Boolean(fx.visit) }); });
+  } else if (art.shape === "rush") {
+    const spot = r.beside(foe!, Boolean(fx.behind));
+    if (spot) r.leap(spot);
+    r.hero({ facing: turnOf(r.p, foe!) });
+    if (fx.splash) { r.tell({ kind: "ground", shape: "around", x: r.p.x, y: r.p.y, reach: 2, angle: 0, color: art.color, ms: 400 }); for (const m of r.around(r.p, 2.2)) r.strike(m.uid, art); } else r.strike(foe!.uid, art);
+  } else if (art.shape === "back") {
+    const near = r.around(player, 8)[0];
+    const a = near ? angleOf(near, player) : { north: 0, south: Math.PI, east: -Math.PI / 2, west: Math.PI / 2 }[player.facing];
+    let spot: Spot | null = null;
+    for (let d = art.reach; d > 1 && !spot; d -= 0.5) for (const turn of [0, 0.5, -0.5, 1, -1]) { const t = { x: Math.round(player.x + Math.sin(a + turn) * d), y: Math.round(player.y + Math.cos(a + turn) * d) }; if (!spot && r.free(t.x, t.y) && canStepOn(player, t.x, t.y) && sees(player.x, player.y, t.x, t.y)) spot = t; }
+    if (spot) r.leap(spot);
+    r.b.curses.root = 0;
+    r.b.chase = undefined;
+  } else if (art.shape === "zone") {
+    const center = fx.aim ? foe! : player;
+    r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000, next: now + 150 });
+  } else if (art.shape === "ally") {
+    for (let i = 0; i < (fx.n ?? 1); i += 1) {
+      const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: player.x + dx, y: player.y + dy })).find((t) => r.free(t.x, t.y) && !r.b.pets.some((pet) => pet.x === t.x && pet.y === t.y)) ?? at;
+      r.b.pets.push({ id: `pet${r.b.nextId++}`, art: art.id, look: fx.pet ?? "wolf", ...spot, until: now + 11000, step: now + 300, blow: now + 500 + i * 250 });
+    }
+  }
+  own(r, art);
+  return { ...done(r), ok: true };
+}
+
+/** The part of a spell that falls on the character. */
+function own(r: Round, art: Art): void {
+  const { fx } = art;
+  if (art.shape !== "zone" && fx.heal) { const amount = r.heal(fx.heal); r.tell({ kind: "aid", art, amount, reach: art.shape === "around" ? art.reach : 0 }); }
+  if (fx.pay) { const much = Math.round(r.p.maxHp * fx.pay); r.hero({ hp: Math.max(1, r.p.hp - much) }); r.number(r.p, `-${much}`, "#ff6a5a"); }
+  for (const buff of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide"] as const) if (fx[buff]) r.b.buffs[buff] = r.now + fx[buff]! * 1000;
+  if (fx.next) r.b.buffs.next = r.now + 6000;
+  if (fx.haste) { r.b.curses = {}; r.b.dot = undefined; }
+  if (fx.hide) { r.b.foes = {}; r.b.coming = r.b.coming.filter((c) => c.kind !== "trick"); r.s.activeMonsterUid = null; }
+}
+
+const quiet = (b: Battle, now: number) => Object.keys(b.foes).length === 0 && b.zones.length === 0 && b.coming.length === 0 && b.pets.length === 0 && !b.wanted && !b.chase && !lasts(b.buffs.regen, now) && !b.dot;
+
+/** Everything that happened since the last time: some ten times a second. Returns the same state when nothing did. */
+export function pulse(prev: GameState, now: number, env: Env): { state: GameState; out: Happening[] } {
+  const { player } = prev;
+  const b0 = battleOf(prev);
+  if (player.dead || prev.hunt) return { state: prev, out: [] };
+  const safe = isCityZone(player.x, player.y);
+  const hidden = lasts(b0.buffs.hide, now);
+  // Who sees the player? Nobody bothers with somebody far above them.
+  const seers = safe || hidden ? [] : prev.monsters.filter((m) => m.hp > 0 && !b0.foes[m.uid] && Math.abs(m.x - player.x) <= 7 && Math.abs(m.y - player.y) <= 7 && !env.others?.(m.uid) && player.level < MONSTERS[m.templateId].level + 7 && far(m, player) <= natureOf(m.templateId).sight && inSight(m.x, m.y, player.x, player.y) && sees(m.x, m.y, player.x, player.y));
+  if (seers.length === 0 && quiet(b0, now)) return { state: prev, out: [] };
+
+  const r = new Round(prev, now, env);
+  const { b } = r;
+  for (const m of seers) r.rouse(m);
+
+  // What the player feels
+  if (b.tick <= now) {
+    b.tick = now + 1000;
+    if (r.on("regen")) r.heal(0.07, true);
+    if (r.p.mana < r.p.maxMana) r.hero({ mana: Math.min(r.p.maxMana, r.p.mana + Math.max(1, Math.round(r.p.maxMana * 0.018))) });
+  }
+  if (b.dot) { if (b.dot.next <= now) { const { each } = b.dot; b.dot.next += 1000; r.lose(Math.max(1, Math.round(each)), null); } if (b.dot && b.dot.until <= now) b.dot = undefined; }
+  if (r.p.dead) return done(r);
+
+  // What was on its way
+  const due = b.coming.filter((c) => c.at <= now).sort((x, y) => x.at - y.at);
+  b.coming = b.coming.filter((c) => c.at > now);
+  for (const c of due) { if (r.p.dead) break; arrive(r, c); }
+  if (r.p.dead) return done(r);
+
+  for (const z of [...r.b.zones]) runZone(r, z);
+  hands(r);
+  for (const pet of [...r.b.pets]) runPet(r, pet);
+  for (const uid of Object.keys(r.b.foes)) { if (r.p.dead) break; live(r, uid); }
+  if (r.p.dead) return done(r);
+  if (!r.get(r.s.activeMonsterUid)) {
+    const next = Object.keys(r.b.foes).map((uid) => r.get(uid)).filter((m): m is MapMonster => m !== undefined && far(m, r.p) < 9).sort((x, y) => far(x, r.p) - far(y, r.p))[0];
+    r.s.activeMonsterUid = next?.uid ?? null;
+  }
+  return done(r);
+}
+
+function arrive(r: Round, c: Coming): void {
+  if (c.kind === "hit") {
+    const m = r.get(c.uid);
+    if (!m) return;
+    if (c.plain) { const raw = unitOf(r.p) * 0.6 * (SWING / 1800) * (0.85 + r.env.random() * 0.3) * (r.on("rage") ? 1.5 : 1) * (1 + perkSum(r.p, "basic") / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
+    if (c.visit) { const spot = r.beside(m); if (spot) { r.leap(spot); r.hero({ facing: turnOf(r.p, m) }); } }
+    r.strike(c.uid, ARTS[c.art]);
+  } else if (c.kind === "land") {
+    const art = ARTS[c.art];
+    r.tell({ kind: "burst", x: c.x, y: c.y, element: art.element, color: art.color, size: 3 });
+    for (const m of r.around(c, art.reach + 0.25)) r.strike(m.uid, art);
+  } else {
+    const m = r.get(c.uid);
+    const mind = r.b.foes[c.uid];
+    if (!m || !mind || r.ails(c.uid, "stun")) return;
+    const { trick } = c;
+    const shape = trick.shape === "rain" ? "around" : trick.shape;
+    r.tell({ kind: "ground", shape, x: c.x, y: c.y, reach: trick.reach, angle: c.angle, color: "#ffb03a", ms: 260, foe: true });
+    r.tell({ kind: "burst", x: c.x, y: c.y, element: trick.magic ? (MONSTERS[m.templateId].magic?.element ?? "fire") : "physical", color: "#ffb03a", size: 2 });
+    if (trick.dash) { let at: Spot = m; for (let i = 0; i < trick.reach; i += 1) { const t = { x: Math.round(m.x + Math.sin(c.angle) * (i + 1)), y: Math.round(m.y + Math.cos(c.angle) * (i + 1)) }; if (!r.free(t.x, t.y, m.uid)) break; at = t; } r.set(m.uid, { x: at.x, y: at.y }); }
+    if (covers(shape, c, trick.reach, c.angle, r.p) && sees(c.x, c.y, r.p.x, r.p.y)) r.wound(c.uid, trick.power, trick);
+    if (trick.boom) { const left = r.get(c.uid); if (left) r.harm(c.uid, left.hp + 1, "fire"); }
+    mind.blow = Math.max(mind.blow, r.now + 700);
+  }
+}
+
+function runZone(r: Round, zone: Zone): void {
+  const art = ARTS[zone.art];
+  const { now } = r;
+  if (art.fx.follow) { zone.x = r.p.x; zone.y = r.p.y; }
+  if (zone.next <= now) {
+    zone.next = now + 500;
+    for (const m of r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
+    if (art.fx.bless && far(zone, r.p) <= art.reach) { const amount = r.heal(0.025, true); r.tell({ kind: "aid", art, amount, reach: art.reach }); }
+  }
+  if (zone.until <= now) r.b.zones = r.b.zones.filter((z) => z.id !== zone.id);
+}
+
+/** The plain attack goes on by itself, also while walking; a spell waiting for its reach walks up first. */
+function hands(r: Round): void {
+  const { b, now } = r;
+  const reach = reachOfWeapon(r.p);
+  const wanted = b.wanted ? ARTS[b.wanted] : null;
+  const foe = r.get(r.s.activeMonsterUid);
+  if (wanted) {
+    const wait = Math.max(b.ready[wanted.id] ?? 0, wanted.slot > 3 || wanted.shape === "self" ? 0 : b.breath) - now;
+    const close = !needsFoe(wanted) || (foe && far(foe, r.p) <= spanOf(wanted) + 0.3 && sees(r.p.x, r.p.y, foe.x, foe.y));
+    if (close && wait <= 0) {
+      const { state, out, ok } = cast({ ...r.s, battle: { ...b, wanted: undefined } }, wanted.id, now, r.env);
+      r.s = { ...state };
+      r.b = structuredClone(battleOf(state));
+      r.out.push(...out);
+      if (!ok) r.b.wanted = undefined;
+      return;
+    }
+    if (!foe && needsFoe(wanted)) b.wanted = undefined;
+  }
+  if (!foe) { b.chase = undefined; return; }
+  const apart = far(foe, r.p);
+  if (apart > 13) { r.s.activeMonsterUid = null; b.chase = undefined; b.wanted = undefined; return; }
+  const goal = wanted && needsFoe(wanted) ? spanOf(wanted) : reach;
+  const seen = sees(r.p.x, r.p.y, foe.x, foe.y);
+  if (b.chase === foe.uid && (apart > goal + 0.2 || !seen) && b.step <= now && !r.under("root")) {
+    const next = stepMonsterToward({ ...foe, uid: "me", x: r.p.x, y: r.p.y }, foe, r.s.monsters);
+    if ((next.x !== r.p.x || next.y !== r.p.y) && canStepOn(r.p, next.x, next.y) && !stairsAt(next.x, next.y)) {
+      r.hero({ x: next.x, y: next.y, facing: turnOf(r.p, next) });
+      b.step = now + (r.on("haste") ? OWN_STEP * 0.65 : OWN_STEP);
+    }
+  }
+  if (apart <= reach + 0.05 && seen && b.swing <= now && (b.foes[foe.uid] || b.chase === foe.uid)) {
+    b.swing = now + SWING * (r.on("haste") ? 0.6 : 1);
+    b.buffs.hide = 0;
+    const trained = trainWeaponSkill(r.p, r.env.lang);
+    r.s.player = trained.player;
+    for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
+    if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
+    r.hero({ facing: turnOf(r.p, foe) });
+    r.tell({ kind: "swing" });
+    const ms = reach > 2 ? 80 + apart * 40 : 120;
+    if (reach > 2) r.tell({ kind: "bolt", from: { x: r.p.x, y: r.p.y }, to: foe, element: r.p.equippedWeapon?.element ?? "physical", color: "#ffe9b0", ms });
+    r.after(ms, { kind: "hit", art: "vita", uid: foe.uid, from: { x: r.p.x, y: r.p.y }, plain: true });
+  }
+}
+
+function runPet(r: Round, pet: Pet): void {
+  const { now } = r;
+  if (pet.until <= now) { r.tell({ kind: "burst", x: pet.x, y: pet.y, element: "energy", color: "#ffffff", size: 1 }); r.b.pets = r.b.pets.filter((entry) => entry.id !== pet.id); return; }
+  const foe = r.get(r.s.activeMonsterUid) ?? r.around(pet, 7).find((m) => r.b.foes[m.uid]);
+  if (foe && chebyshev(foe.x, foe.y, pet.x, pet.y) <= 1) {
+    if (pet.blow > now) return;
+    pet.blow = now + 1100;
+    pet.west = foe.x < pet.x;
+    r.strike(foe.uid, ARTS[pet.art]);
+    // A bear holds what it bites.
+    if (pet.look === "bear") { const mind = r.b.foes[foe.uid]; if (mind) mind.bait = { id: pet.id, until: now + 3000 }; }
+  } else if (pet.step <= now) {
+    const goal = foe ?? (far(pet, r.p) > 2.5 ? r.p : null);
+    if (!goal) return;
+    pet.step = now + 230;
+    const next = stepMonsterToward({ uid: pet.id, templateId: "wolf", x: pet.x, y: pet.y, hp: 1, maxHp: 1 }, goal, r.s.monsters);
+    pet.west = next.x < pet.x || (next.x === pet.x && pet.west);
+    pet.x = next.x;
+    pet.y = next.y;
+  }
+}
+
+const SERVANTS: [number, string][] = [[24, "ash_hound"], [17, "cinder_bones"], [11, "skeleton"], [6, "goblin"], [0, "rat"]];
+/** One monster, by its own clock. */
+function live(r: Round, uid: string): void {
+  const { b, now, env } = r;
+  const mind = b.foes[uid];
+  const m = r.get(uid);
+  if (!mind) return;
+  if (!m || m.hp <= 0) { delete b.foes[uid]; return; }
+  if (mind.dot) { if (mind.dot.next <= now) { const { each, color } = mind.dot; mind.dot.next += 1000; const before = b.foes[uid]?.mad; r.harm(uid, each, color === "#ff4a5e" ? "physical" : "earth", true); if (!r.get(uid)) return; mind.mad = before ?? mind.mad; } if (mind.dot && mind.dot.until <= now) mind.dot = undefined; }
+  const tpl = MONSTERS[m.templateId];
+  const nature = natureOf(m.templateId);
+  const boss = tpl.boss === true;
+  const bait = mind.bait && mind.bait.until > now ? b.pets.find((pet) => pet.id === mind.bait!.id) : undefined;
+  const goal: Spot = bait ?? r.p;
+  const apart = far(m, goal);
+  // Out of sight for a while, or behind the walls of a city: it gives up and walks home.
+  if (isCityZone(r.p.x, r.p.y) || !inSight(m.x, m.y, r.p.x, r.p.y) || (mind.mad <= now && apart > nature.sight + 2)) {
+    if (mind.mad <= now || isCityZone(r.p.x, r.p.y)) { delete b.foes[uid]; if (r.s.activeMonsterUid === uid) r.s.activeMonsterUid = null; if (uid.includes("~")) r.s.monsters = r.s.monsters.filter((entry) => entry.uid !== uid); }
+    return;
+  }
+  // Around one person there is no room for everybody to swing at once.
+  const crowd = 1 + 0.3 * Math.min(5, Object.keys(b.foes).length - 1);
+  if (apart < 7) mind.mad = Math.max(mind.mad, now + 3000);
+  if (env.others?.(uid) || r.ails(uid, "stun")) return;
+  const pace = nature.pace * (r.ails(uid, "slow") ? 1.8 : 1) * (nature.has("rage") && m.hp < m.maxHp * 0.4 ? 0.8 : 1);
+  const step = (to: { x: number; y: number }): boolean => {
+    if (r.ails(uid, "root") || mind.step > now || (to.x === m.x && to.y === m.y) || !r.free(to.x, to.y, uid) || isCityZone(to.x, to.y)) return false;
+    mind.step = now + pace;
+    r.set(uid, { x: to.x, y: to.y });
+    return true;
+  };
+  /** Walking backwards is slow work, so whoever keeps away can still be caught. */
+  function retreat(): void { if (mind.step > now) return; drift((t) => far(t, goal)); if (mind.step > now) mind.step = now + pace * 2.1; }
+  /** The free tile beside it that suits best. */
+  const drift = (score: (t: Spot) => number) => { if (mind.step > now) return; const best = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).filter((t) => r.free(t.x, t.y, uid) && !isCityZone(t.x, t.y)).sort((s, t) => score(t) - score(s))[0]; if (best) step(best); };
+  const approach = () => { if (mind.step > now) return; const next = stepMonsterToward(m, goal, r.s.monsters); if (!step(next)) { mind.step = now + 200; drift((t) => -far(t, goal)); } };
+
+  if (r.ails(uid, "fear")) return drift((t) => far(t, r.p));
+  if (nature.has("skittish") && !mind.fled && m.hp < m.maxHp * 0.3) { mind.fled = true; mind.fear = now + 2600; return; }
+  if (nature.has("volatile") && !mind.fuse && m.hp < m.maxHp * 0.25) {
+    mind.fuse = true;
+    mind.stun = 0;
+    const trick: Trick = { shape: "around", reach: 2.4, power: 3, boom: true, does: "burn" };
+    r.tell({ kind: "ground", shape: "around", x: m.x, y: m.y, reach: trick.reach, angle: 0, color: "#ff3a24", ms: 1600, foe: true });
+    r.after(1600, { kind: "trick", uid, trick, x: m.x, y: m.y, angle: 0 });
+    mind.root = now + 1600;
+    mind.trick = Infinity;
+    return;
+  }
+  if (b.coming.some((c) => c.kind === "trick" && c.uid === uid)) return;
+
+  if (mind.trick <= now) {
+    const pauses = (boss ? 3800 : 6500) + env.random() * 2500;
+    if (nature.has("mend") && m.hp < m.maxHp * 0.6 && env.random() < 0.6) { const got = Math.round(m.maxHp * 0.08); r.set(uid, { hp: Math.min(m.maxHp, m.hp + got) }); r.number(m, `+${got}`, "#6fe08a"); mind.trick = now + pauses; return; }
+    if (nature.has("tend")) { const hurt = r.around(m, 6).find((kin) => kin.uid !== uid && kin.hp < kin.maxHp * 0.8); if (hurt) { const got = Math.round(hurt.maxHp * 0.12); r.set(hurt.uid, { hp: Math.min(hurt.maxHp, hurt.hp + got) }); r.number(hurt, `+${got}`, "#6fe08a"); mind.trick = now + pauses; return; } }
+    if (nature.has("summon") && (mind.called ?? 0) < (boss ? 4 : 2) && r.s.monsters.filter((o) => o.uid.startsWith(`${uid}~`)).length < 2) {
+      const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).find((t) => r.free(t.x, t.y));
+      if (spot) {
+        mind.called = (mind.called ?? 0) + 1;
+        const templateId = SERVANTS.find(([level]) => tpl.level >= level)![1];
+        const maxHp = Math.round(m.maxHp * 0.12);
+        r.s.monsters = [...r.s.monsters, { uid: `${uid}~${b.nextId++}`, templateId, ...spot, hp: maxHp, maxHp }];
+        r.tell({ kind: "burst", ...spot, element: "death", color: "#b070ff", size: 2 });
+        r.rouse(r.s.monsters[r.s.monsters.length - 1], true);
+        mind.trick = now + pauses;
+        return;
+      }
+    }
+    if (nature.has("guard") && !r.ails(uid, "guard") && env.random() < 0.45) { mind.guard = now + 2600; r.number(m, "⛨", "#cfe0ff"); mind.trick = now + pauses; return; }
+    if (nature.has("blink") && apart > 2.2 && apart < 8) { const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: goal.x + dx, y: goal.y + dy })).find((t) => r.free(t.x, t.y, uid)); if (spot) { r.tell({ kind: "burst", x: m.x, y: m.y, element: "death", color: "#8a6fd0", size: 1 }); r.set(uid, spot); r.tell({ kind: "burst", ...spot, element: "death", color: "#8a6fd0", size: 1 }); mind.blow = now + 500; mind.trick = now + pauses; return; } }
+    const usable = nature.tricks.filter((t) => (t.shape === "around" ? apart <= t.reach + 0.5 : t.dash ? apart > 1.6 && apart <= t.reach + 1 : apart <= (t.shape === "rain" ? 7 : t.reach)) && sees(m.x, m.y, goal.x, goal.y));
+    const trick = usable[Math.floor(env.random() * usable.length)];
+    if (trick) {
+      const angle = angleOf(m, goal);
+      const at = trick.shape === "rain" ? { x: goal.x, y: goal.y } : { x: m.x, y: m.y };
+      const ms = trick.shape === "rain" ? 1000 : boss ? 1050 : 850;
+      r.tell({ kind: "ground", shape: trick.shape === "rain" ? "around" : trick.shape, ...at, reach: trick.reach, angle, color: "#ff3a24", ms, foe: true });
+      r.after(ms, { kind: "trick", uid, trick, ...at, angle });
+      mind.trick = now + pauses;
+      return;
+    }
+    mind.trick = now + 600;
+  }
+
+  const next = chebyshev(m.x, m.y, goal.x, goal.y) <= 1;
+  const strike = (): boolean => {
+    if (mind.blow > now) return false;
+    mind.blow = now + nature.every * crowd * (r.ails(uid, "slow") ? 1.4 : 1) * (0.9 + env.random() * 0.2);
+    r.tell({ kind: "bolt", from: { x: m.x, y: m.y }, to: { x: goal.x, y: goal.y }, element: "physical", color: "", ms: 0 });
+    if (!bait) r.wound(uid, 1);
+    return true;
+  };
+  switch (nature.temper) {
+    case "archer":
+      if (apart < 2.6 && !r.ails(uid, "root")) retreat();
+      else if (apart > 5.5 || !sees(m.x, m.y, goal.x, goal.y)) approach();
+      if (mind.blow <= now && apart <= 6.5 && sees(m.x, m.y, goal.x, goal.y)) {
+        mind.blow = now + nature.every * crowd * 1.15;
+        const element = nature.has("caster") ? (tpl.magic?.element ?? "energy") : "physical";
+        r.tell({ kind: "bolt", from: { x: m.x, y: m.y }, to: { x: goal.x, y: goal.y }, element, color: COLORS[element], ms: 90 + apart * 40 });
+        if (!bait) r.wound(uid, 0.75, nature.has("caster") ? { shape: "line", reach: 7, power: 1, magic: true } : undefined);
+      }
+      return;
+    case "raider":
+      if (mind.blow > now + 400) return apart < 2.4 ? retreat() : undefined;
+      if (next) strike(); else approach();
+      return;
+    case "hunter":
+      if (next) { if (!strike() && env.random() < 0.05) drift((t) => (chebyshev(t.x, t.y, goal.x, goal.y) <= 1 ? 1 : 0)); return; }
+      // The second one of the pack comes from the other side.
+      if (apart < 4 && Object.keys(b.foes).some((id) => id < uid && r.get(id)?.templateId === m.templateId)) { const turn = angleOf(goal, m) + (uid.length % 2 ? 0.9 : -0.9); return drift((t) => -far(t, { x: goal.x + Math.sin(turn) * 1.2, y: goal.y + Math.cos(turn) * 1.2 })); }
+      return approach();
+    case "flitter":
+      if (next && strike()) return;
+      if (apart > 3.5) return approach();
+      return drift(() => env.random() - (0.25 * apart));
+    default:
+      if (next) strike(); else approach();
+  }
+}
+export const farBetween = far;

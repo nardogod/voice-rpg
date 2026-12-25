@@ -1,82 +1,31 @@
+import { battleOf, fighting, lasts } from "../../game/battle/state";
+import { aim } from "./battle";
 import { openGroupChest } from "../../game/adventure/groupChest";
-import { callPack } from "./pack";
-import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
 import { leaveInTime, openChest } from "../../game/adventure/crawl";
-import { MAP_H, MAP_W, MONSTERS, npcAt, REGIONS, TILE_GRID, stairsAt } from "../../game/content/data";
-import { getZoneAt, getZoneName, isWalkable } from "../../game/helpers";
-import { playBlockedSfx, playHealSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { npcAt, REGIONS, TILE_GRID, stairsAt } from "../../game/content/data";
+import { getZoneAt, getZoneName } from "../../game/helpers";
+import { playHealSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
 import { takeAt } from "../../game/player/ground";
 import { describe, thingAt } from "../../game/adventure/mysteries";
 import type { Thing } from "../../game/content/mysteries";
 import { blockedBy, canStepOn, pickUpAt } from "../../game/adventure/story";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
-import { effectsAtStart } from "../../game/combat/vocations";
 import { webbedMessage } from "../shared";
 import type { ActionContext, ActionOf } from "./context";
 
 /** Walking, in and out of a fight, and what is met on the way. */
 export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
-  const { activeMonster, prev, curLang, queueSfx, addLog } = ctx;
-  const { scheduleCounterattack, pushFx, exploreStepsRef } = ctx.app;
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const { pushFx, exploreStepsRef } = ctx.app;
 
-  if (activeMonster) {
-    const turn = prev.combatTurn ?? startCombatTurn(false, prev.player);
-    if (prev.effects.webTicks > 0) {
-      const msg = webbedMessage(curLang);
-      ctx.spoken = msg;
-      queueSfx(playBlockedSfx);
-      return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
-    }
-    const gate = canSpendAction(turn, "walk");
-    if (!gate.ok) {
-      const msg =
-        curLang === "pt"
-          ? gate.reason === "waiting"
-            ? "Aguarde o contra-ataque do monstro."
-            : "REGRA BLOQUEADA: Você já andou neste turno."
-          : gate.reason === "waiting"
-            ? "Wait for the monster counterattack."
-            : "RULE BLOCKED: You already walked this turn.";
-      ctx.spoken = msg;
-      queueSfx(playBlockedSfx);
-      return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
-    }
-    const dx = action.dir === "east" ? 1 : action.dir === "west" ? -1 : 0;
-    const dy = action.dir === "south" ? 1 : action.dir === "north" ? -1 : 0;
-    const nx = prev.player.x + dx;
-    const ny = prev.player.y + dy;
-    if (
-      nx < 0 ||
-      nx >= MAP_W ||
-      ny < 0 ||
-      ny >= MAP_H ||
-      !isWalkable(TILE_GRID[ny][nx]) ||
-      prev.monsters.some((m: MapMonster) => m.x === nx && m.y === ny)
-    ) {
-      const msg =
-        curLang === "pt"
-          ? "Caminho bloqueado por uma parede ou obstáculo."
-          : "Blocked by a wall or obstacle.";
-      ctx.spoken = msg;
-      queueSfx(playBlockedSfx);
-      return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
-    }
-    const nextTurn = spendAction(turn, "walk");
-    queueSfx(playStepSfx);
-    if (nextTurn.waitingCounter) scheduleCounterattack(activeMonster.uid, curLang);
-    const msg =
-      curLang === "pt"
-        ? `Você andou 1 SQM em combate. Ações restantes: ${nextTurn.actionsLeft}.`
-        : `You walked 1 SQM in combat. Actions left: ${nextTurn.actionsLeft}.`;
-    ctx.spoken = msg;
-    return {
-      ...prev,
-      player: { ...prev.player, x: nx, y: ny, facing: action.dir },
-      combatTurn: nextTurn,
-      logs: addLog(prev.logs, "combat", msg),
-      nextLogId: ctx.logId,
-    };
+  if (lasts(battleOf(prev).curses.root, Date.now())) {
+    const msg = webbedMessage(curLang);
+    ctx.spoken = action.quiet ? "" : msg;
+    return prev;
   }
+  // Whoever takes a step decides where to go: nothing pulls the character towards its target any more.
+  const battle = prev.battle && (prev.battle.chase || prev.battle.wanted) ? { ...prev.battle, chase: undefined, wanted: undefined } : prev.battle;
+  const inFight = fighting(prev);
 
   let cx = prev.player.x;
   let cy = prev.player.y;
@@ -123,13 +72,6 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
       walker = loot.player;
       found.push(loot.message);
       if (loot.ok) queueSfx(playSkillUpSfx);
-    }
-    const adj = prev.monsters.find(
-      (m: MapMonster) => Math.abs(m.x - cx) + Math.abs(m.y - cy) === 1,
-    );
-    if (adj) {
-      engaged = adj;
-      break;
     }
   }
 
@@ -186,29 +128,9 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
   const zName = getZoneName(zone, curLang);
   let msg = "";
 
-  if (engaged) {
-    const { monsters, foe, note } = callPack(ctx, prev.monsters, engaged);
-    const tpl = MONSTERS[engaged.templateId];
-    const mName = curLang === "pt" ? tpl.namePt : tpl.name;
-    const stepNotePt = moved > 0 ? `Após ${moved} passo(s), você ` : "Você ";
-    const stepNoteEn = moved > 0 ? `After ${moved} step(s), a ` : "Encounter! A ";
-    msg =
-      curLang === "pt"
-        ? `${stepNotePt}entrou em combate com ${mName}, nível ${tpl.level} (HP ${foe.hp}/${foe.maxHp}) em ${zName}!${note}`
-        : `${stepNoteEn}level ${tpl.level} ${mName} (HP ${foe.hp}/${foe.maxHp}) blocks your path in ${zName}!${note}`;
-    if (found.length > 0) msg = `${found.join(" ")} ${msg}`;
-    ctx.spoken = msg;
-    return {
-      ...prev,
-      player: nextPlayer,
-      monsters,
-      activeMonsterUid: engaged.uid,
-      combatTurn: startCombatTurn(false, prev.player),
-      effects: effectsAtStart(prev.effects),
-      logs: addLog(prev.logs, "combat", msg),
-      nextLogId: ctx.logId,
-    };
-  }
+  // Walking into a monster points the weapon at it.
+  if (engaged) return aim({ ...ctx, prev: { ...prev, player: nextPlayer, battle } }, engaged.uid);
+  if (inFight) return { ...prev, player: nextPlayer, battle };
 
   if (barrier) {
     msg = barrier;

@@ -1,3 +1,4 @@
+import { fighting } from "../../game/battle/state";
 import { sail, via } from "../../game/adventure/home";
 import { tellTale } from "../../game/adventure/lore";
 import { rememberSecret, speakName, touch } from "../../game/adventure/mysteries";
@@ -20,8 +21,8 @@ export function useThing(ctx: ActionContext, action: ActionOf<"touch">): GameSta
 /** From one isle to another, by ship or by voice. */
 export function travel(ctx: ActionContext, action: ActionOf<"sail" | "via">): GameState {
   const { prev, curLang } = ctx;
-  const fighting = prev.activeMonsterUid !== null;
-  const result = action.type === "sail" ? sail(prev.player, fighting, action.to, curLang) : via(prev.player, fighting, action.to, curLang, Date.now());
+  const busy = fighting(prev);
+  const result = action.type === "sail" ? sail(prev.player, busy, action.to, curLang) : via(prev.player, busy, action.to, curLang, Date.now());
   ctx.spoken = result.message;
   ctx.queueSfx(!result.ok ? playBlockedSfx : action.type === "via" ? playHealSfx : playUiSfx);
   if (result.ok && action.type === "via") ctx.app.pushFlash(result.player.x, result.player.y, "#9cf8ff");

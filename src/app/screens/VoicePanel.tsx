@@ -1,3 +1,4 @@
+import { kit } from "../../game/battle/state";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
 import { formatDeathReport } from "../../game/player/death";
@@ -186,10 +187,8 @@ export function VoicePanel({ app }: { app: App }) {
         <div className="voice-option-grid">
           {getVoiceOptions({
             lang,
-            vocation: game.player.vocation,
-            branch: game.player.branch,
-            learnedSpells: game.player.learnedSpells,
-            inCombat: Boolean(activeMonster),
+            arts: kit(game.player),
+            inCombat: app.inFight || Boolean(activeMonster),
             mapOpen: showMap,
             nearFountain: isNearTile(game.player.x, game.player.y, "fountain"),
             nearMerchant: isNearTile(game.player.x, game.player.y, "merchant"),

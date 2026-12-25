@@ -82,21 +82,12 @@ export function useMouse(app: State & Walking) {
     stopPath();
     stopAutoWalk();
     heldWalk.stop();
-    const { player, monsters, activeMonsterUid } = gameRef.current;
+    const { player, monsters } = gameRef.current;
     if (player.dead) return;
     if (lootAt(tile)) return runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
     const monster = monsters.find((m) => m.x === tile.x && m.y === tile.y);
-    if (activeMonsterUid) {
-      // In a fight a click is one action: strike the foe, or take one step that way.
-      if (monster?.uid === activeMonsterUid) runActionRef.current({ type: "attack" });
-      else if (!monster) {
-        const [dx, dy] = [tile.x - player.x, tile.y - player.y];
-        if (dx === 0 && dy === 0) return;
-        const dir: Direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "east" : "west") : dy > 0 ? "south" : "north";
-        runActionRef.current({ type: "move", dir, steps: 1 });
-      }
-      return;
-    }
+    // A click on a monster picks it; a fighter without a bow walks up to it by itself.
+    if (monster) return runActionRef.current({ type: "aim", uid: monster.uid });
     // Only a click on the vein, log or plant itself starts the work.
     const works = GATHER_NODES.some((node) => node.x === tile.x && node.y === tile.y);
     const thing = thingAt(tile.x, tile.y);
@@ -119,11 +110,11 @@ export function useMouse(app: State & Walking) {
       const before = gameRef.current;
       const dir = path.shift();
       if (!dir) return arrived();
-      if (before.activeMonsterUid || before.player.dead || windowInTheWay()) return;
+      if (before.player.dead || windowInTheWay()) return;
       runActionRef.current({ type: "move", dir, steps: 1, quiet: quiet || path.length > 0 });
-      const { player: now, activeMonsterUid: foe } = gameRef.current;
+      const { player: now } = gameRef.current;
       const [moved, jumped] = [now.x !== before.player.x || now.y !== before.player.y, Math.abs(now.x - before.player.x) + Math.abs(now.y - before.player.y) > 1];
-      if (foe || (!moved && path.length > 0)) return;
+      if (!moved && path.length > 0) return;
       // Stairs put one elsewhere: what is left of this path belongs to the other floor.
       if (jumped) return arrived();
       if (path.length > 0) timer.current = window.setTimeout(walk, WALK_STEP_MS);

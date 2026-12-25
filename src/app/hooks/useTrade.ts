@@ -1,3 +1,4 @@
+import { fighting } from "../../game/battle/state";
 import { useCallback } from "react";
 import { TRADE_PROTOCOL } from "../../game/online/multiplayer";
 import { findMemberByName } from "../../game/online/party";
@@ -176,7 +177,7 @@ export function useTrade(app: State & Feedback & Walking & Party) {
       return msg;
     };
     const state = gameRef.current;
-    if (state.player.dead || state.activeMonsterUid || state.hunt) {
+    if (state.player.dead || fighting(state) || state.hunt) {
       return reject(
         "Termine o combate ou a caça antes de confirmar a troca.",
         "Finish the fight or hunt before confirming the trade.",

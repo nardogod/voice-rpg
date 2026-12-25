@@ -1,9 +1,6 @@
 import { useEffect } from "react";
-import { STARTER_SPELL } from "../../game/content/data";
 import { renderWorld } from "../../game/art/render";
-import { bookOf } from "../../game/combat/paths";
-import { SPELL_KEYS } from "../../game/ui/SpellBar";
-import { hasLearnedSpell } from "../../game/player/spells";
+import { kit } from "../../game/battle/state";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
 import { isWide, windowInTheWay } from "./useWide";
@@ -36,18 +33,16 @@ export function useControls(app: State & Actions & Walking & Windows) {
         if (!e.repeat) heldWalk.press(dir);
       } else if (!e.repeat && !windowInTheWay()) {
         const { player } = gameRef.current;
-        const spell = bookOf(player)[SPELL_KEYS.indexOf(e.key.toLowerCase())];
-        if (spell) {
-          if (hasLearnedSpell(player, spell.id)) runAction({ type: "spell", spell });
-          return;
-        }
+        const art = kit(player)[Number(e.key) - 1];
+        if (art) return void runAction({ type: "art", id: art.id });
+        const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {
-          "1": () => runAction({ type: "attack" }),
-          "2": () => runAction({ type: "spell", spell: STARTER_SPELL }),
-          "5": () => drink("healHp"),
-          "6": () => drink("healMana"),
-          "7": () => runAction({ type: "flee" }),
-          "8": () => runAction({ type: "use_item", itemQuery: "torch" }),
+          tab: next,
+          " ": () => { e.preventDefault(); runAction({ type: "aim" }); },
+          q: () => drink("healHp"),
+          e: () => drink("healMana"),
+          r: () => runAction({ type: "flee" }),
+          t: () => runAction({ type: "use_item", itemQuery: "torch" }),
           // The same key closes the window it opened.
           j: () => (journeyTab === "story" ? closeJourney() : openJourney("story")),
           l: () => {
@@ -57,7 +52,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
           b: () => (journeyTab === "bestiary" ? closeJourney() : openJourney("bestiary")),
           i: () => (journeyTab === "items" ? closeJourney() : openJourney("items")),
           m: () => setShowMap(true),
-          k: () => (skillsTab ? closeSkills() : openSkills("skills")),
+          k: () => (skillsTab ? closeSkills() : openSkills("spells")),
         };
         hotkeys[e.key.toLowerCase()]?.();
       }

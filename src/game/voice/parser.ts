@@ -1,9 +1,11 @@
+import { STYLES } from "../battle/arts";
+import { hearArt } from "./hearArt";
 import { MATERIALS } from "../player/progress";
 import { RECIPES } from "../player/crafting";
 import { LINES, LINE_IDS } from "../content/tiers";
 import { isCoinItem } from "../player/coins";
 import { isDepositAllQuery, isAllCoinsQuery } from "../player/depot";
-import { BRANCHES, ITEMS, VOCATIONS } from "../content/data";
+import { ITEMS, VOCATIONS } from "../content/data";
 import {
   findAnyKnownSpell,
   findOwnedItemByQuery,
@@ -27,6 +29,14 @@ import type {
   VocationId,
 } from "../types";
 
+/** "estilo gelo", "caminho do fogo", "style ice": all four places at once. */
+function styleSaid(norm: string, branch: BranchId): number | null {
+  const said = norm.match(/^(?:escolher |seguir |usar |choose |use )?(?:(?:o )?(?:estilo|caminho)(?: d[aeo]s?)?|(?:the )?(?:style|path)(?: of)?) (.+)$/)?.[1];
+  if (!said) return null;
+  const pick = [0, 1, 2].find((i) => (["pt", "en"] as const).some((lang) => normalizeText(STYLES[branch][lang][i]) === said));
+  return pick ?? null;
+}
+
 export interface ParseContext {
   lang: Lang;
   vocation: VocationId;
@@ -43,6 +53,8 @@ export interface ParseContext {
   loot?: boolean;
   bagOpen?: boolean;
   hudMinimized?: boolean;
+  /** Ids of the spells on the bar, in order; null where the place is still shut. */
+  arts?: (string | null)[];
 }
 
 const WORD_NUMS: Record<string, number> = {
@@ -287,23 +299,12 @@ function resolveNumberedOption(
   numbered: { option: number; steps: number },
   ctx: ParseContext,
 ): ParsedCommand {
-  const voc = VOCATIONS[ctx.vocation];
-  const branchSpells = ctx.branch && BRANCHES[ctx.branch] ? BRANCHES[ctx.branch].spells : voc.spells;
+  // In a fight the numbers are the keys: 1 to 5 the bar, 6 the weapon.
   if (ctx.inCombat) {
-    switch (numbered.option) {
-      case 1:
-        return { type: "attack" };
-      case 2:
-        return { type: "spell", spell: branchSpells[0] };
-      case 3:
-        return { type: "spell", spell: branchSpells[1] };
-      case 4:
-        return { type: "kaitar" };
-      case 5:
-        return { type: "auto_attack" };
-      default:
-        return { type: "flee" };
-    }
+    const id = ctx.arts?.[numbered.option - 1];
+    if (id) return { type: "art", id };
+    if (numbered.option < 5) return { type: "blocked", reason: ctx.lang === "pt" ? "Esse espaço de magia ainda está fechado." : "That spell place is still shut." };
+    return { type: "attack" };
   }
 
   switch (numbered.option) {
@@ -389,6 +390,13 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     if (made) return { type: "craft", itemId: made.id };
   }
 
+  if (ctx.branch && !(ctx.inVillage && ctx.nearFountain && /^(?:curar|heal)$/.test(norm))) {
+    const heard = hearArt(cleaned, ctx.branch);
+    if (heard) return { type: "art", id: heard.id };
+  }
+  if (/^(?:proximo|proxima|proximo alvo|outro alvo|trocar (?:de )?alvo|mudar (?:de )?alvo|next(?: target)?|switch target)$/.test(norm)) return { type: "aim", next: true };
+  const style = ctx.branch ? styleSaid(norm, ctx.branch) : null;
+  if (style !== null) return { type: "set_arts", picks: [style, style, style, style] };
   if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {
     return { type: "spell_trainer_open" };
   }
@@ -444,8 +452,6 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:minerar|minera|cortar (?:lenha|madeira|arvore)|lenhar|colher(?: (?:fibra|linho))?|coletar|coleta|gather|mine|chop(?: wood)?|cut flax)$/.test(norm)) {
     return { type: "gather" };
   }
-  const path = norm.match(/^(?:(?:escolher |seguir )?(?:o )?caminho d[oa] |(?:choose |walk )?(?:the )?path of )(fogo|raio|gelo|fire|lightning|ice)$/)?.[1];
-  if (path) return { type: "choose_path", path: path === "fogo" || path === "fire" ? "fire" : path === "gelo" || path === "ice" ? "ice" : "lightning" };
   if (/^(?:retorno|retornar|retorna|retorne|return home|recall|voltar para (?:a )?(?:cidade|vila))$/.test(norm)) {
     return { type: "recall" };
   }
@@ -703,6 +709,8 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "use_item", itemQuery: target };
   }
 
+  const almost = ctx.branch && !/\b(norte|sul|leste|oeste|north|south|east|west|cima|baixo|esquerda|direita)\b/.test(norm) ? hearArt(cleaned, ctx.branch, true) : null;
+  if (almost) return { type: "art", id: almost.id };
   const vocSpell = findVocationSpell(curVoc, norm, ctx.branch);
   if (vocSpell) {
     return { type: "spell", spell: vocSpell };

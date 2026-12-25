@@ -5,32 +5,42 @@ import { PARTY_SPELLS } from "../../game/content/partySpells";
 import { POWER_WORDS } from "../../game/voice/powerWords";
 import { nextGoal } from "../../game/player/progress";
 import { unlockAudio } from "../../game/audio/sfx";
+import { ArtBar } from "../../game/ui/ArtBar";
 import { SpellBar } from "../../game/ui/SpellBar";
-import { hasLearnedSpell } from "../../game/player/spells";
+import { hasLearnedSpell, stillTaught } from "../../game/player/spells";
 import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** Spells and the next goal. What is active in the fight shows over the map (BuffStrip). */
 export function SpellPanel({ app }: { app: App }) {
-  const { game, lang, activeMonster, runAction, castPartySpell, castExetaRes, openJourney } = app;
+  const { game, lang, runAction, castPartySpell, castExetaRes, openJourney } = app;
   const wide = useWide();
   const recallCost = lang === "pt" ? `Mana toda, ${recallPrice(game.player)} ouro` : `All mana, ${recallPrice(game.player)} gold`;
 
   return (
     <>
+      <ArtBar
+        game={game}
+        lang={lang}
+        onAim={app.setAimed}
+        onBook={() => app.openSkills("spells")}
+        onCast={(id) => {
+          unlockAudio();
+          runAction({ type: "art", id });
+        }}
+      />
       <SpellBar
         game={game}
         lang={lang}
         partySpells={[
-          { id: RECALL_ID, name: POWER_WORDS.recall, manaCost: recallMana(game.player), dim: Boolean(activeMonster) || recallMinutes(game.player, Date.now()) > 0, note: recallMinutes(game.player, Date.now()) > 0 ? `${recallMinutes(game.player, Date.now())} min` : wide ? `${recallPrice(game.player)}g` : recallCost, hint: recallCost, tool: true, cast: () => runAction({ type: "recall" }) },
+          { id: RECALL_ID, name: POWER_WORDS.recall, manaCost: recallMana(game.player), dim: app.inFight || recallMinutes(game.player, Date.now()) > 0, note: recallMinutes(game.player, Date.now()) > 0 ? `${recallMinutes(game.player, Date.now())} min` : wide ? `${recallPrice(game.player)}g` : recallCost, hint: recallCost, tool: true, cast: () => runAction({ type: "recall" }) },
           ...(canCastExuraSio(game.player)
-            ? PARTY_SPELLS.filter((entry) => hasLearnedSpell(game.player, entry.spell.id) && (!entry.branch || entry.branch === game.player.branch)).map(({ spell }) => ({
+            ? PARTY_SPELLS.filter((entry) => stillTaught(entry.spell.id) && hasLearnedSpell(game.player, entry.spell.id) && (!entry.branch || entry.branch === game.player.branch)).map(({ spell }) => ({
                 id: spell.id, name: POWER_WORDS[spell.id], manaCost: spell.manaCost, cast: () => { castPartySpell(spell.id); },
               }))
             : []),
           ...(canCastExetaRes(game.player) && hasLearnedSpell(game.player, "exeta_res") ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
         ]}
-        onAim={app.setAimed}
         onCast={(spell) => {
           unlockAudio();
           runAction({ type: "spell", spell });

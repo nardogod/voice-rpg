@@ -1,7 +1,5 @@
-import { sameSpell } from "../combat/paths";
-import { BRANCHES, VOCATIONS } from "../content/data";
-import { wordsFor } from "./powerWords";
-import type { BranchId, Lang, VocationId } from "../types";
+import type { Art } from "../battle/arts";
+import type { Lang } from "../types";
 
 export interface VoiceOptionView {
   n: number;
@@ -11,9 +9,8 @@ export interface VoiceOptionView {
 
 export interface OptionUiContext {
   lang: Lang;
-  vocation: VocationId;
-  branch?: BranchId;
-  learnedSpells: string[];
+  /** What is on the bar. */
+  arts: (Art | null)[];
   inCombat: boolean;
   mapOpen: boolean;
   nearFountain: boolean;
@@ -24,25 +21,10 @@ export interface OptionUiContext {
 }
 
 export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
-  const voc = VOCATIONS[ctx.vocation];
-  const spells = ctx.branch && BRANCHES[ctx.branch] ? BRANCHES[ctx.branch].spells : voc.spells;
   const pt = ctx.lang === "pt";
 
-  if (ctx.inCombat) {
-    return [
-      { n: 1, label: pt ? "Atacar" : "Attack", say: "1" },
-      // Numbers stay put, so "4" always means the same thing whatever has been learned.
-      ...spells
-        .slice(0, 2)
-        .map((spell, index) => ({ spell, n: index + 2 }))
-        .map(({ spell, n }) => ({ spell: spells.find((entry) => ctx.learnedSpells.includes(entry.id) && sameSpell(entry.id, spell.id)) ?? null, n }))
-        .flatMap(({ spell, n }) => (spell ? [{ spell, n }] : []))
-        .map(({ spell, n }) => ({ n, label: `${wordsFor(spell, pt)} (${spell.manaCost} MP)`, say: String(n) })),
-      { n: 4, label: pt ? "Kaitar" : "Kite", say: "4" },
-      { n: 5, label: pt ? "Auto Atacar" : "Auto Attack", say: "5" },
-      { n: 6, label: pt ? "Fugir" : "Flee", say: "6" },
-    ];
-  }
+  // The numbers are the keys: 1 to 5 the bar, 6 the weapon.
+  if (ctx.inCombat) return [...ctx.arts.flatMap((art, i) => (art ? [{ n: i + 1, label: art.name, say: String(i + 1) }] : [])), { n: 6, label: pt ? "Atacar" : "Attack", say: "6" }];
 
   let option5 = pt ? "Atacar" : "Attack";
   if (ctx.nearFountain) option5 = pt ? "Curar na Fonte" : "Heal at Fountain";

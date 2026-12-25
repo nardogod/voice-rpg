@@ -1,7 +1,7 @@
 import { healThreat } from "../../game/adventure/groupLoot";
 import { spellPower } from "../../game/art/fx";
 import { useCallback, useRef } from "react";
-import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
+import { battleOf, withAid } from "../../game/battle/state";
 import { applyTaunt, planAid, receiveAid, TAUNT_HOLD_MS, TAUNT_MANA_COST, TAUNT_RADIUS, TAUNT_TURNS, tryCastExetaRes } from "../../game/combat/coop";
 import { type ChatPacket, SPEECH_BUBBLE_MS } from "../../game/online/multiplayer";
 import {
@@ -15,15 +15,15 @@ import { EXTRA_TRAINER_SPELLS, hasLearnedSpell, unlearnedSpellMessage } from "..
 import type { GameState } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
-import type { MonsterTurn } from "./useMonsterTurn";
+import type { BattleHook } from "./useBattle";
 
 /** Chat, party and the spells cast on friends. */
-export function useParty(app: State & Feedback & MonsterTurn) {
+export function useParty(app: State & Feedback & BattleHook) {
   const {
     tauntedByRef, threatRef,
     langRef, onlineEnabledRef, mmoStatus, gameRef, playerIdRef, seenPacketsRef, setChatMessages, setChatOpen,
     localSpeechRef, peersRef, partyRef, setParty, aidReadyAtRef, setGame, runActionRef, lastTauntAtRef, tauntsRef,
-    speak, nextPacketId, publishMmo, pushGameLog, pushFx, pushCombatFx, scheduleCounterattack,
+    speak, nextPacketId, publishMmo, pushGameLog, pushFx, pushCombatFx,
   } = app;
 
   const sendWorldChat = useCallback(
@@ -182,13 +182,6 @@ export function useParty(app: State & Feedback & MonsterTurn) {
       if (!hasLearnedSpell(state.player, spellId)) return refuse(unlearnedSpellMessage(def.spell, state.player, curLang));
       const now = Date.now();
       const readyAt = aidReadyAtRef.current[spellId] ?? 0;
-      const turn = state.activeMonsterUid ? (state.combatTurn ?? startCombatTurn(false, state.player)) : null;
-      const gate = canSpendAction(turn, "spell");
-      if (!gate.ok) {
-        return refuse(gate.reason === "spelled"
-          ? pt ? "Você já lançou uma magia neste turno." : "You already cast a spell this turn."
-          : pt ? "Aguarde o contra-ataque do monstro." : "Wait for the monster counterattack.");
-      }
       const members = partyViewsFromWorld(playerIdRef.current, state.player, state.profileName, partyRef.current, peersRef.current);
       const plan = planAid(state.player, playerIdRef.current, state.profileName, members, def, now, readyAt, name, Math.random());
       if (!plan.ok) {
@@ -205,7 +198,6 @@ export function useParty(app: State & Feedback & MonsterTurn) {
       const trained = trainMagic(plan.player, def.spell.manaCost, curLang);
       if (trained.advanced) playSkillUpSfx();
       let { player } = trained;
-      let { effects } = state;
       pushFx(player.x, player.y - 1, POWER_WORDS[spellId], "#ffb03a");
       const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "blessing" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
       const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!", prism: `PRISMA ${plan.amount}%` }[def.aid];
@@ -214,20 +206,16 @@ export function useParty(app: State & Feedback & MonsterTurn) {
         pushCombatFx(fxKind, player.x, player.y, target.x, target.y, spellPower(def.spell));
         pushFx(target.x, target.y, label, "#16a34a");
         if (target.id === playerIdRef.current) {
-          const mine = receiveAid(player, effects, def.aid, plan.amount);
-          player = mine.player;
-          effects = mine.effects;
+          player = receiveAid(player, state.effects, def.aid, plan.amount).player;
           continue;
         }
         const packet = { packetId: nextPacketId(), id: playerIdRef.current, healerName: state.profileName, targetId: target.id, x: target.x, y: target.y, updatedAt: now };
         publishMmo(def.aid === "heal" ? { type: "party_heal", ...packet, amount: Math.max(1, plan.amount) } : { type: "party_aid", ...packet, aid: def.aid, amount: plan.amount });
       }
-      const spent = turn ? spendAction(turn, "spell") : null;
-      const next: GameState = { ...state, player, effects, combatTurn: spent ? { ...spent, autoAttack: false } : state.combatTurn };
+      const next: GameState = { ...state, player, battle: withAid(battleOf(state), plan.targets.some((target) => target.id === playerIdRef.current) ? def.aid : null, now) };
       gameRef.current = next;
       setGame(next);
       for (const line of trained.messages) pushGameLog("system", line);
-      if (spent?.waitingCounter && state.activeMonsterUid) scheduleCounterattack(state.activeMonsterUid, curLang);
       playHealSfx();
       const who = plan.targets.map((target) => (target.id === playerIdRef.current ? (pt ? "você" : "you") : target.name)).join(", ");
       const msg = `${spName} → ${who}: ${label} (-${def.spell.manaCost} MP).`;
@@ -235,7 +223,7 @@ export function useParty(app: State & Feedback & MonsterTurn) {
       speak(pt ? `${spName} em ${who}.` : `${spName} on ${who}.`);
       return msg;
     },
-    [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, scheduleCounterattack, speak],
+    [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, speak],
   );
 
   /** Giving up costs the key and the loot, so it has to be said twice. */

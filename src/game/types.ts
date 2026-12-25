@@ -1,3 +1,4 @@
+import type { Battle } from "./battle/state";
 export type Lang = "pt" | "en";
 export type VocationId = "knight" | "mage" | "healer" | "archer";
 export type BranchId =
@@ -581,6 +582,8 @@ export interface ProgressState {
   /** Experience in each craft. */
   trades?: Partial<Record<TradeId, number>>;
   path?: PathId;
+  /** Which of the three spells sits on each place of the bar. */
+  arts?: number[];
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
   mastery?: Partial<Record<MasteryId, number>>;
   perks?: Record<string, number>;
@@ -779,6 +782,8 @@ export interface GameState {
   depot: InventoryEntry[];
   combatTurn: CombatTurnState | null;
   effects: CombatEffects;
+  /** The free combat: see battle/. It is never saved. */
+  battle?: Battle;
   /** Monsters hurt by an area spell that are now part of the fight. */
   roused?: string[];
   deathReport: DeathReport | null;
@@ -795,6 +800,12 @@ export type GameAction =
   | { type: "move"; dir: Direction; steps: number; /** Middle of a held walk: nothing to say or log. */ quiet?: boolean }
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
+  /** A spell of the bar, by its id. */
+  | { type: "art"; id: string }
+  /** A target: this one, the next one, or without either the nearest. */
+  | { type: "aim"; uid?: string; next?: boolean }
+  /** Which of the three spells goes on each place of the bar. */
+  | { type: "set_arts"; picks: (number | undefined)[] }
   | { type: "use_item"; itemQuery: string }
   | { type: "equip_item"; itemQuery: string }
   | { type: "unequip_item"; slot: EquipSlot | "ring" }
@@ -824,7 +835,6 @@ export type GameAction =
   /** Without an index, the answer is for the first item still undecided. */
   | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }
-  | { type: "choose_path"; path: PathId }
   | { type: "follow"; quest: string | null }
   | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
   | { type: "bundle"; material: MaterialId; open?: boolean }

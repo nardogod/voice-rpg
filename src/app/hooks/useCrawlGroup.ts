@@ -1,10 +1,10 @@
+import type { BattleHook } from "./useBattle";
+import { battleOf, fresh } from "../../game/battle/state";
 import { useCallback, useEffect, useRef } from "react";
 import { DOOR_MS, isCrawlMonster, type CrawlId } from "../../game/adventure/crawl";
 import { settleRolls, showPrize } from "../../game/adventure/groupChest";
 import { pickTarget, winnersOf, type GroupMember, type GroupPrize, type Wants } from "../../game/adventure/groupLoot";
 import { playUiSfx, playVictorySfx } from "../../game/audio/sfx";
-import { startCombatTurn } from "../../game/combat/combat";
-import { effectsAtStart } from "../../game/combat/vocations";
 import { ITEMS, MONSTERS } from "../../game/content/data";
 import { inSight } from "../../game/helpers";
 import type { CrawlPacket } from "../../game/online/multiplayer";
@@ -12,26 +12,23 @@ import type { GameState, LogEntry } from "../../game/types";
 import type { Actions } from "./useActions";
 import type { Feedback } from "./useFeedback";
 import type { State } from "./useGameState";
-import type { MonsterTurn } from "./useMonsterTurn";
 
 const TICK_MS = 1000;
 /** A hunted player who does nothing is hit anyway after this long. */
-const IDLE_MS = 7000;
 
 /**
  * A dungeon several people walk together. Everybody plays their own turns; one of them, the first by
  * name, also decides who each monster is after and closes the sharing of the chest. If that one
  * leaves, the next takes over, because everybody hears the same blows.
  */
-export function useCrawlGroup(app: State & Feedback & MonsterTurn & Actions) {
+export function useCrawlGroup(app: State & Feedback & BattleHook & Actions) {
   const {
     game, gameRef, setGame, peersRef, partyRef, playerIdRef, langRef, threatRef, tauntedByRef, crawlInboxRef, openDoor, setOpenDoor, setNowMs,
-    publishMmo, nextPacketId, scheduleCounterattack, speak, pushFx,
+    publishMmo, nextPacketId, speak, pushFx,
   } = app;
   const runId = game.player.run?.group;
   const rolls = game.player.run?.rolls;
   const wantsRef = useRef<Wants>({});
-  const idleRef = useRef<{ mark: unknown; since: number }>({ mark: null, since: 0 });
   const spotsRef = useRef<Record<string, string>>({});
 
   const send = useCallback(
@@ -189,22 +186,16 @@ export function useCrawlGroup(app: State & Feedback & MonsterTurn & Actions) {
       for (const monster of mine) spotsRef.current[monster.uid] = `${monster.x},${monster.y}`;
 
       // Being hunted is a fight, wanted or not.
-      const { player, activeMonsterUid, combatTurn } = gameRef.current;
+      const { player, battle } = gameRef.current;
       if (player.dead) return;
-      const hunter = mine.find((monster) => player.run?.targets?.[monster.uid] === "me" && inSight(monster.x, monster.y, player.x, player.y));
-      if (hunter && !activeMonsterUid) {
+      const hunter = mine.find((monster) => player.run?.targets?.[monster.uid] === "me" && !battle?.foes[monster.uid] && inSight(monster.x, monster.y, player.x, player.y));
+      if (hunter) {
         const tpl = MONSTERS[hunter.templateId];
         pushFx(player.x, player.y, "!", "#ff5a4a");
         change((prev) => ({
-          state: { ...prev, activeMonsterUid: hunter.uid, combatTurn: startCombatTurn(false, prev.player), effects: effectsAtStart(prev.effects) },
+          state: { ...prev, battle: { ...battleOf(prev), foes: { ...battleOf(prev).foes, [hunter.uid]: fresh(Date.now()) } } },
           text: langRef.current === "pt" ? `${tpl.namePt} veio atrás de você!` : `${tpl.name} is coming for you!`,
         }));
-        return;
-      }
-      if (idleRef.current.mark !== combatTurn) idleRef.current = { mark: combatTurn, since: now };
-      else if (hunter && hunter.uid === activeMonsterUid && combatTurn && !combatTurn.waitingCounter && now - idleRef.current.since > IDLE_MS) {
-        idleRef.current = { mark: combatTurn, since: now };
-        scheduleCounterattack(hunter.uid, langRef.current);
       }
     }, TICK_MS);
     return () => window.clearInterval(timer);

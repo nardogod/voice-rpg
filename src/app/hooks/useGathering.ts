@@ -1,3 +1,4 @@
+import { fighting } from "../../game/battle/state";
 import { useEffect } from "react";
 import { playSkillUpSfx, playStepSfx } from "../../game/audio/sfx";
 import { gatherOnce, nodeOf, unitMs } from "../../game/player/gathering";
@@ -18,7 +19,7 @@ export function useGathering(app: State & Feedback) {
       const { player } = current;
       if (!player.dig) return;
       const node = nodeOf(player.dig.node);
-      const work = gatherOnce(player, current.activeMonsterUid !== null, langRef.current);
+      const work = gatherOnce(player, fighting(current), langRef.current);
       const news = [...work.lines, ...(work.done ? [work.done] : [])];
       setGame((prev: GameState) => {
         let { logs, nextLogId } = prev;

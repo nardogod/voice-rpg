@@ -1,0 +1,86 @@
+import { MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
+import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
+import { isCityZone, isWalkable } from "../src/game/helpers.ts";
+import { aimAt, cast, covers, farBetween, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
+import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
+import type { BranchId, Direction, GameState, MapMonster } from "../src/game/types.ts";
+import { ANCIENT, FAR, ZENITH, hero, type Gear } from "./balance-sim.ts";
+
+/** Plays the free combat with the real engine and a player who thinks a little: the yardstick for every calling and style. */
+const open = (x: number, y: number) => isWalkable(TILE_GRID[y]?.[x]) && !stairsAt(x, y) && !isCityZone(x, y);
+export const FIELD = (() => {
+  let best = { x: 0, y: 0, free: 0 };
+  for (let y = 8; y < Math.min(MAP_H, 156) - 8; y += 1) for (let x = 10; x < MAP_W - 10; x += 1) {
+    if (!open(x, y)) continue;
+    let free = 0;
+    for (let j = -6; j <= 6; j += 1) for (let i = -8; i <= 8; i += 1) if (open(x + i, y + j)) free += 1;
+    if (free > best.free) best = { x, y, free };
+  }
+  return best;
+})();
+export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : [6, ZENITH[branch]]);
+
+export interface Result { won: boolean; seconds: number; left: number; felled: number }
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120 } = {}): Result {
+  let state = (seed * 2654435761) >>> 0;
+  const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
+  const [forge, gear] = dressedFor(branch, level);
+  const player = { ...hero(branch, level, forge, gear), x: FIELD.x, y: FIELD.y };
+  player.progress = { ...player.progress, arts: picks };
+  const monsters: MapMonster[] = [];
+  foes.forEach((templateId, i) => {
+    const a = random() * 0.5 + (i / foes.length) * Math.PI * 2;
+    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; monsters.push({ uid: `t${i}`, templateId, x, y, hp: maxHp, maxHp }); break; } }
+  });
+  let felled = 0;
+  const env: Env = { lang: "pt", random, fell: (s, m) => { felled += 1; return { ...s, monsters: s.monsters.filter((o) => o.uid !== m.uid) }; } };
+  let s = { player, monsters, activeMonsterUid: monsters[0]?.uid ?? null, quests: [], logs: [], nextLogId: 1, hunt: null } as unknown as GameState;
+  let now = 1_000_000;
+  let sips = potions, sipAt = 0, walkAt = 0;
+  const start = now;
+  while (now - start < limit * 1000) {
+    now += 100;
+    s = pulse(s, now, env).state;
+    if (s.player.dead) return { won: false, seconds: (now - start) / 1000, left: 0, felled };
+    const alive = s.monsters.filter((m) => !m.uid.includes("~"));
+    if (alive.length === 0) return { won: true, seconds: (now - start) / 1000, left: s.player.hp / s.player.maxHp, felled };
+    if (Math.floor(now / 100) % 3) continue; // Nobody presses ten keys a second.
+    const p = s.player;
+    const near = alive.filter((m) => farBetween(m, p) < 3).length;
+    if (!s.monsters.some((m) => m.uid === s.activeMonsterUid)) s = aimAt(s, [...alive].sort((m, n) => farBetween(m, p) - farBetween(n, p))[0].uid, now, env).state;
+    const target = s.monsters.find((m) => m.uid === s.activeMonsterUid);
+    if (sips > 0 && p.hp < p.maxHp * 0.4 && now > sipAt) { sips -= 1; sipAt = now + 4000; s = { ...s, player: { ...p, hp: Math.min(p.maxHp, p.hp + p.maxHp * 0.3) } }; }
+    // Steps out of the red ground.
+    const b = battleOf(s);
+    if (moves && now > walkAt && !lasts(b.curses.root, now)) {
+      const danger = b.coming.filter((c) => c.kind === "trick" && c.at - now < 800);
+      const inside = (x: number, y: number) => danger.some((c) => c.kind === "trick" && covers(c.trick.shape, c, c.trick.reach, c.angle, { x, y }));
+      if (inside(p.x, p.y) && random() < 0.75) {
+        const way = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy })).filter((t) => open(t.x, t.y) && !s.monsters.some((m) => m.x === t.x && m.y === t.y)).sort((u, v) => Number(inside(u.x, u.y)) - Number(inside(v.x, v.y)) || random() - 0.5)[0];
+        if (way) { s = { ...s, player: { ...s.player, x: way.x, y: way.y, facing: way.dir } }; walkAt = now + 210; continue; }
+      }
+    }
+    if (b.wanted) continue;
+    if (target && b.chase !== target.uid && (["guardian", "berserker", "assassin"].includes(branch) || farBetween(target, p) > 6)) s = aimAt(s, target.uid, now, env).state;
+    const bar = kit(p);
+    const usable = bar.filter((a) => a && (b.ready[a.id] ?? 0) <= now && p.mana >= p.maxMana * 0.14);
+    const choose = usable.find((a) => {
+      if (!a) return false;
+      const e = a.fx;
+      if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * (a.slot === 3 ? 0.4 : 0.72);
+      if (a.shape === "back") return near > 0 && p.hp < p.maxHp * 0.6;
+      if (e.undying) return p.hp < p.maxHp * 0.3;
+      if (e.shield || e.reflect || e.regen) return p.hp < p.maxHp * 0.8 && near > 0;
+      if (e.hide) return p.hp < p.maxHp * 0.3;
+      if (e.pay) return p.hp > p.maxHp * 0.6;
+      if (e.exec && a.slot === 3) return Boolean(target && target.hp < target.maxHp * 0.35);
+      if (a.slot === 3 && alive.length > 1 && ["around", "cone"].includes(a.shape)) return near >= Math.min(2, alive.length);
+      if (needsFoe(a) && !target) return false;
+      if (["around", "zone"].includes(a.shape) && !e.aim) return near >= 1;
+      return !needsFoe(a) || !target || farBetween(target, p) <= spanOf(a) + 1.5;
+    });
+    if (choose && b.breath <= now) s = cast(s, choose.id, now, env).state;
+  }
+  return { won: false, seconds: limit, left: s.player.hp / s.player.maxHp, felled };
+}
+export const usual = (level: number): string[] => Object.values(MONSTERS).filter((m) => !m.boss && m.level === level && !m.id.startsWith("echo_")).map((m) => m.id);

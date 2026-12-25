@@ -1,13 +1,13 @@
+import { fighting, kit } from "../../game/battle/state";
 import { groundHere } from "../../game/player/ground";
 import { useCallback } from "react";
 import { claimHunt } from "../../game/adventure/dungeons";
 import { isCityZone, isNearTile, normalizeText, ownedEntries } from "../../game/helpers";
 import { describeParsedOutcome } from "../../game/voice/options";
 import { parseCommand, parseNumberedOption } from "../../game/voice/parser";
-import { hasLongerPower } from "../../game/voice/powerWords";
 import { nextGoal } from "../../game/player/progress";
 import { playBlockedSfx } from "../../game/audio/sfx";
-import { hasLearnedSpell, listTrainerLines, trainerCatalogFor, tryLearnSpell } from "../../game/player/spells";
+import { listTrainerLines, tryLearnSpell } from "../../game/player/spells";
 import { findNpc, npcNear, talkEntries } from "../../game/adventure/story";
 import { tradeLockedMessage } from "../shared";
 import type { State } from "./useGameState";
@@ -38,7 +38,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         vocation: state.player.vocation,
         branch: state.player.branch,
         inventory: ownedEntries(state.player),
-        inCombat: Boolean(state.activeMonsterUid),
+        inCombat: Boolean(state.activeMonsterUid) || fighting(state),
+        arts: kit(state.player).map((art) => art?.id ?? null),
         mapOpen: showMapRef.current,
         bagOpen: bagOpenRef.current,
         hudMinimized: hudMinimizedRef.current,
@@ -75,7 +76,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         const outcome = runAction({ type: "move", dir: parsed.dir, steps: 1 });
         const after = gameRef.current;
         const moved = after.player.x !== before.player.x || after.player.y !== before.player.y;
-        if (!moved || after.player.dead || after.activeMonsterUid) {
+        if (!moved || after.player.dead) {
           stopAutoWalk();
           return outcome;
         }
@@ -127,11 +128,11 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         return curLang === "pt" ? `Música ${parsed.on ? "ligada" : "desligada"}.` : `Music ${parsed.on ? "on" : "off"}.`;
       }
       if (parsed.type === "npc_talk" || parsed.type === "quest_next") {
-        const { player, activeMonsterUid } = gameRef.current;
+        const { player } = gameRef.current;
         const near = npcNear(player.x, player.y);
         const asked = parsed.type === "npc_talk" && parsed.query ? findNpc(parsed.query) : near;
         const pt = curLang === "pt";
-        if (activeMonsterUid || !near || !asked || Math.max(Math.abs(asked.x - player.x), Math.abs(asked.y - player.y)) > 1) {
+        if (fighting(gameRef.current) || !near || !asked || Math.max(Math.abs(asked.x - player.x), Math.abs(asked.y - player.y)) > 1) {
           const who = asked ? (pt ? asked.namePt : asked.name) : pt ? "alguém" : "somebody";
           const msg = pt ? `Chegue perto de ${who} para conversar.` : `Walk up to ${who} to talk.`;
           speak(msg);
@@ -347,7 +348,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       vocation: state.player.vocation,
       branch: state.player.branch,
       inventory: ownedEntries(state.player),
-      inCombat: Boolean(state.activeMonsterUid),
+      inCombat: Boolean(state.activeMonsterUid) || fighting(state),
+        arts: kit(state.player).map((art) => art?.id ?? null),
       mapOpen: showMapRef.current,
       bagOpen: bagOpenRef.current,
       hudMinimized: hudMinimizedRef.current,
@@ -359,11 +361,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
     };
     const parsed = parseCommand(tail, ctx);
     if (!parsed || parsed.type === "blocked") return null;
-    // "Flama" may be the start of "Flama Gran": give whoever knows it time to finish.
-    if (parsed.type === "spell") {
-      const known = trainerCatalogFor(state.player).map((entry) => entry.spell).filter((spell) => hasLearnedSpell(state.player, spell.id));
-      return hasLongerPower(known, parsed.spell.id) ? 800 : 350;
-    }
+    // A spell of the bar is one word: it goes at once.
+    if (parsed.type === "art" || parsed.type === "aim") return 60;
     const norm = normalizeText(tail);
     const numbered = parseNumberedOption(norm);
     if (numbered && numbered.steps === 1 && !/\b(passos?|steps?)\b/.test(norm)) {
@@ -371,6 +370,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
     }
     if (
       parsed.type === "attack" ||
+      parsed.type === "spell" ||
       parsed.type === "flee" ||
       parsed.type === "recall" ||
       parsed.type === "portal" ||

@@ -1,6 +1,6 @@
 import { getZoneAt, getZoneName } from "../../game/helpers";
-import { rousedOf } from "../../game/combat/area";
-import { actionsPerTurn } from "../../game/combat/combat";
+import { battleOf } from "../../game/battle/state";
+import { temperLine } from "../../game/battle/temper";
 import { elementTips } from "../../game/combat/elements";
 import { nearbyGravestone } from "../../game/player/gravestone";
 import { threatColor } from "../../game/player/progress";
@@ -9,9 +9,11 @@ import type { App } from "../useGame";
 
 /** The fight, or what is around. */
 export function SituationBar({ app }: { app: App }) {
-  const { peers, activeMonster, activeMonsterTpl, intent, inVillage, game, lang, runAction, openTalk } = app;
+  const { peers, activeMonster, activeMonsterTpl, inVillage, game, lang, runAction, openTalk } = app;
 
   const aim = activeMonster ? game.player.run?.targets?.[activeMonster.uid] : undefined;
+
+  const others = Object.keys(battleOf(game).foes).filter((uid) => uid !== game.activeMonsterUid).length;
 
   return (
     <div className={`situation-bar${activeMonster && !game.player.dead ? " combat-bar" : ""}`} data-testid="situation-bar">
@@ -34,17 +36,9 @@ export function SituationBar({ app }: { app: App }) {
                 {lang === "pt" ? "Mira" : "After"}: {aim === "me" ? (lang === "pt" ? "VOCÊ" : "YOU") : (peers[aim]?.name ?? "?")} ·{" "}
               </strong>
             ) : null}
-            {intent ? (
-              <strong className={game.effects.foeCharge > 0 ? "foe-heavy" : "foe-intent"}>{intent}</strong>
-            ) : (
-              elementTips(activeMonster.templateId, lang)
-            )}
+            {temperLine(activeMonster.templateId, lang)} · {elementTips(activeMonster.templateId, lang)}
           </span>
-          {rousedOf(game).length > 0 ? <strong className="foe-heavy" data-testid="roused">+{rousedOf(game).length} {lang === "pt" ? "na luta" : "in the fight"}</strong> : null}
-          <strong className="combat-actions">
-            {lang === "pt" ? "Ações" : "Actions"} {game.combatTurn?.actionsLeft ?? actionsPerTurn(game.player)}/{actionsPerTurn(game.player)}
-            {game.combatTurn?.autoAttack ? " · AUTO" : ""}
-          </strong>
+          {others > 0 ? <strong className="foe-heavy" data-testid="roused">+{others} {lang === "pt" ? "na luta" : "in the fight"}</strong> : null}
         </>
       ) : nearbyGravestone(game) ? (
         <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "recover_gravestone" })}>
@@ -61,8 +55,8 @@ export function SituationBar({ app }: { app: App }) {
               ? `${getZoneName(getZoneAt(game.player.x, game.player.y), "pt")}. Aqui dentro ninguém ataca você.`
               : `${getZoneName(getZoneAt(game.player.x, game.player.y), "en")}. Nobody attacks you in here.`
             : lang === "pt"
-              ? "Ande até um monstro para lutar."
-              : "Walk up to a monster to fight."}
+              ? "Clique em um monstro ou aperte Tab para lutar."
+              : "Click a monster or press Tab to fight."}
         </span>
       )}
     </div>

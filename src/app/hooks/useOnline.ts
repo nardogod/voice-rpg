@@ -1,3 +1,4 @@
+import { battleOf, withAid } from "../../game/battle/state";
 import { isCrawlMonster } from "../../game/adventure/crawl";
 import { useCloud } from "./useCloud";
 import { fxDuration } from "../../game/art/fx";
@@ -226,7 +227,6 @@ export function useOnline(app: State & Feedback) {
             player,
             monsters: prev.monsters.filter((monster) => monster.uid !== message.uid),
             activeMonsterUid: prev.activeMonsterUid === message.uid ? null : prev.activeMonsterUid,
-            combatTurn: prev.activeMonsterUid === message.uid ? null : prev.combatTurn,
             logs,
             nextLogId,
           };
@@ -349,7 +349,7 @@ export function useOnline(app: State & Feedback) {
         const next: GameState = {
           ...state,
           player: got.player,
-          effects: got.effects,
+          battle: withAid(battleOf(state), message.aid, Date.now()),
           deathReport: message.aid === "revive" ? null : state.deathReport,
           logs: [{ id: state.nextLogId, kind: "loot" as const, text: `${message.healerName} ${said}` }, ...state.logs].slice(0, 40),
           nextLogId: state.nextLogId + 1,

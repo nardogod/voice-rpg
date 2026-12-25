@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from "react";
-import { IDLE_TURN_MS, tickCooldowns } from "../../game/combat/vocations";
+import { fighting } from "../../game/battle/state";
+import { useCallback, useEffect, useRef } from "react";
 import { secondsLeft } from "../../game/adventure/crawl";
 import { MONSTERS } from "../../game/content/data";
 import { getZoneAt } from "../../game/helpers";
@@ -97,14 +97,25 @@ export function useGameLoop(app: State) {
     saveVoiceMinimized(voiceMinimized);
   }, [voiceMinimized]);
 
+  const saveTimerRef = useRef<number | null>(null);
   useEffect(() => {
-    // Monsters stroll all the time and are not part of the save.
-    const { monsters: _monsters, ...saved } = game;
+    // Monsters stroll all the time, and the fight changes ten times a second: neither is part of the save.
+    const { monsters: _monsters, battle: _battle, ...saved } = game;
     const last = lastSavedRef.current;
     if (last && (Object.keys(saved) as (keyof typeof saved)[]).every((key) => last[key] === saved[key])) return;
     lastSavedRef.current = game;
-    saveGameProgress(game);
+    if (saveTimerRef.current !== null) return;
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      saveGameProgress(gameRef.current);
+    }, fighting(game) ? 1500 : 60);
   }, [game]);
+  useEffect(() => {
+    // Closing the page in the middle of a wait loses nothing.
+    const now = () => { if (saveTimerRef.current !== null) saveGameProgress(gameRef.current); };
+    window.addEventListener("pagehide", now);
+    return () => window.removeEventListener("pagehide", now);
+  }, []);
 
   useEffect(() => {
     if (!game.started) return;
@@ -116,13 +127,13 @@ export function useGameLoop(app: State) {
       for (const [uid, until] of heldMonstersRef.current) if (until < now) heldMonstersRef.current.delete(uid);
       setGame((prev) => {
         // The ones an area spell brought into the fight neither rest nor stroll.
-        const held = new Set([...heldMonstersRef.current.keys(), ...(prev.roused ?? [])]);
+        const held = new Set([...heldMonstersRef.current.keys(), ...Object.keys(prev.battle?.foes ?? {})]);
         if (prev.activeMonsterUid) held.add(prev.activeMonsterUid);
         const others = Object.values(peersRef.current);
         const rested = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;
         const monsters = wanderMonsters(rested, { now, player: prev.player, others, held });
         const { player } = prev;
-        const resting = ticks % REST_TICKS === 0 && !prev.activeMonsterUid && !player.dead && (player.hp < player.maxHp || player.mana < player.maxMana);
+        const resting = ticks % REST_TICKS === 0 && !fighting(prev) && !player.dead && (player.hp < player.maxHp || player.mana < player.maxMana);
         if (monsters === prev.monsters && !resting) return prev;
         const next: GameState = {
           ...prev,
@@ -167,12 +178,12 @@ export function useGameLoop(app: State) {
   }, [doorOpen]);
 
   // Grey life drains by itself while nobody is fighting; in a fight it drains by rounds.
-  const fading = Boolean(game.player.overheal) && !game.activeMonsterUid;
+  const fading = Boolean(game.player.overheal) && !fighting(game);
   useEffect(() => {
     if (!fading) return;
     const timer = window.setInterval(() => {
       setGame((prev) => {
-        if (prev.activeMonsterUid || !prev.player.overheal) return prev;
+        if (fighting(prev) || !prev.player.overheal) return prev;
         const next = { ...prev, player: fadeOverheal(prev.player, OVERHEAL_FADE_IDLE) };
         gameRef.current = next;
         return next;
@@ -180,21 +191,6 @@ export function useGameLoop(app: State) {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [fading]);
-
-  // Spells go on recharging between fights, one turn at a time.
-  const recharging = game.started && !game.activeMonsterUid && Object.keys(game.effects.cooldowns).length > 0;
-  useEffect(() => {
-    if (!recharging) return;
-    const timer = window.setInterval(() => {
-      setGame((prev) => {
-        if (prev.activeMonsterUid) return prev;
-        const next = { ...prev, effects: { ...prev.effects, cooldowns: tickCooldowns(prev.effects.cooldowns) } };
-        gameRef.current = next;
-        return next;
-      });
-    }, IDLE_TURN_MS);
-    return () => window.clearInterval(timer);
-  }, [recharging]);
 
   useEffect(() => {
     if (!game.hunt) return;

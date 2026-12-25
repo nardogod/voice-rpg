@@ -1,3 +1,4 @@
+import { fighting } from "../../game/battle/state";
 import { tryAddItem } from "../../game/player/capacity";
 import { ITEMS } from "../../game/content/data";
 import { isCityZone, removeInventoryItem } from "../../game/helpers";
@@ -11,7 +12,7 @@ import type { ActionContext, ActionOf } from "./context";
 /** Starts working the spot beside the player; useGathering does the rest. */
 export function gather(ctx: ActionContext): GameState {
   const { prev, curLang } = ctx;
-  const result = startGathering(prev.player, prev.activeMonsterUid !== null, curLang);
+  const result = startGathering(prev.player, fighting(prev), curLang);
   ctx.spoken = result.message;
   ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
   return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: ctx.logId };

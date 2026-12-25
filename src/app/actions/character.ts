@@ -1,6 +1,6 @@
+import { fighting } from "../../game/battle/state";
 import { homeOf } from "../../game/adventure/home";
 import { dropRun } from "../../game/adventure/crawl";
-import { choosePath } from "../../game/combat/paths";
 import { choosePerk } from "../../game/player/mastery";
 import { formatDeathReport } from "../../game/player/death";
 import { recoverGravestone } from "../../game/player/gravestone";
@@ -91,18 +91,9 @@ export function recoverGrave(ctx: ActionContext): GameState {
 /** Picks a gift on the mastery board. */
 export function pickPerk(ctx: ActionContext, action: ActionOf<"choose_perk">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
-  const result = choosePerk(prev.player, action.mastery, action.tier, action.pick, prev.activeMonsterUid !== null, curLang);
+  const result = choosePerk(prev.player, action.mastery, action.tier, action.pick, fighting(prev), curLang);
   ctx.spoken = result.message;
   queueSfx(result.ok ? playUiSfx : playBlockedSfx);
   return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
-export function walkPath(ctx: ActionContext, action: ActionOf<"choose_path">): GameState {
-  const { prev, curLang } = ctx;
-  const result = choosePath(prev.player, action.path, curLang);
-  ctx.spoken = result.message;
-  ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
-  const { x, y } = result.player;
-  if (result.ok) ctx.app.pushCombatFx(({ fire: "fire_shield", lightning: "storm_shield", ice: "ice_shield" } as const)[action.path], x, y, x, y, 3);
-  return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "loot" : "blocked", result.message), nextLogId: ctx.logId };
-}

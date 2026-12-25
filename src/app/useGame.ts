@@ -8,7 +8,7 @@ import { useGameLoop } from "./hooks/useGameLoop";
 import { useGameState } from "./hooks/useGameState";
 import { useMicrophone } from "./hooks/useMicrophone";
 import { useMonsterLife } from "./hooks/useMonsterLife";
-import { useMonsterTurn } from "./hooks/useMonsterTurn";
+import { useBattle } from "./hooks/useBattle";
 import { useMouse } from "./hooks/useMouse";
 import { useOnline } from "./hooks/useOnline";
 import { useParty } from "./hooks/useParty";
@@ -25,7 +25,7 @@ export function useGame() {
   useOnline(feedback);
   useGathering(feedback);
   const life = { ...feedback, ...useMonsterLife(feedback) };
-  const monster = { ...life, ...useMonsterTurn(life) };
+  const monster = { ...life, ...useBattle(life) };
   const actions = { ...monster, ...useActions(monster) };
   useCrawlGroup(actions);
   const walking = { ...actions, ...useWalking(actions) };
