@@ -1,6 +1,7 @@
 import type { WeaponFamily, BranchId } from "../types";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { makesOf } from "../combat/weapons";
+import { isSolved, stoneDoorOpen } from "./mysteries";
 import { crawlBarrier, gateIsOpen } from "./crawl";
 import { MAX_LEVEL, xpPace } from "../content/config";
 import { addGoldValue } from "../player/coins";
@@ -55,6 +56,8 @@ export const QUEST_ITEMS: Record<string, QuestItemDef> = {
   mole_claw: { name: "Mole Claw", namePt: "Garra de Toupeira", visual: look("tusk", "#d8c8b8", "#6a5a50", "#ff9a8a"), from: { monsters: ["gravel_mole"], chance: 0.8 } },
   cold_wick: { name: "Cold Wick", namePt: "Pavio Frio", visual: look("torch", "#7fd8b0", "#5a4a3a", "#eaffff"), from: { monsters: ["bog_candle"], chance: 0.8 } },
   rust_dust: { name: "Rust Dust", namePt: "Pó de Ferrugem", visual: look("pouch", "#b8683a", "#5a3020", "#ffcf8a"), from: { monsters: ["rust_moth"], chance: 0.8 } },
+  scarab_wax: { name: "Scarab Wax", namePt: "Cera de Escaravelho", visual: look("potion", "#e0a83a", "#8a5a1c", "#fff0a8"), from: { monsters: ["bronze_scarab"], chance: 0.8 } },
+  harpy_plume: { name: "Harpy Plume", namePt: "Pluma de Harpia", visual: look("tusk", "#e8d0a8", "#a8643a", "#fff6e0"), from: { monsters: ["dune_harpy"], chance: 0.8 } },
   broken_note: { name: "Broken Note", namePt: "Nota Quebrada", visual: look("scroll", "#e8dcf0", "#8a4a7a", "#3a2a4a"), from: { monsters: ["choir_of_teeth"], chance: 0.8 } },
   living_coral: { name: "Living Coral", namePt: "Coral Vivo", visual: look("ore", "#e07a6a", "#ffd0c0", "#8ff0ff"), from: { monsters: ["coral_knight"], chance: 0.8 } },
   bell_clapper: { name: "Bell Clapper", namePt: "Badalo", visual: look("gear", "#4a9a8a", "#1f4a44", "#ffe27a"), from: { monsters: ["drowned_bell"], chance: 0.9 } },
@@ -366,6 +369,26 @@ export const QUESTS: QuestDef[] = [
     thanks: { pt: "Então era este. Não vou dizer em voz alta, e você também não vai. Use o selo: com ele, quem não tem nome é a morte.", en: "So this was it. I will not say it aloud, and neither will you. Wear the seal: with it, the nameless one is death." },
     reward: { gold: 9000, xp: 6000, items: { nameless_seal: 1 } },
   },
+  {
+    id: "lamp_oil", giver: "zara", level: 9,
+    title: { pt: "Óleo de Lanterna", en: "Lamp Oil" },
+    items: { scarab_wax: 3 },
+    hint: { pt: "Escaravelhos de Bronze, no deserto e na Pirâmide do Touro", en: "Bronze Scarabs, in the desert and the Bull Pyramid" },
+    offer: { pt: "Está vendo como a cidade brilha? Sou eu. O óleo que não falha leva cera de escaravelho de bronze. Traga três e encho um frasco para você também. Solta até ferrugem velha.", en: "See how the city shines? That is me. The oil that never fails takes wax from bronze scarabs. Bring me three and I will fill a flask for you too. It loosens even old rust." },
+    waiting: { pt: "Três ceras. Bata neles com terra ou gelo: ferro só escorrega.", en: "Three lumps of wax. Hit them with earth or ice: iron just slides off." },
+    thanks: { pt: "Perfeito. Este frasco é seu: qualquer coisa emperrada vai ceder.", en: "Perfect. This flask is yours: anything stuck will give way." },
+    reward: { gold: 220, xp: 320, items: { strong_health_potion: 2 } },
+  },
+  {
+    id: "quiet_road", giver: "nadir", level: 10,
+    title: { pt: "Estrada sem Sustos", en: "A Road without Scares" },
+    items: { harpy_plume: 3 },
+    hint: { pt: "Harpias das Dunas, no deserto em volta de Miragem", en: "Dune Harpies, in the desert around Mirage" },
+    offer: { pt: "As harpias aprenderam a cortar as cordas dos meus camelos. Traga três plumas para eu pendurar na frente: elas não chegam perto do cheiro das irmãs.", en: "The harpies have learned to cut the ropes of my camels. Bring me three plumes to hang at the front: they stay away from the smell of their sisters." },
+    waiting: { pt: "Três plumas. Elas atiram de longe, então chegue rápido.", en: "Three plumes. They shoot from afar, so close in quickly." },
+    thanks: { pt: "Agora sim. Se cansar de andar, minha caravana sabe o caminho.", en: "That is better. If you get tired of walking, my caravan knows the way." },
+    reward: { gold: 260, xp: 360, items: { strong_mana_potion: 2 } },
+  },
 ];
 
 /** What people say when they have no work to offer. */
@@ -377,6 +400,9 @@ const SMALL_TALK: Record<NpcId, Text> = {
   borin: { pt: "Bom aço não tem pressa.", en: "Good steel is never in a hurry." },
   sela: { pt: "O pântano só engole quem tem pressa.", en: "The swamp only swallows those in a hurry." },
   aldemar: { pt: "Reinei por quarenta anos. Morto, já faz duzentos. Este cargo é mais calmo.", en: "I reigned for forty years. I have been dead for two hundred. This post is quieter." },
+  nadir: { pt: "Minha caravana liga Miragem e a Vila Segura. Diga \"viajar\" quando quiser, por 40 de ouro.", en: "My caravan links Mirage and the Safe Village. Say \"travel\" whenever you like, for 40 gold." },
+  zara: { pt: "Cem lanternas, uma escada e nenhum ajudante. Óleo nunca é demais.", en: "A hundred lamps, one ladder and no helper. One can never have too much oil." },
+  omar: { pt: "Pirâmide a nordeste, ruínas ao sul. As duas têm uma porta que não se arromba: leia as estantes atrás de mim e depois me conte.", en: "A pyramid to the north-east, ruins to the south. Both have a door nobody can force: read the shelves behind me, and then tell me about it." },
   salim: { pt: "Tapetes! Quase sem areia!", en: "Rugs! Almost free of sand!" },
 };
 
@@ -471,12 +497,14 @@ export function canStepOn(player: PlayerState, x: number, y: number): boolean {
   const tile = TILE_GRID[y]?.[x];
   if (tile === undefined) return false;
   if (tile === "crawl_gate") return gateIsOpen(player, x);
+  if (tile === "stone_door") return stoneDoorOpen(player, x, y);
   return isWalkable(tile) || (tile === "gate" && hasGateKey(player));
 }
 
 export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang): string | null {
   const crawl = crawlBarrier(player, x, y, lang);
   if (crawl) return crawl;
+  if (TILE_GRID[y]?.[x] === "stone_door") return lang === "pt" ? "Uma porta de pedra sem fechadura. Alguma coisa neste andar deve abri-la." : "A stone door without a lock. Something on this floor must open it.";
   if (TILE_GRID[y]?.[x] === "gate") {
     return lang === "pt"
       ? "O portão da Fortaleza Orc está trancado. A chave faz parte da história: siga os capítulos no diário."
@@ -486,7 +514,7 @@ export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang)
 }
 
 /** Bosses behind the gate or a dungeon key are no use as contracts for somebody who cannot get in. */
-export const canMeet = (player: PlayerState, templateId: string): boolean => !["bell_ringer", "architect"].includes(templateId) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
+export const canMeet = (player: PlayerState, templateId: string): boolean => !["bell_ringer", "architect"].includes(templateId) && (templateId !== "bull_king" || isSolved(player, "pyramid")) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
 
 // ---------------------------------------------------------------- talking
 

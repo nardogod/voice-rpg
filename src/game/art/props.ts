@@ -1,4 +1,5 @@
-import { TILE_GRID, VIEW_W } from "../content/data";
+import { LEVERS } from "../content/mysteries";
+import { TILE_GRID, WORLD_H, zoneAt } from "../content/data";
 import type { MaterialId, TileType } from "../types";
 import { ramp, type Figure } from "./figures/brush";
 import * as land from "./figures/land";
@@ -15,7 +16,7 @@ const cut = (key: string, cx: number, foot: number, draw: () => Figure): HTMLCan
 
 /** Glowing crystals grow on some cave walls that face the player. */
 export function isCrystal(x: number, y: number): boolean {
-  return TILE_GRID[y]?.[x] === "cave_wall" && TILE_GRID[y + 1]?.[x] === "cave_floor" && x < VIEW_W * 2 && hash(x, y, 61) > (x < VIEW_W ? 0.86 : 0.72);
+  return TILE_GRID[y]?.[x] === "cave_wall" && TILE_GRID[y + 1]?.[x] === "cave_floor" && hash(x, y, 61) > (y >= WORLD_H ? 0.8 : zoneAt(x, y) === "mine" ? 0.72 : 0.86);
 }
 
 const ROCKY = land.VEIN;
@@ -44,6 +45,9 @@ export const treeSprite = (): HTMLCanvasElement => cut("oak1,0", 33, 75, () => l
 let openDoor: (x: number, y: number) => boolean = () => false;
 /** Dungeon doors and the chest follow the run of whoever is playing. */
 export function showOpenDoors(isOpen: (x: number, y: number) => boolean): void { openDoor = isOpen; }
+/** Whether a lever is down, an altar lit or a hoard emptied, for whoever is playing. */
+let spent: (x: number, y: number) => boolean = () => false;
+export function showSpent(isIt: (x: number, y: number) => boolean): void { spent = isIt; }
 let gateOpen = false;
 /** The gate opens for each character on their own, so the drawing follows whoever is playing. */
 export function showGateOpen(open: boolean): void { gateOpen = open; }
@@ -59,16 +63,26 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
       return kind >= 3 ? cut(`spruce${kind},${sway}`, 26, 84, () => land.spruce(kind, sway)) : cut(`oak${kind},${sway}`, 33, 75, () => land.oak(kind, sway));
     }
     case "cave_wall": return isCrystal(x, y) ? standing(`crystal${x % 2}`, () => land.crystal(x % 2)) : null;
-    case "cactus": return standing(`cactus${(x * 7 + y) % 6}`, () => land.cactus((x * 7 + y) % 6));
+    case "cactus": if (zoneAt(x, y) === "mirage") { const kind = (x * 7 + y) % 6; const sway = [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(now / 480 + x) % 8]; return cut(`palm${kind},${sway}`, 33, 80, () => land.palm(kind, sway)); }
+      return standing(`cactus${(x * 7 + y) % 6}`, () => land.cactus((x * 7 + y) % 6));
     case "tomb": return standing("tomb", land.tomb);
     case "tent": return cut("tent", 36, land.FLOOR, land.tent);
     case "gate": return standing(`gate${gateOpen}`, () => land.gate(gateOpen));
     case "crawl_door": return standing("stairs", () => land.arch("stairs"));
     case "crawl_gate": { const open = openDoor(x, y); return standing(`bars${open}`, () => land.arch(open ? "open" : "bars")); }
+    case "stairs_up": return standing("steps_up", () => land.steps(false));
+    case "stairs_down": return standing("steps_down", () => land.steps(true));
+    case "lever": { const down = spent(x, y); const id = LEVERS.find((entry) => entry.x === x && entry.y === y)?.id ?? "sun"; return standing(`lever_${id}${down}`, () => land.lever(down, land.KNOBS[id])); }
+    case "altar": { const lit = spent(x, y); return standing(`altar${lit}`, () => land.altar(lit)); }
+    case "bookshelf": return standing("shelf", land.shelf);
+    case "epitaph": return standing("grave", land.gravestone);
+    case "stone_door": { const open = openDoor(x, y); return standing(`bars${open}`, () => land.arch(open ? "open" : "bars")); }
+    case "hoard": { const open = spent(x, y); return standing(`chest${open}`, () => land.chest(open)); }
     case "chest": { const open = openDoor(x, y); return standing(`chest${open}`, () => land.chest(open)); }
     case "dead_tree": { const kind = Math.floor(hash(x, y, 63) * 4); return cut(`dead${kind}`, 29, 69, () => land.deadTree(kind + 1)); }
     case "torch": { const frame = (Math.floor(now / 130) + x) % 4; return cut(`torch${frame}`, 10, 43, () => land.torch(frame)); }
-    case "house": return cut(`house${y % 2}`, 42, 96, () => land.cottage(y % 2 ? "blue" : "red"));
+    case "house": if (zoneAt(x, y) === "mirage") return cut(`adobe${(x + y) % 2}`, 42, 92, () => land.adobe(land.CLOTHS[(x + y) % 2]));
+      return cut(`house${y % 2}`, 42, 96, () => land.cottage(y % 2 ? "blue" : "red"));
     case "merchant": return standing("stall", land.stall);
     case "board": return cut("board", 20, 40, land.board);
     case "fountain": { const frame = Math.floor(now / 180) % 4; return cut(`well${frame}`, 28, 53, () => land.well(frame)); }

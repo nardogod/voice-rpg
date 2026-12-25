@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
 import { CRAWL, DOOR_MS, beaten, crawlBarrier, enterCrawl, gateIsOpen, isCleared, keysOf, leaveInTime, openChest, quitCrawl, recordCrawlKill, sealCrawl } from "../src/game/adventure/crawl.ts";
@@ -23,7 +24,7 @@ const base = createInitialState("knight", true, "pt", "guardian");
 const atDoor: GameState = { ...base, player: { ...base.player, level: 8, ...CRAWL.outside, inventory: [{ item: ITEMS.ringer_key, qty: 1 }] } };
 
 check(!enterCrawl({ ...atDoor, player: { ...atDoor.player, inventory: [] } }, "pt", now).ok, "no key, no entry");
-check(!enterCrawl({ ...atDoor, player: { ...atDoor.player, x: 5, y: 8 } }, "pt", now).ok, "only at the door");
+check(!enterCrawl({ ...atDoor, player: { ...atDoor.player, ...old(5, 8) } }, "pt", now).ok, "only at the door");
 check(!canStepOn(atDoor.player, CRAWL.door.x, CRAWL.door.y) && crawlBarrier(atDoor.player, CRAWL.door.x, CRAWL.door.y, "pt")!.includes("8"), "the door says its level");
 const inside = enterCrawl(atDoor, "pt", now).state;
 check(getZoneAt(inside.player.x, inside.player.y) === "belfry" && keysOf(inside.player) === 0 && inside.monsters.length === INITIAL_SPAWNS.length + CRAWL.spawns.length, "going in takes the key and wakes the dungeon");

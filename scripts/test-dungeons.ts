@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, TOP_LEVEL, tripPrize, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";
@@ -42,7 +43,7 @@ const home = (branch: BranchId, level: number, potions = 0): GameState => {
 };
 const knight = home("guardian", 5, 40);
 assert(!startHunt(knight, "mine", "balanced", "pt", 0).ok && dungeonUnlocked(knight.player, "den"), "the next dungeon opens after the one before");
-assert(!startHunt({ ...knight, player: { ...knight.player, dead: true } }, "den", "balanced", "pt", 0).ok && !startHunt({ ...knight, player: { ...knight.player, x: 14, y: 5 } }, "den", "balanced", "pt", 0).ok, "nobody leaves fallen or from outside the village");
+assert(!startHunt({ ...knight, player: { ...knight.player, dead: true } }, "den", "balanced", "pt", 0).ok && !startHunt({ ...knight, player: { ...knight.player, ...old(14, 5) } }, "den", "balanced", "pt", 0).ok, "nobody leaves fallen or from outside the village");
 const gone = startHunt(knight, "den", "balanced", "pt", 1000);
 assert(gone.ok && !startHunt(gone.state, "den", "balanced", "pt", 2000).ok, "one journey at a time");
 const { hunt } = gone.state;

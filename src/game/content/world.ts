@@ -1,375 +1,13 @@
 import type { TileType, ZoneId } from "../types";
+import { MAP_W, TILE_GRID, WORLD_H, at, dice, isWild, zoneAt, type PlaceId } from "./atlas";
 
 /**
- * The world: fifteen screens on one grid, who lives there and what lies on the ground. Everything is
- * plain data, so a new screen only needs a map, an entry in SCREENS and a zone.
+ * Who lives in the world and what lies on its ground. The land itself is in atlas.ts and the places
+ * drawn by hand in maps.ts.
  */
-export const TILE_PX = 32;
-/** The camera shows one screen at a time; walking off an edge moves to the next one. */
-export const VIEW_W = 18;
-export const VIEW_H = 12;
+export * from "./atlas";
 
-export const SCREENS = [
-  { id: "vale", col: 0, row: 0, name: "Vale", namePt: "Vale", level: "1–7", sky: true },
-  { id: "mine", col: 1, row: 0, name: "Abandoned Mine", namePt: "Mina Abandonada", level: "4–9", sky: false },
-  { id: "lair", col: 2, row: 0, name: "Dragon's Lair", namePt: "Covil do Dragão", level: "13+", sky: false },
-  { id: "forest", col: 0, row: 1, name: "Wolf Forest", namePt: "Floresta dos Lobos", level: "2–4", sky: true },
-  { id: "warroad", col: 1, row: 1, name: "War Road", namePt: "Estrada da Guerra", level: "6–9", sky: true },
-  { id: "fortress", col: 2, row: 1, name: "Orc Fortress", namePt: "Fortaleza Orc", level: "9–12", sky: true },
-  { id: "swamp", col: 0, row: 2, name: "Mist Swamp", namePt: "Pântano da Névoa", level: "2–4", sky: true },
-  { id: "crypt", col: 1, row: 2, name: "Forgotten Crypt", namePt: "Cripta Esquecida", level: "5–10", sky: false },
-  { id: "desert", col: 2, row: 2, name: "Minotaur Desert", namePt: "Deserto dos Minotauros", level: "8–10", sky: true },
-  { id: "glacier", col: 0, row: 3, name: "Mute Glacier", namePt: "Geleira Muda", level: "15–18", sky: true },
-  { id: "sanctum", col: 1, row: 3, name: "Temple of the Eclipse", namePt: "Templo do Eclipse", level: "17–20", sky: false },
-  { id: "ashlands", col: 2, row: 3, name: "Slag Lands", namePt: "Terras de Escória", level: "13–16", sky: true },
-  { id: "reef", col: 0, row: 4, name: "The Dry Reef", namePt: "Recife Seco", level: "19–21", sky: true },
-  { id: "garden", col: 1, row: 4, name: "The Glass Garden", namePt: "Jardim de Vidro", level: "22–25", sky: true },
-  { id: "citadel", col: 2, row: 4, name: "The Broken Citadel", namePt: "Cidadela Partida", level: "26–30", sky: false },
-] as const;
-
-/** Rooms of the dungeons people walk through, below the world on the same grid and off its map. */
-export const ROOMS = [
-  { id: "belfry1", col: 0, row: 5 },
-  { id: "belfry2", col: 1, row: 5 },
-  { id: "belfry3", col: 2, row: 5 },
-  { id: "maze1", col: 0, row: 6 },
-  { id: "maze2", col: 1, row: 6 },
-  { id: "maze3", col: 2, row: 6 },
-] as const;
-type ScreenId = (typeof SCREENS)[number]["id"] | (typeof ROOMS)[number]["id"];
-const ALL_SCREENS: readonly { id: ScreenId; col: number; row: number }[] = [...SCREENS, ...ROOMS];
-
-/** The whole world is one grid, so distance, reach and collisions work the same everywhere. */
-export const MAP_W = VIEW_W * 3;
-/** Where the open world ends and the dungeon rooms begin. */
-export const WORLD_H = VIEW_H * 5;
-export const MAP_H = VIEW_H * 7;
-
-// Legend:
-// C cave_wall   f cave_floor  T torch      L lava        k crypt_floor  K tomb
-// g grass       t tree        d dirt       W water       h dark_grass   X dead_tree
-// # wall        . cobble      H house      F fountain    M merchant     B board
-// i snow         a basalt (cold lava)
-// O way into a dungeon   D barred door   $ chest
-// m mud         b bog         s sand       c cactus      P palisade     E tent   G gate
-const LEGEND: Record<string, TileType> = {
-  C: "cave_wall", f: "cave_floor", T: "torch", L: "lava", k: "crypt_floor", K: "tomb",
-  g: "grass", t: "tree", d: "dirt", W: "water", h: "dark_grass", X: "dead_tree",
-  "#": "wall", ".": "cobble", H: "house", F: "fountain", M: "merchant", B: "board",
-  i: "snow", a: "basalt",
-  m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", G: "gate",
-  O: "crawl_door", D: "crawl_gate", $: "chest",
-};
-export const charToTile = (ch: string): TileType => LEGEND[ch] ?? "grass";
-
-const MAPS: Record<ScreenId, string[]> = {
-  /** Village in the southwest, dwarf caves above it, roads south to the forest and east to the mine. */
-  vale: [
-    "CCCCCCCCCtgdhhhhXh",
-    "CTffffffCggdghhhhh",
-    "CfffffffCtgdhhXhhh",
-    "CffTffffCggdhhhhhX",
-    "CfffffffCggddhhhhh",
-    "CCCfffCCCtgddddddd",
-    "###fff####gddddddd",
-    "#H....B..#gdgWWghX",
-    "#...F....dddWWWghh",
-    "#..M....H#ddgWWghh",
-    "#H.......#ddggghhX",
-    "##########ddhhhhXt",
-  ],
-  mine: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCffffCCCCffffffCC",
-    "CTffffffCffTffffTC",
-    "CffffffffffffffffC",
-    "CCfffCCCfffCCffffC",
-    "fffffCWWCffCCCfffC",
-    "ffffTCWWCfffCffffC",
-    "CfffffCCffffffffCC",
-    "CCffffffffCfffffCC",
-    "CTffCfffffCCfffTCC",
-    "CCffCCffCCCCCffCCC",
-    "CCCCCCCCCCCCCffCCC",
-  ],
-  lair: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCLLLffffffffLLLCC",
-    "CLLLfffffffffffLLC",
-    "CLLffffffffffffLLC",
-    "CLfffffffffffffffC",
-    "CfffLLffffffLLfffC",
-    "CfffLLLffffLLLfffC",
-    "CTfffLLffffLLfffTC",
-    "CCffffffffffffffCC",
-    "CCCCffffffffffCCCC",
-    "CCCCCCCTffTCCCCCCC",
-    "CCCCCCCCffCCCCCCCC",
-  ],
-  forest: [
-    "ttttttttttddtttttt",
-    "tggggtgggggdggtggt",
-    "tgggggtgggddgggggt",
-    "tggWWWggggdgggtggt",
-    "tgWWWWWgggddggggtt",
-    "tgWWWWWWgggddddddd",
-    "tggWWWWggtggdddddd",
-    "tgggWWggggddgtggtt",
-    "tgtgggggddddggggtt",
-    "tggggddddggggtgggt",
-    "tggtgddggtggggggXt",
-    "tttttddttttttttttt",
-  ],
-  /** Orc land. Its east end is the gate of the fortress. */
-  warroad: [
-    "XttXhhtthhtXtddtXt",
-    "thhhhhhhhhXhhddhht",
-    "XhEhhhPPPPhhhddhPP",
-    "thhhhhPEhPhhhhdhPP",
-    "thXhhhPhhhhhhhdhPP",
-    "dddddddddddddddddG",
-    "ddddhhhddddddddddG",
-    "thhdhXhhddhhEhhhPP",
-    "XhhhhhhhddhhhhhhPP",
-    "thEhhhhhddPPPhhhhX",
-    "thhhXhhhddPEhhhXht",
-    "XttttXttddtXtttXtt",
-  ],
-  /** Throne room in the middle, dragon stairs to the north. */
-  fortress: [
-    "PPPPPPPPddPPPPPPPP",
-    "PEdddPPdddddPddddP",
-    "PddddPddddddPdEddP",
-    "PdEddddddddddddddP",
-    "PPPPdddPPPPddddPPP",
-    "dddddddPTdddddddEP",
-    "dddddddPddddddddTP",
-    "PPPPdddPPPdddPPPPP",
-    "PddddddddPdddPdddP",
-    "PdEdddEddddddddddP",
-    "PddddddddPdddPddTP",
-    "PPPPPPPPPPPPPPPPPP",
-  ],
-  swamp: [
-    "tttttmmttttttttttt",
-    "tmmmmmmmbbmmmtmmmt",
-    "tbbbmmmmbbbmmmmmXt",
-    "tbbbbmmmmbbmmXmmmt",
-    "tmbbmmXmmmmmmmbbmt",
-    "tmmmmmmmmXmmmbbbbt",
-    "tmXmmbbmmmmmmmbbmt",
-    "tmmmbbbbmmmmmmmmmm",
-    "tmmmmbbmmmmXmmmmmm",
-    "tmmXmmmmmmmmmmmXtt",
-    "tmmmmmXmmbbmmXmmmt",
-    "tttttttttttttttttt",
-  ],
-  crypt: [
-    "CCCCCCCCkkCCCCCCCC",
-    "CkkkkTCCkkCCTkkkkC",
-    "CkKkKkkkkkkkkKkKkC",
-    "CkkkkkCCkkCCkkkkkC",
-    "CkKkKkCCkkCCkKkkkk",
-    "Ckkkkkkkkkkkkkkkkk",
-    "CCCCkkCTkkTCkkCCCC",
-    "kkkkkkCkkkkCkkkkkC",
-    "kkkkkkkkkkkkkKkKkC",
-    "CkKkKkCkkkkCkkkkkC",
-    "CkkkkTCCKKCCTkkkkC",
-    "CCOCCCCCCCCCCCCCCC",
-  ],
-  /** The Ringer's crypt: a hall, the ossuary and the bell chamber. */
-  belfry1: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CkkkkTCCCCCCTkkkkC",
-    "CkKkkkkkkkkkkkkKkC",
-    "CkkkkkCkkkkCkkkkkC",
-    "CkkkkkCkKKkCkkkkkC",
-    "OkkkkkkkkkkkkkkkkD",
-    "CkkkkkkkkkkkkkkkkD",
-    "CkkkkkCkKKkCkkkkkC",
-    "CkkkkkCkkkkCkkkkkC",
-    "CkKkkkkkkkkkkkkKkC",
-    "CkkkkTCCCCCCTkkkkC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  belfry2: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCCCkkkkkCCkkkkkCC",
-    "CCTkkKkkkkkkkKkkTC",
-    "CkkkkkkkCCkkkkkkkC",
-    "CkkCCkkkCCkkkCCkkC",
-    "DkkkCkkkkkkkkkCkkD",
-    "DkkkkkkkkkkkkkkkkD",
-    "CkkCCkkkCCkkkCCkkC",
-    "CkkkkkkkCCkkkkkkkC",
-    "CCTkkKkkkkkkkKkkTC",
-    "CCCCkkkkkCCkkkkkCC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  belfry3: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCCCTkkkkkkkkTCCCC",
-    "CCkkkkkkkkkkkkkkCC",
-    "CkkKkkkkkkkkkkKkkC",
-    "CkkkkkkkkkkkkkkkkC",
-    "DkkkkkkkkkkkkkkT$C",
-    "DkkkkkkkkkkkkkkkkC",
-    "CkkkkkkkkkkkkkkkkC",
-    "CkkKkkkkkkkkkkKkkC",
-    "CCkkkkkkkkkkkkkkCC",
-    "CCCCTkkkkkkkkTCCCC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  /** The Buried Maze: broken halls of sand, and the drawing room of whoever built them. */
-  maze1: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CsssCsssssCsssssTC",
-    "CsssCssssssssssssC",
-    "CTssssssCCCsssCssC",
-    "CCCssCssCssssCCssC",
-    "OssssCssssssssssss",
-    "Csssssssssssssssss",
-    "CCCssCssCssssCCssC",
-    "CTssssssCCCsssCssC",
-    "CsssCssssssssssssC",
-    "CsssCsssssCsssssTC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  maze2: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CTsssssCCCsssssssC",
-    "CsssCsssssssssCssC",
-    "CssCCCsssssssCCCsC",
-    "CsssCssssssssssssC",
-    "sssssssssssssssssD",
-    "sssssssssssssssssD",
-    "CsssCssssssssssssC",
-    "CssCCCsssssssCCCsC",
-    "CsssCsssssssssCssC",
-    "CTsssssCCCsssssssC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  maze3: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCCTsssssssssTCCCC",
-    "CCssssssssssssssCC",
-    "CsscssssssssssCssC",
-    "CssssssssssssssssC",
-    "DssssssssssssssT$C",
-    "DssssssssssssssssC",
-    "CssssssssssssssssC",
-    "CsscssssssssssCssC",
-    "CCssssssssssssssCC",
-    "CCCTsssssssssTCCCC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  desert: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CssssssCCssssscssC",
-    "CscssssssssssssscC",
-    "CssssCCCCCCsssCCCC",
-    "sssssCsssssssssssC",
-    "ssssssssCCCsssccOC",
-    "CsscsCssCWWssssssC",
-    "CssssCssCWWgsCCssC",
-    "CCssCCssCggssCsssC",
-    "CsssssssssssscsssC",
-    "CsscsssCCsssssssCC",
-    "CCCCCCCCCCssCCCCCC",
-  ],
-  /** Below the desert, where the dragon's mountain once spilled. */
-  ashlands: [
-    "CCCCCCCCCCaaCCCCCC",
-    "CaaaaaCaaaaaaaaXaC",
-    "CaXaaaaaaaaaLLaaaC",
-    "CaaLLaaaaaaLLLaaaC",
-    "CaaLLLaaaaaaLaaaaC",
-    "CaaaLaaaaCCaaaaXaC",
-    "aaaaaaaaaCCaaaaaaC",
-    "aaaaaXaaaaaaaaLaaC",
-    "CaaaaaaaaaaaaLLaaC",
-    "CaLLaaaaXaaaaaaaaC",
-    "CaaLLaaaaaaaaXaaaC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  /** Four halls around the pit where the sun was swallowed. */
-  sanctum: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CkkkkkkCCCCkkkkkkC",
-    "CkKkkKkkkkkkKkkKkC",
-    "CkkkkkkkTTkkkkkkkC",
-    "CCCkkkkkkkkkkkkCCC",
-    "CkkkkTkkkkkkTkkkkC",
-    "kkkkkkkkWWkkkkkkkk",
-    "kkkkkkkkWWkkkkkkkk",
-    "CCCkkTkkkkkkTkkCCC",
-    "CkkkkkkkkkkkkkkkkC",
-    "CkKkkKkCCCCkKkkKkC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  glacier: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CiiiiiCCiiiiiiiiCC",
-    "CiiXiiiiiiiiWWiiiC",
-    "CiiiiiiiiiiWWWWiiC",
-    "CCiiWWiiiiiiWWiiiC",
-    "CiiWWWWiiiiiiiiiiC",
-    "CiiiWWiiiXiiiiiiii",
-    "CiiiiiiiiiiiiiXiii",
-    "CiiXiiiiiiWWiiiiiC",
-    "CiiiiiiiiWWWiiiiCC",
-    "CCiiiCCiiiiiiiiXCC",
-    "CCCCCCCCCiiCCCCCCC",
-  ],
-  /** A sea bed with no sea: the last pools and what stayed behind. */
-  reef: [
-    "CCCCCCCCCssCCCCCCC",
-    "CsssscsssssssscssC",
-    "CsWWsssssssssWWssC",
-    "CWWWWssscsssWWWWsC",
-    "CsWWsssssssssWWssC",
-    "Cssssssmmsssssssss",
-    "Cscsssmmmmssssscss",
-    "CsssssmWWmsssssssC",
-    "CWWsssmmmmssscsssC",
-    "CWWWssscssssssWWsC",
-    "CWWWsssssssscsWWWC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  /** Lawns under glass, cut in the shape of a wheel. */
-  garden: [
-    "CCCCCCCCCCCCCCCCCC",
-    "ChhhXhhhiihhhXhhhC",
-    "ChttihhiiiihhittiC",
-    "ChtihhhiWWihhhithC",
-    "ChihhXhhiihhXhhihC",
-    "hhhhhhhhhhhhhhhhhh",
-    "hiihhhtthhtthhhiih",
-    "ChhhhhhhhhhhhhhhhC",
-    "ChihhXhhiihhXhhihC",
-    "ChtihhhiWWihhhithC",
-    "ChttihhiiiihhittiC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  /** The throne at the far end, and a floor that is no longer all there. */
-  citadel: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CkkkKkkkkkkkCkkkkC",
-    "CkTkkkkLLkkkkkTkkC",
-    "CkkkkkLLLLkkCkkkkC",
-    "CCCkkkkLLkkkCCkkCC",
-    "kkkkkkkkkkkkkkkkkC",
-    "kkkkKkkkkkkkkkkKkC",
-    "CkkkkkkkkkkkkkkkkC",
-    "CCCkkkkLLkkkCCkkCC",
-    "CkkkkkLLLLkkCkkkkC",
-    "CkTkkkkLLkkkkkTkkC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-};
-
-export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim";
+export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar";
 
 export interface NpcDef {
   id: NpcId;
@@ -381,11 +19,6 @@ export interface NpcDef {
   y: number;
 }
 
-export const at = (screen: ScreenId, x: number, y: number) => {
-  const { col, row } = ALL_SCREENS.find((entry) => entry.id === screen)!;
-  return { x: col * VIEW_W + x, y: row * VIEW_H + y };
-};
-
 export const NPCS: NpcDef[] = [
   { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 6, 9) },
   { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 2, 10) },
@@ -395,66 +28,51 @@ export const NPCS: NpcDef[] = [
   { id: "sela", name: "Sister Sela", namePt: "Irmã Sela", aliases: ["sela", "irma", "sister"], ...at("swamp", 1, 1) },
   { id: "aldemar", name: "King Aldemar", namePt: "Rei Aldemar", aliases: ["aldemar", "rei", "fantasma", "king", "ghost"], ...at("crypt", 4, 1) },
   { id: "salim", name: "Salim the Trader", namePt: "Salim, o Viajante", aliases: ["salim", "viajante", "trader"], ...at("desert", 3, 3) },
+  { id: "nadir", name: "Nadir of the Caravan", namePt: "Nadir da Caravana", aliases: ["nadir", "caravaneiro", "caravaner"], ...at("mirage", 3, 9) },
+  { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
+  { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
 ];
 const npcTiles = new Map(NPCS.map((npc) => [`${npc.x},${npc.y}`, npc]));
 export const npcAt = (x: number, y: number): NpcDef | null => npcTiles.get(`${x},${y}`) ?? null;
 
-/** What the ground is made of, also under people and torches. */
-export const GROUND_GRID: TileType[][] = Array.from({ length: MAP_H }, (_, y) =>
-  Array.from({ length: MAP_W }, (_, x) => {
-    const screen = ALL_SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
-    const tile = charToTile(MAPS[screen.id][y % VIEW_H][x % VIEW_W]);
-    if (tile !== "torch") return tile;
-    return screen.id === "fortress" ? "dirt" : screen.id === "crypt" || screen.id === "sanctum" || screen.id === "citadel" || screen.id.startsWith("belfry") ? "crypt_floor" : screen.id.startsWith("maze") ? "sand" : "cave_floor";
-  }),
-);
-
-/** What stands on each tile. A person takes up the whole tile, like a wall. */
-export const TILE_GRID: TileType[][] = GROUND_GRID.map((row, y) =>
-  row.map((tile, x) => {
-    const screen = ALL_SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H))!;
-    if (MAPS[screen.id][y % VIEW_H][x % VIEW_W] === "T") return "torch";
-    return npcAt(x, y) ? "npc" : tile;
-  }),
-);
-
-export const hasSky = (col: number, row: number): boolean => SCREENS.some((screen) => screen.sky && screen.col === col && screen.row === row);
-
-export function zoneAt(x: number, y: number): ZoneId {
-  if (y >= WORLD_H + VIEW_H) return "maze";
-  if (y >= WORLD_H) return "belfry";
-  const screen = SCREENS.find((entry) => entry.col === Math.floor(x / VIEW_W) && entry.row === Math.floor(y / VIEW_H));
-  if (screen && screen.id !== "vale") return screen.id;
-  if (x <= 9 && y >= 6) return "village";
-  if (x <= 8) return "caves";
-  if (x >= 12 && y <= 6) return "havoc";
-  return "meadows";
-}
-
-export interface Exit { x: number; y: number; dx: number; dy: number }
-
-/** Ways to the neighbouring screens, marked with an arrow on the ground. Each one is two tiles wide. */
-export const EXITS: Exit[] = (() => {
-  const solid = new Set<TileType>(["cave_wall", "wall", "tree", "dead_tree", "water", "bog", "lava", "palisade", "tent", "tomb", "cactus", "house", "torch", "npc"]);
-  const open = (x: number, y: number) => TILE_GRID[y]?.[x] !== undefined && !solid.has(TILE_GRID[y][x]);
-  const exits: Exit[] = [];
-  for (let edge = VIEW_W; edge < MAP_W; edge += VIEW_W) {
-    for (let y = 0; y + 1 < WORLD_H; y += 1) {
-      if (![y, y + 1].every((row) => open(edge - 1, row) && open(edge, row))) continue;
-      exits.push({ x: edge - 0.5, y: y + 1, dx: 1, dy: 0 }, { x: edge + 0.5, y: y + 1, dx: -1, dy: 0 });
-    }
-  }
-  for (let edge = VIEW_H; edge < WORLD_H; edge += VIEW_H) {
-    for (let x = 0; x + 1 < MAP_W; x += 1) {
-      if (![x, x + 1].every((col) => open(col, edge - 1) && open(col, edge))) continue;
-      exits.push({ x: x + 1, y: edge - 0.5, dx: 0, dy: 1 }, { x: x + 1, y: edge + 0.5, dx: 0, dy: -1 });
-    }
-  }
-  return exits;
-})();
+for (const npc of NPCS) TILE_GRID[npc.y][npc.x] = "npc";
 
 export interface Spawn { uid: string; templateId: string; x: number; y: number }
-export const spawn = (uid: string, templateId: string, screen: ScreenId, x: number, y: number): Spawn => ({ uid, templateId, ...at(screen, x, y) });
+export const spawn = (uid: string, templateId: string, place: PlaceId, x: number, y: number): Spawn => ({ uid, templateId, ...at(place, x, y) });
+
+const WILD_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt"]);
+/** Who roams the open land around each place, and how many of them. */
+const ROAMERS: Partial<Record<ZoneId, [count: number, ...kinds: string[]]>> = {
+  meadows: [10, "rat", "snake", "wolf"],
+  forest: [15, "goblin", "wolf", "thistle_imp", "bear", "walking_cap"],
+  swamp: [16, "troll", "mire_toad", "ditch_crab", "snake", "reed_stalker", "bog_candle"],
+  warroad: [13, "orc_spearman", "orc", "war_drummer"],
+  fortress: [9, "orc", "orc_spearman", "orc_shaman"],
+  desert: [28, "minotaur", "bronze_scarab", "dune_harpy", "sand_ray"],
+  pyramid: [12, "minotaur", "bronze_scarab", "dune_harpy", "bandaged_king"],
+  ruins: [11, "skeleton", "ghoul", "living_lantern"],
+  ashlands: [18, "ember_newt", "cinder_bones", "ash_hound", "slag_giant"],
+  glacier: [12, "rime_weaver", "mute_wraith", "frost_hydra"],
+  reef: [10, "coral_knight", "tide_serpent", "drowned_bell", "pearl_widow"],
+  garden: [10, "glass_stag", "mirror_twin", "sun_moth", "thorn_gardener"],
+};
+/** Spread over the land by the same numbers for everybody: apart from each other and off the roads. */
+function wildlife(): Spawn[] {
+  const placed: Spawn[] = [];
+  const free = (x: number, y: number) => [-1, 0, 1].every((j) => [-1, 0, 1].every((i) => WILD_GROUND.has(TILE_GRID[y + j]?.[x + i])));
+  for (const [zone, [count, ...kinds]] of Object.entries(ROAMERS) as [ZoneId, [number, ...string[]]][]) {
+    const spots: { x: number; y: number }[] = [];
+    for (let y = 4; y < WORLD_H - 4; y += 1) for (let x = 4; x < MAP_W - 4; x += 1) if (zoneAt(x, y) === zone && isWild(x, y) && free(x, y)) spots.push({ x, y });
+    spots.sort((a, b) => dice(a.x, a.y, 41) - dice(b.x, b.y, 41));
+    const chosen: { x: number; y: number }[] = [];
+    for (const spot of spots) {
+      if (chosen.length >= count) break;
+      if (chosen.every((other) => Math.max(Math.abs(other.x - spot.x), Math.abs(other.y - spot.y)) >= 6)) chosen.push(spot);
+    }
+    chosen.forEach((spot, i) => placed.push({ uid: `wild_${zone}_${i + 1}`, templateId: kinds[i % kinds.length], ...spot }));
+  }
+  return placed;
+}
 
 export const INITIAL_SPAWNS: Spawn[] = [
   spawn("m1", "rat", "vale", 12, 9),
@@ -606,12 +224,58 @@ export const INITIAL_SPAWNS: Spawn[] = [
   spawn("u5", "last_confessor", "citadel", 10, 9),
   spawn("u6", "broken_sentinel", "citadel", 3, 9),
   spawn("boss4", "nameless_king", "citadel", 14, 6),
+
+  spawn("k1", "bronze_scarab", "pyramid1", 10, 8),
+  spawn("k2", "minotaur", "pyramid1", 16, 8),
+  spawn("k3", "minotaur", "pyramid1", 21, 3),
+  spawn("k4", "bandaged_king", "pyramid1", 3, 12),
+  spawn("k5", "bronze_scarab", "pyramid1", 13, 12),
+  spawn("k6", "minotaur", "pyramid1", 5, 3),
+  spawn("k7", "sand_ray", "pyramid1", 19, 11),
+  spawn("k8", "minotaur", "pyramid2", 13, 7),
+  spawn("k9", "minotaur", "pyramid2", 4, 6),
+  spawn("k10", "minotaur", "pyramid2", 20, 6),
+  spawn("k11", "bandaged_king", "pyramid2", 4, 11),
+  spawn("k12", "bandaged_king", "pyramid2", 21, 11),
+  spawn("k13", "bronze_scarab", "pyramid2", 9, 10),
+  spawn("k14", "sand_ray", "pyramid2", 16, 10),
+  spawn("k15", "minotaur", "pyramid3", 5, 2),
+  spawn("k16", "minotaur", "pyramid3", 5, 9),
+  spawn("boss5", "bull_king", "pyramid3", 12, 5),
+
+  spawn("h1", "skeleton", "ruins", 6, 3),
+  spawn("h2", "ghoul", "ruins", 12, 4),
+  spawn("h3", "skeleton", "ruins", 5, 9),
+  spawn("h4", "ghoul", "ruins", 13, 6),
+  spawn("h5", "ghoul", "ruins1", 13, 7),
+  spawn("h6", "skeleton", "ruins1", 7, 8),
+  spawn("h7", "living_lantern", "ruins1", 4, 7),
+  spawn("h8", "choir_of_teeth", "ruins1", 18, 7),
+  spawn("h9", "ghoul", "ruins1", 22, 7),
+  spawn("h10", "living_lantern", "ruins1", 20, 3),
+  spawn("h11", "skeleton", "ruins1", 5, 12),
+  spawn("h12", "choir_of_teeth", "ruins1", 20, 12),
+  spawn("h13", "velvet_vampire", "ruins2", 8, 3),
+  spawn("h14", "velvet_vampire", "ruins2", 8, 8),
+  spawn("h15", "velvet_vampire", "ruins2", 13, 5),
+
+  spawn("v1", "rotworm", "burrows", 4, 6),
+  spawn("v2", "gravel_mole", "burrows", 9, 3),
+  spawn("v3", "sand_ray", "burrows", 14, 2),
+  spawn("v4", "gravel_mole", "burrows", 12, 7),
+  spawn("v5", "bronze_scarab", "burrows", 16, 6),
+  spawn("v6", "sand_ray", "burrows", 20, 4),
+  spawn("v7", "bronze_scarab", "burrows", 26, 2),
+  spawn("v8", "sand_ray", "burrows", 26, 7),
+  spawn("v9", "gravel_mole", "burrows", 30, 5),
+
+  ...wildlife(),
 ];
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */
 export interface GatherSpot { id: string; itemId: string; x: number; y: number }
-const gather = (itemId: string, screen: (typeof SCREENS)[number]["id"], ...tiles: [number, number][]): GatherSpot[] =>
-  tiles.map(([x, y], i) => ({ id: `${itemId}_${i + 1}`, itemId, ...at(screen, x, y) }));
+const gather = (itemId: string, place: PlaceId, ...tiles: [number, number][]): GatherSpot[] =>
+  tiles.map(([x, y], i) => ({ id: `${itemId}_${i + 1}`, itemId, ...at(place, x, y) }));
 
 export const GATHER_SPOTS: GatherSpot[] = [
   ...gather("mushroom", "forest", [2, 1], [16, 1], [1, 7], [16, 9]),

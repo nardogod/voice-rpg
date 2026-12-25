@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { actionsPerTurn, canSpendAction, chebyshev, clearShot, findKiteStep, spendAction, startCombatTurn, stepMonsterToward, targetFromAfar } from "../src/game/combat/combat.ts";
 import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { isWalkable } from "../src/game/helpers.ts";
@@ -12,8 +13,8 @@ function assert(ok: boolean, describe: string, got?: unknown) {
   failed += 1;
   console.error(`FAIL  ${describe}`, got === undefined ? "" : JSON.stringify(got));
 }
-const foe = (id: string, x: number, y: number, uid = id): MapMonster => ({ uid, templateId: id, x, y, hp: MONSTERS[id].maxHp, maxHp: MONSTERS[id].maxHp });
-const stand = (player: PlayerState, x: number, y: number): PlayerState => ({ ...player, x, y });
+const foe = (id: string, x: number, y: number, uid = id): MapMonster => ({ uid, templateId: id, ...old(x, y), hp: MONSTERS[id].maxHp, maxHp: MONSTERS[id].maxHp });
+const stand = (player: PlayerState, x: number, y: number): PlayerState => ({ ...player, ...old(x, y) });
 const hunter = stand(hero("hunter", 7, 1, true), 2, 1);
 
 // Turns
@@ -33,18 +34,19 @@ const orc = foe("orc", 6, 1);
 assert(targetFromAfar(hunter, [foe("orc", 7, 1, "far"), orc])?.uid === "orc", "the bow aims at the nearest monster");
 assert(targetFromAfar({ ...hunter, equippedWeapon: ITEMS.assassin_dagger }, [orc]) === null && targetFromAfar(stand(hero("assassin", 7, 1, true), 2, 1), [orc]) === null && targetFromAfar(stand(hero("elemental", 7, 1, true), 2, 1), [orc]) === null, "only a Hunter with a bow does it");
 assert(targetFromAfar(hunter, [foe("orc", 17, 1)]) === null && targetFromAfar(hunter, [{ ...orc, hp: 0 }]) === null, "not beyond the reach of the bow, nor at the dead");
-assert(!clearShot(2, 3, 5, 3) && targetFromAfar(stand(hunter, 2, 3), [foe("orc", 5, 3)]) === null, "not through walls");
+assert(!clearShot(old(2, 3).x, old(2, 3).y, old(5, 3).x, old(5, 3).y) && targetFromAfar(stand(hunter, 2, 3), [foe("orc", 5, 3)]) === null, "not through walls");
 
 // Monsters answer
-const reach = (id: string, foeTurns: number, x = 7) => simulateMonsterTurn({ player: hunter, monster: foe(id, x, 1), monsters: [], effects: { ...EMPTY_EFFECTS, foeTurns } }).monster.x;
+const reach = (id: string, foeTurns: number, x = 7) => simulateMonsterTurn({ player: hunter, monster: foe(id, x, 1), monsters: [], effects: { ...EMPTY_EFFECTS, foeTurns } }).monster.x - old(0, 1).x;
 assert(reach("orc", 0) === 3 && reach("orc", 1) === 5, "a common monster charges when the fight opens and then walks", [reach("orc", 0), reach("orc", 1)]);
 assert(reach("wolf", 1) === 3, "a swift one always runs");
 const spear = simulateMonsterTurn({ player: hunter, monster: foe("orc_spearman", 6, 1), monsters: [], effects: { ...EMPTY_EFFECTS, foeTurns: 1 } });
-assert(spear.actions[0].dmg > 0 && spear.monster.x < 6, "a spearman throws and comes closer");
+assert(spear.actions[0].dmg > 0 && spear.monster.x < old(6, 1).x, "a spearman throws and comes closer");
 let stuck = 0;
 for (let y = 0; y < 36; y += 1) for (let x = 0; x < 54; x += 5) {
-  const [tx, ty] = [Math.floor(x / 18) * 18 + 9, Math.floor(y / 12) * 12 + 5];
-  if (!isWalkable(TILE_GRID[y][x]) || !isWalkable(TILE_GRID[ty][tx])) continue;
+  const { x: tx, y: ty } = old(Math.floor(x / 18) * 18 + 9, Math.floor(y / 12) * 12 + 5);
+  const from = old(x, y);
+  if (!isWalkable(TILE_GRID[from.y][from.x]) || !isWalkable(TILE_GRID[ty][tx])) continue;
   let monster = foe("orc", x, y);
   for (let i = 0; i < 60; i += 1) monster = stepMonsterToward(monster, { x: tx, y: ty }, []);
   if (chebyshev(monster.x, monster.y, tx, ty) > 1) stuck += 1;

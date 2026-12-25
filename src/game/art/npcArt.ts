@@ -16,13 +16,16 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   borin: () => outfit({ head: dyed(ITEMS.leather_helmet, "#a5482f", "#7a3025", "#e0a83a"), armor: dyed(ITEMS.leather_armor, "#6d482c", "#33262a", "#e0a83a"), legs: ITEMS.leather_legs, weapon: ITEMS.mace }),
   sela: () => outfit({ head: dyed(ITEMS.leather_helmet, "#dfe8d8", "#8fae8a", "#dfe8d8"), armor: dyed(ITEMS.mage_robe, "#5f8f5a", "#dfe8d8", "#f6c945") }),
   aldemar: () => outfit({ head: dyed(ITEMS.warlord_helmet, "#e8c25a", "#a86a1c", "#6fd0ff"), armor: dyed(ITEMS.arcane_robe, "#4a5a9a", "#e8c25a", "#ffffff") }),
+  nadir: () => outfit({ head: dyed(ITEMS.leather_helmet, "#3a7ac8", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#c98a4a", "#5a3a24", "#ffe08a"), legs: ITEMS.leather_legs }),
+  zara: () => outfit({ armor: dyed(ITEMS.mage_robe, "#c8482e", "#ffb03a", "#fff0a8"), weapon: ITEMS.snakebite_rod }),
+  omar: () => outfit({ head: dyed(ITEMS.mage_hat, "#2f6f6a", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#e8dcc0", "#2f6f6a", "#ffd84a") }),
   salim: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f2ece0", "#c98a4a", "#d9483f"), armor: dyed(ITEMS.mage_robe, "#d98a3a", "#7a2a62", "#ffe08a") }),
 };
 
 /** Who they are under the clothes. */
 const BODIES: Record<NpcId, Body> = {
   maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },
-  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" },
+  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
 };
 
 const canvases = new Map<string, HTMLCanvasElement>();

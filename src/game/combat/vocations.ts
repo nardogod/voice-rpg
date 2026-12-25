@@ -4,7 +4,7 @@ import {
   addInventoryItem,
   applyEquip,
   unequipBerserkerShield,
-  getZoneAt,
+  isCityZone,
   inventoryQty,
   ownedEntries,
   normalizeText,
@@ -731,7 +731,7 @@ export function switchClass(
           : "RULE BLOCKED: Switch class only in Safe Village, outside combat.",
     };
   }
-  if (getZoneAt(state.player.x, state.player.y) !== "village") {
+  if (!isCityZone(state.player.x, state.player.y)) {
     return {
       ok: false,
       state,

@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { chebyshev } from "../src/game/combat/combat.ts";
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { elementFactor, elementTips, spellElement } from "../src/game/combat/elements.ts";
@@ -18,7 +19,7 @@ function assert(ok: boolean, describe: string, got?: unknown) {
 
 const monster = (templateId: string, health = 1, x = 6, uid = "m"): MapMonster => {
   const { maxHp } = MONSTERS[templateId];
-  return { uid, templateId, x, y: 5, hp: Math.round(maxHp * health), maxHp };
+  return { uid, templateId, ...old(x, 5), hp: Math.round(maxHp * health), maxHp };
 };
 const tough = (branch: Parameters<typeof hero>[0] = "guardian"): PlayerState => ({ ...hero(branch, 9, 0, true), hp: 900, maxHp: 900 });
 const turn = (foe: MapMonster, effects: Partial<CombatEffects> = {}, player = tough(), others: MapMonster[] = []) =>
@@ -48,7 +49,7 @@ assert(fury.actions[1].kind === "rage" && turn(monster("orc", 0.3), fury.effects
 const alone = lost(turn(monster("wolf")));
 assert(lost(turn(monster("wolf"), {}, tough(), [monster("wolf", 1, 7, "w2")])) > alone && lost(turn(monster("wolf"), {}, tough(), [monster("wolf", 1, 12, "w2")])) === alone, "wolves bite harder next to their pack");
 const far = turn(monster("dwarf_soldier", 1, 8));
-assert(far.actions[0].kind === "special" && far.actions[0].dmg > 0 && chebyshev(far.monster.x, far.monster.y, 5, 5) === 3, "a soldier throws hatchets at whoever keeps away");
+assert(far.actions[0].kind === "special" && far.actions[0].dmg > 0 && chebyshev(far.monster.x, far.monster.y, old(5, 5).x, old(5, 5).y) === 3, "a soldier throws hatchets at whoever keeps away");
 const web = turn(monster("giant_spider", 1, 8), {}, tough("hunter"));
 assert(web.actions[0].kind === "web" && web.effects.webTicks > 0, "a spider catches a player who keeps away");
 const bitten = turn(monster("giant_spider"));

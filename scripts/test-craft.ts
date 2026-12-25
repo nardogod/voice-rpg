@@ -1,3 +1,4 @@
+import { fromOldMap as was } from "../src/game/content/world.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { MAX_QUALITY, CRAFT_IDS, RECIPES, canRefine, craftItem, craftSkill, craftableUpgrade, dismantle, makeTool, qualityOdds, recipesFor, refine, refining, salvage, toolTier } from "../src/game/player/crafting.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
@@ -54,7 +55,7 @@ assert(combatStats({ ...armor, progress: { ...armor.progress, quality: { orc_arm
 assert(applyJourneyAction(hunter, { type: "craft", itemId: "wolf_bow" }, "pt").ok, "the village action crafts");
 
 // Refining: two raw and one of the step below
-const smith = { ...rich("guardian", 12, 0), x: 5, y: 8, progress: { ...createProgress(), stored: { ore: 9, silverore: 4 } } };
+const smith = { ...rich("guardian", 12, 0), ...was(5, 8), progress: { ...createProgress(), stored: { ore: 9, silverore: 4 } } };
 const bars = refine(smith, "ironbar", true, "pt");
 assert(bars.ok && bars.player.progress.stored.ironbar === 4 && bars.player.progress.stored.ore === 1 && goldFromStacks(bars.player.inventory) === goldFromStacks(smith.inventory) - 4, "two ores make a bar, and it waits in the Depot", bars.message);
 assert(refine(smith, "ironbar", false, "pt").player.progress.stored.ironbar === 1, "one at a time works too");

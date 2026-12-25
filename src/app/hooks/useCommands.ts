@@ -1,7 +1,7 @@
 import { groundHere } from "../../game/player/ground";
 import { useCallback } from "react";
 import { claimHunt } from "../../game/adventure/dungeons";
-import { getZoneAt, isNearTile, normalizeText, ownedEntries } from "../../game/helpers";
+import { isCityZone, isNearTile, normalizeText, ownedEntries } from "../../game/helpers";
 import { describeParsedOutcome } from "../../game/voice/options";
 import { parseCommand, parseNumberedOption } from "../../game/voice/parser";
 import { hasLongerPower } from "../../game/voice/powerWords";
@@ -44,9 +44,10 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         hudMinimized: hudMinimizedRef.current,
         nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
         nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
-        inVillage: getZoneAt(state.player.x, state.player.y) === "village",
+        inVillage: isCityZone(state.player.x, state.player.y),
         rolling: Boolean(state.player.run?.rolls),
         loot: groundHere(state.player).length > 0,
+        home: state.player.progress.home,
       });
       if (!parsed) {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
@@ -152,11 +153,11 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         return goal.title;
       }
       if (parsed.type === "spell_trainer_open") {
-        if (getZoneAt(gameRef.current.player.x, gameRef.current.player.y) !== "village") {
+        if (!isCityZone(gameRef.current.player.x, gameRef.current.player.y)) {
           const msg =
             curLang === "pt"
               ? "O Mestre de Magias só ensina na Vila Segura."
-              : "The Spell Trainer only teaches in Safe Village.";
+              : "The Spell Trainer only teaches in a city.";
           speak(msg);
           return msg;
         }
@@ -277,13 +278,13 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         bagOpenRef.current = true;
       };
       if (parsed.type === "depot_open") {
-        if (getZoneAt(state.player.x, state.player.y) !== "village") {
+        if (!isCityZone(state.player.x, state.player.y)) {
           const blocked = runAction({
             type: "blocked",
             reason:
               curLang === "pt"
-                ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
-                : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
+                ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade."
+                : "RULE BLOCKED: The Depot can only be used inside the city.",
           });
           return blocked;
         }
@@ -301,7 +302,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         parsed.type === "depot_store"
       ) {
         const outcome = runAction(parsed);
-        if (getZoneAt(gameRef.current.player.x, gameRef.current.player.y) === "village" && !/BLOQUEAD|BLOCKED/i.test(outcome)) {
+        if (isCityZone(gameRef.current.player.x, gameRef.current.player.y) && !/BLOQUEAD|BLOCKED/i.test(outcome)) {
           revealDepot();
         }
         return outcome;
@@ -353,9 +354,10 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       hudMinimized: hudMinimizedRef.current,
       nearFountain: isNearTile(state.player.x, state.player.y, "fountain"),
       nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
-      inVillage: getZoneAt(state.player.x, state.player.y) === "village",
+      inVillage: isCityZone(state.player.x, state.player.y),
         rolling: Boolean(state.player.run?.rolls),
         loot: groundHere(state.player).length > 0,
+        home: state.player.progress.home,
     };
     const parsed = parseCommand(tail, ctx);
     if (!parsed || parsed.type === "blocked") return null;
@@ -374,6 +376,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       parsed.type === "flee" ||
       parsed.type === "recall" ||
       parsed.type === "portal" ||
+      parsed.type === "touch" ||
+      parsed.type === "caravan" ||
       ((parsed.type === "loot_take" || parsed.type === "loot_leave") && /\b(?:tudo|all)$/.test(norm)) ||
       parsed.type === "crawl_enter" ||
       parsed.type === "use_item" ||

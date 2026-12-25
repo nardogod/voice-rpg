@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { applyHealToPlayer } from "../src/game/combat/coop.ts";
 import { madnessHeal } from "../src/game/combat/vocations.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
@@ -234,7 +235,7 @@ assert(
 
 const meadow = {
   ...villageKnight,
-  player: { ...villageKnight.player, x: 12, y: 8 },
+  player: { ...villageKnight.player, ...old(12, 8) },
 };
 assert(!switchClass(meadow, "archer", "hunter", "pt", true).ok, "test class switch is blocked outside the village");
 

@@ -1,9 +1,9 @@
-import { VIEW_H, VIEW_W } from "../content/data";
+import { VIEW_H, VIEW_W, cameraAt, isRoom, stairsAt } from "../content/data";
 import { canStepOn } from "../adventure/story";
 import type { Direction, MapMonster, PlayerState } from "../types";
 
 /**
- * The way to a clicked tile, for playing with the mouse. It stays on the screen in view and walks
+ * The way to a clicked tile, for playing with the mouse. It stays around what is in view and walks
  * around monsters when it can, because passing beside one starts a fight.
  */
 const STEPS: [Direction, number, number][] = [["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]];
@@ -12,9 +12,11 @@ const DANGER = 12;
 const BLOCKED = 200;
 
 export function pathTo(player: PlayerState, monsters: MapMonster[], tx: number, ty: number): Direction[] | null {
-  const left = Math.floor(player.x / VIEW_W) * VIEW_W;
-  const top = Math.floor(player.y / VIEW_H) * VIEW_H;
-  const inView = (x: number, y: number) => x >= left && x < left + VIEW_W && y >= top && y < top + VIEW_H;
+  // Only what is in the picture can be clicked, but the walk may go a little around it.
+  const inRoom = isRoom(player.y);
+  const camera = cameraAt(player.x, player.y);
+  const around = inRoom ? 0 : 3;
+  const inView = (x: number, y: number) => x > camera.x - 1 - around && x < camera.x + VIEW_W + around && y > camera.y - 1 - around && y < camera.y + VIEW_H + around;
   if (!inView(tx, ty) || (tx === player.x && ty === player.y)) return null;
   const isTarget = (x: number, y: number) => x === tx && y === ty;
   const beside = (x: number, y: number) => monsters.some((m) => !isTarget(m.x, m.y) && Math.abs(m.x - x) + Math.abs(m.y - y) <= 1);
@@ -31,7 +33,7 @@ export function pathTo(player: PlayerState, monsters: MapMonster[], tx: number, 
     for (const [dir, dx, dy] of STEPS) {
       const [nx, ny] = [x + dx, y + dy];
       // The last step may bump: that is how one talks to somebody, opens a chest or strikes.
-      if (!inView(nx, ny) || (!canStepOn(player, nx, ny) && !isTarget(nx, ny))) continue;
+      if (!inView(nx, ny) || ((!canStepOn(player, nx, ny) || stairsAt(nx, ny) !== null) && !isTarget(nx, ny))) continue;
       const next = sum + 1 + (!isTarget(nx, ny) && beside(nx, ny) ? (monsters.some((m) => m.x === nx && m.y === ny) ? BLOCKED : DANGER) : 0);
       if (next >= (cost.get(key(nx, ny)) ?? Infinity)) continue;
       cost.set(key(nx, ny), next);
@@ -42,8 +44,5 @@ export function pathTo(player: PlayerState, monsters: MapMonster[], tx: number, 
   const path: Direction[] = [];
   for (let at = key(tx, ty); from.has(at); at = from.get(at)!.back) path.unshift(from.get(at)!.dir);
   if (path.length === 0) return null;
-  // Ending on the border means leaving through it, when the other side is open.
-  const out = STEPS.find(([, dx, dy]) => !inView(tx + dx, ty + dy) && canStepOn(player, tx + dx, ty + dy));
-  if (out && canStepOn(player, tx, ty)) path.push(out[0]);
   return path;
 }

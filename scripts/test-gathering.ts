@@ -1,3 +1,4 @@
+import { fromOldMap as was } from "../src/game/content/world.ts";
 import { LINES, LINE_IDS, TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { ownedMaterial, spendMaterials, storeMaterials } from "../src/game/player/materials.ts";
 import { maxCap } from "../src/game/player/capacity.ts";
@@ -35,7 +36,7 @@ check(badNodes.length === 0, "every spot is on open ground, away from where mons
 const node = GATHER_NODES.find((entry) => entry.id === "ore_1")!;
 const miner = { ...someone(), x: node.x, y: node.y };
 const begun = startGathering(miner, false, "pt", 0);
-check(begun.ok && begun.player.dig?.node === "ore_1" && !startGathering(miner, true, "pt", 0).ok && !startGathering({ ...miner, x: 5, y: 8 }, false, "pt", 0).ok, "one word starts it, beside a spot and out of a fight");
+check(begun.ok && begun.player.dig?.node === "ore_1" && !startGathering(miner, true, "pt", 0).ok && !startGathering({ ...miner, ...was(5, 8) }, false, "pt", 0).ok, "one word starts it, beside a spot and out of a fight");
 let worker = begun.player;
 let turns = 0;
 let done: string | null = null;
@@ -45,7 +46,7 @@ check(startGathering(worker, false, "pt", 121_000).ok, "the spot comes back afte
 const fallen = applyDeathPenalty({ ...createInitialState("knight", true, "pt", "guardian"), player: worker }, () => 1);
 check(Object.keys(fallen.state.player.progress.materials).length === 0 && fallen.report.materials.ore === 45 && formatDeathReport(fallen.report, "pt").includes("Minério de Ferro x45"), "dying loses the crafting bag, and the report says so");
 check(!storeMaterials(worker, "pt").ok, "the Depot is only in the village");
-const kept = storeMaterials({ ...worker, x: 5, y: 8 }, "pt");
+const kept = storeMaterials({ ...worker, ...was(5, 8) }, "pt");
 const risked = { ...kept.player, progress: { ...kept.player.progress, materials: { ore: 5 } } };
 const later = applyDeathPenalty({ ...createInitialState("knight", true, "pt", "guardian"), player: risked }, () => 1).state.player;
 check(kept.ok && kept.player.progress.stored.ore === 45 && ownedMaterial(risked, "ore") === 50 && ownedMaterial(later, "ore") === 45, "what is in the Depot survives");
@@ -111,9 +112,9 @@ const own = Object.values(MONSTERS).filter((tpl) => !tpl.drops.some((drop) => IT
 check(own.length === 0, "every monster drops a piece that no other does", own.map((tpl) => tpl.id));
 
 // Paths
-const mage = { ...hero("elemental", 12, 2, true), x: 5, y: 8, progress: { ...hero("elemental", 12, 2, true).progress, path: undefined, materials: {} as Partial<Record<MaterialId, number>> } };
+const mage = { ...hero("elemental", 12, 2, true), ...was(5, 8), progress: { ...hero("elemental", 12, 2, true).progress, path: undefined, materials: {} as Partial<Record<MaterialId, number>> } };
 const fire = choosePath(mage, "fire", "pt");
-check(fire.ok && !choosePath(fire.player, "ice", "pt").ok && !choosePath({ ...mage, x: 30 }, "fire", "pt").ok && !choosePath(someone("curse"), "fire", "pt").ok, "the first path is free, in the village, for the Elementalist");
+check(fire.ok && !choosePath(fire.player, "ice", "pt").ok && !choosePath({ ...mage, ...was(30, 8) }, "fire", "pt").ok && !choosePath(someone("curse"), "fire", "pt").ok, "the first path is free, in the village, for the Elementalist");
 const turned = choosePath({ ...fire.player, progress: { ...fire.player.progress, materials: { dust: PATH_DUST } } }, "ice", "pt");
 check(turned.ok && turned.player.progress.materials.dust === 0, "changing takes dust");
 const all = { ...fire.player, learnedSpells: BRANCHES.elemental.spells.map((spell) => spell.id) };

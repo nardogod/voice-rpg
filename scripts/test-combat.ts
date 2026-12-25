@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import {
   canReach,
@@ -54,8 +55,8 @@ const afterSpell = spendAction(afterAttack, "spell");
 assert(afterSpell.actionsLeft === 0 && afterSpell.waitingCounter, "second action ends the turn");
 assert(!canSpendAction(afterSpell, "attack").ok, "no third action is allowed");
 
-const kitePlayer = { ...mage.player, x: 5, y: 8 };
-const kiteMonster = { ...monster, x: 6, y: 8 };
+const kitePlayer = { ...mage.player, ...old(5, 8) };
+const kiteMonster = { ...monster, ...old(6, 8) };
 const kite = findKiteStep(kitePlayer, kiteMonster, [kiteMonster]);
 assert(Boolean(kite), "kaitar finds a walkable tile away from the monster", kite);
 

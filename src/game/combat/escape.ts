@@ -1,3 +1,4 @@
+import { homeOf } from "../adventure/home";
 import { goldFromStacks, spendGoldValue } from "../player/coins";
 import { MASTERIES, capeTier } from "../player/gathering";
 import { MONSTERS } from "../content/data";
@@ -51,7 +52,7 @@ export function castRecall(player: PlayerState, inCombat: boolean, now: number, 
   if (!paid) return no(`O Retorno custa ${price} de ouro e você tem ${goldFromStacks(player.inventory)}.`, `Recall costs ${price} gold and you have ${goldFromStacks(player.inventory)}.`);
   return {
     ok: true,
-    player: { ...paid, x: 4, y: 8, facing: "east", mana: 0, progress: { ...paid.progress, recallAt: now } },
-    message: pt ? `Você voltou para a Vila Segura. Toda a mana e ${price} de ouro foram gastos.` : `You are back in the Safe Village. It took all your mana and ${price} gold.`,
+    player: { ...paid, ...homeOf(paid).wake, facing: "east", mana: 0, progress: { ...paid.progress, recallAt: now } },
+    message: pt ? `Você voltou para ${homeOf(player).into.pt}. Toda a mana e ${price} de ouro foram gastos.` : `You are back in ${homeOf(player).into.en}. It took all your mana and ${price} gold.`,
   };
 }

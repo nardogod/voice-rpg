@@ -1,5 +1,5 @@
 import { ITEMS } from "../content/data";
-import { findOwnedItemByQuery, removeInventoryItem, sameScreen } from "../helpers";
+import { findOwnedItemByQuery, removeInventoryItem, inSight } from "../helpers";
 import { tryAddItem } from "./capacity";
 import { forgedName } from "./progress";
 import type { GroundItem, ItemDef, Lang, PlayerState } from "../types";
@@ -22,7 +22,7 @@ const lying = (player: PlayerState, now: number): GroundItem[] => (player.progre
 export function groundHere(player: PlayerState, now = Date.now()): { item: ItemDef; qty: number; until: number }[] {
   const rows = new Map<string, { item: ItemDef; qty: number; until: number }>();
   for (const entry of lying(player, now)) {
-    if (!sameScreen(entry.x, entry.y, player.x, player.y) || !ITEMS[entry.itemId]) continue;
+    if (!inSight(entry.x, entry.y, player.x, player.y) || !ITEMS[entry.itemId]) continue;
     const row = rows.get(entry.itemId);
     rows.set(entry.itemId, { item: ITEMS[entry.itemId], qty: entry.qty + (row?.qty ?? 0), until: Math.min(entry.until, row?.until ?? Infinity) });
   }
@@ -51,7 +51,7 @@ export function takeGround(player: PlayerState, itemId: string | null, lang: Lan
     if (got.left > 0) left.push(name);
     let owed = got.taken;
     next = withGround(next, lying(next, now).flatMap((entry) => {
-      if (owed <= 0 || entry.itemId !== item.id || !sameScreen(entry.x, entry.y, player.x, player.y)) return [entry];
+      if (owed <= 0 || entry.itemId !== item.id || !inSight(entry.x, entry.y, player.x, player.y)) return [entry];
       const away = Math.min(owed, entry.qty);
       owed -= away;
       return entry.qty > away ? [{ ...entry, qty: entry.qty - away }] : [];
@@ -66,7 +66,7 @@ export function takeGround(player: PlayerState, itemId: string | null, lang: Lan
 export function leaveGround(player: PlayerState, itemId: string | null, lang: Lang, now = Date.now()): Result {
   const rows = groundHere(player, now).filter(({ item }) => !itemId || item.id === itemId);
   if (rows.length === 0) return { ok: false, player, message: lang === "pt" ? "Não há nada no chão aqui." : "There is nothing on the ground here." };
-  const ground = lying(player, now).filter((entry) => !sameScreen(entry.x, entry.y, player.x, player.y) || (itemId !== null && entry.itemId !== itemId));
+  const ground = lying(player, now).filter((entry) => !inSight(entry.x, entry.y, player.x, player.y) || (itemId !== null && entry.itemId !== itemId));
   return { ok: true, player: withGround(player, ground), message: lang === "pt" ? `Você deixou para trás: ${rows.map(({ item }) => item.namePt).join(", ")}.` : `You left behind: ${rows.map(({ item }) => item.name).join(", ")}.` };
 }
 

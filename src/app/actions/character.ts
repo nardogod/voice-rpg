@@ -1,3 +1,4 @@
+import { homeOf } from "../../game/adventure/home";
 import { dropRun } from "../../game/adventure/crawl";
 import { choosePath } from "../../game/combat/paths";
 import { choosePerk } from "../../game/player/mastery";
@@ -45,12 +46,12 @@ export function respawn(ctx: ActionContext): GameState {
     window.clearTimeout(counterTimerRef.current);
     counterTimerRef.current = null;
   }
+  const home = homeOf(prev.player);
   const respawned: PlayerState = {
     ...prev.player,
     hp: prev.player.maxHp,
     mana: prev.player.maxMana,
-    x: 4,
-    y: 8,
+    ...home.wake,
     facing: "east",
     dead: false,
     shieldTurns: 0,
@@ -58,10 +59,10 @@ export function respawn(ctx: ActionContext): GameState {
   const reportText = prev.deathReport ? ` ${formatDeathReport(prev.deathReport, curLang)}` : "";
   const msg =
     (curLang === "pt"
-      ? "Você renasceu na Fonte da Vila Segura com vida e mana cheias."
-      : "You respawned at the Safe Village Fountain with full HP and Mana.") + reportText;
+      ? `Você renasceu na fonte. Cidade: ${home.names.pt}. Vida e mana cheias.`
+      : `You woke up at the fountain of ${home.names.en} with full HP and Mana.`) + reportText;
   ctx.spoken = msg;
-  pushFx(4, 8, "RESPAWN", "#2ecc71");
+  pushFx(home.wake.x, home.wake.y, "RESPAWN", "#2ecc71");
   queueSfx(playHealSfx);
   return {
     ...prev,

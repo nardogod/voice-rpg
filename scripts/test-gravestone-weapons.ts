@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import { applyDeathPenalty, formatDeathReport } from "../src/game/player/death.ts";
 import { nearbyGravestone, recoverGravestone } from "../src/game/player/gravestone.ts";
@@ -218,18 +219,17 @@ const doomed: GameState = {
   ...knight,
   player: {
     ...knight.player,
-    x: 12,
-    y: 7,
+    ...old(12, 7),
     xp: 40,
     inventory: addInventoryItem(knight.player.inventory, ITEMS.health_potion, 2),
   },
 };
 const alwaysDrop = applyDeathPenalty(doomed, () => 0);
-assert(alwaysDrop.report.x === 12 && alwaysDrop.report.y === 7, "death report stores the death coordinates");
+assert(alwaysDrop.report.x === old(12, 7).x && alwaysDrop.report.y === old(12, 7).y, "death report stores the death coordinates");
 assert(alwaysDrop.report.drops.length > 0, "death still drops backpack or equipped items", alwaysDrop.report.drops);
 assert(alwaysDrop.state.gravestones.length === 1, "dropped loot spawns one gravestone");
 assert(
-  alwaysDrop.state.gravestones[0].x === 12 && alwaysDrop.state.gravestones[0].y === 7,
+  alwaysDrop.state.gravestones[0].x === old(12, 7).x && alwaysDrop.state.gravestones[0].y === old(12, 7).y,
   "gravestone sits on the death tile",
 );
 assert(
@@ -245,7 +245,7 @@ for (const drop of alwaysDrop.report.drops) {
 }
 assert(
   formatDeathReport(alwaysDrop.report, "pt").includes(
-    "Você morreu em (12, 7)! Seus itens caídos ficaram na sua lápide — volte lá para recuperar.",
+    `Você morreu em (${old(12, 7).x}, ${old(12, 7).y})! Seus itens caídos ficaram na sua lápide — volte lá para recuperar.`,
   ),
   "Portuguese death message names the gravestone coordinates",
   formatDeathReport(alwaysDrop.report, "pt"),
@@ -255,13 +255,13 @@ const neverDrop = applyDeathPenalty(doomed, () => 0.99);
 assert(neverDrop.report.drops.length === 0, "safe death rolls drop nothing");
 assert(neverDrop.state.gravestones.length === 0, "no gravestone appears when nothing drops");
 assert(
-  formatDeathReport(neverDrop.report, "pt").includes("Você morreu em (12, 7)."),
+  formatDeathReport(neverDrop.report, "pt").includes(`Você morreu em (${old(12, 7).x}, ${old(12, 7).y}).`),
   "death coordinates still appear when nothing drops",
 );
 
 const aliveNear: GameState = {
   ...alwaysDrop.state,
-  player: { ...alwaysDrop.state.player, dead: false, hp: alwaysDrop.state.player.maxHp, x: 12, y: 8 },
+  player: { ...alwaysDrop.state.player, dead: false, hp: alwaysDrop.state.player.maxHp, ...old(12, 8) },
 };
 assert(nearbyGravestone(aliveNear)?.id === alwaysDrop.state.gravestones[0].id, "adjacent tiles can recover the gravestone");
 const recovered = recoverGravestone(aliveNear, "pt");
@@ -276,7 +276,7 @@ for (const drop of alwaysDrop.report.drops) {
 
 const farAway: GameState = {
   ...alwaysDrop.state,
-  player: { ...alwaysDrop.state.player, dead: false, hp: 10, x: 5, y: 8 },
+  player: { ...alwaysDrop.state.player, dead: false, hp: 10, ...old(5, 8) },
 };
 assert(!recoverGravestone(farAway, "pt").ok, "recovery is blocked when the player is far from the gravestone");
 
@@ -286,7 +286,7 @@ while (freeCap(heavy) >= ITEMS.chain_armor.weight) {
 }
 const stuffed: GameState = {
   ...alwaysDrop.state,
-  player: { ...heavy, dead: false, hp: 10, x: 12, y: 7 },
+  player: { ...heavy, dead: false, hp: 10, ...old(12, 7) },
 };
 const partial = recoverGravestone(stuffed, "pt");
 assert(partial.state.gravestones.length === 1, "Cap overflow leaves remaining loot on the gravestone", partial);
@@ -303,8 +303,7 @@ const secondDeath = applyDeathPenalty(
       ...alwaysDrop.state.player,
       dead: false,
       hp: 8,
-      x: 13,
-      y: 7,
+      ...old(13, 7),
       inventory: addInventoryItem(alwaysDrop.state.player.inventory, ITEMS.health_potion, 2),
     },
   },
@@ -322,7 +321,7 @@ assert((saved.profiles[0]?.gravestones.length ?? 0) === 1, "gravestones persist 
 const reloaded = applyPersistedProgress(createInitialState("knight", true, "pt"));
 assert(reloaded.gravestones.length === 1, "gravestones survive a reload", reloaded.gravestones);
 assert(
-  reloaded.gravestones[0].x === 12 && reloaded.gravestones[0].y === 7,
+  reloaded.gravestones[0].x === old(12, 7).x && reloaded.gravestones[0].y === old(12, 7).y,
   "reloaded gravestone keeps the death coordinates",
 );
 assert(reloaded.gravestones[0].items.length > 0, "reloaded gravestone keeps the dropped loot");

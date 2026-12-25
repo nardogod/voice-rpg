@@ -3,7 +3,7 @@ import { canCarry, overweightMessage } from "../../game/player/capacity";
 import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
 import { ITEMS } from "../../game/content/data";
 import { depositAllToDepot, depositCoinsToDepot, depositToDepot, withdrawCoinsFromDepot, withdrawFromDepot } from "../../game/player/depot";
-import { addInventoryItem, findOwnedItemByQuery, getZoneAt, isNearTile } from "../../game/helpers";
+import { addInventoryItem, findOwnedItemByQuery, isCityZone, isNearTile } from "../../game/helpers";
 import { applyJourneyAction } from "../../game/player/progress";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
 import { applyQuestAction } from "../../game/adventure/story";
@@ -46,7 +46,7 @@ export function rest(ctx: ActionContext): GameState {
 export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "refine" | "tool" | "dismantle" | "shop_buy" | "shop_sell">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
-  const inTown = getZoneAt(prev.player.x, prev.player.y) === "village";
+  const inTown = isCityZone(prev.player.x, prev.player.y);
   const result =
     inTown || action.type === "contract_drop"
       ? applyJourneyAction(prev.player, action, curLang)
@@ -54,7 +54,7 @@ export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" 
           ok: false,
           player: prev.player,
           message:
-            curLang === "pt" ? "REGRA BLOQUEADA: Volte para a Vila Segura." : "RULE BLOCKED: Return to Safe Village.",
+            curLang === "pt" ? "REGRA BLOQUEADA: Volte para uma cidade." : "RULE BLOCKED: Return to a city.",
         };
   ctx.spoken = result.message;
   queueSfx(result.ok ? (["forge", "craft", "refine", "tool"].includes(action.type) ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
@@ -87,12 +87,12 @@ export function buy(ctx: ActionContext, action: ActionOf<"buy">): GameState {
 
   if (
     !isNearTile(prev.player.x, prev.player.y, "merchant") &&
-    getZoneAt(prev.player.x, prev.player.y) !== "village"
+    !isCityZone(prev.player.x, prev.player.y)
   ) {
     const msg =
       curLang === "pt"
         ? "REGRA BLOQUEADA: Volte para a Vila Segura para comprar do Mercador."
-        : "RULE BLOCKED: Return to Safe Village to buy from the Merchant.";
+        : "RULE BLOCKED: Return to a city to buy from the Merchant.";
     ctx.spoken = msg;
     queueSfx(playBlockedSfx);
     return {

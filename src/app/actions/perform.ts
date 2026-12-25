@@ -1,6 +1,8 @@
+import { settle } from "../../game/adventure/home";
+import { rideCaravan, useThing } from "./world";
 import { handleGround, throughPortal } from "./ground";
 import { countMaterials } from "../../game/player/materials";
-import { getZoneAt } from "../../game/helpers";
+import { isCityZone } from "../../game/helpers";
 import { startCombatTurn, targetFromAfar } from "../../game/combat/combat";
 import { MONSTERS } from "../../game/content/data";
 import { playBlockedSfx } from "../../game/audio/sfx";
@@ -49,13 +51,20 @@ function openFromAfar(ctx: ActionContext, action: GameAction): void {
   };
 }
 
+/** The city one stands in becomes home. */
+function settled(state: GameState): GameState {
+  const player = settle(state.player);
+  return player === state.player ? state : { ...state, player };
+}
+
 /** Sends one action to whoever knows its rules. */
 export function performAction(ctx: ActionContext, action: GameAction): GameState {
-  const next = answer(ctx, action);
+  let next = answer(ctx, action);
+  if (!next.player.dead) next = settled(next);
   // Coming home with materials at risk: say so once, at the gate.
   const { player } = next;
   const carried = countMaterials(player.progress.materials);
-  const cameHome = getZoneAt(player.x, player.y) === "village" && getZoneAt(ctx.prev.player.x, ctx.prev.player.y) !== "village";
+  const cameHome = isCityZone(player.x, player.y) && !isCityZone(ctx.prev.player.x, ctx.prev.player.y);
   if (!cameHome || player.dead || ctx.prev.player.dead || carried === 0) return next;
   const note = ctx.curLang === "pt" ? `Você traz ${carried} materiais. Diga "guardar materiais" para deixar no Depot.` : `You bring ${carried} materials. Say "store materials" to leave them in the Depot.`;
   ctx.logId = next.nextLogId;
@@ -161,6 +170,10 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return handleGround(ctx, action);
     case "portal":
       return throughPortal(ctx);
+    case "touch":
+      return useThing(ctx, action);
+    case "caravan":
+      return rideCaravan(ctx, action);
     case "recall":
       return recall(ctx);
     case "flee":

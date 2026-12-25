@@ -80,6 +80,7 @@ const TABLE: Record<string, Row[]> = {
   bell_ringer: [["strong_health_potion", 1, 2], ["black_candle", 1, 2], ["tolling_ring", 0.3], ["steel_helmet", 0.2], ["arcane_hat", 0.2]],
   necromancer: [["strong_mana_potion", 1, 2], ["black_candle", 1, 3], ["ringer_key", 0.25], ["arcane_hat", 0.2], ["grave_rod", 0.15], ["arcane_robe", 0.1]],
   orc_warlord: [["orc_tooth", 1, 5], ["strong_health_potion", 0.8, 2], ["warlord_helmet", 0.3], ["warlord_ring", 0.15]],
+  bull_king: [["heavy_buckle", 1, 3], ["strong_health_potion", 0.8, 2], ["maze_axe", 0.25], ["horn_ring", 0.3]],
   architect: [["heavy_buckle", 1, 4], ["strong_health_potion", 1, 3], ["steel_armor", 0.3], ["arcane_robe", 0.3], ["tanned_coat", 0.3], ["warlord_ring", 0.12]],
   dragon: [["raw_meat", 1, 6], ["ember_heart", 1, 3], ["strong_health_potion", 0.8, 3], ["steel_armor", 0.35], ["elven_bow", 0.25], ["dragon_tear", 0.12], ["warlord_ring", 0.12]],
   eclipse_lord: [["black_candle", 1, 5], ["great_health_potion", 0.5], ["strong_mana_potion", 1, 4], ["steel_armor", 0.4], ["eclipse_spear", 0.3], ["warlord_ring", 0.25], ["eclipse_eye", 0.15]],

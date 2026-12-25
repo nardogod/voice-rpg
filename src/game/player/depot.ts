@@ -20,8 +20,8 @@ export interface DepotResult {
 
 function cityBlocked(lang: Lang): string {
   return lang === "pt"
-    ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
-    : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).";
+    ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade."
+    : "RULE BLOCKED: The Depot can only be used inside the city.";
 }
 
 function findDepotItem(depot: InventoryEntry[], query: string): InventoryEntry | null {

@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/content/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";
@@ -68,7 +69,7 @@ function random(): number {
 
 /** `spells` false is a player who never visits the Spell Trainer. */
 export function hero(branch: BranchId, level: number, forge: number, geared: Gear, spells = true, path: PathId = "fire"): PlayerState {
-  const p: PlayerState = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, x: 5, y: 5 };
+  const p: PlayerState = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, ...old(5, 5) };
   if (geared) {
     const ids = Array.isArray(geared) ? geared : geared === "crafted" ? CRAFTED[branch] : [...BUILDS[branch].gear, BUILDS[branch].weapon];
     const [head, armor, legs, boots, weapon] = ids.map((id) => ITEMS[id]);

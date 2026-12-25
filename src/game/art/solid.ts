@@ -62,7 +62,7 @@ export function solid(sprite: HTMLCanvasElement, kind: Relief = "body"): HTMLCan
 /** Floors have a worker of their own, or a big one would keep every sprite waiting. */
 let painter: Worker | null | undefined;
 const floors = new Map<string, HTMLCanvasElement | null>();
-const FLOORS = 7;
+const FLOORS = 16;
 const orders = new Map<number, string>();
 
 function lay(key: string, { data, w, h }: Picture): void {

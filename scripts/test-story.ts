@@ -1,3 +1,4 @@
+import { fromOldMap as was, inSight } from "../src/game/content/world.ts";
 import { followed, questPrey, setFollow, wayToQuest } from "../src/game/adventure/guide.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
 import { CRAWL_LIST } from "../src/game/adventure/crawl.ts";
@@ -68,7 +69,7 @@ cook = pickUpAt(pickUpAt(cook, spots[1].x, spots[1].y, "pt")!.player, spots[2].x
 assert(visibleSpots(cook).length === 0, "with enough of them, the rest is left alone");
 
 // The whole story, played through
-const gate = { x: 0, y: 0 };
+const gate = { ...was(0, 0) };
 TILE_GRID.forEach((row, y) => row.forEach((tile, x) => tile === "gate" && Object.assign(gate, { x, y })));
 let hero = fresh(14);
 assert(!canStepOn(hero, gate.x, gate.y) && Boolean(blockedBy(hero, gate.x, gate.y, "pt")) && !contractOffers(hero).some((offer) => ["orc_warlord", "dragon"].includes(offer.templateId)), "the gate is shut, and nobody hires you for what lies behind it");
@@ -111,7 +112,7 @@ assert(music?.type === "music_set" && !music.on, "music can be turned off by voi
 
 // The arrow
 const spawned = INITIAL_SPAWNS.map((spawn, i) => ({ ...spawn, uid: `m${i}`, hp: 9, maxHp: 9 }));
-const novice = { ...fresh(), x: 5, y: 8 };
+const novice = { ...fresh(), ...was(5, 8) };
 assert(wayToQuest(novice, spawned) !== null && followed(novice) === QUESTS.find((quest) => questStatus(novice, quest) === "offer")!.id, "from the start the arrow leads to whoever has a quest");
 const lost = QUESTS.filter((quest) => {
   const doing: PlayerState = { ...novice, level: 30, progress: { ...novice.progress, follow: quest.id, story: { [GATE_QUEST]: "done", [quest.id]: "active" } } };
@@ -122,7 +123,7 @@ const tasked: PlayerState = { ...novice, progress: { ...novice.progress, contrac
 const track = wayToQuest(tasked, spawned)!;
 assert(spawned.some((m) => m.templateId === "wolf" && m.x === track.target.x && m.y === track.target.y) && questPrey(tasked, []).has("wolf") && !questPrey(novice, []).has("wolf"), "a hunt task marks its prey and leads to the nearest");
 const beyond = wayToQuest({ ...tasked, progress: { ...tasked.progress, contract: { templateId: "minotaur", required: 3, progress: 0 } } }, spawned)!;
-assert(beyond.path.every((spot) => Math.floor(spot.x / 18) === 0 && Math.floor(spot.y / 12) === 0) && beyond.exit !== undefined && beyond.steps > beyond.path.length, "the way shown ends at the border of the screen");
+assert(beyond.path.every((spot) => inSight(spot.x, spot.y, novice.x, novice.y)) && beyond.exit !== undefined && beyond.steps > beyond.path.length, "the way shown ends where one can see no farther");
 const silent = setFollow(tasked, "off", "pt").player;
 assert(wayToQuest(silent, spawned) === null && questPrey(silent, []).has("wolf") && wayToQuest(setFollow(silent, null, "pt").player, spawned) !== null && sanitizeProgress(silent.progress).follow === "off", "it can be turned off and on, and is saved");
 for (const [text, quest] of [["desligar seta", "off"], ["ligar seta", null], ["seta da missão", null]] as const) { const said = parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], inVillage: true } as unknown as Parameters<typeof parseCommand>[1]); assert(said?.type === "follow" && said.quest === quest, `"${text}" is understood`, said); }

@@ -6,7 +6,7 @@ import { playUiSfx, playVictorySfx } from "../../game/audio/sfx";
 import { startCombatTurn } from "../../game/combat/combat";
 import { effectsAtStart } from "../../game/combat/vocations";
 import { ITEMS, MONSTERS } from "../../game/content/data";
-import { sameScreen } from "../../game/helpers";
+import { inSight } from "../../game/helpers";
 import type { CrawlPacket } from "../../game/online/multiplayer";
 import type { GameState, LogEntry } from "../../game/types";
 import type { Actions } from "./useActions";
@@ -172,7 +172,7 @@ export function useCrawlGroup(app: State & Feedback & MonsterTurn & Actions) {
         for (const monster of mine) {
           const row = threatRef.current[monster.uid];
           if (!row) continue;
-          const near = group.filter((member) => member.hp > 0 && sameScreen(member.x, member.y, monster.x, monster.y)).map((member) => member.id);
+          const near = group.filter((member) => member.hp > 0 && inSight(member.x, member.y, monster.x, monster.y)).map((member) => member.id);
           const before = run.targets?.[monster.uid];
           const taunter = tauntedByRef.current;
           const target = taunter && taunter.until > now && near.includes(taunter.id) ? taunter.id : pickTarget(row, near, before === "me" ? playerIdRef.current : before);
@@ -191,7 +191,7 @@ export function useCrawlGroup(app: State & Feedback & MonsterTurn & Actions) {
       // Being hunted is a fight, wanted or not.
       const { player, activeMonsterUid, combatTurn } = gameRef.current;
       if (player.dead) return;
-      const hunter = mine.find((monster) => player.run?.targets?.[monster.uid] === "me" && sameScreen(monster.x, monster.y, player.x, player.y));
+      const hunter = mine.find((monster) => player.run?.targets?.[monster.uid] === "me" && inSight(monster.x, monster.y, player.x, player.y));
       if (hunter && !activeMonsterUid) {
         const tpl = MONSTERS[hunter.templateId];
         pushFx(player.x, player.y, "!", "#ff5a4a");

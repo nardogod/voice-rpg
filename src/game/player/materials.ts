@@ -1,4 +1,4 @@
-import { getZoneAt } from "../helpers";
+import { isCityZone } from "../helpers";
 import { MATERIALS } from "./progress";
 import type { Lang, MaterialId, PlayerState } from "../types";
 
@@ -32,7 +32,7 @@ export function spendMaterials(player: PlayerState, cost: Pile): PlayerState | n
 export function storeMaterials(player: PlayerState, lang: Lang, only?: MaterialId): { ok: boolean; player: PlayerState; message: string } {
   const pt = lang === "pt";
   const no = (ptText: string, enText: string) => ({ ok: false, player, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
-  if (getZoneAt(player.x, player.y) !== "village") return no("O Depot só pode ser usado dentro da cidade (Vila Segura).", "The Depot can only be used inside the city (Safe Village).");
+  if (!isCityZone(player.x, player.y)) return no("O Depot só pode ser usado dentro da cidade.", "The Depot can only be used inside the city.");
   const materials = { ...player.progress.materials };
   const stored = { ...player.progress.stored };
   let moved = 0;

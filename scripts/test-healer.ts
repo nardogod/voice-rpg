@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { WARD_HITS, exuraSioHealAmount, lightTarget, planAid, receiveAid, type PartyMemberView } from "../src/game/combat/coop.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";
@@ -22,7 +23,7 @@ const say = (text: string, branch: BranchId) => {
   const cmd = parseCommand(text, { lang: "pt", vocation: "healer", branch, inventory: [], inCombat: true });
   return cmd?.type === "exura_sio" ? [cmd.spellId ?? "exura_sio", cmd.name ?? ""].join(":") : cmd?.type === "spell" ? cmd.spell.id : (cmd?.type ?? null);
 };
-const friend = (id: string, name: string, hp: number, at = 6): PartyMemberView => ({ id, name, vocation: "knight", branch: "guardian", hp, maxHp: 100, x: at, y: 5 });
+const friend = (id: string, name: string, hp: number, at = 6): PartyMemberView => ({ id, name, vocation: "knight", branch: "guardian", hp, maxHp: 100, ...old(at, 5) });
 const [nardo, bia] = [friend("n", "Nardo", 80), friend("b", "Bia", 20)];
 const priest = hero("classic", 12, 2, true);
 const druid = hero("naturalist", 12, 2, true);

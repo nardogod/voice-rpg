@@ -52,7 +52,7 @@ export type SpellEffect =
   /** Feeds on what already ails the monster. */
   | "combust";
 export type Direction = "north" | "south" | "east" | "west";
-export type ZoneId = "village" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel";
+export type ZoneId = "village" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel";
 export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -179,7 +179,17 @@ export type TileType =
   /** The way into a dungeon, the barred doors between its rooms and the chest at its end. */
   | "crawl_door"
   | "crawl_gate"
-  | "chest";
+  | "chest"
+  /** Between the floors of the world. */
+  | "stairs_up"
+  | "stairs_down"
+  /** What mysteries are made of: things to pull, to offer something to, to read and to open. */
+  | "lever"
+  | "altar"
+  | "bookshelf"
+  | "epitaph"
+  | "stone_door"
+  | "hoard";
 
 export interface SpellDef {
   id: string;
@@ -532,6 +542,10 @@ export interface ProgressState {
   /** Experience in each craft of the workshop. */
   /** What the quest arrow follows: a quest, "contract" or "off". Unset, it goes with the goal card. */
   follow?: string;
+  /** The last city walked into. */
+  home?: string;
+  /** Steps of the mysteries already taken, and cities already seen (adventure/mysteries.ts). */
+  secrets?: string[];
   crafts?: Partial<Record<CraftId, number>>;
   /** Best tool made for each trade, from 1 to 5. */
   tools?: Partial<Record<TradeId, number>>;
@@ -775,6 +789,9 @@ export type GameAction =
   | { type: "flee" }
   | { type: "recall" }
   | { type: "portal" }
+  /** Uses the lever, altar, book or chest beside the player. */
+  | { type: "touch"; material?: MaterialId; at?: { x: number; y: number } }
+  | { type: "caravan"; to: "village" | "mirage" }
   /** Without a name, everything that lies here. */
   | { type: "loot_take"; itemQuery?: string; at?: { x: number; y: number } }
   | { type: "loot_leave"; itemQuery?: string }

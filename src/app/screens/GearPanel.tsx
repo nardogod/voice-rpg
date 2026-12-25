@@ -58,8 +58,8 @@ export function GearPanel({ app }: { app: App }) {
               type: "blocked",
               reason:
                 lang === "pt"
-                  ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade (Vila Segura)."
-                  : "RULE BLOCKED: The Depot can only be used inside the city (Safe Village).",
+                  ? "REGRA BLOQUEADA: O Depot só pode ser usado dentro da cidade."
+                  : "RULE BLOCKED: The Depot can only be used inside the city.",
             });
             return;
           }

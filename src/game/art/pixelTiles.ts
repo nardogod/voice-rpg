@@ -16,6 +16,7 @@ function groundOf(tile: TileType): Ground {
     case "merchant":
     case "board":
     case "house":
+    case "bookshelf":
       return "cobble";
     case "wall":
       return "wall";
@@ -26,6 +27,7 @@ function groundOf(tile: TileType): Ground {
       return "rock";
     case "dark_grass":
     case "dead_tree":
+    case "epitaph":
       return "ash";
     case "water":
       return "water";
@@ -41,6 +43,12 @@ function groundOf(tile: TileType): Ground {
     case "bog":
       return "bog";
     case "crypt_floor":
+    case "stairs_up":
+    case "stairs_down":
+    case "lever":
+    case "altar":
+    case "stone_door":
+    case "hoard":
     case "crawl_door":
     case "crawl_gate":
     case "chest":

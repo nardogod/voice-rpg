@@ -467,7 +467,7 @@ export function JourneyModal({
           </div>
         ) : null}
         {!inVillage && tab !== "bestiary" && tab !== "items" && tab !== "news" && tab !== "story" && tab !== "gather" ? (
-          <div className="journey-notice">{pt ? "Volte à Vila Segura para negociar." : "Return to Safe Village to do business."}</div>
+          <div className="journey-notice">{pt ? "Volte a uma cidade para negociar." : "Return to a city to do business."}</div>
         ) : null}
         <div className="journey-list">
           {tab === "story" ? story() : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? <WorkshopTab player={player} lang={lang} inVillage={inVillage} stats={(item) => itemStats(item, player, lang)} onAction={onAction} /> : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}

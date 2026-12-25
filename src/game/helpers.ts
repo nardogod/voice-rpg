@@ -6,13 +6,13 @@ import {
   MAP_H,
   MAP_W,
   TILE_GRID,
-  VIEW_H,
-  VIEW_W,
   VOCATIONS,
   ALL_SPELLS,
   STARTER_SPELL,
   createInitialMonsters,
   createInitialQuests,
+  at,
+  inSight,
   zoneAt,
 } from "./content/data";
 import { starterLearnedSpells } from "./player/spells";
@@ -51,19 +51,19 @@ export function isWalkable(tile: TileType): boolean {
     tile === "mud" ||
     tile === "fountain" ||
     tile === "merchant" ||
-    tile === "board"
+    tile === "board" ||
+    tile === "stairs_up" ||
+    tile === "stairs_down"
   );
 }
 
-/** Fights stay on the screen where they began. */
-export function sameScreen(ax: number, ay: number, bx: number, by: number): boolean {
-  return Math.floor(ax / VIEW_W) === Math.floor(bx / VIEW_W) && Math.floor(ay / VIEW_H) === Math.floor(by / VIEW_H);
-}
-
 export const getZoneAt = zoneAt;
+export { inSight };
 
+const CITIES = new Set<ZoneId>(["village", "mirage"]);
+/** Inside the walls of a city: no monsters, and the Depot, the market and the workshop at hand. */
 export function isCityZone(x: number, y: number): boolean {
-  return getZoneAt(x, y) === "village";
+  return CITIES.has(getZoneAt(x, y));
 }
 
 export function isUniqueGear(item: ItemDef): boolean {
@@ -196,6 +196,10 @@ function withSlot(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef |
 
 const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   village: ["Vila Segura", "Safe Village"],
+  mirage: ["Miragem", "Mirage"],
+  pyramid: ["Pirâmide do Touro", "Bull Pyramid"],
+  ruins: ["Ruínas Caladas", "Hushed Ruins"],
+  burrows: ["Tocas dos Vermes", "Worm Burrows"],
   meadows: ["Campos Verdes", "Green Meadows"],
   caves: ["Cavernas dos Anões", "Dwarf Caves"],
   havoc: ["Planícies do Caos", "Plains of Havoc"],
@@ -254,8 +258,7 @@ export function createInitialState(
       mana: pools.maxMana,
       maxMana: pools.maxMana,
       gold: 20,
-      x: 5,
-      y: 8,
+      ...at("vale", 5, 8),
       facing: "east",
       equippedWeapon: weapon,
       equippedRing: null,

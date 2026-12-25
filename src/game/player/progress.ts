@@ -1,4 +1,5 @@
 import { sanitizeGround } from "./ground";
+import { sanitizeSecrets } from "../adventure/mysteries";
 import { sanitizePortal } from "../adventure/portal";
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
 import { canCarry, overweightMessage } from "./capacity";
@@ -94,6 +95,7 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   eclipse_lord: ["crest", 4],
   bell_ringer: ["silk", 5],
   architect: ["crest", 2],
+  bull_king: ["crest", 1],
   thistle_imp: ["fiber", 1],
   ditch_crab: ["ore", 1],
   gravel_mole: ["hide", 2],
@@ -232,6 +234,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeStory(source),
     ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
     ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
+    ...(source.home === "mirage" ? { home: source.home } : {}),
+    ...(sanitizeSecrets(source.secrets).length > 0 ? { secrets: sanitizeSecrets(source.secrets) } : {}),
     ...(source.autoLoot === true ? { autoLoot: true } : {}),
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),

@@ -57,8 +57,8 @@ export function SituationBar({ app }: { app: App }) {
         <span className="muted">
           {inVillage
             ? lang === "pt"
-              ? "Vila Segura. Saia pelo leste para caçar."
-              : "Safe Village. Leave by the east to hunt."
+              ? game.player.progress.home === "mirage" ? "Miragem. Os portões ficam a norte, sul e oeste." : "Vila Segura. Saia pelo leste para caçar."
+              : game.player.progress.home === "mirage" ? "Mirage. The gates are north, south and west." : "Safe Village. Leave by the east to hunt."
             : lang === "pt"
               ? "Ande até um monstro para lutar."
               : "Walk up to a monster to fight."}

@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { MAX_LEVEL, xpForLevel, xpPace } from "../src/game/content/config.ts";
 import { applyXpLoss } from "../src/game/player/death.ts";
 import { gainXp } from "../src/game/adventure/story.ts";
@@ -23,24 +24,24 @@ function assert(ok: boolean, describe: string, got?: unknown) {
   console.error(`FAIL  ${describe}`, got === undefined ? "" : JSON.stringify(got));
 }
 const wild = [...Object.values(WILD_MONSTERS), ...Object.values(FAR_MONSTERS)];
-assert(wild.length === 44 && wild.every((tpl) => MONSTERS[tpl.id] && CREATURES[tpl.id] && LORE[tpl.id] && tpl.magic), "forty-four creatures, each with art, a page in the bestiary and a spell");
+assert(wild.length === 45 && wild.every((tpl) => MONSTERS[tpl.id] && CREATURES[tpl.id] && LORE[tpl.id] && tpl.magic), "forty-five creatures, each with art, a page in the bestiary and a spell");
 assert(wild.every((tpl) => INITIAL_SPAWNS.some((spawn) => spawn.templateId === tpl.id)), "all of them live somewhere", wild.filter((tpl) => !INITIAL_SPAWNS.some((spawn) => spawn.templateId === tpl.id)).map((tpl) => tpl.id));
 assert(wild.every((tpl) => MONSTERS[tpl.id].drops.every((drop) => ITEMS[drop.itemId])), "they drop real items");
-assert(new Set(wild.map((tpl) => [...(tpl.wits ?? [])].sort().join())).size === 44, "no two of them fight alike");
+assert(new Set(wild.map((tpl) => [...(tpl.wits ?? [])].sort().join())).size === 45, "no two of them fight alike");
 const weakTo = (element: string) => Object.values(MONSTERS).filter((tpl) => tpl.weak?.includes(element as "fire")).length;
 const spread = ["fire", "ice", "energy", "earth"].map(weakTo);
 assert(Math.min(...spread) >= 8, `every element has something to hunt (${spread.join(" ")})`);
 
-const tough = (branch: Parameters<typeof hero>[0] = "elemental"): PlayerState => ({ ...hero(branch, 14, 2, true), hp: 5000, maxHp: 5000, x: 2, y: 1 });
-const foe = (id: string, x = 3, share = 1): MapMonster => ({ uid: id, templateId: id, x, y: 1, hp: Math.round(MONSTERS[id].maxHp * share), maxHp: MONSTERS[id].maxHp });
+const tough = (branch: Parameters<typeof hero>[0] = "elemental"): PlayerState => ({ ...hero(branch, 14, 2, true), hp: 5000, maxHp: 5000, ...old(2, 1) });
+const foe = (id: string, x = 3, share = 1): MapMonster => ({ uid: id, templateId: id, ...old(x, 1), hp: Math.round(MONSTERS[id].maxHp * share), maxHp: MONSTERS[id].maxHp });
 const turn = (id: string, effects: Partial<CombatEffects> = {}, x = 3, share = 1, player = tough(), others: MapMonster[] = []) => {
   const monster = foe(id, x, share);
   return simulateMonsterTurn({ player, monster, monsters: [monster, ...others], effects: { ...EMPTY_EFFECTS, ...effects } });
 };
 const over = (id: string, seen: (result: ReturnType<typeof turn>) => boolean, x = 3, share = 1) => [0, 1, 2, 3, 4, 5].some((foeTurns) => seen(turn(id, { foeTurns }, x, share)));
 assert(over("bandaged_king", (r) => r.effects.slowTicks > 0) && startCombatTurn(false, tough(), true).actionsLeft === 1, "the vizier costs you an action");
-assert(over("living_lantern", (r) => r.player.mana < tough().mana, 6) && turn("living_lantern", {}, 6).monster.x === 6, "the lantern burns mana and keeps its distance");
-assert(over("velvet_vampire", (r) => r.monster.hp > foe("velvet_vampire", 3, 0.5).hp, 3, 0.5) && turn("velvet_vampire", { foeTurns: 1 }, 7).monster.x === 3, "the count drinks life and appears at your side");
+assert(over("living_lantern", (r) => r.player.mana < tough().mana, 6) && turn("living_lantern", {}, 6).monster.x === old(6, 1).x, "the lantern burns mana and keeps its distance");
+assert(over("velvet_vampire", (r) => r.monster.hp > foe("velvet_vampire", 3, 0.5).hp, 3, 0.5) && turn("velvet_vampire", { foeTurns: 1 }, 7).monster.x === old(3, 1).x, "the count drinks life and appears at your side");
 assert(over("frost_hydra", (r) => r.monster.hp > foe("frost_hydra", 3, 0.4).hp, 3, 0.4), "the hydra closes its wounds");
 assert(over("hollow_priest", (r) => r.effects.minionTicks > 0), "the priest calls servants");
 assert(over("ember_newt", (r) => r.effects.foeCharge > 0) && turn("ember_newt", { foeCharge: 1, foeTurns: 1 }, 5).actions[0].dmg > 0, "the newt draws breath, and its breath reaches afar");

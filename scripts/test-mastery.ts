@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { slotForItem } from "../src/game/helpers.ts";
 import { rarityOf, sourcesOf } from "../src/game/player/itemSources.ts";
@@ -31,9 +32,9 @@ check(twins.every((item) => item.id.startsWith("ancient_")), "every piece has a 
 const guard = { ...hero("guardian", 28, 0, FAR.guardian), hp: 9000, maxHp: 9000 };
 const dressed: PlayerState = { ...guard, equipment: { ...guard.equipment, amulet: ITEMS.nameless_seal, armor: ITEMS.meteor_armor, legs: ITEMS.meteor_legs, boots: ITEMS.meteor_boots, head: ITEMS.meteor_helmet, shield: ITEMS.meteor_shield } };
 check(gearResist(dressed, "death") === 34 && gearResist(dressed, "physical") === 0 && MAX_RESIST < 50, "resistances add up, and never to half", gearResist(dressed, "death"));
-const foe = (id: string, share = 1): MapMonster => ({ uid: id, templateId: id, x: 6, y: 5, hp: Math.round(MONSTERS[id].maxHp * share), maxHp: MONSTERS[id].maxHp });
+const foe = (id: string, share = 1): MapMonster => ({ uid: id, templateId: id, ...old(6, 5), hp: Math.round(MONSTERS[id].maxHp * share), maxHp: MONSTERS[id].maxHp });
 const turn = (id: string, player: PlayerState, effects: Partial<CombatEffects> = {}, share = 1) => simulateMonsterTurn({ player, monster: foe(id, share), monsters: [foe(id, share)], effects: { ...EMPTY_EFFECTS, ...effects } });
-const spellOf = (player: PlayerState) => turn("star_eater", { ...player, x: 9, y: 5 }).actions[0].dmg;
+const spellOf = (player: PlayerState) => turn("star_eater", { ...player, ...old(9, 5) }).actions[0].dmg;
 const caped = { ...guard, equipment: { ...guard.equipment, amulet: ITEMS.nameless_seal } };
 check(spellOf(caped) < spellOf(guard), "an amulet softens the spells of monsters", [spellOf(caped), spellOf(guard)]);
 check(compareGear(guard, ITEMS.nameless_seal, "pt")?.verdict === "better", "the card compares amulets");

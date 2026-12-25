@@ -1,5 +1,5 @@
 import { ownedMaterial, spendMaterials } from "../player/materials";
-import { getZoneAt } from "../helpers";
+import { isCityZone } from "../helpers";
 import type { DamageElement, Lang, MaterialId, PathId, PlayerState, SpellDef } from "../types";
 
 /**
@@ -38,7 +38,7 @@ export function choosePath(player: PlayerState, path: PathId, lang: Lang): { ok:
   const no = (ptText: string, enText: string) => ({ ok: false, player, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
   const name = PATHS[path][lang];
   if (player.branch !== "elemental") return no("Só o Elemental escolhe um caminho.", "Only the Elemental chooses a path.");
-  if (getZoneAt(player.x, player.y) !== "village") return no("Escolha o caminho com o Mestre de Magias, na vila.", "Choose the path with the Spell Trainer, in the village.");
+  if (!isCityZone(player.x, player.y)) return no("Escolha o caminho com o Mestre de Magias, na cidade.", "Choose the path with the Spell Trainer, in the village.");
   if (player.level < PATH_LEVEL) return no(`Os caminhos abrem no nível ${PATH_LEVEL}.`, `The paths open at level ${PATH_LEVEL}.`);
   if (player.progress.path === path) return no(`Você já está no caminho do ${name}.`, `You already walk the path of ${name}.`);
   const paid = player.progress.path ? spendMaterials(player, { dust: PATH_DUST }) : player;

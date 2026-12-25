@@ -1,5 +1,5 @@
 import { MAP_H, MAP_W, TILE_GRID } from "../content/data";
-import { isWalkable, sameScreen } from "../helpers";
+import { isWalkable, inSight } from "../helpers";
 import type {
   CombatTurnState,
   Direction,
@@ -75,7 +75,7 @@ export function findKiteStep(
     const nx = player.x + dx;
     const ny = player.y + dy;
     if (nx < 0 || nx >= MAP_W || ny < 0 || ny >= MAP_H) continue;
-    if (!isWalkable(TILE_GRID[ny][nx]) || !sameScreen(nx, ny, player.x, player.y)) continue;
+    if (!isWalkable(TILE_GRID[ny][nx]) || !inSight(nx, ny, player.x, player.y)) continue;
     if (monsters.some((entry) => entry.x === nx && entry.y === ny)) continue;
     const dist = chebyshev(nx, ny, monster.x, monster.y);
     const openness = tileOpenness(nx, ny, monsters);
@@ -103,7 +103,7 @@ function stepAround(monster: MapMonster, target: { x: number; y: number }, monst
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const [x, y] = [node.x + dx, node.y + dy];
         if (x < 0 || x >= MAP_W || y < 0 || y >= MAP_H || seen.has(key(x, y)) || taken.has(key(x, y))) continue;
-        if (!isWalkable(TILE_GRID[y][x]) || !sameScreen(x, y, monster.x, monster.y)) continue;
+        if (!isWalkable(TILE_GRID[y][x]) || !inSight(x, y, monster.x, monster.y)) continue;
         seen.add(key(x, y));
         next.push({ x, y, first: node.first ?? { x, y } });
       }
@@ -178,7 +178,7 @@ export function targetFromAfar(player: PlayerState, monsters: MapMonster[]): Map
   const distance = (monster: MapMonster) => chebyshev(player.x, player.y, monster.x, monster.y);
   return (
     monsters
-      .filter((monster) => monster.hp > 0 && sameScreen(monster.x, monster.y, player.x, player.y) && canReach(player, monster) && clearShot(player.x, player.y, monster.x, monster.y) && canComeAt(monster, player))
+      .filter((monster) => monster.hp > 0 && inSight(monster.x, monster.y, player.x, player.y) && canReach(player, monster) && clearShot(player.x, player.y, monster.x, monster.y) && canComeAt(monster, player))
       .sort((a, b) => distance(a) - distance(b))[0] ?? null
   );
 }

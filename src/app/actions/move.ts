@@ -2,10 +2,12 @@ import { openGroupChest } from "../../game/adventure/groupChest";
 import { callPack } from "./pack";
 import { canSpendAction, spendAction, startCombatTurn } from "../../game/combat/combat";
 import { leaveInTime, openChest } from "../../game/adventure/crawl";
-import { MAP_H, MAP_W, MONSTERS, npcAt, SCREENS, TILE_GRID } from "../../game/content/data";
-import { getZoneAt, getZoneName, isWalkable, sameScreen } from "../../game/helpers";
+import { MAP_H, MAP_W, MONSTERS, npcAt, REGIONS, TILE_GRID, stairsAt } from "../../game/content/data";
+import { getZoneAt, getZoneName, isWalkable } from "../../game/helpers";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
 import { takeAt } from "../../game/player/ground";
+import { describe, thingAt } from "../../game/adventure/mysteries";
+import type { Thing } from "../../game/content/mysteries";
 import { blockedBy, canStepOn, pickUpAt } from "../../game/adventure/story";
 import type { GameState, MapMonster, PlayerState } from "../../game/types";
 import { effectsAtStart } from "../../game/combat/vocations";
@@ -83,19 +85,21 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
   let hitWall = false;
   let barrier: string | null = null;
   let doorway: string | null = null;
+  let beside: Thing | null = null;
   let walker = prev.player;
   const found: string[] = [];
   ctx.bumped = null;
   const dx = action.dir === "east" ? 1 : action.dir === "west" ? -1 : 0;
   const dy = action.dir === "south" ? 1 : action.dir === "north" ? -1 : 0;
 
-  for (let i = 0; i < Math.min(action.steps, 18); i++) {
+  for (let i = 0; i < Math.min(action.steps, 18) && (i === 0 || !stairsAt(cx, cy)); i++) {
     const nx = cx + dx;
     const ny = cy + dy;
     if (!canStepOn(walker, nx, ny)) {
       hitWall = true;
       doorway = TILE_GRID[ny]?.[nx] === "chest" || (TILE_GRID[ny]?.[nx] === "crawl_door" && prev.player.run !== undefined) ? TILE_GRID[ny][nx] : null;
       ctx.bumped = npcAt(nx, ny)?.id ?? null;
+      beside = thingAt(nx, ny);
       barrier = blockedBy(walker, nx, ny, curLang);
       break;
     }
@@ -163,6 +167,21 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
     }
   }
 
+  if (beside && moved === 0) {
+    const text = describe(walker, beside, curLang);
+    ctx.spoken = text;
+    return { ...prev, player: nextPlayer, logs: addLog(prev.logs, "narrator", text), nextLogId: ctx.logId };
+  }
+
+  const stairs = moved > 0 && !engaged ? stairsAt(cx, cy) : null;
+  if (stairs) {
+    const down = TILE_GRID[cy][cx] === "stairs_down";
+    const place = getZoneName(getZoneAt(stairs.x, stairs.y), curLang);
+    const text = [...found, curLang === "pt" ? `Você ${down ? "desceu" : "subiu"} as escadas. ${place}.` : `You went ${down ? "down" : "up"} the stairs. ${place}.`].join(" ");
+    ctx.spoken = text;
+    return { ...prev, player: { ...nextPlayer, x: stairs.x, y: stairs.y, facing: "south" }, logs: addLog(prev.logs, "narrator", text), nextLogId: ctx.logId };
+  }
+
   const zone = getZoneAt(cx, cy);
   const zName = getZoneName(zone, curLang);
   let msg = "";
@@ -209,8 +228,9 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
         ? `Você andou ${moved} passo(s) para ${action.dir === "north" ? "o norte" : action.dir === "south" ? "o sul" : action.dir === "east" ? "o leste" : "o oeste"} (${zName}).`
         : `Moved ${moved} step(s) ${action.dir} in ${zName}.`;
   }
-  const screen = SCREENS.find((entry) => entry.id === zone);
-  if (screen && !sameScreen(prev.player.x, prev.player.y, cx, cy)) {
+  const crossed = zone !== getZoneAt(prev.player.x, prev.player.y);
+  const screen = REGIONS.find((entry) => entry.id === zone);
+  if (screen && crossed) {
     msg =
       curLang === "pt"
         ? `${screen.namePt}. Nível sugerido: ${screen.level}.`
@@ -222,7 +242,7 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
     return { ...prev, player: nextPlayer, logs: addLog(prev.logs, "loot", msg), nextLogId: ctx.logId };
   }
   if (ctx.bumped) return { ...prev, player: nextPlayer };
-  if (action.quiet && sameScreen(prev.player.x, prev.player.y, cx, cy)) return { ...prev, player: nextPlayer };
+  if (action.quiet && !(screen && crossed)) return { ...prev, player: nextPlayer };
   ctx.spoken = msg;
   return {
     ...prev,

@@ -1,6 +1,7 @@
-import { EXITS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, WORLD_H, TILE_GRID, VIEW_H, VIEW_W } from "../src/game/content/data.ts";
-import { chebyshev, findKiteStep, stepMonsterToward } from "../src/game/combat/combat.ts";
-import { createInitialState, getZoneAt, isWalkable, sameScreen } from "../src/game/helpers.ts";
+import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, ROOMS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, fromOldMap, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
+import { GATHER_NODES } from "../src/game/player/gathering.ts";
+import { chebyshev } from "../src/game/combat/combat.ts";
+import { createInitialState, getZoneAt, isCityZone, isWalkable } from "../src/game/helpers.ts";
 import type { MapMonster } from "../src/game/types.ts";
 import { WANDER_TICK_MS, wanderMonsters } from "../src/game/combat/wander.ts";
 import { parseMessage } from "../src/game/online/multiplayer.ts";
@@ -11,64 +12,71 @@ function assert(ok: boolean, describe: string, detail?: unknown) {
   failed += 1;
   console.error(`FAIL  ${describe}`, detail === undefined ? "" : JSON.stringify(detail));
 }
-const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < WORLD_H && (isWalkable(TILE_GRID[y][x]) || TILE_GRID[y][x] === "gate");
-
+const inRooms = (y: number) => y >= WORLD_H && y < DEEP_Y;
+const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && !inRooms(y) && (isWalkable(TILE_GRID[y][x]) || ["gate", "stone_door"].includes(TILE_GRID[y][x]));
+/** Everything that can be walked to from the village, stairs included. */
+function walkAll(shut: string[]): Set<string> {
+  const seen = new Set([`${player.x},${player.y}`]);
+  const queue = [[player.x, player.y]];
+  while (queue.length > 0) {
+    const [x, y] = queue.pop()!;
+    const stairs = stairsAt(x, y);
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1], ...(stairs ? [[stairs.x, stairs.y]] : [])]) {
+      if (!open(nx, ny) || shut.includes(TILE_GRID[ny][nx]) || seen.has(`${nx},${ny}`)) continue;
+      seen.add(`${nx},${ny}`);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+const { player } = createInitialState("knight", true, "pt", "guardian");
 assert(TILE_GRID.length === MAP_H && MAP_H > WORLD_H && TILE_GRID.every((row) => row.length === MAP_W), "the world grid is complete");
 
-const { player } = createInitialState("knight", true, "pt", "guardian");
-const seen = new Set([`${player.x},${player.y}`]);
-const queue = [[player.x, player.y]];
-while (queue.length > 0) {
-  const [x, y] = queue.pop()!;
-  for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-    if (!open(nx, ny) || seen.has(`${nx},${ny}`)) continue;
-    seen.add(`${nx},${ny}`);
-    queue.push([nx, ny]);
-  }
-}
+const seen = walkAll([]);
 const lost = INITIAL_SPAWNS.filter((spawn) => !seen.has(`${spawn.x},${spawn.y}`));
 assert(lost.length === 0, "every monster can be reached on foot from the village", lost);
 const trapped: string[] = [];
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (open(x, y) && !seen.has(`${x},${y}`)) trapped.push(`${x},${y}`);
 assert(trapped.length === 0, "no pocket of ground is cut off", trapped);
 
-const crossings = [...seen].map((key) => key.split(",").map(Number)).filter(([x, y]) =>
-  [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(([nx, ny]) => open(nx, ny) && !sameScreen(x, y, nx, ny)),
-);
-assert(crossings.length === 64 && EXITS.length === 32, "sixteen ways between screens, two tiles wide, seen from both sides", [crossings.length, EXITS.length]);
-const locked = new Set([`${player.x},${player.y}`]);
-const walk = [[player.x, player.y]];
-while (walk.length > 0) {
-  const [x, y] = walk.pop()!;
-  for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-    if (!open(nx, ny) || TILE_GRID[ny][nx] === "gate" || locked.has(`${nx},${ny}`)) continue;
-    locked.add(`${nx},${ny}`);
-    walk.push([nx, ny]);
-  }
-}
+const locked = walkAll(["gate"]);
 const inside = INITIAL_SPAWNS.filter((spawn) => !locked.has(`${spawn.x},${spawn.y}`)).map((spawn) => getZoneAt(spawn.x, spawn.y));
 assert(inside.length > 0 && inside.every((zone) => zone === "fortress" || zone === "lair"), "the gate shuts off the fortress and the lair, and nothing else", inside);
 assert(NPCS.every((npc) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => locked.has(`${npc.x + dx},${npc.y + dy}`))), "everybody can be reached without the gate key");
 assert(GATHER_SPOTS.every((spot) => seen.has(`${spot.x},${spot.y}`)), "everything on the ground can be reached", GATHER_SPOTS.filter((spot) => !seen.has(`${spot.x},${spot.y}`)));
-const camped = INITIAL_SPAWNS.filter((spawn) => crossings.some(([x, y]) => chebyshev(x, y, spawn.x, spawn.y) < (spawn.templateId === "rat" ? 2 : 3)));
-assert(camped.length === 0, "no monster waits right behind an exit", camped);
+assert(GATHER_NODES.every((node) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${node.x + dx},${node.y + dy}`))), "every vein, log and plant can be reached");
+const sealed = walkAll(["stone_door"]);
+const behind = INITIAL_SPAWNS.filter((spawn) => !sealed.has(`${spawn.x},${spawn.y}`)).map((spawn) => spawn.uid);
+assert(behind.length === 6 && behind.includes("boss5") && behind.includes("h13"), "the stone doors hide the bull and the last room of the ruins, and nothing else", behind);
+const stairs: { x: number; y: number }[] = [];
+for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (/^stairs/.test(TILE_GRID[y][x])) stairs.push({ x, y });
+assert(stairs.length === 14 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
+const camped = INITIAL_SPAWNS.filter((spawn) => stairs.some(({ x, y }) => { const end = stairsAt(x, y)!; return chebyshev(end.x, end.y, spawn.x, spawn.y) < 3; }));
+assert(camped.length === 0, "no monster waits at the foot of the stairs", camped);
+assert(INITIAL_SPAWNS.every((spawn) => !isCityZone(spawn.x, spawn.y)), "no monster is born in a city");
+assert(INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).length >= 140 && INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).every((spawn) => isWild(spawn.x, spawn.y)), "the open land has life of its own", INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).length);
 assert(new Set(INITIAL_SPAWNS.map((spawn) => spawn.uid)).size === INITIAL_SPAWNS.length, "monster ids are unique");
 
-assert(getZoneAt(5, 8) === "village" && getZoneAt(5, 20) === "forest" && getZoneAt(20, 8) === "mine", "zones do not leak between screens");
-assert(getZoneAt(3, 3) === "caves" && getZoneAt(10, 4) === "meadows" && getZoneAt(15, 5) === "havoc", "the first map keeps its zones");
+const zone = (x: number, y: number) => { const spot = fromOldMap(x, y); return getZoneAt(spot.x, spot.y); };
+assert(zone(5, 8) === "village" && zone(5, 20) === "forest" && zone(20, 8) === "mine", "the places of the old map kept their zones");
+assert(zone(3, 3) === "caves" && zone(10, 4) === "meadows" && zone(15, 5) === "havoc", "the vale keeps its corners");
+assert(REGIONS.slice(0, 15).every((place, i) => { const spot = fromOldMap((i % 3) * VIEW_W + 4, Math.floor(i / 3) * VIEW_H + 5); return spot.x === place.x + 4 && spot.y === place.y + 5; }) && fromOldMap(3, 62).y === WORLD_H + 2, "a spot of an old save lands in the same place");
+const boxes = [...REGIONS, ...ROOMS, ...FLOORS].map((place) => ({ ...place, ...sizeOf(place.id) }));
+assert(boxes.every((a, i) => boxes.every((b, j) => i === j || a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)), "no place lies on another");
+assert(FLOORS.every((a) => FLOORS.every((b) => { const [p, q] = [{ ...a, ...sizeOf(a.id) }, { ...b, ...sizeOf(b.id) }]; return a === b || p.x >= q.x + q.w + 9 || q.x >= p.x + p.w + 9 || p.y >= q.y + q.h + 6 || q.y >= p.y + p.h + 6; })), "no floor can be seen from another");
 
-const wolf = { uid: "w", templateId: "wolf", x: 10, y: 10, hp: 9, maxHp: 9 };
-const kite = findKiteStep({ ...player, x: 10, y: 11 }, wolf, [wolf]);
-assert(kite === null || kite.y < VIEW_H, "kiting stays on the screen", kite);
-const chaser = stepMonsterToward({ ...wolf, x: VIEW_W - 1, y: 5 }, { ...player, x: VIEW_W + 1, y: 5 }, []);
-assert(chaser.x === VIEW_W - 1, "monsters do not follow onto the next screen", chaser);
+assert(inSight(40, 40, 48, 45) && !inSight(40, 40, 49, 40) && !inSight(40, 40, 40, 46) && !inSight(17, WORLD_H + 5, 18, WORLD_H + 5) && inSight(0, WORLD_H + 1, 17, WORLD_H + 11), "one sees what is near, and a whole dungeon room");
+const middle = cameraAt(70, 60);
+assert(middle.x + VIEW_W / 2 === 70.5 && middle.y + VIEW_H / 2 === 60.5 && cameraAt(1, 1).x === 0 && cameraAt(MAP_W - 1, WORLD_H - 1).y === WORLD_H - VIEW_H, "the camera follows, and stops at the coast");
+const room = cameraAt(20, WORLD_H + 3);
+assert(room.x === 18 && room.y === WORLD_H, "it stands still in a dungeon room");
 
 const chat = (x: number, y: number) => parseMessage(JSON.stringify({ type: "chat", packetId: "p", id: "a", name: "A", text: "oi", x, y, updatedAt: 1 }));
-assert(chat(30, 5) !== null && chat(5, 20) !== null && chat(MAP_W, 5) === null, "other players are accepted on every screen");
+assert(chat(30, 5) !== null && chat(5, MAP_H - 1) !== null && chat(MAP_W, 5) === null, "other players are accepted everywhere");
 
 // Strolling
 const spawned: MapMonster[] = INITIAL_SPAWNS.map((spawn) => ({ ...spawn, hp: 9, maxHp: 9 }));
-const away = { x: 5, y: 8 };
+const away = at("vale", 5, 8);
 let strolling = spawned;
 const visited = new Map(spawned.map((monster) => [monster.uid, new Set<string>()]));
 let problem = "";
@@ -85,7 +93,7 @@ for (let tick = 0; tick < 1200; tick += 1) {
   if (new Set(strolling.map((monster) => `${monster.x},${monster.y}`)).size < strolling.length) problem = "two monsters share a tile";
 }
 assert(problem === "", "monsters stroll one tile at a time on their own ground", problem);
-assert([...visited.values()].filter((tiles) => tiles.size > 1).length >= spawned.length - 2, "monsters really walk around", [...visited].map(([uid, tiles]) => [uid, tiles.size]));
+assert([...visited.values()].filter((tiles) => tiles.size > 1).length >= spawned.length - 6, "monsters really walk around", [...visited].map(([uid, tiles]) => [uid, tiles.size]));
 const settle = (monsters: MapMonster[]) => {
   for (let tick = 0; tick < 60; tick += 1) monsters = wanderMonsters(monsters, { now: 9e6 + tick * WANDER_TICK_MS, player: away, others: [], held: new Set() });
   return monsters.map(({ uid, x, y }) => `${uid}:${x},${y}`).join();

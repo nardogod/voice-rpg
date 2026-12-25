@@ -1,4 +1,4 @@
-import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_W, MONSTERS, NPCS, VIEW_H, VIEW_W, WORLD_H } from "../content/data";
+import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isRoom, stairsAt } from "../content/data";
 import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
@@ -42,7 +42,7 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
   if (!id) return [];
   // The living ones first; when all are down, the place where they come back.
   const beasts = (wanted: (templateId: string) => boolean): Spot[] => {
-    const alive = monsters.filter((m) => m.hp > 0 && m.y < WORLD_H && wanted(m.templateId));
+    const alive = monsters.filter((m) => m.hp > 0 && !isRoom(m.y) && wanted(m.templateId));
     return alive.length > 0 ? alive : INITIAL_SPAWNS.filter((spawn) => wanted(spawn.templateId));
   };
   const person = (npc: NpcId) => NPCS.filter((entry) => entry.id === npc);
@@ -60,37 +60,49 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
   return beasts((beast) => (player.progress.kills[beast] ?? 0) < STUDY_KILLS && MONSTERS[beast].level <= player.level + 1 && canMeet(player, beast));
 }
 
-export interface Way { target: Spot; steps: number; /** The first tiles of the way, up to the end of this screen. */ path: Spot[]; /** The first tile of the next screen, when the way leaves this one. */ exit?: Spot }
+export interface Way { target: Spot; steps: number; /** The first tiles of the way, as far as one can see. */ path: Spot[]; /** The first tile out of sight. */ exit?: Spot }
 
-/** The shortest walk to the nearest of those places, through as many screens as it takes. */
-export function wayToQuest(player: PlayerState, monsters: MapMonster[]): Way | null {
-  if (player.y >= WORLD_H) return null;
-  const goals = new Set(targets(player, monsters).map((spot) => spot.y * MAP_W + spot.x));
-  if (goals.size === 0) return null;
-  const start = player.y * MAP_W + player.x;
-  const from = new Map<number, number>([[start, -1]]);
+/** The shortest walk to the nearest of these spots, stairs included. People stand on their tile: the way ends on it all the same. */
+export function routeTo(player: PlayerState, spots: Spot[]): Spot[] | null {
+  if (isRoom(player.y) || spots.length === 0) return null;
+  const key = ({ x, y }: Spot) => y * MAP_W + x;
+  const goals = new Set(spots.map(key));
+  const start = key(player);
+  const from = new Int32Array(MAP_W * MAP_H).fill(-1);
+  from[start] = start;
   const queue = [start];
   let end = goals.has(start) ? start : -1;
   for (let i = 0; i < queue.length && end < 0; i += 1) {
     const [x, y] = [queue[i] % MAP_W, Math.floor(queue[i] / MAP_W)];
     for (const [nx, ny] of [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]]) {
-      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= WORLD_H) continue;
+      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
       const next = ny * MAP_W + nx;
-      if (from.has(next)) continue;
-      // People stand on their tile: the way ends beside them.
+      if (from[next] >= 0) continue;
       const goal = goals.has(next);
       if (!goal && !canStepOn(player, nx, ny)) continue;
-      from.set(next, queue[i]);
+      from[next] = queue[i];
       if (goal) { end = next; break; }
-      queue.push(next);
+      const stairs = stairsAt(nx, ny);
+      if (!stairs) { queue.push(next); continue; }
+      const landing = key(stairs);
+      if (from[landing] >= 0) continue;
+      from[landing] = next;
+      if (goals.has(landing)) { end = landing; break; }
+      queue.push(landing);
     }
   }
   if (end < 0) return null;
-  const all: Spot[] = [];
-  for (let at = end; at !== start; at = from.get(at)!) all.unshift({ x: at % MAP_W, y: Math.floor(at / MAP_W) });
-  const here = (spot: Spot) => Math.floor(spot.x / VIEW_W) === Math.floor(player.x / VIEW_W) && Math.floor(spot.y / VIEW_H) === Math.floor(player.y / VIEW_H);
-  const leaves = all.findIndex((spot) => !here(spot));
-  return { target: { x: end % MAP_W, y: Math.floor(end / MAP_W) }, steps: all.length, ...(leaves < 0 ? { path: all } : { path: all.slice(0, leaves), exit: all[leaves] }) };
+  const path: Spot[] = [];
+  for (let at = end; at !== start; at = from[at]) path.unshift({ x: at % MAP_W, y: Math.floor(at / MAP_W) });
+  return path;
+}
+
+/** The way to the next step of the followed quest. */
+export function wayToQuest(player: PlayerState, monsters: MapMonster[]): Way | null {
+  const all = routeTo(player, targets(player, monsters));
+  if (!all) return null;
+  const leaves = all.findIndex((spot) => !inSight(spot.x, spot.y, player.x, player.y));
+  return { target: all[all.length - 1] ?? { x: player.x, y: player.y }, steps: all.length, ...(leaves < 0 ? { path: all } : { path: all.slice(0, leaves), exit: all[leaves] }) };
 }
 
 export function setFollow(player: PlayerState, follow: string | null, lang: Lang): { player: PlayerState; message: string } {

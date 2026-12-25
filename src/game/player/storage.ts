@@ -1,3 +1,5 @@
+import { homeOf } from "../adventure/home";
+import { at, fromOldMap } from "../content/world";
 import { ownsTab } from "./tab";
 import { retailor } from "./retailor";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
@@ -93,9 +95,13 @@ export interface SavedProfile {
   light?: LightState | null;
   /** Turns left for each spell, so that reloading the page is no shortcut. */
   cooldowns?: Record<string, number>;
+  /** Which map the saved places belong to. */
+  land?: number;
   /** Worn gear is stored in `equipment` only. Older saves listed it in the bag as well. */
   gearApart: true;
 }
+
+const LAND = 2;
 
 export interface AccountSave {
   version: 2;
@@ -271,6 +277,7 @@ function profileFromLegacyCharacter(
     learnedSpells: starterLearnedSpells(),
     quests: [],
     progress: createProgress(),
+    land: LAND,
     gearApart: true,
   };
 }
@@ -323,12 +330,13 @@ export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gra
     if (items.length === 0) continue;
     const x = Math.floor(Number(row?.x) || 0);
     const y = Math.floor(Number(row?.y) || 0);
+    const lost = at("vale", 9, 8);
     // The map may have changed since: a stone nobody could reach moves to the village door.
     const reachable = TILE_GRID[y]?.[x] !== undefined && isWalkable(TILE_GRID[y][x]);
     out.push({
       id: String(row?.id || `grave-${row?.diedAt}-${row?.x}-${row?.y}`),
-      x: reachable ? x : 9,
-      y: reachable ? y : 8,
+      x: reachable ? x : lost.x,
+      y: reachable ? y : lost.y,
       diedAt: Math.floor(Number(row?.diedAt) || 0),
       items,
     });
@@ -382,8 +390,21 @@ function curseSpells(raw: unknown): unknown {
   return Array.isArray(raw) && raw.includes("arcane_burst") ? [...raw, "shackles"] : raw;
 }
 
+/** Everything a save remembers by its place on the old map of fifteen screens moves with that place. */
+function onNewLand(raw: Partial<SavedProfile>): Partial<SavedProfile> {
+  if (raw.land === LAND) return raw;
+  const moved = <T extends { x: number; y: number }>(spot: T): T => ({ ...spot, ...fromOldMap(Math.floor(Number(spot?.x) || 0), Math.floor(Number(spot?.y) || 0)) });
+  const { portal, ground, ...progress } = raw.progress ?? ({} as Partial<ProgressState>);
+  return {
+    ...raw,
+    ...(Array.isArray(raw.gravestones) ? { gravestones: raw.gravestones.map(moved) } : {}),
+    ...(raw.progress ? { progress: { ...progress, ...(portal ? { portal: moved(portal) } : {}), ...(Array.isArray(ground) ? { ground: ground.map(moved) } : {}) } as ProgressState } : {}),
+  };
+}
+
 function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile | null {
   if (!raw) return null;
+  raw = onNewLand(raw);
   const vocation = migrateVocationId(raw.vocation);
   if (!vocation) return null;
   const branch = migrateBranchId(vocation, raw.branch);
@@ -428,6 +449,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     progress: sanitizeProgress(raw.progress),
     light: sanitizeLight(raw.light),
     cooldowns: sanitizeCooldowns(raw.cooldowns),
+    land: LAND,
     gearApart: true,
   };
 }
@@ -462,6 +484,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     progress: sanitizeProgress(state.player.progress),
     light: sanitizeLight(state.player.light),
     cooldowns: sanitizeCooldowns(state.effects.cooldowns),
+    land: LAND,
     gearApart: true,
   };
 }
@@ -602,8 +625,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     equippedWeapon: restored.equipment.weapon,
     equippedRing: restored.ring,
     dead: false,
-    x: 5,
-    y: 8,
+    ...homeOf({ progress: sanitizeProgress(profile.progress) }).start,
     skills: sanitizeSkills(profile.skills),
     learnedSpells: sanitizeLearnedSpells(profile.learnedSpells),
     progress: sanitizeProgress(profile.progress),

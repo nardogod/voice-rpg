@@ -1,4 +1,4 @@
-import { TILE_GRID, TILE_PX, VIEW_H, VIEW_W } from "../content/data";
+import { TILE_GRID, TILE_PX, zoneAt, VIEW_H, VIEW_W } from "../content/data";
 import { daylight } from "../player/light";
 import { ART_SCALE, hash } from "./pixelArt";
 
@@ -56,9 +56,9 @@ export function drawAmbience(ctx: CanvasRenderingContext2D, left: number, top: n
     }
   }
   if (!glowing) {
-    for (let y = top; y < top + VIEW_H; y += 1) {
-      for (let x = left; x < left + VIEW_W; x += 1) {
-        if (TILE_GRID[y][x] !== "house") continue;
+    for (let y = top; y <= top + VIEW_H + 1; y += 1) {
+      for (let x = left; x <= left + VIEW_W; x += 1) {
+        if (TILE_GRID[y]?.[x] !== "house" || zoneAt(x, y) === "mirage") continue;
         for (let i = 0; i < 4; i += 1) {
           const t = (now / 3600 + i / 4) % 1;
           dot(x * TILE_PX + 25 + Math.sin(t * 5 + i) * 4 + t * 12, y * TILE_PX - 26 - t * 30, "#d9d3de", (1 - t) * 0.42, t < 0.4 ? 2 : 3);

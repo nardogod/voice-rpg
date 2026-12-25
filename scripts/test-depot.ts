@@ -12,6 +12,7 @@ import {
   applyEquip,
   applyUnequip,
   createInitialState,
+  isCityZone,
   equipmentDefense,
   findOwnedItemByQuery,
 } from "../src/game/helpers.ts";
@@ -72,7 +73,7 @@ function villageState(): GameState {
 }
 
 const start = createInitialState("knight", true, "pt");
-assert(start.player.x === 5 && start.player.y === 8, "starts in Safe Village");
+assert(isCityZone(start.player.x, start.player.y), "starts in Safe Village");
 assert(start.player.equipment.head?.id === "leather_helmet", "knight starts with leather helmet");
 assert(start.player.equipment.armor?.id === "leather_armor", "knight starts with leather armor");
 assert(start.player.equipment.weapon?.id === "club", "knight starts with Club");

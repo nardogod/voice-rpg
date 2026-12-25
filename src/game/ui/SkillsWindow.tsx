@@ -150,7 +150,7 @@ export function SkillsWindow({
         disabled={!inVillage}
         onClick={() => onLearn(entry.spell)}
       >
-        {inVillage ? (pt ? "Aprender" : "Learn") : pt ? "Só na vila" : "Village only"}
+        {inVillage ? (pt ? "Aprender" : "Learn") : pt ? "Só na cidade" : "City only"}
         <small>{entry.goldCost}g</small>
       </button>
     );
@@ -192,7 +192,7 @@ export function SkillsWindow({
               <span className="spell-note">{pt ? "Escolhido" : "Chosen"}</span>
             ) : (
               <button type="button" className="btn btn-primary btn-compact" disabled={!inVillage || (Boolean(player.progress.path) && (ownedMaterial(player, "dust")) < PATH_DUST)} onClick={() => onPath(id)}>
-                {!inVillage ? (pt ? "Só na vila" : "Village only") : player.progress.path ? (pt ? "Trocar" : "Change") : pt ? "Seguir" : "Walk"}
+                {!inVillage ? (pt ? "Só na cidade" : "City only") : player.progress.path ? (pt ? "Trocar" : "Change") : pt ? "Seguir" : "Walk"}
                 <small>{player.progress.path ? `${ownedMaterial(player, "dust")}/${PATH_DUST} ${pt ? "poeira" : "dust"}` : pt ? "Grátis" : "Free"}</small>
               </button>
             )}

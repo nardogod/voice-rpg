@@ -1,7 +1,7 @@
 import { disband } from "./might";
-import { INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, TILE_GRID } from "../content/data";
+import { INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, TILE_GRID, stairsAt } from "../content/data";
 import { chebyshev } from "./combat";
-import { getZoneAt, isWalkable, sameScreen } from "../helpers";
+import { getZoneAt, isWalkable } from "../helpers";
 import { hash } from "../art/pixelArt";
 import type { MapMonster } from "../types";
 
@@ -17,18 +17,6 @@ const STEPS: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 type Tile = { x: number; y: number };
 const routes = new Map<string, Tile[]>();
 
-function leadsToAnotherScreen(x: number, y: number): boolean {
-  for (let dy = -2; dy <= 2; dy += 1) {
-    for (let dx = -2; dx <= 2; dx += 1) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= MAP_W || ny >= MAP_H) continue;
-      if (!sameScreen(x, y, nx, ny) && isWalkable(TILE_GRID[ny][nx]) && isWalkable(TILE_GRID[y][x])) return true;
-    }
-  }
-  return false;
-}
-
 /** Out and back again, with many pauses, so it always closes on itself. */
 function route(uid: string): Tile[] | null {
   const known = routes.get(uid);
@@ -43,11 +31,10 @@ function route(uid: string): Tile[] | null {
     const options = STEPS.map(([dx, dy]) => ({ x: at.x + dx, y: at.y + dy })).filter(
       ({ x, y }) =>
         chebyshev(x, y, spawn.x, spawn.y) <= radius &&
-        sameScreen(x, y, spawn.x, spawn.y) &&
         x >= 0 && y >= 0 && x < MAP_W && y < MAP_H &&
         isWalkable(TILE_GRID[y][x]) &&
-        getZoneAt(x, y) === getZoneAt(spawn.x, spawn.y) &&
-        !leadsToAnotherScreen(x, y),
+        !stairsAt(x, y) &&
+        getZoneAt(x, y) === getZoneAt(spawn.x, spawn.y),
     );
     const roll = hash(path.length, seed, 91);
     path.push(roll < 0.45 || options.length === 0 ? at : options[Math.floor(hash(path.length, seed, 92) * options.length)]);
@@ -84,7 +71,7 @@ export function wanderMonsters(
           distance(tile) < distance(monster) &&
           tile.x >= 0 && tile.y >= 0 && tile.x < MAP_W && tile.y < MAP_H &&
           isWalkable(TILE_GRID[tile.y][tile.x]) &&
-          sameScreen(tile.x, tile.y, monster.x, monster.y) &&
+          !stairsAt(tile.x, tile.y) &&
           chebyshev(tile.x, tile.y, player.x, player.y) > 1 &&
           !others.some((other) => other.x === tile.x && other.y === tile.y) &&
           !next.some((other) => other.x === tile.x && other.y === tile.y),

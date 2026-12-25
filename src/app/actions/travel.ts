@@ -31,8 +31,8 @@ export function recall(ctx: ActionContext): GameState {
   ctx.spoken = result.message;
   queueSfx(result.ok ? playHealSfx : playBlockedSfx);
   if (result.ok) {
-    pushFx(4, 8, POWER_WORDS.recall, "#9fd0ff");
-    pushFlash(4, 8, "#9fd0ff");
+    pushFx(result.player.x, result.player.y, POWER_WORDS.recall, "#9fd0ff");
+    pushFlash(result.player.x, result.player.y, "#9fd0ff");
   }
   const runId = prev.player.run?.group;
   const friends = runId !== undefined && Object.values(ctx.app.peersRef.current).some((peer) => peer.run === runId);
@@ -41,8 +41,8 @@ export function recall(ctx: ActionContext): GameState {
   const waits = out.player.paused !== undefined;
   const lost = !result.ok || !out.player.progress.portal ? ""
     : curLang === "pt"
-      ? ` Um portal ficou aberto na vila por 10 minutos${waits ? ": a masmorra espera por você" : prev.player.run ? ", até a porta da masmorra. A chave e o baú ficaram com o grupo" : ""}.`
-      : ` A portal stays open in the village for 10 minutes${waits ? ": the dungeon waits for you" : prev.player.run ? ", to the dungeon door. The key and the chest stay with the group" : ""}.`;
+      ? ` Um portal ficou aberto na cidade por 10 minutos${waits ? ": a masmorra espera por você" : prev.player.run ? ", até a porta da masmorra. A chave e o baú ficaram com o grupo" : ""}.`
+      : ` A portal stays open in the city for 10 minutes${waits ? ": the dungeon waits for you" : prev.player.run ? ", to the dungeon door. The key and the chest stay with the group" : ""}.`;
   ctx.spoken = result.message + lost;
   const { x, y, facing } = result.player;
   return { ...out, player: { ...out.player, x, y, facing }, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message + lost), nextLogId: ctx.logId };

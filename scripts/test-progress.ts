@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { createInitialState, createStarterDepot, isWalkable } from "../src/game/helpers.ts";
@@ -126,8 +127,8 @@ function winRate([vocation, branch, armor, weapon]: (typeof BUILDS)[number], lev
   const arm = base.equipment.weapon!;
   let wins = 0;
   for (let n = 0; n < 200; n += 1) {
-    let hero: PlayerState = { ...base, hp: maxHp, maxHp, x: 5, y: 5 };
-    let monster = { uid: "t", templateId: monsterId, x: 6, y: 5, hp: MONSTERS[monsterId].maxHp, maxHp: MONSTERS[monsterId].maxHp };
+    let hero: PlayerState = { ...base, hp: maxHp, maxHp, ...old(5, 5) };
+    let monster = { uid: "t", templateId: monsterId, ...old(6, 5), hp: MONSTERS[monsterId].maxHp, maxHp: MONSTERS[monsterId].maxHp };
     let potions = startPotions;
     while (!hero.dead && monster.hp > 0) {
       for (let action = 0; action < 2 && monster.hp > 0; action += 1) {

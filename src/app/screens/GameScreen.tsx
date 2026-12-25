@@ -17,6 +17,7 @@ import { Bars } from "./Bars";
 import { SituationBar } from "./SituationBar";
 import { Controls } from "./Controls";
 import { SpellPanel } from "./SpellPanel";
+import { ThingBar } from "../../game/ui/ThingBar";
 import { VillageActions } from "./VillageActions";
 import { VoicePanel } from "./VoicePanel";
 import { LogPanel } from "./LogPanel";
@@ -53,6 +54,7 @@ export function GameScreen({ app }: { app: App }) {
             <LootBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onAction={runAction} />
             {portalOpen(game) && app.inVillage && !activeMonster ? <PortalBar minutes={portalMinutes(game)} dungeon={portalToDungeon(game)} lang={lang} onEnter={() => runAction({ type: "portal" })} /> : null}
             <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
+            <ThingBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onAction={runAction} />
             <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           </div>
           <SituationBar app={app} />

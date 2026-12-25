@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BRANCHES, MONSTERS, VOCATIONS } from "../../game/content/data";
-import { getZoneAt } from "../../game/helpers";
+import { getZoneAt, isCityZone } from "../../game/helpers";
 import { activeLight } from "../../game/player/light";
 import { foeIntent } from "../../game/combat/monsterTurn";
 import type { MapMonster } from "../../game/types";
@@ -18,7 +18,7 @@ export function useScene(app: State) {
     : null;
   const activeMonsterTpl = activeMonster ? MONSTERS[activeMonster.templateId] : null;
   const currentZone = getZoneAt(game.player.x, game.player.y);
-  const inVillage = currentZone === "village";
+  const inVillage = isCityZone(game.player.x, game.player.y);
   const light = activeLight(game.player, Date.now());
 
   useEffect(() => {

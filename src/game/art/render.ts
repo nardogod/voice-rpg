@@ -1,11 +1,13 @@
 import { ITEMS } from "../content/items";
 import type { GroundItem } from "../types";
-import { PORTAL_AT, portalOpen } from "../adventure/portal";
+import { portalOpen } from "../adventure/portal";
+import { isSpent, stoneDoorOpen, thingAt } from "../adventure/mysteries";
+import { homeOf } from "../adventure/home";
 import { questPrey, wayToQuest, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
-import { EXITS, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, npcAt, type NpcDef } from "../content/data";
+import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, hasSky, npcAt, type NpcDef } from "../content/data";
 import { buildItemIcon } from "./itemIcons";
 import { npcSprite } from "./npcArt";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
@@ -22,7 +24,7 @@ import { drawPixelText } from "./pixelFont";
 import { characterSprite, monsterEyes, monsterSprite, type Body, type Pose } from "./sprites";
 import { GATHER_NODES, capeTier, nodeReady, type GatherNode } from "../player/gathering";
 import { groundCanvas } from "./pixelTiles";
-import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors } from "./props";
+import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
 import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
@@ -38,28 +40,13 @@ import type {
   SpellFlash,
 } from "../types";
 
-function drawExit(ctx: CanvasRenderingContext2D, exit: (typeof EXITS)[number], now: number) {
-  const push = Math.floor(now / 300) % 3;
-  for (const [offset, color] of [[2, "#1b1424"], [0, "#ffd84a"]] as const) {
-    ctx.fillStyle = color;
-    for (let i = -4; i <= 4; i += 1) {
-      const along = (4 - Math.abs(i) + push) * ART_SCALE - 8;
-      ctx.fillRect(
-        exit.x * TILE_PX + (exit.dx ? exit.dx * along : i * ART_SCALE) - 2,
-        exit.y * TILE_PX + (exit.dy ? exit.dy * along : i * ART_SCALE) - 2 + offset,
-        4,
-        4,
-      );
-    }
-  }
-}
-
 /** The canvas has this many pixels for each one of the painter's: room for the shaped sprites. */
 export const SHARP = 2.25;
 const CALM = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Screen on show, as its top-left tile. */
-const view = { x: 0, y: 0 };
+/** The corner of the picture, in tiles. It glides along with the player. */
+export const view = { x: 0, y: 0 };
 
 const MAX_WALK_MS = 700;
 /** Longer jumps are respawns or room syncs, not steps. */
@@ -123,29 +110,39 @@ function drawStanding(ctx: CanvasRenderingContext2D, sprite: HTMLCanvasElement, 
   drawSprite(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite));
 }
 
-let arrival = { key: "", since: 0 };
-/** The painted floor. While it is on its way the small one stands in, and the change is a short fade. */
-function drawFloor(ctx: CanvasRenderingContext2D, col: number, row: number, now: number) {
-  const [x, y, width, height] = [view.x * TILE_PX, view.y * TILE_PX, VIEW_W * TILE_PX, VIEW_H * TILE_PX];
-  const floor = floorOf(col, row);
-  const key = `${col},${row}`;
-  if (!floor) arrival = { key, since: Infinity };
-  else if (arrival.key !== key) arrival = { key, since: -Infinity };
-  else if (arrival.since === Infinity) arrival.since = now;
-  const shown = Math.min(1, (now - arrival.since) / 260);
-  if (!(shown >= 1)) {
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(groundCanvas(col, row), x, y, width, height);
-    ctx.imageSmoothingEnabled = false;
-  }
-  if (floor && shown > 0) {
+const arrivals = new Map<string, number>();
+/**
+ * The painted floor, in pieces of one view each. While a piece is on its way the small one stands in, and
+ * the change is a short fade. Pieces just outside the picture are ordered before anybody gets there.
+ */
+function drawFloor(ctx: CanvasRenderingContext2D, now: number) {
+  const [width, height] = [VIEW_W * TILE_PX, VIEW_H * TILE_PX];
+  const each = (reach: number, visit: (col: number, row: number) => void) => {
+    const [left, top] = [Math.max(0, view.x - reach), Math.max(0, view.y - reach)];
+    for (let row = Math.floor(top / VIEW_H); row * VIEW_H < Math.min(MAP_H, view.y + VIEW_H + reach); row += 1)
+      for (let col = Math.floor(left / VIEW_W); col * VIEW_W < Math.min(MAP_W, view.x + VIEW_W + reach); col += 1) visit(col, row);
+  };
+  const seen = new Set<string>();
+  each(0, (col, row) => {
+    const key = `${col},${row}`;
+    seen.add(key);
+    const [x, y] = [col * width, row * height];
+    const floor = floorOf(col, row);
+    if (!floor) arrivals.set(key, Infinity);
+    else if (arrivals.get(key) === Infinity) arrivals.set(key, now);
+    const shown = Math.min(1, (now - (arrivals.get(key) ?? -Infinity)) / 260);
+    if (!(shown >= 1)) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(groundCanvas(col, row), x, y, width, height);
+      ctx.imageSmoothingEnabled = false;
+    }
+    if (!floor || !(shown > 0)) return;
     ctx.globalAlpha = shown;
-    ctx.drawImage(floor, x, y, width, height);
+    // One pixel over the edge, or a hairline shows between two pieces.
+    ctx.drawImage(floor, x, y, width + 1 / SHARP, height + 1 / SHARP);
     ctx.globalAlpha = 1;
-    // The way ahead is painted before anybody gets there.
-    if (shown >= 1) for (const exit of EXITS) if (exit.x >= view.x && exit.x < view.x + VIEW_W && exit.y >= view.y && exit.y < view.y + VIEW_H && TILE_GRID[(row + exit.dy) * VIEW_H]?.[(col + exit.dx) * VIEW_W]) floorOf(col + exit.dx, row + exit.dy);
-    floorOf(col, row);
-  }
+  });
+  each(5, (col, row) => { if (!seen.has(`${col},${row}`)) floorOf(col, row); });
 }
 
 const HIT_MS = 170;
@@ -591,8 +588,8 @@ function drawLoot(ctx: CanvasRenderingContext2D, entry: GroundItem, order: numbe
 }
 
 /** The portal of the spell home: an upright whirl of blue light. */
-function drawPortal(ctx: CanvasRenderingContext2D, now: number): void {
-  const [x, y] = [PORTAL_AT.x * TILE_PX + 16, PORTAL_AT.y * TILE_PX + 6];
+function drawPortal(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, now: number): void {
+  const [x, y] = [at.x * TILE_PX + 16, at.y * TILE_PX + 6];
   const breath = 1 + Math.sin(now / 320) * 0.05;
   for (const [w, h, color] of [[15, 25, "#152a5c"], [13, 22, "#2a5fc4"], [10, 18, "#4a9af0"], [6, 12, "#9fd0ff"], [3, 6, "#ffffff"]] as const) {
     ctx.fillStyle = color;
@@ -687,8 +684,8 @@ const toHex = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "#ffff
 function drawShimmer(ctx: CanvasRenderingContext2D, now: number): void {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  for (let y = view.y; y < view.y + VIEW_H; y += 1) {
-    for (let x = view.x; x < view.x + VIEW_W; x += 1) {
+  for (let y = Math.floor(view.y); y < view.y + VIEW_H; y += 1) {
+    for (let x = Math.floor(view.x); x < view.x + VIEW_W; x += 1) {
       const tile = TILE_GRID[y]?.[x];
       if (tile === "water") {
         for (let i = 0; i < 2; i += 1) {
@@ -756,16 +753,17 @@ export function renderWorld(
   ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
   ctx.clearRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
   ctx.imageSmoothingEnabled = false;
-  const col = Math.floor(state.player.x / VIEW_W);
-  const row = Math.floor(state.player.y / VIEW_H);
-  view.x = col * VIEW_W;
-  view.y = row * VIEW_H;
-  const right = view.x + VIEW_W;
-  const bottom = view.y + VIEW_H;
-  const onScreen = (entry: { x: number; y: number }) =>
-    entry.x >= view.x && entry.x < right && entry.y >= view.y && entry.y < bottom;
-  // Someone walking in from the next screen is still outside for half a step.
-  const rowOf = (y: number) => Math.max(view.y, Math.min(bottom - 1, Math.round(y)));
+  const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now);
+  // Whole pixels of the painter, or the floor would shiver while walking.
+  const camera = cameraAt(playerAt.x, playerAt.y);
+  view.x = snap(camera.x * TILE_PX) / TILE_PX;
+  view.y = snap(camera.y * TILE_PX) / TILE_PX;
+  const [left, top, right, bottom] = [Math.floor(view.x), Math.floor(view.y), Math.ceil(view.x + VIEW_W), Math.ceil(view.y + VIEW_H)];
+  /** Something tall just below the picture still reaches into it. */
+  const [west, east, south] = [Math.max(0, left - 1), Math.min(MAP_W, right + 1), Math.min(MAP_H, bottom + 3)];
+  const onScreen = (entry: { x: number; y: number }) => entry.x >= west && entry.x < east && entry.y >= top - 1 && entry.y < bottom + 1;
+  // Someone gliding in from outside is still there for half a step.
+  const rowOf = (y: number) => Math.max(top, Math.min(south - 1, Math.round(y)));
 
   const quake = CALM ? 0 : tremor(combatFx, Date.now());
   if (quake > 0.1) {
@@ -777,15 +775,12 @@ export function renderWorld(
   // Everything up to the matching restore is drawn in world coordinates.
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
-  drawFloor(ctx, col, row, now);
+  drawFloor(ctx, now);
   drawShimmer(ctx, now);
   for (const fx of combatFx) drawFloorFx(ctx, fx, Date.now(), TILE_PX);
-  for (const exit of EXITS) if (onScreen(exit)) drawExit(ctx, exit, now);
-
-  const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now);
   const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now) }));
   const wall = Date.now();
-  const lamps = sceneLamps(col, row, now, combatFx, wall);
+  const lamps = sceneLamps(left, top, right, bottom, now, combatFx, wall);
   /** Everybody carries a faint glow, so nobody ever loses sight of their own character. */
   const carry = (at: Shift, light: PlayerState["light"]) => {
     lamps.push({ x: at.x + 0.5, y: at.y + 0.5, radius: 1.7, color: "#8f86a8", power: 0.7 });
@@ -808,10 +803,12 @@ export function renderWorld(
   const covers = (x: number, y: number) =>
     [playerAt, ...monstersAt.map((entry) => entry.at), ...peersAt.map((entry) => entry.at)].some((at) => Math.abs(at.x - x) < 0.9 && at.y < y && at.y > y - 1.6);
 
-  drawAmbience(ctx, view.x, view.y, now, wall, false);
+  drawAmbience(ctx, left, top, now, wall, false);
   showGateOpen(hasGateKey(state.player));
-  showOpenDoors((x, y) => (TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
-  const portal = onScreen(PORTAL_AT) && portalOpen(state);
+  showOpenDoors((x, y) => (TILE_GRID[y][x] === "stone_door" ? stoneDoorOpen(state.player, x, y) : TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
+  showSpent((x, y) => { const thing = thingAt(x, y); return thing !== null && isSpent(state.player, thing); });
+  const portalAt = homeOf(state.player).portal;
+  const portal = onScreen(portalAt) && portalOpen(state);
   const ground = (state.player.progress.ground ?? []).filter((entry) => onScreen(entry) && entry.until > Date.now());
   const spots = visibleSpots(state.player).filter(onScreen);
   const people = NPCS.filter(onScreen);
@@ -819,8 +816,8 @@ export function renderWorld(
 
   const standing: Standing[] = [];
   const stand = (sprite: HTMLCanvasElement, x: number, feet: number) => standing.push({ sprite, x: (x - view.x) * TILE_PX + 16 - wideOf(sprite) / 2, feet: (feet - view.y) * TILE_PX });
-  for (let y = view.y; y < bottom; y++) {
-    for (let x = view.x; x < right; x++) {
+  for (let y = top; y < south; y++) {
+    for (let x = west; x < east; x++) {
       const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
       if (sprite) stand(sprite, x, y + 1);
     }
@@ -834,8 +831,8 @@ export function renderWorld(
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
 
   // Row by row from the north, so whoever stands further south covers what is behind.
-  for (let y = view.y; y < bottom; y++) {
-    for (let x = view.x; x < right; x++) {
+  for (let y = top; y < south; y++) {
+    for (let x = west; x < east; x++) {
       const sprite = objectSprite(TILE_GRID[y][x], x, y, now);
       if (!sprite) continue;
       ctx.globalAlpha = tallOf(sprite) > 48 && covers(x, y) ? 0.5 : 1;
@@ -844,7 +841,7 @@ export function renderWorld(
     }
     for (const node of nodes) if (node.y === y) drawNode(ctx, node, nodeReady(state.player, node, wall), state.player.dig?.node === node.id, now);
     for (const [i, entry] of ground.entries()) if (entry.y === y) drawLoot(ctx, entry, i, now);
-    if (portal && PORTAL_AT.y === y) drawPortal(ctx, now);
+    if (portal && portalAt.y === y) drawPortal(ctx, portalAt, now);
     for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
     for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
     for (const stone of state.gravestones ?? []) {
@@ -867,7 +864,7 @@ export function renderWorld(
   chip(`me:${state.profileId}`, playerSprite(state.player, false, now), playerAt.x * TILE_PX, playerAt.y * TILE_PX, foe && foe.x > state.player.x ? -1 : 1, state.player.maxHp, now);
   drawPuffs(ctx, now);
   ctx.restore();
-  drawLighting(ctx, col, row, lamps, now, wall);
+  drawLighting(ctx, view.x, view.y, lamps, now, wall, hasSky(state.player.x, state.player.y));
   const dim = dimming(combatFx, wall);
   if (dim > 0) {
     ctx.fillStyle = `rgba(10, 6, 24, ${dim})`;
@@ -877,7 +874,7 @@ export function renderWorld(
   drawVignette(ctx);
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * TILE_PX);
-  drawAmbience(ctx, view.x, view.y, now, wall, true);
+  drawAmbience(ctx, left, top, now, wall, true);
   drawChips(ctx, now);
 
   for (const npc of people) {

@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { isInstant } from "../src/game/combat/combat.ts";
 import { BRANCHES, ITEMS, LIGHT_SPELLS, MONSTERS } from "../src/game/content/data.ts";
 import { findAnyKnownSpell } from "../src/game/helpers.ts";
@@ -30,9 +31,9 @@ const forged = holding("guardian", "briar_shield");
 forged.progress = { ...forged.progress, quality: { ...forged.progress.quality, briar_shield: 2 } };
 assert(thornDamage(forged, "rat") > thorns[0], "stars sharpen the thorns");
 
-const foe = (hp: number, x = 6): MapMonster => ({ uid: "m", templateId: "rat", x, y: 5, hp, maxHp: MONSTERS.rat.maxHp });
+const foe = (hp: number, x = 6): MapMonster => ({ uid: "m", templateId: "rat", ...old(x, 5), hp, maxHp: MONSTERS.rat.maxHp });
 const swing = (hp: number, x = 6) => {
-  const player = { ...holding("guardian", "lord_shield"), x: 5, y: 5 };
+  const player = { ...holding("guardian", "lord_shield"), ...old(5, 5) };
   return simulateMonsterTurn({ player, monster: foe(hp, x), monsters: [foe(hp, x)], effects: EMPTY_EFFECTS });
 };
 const both = swing(18);

@@ -1,6 +1,6 @@
 import { TILE_GRID } from "../content/data";
 import type { AreaDef } from "../content/areas";
-import { isWalkable, sameScreen } from "../helpers";
+import { isWalkable, inSight } from "../helpers";
 import type { GameState, Lang, MapMonster, PlayerState } from "../types";
 import { chebyshev } from "./combat";
 import { joinStrike } from "./monsterTurn";
@@ -18,7 +18,7 @@ export function sees(ax: number, ay: number, bx: number, by: number): boolean {
 
 /** Who else the blow reaches, nearest first. */
 export function victims(def: AreaDef, player: { x: number; y: number }, target: MapMonster, monsters: MapMonster[]): MapMonster[] {
-  const others = monsters.filter((m) => m.uid !== target.uid && m.hp > 0 && sameScreen(m.x, m.y, player.x, player.y));
+  const others = monsters.filter((m) => m.uid !== target.uid && m.hp > 0 && inSight(m.x, m.y, player.x, player.y));
   const near = (from: { x: number; y: number }, list: MapMonster[]) =>
     list.map((m) => ({ m, far: chebyshev(from.x, from.y, m.x, m.y) })).filter(({ m, far }) => far <= def.radius && sees(from.x, from.y, m.x, m.y)).sort((a, b) => a.far - b.far).map(({ m }) => m);
   if (def.shape === "chain") {
@@ -52,7 +52,7 @@ export function reachOf(def: AreaDef, player: { x: number; y: number }, target: 
   if (!center || def.shape === "chain" || def.shape === "line") return tiles;
   for (let y = center.y - def.radius; y <= center.y + def.radius; y += 1) {
     for (let x = center.x - def.radius; x <= center.x + def.radius; x += 1) {
-      if (clear(x, y) && sameScreen(x, y, player.x, player.y) && sees(center.x, center.y, x, y) && !tiles.some((tile) => tile.x === x && tile.y === y)) tiles.push({ x, y, foe: false });
+      if (clear(x, y) && inSight(x, y, player.x, player.y) && sees(center.x, center.y, x, y) && !tiles.some((tile) => tile.x === x && tile.y === y)) tiles.push({ x, y, foe: false });
     }
   }
   return tiles;
@@ -66,14 +66,14 @@ export const JOIN_SHARE = 0.5;
 
 /** Whoever was hurt and still stands, near enough to matter. */
 export const rousedOf = (state: GameState): MapMonster[] =>
-  (state.roused ?? []).flatMap((uid) => state.monsters.filter((m) => m.uid === uid && m.uid !== state.activeMonsterUid && m.hp > 0 && sameScreen(m.x, m.y, state.player.x, state.player.y)));
+  (state.roused ?? []).flatMap((uid) => state.monsters.filter((m) => m.uid === uid && m.uid !== state.activeMonsterUid && m.hp > 0 && inSight(m.x, m.y, state.player.x, state.player.y)));
 
 /** The free tile beside the player that is nearest to this monster. */
 function besidePlayer(state: GameState, monster: MapMonster): { x: number; y: number } | null {
   const { player, monsters } = state;
   const free = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]]
     .map(([dx, dy]) => ({ x: player.x + dx, y: player.y + dy }))
-    .filter(({ x, y }) => isWalkable(TILE_GRID[y]?.[x]) && sameScreen(x, y, player.x, player.y) && !monsters.some((m) => m.uid !== monster.uid && m.x === x && m.y === y));
+    .filter(({ x, y }) => isWalkable(TILE_GRID[y]?.[x]) && inSight(x, y, player.x, player.y) && !monsters.some((m) => m.uid !== monster.uid && m.x === x && m.y === y));
   return free.sort((a, b) => chebyshev(a.x, a.y, monster.x, monster.y) - chebyshev(b.x, b.y, monster.x, monster.y))[0] ?? null;
 }
 const move = (state: GameState, monster: MapMonster, to: { x: number; y: number }): GameState => ({ ...state, monsters: state.monsters.map((m) => (m.uid === monster.uid ? { ...m, ...to } : m)) });

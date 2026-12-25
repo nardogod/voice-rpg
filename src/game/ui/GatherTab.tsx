@@ -6,14 +6,14 @@ import {
 import { ownedMaterial } from "../player/materials";
 import { MATERIALS } from "../player/progress";
 import { HIDE_LEVELS, LINES, LINE_IDS, TIER_NEEDS } from "../content/tiers";
-import { getZoneAt, getZoneName } from "../helpers";
+import { getZoneAt, isCityZone, getZoneName } from "../helpers";
 import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
 
 /** The crafts, bundles for friends and the cape. */
 export function GatherTab({ player, lang, onAction }: { player: PlayerState; lang: Lang; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
   const tier = capeTier(player);
-  const inTown = getZoneAt(player.x, player.y) === "village";
+  const inTown = isCityZone(player.x, player.y);
   const have = (id: MaterialId) => (inTown ? ownedMaterial(player, id) : (player.progress.materials[id] ?? 0));
   const places = (trade: string, needs: number) => [...new Set(GATHER_NODES.filter((node) => node.trade === trade && node.needs === needs).map((node) => getZoneName(getZoneAt(node.x, node.y), lang)))].join(", ");
   const hint: Record<string, string[]> = {

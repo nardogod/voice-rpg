@@ -6,10 +6,11 @@ import { paintFloor, type Soil } from "./floor";
 const SOILS: Record<TileType, Soil> = {
   grass: "grass", tree: "grass", dirt: "dirt", gate: "dirt", tent: "dirt", npc: "dirt", cobble: "cobble", fountain: "cobble", merchant: "cobble", board: "cobble", house: "cobble", wall: "wall",
   cave_floor: "cave", torch: "cave", cave_wall: "rock", dark_grass: "ash", dead_tree: "ash", water: "water", sand: "sand", cactus: "sand", snow: "snow", basalt: "basalt", mud: "mud", bog: "bog",
+  stairs_up: "crypt", stairs_down: "crypt", lever: "crypt", altar: "crypt", stone_door: "crypt", hoard: "crypt", epitaph: "ash", bookshelf: "cobble",
   crypt_floor: "crypt", crawl_door: "crypt", crawl_gate: "crypt", chest: "crypt", tomb: "crypt", lava: "lava", palisade: "palisade",
 };
 /** A thing that only stands there takes the soil around it: a dead tree in the snow has snow at its feet. */
-const LOOSE = new Set<TileType>(["torch", "dead_tree", "cactus", "tent", "npc", "tomb", "tree"]);
+const LOOSE = new Set<TileType>(["stairs_up", "stairs_down", "lever", "altar", "stone_door", "hoard", "epitaph", "torch", "dead_tree", "cactus", "tent", "npc", "tomb", "tree"]);
 export function soilAt(tx: number, ty: number): Soil | null {
   const tile = GROUND_GRID[ty]?.[tx];
   if (!tile) return null;

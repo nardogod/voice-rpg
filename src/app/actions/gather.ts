@@ -1,6 +1,6 @@
 import { tryAddItem } from "../../game/player/capacity";
 import { ITEMS } from "../../game/content/data";
-import { getZoneAt, removeInventoryItem } from "../../game/helpers";
+import { isCityZone, removeInventoryItem } from "../../game/helpers";
 import { BUNDLE, bundleId, startGathering } from "../../game/player/gathering";
 import { ownedMaterial, spendMaterials, storeMaterials } from "../../game/player/materials";
 import { MATERIALS } from "../../game/player/progress";
@@ -25,7 +25,7 @@ export function bundle(ctx: ActionContext, action: ActionOf<"bundle">): GameStat
   const item = ITEMS[bundleId(action.material)];
   const name = pt ? MATERIALS[action.material].namePt : MATERIALS[action.material].name;
   // The Depot is only at hand in the village.
-  const inTown = getZoneAt(player.x, player.y) === "village";
+  const inTown = isCityZone(player.x, player.y);
   const have = inTown ? ownedMaterial(player, action.material) : (player.progress.materials[action.material] ?? 0);
   const say = (ok: boolean, next: typeof player, message: string): GameState => {
     ctx.spoken = message;

@@ -254,6 +254,91 @@ export function arch(kind: "stairs" | "bars" | "open"): Figure {
   return f.outline(INK);
 }
 
+/** Between floors: a stairwell going down, or steps that climb into the light. */
+export function steps(down: boolean): Figure {
+  const f = canvas();
+  const s = ramp("14121c 3c3a48 6a6878 9896a8 cccad8");
+  if (down) {
+    f.rect(CX - 14, FOOT - 22, 28, 22, s[2]); f.row(CX - 14, FOOT - 22, 28, s[4]); f.rect(CX - 14, FOOT - 2, 28, 2, s[1]);
+    f.rect(CX - 11, FOOT - 19, 22, 17, 0x07060c);
+    for (let i = 0; i < 5; i += 1) { f.rect(CX - 11 + i * 2, FOOT - 5 - i * 3, 22 - i * 4, 3, [0x7c7a8c, 0x5e5c6e, 0x424052, 0x2a2838, 0x181622][i]); f.row(CX - 11 + i * 2, FOOT - 5 - i * 3, 22 - i * 4, [0xb4b2c0, 0x8482a0, 0x5c5a70, 0x3c3a4c, 0x242232][i]); }
+    for (const x of [-14, -7, 0, 7]) f.rect(CX + x, FOOT - 22, 1, 3, s[1]);
+  } else {
+    for (let i = 0; i < 6; i += 1) { f.rect(CX - 13 + i, FOOT - 4 - i * 4, 26 - i * 2, 4, s[i < 2 ? 1 : i < 4 ? 2 : 3]); f.row(CX - 13 + i, FOOT - 4 - i * 4, 26 - i * 2, s[i < 3 ? 3 : 4]); f.row(CX - 13 + i, FOOT - 1 - i * 4, 26 - i * 2, s[0]); }
+    f.rect(CX - 8, FOOT - 28, 16, 4, 0xf4e8b8); f.row(CX - 8, FOOT - 28, 16, 0xffffe8);
+  }
+  return f.outline(INK);
+}
+
+/** A lever on its stone foot. The knob tells which one it is. */
+export function lever(down: boolean, knob: Ramp): Figure {
+  const f = canvas();
+  const s = ramp("14121c 34323f 5c5a70 8886a0 bcbacc");
+  f.flat([[CX - 10, FOOT], [CX - 7, FOOT - 9], [CX + 7, FOOT - 9], [CX + 10, FOOT]], s, { bias: 0.1 }); f.rect(CX - 7, FOOT - 10, 14, 2, s[4]); f.rect(CX - 4, FOOT - 9, 8, 2, INK);
+  const [x, y] = down ? [CX + 11, FOOT - 13] : [CX - 6, FOOT - 25];
+  f.limb(CX, FOOT - 9, x, y, 1.5, 1.3, IRON); f.ball(x, y, 3.6, 3.6, knob, { bias: 0.2 }); f.dot(x - 1, y - 2, 0xffffff);
+  return f.outline(INK);
+}
+export const KNOBS: Record<string, Ramp> = { sun: ramp("5a3408 b87818 f0b830 ffe070 ffffd0"), river: ramp("0c2450 1c5ca0 3c9ce0 88d0ff e8ffff"), bull: ramp("300808 7c1c18 c03c30 f07858 ffd0b0"), moon: ramp("2c3048 646c90 a4b0d0 d8e4f8 ffffff") };
+
+/** An offering table. Once served, a quiet flame stands on it. */
+export function altar(lit: boolean): Figure {
+  const f = canvas();
+  const s = ramp("14121c 38364a 66647e 9694ae cccae0");
+  f.rect(CX - 8, FOOT - 12, 16, 12, s[2]); f.rect(CX + 3, FOOT - 12, 5, 12, s[1]); f.rect(CX - 11, FOOT - 3, 22, 3, s[1]); f.rect(CX - 13, FOOT - 17, 26, 5, s[3]); f.row(CX - 13, FOOT - 17, 26, s[4]); f.row(CX - 13, FOOT - 13, 26, s[1]);
+  f.rect(CX - 1, FOOT - 10, 2, 6, s[4]); f.rect(CX - 3, FOOT - 8, 6, 2, s[4]);
+  if (lit) { const flame = ramp("10386c 2878c8 58c0f8 b8f0ff ffffff"); f.ball(CX, FOOT - 21, 3.6, 4.4, flame, { bias: 0.3 }); f.flat([[CX - 2.6, FOOT - 24], [CX + 0.6, FOOT - 32], [CX + 2.6, FOOT - 24]], flame, { bias: 0.4 }); }
+  else f.ball(CX, FOOT - 18, 6, 1.8, s, { bias: -0.5 });
+  return f.outline(INK);
+}
+
+const CLAY = ramp("4a2c1c 8c5c38 c08c58 e4bc84 fce4b8");
+/** A house of the desert: thick clay walls, a flat roof one can sleep on and a cloth over the door. */
+export function adobe(cloth: Ramp): Figure {
+  const f = new Figure(84, 96);
+  const [c, floor] = [42, 92];
+  f.rect(c - 26, floor - 46, 52, 46, CLAY[2]); f.rect(c + 12, floor - 46, 14, 46, CLAY[1]); f.rect(c - 26, floor - 46, 2, 46, CLAY[4]);
+  f.rect(c - 28, floor - 52, 56, 7, CLAY[3]); f.row(c - 28, floor - 52, 56, CLAY[4]); f.row(c - 28, floor - 46, 56, CLAY[0]);
+  for (let x = -28; x < 28; x += 8) { f.rect(c + x, floor - 56, 5, 4, CLAY[3]); f.row(c + x, floor - 56, 5, CLAY[4]); }
+  f.rect(c - 14, floor - 68, 24, 14, CLAY[2]); f.rect(c + 4, floor - 68, 6, 14, CLAY[1]); f.rect(c - 16, floor - 71, 28, 4, CLAY[3]); f.row(c - 16, floor - 71, 28, CLAY[4]); f.rect(c - 6, floor - 64, 6, 7, INK);
+  for (const x of [-20, -8, 6, 18]) { f.rect(c + x, floor - 43, 3, 3, WOOD[1]); f.dot(c + x, floor - 43, WOOD[3]); }
+  f.rect(c - 7, floor - 24, 14, 24, 0x1c1014); f.ball(c, floor - 24, 7, 5, ramp("100a0c 1c1014 1c1014 1c1014 241418"), { clip: (_x, y) => y < floor - 23 }); f.rect(c - 5, floor - 18, 10, 18, WOOD[1]); f.rect(c - 5, floor - 18, 1, 18, WOOD[3]); f.rect(c, floor - 18, 1, 18, WOOD[0]);
+  for (const x of [-20, 15]) { f.rect(c + x, floor - 26, 7, 9, 0x1c1014); f.rect(c + x + 1, floor - 25, 5, 7, 0xf0b850); f.rect(c + x + 3, floor - 25, 1, 7, WOOD[1]); f.row(c + x - 1, floor - 17, 9, CLAY[4]); }
+  f.flat([[c - 13, floor - 33], [c + 13, floor - 33], [c + 16, floor - 24], [c - 16, floor - 24]], cloth, { bias: 0.15 }); for (let i = -14; i < 15; i += 6) f.rect(c + i, floor - 32, 2, 8, LINEN[4]);
+  for (const [x, y] of [[-23, -10], [-16, -36], [10, -8], [20, -38], [-12, -6]]) { f.rect(c + x, floor + y, 4, 1, CLAY[1]); f.rect(c + x + 1, floor + y + 1, 2, 1, CLAY[1]); }
+  return f.outline(INK);
+}
+export const CLOTHS: Ramp[] = [ramp("381008 842c18 c4502c e08450 f8c090"), ramp("0c2440 1c4c7c 3480b4 6cb8dc c4ecf8")];
+
+/** A date palm. */
+export function palm(seed: number, sway = 0): Figure {
+  const f = new Figure(66, 84);
+  const [c, floor] = [33, 80];
+  const lean = (seed % 2 ? 1 : -1) * (3 + (seed % 3));
+  const top = [c + lean + sway * 0.6, floor - 50 - (seed % 3) * 4] as const;
+  for (let i = 0; i < 10; i += 1) { const t = i / 9; f.ball(c + (top[0] - c) * t * t, floor - 2 + (top[1] - floor + 2) * t, 3.6 - t * 1.4, 3.6, WOOD, { bias: 0.1 }); }
+  const leaf = ramp("10281a 1c5030 348044 68b054 b0dc78");
+  for (const [dx, dy, bias] of [[-22, 4, -0.2], [22, 5, -0.25], [-18, -8, 0.1], [19, -7, 0.05], [-9, -15, 0.3], [10, -15, 0.25], [-13, 13, -0.35], [14, 14, -0.4]] as const) {
+    const [mx, my] = [top[0] + dx * 0.55, top[1] + dy * 0.5 - 6];
+    f.limb(top[0], top[1], mx, my, 2.6, 2.8, leaf, { bias }); f.limb(mx, my, top[0] + dx + sway, top[1] + dy, 2.8, 0.7, leaf, { bias });
+    for (let i = 1; i < 6; i += 1) { const t = i / 6; f.limb(mx + (top[0] + dx - mx) * t, my + (top[1] + dy - my) * t, mx + (top[0] + dx - mx) * t + dx * 0.05, my + (top[1] + dy - my) * t + 4, 0.8, 0.4, leaf, { bias: bias - 0.2, seam: false }); }
+  }
+  for (const [x, y] of [[-3, 3], [2, 4], [0, 6]]) f.ball(top[0] + x, top[1] + y, 2, 2.2, ramp("3c1808 7c3810 b86420 e09c40 f8d888"), { bias: 0.1 });
+  return f.outline(INK);
+}
+
+export function shelf(): Figure {
+  const f = canvas();
+  f.rect(CX - 14, FOOT - 32, 28, 32, WOOD[1]); f.rect(CX - 14, FOOT - 34, 28, 3, WOOD[3]); f.row(CX - 14, FOOT - 34, 28, WOOD[4]);
+  const covers = [0xb03830, 0x3868a8, 0xd8a838, 0x488848, 0x804898, 0xe0d0b0];
+  for (let row = 0; row < 3; row += 1) {
+    f.rect(CX - 12, FOOT - 30 + row * 10, 24, 8, 0x140c0c);
+    for (let i = 0, x = 0; x < 22; i += 1) { const w = 2 + ((i * 7 + row * 3) % 3); const h = 5 + ((i * 5 + row) % 3); f.rect(CX - 12 + x, FOOT - 22 + row * 10 - h, Math.min(w, 23 - x), h, covers[(i * 5 + row * 2) % 6]); f.rect(CX - 12 + x, FOOT - 22 + row * 10 - h, 1, h, 0xf0e4cc); x += w + ((i + row) % 4 === 0 ? 1 : 0); }
+    f.rect(CX - 13, FOOT - 22 + row * 10, 26, 2, WOOD[3]);
+  }
+  return f.outline(INK);
+}
+
 export function chest(open: boolean): Figure {
   const f = canvas();
   if (open) { f.flat([[CX - 11, FOOT - 11], [CX - 10, FOOT - 20], [CX + 10, FOOT - 20], [CX + 11, FOOT - 11]], WOOD, { bias: -0.3 }); f.ball(CX, FOOT - 11, 9.4, 3.8, ramp("7c4c10 c08820 f0c440 ffe888 ffffe0"), { bias: 0.2 }); for (const [x, y] of [[-5, -13], [1, -14], [5, -12]]) f.dot(CX + x, FOOT + y, 0xffffff); }

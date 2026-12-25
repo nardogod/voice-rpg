@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import { chebyshev, findKiteStep } from "../src/game/combat/combat.ts";
 import { COMBAT_FX_MS, spellFxKind, weaponFxKind } from "../src/game/art/fx.ts";
@@ -52,11 +53,11 @@ function withMemoryStorage() {
 }
 
 function monsterAt(x: number, y: number, uid = "k1"): MapMonster {
-  return { uid, templateId: "rat", x, y, hp: 12, maxHp: 12 };
+  return { uid, templateId: "rat", ...old(x, y), hp: 12, maxHp: 12 };
 }
 
 const mage = createInitialState("mage", true, "pt");
-const openPlayer = { ...mage.player, x: 5, y: 8 };
+const openPlayer = { ...mage.player, ...old(5, 8) };
 const openMonster = monsterAt(6, 8);
 const openKite = findKiteStep(openPlayer, openMonster, [openMonster]);
 assert(Boolean(openKite), "open-ground kaitar finds a walkable tile", openKite);
@@ -67,22 +68,22 @@ assert(
   openKite,
 );
 
-const wallPlayer = { ...mage.player, x: 1, y: 8 };
+const wallPlayer = { ...mage.player, ...old(1, 8) };
 const wallMonster = monsterAt(2, 8, "wall");
 const wallKite = findKiteStep(wallPlayer, wallMonster, [wallMonster]);
 assert(Boolean(wallKite), "kaitar sidesteps when the direct-away tile is a village wall", wallKite);
 assert(
-  Boolean(wallKite) && !(wallKite!.x === 0 && wallKite!.y === 8),
+  Boolean(wallKite) && !(wallKite!.x === old(0, 8).x && wallKite!.y === old(0, 8).y),
   "kaitar never walks into the blocked west wall",
   wallKite,
 );
 assert(
-  Boolean(wallKite) && wallKite!.x === 1 && wallKite!.y === 9,
+  Boolean(wallKite) && wallKite!.x === old(1, 9).x && wallKite!.y === old(1, 9).y,
   "kaitar takes the open south escape tile beside the wall",
   wallKite,
 );
 
-const boxedPlayer = { ...mage.player, x: 1, y: 8 };
+const boxedPlayer = { ...mage.player, ...old(1, 8) };
 const boxedEast = monsterAt(2, 8, "east");
 const boxedSouth = monsterAt(1, 9, "south");
 const boxedKite = findKiteStep(boxedPlayer, boxedEast, [boxedEast, boxedSouth]);

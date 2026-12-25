@@ -8,7 +8,7 @@ import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/d
 import { statsForLevel } from "../../game/player/death";
 import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
-import { isWalkable, randInt, sameScreen } from "../../game/helpers";
+import { isWalkable, randInt, inSight } from "../../game/helpers";
 import type { RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
@@ -98,7 +98,7 @@ export function useMonsterLife(app: State & Feedback) {
       if (loot.taken > 0) haul.push({ itemId, qty: loot.taken, chance, inBag: true });
       if (loot.taken === qty) continue;
       // Struck down by a friend on the next screen, it still falls where this player can reach it.
-      player = putOnGround(player, itemId, qty - loot.taken, sameScreen(monster.x, monster.y, player.x, player.y) ? monster : player);
+      player = putOnGround(player, itemId, qty - loot.taken, inSight(monster.x, monster.y, player.x, player.y) ? monster : player);
       haul.push({ itemId, qty: qty - loot.taken, chance, inBag: false });
     }
     // Materials are told together with the rest of the loot, below.

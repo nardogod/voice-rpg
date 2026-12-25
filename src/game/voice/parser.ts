@@ -1,3 +1,4 @@
+import { MATERIALS } from "../player/progress";
 import { RECIPES } from "../player/crafting";
 import { LINES, LINE_IDS } from "../content/tiers";
 import { isCoinItem } from "../player/coins";
@@ -15,6 +16,7 @@ import { hearFriendHeal, spellByPower } from "./powerWords";
 import { findNpc } from "../adventure/story";
 import { parseClassSwitch } from "../combat/vocations";
 import type {
+  MaterialId,
   BranchId,
   Direction,
   InventoryEntry,
@@ -38,6 +40,8 @@ export interface ParseContext {
   rolling?: boolean;
   /** Something lies on the ground here, so "take" is about it and not about the Depot. */
   loot?: boolean;
+  /** The city one belongs to: the caravan leaves for the other one. */
+  home?: string;
   bagOpen?: boolean;
   hudMinimized?: boolean;
 }
@@ -407,6 +411,14 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     const said = norm.match(/^(pegar|pega|pegue|take|loot|deixar|deixa|leave)(?: (?:(?:a|o|as|os|the) )?(.+))?$/);
     if (said) return { type: /^(?:deix|leave)/.test(said[1]) ? "loot_leave" : "loot_take", ...(said[2] && !/^(?:tudo|todos|loot|all|everything)$/.test(said[2]) ? { itemQuery: said[2] } : {}) };
   }
+  if (/^(?:(?:puxar|puxa|puxe|mover|baixar|usar)(?: (?:a |uma )?alavanca)?|ler(?: .+)?|leia|abrir (?:o )?tesouro|pull(?: (?:the )?lever)?|read(?: .+)?|open (?:the )?hoard)$/.test(norm)) return { type: "touch" };
+  const gift = norm.match(/^(?:oferecer|ofereco|oferta(?:r)?|offer) (?:(?:o|a|os|as|the|tres|3|three) )*(.+)$/)?.[1];
+  if (gift) {
+    const material = (Object.keys(MATERIALS) as MaterialId[]).find((id) => [MATERIALS[id].namePt, MATERIALS[id].name].map(normalizeText).some((name) => name === gift || name.split(" ")[0] === gift));
+    return { type: "touch", ...(material ? { material } : {}) };
+  }
+  const ride = norm.match(/^(?:viajar|caravana|pegar (?:a )?caravana|travel|caravan)(?: (?:para|pra|to) (?:(?:a|o|the) )?(.+))?$/);
+  if (ride) return { type: "caravan", to: ride[1] ? (/mirag|desert/.test(ride[1]) ? "mirage" : "village") : ctx.home === "mirage" ? "village" : "mirage" };
   if (/^(?:entrar|entra|entre|entrar na (?:masmorra|dungeon|cripta)|usar (?:a )?chave|abrir (?:a )?porta|enter|enter (?:the )?dungeon|use (?:the )?key)$/.test(norm)) {
     return { type: "crawl_enter" };
   }

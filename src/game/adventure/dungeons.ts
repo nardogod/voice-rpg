@@ -3,7 +3,7 @@ import { tryAddGold } from "../player/capacity";
 import { goldFromStacks } from "../player/coins";
 import { ITEMS, MONSTERS, hardship } from "../content/data";
 import { seededRandom } from "../player/death";
-import { getZoneAt, inventoryQty, removeInventoryItem } from "../helpers";
+import { isCityZone, inventoryQty, removeInventoryItem } from "../helpers";
 import { MATERIALS, MONSTER_LEVEL } from "../player/progress";
 import { MAX_LEVEL } from "../content/config";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
@@ -202,7 +202,7 @@ export function startHunt(state: GameState, id: DungeonId, style: HuntStyle, lan
   if (player.dead) return fail("Reviva antes de partir.", "Respawn before leaving.");
   if (player.run) return fail("Termine a masmorra em que você está.", "Finish the dungeon you are in.");
   if (state.hunt) return fail("Seu personagem já está em uma masmorra.", "Your character is already in a dungeon.");
-  if (state.activeMonsterUid || getZoneAt(player.x, player.y) !== "village") return fail("As masmorras AFK começam na Vila Segura.", "AFK dungeons start in the Safe Village.");
+  if (state.activeMonsterUid || !isCityZone(player.x, player.y)) return fail("As masmorras AFK começam em uma cidade.", "AFK dungeons start in a city.");
   if (!dungeonUnlocked(player, id)) return fail("Vença a masmorra anterior primeiro.", "Clear the dungeon before it first.");
   const dungeon = dungeonById(id);
   const route = trip.route ?? "normal";

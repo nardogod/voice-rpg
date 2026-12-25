@@ -6,7 +6,7 @@ import { GRADES, gradeOf } from "../content/drops";
 import { canCarry, stackWeight } from "../player/capacity";
 import { groundHere } from "../player/ground";
 import { MATERIALS, sellPrice } from "../player/progress";
-import { sameScreen } from "../helpers";
+import { inSight } from "../helpers";
 import type { GameAction, Lang, PlayerState } from "../types";
 import { conciseItemStats } from "./TibiaHud";
 
@@ -16,7 +16,7 @@ export function LootBar({ player, fighting, lang, onAction }: { player: PlayerSt
   const [open, setOpen] = useState(false);
   const [closed, setClosed] = useState<PlayerState["haul"]>(undefined);
   const rows = groundHere(player);
-  const last = player.haul && player.haul !== closed && sameScreen(player.haul.x, player.haul.y, player.x, player.y) ? player.haul : undefined;
+  const last = player.haul && player.haul !== closed && inSight(player.haul.x, player.haul.y, player.x, player.y) ? player.haul : undefined;
   if ((rows.length === 0 && !last) || fighting || player.dead) return null;
   const monster = last ? MONSTERS[last.templateId] : null;
   const chanceOf = (id: string) => last?.items.find((entry) => entry.itemId === id)?.chance;

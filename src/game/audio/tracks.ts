@@ -70,6 +70,30 @@ export const TRACKS = {
     melody: `B4:2 D5 C#5|B4:1.5 A4:.5 G4:2|E4:2 G4 B4|A#4:3 -|D5:2 F#5 E5|D5:1.5 C#5:.5 A4:2|G4 B4 E5:2|C#5:3 -
       |B4:2 D5 G5|F#5:1.5 E5:.5 D5:2|E5:2 B4 G4|F#4:3 -|G4 B4 D5:2|E5 D5 B4 G4|A#4:2 C#5 F#4|B4:3 -`,
   },
+  mirage: {
+    name: "Lanternas de Miragem", bpm: 100, meter: 4, lead: "lute", backing: "harp", pattern: "0.12.312", drum: "sand", pad: true,
+    chords: "Em F Em Dm Am G F E Am Em F G Dm Am F E",
+    melody: `E5 G5 B4:2|A4 C5 F5:2|G5:1.5 E5:.5 B4:2|D5 F5 A4:2|C5 E5 A5:2|G5:1.5 D5:.5 B4:2|A4 C5 F5 C5|G#4:3 -
+      |E5 A5 C5:2|B4 E5 G5:2|F5:1.5 A5:.5 C5:2|D5 B4 G4:2|F4 A4 D5:2|E5:1.5 C5:.5 A4:2|C5 A4 F4 A4|E4:3 -`,
+  },
+  pyramid: {
+    name: "O Sono do Touro", bpm: 76, meter: 4, lead: "horn", backing: "lute", pattern: "0..20.3.", drum: "heart", pad: true,
+    chords: "Dm Bb Dm A Gm Dm Eb A Dm F Gm Dm Eb Bb A Dm",
+    melody: `D4:2 F4 A4|Bb4:1.5 D5:.5 F5:2|D5 A4 F4:2|E4:3 -|G4:2 Bb4 D5|F5:1.5 D5:.5 A4:2|G4 Bb4 Eb5:2|C#5:3 -
+      |D5:2 F5 A5|C5:1.5 A4:.5 F4:2|G4 Bb4 D5 Bb4|A4:3 -|Eb5:2 Bb4 G4|F4 Bb4 D5:2|E5 C#5 A4:2|D4:3 -`,
+  },
+  ruins: {
+    name: "Quatro Nomes", bpm: 64, meter: 4, lead: "flute", backing: "strings", pattern: "0...2.3.", drum: "none", pad: true,
+    chords: "Em C Am B Em G D B C G Am Em C Am B Em",
+    melody: `B4:3 G4|C5:2 E5 G4|A4:1.5 C5:.5 E5:2|D#5:3 -|E5:2 G5 B4|D5:1.5 B4:.5 G4:2|F#4 A4 D5:2|B4:3 -
+      |G4:2 C5 E5|D5 B4 G4:2|E5:1.5 C5:.5 A4:2|B4:3 -|C5:2 G4 E4|A4 C5 E5:2|F#5 D#5 B4:2|E5:3 -`,
+  },
+  burrows: {
+    name: "Debaixo da Areia", bpm: 96, meter: 4, lead: "reed", backing: "bell", pattern: "0.2.0.3.", drum: "soft", pad: false,
+    chords: "Am Dm Am E F C Dm E Am G F C Dm Am E Am",
+    melody: `A4 C5 A4 E4|D4 F4 A4:2|C5 B4 A4 E4|G#4:3 -|F4 A4 C5:2|E5 C5 G4:2|F4 D4 F4 A4|B4:3 -
+      |A4 E5 C5 A4|B4 D5 G4:2|A4 C5 F4:2|G4:3 -|D5 A4 F4 D4|E4 A4 C5:2|B4 G#4 E4:2|A4:3 -`,
+  },
   belfry: {
     name: "O Sino que Não Para", bpm: 66, meter: 4, lead: "bell", backing: "strings", pattern: "0...2.1.", drum: "heart", pad: true,
     chords: "Cm Cm Ab G Cm Fm Ab G Eb Bb Ab Cm Fm Cm G Cm",

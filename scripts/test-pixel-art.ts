@@ -1,4 +1,4 @@
-import { ITEMS, MONSTERS, SCREENS } from "../src/game/content/data.ts";
+import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { createInitialState, slotForItem } from "../src/game/helpers.ts";
 import { CREATURES, creature } from "../src/game/art/figures/creatures.ts";
 import { dressed, type Pose } from "../src/game/art/figures/dress.ts";
@@ -56,7 +56,7 @@ assert(Object.keys(MONSTERS).every((id) => CREATURES[id]), "every monster has it
 assert(creature("not_a_monster", 0, false).w > 0, "an unknown monster from the network still draws");
 const ground = buildGround();
 assert(same(ground, buildGround()), "the ground is the same for every player and visit");
-assert(SCREENS.every(({ col, row }) => buildGround(col, row).data.every((color) => color !== null)), "no screen has holes in the ground");
+assert([[0, 0], [2, 2], [4, 4], [6, 4], [0, 6], [1, 12], [6, 15]].every(([col, row]) => buildGround(col, row).data.every((color) => color !== null)), "no piece of land has holes in the ground");
 
 const icons = Object.values(ITEMS).map((item) => ({ id: item.id, pix: buildItemIcon(item.visual) }));
 const painted = (pix: Pix) => pix.data.filter(Boolean).length;

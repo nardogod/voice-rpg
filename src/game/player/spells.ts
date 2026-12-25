@@ -1,7 +1,7 @@
 import { PATHS, onPath, pathOfSpell } from "../combat/paths";
 import { BRANCHES, LIGHT_SPELLS, STARTER_SPELL } from "../content/data";
 import { spendGoldValue, goldFromStacks } from "./coins";
-import { findSpellInList, getZoneAt, normalizeText } from "../helpers";
+import { findSpellInList, isCityZone, normalizeText } from "../helpers";
 import { PARTY_SPELLS } from "../content/partySpells";
 import { spellByPower } from "../voice/powerWords";
 import type { BranchId, GameState, Lang, PlayerState, SpellDef, VocationId } from "../types";
@@ -97,7 +97,7 @@ export function findTrainerSpell(player: PlayerState, query: string): TrainerSpe
 export function unlearnedSpellMessage(spell: SpellDef, player: PlayerState, lang: Lang): string {
   const path = pathOfSpell(spell.id);
   if (path && player.branch === "elemental" && player.progress.path !== path) {
-    return lang === "pt" ? `${spell.namePt} é do caminho do ${PATHS[path].pt}. Os caminhos se escolhem com o Mestre de Magias, na vila.` : `${spell.name} belongs to the path of ${PATHS[path].en}. Paths are chosen with the Spell Trainer, in the village.`;
+    return lang === "pt" ? `${spell.namePt} é do caminho do ${PATHS[path].pt}. Os caminhos se escolhem com o Mestre de Magias, na cidade.` : `${spell.name} belongs to the path of ${PATHS[path].en}. Paths are chosen with the Spell Trainer, in the village.`;
   }
   const offer = trainerCatalogFor(player).find((entry) => entry.spell.id === spell.id);
   const name = lang === "pt" ? spell.namePt : spell.name;
@@ -124,14 +124,14 @@ export function tryLearnSpell(
   query: string,
   lang: Lang,
 ): { ok: boolean; state: GameState; message: string } {
-  if (getZoneAt(state.player.x, state.player.y) !== "village") {
+  if (!isCityZone(state.player.x, state.player.y)) {
     return {
       ok: false,
       state,
       message:
         lang === "pt"
           ? "O Mestre de Magias só ensina na Vila Segura."
-          : "The Spell Trainer only teaches in Safe Village.",
+          : "The Spell Trainer only teaches in a city.",
     };
   }
   const offer = findTrainerSpell(state.player, query);

@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { CRAWLS, beaten, enterCrawl, gateIsOpen, groupDrops, isCleared, leaveInTime, recordCrawlKill, sealCrawl, DOOR_MS } from "../src/game/adventure/crawl.ts";
 import { answerRoll, fallenFor, openGroupChest, settleRolls } from "../src/game/adventure/groupChest.ts";
 import { addThreat, fits, groupPrize, healThreat, pickTarget, shareOf, winnersOf, type GroupMember, type GroupPrize } from "../src/game/adventure/groupLoot.ts";
@@ -70,7 +71,7 @@ check(pickTarget(threat.boss, ["mage", "tank"]) === "tank", "the Guardian draws 
 check(pickTarget(addThreat(threat, "boss", "mage", 15).boss, ["mage", "tank"], "tank") === "tank" && pickTarget(addThreat(threat, "boss", "mage", 60).boss, ["mage", "tank"], "tank") === "mage", "it does not spin around, but it does turn");
 check(healThreat(threat, "healer", 100).boss.healer === 50 && pickTarget(threat.boss, ["mage"], "tank") === "mage" && pickTarget({}, [], "tank") === null, "healing bothers it too, and the fallen are forgotten");
 const boss = a.monsters.find((monster) => monster.uid === "crawl_3a#abc123")!;
-const elsewhere = executeMonsterAction({ player: { ...a.player, x: boss.x - 1, y: boss.y }, monster: boss, monsters: [boss], actionIndex: 0, effects: EMPTY_EFFECTS, skipTaunt: false, aimedAt: "Lia", aggro: { x: 0, y: 0 }, lang: "pt", rollAtk: (_low, high) => high });
+const elsewhere = executeMonsterAction({ player: { ...a.player, x: boss.x - 1, y: boss.y }, monster: boss, monsters: [boss], actionIndex: 0, effects: EMPTY_EFFECTS, skipTaunt: false, aimedAt: "Lia", aggro: { ...old(0, 0) }, lang: "pt", rollAtk: (_low, high) => high });
 check(elsewhere.dmg === 0 && elsewhere.text.includes("Lia") && elsewhere.monster.x === boss.x, "whoever is not hunted is not hit, and reads who is");
 
 // Falling

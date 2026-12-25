@@ -18,7 +18,7 @@ export function Windows({ app }: { app: App }) {
   const {
     journeyTab, lang, game, journeyNotice, setJourneyNotice, talkTo, talkNotice, setTalkNotice, showMap, setShowMap,
     showWorldPicker, setShowWorldPicker, worldDraft, setWorldDraft, setWorldId, skillsTab, skillsNotice, gameRef,
-    setGame, setSkillsNotice, showHunt, nowMs, setShowHunt, setNowMs, inVillage, openJourney, closeJourney, closeTalk,
+    setGame, setSkillsNotice, showHunt, nowMs, setShowHunt, setNowMs, inVillage, openJourney, closeJourney, closeTalk, walkTo,
     openSkills, closeSkills, runAction, speak,
   } = app;
   useSideWindow(app);
@@ -48,7 +48,7 @@ export function Windows({ app }: { app: App }) {
           onClose={closeTalk}
         />
       ) : null}
-      {showMap ? <WorldMap game={game} lang={lang} onClose={() => setShowMap(false)} /> : null}
+      {showMap ? <WorldMap game={game} lang={lang} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
       {showWorldPicker && (
         <div className="map-overlay">
           <div className="map-modal">

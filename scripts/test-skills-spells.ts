@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { addGoldValue } from "../src/game/player/coins.ts";
 import { createInitialState } from "../src/game/helpers.ts";
@@ -187,7 +188,7 @@ assert(
   "unlearned spell uses the trainer hint",
 );
 
-const meadowMage: GameState = { ...mage, player: { ...mage.player, x: 12, y: 4, level: 2 } };
+const meadowMage: GameState = { ...mage, player: { ...mage.player, ...old(12, 4), level: 2 } };
 assert(!tryLearnSpell(meadowMage, "bola de fogo", "pt").ok, "buying a spell requires town");
 
 const lowMage: GameState = {

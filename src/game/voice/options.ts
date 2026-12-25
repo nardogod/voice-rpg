@@ -62,7 +62,7 @@ export function getVoiceOptions(ctx: OptionUiContext): VoiceOptionView[] {
     { n: 5, label: option5, say: "5" },
     {
       n: 6,
-      label: ctx.inVillage ? "Depot" : pt ? "Depot (vila)" : "Depot (city)",
+      label: ctx.inVillage ? "Depot" : pt ? "Depot (cidade)" : "Depot (city)",
       say: "6",
     },
   ];

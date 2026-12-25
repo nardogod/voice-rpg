@@ -1,5 +1,5 @@
-import { TILE_GRID, WORLD_H } from "../content/data";
-import { getZoneAt, isWalkable } from "../helpers";
+import { TILE_GRID, isRoom } from "../content/data";
+import { getZoneAt, isCityZone, isWalkable } from "../helpers";
 import { defOf, dropRun, isCrawlMonster, outsideOf } from "./crawl";
 import type { GameState, Lang } from "../types";
 
@@ -9,7 +9,6 @@ import type { GameState, Lang } from "../types";
  * the chest are kept. With friends inside it cannot wait, so the portal leads to its door.
  */
 export const PORTAL_MS = 10 * 60_000;
-export const PORTAL_AT = { x: 2, y: 8 };
 
 export const portalOpen = (state: GameState, now = Date.now()): boolean => (state.player.progress.portal?.until ?? 0) > now;
 export const portalMinutes = (state: GameState, now = Date.now()): number => Math.max(0, Math.ceil(((state.player.progress.portal?.until ?? 0) - now) / 60_000));
@@ -25,7 +24,7 @@ export function openPortal(state: GameState, friendsInside: boolean, now = Date.
   const kept = waits ? { x, y, run: { ...run, sealed: true }, monsters: state.monsters.filter((monster) => run.alive.includes(monster.uid)).map((monster) => ({ ...monster, hp: monster.maxHp })) } : undefined;
   const out = dropRun({ ...state, player: clean });
   // From the village itself there is nowhere to go back to.
-  if (getZoneAt(spot.x, spot.y) === "village") return out;
+  if (isCityZone(spot.x, spot.y)) return out;
   return { ...out, player: { ...out.player, ...(kept ? { paused: kept } : {}), progress: { ...out.player.progress, portal: { ...spot, until: now + PORTAL_MS } } } };
 }
 
@@ -34,8 +33,8 @@ export function takePortal(state: GameState, lang: Lang, now = Date.now()): { ok
   const no = (ptText: string, enText: string) => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
   const { player } = state;
   if (!portalOpen(state, now)) return no("Não há portal aberto. O Retorno abre um.", "There is no open portal. Recall opens one.");
-  if (state.activeMonsterUid || player.run) return no("O portal fica na vila.", "The portal is in the village.");
-  if (getZoneAt(player.x, player.y) !== "village") return no("O portal fica na vila.", "The portal is in the village.");
+  if (state.activeMonsterUid || player.run) return no("O portal fica na cidade.", "The portal is in the city.");
+  if (!isCityZone(player.x, player.y)) return no("O portal fica na cidade.", "The portal is in the city.");
   const { portal, ...progress } = player.progress;
   const { paused, ...traveller } = player;
   const to = paused ?? portal!;
@@ -52,6 +51,6 @@ export function takePortal(state: GameState, lang: Lang, now = Date.now()): { ok
 export function sanitizePortal(raw: unknown, now = Date.now()): { x: number; y: number; until: number } | null {
   const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const [x, y, until] = [row.x, row.y, row.until].map((value) => Math.floor(Number(value)));
-  if (![x, y, until].every(Number.isFinite) || until <= now || y >= WORLD_H || !isWalkable(TILE_GRID[y]?.[x])) return null;
+  if (![x, y, until].every(Number.isFinite) || until <= now || isRoom(y) || !isWalkable(TILE_GRID[y]?.[x])) return null;
   return { x, y, until: Math.min(until, now + PORTAL_MS) };
 }

@@ -1,3 +1,4 @@
+import { fromOldMap as old } from "../src/game/content/world.ts";
 import { buffsOf, foeBuffsOf } from "../src/game/ui/BuffStrip.tsx";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { rollDrops } from "../src/game/content/drops.ts";
@@ -17,16 +18,16 @@ const check = (ok: boolean, name: string, got?: unknown) => {
 };
 const now = Date.now();
 const base = createInitialState("knight", true, "pt", "guardian");
-const hero: PlayerState = { ...base.player, x: 24, y: 8, inventory: [] };
+const hero: PlayerState = { ...base.player, ...old(24, 8), inventory: [] };
 const has = (player: PlayerState, id: string) => player.inventory.find((entry) => entry.item.id === id)?.qty ?? 0;
 
-let field = putOnGround(putOnGround(putOnGround(hero, "orc_helmet", 1, { x: 25, y: 8 }, now), "health_potion", 2, { x: 26, y: 8 }, now), "health_potion", 1, { x: 27, y: 9 }, now);
+let field = putOnGround(putOnGround(putOnGround(hero, "orc_helmet", 1, { ...old(25, 8) }, now), "health_potion", 2, { ...old(26, 8) }, now), "health_potion", 1, { ...old(27, 9) }, now);
 check(groundHere(field, now).length === 2 && groundHere(field, now)[1].qty === 3, "the same item from two monsters is one row");
 const one = takeGround(field, "health_potion", "pt", now);
 check(one.ok && has(one.player, "health_potion") === 3 && has(one.player, "orc_helmet") === 0 && groundHere(one.player, now).length === 1, "one kind at a time", one.message);
 const all = takeGround(field, null, "pt", now);
 check(has(all.player, "orc_helmet") === 1 && groundHere(all.player, now).length === 0 && all.player.progress.ground === undefined, "or everything at once");
-check(!takeGround({ ...field, x: 5 }, null, "pt", now).ok && groundHere({ ...field, x: 5 }, now).length === 0, "not from another screen");
+check(!takeGround({ ...field, x: field.x + 12 }, null, "pt", now).ok && groundHere({ ...field, x: field.x + 12 }, now).length === 0, "not from out of sight");
 check(groundHere(field, now + GROUND_MS + 1).length === 0 && !takeGround(field, null, "pt", now + GROUND_MS + 1).ok, "gone after ten minutes");
 check(groundHere(leaveGround(field, "orc_helmet", "pt", now).player, now).length === 1 && groundHere(leaveGround(field, null, "pt", now).player, now).length === 0, "leaving one or all");
 const many = putOnGround(hero, "orc_armor", 40, hero, now);
@@ -37,9 +38,9 @@ const stocked: PlayerState = { ...hero, inventory: [{ item: ITEMS.health_potion,
 const thrown = dropFromBag(stocked, "poção de vida", 2, "pt", now);
 check(thrown.ok && has(thrown.player, "health_potion") === 3 && groundHere(thrown.player, now)[0].qty === 2 && has(takeGround(thrown.player, null, "pt", now).player, "health_potion") === 5, "what is thrown away can be taken back", thrown.message);
 check(!dropFromBag(stocked, ITEMS.gold_coin.namePt, null, "pt", now).ok && !dropFromBag(stocked, "dragão", null, "pt", now).ok, "no gold and nothing that is not there");
-check(sanitizeProgress(field.progress).ground?.length === 3 && sanitizeProgress({ ground: [{ itemId: "nope", qty: 1, x: 1, y: 1, until: now + 9e9 }, null, { itemId: "orc_helmet", qty: -3 }], autoLoot: "x" }).ground === undefined, "it is saved, and damaged saves are cleaned");
+check(sanitizeProgress(field.progress).ground?.length === 3 && sanitizeProgress({ ground: [{ itemId: "nope", qty: 1, ...old(1, 1), until: now + 9e9 }, null, { itemId: "orc_helmet", qty: -3 }], autoLoot: "x" }).ground === undefined, "it is saved, and damaged saves are cleaned");
 
-check(takeAt(field, { x: 25, y: 8 }, "pt", true, now)!.player.inventory.length === 1 && groundHere(takeAt(field, { x: 25, y: 8 }, "pt", true, now)!.player, now).length === 1 && takeAt(field, { x: 24, y: 8 }, "pt", true, now) === null, "walking over loot takes what is on that tile");
+check(takeAt(field, { ...old(25, 8) }, "pt", true, now)!.player.inventory.length === 1 && groundHere(takeAt(field, { ...old(25, 8) }, "pt", true, now)!.player, now).length === 1 && takeAt(field, { ...old(24, 8) }, "pt", true, now) === null, "walking over loot takes what is on that tile");
 check(takeAt(thrown.player, thrown.player, "pt", true, now) === null && has(takeAt(thrown.player, thrown.player, "pt", false, now)!.player, "health_potion") === 5, "what was thrown away comes back with a tap, not by walking over it");
 
 // Effects on screen
@@ -63,16 +64,16 @@ check(parseCommand("pegar carne crua", { lang: "pt", vocation: "knight", branch:
 // The portal
 const inWild = { ...base, player: hero };
 const away = openPortal(inWild, false, now);
-const home = { ...away, player: { ...away.player, x: 4, y: 8 } };
+const home = { ...away, player: { ...away.player, ...old(4, 8) } };
 const back = takePortal(home, "pt", now);
 check(portalOpen(home, now) && back.ok && Math.abs(back.state.player.x - hero.x) + Math.abs(back.state.player.y - hero.y) <= 4 && !portalOpen(back.state, now), "there and back, once");
-check(!takePortal(home, "pt", now + PORTAL_MS + 1).ok && !takePortal({ ...home, player: { ...home.player, x: 24 } }, "pt", now).ok, "only in time and only from the village");
-check(!portalOpen(openPortal({ ...base, player: { ...hero, x: 5 } }, false, now), now), "from the village it leads nowhere");
+check(!takePortal(home, "pt", now + PORTAL_MS + 1).ok && !takePortal({ ...home, player: { ...home.player, ...old(24, 8) } }, "pt", now).ok, "only in time and only from the village");
+check(!portalOpen(openPortal({ ...base, player: { ...hero, ...old(5, 8) } }, false, now), now), "from the village it leads nowhere");
 const door = { ...base, player: { ...hero, level: 8, ...CRAWL.outside, inventory: [{ item: ITEMS.ringer_key, qty: 1 }] } };
 const inside = enterCrawl(door, "pt", now).state;
 const fought = { ...inside, monsters: inside.monsters.filter((m) => m.uid !== "crawl_1a"), player: { ...inside.player, run: { ...inside.player.run!, alive: inside.player.run!.alive.filter((uid) => uid !== "crawl_1a"), gold: 70 } } };
 const resting = openPortal(fought, false, now);
-const village = { ...resting, player: { ...resting.player, x: 4, y: 8 } };
+const village = { ...resting, player: { ...resting.player, ...old(4, 8) } };
 check(village.player.run === undefined && !village.monsters.some((m) => m.uid.startsWith("crawl_")), "the dungeon is out of the way meanwhile");
 const again = takePortal(village, "pt", now);
 check(again.state.player.run?.gold === 70 && getZoneAt(again.state.player.x, again.state.player.y) === "belfry" && again.state.monsters.filter((m) => m.uid.startsWith("crawl_")).length === CRAWL.spawns.length - 1 && again.state.player.paused === undefined, "a dungeon alone waits as it was", again.message);
