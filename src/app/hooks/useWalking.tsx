@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { stepMs } from "../../game/player/pace";
 import { createHeldWalk } from "../../game/ui/heldWalk";
 import { quickPotion } from "../../game/helpers";
 import { PixSvg } from "../../game/art/pixelSvg";
@@ -20,7 +21,7 @@ export function useWalking(app: State & Actions) {
       if (repeat && windowInTheWay()) return false;
       runActionRef.current({ type: "move", dir, steps: 1, quiet: repeat });
       return !gameRef.current.player.dead;
-    }),
+    }, () => stepMs(gameRef.current)),
   );
   const walkButton = (dir: Direction, pt: string, en: string) => (
     <button
@@ -82,7 +83,7 @@ export function useWalking(app: State & Actions) {
         }
       }
       scheduleAutoWalkStep();
-    }, 280);
+    }, stepMs(gameRef.current));
   }, [stopAutoWalk]);
 
   return {

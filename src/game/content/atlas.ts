@@ -29,7 +29,7 @@ interface Region extends Place { isle: IsleId; name: string; namePt: string; lev
 
 /** Places on the world map. The zone of each one reaches as far as the land around it. */
 export const REGIONS = [
-  { id: "vale", isle: "vale", x: 14, y: 10, name: "Vale", namePt: "Vale", level: "1–7", sky: true },
+  { id: "vale", isle: "vale", x: 12, y: 4, name: "Vale", namePt: "Vale", level: "1–7", sky: true },
   { id: "mine", isle: "vale", x: 43, y: 8, name: "Abandoned Mine", namePt: "Mina Abandonada", level: "4–9", sky: false },
   { id: "lair", isle: "vale", x: 78, y: 8, name: "Dragon's Lair", namePt: "Covil do Dragão", level: "13+", sky: false },
   { id: "forest", isle: "vale", x: 14, y: 32, name: "Wolf Forest", namePt: "Floresta dos Lobos", level: "2–4", sky: true },
@@ -112,7 +112,8 @@ export function fromOldMap(x: number, y: number): { x: number; y: number } {
   const [col, row] = [Math.floor(x / VIEW_W), Math.floor(y / VIEW_H)];
   if (row >= 5) return { x, y: y - VIEW_H * 5 + WORLD_H };
   const place = REGIONS[row * 3 + col];
-  return place ? { x: place.x + (x % VIEW_W), y: place.y + (y % VIEW_H) } : { x, y };
+  // The first town has grown to the west and the south since: its old corner lies ten steps in.
+  return place ? { x: place.x + (x % VIEW_W) + (place.id === "vale" ? 10 : 0), y: place.y + (y % VIEW_H) } : { x, y };
 }
 
 // ---------------------------------------------------------------- the land between
@@ -160,8 +161,10 @@ const BIOMES: Partial<Record<RegionId, Biome>> = {
 
 /** Roads from one opening to another, two tiles wide. `walled` ones cannot be left on the way. */
 const ROADS: { from: [PlaceId, number, number]; to: [PlaceId, number, number]; walled?: TileType }[] = [
-  { from: ["vale", 18, 5], to: ["mine", -1, 5] },
-  { from: ["vale", 10, 12], to: ["forest", 10, -1] },
+  { from: ["vale", 28, 5], to: ["mine", -1, 5] },
+  { from: ["vale", 20, 22], to: ["forest", 10, -1] },
+  { from: ["vale", 9, 22], to: ["forest", 10, -1] },
+  { from: ["vale", -2, 13], to: ["dock_vale", 7, -1] },
   { from: ["mine", 13, 12], to: ["warroad", 13, -1] },
   { from: ["forest", 18, 5], to: ["warroad", -1, 5] },
   { from: ["forest", 5, 12], to: ["swamp", 5, -1] },
@@ -243,10 +246,10 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
       drawn[y][x] = true;
       let tile = charToTile(ch);
       zones[y][x] = ["mirage", "greyport", "lastport"].includes(place.id) ? (place.id as ZoneId) : region ? zoneOf(region.id) : place.zone!;
-      if (place.id === "vale") zones[y][x] = i <= 9 && j >= 6 ? "village" : i <= 8 ? "caves" : i >= 12 && j <= 6 ? "havoc" : "meadows";
+      if (place.id === "vale") zones[y][x] = i <= 19 && j >= 6 ? "village" : i >= 10 && i <= 18 ? "caves" : i >= 22 && j <= 6 ? "havoc" : "meadows";
       // Open places have no fence: what stood at the edge of their screen thins out into the land.
       const edge = i === 0 || j === 0 || i === w - 1 || j === h - 1;
-      if (edge && region?.sky && place.id !== "fortress" && !(place.id === "vale" && i <= 9) && ["tree", "dead_tree", "cave_wall"].includes(tile) && dice(x, y, 18) < 0.72) { tile = biomeOf(region.id).ground; rim[y][x] = true; }
+      if (edge && region?.sky && place.id !== "fortress" && !(place.id === "vale" && i <= 19 && (j >= 6 || i >= 10)) && ["tree", "dead_tree", "cave_wall"].includes(tile) && dice(x, y, 18) < 0.72) { tile = biomeOf(region.id).ground; rim[y][x] = true; }
       ground[y][x] = tile;
     }));
   }
@@ -317,7 +320,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   // Ground nobody could ever reach is grown over.
   const seen = grow(false);
   const queue: number[][] = [];
-  for (const { x, y } of [at("vale", 5, 8), at("dock_mirage", 8, 3), at("greyport", 8, 4), at("lastport", 8, 4)]) {
+  for (const { x, y } of [at("vale", 9, 14), at("dock_mirage", 8, 3), at("greyport", 8, 4), at("lastport", 8, 4)]) {
     queue.push([x, y]);
     seen[y][x] = true;
   }

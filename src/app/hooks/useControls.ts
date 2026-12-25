@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { renderWorld } from "../../game/art/render";
+import { scene, setPicture } from "../look";
+import { renderDeep, renderWorld } from "../../game/art/render";
 import { kit } from "../../game/battle/state";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
@@ -81,6 +82,20 @@ export function useControls(app: State & Actions & Walking & Windows) {
       if (canvas) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
+          const { world, light } = scene;
+          if (world) {
+            try {
+              const next = renderDeep(world, light, ctx, gameRef.current, langRef.current, now, fxRef.current, combatFxRef.current, Object.values(peersRef.current), localSpeechRef.current, partyRef.current.memberIds);
+              fxRef.current = next.fxList;
+              combatFxRef.current = next.combatFx;
+            } catch (error) {
+              // Whatever goes wrong in the scene, the game goes on in the classic picture.
+              console.error(error);
+              setPicture("classic", false);
+            }
+            rafId = requestAnimationFrame(render);
+            return;
+          }
           const next = renderWorld(
             ctx,
             gameRef.current,

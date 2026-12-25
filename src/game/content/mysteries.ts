@@ -122,7 +122,7 @@ export const SLABS: Slab[] = [
     text: text("Uma onda que ninguém vê limpa a pedra. Sobrou uma letra só, redonda como a boca de um sino: O.", "A wave nobody sees wipes the stone. A single letter is left, round as the mouth of a bell: O.") },
 ];
 export const WAYSTONES: Waystone[] = [
-  { kind: "stone", id: "way_vale", isle: "vale", ...at("vale", 8, 10), name: text("Pedra do Vale", "Stone of the Vale") },
+  { kind: "stone", id: "way_vale", isle: "vale", ...at("vale", 12, 12), name: text("Pedra do Vale", "Stone of the Vale") },
   { kind: "stone", id: "way_mirage", isle: "mirage", ...at("mirage", 9, 5), name: text("Pedra de Miragem", "Stone of Mirage") },
   { kind: "stone", id: "way_eclipse", isle: "eclipse", ...at("greyport", 9, 7), name: text("Pedra do Eclipse", "Stone of the Eclipse") },
   { kind: "stone", id: "way_broken", isle: "broken", ...at("lastport", 9, 7), name: text("Pedra da Ilha Partida", "Stone of the Broken Isle") },

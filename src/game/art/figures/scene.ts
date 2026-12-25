@@ -27,3 +27,19 @@ export function soilAt(tx: number, ty: number): Soil | null {
 }
 const ROCK_OF: Partial<Record<ZoneId, Theme>> = { desert: "desert", pyramid: "desert", ruins: "desert", burrows: "desert", mirage: "desert", maze: "desert", glacier: "ice", greyport: "ice", sanctum: "eclipse", citadel: "eclipse", ashlands: "ember", lair: "ember", reef: "reef", lastport: "reef", garden: "glass" };
 export const screenFloor = (col: number, row: number): Figure => paintFloor(soilAt, col, row, VIEW_W, VIEW_H, (x, y) => ROCK_OF[zoneAt(x, y)] ?? "plain", isTurned(row * VIEW_H));
+
+const HARD = new Set<Soil>(["rock", "wall", "palisade", "water", "mirror"]);
+/** The soil as it runs on under walls, rock and shore: there the 2.5D picture puts shapes of its own. */
+function openSoil(tx: number, ty: number): Soil | null {
+  const own = soilAt(tx, ty);
+  if (!own || !HARD.has(own)) return own;
+  for (const far of [1, 2]) {
+    const votes = new Map<Soil, number>();
+    for (let j = -far; j <= far; j += 1) for (let i = -far; i <= far; i += 1) { const near = soilAt(tx + i, ty + j); if (near && !HARD.has(near) && near !== "lava" && near !== "bog") votes.set(near, (votes.get(near) ?? 0) + 1); }
+    const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+    if (best) return best[0];
+  }
+  return own === "wall" || own === "palisade" ? "dirt" : own === "rock" ? "cave" : "sand";
+}
+export const openFloor = (col: number, row: number): Figure => paintFloor(openSoil, col, row, VIEW_W, VIEW_H, (x, y) => ROCK_OF[zoneAt(x, y)] ?? "plain", isTurned(row * VIEW_H));
+export const rockTheme = (x: number, y: number): Theme => ROCK_OF[zoneAt(x, y)] ?? "plain";

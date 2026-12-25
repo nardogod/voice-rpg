@@ -13,10 +13,18 @@ import { npcSprite } from "./npcArt";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
 import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
+import { stage } from "../battle/stage";
 import { floorOf, solid } from "./solid";
 import { tallOf, unitOf, wideOf } from "./sprite";
 import { peerToPlayerState, type RemotePeer } from "../online/multiplayer";
 import { aurasOf, drawAura } from "./elementFx";
+import { cornerAt, lens, rowsSeen, useLens } from "./lens";
+import { stepMs } from "../player/pace";
+import { natureOf } from "../battle/temper";
+import { battleOf, type Zone } from "../battle/state";
+import { ARTS } from "../battle/arts";
+import type { World3 } from "../art3d/world";
+import type { Look } from "../art3d/figure";
 import { WALK_STEP_MS } from "../ui/heldWalk";
 import { MONSTER_LEVEL, threatColor } from "../player/progress";
 import { ART_SCALE, Pix, hash, lighter } from "./pixelArt";
@@ -29,7 +37,7 @@ import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
 import { activeLight } from "../player/light";
-import { LAMP, drawLighting, drawVignette, isDark, sceneLamps, showBurning, visibility } from "./lighting";
+import { LAMP, drawLighting, drawVignette, lightMap, isDark, sceneLamps, showBurning, visibility } from "./lighting";
 import type {
   CombatFx,
   FloatingFx,
@@ -64,7 +72,7 @@ interface Motion {
 const motions = new Map<string, Motion>();
 
 /** The rules move whole tiles at once; this only slides the drawing between them. */
-function glide(id: string, x: number, y: number, now: number): { x: number; y: number; moving: boolean } {
+function glide(id: string, x: number, y: number, now: number, pace: (x: number, y: number) => number = () => WALK_STEP_MS): { x: number; y: number; moving: boolean } {
   let motion = motions.get(id);
   if (!motion) {
     if (motions.size > 200) motions.clear();
@@ -85,12 +93,15 @@ function glide(id: string, x: number, y: number, now: number): { x: number; y: n
       fromX: walk ? from.x : x,
       fromY: walk ? from.y : y,
       startedAt: now,
-      durationMs: walk ? Math.min(MAX_WALK_MS, WALK_STEP_MS * (tiles < 2 ? 1 : tiles)) : 0,
+      durationMs: walk ? Math.min(MAX_WALK_MS, pace(motion.x, motion.y) * (tiles < 2 ? 1 : tiles)) : 0,
     };
     motions.set(id, motion);
   }
   return at(motion);
 }
+
+/** The drawing takes as long as the rules say, so a walk never stops between two tiles. */
+const ownPace = (state: GameState) => (x: number, y: number) => stepMs({ player: { ...state.player, x, y }, battle: state.battle }) + 12;
 
 /** Keeps sprites on whole canvas pixels while they slide. */
 function snap(value: number): number {
@@ -216,8 +227,9 @@ function trackFallen(monsters: MapMonster[], now: number): void {
   puffs = puffs.filter((puff) => now - puff.at < PUFF_MS);
 }
 
-function drawPuffs(ctx: CanvasRenderingContext2D, now: number): void {
-  for (const puff of puffs) {
+function drawPuffs(ctx: CanvasRenderingContext2D, now: number, place: (at: Shift) => Shift = (at) => at): void {
+  for (const fallen of puffs) {
+    const puff = { ...fallen, ...place(fallen) };
     const t = (now - puff.at) / PUFF_MS;
     const [x, y] = [puff.x * TILE_PX + 16, puff.y * TILE_PX + 20];
     for (let i = 0; i < 12; i += 1) {
@@ -367,8 +379,8 @@ function drawSpeechBubble(
   ctx.globalAlpha = alpha;
   ctx.font = "bold 10px monospace";
   const width = Math.min(120, Math.max(36, ctx.measureText(text).width + 10));
-  const bx = Math.max(view.x * TILE_PX + 2, Math.min((view.x + VIEW_W) * TILE_PX - width - 2, px + 16 - width / 2));
-  const by = Math.max(view.y * TILE_PX + 2, py - 44);
+  const bx = Math.max(view.x * TILE_PX + 2, Math.min((view.x + lens.w) * TILE_PX - width - 2, px + 16 - width / 2));
+  const by = Math.max(view.y * lens.k * TILE_PX + 2, py - 44);
   ctx.fillStyle = "#ffe45e";
   ctx.strokeStyle = "#1f2937";
   ctx.lineWidth = 2;
@@ -542,6 +554,13 @@ function drawSpot(ctx: CanvasRenderingContext2D, itemId: string, x: number, y: n
   }
 }
 
+/** What one can gather, as the scene shows it. */
+function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number): Look[] {
+  const ready = nodeReady(state.player, node, wall);
+  const worked = state.player.dig?.node === node.id;
+  return [{ key: `d${node.id}`, sprite: nodeSprite(node.material), x: node.x + (worked && Math.floor(now / 90) % 6 === 0 ? 0.07 : 0), y: node.y, alpha: ready ? 1 : 0.4 }];
+}
+
 /** A vein, a fallen log or flax. Spent ones are pale; the one being worked shakes. */
 function drawNode(ctx: CanvasRenderingContext2D, node: GatherNode, ready: boolean, worked: boolean, now: number): void {
   const sprite = nodeSprite(node.material);
@@ -712,6 +731,62 @@ function drawBloom(ctx: CanvasRenderingContext2D, now: number): void {
   ctx.restore();
 }
 
+function drawDefeat(ctx: CanvasRenderingContext2D, lang: Lang, width: number, height: number): void {
+  ctx.fillStyle = "rgba(18, 8, 8, 0.72)";
+  ctx.fillRect(0, 0, width, height);
+  drawPixelText(ctx, lang === "pt" ? "VOCÊ MORREU" : "YOU DIED", width / 2, height / 2 - 34, "#ff5252", 4);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f5f5f5";
+  ctx.font = "13px monospace";
+  ctx.fillText(lang === "pt" ? 'Clique em "Reviver" ou diga "reviver"' : 'Tap "Respawn" or say "respawn"', width / 2, height / 2 + 18);
+  ctx.textAlign = "left";
+}
+
+/** Where a monster is about to strike, and the short words they shout. */
+function drawWarnings(ctx: CanvasRenderingContext2D, now: number): void {
+  for (const { event: e, at } of stage(now)) {
+    if (e.kind !== "ground" || !e.foe || now - at > e.ms) continue;
+    const t = (now - at) / e.ms;
+    const [x, y, r] = [e.x * TILE_PX + 16, e.y * TILE_PX + 16, (e.reach + 0.4) * TILE_PX];
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-e.angle);
+    for (const [k, alpha] of [[1, 0.2], [t, 0.3]] as const) {
+      ctx.fillStyle = `rgba(255, 58, 36, ${alpha})`;
+      ctx.beginPath();
+      if (e.shape === "around") ctx.arc(0, 0, r * k, 0, Math.PI * 2);
+      else if (e.shape === "cone") { ctx.moveTo(0, 0); ctx.arc(0, 0, r * k, Math.PI / 2 - 0.75, Math.PI / 2 + 0.75); }
+      else ctx.rect(-22, 0, 44, r * k);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+/** Spells that stay on the ground. */
+function drawZones(ctx: CanvasRenderingContext2D, zones: Zone[], now: number): void {
+  for (const zone of zones) {
+    const { reach, color } = ARTS[zone.art];
+    const [x, y, r] = [zone.x * TILE_PX + 16, zone.y * TILE_PX + 16, (reach + 0.3) * TILE_PX];
+    glow(ctx, x, y, r * 1.2, color, 0.35 + Math.sin(now / 180) * 0.08);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([14, 9]);
+    ctx.lineDashOffset = -now / 40;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+function drawShouts(ctx: CanvasRenderingContext2D, now: number, spotOf: (uid: string) => { x: number; y: number } | null): void {
+  for (const { event: e, at } of stage(now)) {
+    if (e.kind !== "say") continue;
+    const spot = spotOf(e.uid);
+    if (!spot || now - at > 2200) continue;
+    drawSpeechBubble(ctx, spot.x, spot.y - 0.35, e.text, 2000, 0);
+  }
+}
+
 export function renderWorld(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -724,10 +799,12 @@ export function renderWorld(
   localSpeech?: { text: string; until: number; x: number; y: number } | null,
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
+  useLens(false, state.player.y);
+  if (ctx.canvas.width !== VIEW_W * TILE_PX * SHARP) { ctx.canvas.width = VIEW_W * TILE_PX * SHARP; ctx.canvas.height = VIEW_H * TILE_PX * SHARP; }
   ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
   ctx.clearRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
   ctx.imageSmoothingEnabled = false;
-  const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now);
+  const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now, ownPace(state));
   // Whole pixels of the painter, or the floor would shiver while walking.
   const camera = cameraAt(playerAt.x, playerAt.y);
   view.x = snap(camera.x * TILE_PX) / TILE_PX;
@@ -752,7 +829,9 @@ export function renderWorld(
   drawFloor(ctx, now);
   drawShimmer(ctx, now);
   for (const fx of combatFx) drawFloorFx(ctx, fx, Date.now(), TILE_PX);
-  const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now) }));
+  drawZones(ctx, battleOf(state).zones, now);
+  drawWarnings(ctx, now);
+  const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now, () => natureOf(m.templateId).pace) }));
   const wall = Date.now();
   const spentAt = (x: number, y: number) => { const thing = thingAt(x, y); return thing !== null && isSpent(state.player, thing); };
   showBurning(spentAt);
@@ -826,6 +905,7 @@ export function renderWorld(
     for (const { m, at } of monstersAt) {
       if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
     }
+    for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; drawStanding(ctx, monsterSprite(pet.look, Math.floor(now / 200) % 2, Boolean(pet.west)), pet.x * TILE_PX, pet.y * TILE_PX); ctx.globalAlpha = 1; }
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
@@ -908,6 +988,7 @@ export function renderWorld(
   if (partyIds.length >= 2) {
     drawPartyBadge(ctx, playerAt.x, playerAt.y);
   }
+  drawShouts(ctx, now, (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null);
   if (localSpeech) {
     drawSpeechBubble(ctx, localSpeech.x, localSpeech.y, localSpeech.text, localSpeech.until, Date.now());
   }
@@ -946,20 +1027,173 @@ export function renderWorld(
   const zone = getZoneAt(state.player.x, state.player.y);
   if (!state.activeMonsterUid) drawBanner(ctx, zone, getZoneName(zone, lang), now);
 
-  if (state.player.dead) {
-    ctx.fillStyle = "rgba(18, 8, 8, 0.72)";
-    ctx.fillRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
-    drawPixelText(ctx, lang === "pt" ? "VOCÊ MORREU" : "YOU DIED", (VIEW_W * TILE_PX) / 2, (VIEW_H * TILE_PX) / 2 - 34, "#ff5252", 4);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#f5f5f5";
-    ctx.font = "13px monospace";
-    ctx.fillText(
-      lang === "pt" ? 'Clique em "Reviver" ou diga "reviver"' : 'Tap "Respawn" or say "respawn"',
-      (VIEW_W * TILE_PX) / 2,
-      (VIEW_H * TILE_PX) / 2 + 18,
-    );
-    ctx.textAlign = "left";
-  }
+  if (state.player.dead) drawDefeat(ctx, lang, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
 
   return { flashes: nextFlashes, fxList: nextFx, combatFx: nextCombatFx };
+}
+
+let drawnUpTo = -1;
+/**
+ * The same world in 2.5D. The scene draws the land, the bodies and the magic; this canvas lies over it
+ * and carries what has to stay sharp and flat: bars, numbers, marks, bubbles and names.
+ */
+export function renderDeep(
+  world: World3,
+  light: HTMLCanvasElement | null,
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  lang: Lang,
+  now: number,
+  fxList: FloatingFx[],
+  combatFx: CombatFx[] = [],
+  remotes: RemotePeer[] = [],
+  localSpeech?: { text: string; until: number; x: number; y: number } | null,
+  partyIds: string[] = [],
+): { fxList: FloatingFx[]; combatFx: CombatFx[] } {
+  const wall = Date.now();
+  useLens(true, state.player.y);
+  const [width, height] = [lens.w * TILE_PX, lens.h * TILE_PX];
+  if (ctx.canvas.width !== Math.round(width * SHARP)) { ctx.canvas.width = Math.round(width * SHARP); ctx.canvas.height = Math.round(height * SHARP); }
+  ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = false;
+  const playerAt = glide(`me:${state.profileId}`, state.player.x, state.player.y, now, ownPace(state));
+  const corner = cornerAt(playerAt.x, playerAt.y);
+  view.x = snap(corner.x * TILE_PX) / TILE_PX;
+  view.y = snap(corner.y * lens.k * TILE_PX) / TILE_PX / lens.k;
+  const rows = rowsSeen();
+  const onScreen = (entry: { x: number; y: number }) => entry.x >= view.x - 1.5 && entry.x < view.x + lens.w + 0.5 && entry.y >= view.y - 1 && entry.y < view.y + rows + 2;
+  /** A place on the land as a place on this canvas, in tiles: feet come out where the scene puts them. */
+  const flat = <T extends { x: number; y: number }>(at: T): T => ({ ...at, y: at.y * lens.k + 0.7 * lens.k - 1 });
+  /** The same for what lies on the ground and is as flat as the ground. */
+  const lying = <T extends { x: number; y: number }>(at: T): T => ({ ...at, y: (at.y + 0.5) * lens.k - 0.5 });
+
+  showGateOpen(hasGateKey(state.player));
+  showOpenDoors((x, y) => (TILE_GRID[y][x] === "stone_door" ? stoneDoorOpen(state.player, x, y) : TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
+  const spentAt = (x: number, y: number) => { const thing = thingAt(x, y); return thing !== null && isSpent(state.player, thing); };
+  showSpent(spentAt);
+  showBurning(spentAt);
+
+  const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now, () => natureOf(m.templateId).pace) }));
+  const petsAt = battleOf(state).pets.map((pet) => ({ pet, at: glide(`pet:${pet.id}`, pet.x, pet.y, now, () => 230) }));
+  const peersAt = remotes.filter(onScreen).map((peer) => ({ peer, at: glide(`p:${peer.id}`, peer.x, peer.y, now) }));
+  const people = NPCS.filter(onScreen);
+  const nodes = GATHER_NODES.filter(onScreen);
+  trackFallen(state.monsters.filter(onScreen), now);
+
+  // Blows shove both sides: whoever strikes leans in, whoever is hit shakes and flashes.
+  const news = stage(now);
+  const fresh = news.filter((entry) => entry.at > drawnUpTo);
+  drawnUpTo = news.length > 0 ? Math.max(drawnUpTo, ...news.map((entry) => entry.at)) : drawnUpTo;
+  let [swing, toward] = [-1, STILL];
+  const leaning = new Map<string, Shift>();
+  for (const { event: e, at } of news) {
+    const age = now - at;
+    if ((e.kind === "swing" || e.kind === "cast") && age < SWING_MS) { swing = age / SWING_MS; const to = e.to; if (to) toward = lunge(playerAt, to, age); }
+    if (e.kind === "bolt" && e.color === "" && age < LUNGE_MS) { const who = monstersAt.find(({ m }) => Math.abs(m.x - e.from.x) + Math.abs(m.y - e.from.y) < 1.2); if (who) leaning.set(who.m.uid, lunge(e.from, e.to, age)); }
+  }
+  const looks: Look[] = [];
+  const pain = sting(`me:${state.profileId}`, state.player.hp, now);
+  const shake = (hurt: number) => (hurt > 0 ? Math.sin(now / 14) * 0.12 * hurt : 0);
+  const me = state.hunt ? { ...state.player, afk: true } : state.player;
+  const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
+  looks.push({ key: "me", sprite: playerSprite(me, playerAt.moving, now, swing), x: playerAt.x + toward.x / TILE_PX + shake(pain), y: playerAt.y + toward.y / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
+  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, sprite: playerSprite(peerToPlayerState(peer), at.moving, now), x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
+  for (const { pet, at } of petsAt) looks.push({ key: pet.id, sprite: monsterSprite(pet.look, (at.moving ? 2 : 0) + (Math.floor(now / 130) % 2), Boolean(pet.west)), x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99, lift: pet.look === "vault_bat" ? 0.5 : 0 });
+  for (const { m, at } of monstersAt) {
+    const hurt = sting(`m:${m.uid}`, m.hp, now);
+    const lean = leaning.get(m.uid) ?? STILL;
+    looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
+  }
+  for (const npc of people) looks.push({ key: `n${npc.id}`, sprite: npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2), x: npc.x, y: npc.y, alpha: npc.id === "aldemar" ? 0.72 : 1 });
+  for (const node of nodes) looks.push(...nodeLooks(state, node, wall, now));
+  for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, sprite: gravestoneSprite(), x: stone.x, y: stone.y });
+  const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
+  world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
+  world.draw(state, looks, playerAt, target, now, fresh.map((entry) => entry.event));
+
+  // The light of day and of every lamp, laid over the scene by the page itself.
+  const [left, top] = [Math.floor(view.x), Math.floor(view.y)];
+  const lamps = sceneLamps(left, top, Math.ceil(view.x + lens.w), Math.ceil(view.y + rows), now, [], wall);
+  const carry = (at: Shift, held: PlayerState["light"]) => {
+    lamps.push({ x: at.x + 0.5, y: at.y + 0.5, radius: 2, color: "#8f86a8", power: 0.75 });
+    const lit = activeLight({ light: held }, wall);
+    if (lit) lamps.push({ x: at.x + 0.5, y: at.y + 0.4, radius: lit.radius + 0.5 + Math.sin(now / 90) * 0.08, color: lit.kind === "torch" ? LAMP.torch : lit.radius > 8 ? LAMP.vis : LAMP.spell });
+  };
+  carry(playerAt, state.player.light);
+  for (const { peer, at } of peersAt) carry(at, peer.light);
+  for (const flare of world.magic.lights) lamps.push({ x: flare.x + 0.5, y: flare.y + 0.5, radius: flare.radius, color: flare.color, power: flare.power * Math.max(0, (flare.until - wall) / (flare.until - flare.from)) });
+  const lights = light && lightMap(view.x, view.y, lens.w, rows, lamps, now, wall, hasSky(state.player.x, state.player.y));
+  if (light && lights) {
+    if (light.width !== lights.width || light.height !== lights.height) { light.width = lights.width; light.height = lights.height; }
+    const paint = light.getContext("2d");
+    if (paint) { paint.globalCompositeOperation = "copy"; paint.drawImage(lights, 0, 0); }
+  }
+  const lit = (at: Shift) => !isDark(visibility(at.x, at.y, lamps, wall));
+
+  ctx.save();
+  ctx.translate(-view.x * TILE_PX, -view.y * lens.k * TILE_PX);
+  for (const [i, entry] of (state.player.progress.ground ?? []).entries()) if (onScreen(entry) && entry.until > wall) drawLoot(ctx, lying(entry), i, now);
+  const portal = homeOf(state.player).portal;
+  if (onScreen(portal) && portalOpen(state)) drawPortal(ctx, flat(portal), now);
+  for (const spot of visibleSpots(state.player).filter(onScreen)) { const at = lying(spot); drawSpot(ctx, spot.itemId, at.x, at.y, now); }
+  drawPuffs(ctx, now, flat);
+  for (const npc of people) {
+    const at = flat(npc);
+    const mark = npcMark(state.player, npc.id);
+    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, at.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
+  }
+  for (const { door, level } of CRAWL_LIST) if (onScreen(door)) { const at = flat(door); drawPixelText(ctx, String(level), at.x * TILE_PX + 16, at.y * TILE_PX - 30, threatColor(level, state.player.level), 3); }
+  const prey = questPrey(state.player, state.quests);
+  const markOf = (m: MapMonster) => (prey.get(m.templateId) === "quest" ? QUEST_GOLD : "#b9c4d6");
+  for (const { m, at: spot } of monstersAt) {
+    const at = flat(spot);
+    const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)];
+    const active = m.uid === state.activeMonsterUid;
+    if (!active && !lit(spot)) {
+      const eyes = monsterEyes(m.templateId, Math.floor(now / 420 + m.x) % 2, state.player.x < m.x);
+      if (Math.floor(now / 180 + m.x * 7) % 19 !== 0) drawStanding(ctx, eyes, px, py);
+      if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, py + 4, now, false, markOf(m));
+      continue;
+    }
+    const high = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
+    if (m.hp < m.maxHp || active) drawHealthBar(ctx, px, high - 8, Math.max(0, m.hp / m.maxHp), ["#2ecc71", "#f39c12", "#e74c3c"]);
+    drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 22 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
+    if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - 28, now, false, markOf(m));
+  }
+  const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
+  if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
+  for (const { peer, at } of peersAt) {
+    const spot = flat(at);
+    drawFriendOverlay(ctx, { ...peer, x: spot.x, y: spot.y }, wall, partyIds.includes(peer.id));
+    if (peer.afk) drawAfkSign(ctx, spot.x, spot.y - 0.45, now, "AFK", false);
+  }
+  for (const [uid, id] of Object.entries(state.player.run?.targets ?? {})) {
+    const from = monstersAt.find((entry) => entry.m.uid === uid)?.at;
+    const to = id === "me" ? playerAt : peersAt.find((entry) => entry.peer.id === id)?.at;
+    if (from && to) drawAim(ctx, flat(from), flat(to), now);
+  }
+  const mine = flat(playerAt);
+  if (state.hunt) { const ready = huntIsOver(state.hunt, wall); drawAfkSign(ctx, mine.x, mine.y, now, ready ? "AFK OK" : "AFK", ready); }
+  if (partyIds.length >= 2) drawPartyBadge(ctx, mine.x, mine.y);
+  drawShouts(ctx, now, (uid) => { const at = monstersAt.find((entry) => entry.m.uid === uid)?.at; return at ? flat(at) : null; });
+  if (localSpeech) { const at = flat(localSpeech); drawSpeechBubble(ctx, at.x, at.y, localSpeech.text, localSpeech.until, wall); }
+
+  const nextCombatFx = combatFx.filter((fx) => wall - fx.bornAt < fx.durationMs);
+  for (const fx of nextCombatFx) {
+    if (fx.kind !== "level_up") continue;
+    const p = (wall - fx.bornAt) / fx.durationMs;
+    drawPixelText(ctx, "LEVEL UP!", mine.x * TILE_PX + 16, snap(mine.y * TILE_PX - 20 - p * 16), "#ffd84a", 3);
+  }
+  const nextFx = fxList.filter((fx) => wall - fx.bornAt < fx.durationMs);
+  for (const fx of nextFx) drawNumber(ctx, flat(fx), Math.max(0, Math.min(1, (wall - fx.bornAt) / fx.durationMs)));
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  if (pain > 0) { ctx.fillStyle = `rgba(200, 30, 40, ${0.16 * pain})`; ctx.fillRect(0, 0, width, height); }
+  const zone = getZoneAt(state.player.x, state.player.y);
+  if (!state.activeMonsterUid) drawBanner(ctx, zone, getZoneName(zone, lang), now);
+  if (state.player.dead) drawDefeat(ctx, lang, width, height);
+  return { fxList: nextFx, combatFx: nextCombatFx };
 }

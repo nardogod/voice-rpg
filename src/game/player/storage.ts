@@ -331,7 +331,7 @@ export function deserializeGravestones(rows: SavedGravestone[] | undefined): Gra
     if (items.length === 0) continue;
     const x = Math.floor(Number(row?.x) || 0);
     const y = Math.floor(Number(row?.y) || 0);
-    const lost = at("vale", 9, 8);
+    const lost = at("vale", 19, 8);
     // The map may have changed since: a stone nobody could reach moves to the village door.
     const reachable = TILE_GRID[y]?.[x] !== undefined && isWalkable(TILE_GRID[y][x]);
     out.push({

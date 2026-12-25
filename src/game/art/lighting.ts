@@ -137,14 +137,14 @@ function layer(width: number, height: number): CanvasRenderingContext2D | null {
   return canvas.getContext("2d");
 }
 
-/** Call with the context in screen coordinates. */
-export function drawLighting(ctx: CanvasRenderingContext2D, left: number, top: number, lamps: Lamp[], now: number, nowMs: number, open: boolean): void {
-  air ??= layer(VIEW_W + 1, VIEW_H + 1);
-  map ??= layer(VIEW_W * CELL, VIEW_H * CELL);
-  if (!air || !map) return;
+/** The light over a stretch of the land, `wide` by `rows` tiles. The picture is multiplied by it. */
+export function lightMap(left: number, top: number, wide: number, rows: number, lamps: Lamp[], now: number, nowMs: number, open: boolean): HTMLCanvasElement | null {
+  const [cols, lines] = [Math.ceil(wide) + 1, Math.ceil(rows) + 1];
+  if (!air || air.canvas.width !== cols || air.canvas.height !== lines) { air = layer(cols, lines); map = layer(Math.round(wide * CELL), Math.round(rows * CELL)); }
+  if (!air || !map) return null;
   const [firstX, firstY] = [Math.floor(left), Math.floor(top)];
-  for (let y = 0; y <= VIEW_H; y += 1) {
-    for (let x = 0; x <= VIEW_W; x += 1) {
+  for (let y = 0; y < lines; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
       air.fillStyle = `rgb(${airOf(firstX + x, firstY + y, nowMs).join()})`;
       air.fillRect(x, y, 1, 1);
     }
@@ -152,7 +152,7 @@ export function drawLighting(ctx: CanvasRenderingContext2D, left: number, top: n
   const { width, height } = map.canvas;
   map.globalCompositeOperation = "source-over";
   map.imageSmoothingEnabled = true;
-  map.drawImage(air.canvas, (firstX - left) * CELL, (firstY - top) * CELL, (VIEW_W + 1) * CELL, (VIEW_H + 1) * CELL);
+  map.drawImage(air.canvas, (firstX - left) * CELL, (firstY - top) * CELL, cols * CELL, lines * CELL);
   // Cloud shadows drift over the open country.
   const day = daylight(nowMs);
   if (day > 0.2 && open) {
@@ -168,18 +168,26 @@ export function drawLighting(ctx: CanvasRenderingContext2D, left: number, top: n
     }
   }
   map.globalCompositeOperation = "lighter";
-  const spot = (target: CanvasRenderingContext2D, lamp: Lamp, unit: number, radius: number) =>
-    target.drawImage(glowOf(lamp.color), (lamp.x - left - radius) * unit, (lamp.y - top - radius) * unit, radius * 2 * unit, radius * 2 * unit);
   for (const lamp of lamps) {
     map.globalAlpha = lamp.power ?? 1;
-    spot(map, lamp, CELL, lamp.radius);
+    const { x, y, radius, color } = lamp;
+    map.drawImage(glowOf(color), (x - left - radius) * CELL, (y - top - radius) * CELL, radius * 2 * CELL, radius * 2 * CELL);
   }
   map.globalAlpha = 1;
+  return map.canvas;
+}
+
+/** Call with the context in screen coordinates. */
+export function drawLighting(ctx: CanvasRenderingContext2D, left: number, top: number, lamps: Lamp[], now: number, nowMs: number, open: boolean): void {
+  const light = lightMap(left, top, VIEW_W, VIEW_H, lamps, now, nowMs, open);
+  if (!light) return;
+  const spot = (target: CanvasRenderingContext2D, lamp: Lamp, unit: number, radius: number) =>
+    target.drawImage(glowOf(lamp.color), (lamp.x - left - radius) * unit, (lamp.y - top - radius) * unit, radius * 2 * unit, radius * 2 * unit);
 
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   ctx.globalCompositeOperation = "multiply";
-  ctx.drawImage(map.canvas, 0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
+  ctx.drawImage(light, 0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
   // A little haze around each flame, so the light seems to hang in the air.
   ctx.globalCompositeOperation = "lighter";
   for (const lamp of lamps) {

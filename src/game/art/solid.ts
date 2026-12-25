@@ -62,7 +62,7 @@ export function solid(sprite: HTMLCanvasElement, kind: Relief = "body"): HTMLCan
 /** Floors have a worker of their own, or a big one would keep every sprite waiting. */
 let painter: Worker | null | undefined;
 const floors = new Map<string, HTMLCanvasElement | null>();
-const FLOORS = 16;
+const FLOORS = 44;
 const orders = new Map<number, string>();
 
 function lay(key: string, { data, w, h }: Picture): void {
@@ -74,8 +74,8 @@ function lay(key: string, { data, w, h }: Picture): void {
 }
 
 /** The painted floor of a screen, or null while it is being painted. The last few are kept. */
-export function floorOf(col: number, row: number): HTMLCanvasElement | null {
-  const key = `${col},${row}`;
+export function floorOf(col: number, row: number, open = false): HTMLCanvasElement | null {
+  const key = `${col},${row}${open ? ",open" : ""}`;
   const known = floors.get(key);
   if (known !== undefined) {
     // The latest one asked for goes to the end of the line.
@@ -99,10 +99,10 @@ export function floorOf(col: number, row: number): HTMLCanvasElement | null {
   if (painter) {
     const id = nextId++;
     orders.set(id, key);
-    painter.postMessage({ id, floor: [col, row] });
+    painter.postMessage({ id, floor: [col, row], open });
     return null;
   }
-  void import("./floorHere").then(({ floorPicture }) => lay(key, floorPicture(col, row)));
+  void import("./floorHere").then(({ floorPicture }) => lay(key, floorPicture(col, row, open)));
   return null;
 }
 

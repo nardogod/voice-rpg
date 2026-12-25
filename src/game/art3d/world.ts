@@ -1,0 +1,190 @@
+import * as THREE from "three";
+import { MAP_H, MAP_W, VIEW_H, VIEW_W, hasSky, isRoom, isTurned } from "../content/data";
+import { daylight } from "../player/light";
+import { objectSprite } from "../art/props";
+import { lens, rowsSeen, TILT } from "../art/lens";
+import { view } from "../art/render";
+import type { Happening } from "../battle/engine";
+import type { GameState } from "../types";
+import { Figure3, type Look } from "./figure";
+import { BEYOND, SEA, parcel, type Parcel } from "./land";
+import { Magic } from "./magic";
+import { clock, heroAt } from "./materials";
+
+/** From the best picture down to the one an old machine can still draw. */
+const GRADES = [{ sharp: 1.5, shadow: 2048, rich: 1 }, { sharp: 1, shadow: 1024, rich: 0.6 }, { sharp: 0.75, shadow: 0, rich: 0.35 }];
+
+/** The 2.5D picture: a real scene seen by a camera that never turns, with the drawings of the game standing in it. */
+export class World3 {
+  readonly magic = new Magic();
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 1, 160);
+  private readonly sky = new THREE.HemisphereLight(0xffffff, 0x6a6078, 2);
+  private readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
+  private readonly flares = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 9, 1.4));
+  private readonly sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), SEA);
+  private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
+  private readonly parcels = new Map<string, Parcel & { used: number }>();
+  private readonly figures = new Map<string, Figure3>();
+  private last = 0;
+  private frame = 0;
+  private slow = 16;
+  private grade = 0;
+  private since = 0;
+  private width = 0;
+  /** `localStorage["voice-rpg-quality"] = "high"` keeps the best picture whatever it costs. */
+  private readonly fixed = (() => { try { return localStorage.getItem("voice-rpg-quality") === "high"; } catch { return false; } })();
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setClearColor(0x07050c);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.normalBias = 0.05;
+    Object.assign(this.sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 70 });
+    this.sea.position.y = -0.28;
+    this.ring.position.y = 0.07;
+    this.ring.renderOrder = 7;
+    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.magic.group);
+  }
+
+  private fit(): void {
+    const canvas = this.renderer.domElement;
+    const width = canvas.clientWidth || 960;
+    const sharp = Math.min(window.devicePixelRatio || 1, 2) * GRADES[this.grade].sharp / 1.5 * (window.devicePixelRatio < 1.3 ? 1.25 : 1);
+    const wide = Math.round(Math.min(2200, width * sharp));
+    if (wide === this.width) return;
+    this.width = wide;
+    this.renderer.setSize(wide, Math.round((wide * VIEW_H) / VIEW_W), false);
+  }
+  /** Steps down when frames take too long, and stays there. */
+  private pace(now: number, took: number): void {
+    if (took <= 0 || took > 400) return;
+    this.slow = this.slow * 0.96 + took * 0.04;
+    this.since += took;
+    if (this.fixed || this.since < 4000 || this.slow < 34 || this.grade >= GRADES.length - 1) return;
+    this.grade += 1;
+    this.since = 0;
+    this.slow = 16;
+    const { shadow, rich } = GRADES[this.grade];
+    this.magic.sparks.rich = rich;
+    this.sun.castShadow = shadow > 0;
+    if (shadow > 0) { this.sun.shadow.mapSize.set(shadow, shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    this.width = 0;
+    void now;
+  }
+
+  private land(now: number): Parcel[] {
+    const rows = rowsSeen();
+    const [west, east] = [Math.floor(Math.max(0, view.x - 1) / VIEW_W), Math.floor(Math.min(MAP_W - 1, view.x + lens.w + 1) / VIEW_W)];
+    const [north, south] = [Math.floor(Math.max(0, view.y - 1) / VIEW_H), Math.floor(Math.min(MAP_H - 1, view.y + rows + 3) / VIEW_H)];
+    const middle = Math.floor(view.y + rows / 2);
+    const seen: Parcel[] = [];
+    let made = 0;
+    for (let row = north; row <= south; row += 1) for (let col = west; col <= east; col += 1) {
+      const top = row * VIEW_H;
+      if (isRoom(middle) ? !isRoom(top) || col !== Math.floor((view.x + 1) / VIEW_W) || row !== Math.floor(middle / VIEW_H) : isRoom(top) || isTurned(top) !== isTurned(middle)) continue;
+      const key = `${col},${row}`;
+      let piece = this.parcels.get(key);
+      if (!piece) {
+        // The first picture needs all of them; while walking, one a frame is enough.
+        if (made > 0 && this.frame > 3) continue;
+        made += 1;
+        piece = { ...parcel(col, row), used: now };
+        this.parcels.set(key, piece);
+        this.scene.add(piece.group);
+      }
+      piece.used = now;
+      piece.group.visible = true;
+      if (this.frame % 12 === 0 || this.frame < 30) piece.settle();
+      seen.push(piece);
+    }
+    for (const [key, piece] of this.parcels) {
+      if (piece.used === now) continue;
+      piece.group.visible = false;
+      if (this.parcels.size > 26 && now - piece.used > 4000) { this.scene.remove(piece.group); piece.drop(); this.parcels.delete(key); }
+    }
+    return seen;
+  }
+
+  draw(state: GameState, looks: Look[], hero: { x: number; y: number }, target: { x: number; y: number } | null, now: number, fresh: readonly Happening[]): void {
+    const dt = Math.min(0.06, Math.max(0.001, (now - this.last) / 1000));
+    this.pace(now, now - this.last);
+    this.last = now;
+    this.frame += 1;
+    this.fit();
+    clock.value = (now / 1000) % 1000;
+    heroAt.value.set(hero.x, hero.y);
+    const rows = rowsSeen();
+    const { magic } = this;
+    const [cx, cz] = [view.x + lens.w / 2 - 0.5, view.y + rows / 2 - 0.5];
+
+    const pieces = this.land(now);
+    const wall = Date.now();
+    const sky = hasSky(state.player.x, state.player.y);
+    const day = daylight(wall);
+    // The map of light over the picture brings the night; the scene itself only gets cooler and softer.
+    this.sun.intensity = sky ? 1.5 + day * 1.3 : 0.9;
+    this.sun.color.set(sky ? (day > 0.6 ? 0xfff2dc : 0xffd0a8) : 0xd8d0f0);
+    this.sky.intensity = sky ? 2.1 : 2.5;
+    const texel = 34 / this.sun.shadow.mapSize.x;
+    const [sx, sz] = [Math.round(cx / texel) * texel, Math.round(cz / texel) * texel];
+    this.sun.position.set(sx - 13, 24, sz + 7);
+    this.sun.target.position.set(sx, 0, sz);
+    const night = day < 0.6 || !sky;
+    for (const piece of pieces) for (const pane of piece.panes) pane.visible = night || day < 0.95;
+
+    const all = [...looks];
+    for (const piece of pieces) for (const { tile, x, y } of piece.live) {
+      const sprite = objectSprite(tile, x, y, now);
+      if (sprite) all.push({ key: `t${x},${y}`, sprite, x, y: y + (tile === "cave_wall" ? 0.42 : 0.1), flat: tile === "stairs_up" || tile === "stairs_down" || tile === "slab" });
+    }
+    for (const look of all) {
+      let figure = this.figures.get(look.key);
+      if (!figure) { figure = new Figure3(look.sprite); this.figures.set(look.key, figure); this.scene.add(figure.group); }
+      figure.stamp = this.frame;
+      figure.wear(look);
+    }
+    for (const [key, figure] of this.figures) if (figure.stamp !== this.frame) { this.scene.remove(figure.group); figure.drop(); this.figures.delete(key); }
+
+    this.ring.visible = target !== null;
+    if (target) { this.ring.position.set(target.x, 0.07, target.y + 0.12); this.ring.scale.setScalar(1 + Math.sin(now / 160) * 0.06); }
+
+    // Fires breathe sparks, fountains throw water.
+    for (const { fires, wells } of pieces) {
+      for (const { x, y } of fires) if (Math.random() < dt * 7) magic.sparks.add({ look: "ember", n: 1, at: [x, 1.5, y + 0.1], wide: 0.1, up: 1.3, jitter: 0.5, life: 0.9, size: 0.07, color: "#fff0a0", color2: "#ff5a1c" });
+      for (const { x, y } of wells) if (Math.random() < dt * 60) magic.sparks.add({ look: "drop", n: 1, at: [x, 1.7, y], out: 0.75, up: 1.9, fall: 6, life: 0.72, size: 0.11, color: "#e8f8ff", color2: "#7ac4ff" });
+    }
+    magic.hero.x = hero.x;
+    magic.hero.z = hero.y;
+    magic.show(fresh);
+    magic.step(state, dt, this.renderer.domElement.width / lens.w);
+    const bright = [...magic.lights].sort((a, b) => b.power * (b.until - wall) - a.power * (a.until - wall));
+    this.flares.forEach((flare, i) => {
+      const light = bright[i];
+      flare.intensity = light ? light.power * 6 * Math.max(0, (light.until - wall) / (light.until - light.from)) : 0;
+      if (light) { flare.color.set(light.color); flare.position.set(light.x, 1.4, light.y); flare.distance = light.radius * 1.6; }
+    });
+
+    this.sea.material = isTurned(state.player.y) ? BEYOND : SEA;
+    this.sea.visible = sky || isTurned(state.player.y);
+    this.sea.position.set(Math.round(cx), -0.28, Math.round(cz));
+    const quake = magic.shake;
+    this.camera.left = -lens.w / 2; this.camera.right = lens.w / 2; this.camera.top = lens.h / 2; this.camera.bottom = -lens.h / 2;
+    const [qx, qy] = [(Math.random() - 0.5) * quake, (Math.random() - 0.5) * quake];
+    this.camera.position.set(cx + qx, 60 * TILT, cz + 60 * Math.sqrt(1 - TILT * TILT) + qy);
+    this.camera.lookAt(cx + qx, 0, cz + qy);
+    this.camera.updateProjectionMatrix();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  drop(): void {
+    for (const piece of this.parcels.values()) piece.drop();
+    for (const figure of this.figures.values()) figure.drop();
+    this.renderer.dispose();
+  }
+}

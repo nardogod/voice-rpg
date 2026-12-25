@@ -33,7 +33,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
   const parseAndExecuteCommand = useCallback(
     (rawInput: string): string => {
       const state = gameRef.current;
-      const parsed = parseCommand(rawInput, {
+      const heard = parseCommand(rawInput, {
         lang: langRef.current,
         vocation: state.player.vocation,
         branch: state.player.branch,
@@ -49,6 +49,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         rolling: Boolean(state.player.run?.rolls),
         loot: groundHere(state.player).length > 0,
       });
+      // "Norte três" is three steps, one after another, and not a jump.
+      const parsed = heard?.type === "move" && heard.steps > 1 ? { type: "auto_walk" as const, dir: heard.dir, steps: heard.steps } : heard;
       if (!parsed) {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
       }

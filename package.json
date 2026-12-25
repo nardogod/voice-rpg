@@ -10,9 +10,11 @@
     "test": "tsx scripts/run-tests.ts"
   },
   "dependencies": {
+    "@types/three": "^0.180.0",
     "mqtt": "^5.18.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

@@ -1,45 +1,83 @@
-import { SHARP, view } from "../../game/art/render";
-import { TILE_PX, VIEW_H, VIEW_W } from "../../game/content/data";
-import { AREAS } from "../../game/content/areas";
-import { reachOf } from "../../game/combat/area";
+import { view } from "../../game/art/render";
+import { lens } from "../../game/art/lens";
+import { ARTS } from "../../game/battle/arts";
+import { covers, spanOf } from "../../game/battle/engine";
 import { BuffStrip } from "../../game/ui/BuffStrip";
 import { useEffect, useRef } from "react";
+import { scene, setPicture, usePicture } from "../look";
 import type { App } from "../useGame";
 
 /** The map. On a computer the mouse walks, talks and strikes on it. */
 export function WorldView({ app }: { app: App }) {
   const { canvasRef, pointed, onPoint, onStrike, onTap, clearPoint } = app;
+  const picture = usePicture();
+  const deepRef = useRef<HTMLCanvasElement>(null);
+  const lightRef = useRef<HTMLCanvasElement>(null);
 
-  const area = app.aimed ? AREAS[app.aimed] : undefined;
+  useEffect(() => {
+    const canvas = deepRef.current;
+    if (picture !== "deep" || !canvas) return;
+    let gone = false;
+    const lost = (event: Event) => { event.preventDefault(); setPicture("classic", false); };
+    canvas.addEventListener("webglcontextlost", lost);
+    void import("../../game/art3d/world").then(({ World3 }) => {
+      if (gone) return;
+      scene.world = new World3(canvas);
+      scene.light = lightRef.current;
+    }).catch(() => setPicture("classic", false));
+    return () => {
+      gone = true;
+      canvas.removeEventListener("webglcontextlost", lost);
+      scene.world?.drop();
+      scene.world = scene.light = null;
+    };
+  }, [picture]);
+
+  // Which tiles the spell under the mouse would reach.
+  const art = app.aimed ? ARTS[app.aimed] : undefined;
   const { player, monsters } = app.game;
   const target = monsters.find((m) => m.uid === app.game.activeMonsterUid);
-  const reach = area && (target || area.shape === "around") ? reachOf(area, player, target, monsters) : [];
+  const reach: { x: number; y: number; foe: boolean }[] = [];
+  if (art && art.shape !== "self" && art.shape !== "ally") {
+    const far = Math.ceil(spanOf(art) + art.reach);
+    const angle = target ? Math.atan2(target.x - player.x, target.y - player.y) : { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 }[player.facing];
+    const wide = art.shape === "cone" || art.shape === "line" ? art.shape : "around";
+    const center = art.shape === "rain" && target ? target : player;
+    const size = art.shape === "one" || art.shape === "chain" || art.shape === "rush" || art.shape === "back" ? spanOf(art) : art.reach;
+    for (let y = center.y - far; y <= center.y + far; y += 1) for (let x = center.x - far; x <= center.x + far; x += 1) if (covers(wide, center, size, angle, { x, y })) reach.push({ x, y, foe: monsters.some((m) => m.x === x && m.y === y) });
+  }
 
   // What lies over the picture is placed by its tile and carried along with the camera.
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let frame = 0;
     const carry = () => {
-      if (layer.current) layer.current.style.transform = `translate(${(-view.x / VIEW_W) * 100}%, ${(-view.y / VIEW_H) * 100}%)`;
+      const el = layer.current;
+      if (el) {
+        el.style.transform = `translate(${(-view.x / lens.w) * 100}%, ${((-view.y * lens.k) / lens.h) * 100}%)`;
+        el.style.setProperty("--w", String(lens.w));
+        el.style.setProperty("--h", String(lens.h / lens.k));
+      }
       frame = requestAnimationFrame(carry);
     };
     carry();
     return () => cancelAnimationFrame(frame);
   }, []);
-  const place = (x: number, y: number) => ({ left: `${(x / VIEW_W) * 100}%`, top: `${(y / VIEW_H) * 100}%`, width: `${100 / VIEW_W}%`, height: `${100 / VIEW_H}%` });
+  const place = (x: number, y: number) => ({ left: `calc(100% * ${x} / var(--w))`, top: `calc(100% * ${y} / var(--h))`, width: "calc(100% / var(--w))", height: "calc(100% / var(--h))" });
 
   return (
     <div className="canvas-wrap">
       <div className="dir-label dir-n">Norte</div>
       <div className="dir-row">
         <div className="dir-label dir-w">Oeste</div>
-        <div className={`world-stage${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap}>
-          <canvas
-            ref={canvasRef}
-            className="world-canvas"
-            width={VIEW_W * TILE_PX * SHARP}
-            height={VIEW_H * TILE_PX * SHARP}
-          />
+        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap}>
+          {picture === "deep" ? (
+            <>
+              <canvas ref={deepRef} className="deep-canvas" />
+              <canvas ref={lightRef} className="deep-light" />
+            </>
+          ) : null}
+          <canvas ref={canvasRef} className="world-canvas" />
           <BuffStrip game={app.game} lang={app.lang} />
           <div className="tile-layer" ref={layer}>
             {reach.map(({ x, y, foe }) => (
@@ -47,7 +85,7 @@ export function WorldView({ app }: { app: App }) {
             ))}
             {pointed ? (
               <div className="tile-cursor" style={place(pointed.x, pointed.y)}>
-                {pointed.label ? <span className={pointed.y > view.y + VIEW_H - 3 ? "is-above" : ""} style={{ color: pointed.color }}>{pointed.label}</span> : null}
+                {pointed.label ? <span className={pointed.y > view.y + lens.h / lens.k - 3 ? "is-above" : ""} style={{ color: pointed.color }}>{pointed.label}</span> : null}
               </div>
             ) : null}
           </div>

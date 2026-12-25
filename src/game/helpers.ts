@@ -266,7 +266,7 @@ export function createInitialState(
       mana: pools.maxMana,
       maxMana: pools.maxMana,
       gold: 20,
-      ...at("vale", 5, 8),
+      ...at("vale", 9, 14),
       facing: "east",
       equippedWeapon: weapon,
       equippedRing: null,

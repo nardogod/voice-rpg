@@ -28,20 +28,30 @@ const LEGEND: Record<string, TileType> = {
 export const charToTile = (ch: string): TileType => LEGEND[ch] ?? "grass";
 
 export const MAPS = {
-  /** Village in the southwest, dwarf caves above it, roads south to the forest and east to the mine. */
+  /** The walled town: a square with the fountain, the market and a pond; gates to every side. Dwarf caves behind it, the war road beyond. */
   vale: [
-    "CCCCCCCCCtgdhhhhXh",
-    "CTffffffCggdghhhhh",
-    "CfffffffCtgdhhXhhh",
-    "CffTffffCggdhhhhhX",
-    "CfffffffCggddhhhhh",
-    "CCCfffCCCtgddddddd",
-    "###fff####gddddddd",
-    "#H....B..#gdgWWghX",
-    "#...F....dddWWWghh",
-    "#..M....H#ddgWWghh",
-    "#H......Z#ddggghhX",
-    "##########ddhhhhXt",
+    "gtgggtgggtCCCCCCCCCtgdhhhhXh",
+    "ggggggttggCTffffffCggdhhhhhh",
+    "tggtgggggtCfffffffCtgdhhXhhh",
+    "ggggggggtgCffTffffCggdhhhhhX",
+    "gtgggtggggCfffffffCggddhhhhh",
+    "gggggggtggCCCfffCCCtgddddddd",
+    "#############...####gddddddd",
+    "#.H..H..H........H.#gdgWWghX",
+    "#...................ddWWWghh",
+    "#...................ddgWWghh",
+    "#.H..H............H#ddggghhX",
+    "#.....tg....gt..S..#ddgghhXt",
+    "#......B....Z......#ddggghgg",
+    "..........F........#ddgggggg",
+    "...................#ddtggtgg",
+    "#.....tg....gt.....#ddgggggg",
+    "#.M..M...........H.#ddggggtg",
+    "#.........WWWW.....#ddggtggg",
+    "#.M..M..g.WWWWg....#ddgggggg",
+    "#.......t.gggggt.H.#ddggggtg",
+    "#.H..H.............#ddgtgggg",
+    "########....########ddgggggg",
   ],
   mine: [
     "CCCCCCCCCCCCCCCCCC",

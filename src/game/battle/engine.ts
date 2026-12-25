@@ -7,6 +7,7 @@ import { canStepOn } from "../adventure/story";
 import { isCityZone, isWalkable } from "../helpers";
 import { perkSum } from "../player/mastery";
 import { withBestiaryBonus } from "../player/progress";
+import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, PRICE, type Art } from "./arts";
 import { blowOn, unitOf } from "./might";
@@ -17,12 +18,12 @@ import type { DamageElement, Direction, GameState, Lang, MapMonster, PlayerState
 /** What the screen has to show or say. The engine itself never touches the screen. */
 export type Happening =
   | { kind: "number"; x: number; y: number; text: string; color: string }
-  | { kind: "ground"; shape: "around" | "line" | "cone"; x: number; y: number; reach: number; angle: number; color: string; ms: number; foe?: boolean }
+  | { kind: "ground"; shape: "around" | "line" | "cone"; x: number; y: number; reach: number; angle: number; color: string; ms: number; foe?: boolean; art?: string }
   | { kind: "bolt"; art?: string; from: { x: number; y: number }; to: { x: number; y: number }; element: DamageElement; color: string; ms: number }
-  | { kind: "burst"; x: number; y: number; element: DamageElement; color: string; size: number; uid?: string }
+  | { kind: "burst"; x: number; y: number; element: DamageElement; color: string; size: number; uid?: string; art?: string }
   | { kind: "say"; uid: string; x: number; y: number; text: string }
-  | { kind: "cast"; art: Art }
-  | { kind: "swing" }
+  | { kind: "cast"; art: Art; x: number; y: number; to: { x: number; y: number } | null; angle: number }
+  | { kind: "swing"; to: { x: number; y: number } }
   | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" }
   | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
   | { kind: "aid"; art: Art; amount: number; reach: number }
@@ -44,7 +45,6 @@ const FORGET = 8000;
 /** A boss is a long fight: this much of every blow gets through, and its own weigh more. */
 const BOSS_HIDE = 0.36;
 const BOSS_ARM = 1.6;
-const OWN_STEP = 220;
 const COLORS: Record<DamageElement, string> = { physical: "#ffe9c8", fire: "#ff9a4a", ice: "#8fe3ff", energy: "#d0b0ff", earth: "#a8e05a", holy: "#ffe08a", death: "#e07ac0" };
 
 type Spot = { x: number; y: number };
@@ -167,7 +167,7 @@ class Round {
     if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4; mind.dot = undefined; }
     const done = raw > 0 ? this.harm(uid, raw, art.element) : 0;
     if (fx.drain && done > 0) this.gulp(done * 0.35);
-    this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: art.slot >= 3 ? 2 : 1, uid });
+    this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: art.slot >= 3 ? 2 : 1, uid, art: art.id });
     if (!this.get(uid)) return;
     const { now } = this;
     if (fx.dot) mind.dot = { until: now + 4200, next: now + 1000, each: unitOf(this.p) * 0.2 * fx.dot, color: art.color };
@@ -297,19 +297,19 @@ export function cast(prev: GameState, artId: string, now: number, env: Env): Cas
   for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
   if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
   if (foe) r.hero({ facing: turnOf(player, foe) });
-  r.tell({ kind: "cast", art });
+  r.tell({ kind: "cast", art, x: player.x, y: player.y, to: foe ? { x: foe.x, y: foe.y } : null, angle: foe ? angleOf(player, foe) : { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 }[player.facing] });
   r.tell({ kind: "log", tone: "combat", text: pt ? `Você lançou ${art.name}.` : `You cast ${art.name}.` });
   const at = { x: player.x, y: player.y };
   const angle = foe ? angleOf(player, foe) : 0;
   if (art.shape === "one") {
     if (art.reach <= 2) r.strike(foe!.uid, art);
-    else { const ms = 90 + far(foe!, player) * 45; r.tell({ kind: "bolt", art: art.id, from: at, to: foe!, element: art.element, color: art.color, ms }); r.after(ms, { kind: "hit", art: art.id, uid: foe!.uid, from: at }); }
+    else { const ms = 120 + far(foe!, player) * 62; r.tell({ kind: "bolt", art: art.id, from: at, to: foe!, element: art.element, color: art.color, ms }); r.after(ms, { kind: "hit", art: art.id, uid: foe!.uid, from: at }); }
   } else if (art.shape === "cone" || art.shape === "line" || art.shape === "around") {
-    r.tell({ kind: "ground", shape: art.shape, ...at, reach: art.reach, angle, color: art.color, ms: 450 });
+    r.tell({ kind: "ground", shape: art.shape, ...at, reach: art.reach, angle, color: art.color, ms: 450, art: art.id });
     for (const m of r.around(at, art.reach + 0.6)) if (covers(art.shape, at, art.reach, angle, m) && sees(at.x, at.y, m.x, m.y)) r.strike(m.uid, art);
   } else if (art.shape === "rain") {
     const ms = (fx.late ?? 0.35) * 1000;
-    r.tell({ kind: "ground", shape: "around", x: foe!.x, y: foe!.y, reach: art.reach, angle: 0, color: art.color, ms });
+    r.tell({ kind: "ground", shape: "around", x: foe!.x, y: foe!.y, reach: art.reach, angle: 0, color: art.color, ms, art: art.id });
     r.after(ms, { kind: "land", art: art.id, x: foe!.x, y: foe!.y });
   } else if (art.shape === "chain") {
     const list = [foe!];
@@ -324,7 +324,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env): Cas
     const spot = r.beside(foe!, Boolean(fx.behind));
     if (spot) r.leap(spot);
     r.hero({ facing: turnOf(r.p, foe!) });
-    if (fx.splash) { r.tell({ kind: "ground", shape: "around", x: r.p.x, y: r.p.y, reach: 2, angle: 0, color: art.color, ms: 400 }); for (const m of r.around(r.p, 2.2)) r.strike(m.uid, art); } else r.strike(foe!.uid, art);
+    if (fx.splash) { r.tell({ kind: "ground", shape: "around", x: r.p.x, y: r.p.y, reach: 2, angle: 0, color: art.color, ms: 400, art: art.id }); for (const m of r.around(r.p, 2.2)) r.strike(m.uid, art); } else r.strike(foe!.uid, art);
   } else if (art.shape === "back") {
     const near = r.around(player, 8)[0];
     const a = near ? angleOf(near, player) : { north: 0, south: Math.PI, east: -Math.PI / 2, west: Math.PI / 2 }[player.facing];
@@ -410,7 +410,7 @@ function arrive(r: Round, c: Coming): void {
     r.strike(c.uid, ARTS[c.art]);
   } else if (c.kind === "land") {
     const art = ARTS[c.art];
-    r.tell({ kind: "burst", x: c.x, y: c.y, element: art.element, color: art.color, size: 3 });
+    r.tell({ kind: "burst", x: c.x, y: c.y, element: art.element, color: art.color, size: 3, art: art.id });
     for (const m of r.around(c, art.reach + 0.25)) r.strike(m.uid, art);
   } else {
     const m = r.get(c.uid);
@@ -467,7 +467,7 @@ function hands(r: Round): void {
     const next = stepMonsterToward({ ...foe, uid: "me", x: r.p.x, y: r.p.y }, foe, r.s.monsters);
     if ((next.x !== r.p.x || next.y !== r.p.y) && canStepOn(r.p, next.x, next.y) && !stairsAt(next.x, next.y)) {
       r.hero({ x: next.x, y: next.y, facing: turnOf(r.p, next) });
-      b.step = now + (r.on("haste") ? OWN_STEP * 0.65 : OWN_STEP);
+      b.step = now + stepMs({ player: r.p, battle: b }, now);
     }
   }
   if (apart <= reach + 0.05 && seen && b.swing <= now && (b.foes[foe.uid] || b.chase === foe.uid)) {
@@ -478,7 +478,7 @@ function hands(r: Round): void {
     for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
     if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
     r.hero({ facing: turnOf(r.p, foe) });
-    r.tell({ kind: "swing" });
+    r.tell({ kind: "swing", to: { x: foe.x, y: foe.y } });
     const ms = reach > 2 ? 80 + apart * 40 : 120;
     if (reach > 2) r.tell({ kind: "bolt", from: { x: r.p.x, y: r.p.y }, to: foe, element: r.p.equippedWeapon?.element ?? "physical", color: "#ffe9b0", ms });
     r.after(ms, { kind: "hit", art: "vita", uid: foe.uid, from: { x: r.p.x, y: r.p.y }, plain: true });

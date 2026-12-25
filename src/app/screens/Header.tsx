@@ -1,3 +1,4 @@
+import { deepAble, setPicture, usePicture } from "../look";
 import { goldFromStacks } from "../../game/player/coins";
 import { getZoneName } from "../../game/helpers";
 import { skyName } from "../../game/player/light";
@@ -16,6 +17,7 @@ export function Header({ app }: { app: App }) {
     currentZone, switchMusic, openJourney, openSkills,
   } = app;
   const wide = useWide();
+  const picture = usePicture();
 
   return (
     <>
@@ -141,6 +143,11 @@ export function Header({ app }: { app: App }) {
           >
             {sfxEnabled ? "SFX: ON" : "SFX: OFF"}
           </button>
+          {deepAble() ? (
+            <button type="button" className="btn btn-compact" data-testid="picture-toggle" onClick={() => setPicture(picture === "deep" ? "classic" : "deep")}>
+              {lang === "pt" ? "Visual" : "Look"}: {picture === "deep" ? "2.5D" : lang === "pt" ? "Clássico" : "Classic"}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-compact" data-testid="music-toggle" onClick={() => switchMusic(!musicEnabled)}>
             {lang === "pt" ? "Música" : "Music"}: {musicEnabled ? "ON" : "OFF"}
           </button>

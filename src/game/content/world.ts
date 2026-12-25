@@ -20,10 +20,10 @@ export interface NpcDef {
 }
 
 export const NPCS: NpcDef[] = [
-  { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 6, 9) },
-  { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 2, 10) },
-  { id: "ines", name: "Scholar Ines", namePt: "Professora Inês", aliases: ["ines", "professora", "scholar"], ...at("vale", 7, 7) },
-  { id: "rurik", name: "Watchman Rurik", namePt: "Vigia Rurik", aliases: ["rurik", "vigia", "guarda", "watchman"], ...at("vale", 10, 7) },
+  { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 9, 11) },
+  { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 8, 16) },
+  { id: "ines", name: "Scholar Ines", namePt: "Professora Inês", aliases: ["ines", "professora", "scholar"], ...at("vale", 15, 12) },
+  { id: "rurik", name: "Watchman Rurik", namePt: "Vigia Rurik", aliases: ["rurik", "vigia", "guarda", "watchman"], ...at("vale", 20, 7) },
   { id: "borin", name: "Borin the Smith", namePt: "Borin, o Ferreiro", aliases: ["borin", "ferreiro", "smith"], ...at("mine", 14, 1) },
   { id: "sela", name: "Sister Sela", namePt: "Irmã Sela", aliases: ["sela", "irma", "sister"], ...at("swamp", 1, 1) },
   { id: "aldemar", name: "King Aldemar", namePt: "Rei Aldemar", aliases: ["aldemar", "rei", "fantasma", "king", "ghost"], ...at("crypt", 4, 1) },
@@ -32,7 +32,7 @@ export const NPCS: NpcDef[] = [
   { id: "brisa", name: "Captain Brisa", namePt: "Capitã Brisa", aliases: ["brisa", "capita", "capita brisa", "captain"], ...at("dock_vale", 3, 3) },
   { id: "olavo", name: "Olavo of the Lighthouse", namePt: "Olavo do Farol", aliases: ["olavo", "faroleiro"], ...at("greyport", 3, 4) },
   { id: "iris", name: "Iris of Last Port", namePt: "Íris do Último Porto", aliases: ["iris"], ...at("lastport", 3, 4) },
-  { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 5, 9).x, at("vale", 5, 9).y) },
+  { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 9, 14).x, at("vale", 9, 14).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
 ];
@@ -87,19 +87,19 @@ function wildlife(): Spawn[] {
 const beyond = (uid: string, templateId: string, place: PlaceId, x: number, y: number): Spawn => ({ uid, templateId, ...turnSpot(at(place, x, y).x, at(place, x, y).y) });
 
 export const INITIAL_SPAWNS: Spawn[] = [
-  spawn("m1", "rat", "vale", 12, 9),
-  spawn("m2", "rat", "vale", 15, 9),
-  spawn("m3", "snake", "vale", 16, 10),
-  spawn("m4", "snake", "vale", 14, 11),
-  spawn("m5", "wolf", "vale", 10, 2),
-  spawn("m6", "wolf", "vale", 10, 4),
-  spawn("m7", "rotworm", "vale", 2, 4),
-  spawn("m8", "rotworm", "vale", 2, 2),
-  spawn("m9", "dwarf", "vale", 6, 1),
-  spawn("m10", "dwarf", "vale", 6, 3),
-  spawn("m11", "orc", "vale", 13, 1),
-  spawn("m12", "orc_spearman", "vale", 16, 2),
-  spawn("m13", "orc", "vale", 14, 3),
+  spawn("m1", "rat", "vale", 22, 9),
+  spawn("m2", "rat", "vale", 25, 9),
+  spawn("m3", "snake", "vale", 26, 10),
+  spawn("m4", "snake", "vale", 24, 11),
+  spawn("m5", "wolf", "vale", 20, 2),
+  spawn("m6", "wolf", "vale", 20, 4),
+  spawn("m7", "rotworm", "vale", 12, 4),
+  spawn("m8", "rotworm", "vale", 12, 2),
+  spawn("m9", "dwarf", "vale", 16, 1),
+  spawn("m10", "dwarf", "vale", 16, 3),
+  spawn("m11", "orc", "vale", 23, 1),
+  spawn("m12", "orc_spearman", "vale", 26, 2),
+  spawn("m13", "orc", "vale", 24, 3),
 
   spawn("n1", "dwarf_soldier", "mine", 4, 8),
   spawn("n2", "dwarf_soldier", "mine", 7, 3),

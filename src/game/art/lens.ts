@@ -1,0 +1,34 @@
+import { MAP_H, MAP_W, VIEW_H, VIEW_W, cameraAt, isDeep, isRoom, isTurned } from "../content/data";
+import { DEEP_Y, TURNED_Y, WORLD_H } from "../content/atlas";
+
+/**
+ * How the world is looked at. The classic picture shows 18 by 12 tiles from straight above. The 2.5D one
+ * looks down at an angle and from farther away: tiles are shorter than they are wide, by `k`.
+ */
+export const lens = { deep: false, w: VIEW_W, h: VIEW_H, k: 1 };
+/** Sine of the angle the 2.5D camera looks down at. */
+export const TILT = 0.755;
+/** Standing things look short from above; they are made taller by this much. */
+export const LEAN = 1 / Math.sqrt(1 - TILT * TILT);
+const FAR = 24;
+
+export function useLens(deep: boolean, y: number): void {
+  const close = isRoom(Math.round(y));
+  lens.deep = deep;
+  lens.w = deep && !close ? FAR : VIEW_W;
+  lens.h = (lens.w * VIEW_H) / VIEW_W;
+  lens.k = deep ? TILT : 1;
+}
+/** Rows of tiles that fit in the picture. */
+export const rowsSeen = (): number => lens.h / lens.k;
+
+/** The corner of the picture around a spot, in tiles. */
+export function cornerAt(x: number, y: number): { x: number; y: number } {
+  if (!lens.deep) return cameraAt(x, y);
+  const row = Math.round(y);
+  const high = rowsSeen();
+  if (isRoom(row)) { const room = cameraAt(x, y); return { x: room.x, y: room.y - (high - VIEW_H) / 2 }; }
+  const [top, bottom] = isTurned(row) ? [TURNED_Y, MAP_H] : isDeep(row) ? [DEEP_Y, TURNED_Y] : [0, WORLD_H];
+  const clamp = (value: number, from: number, to: number) => Math.max(from, Math.min(to, value));
+  return { x: clamp(x + 0.5 - lens.w / 2, 0, MAP_W - lens.w), y: clamp(y + 0.5 - high / 2, top, bottom - high) };
+}

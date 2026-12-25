@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import { VIEW_H, VIEW_W, inSight, stairsAt } from "../../game/content/data";
+import { inSight, stairsAt } from "../../game/content/data";
 import { routeTo } from "../../game/adventure/guide";
 import { thingAt } from "../../game/adventure/mysteries";
+import { lens } from "../../game/art/lens";
 import { view } from "../../game/art/render";
 import { GATHER_NODES } from "../../game/player/gathering";
 import { pathTo } from "../../game/player/pathing";
@@ -9,7 +10,7 @@ import { canStepOn } from "../../game/adventure/story";
 import { threatColor } from "../../game/player/progress";
 import { MONSTERS, npcAt } from "../../game/content/data";
 import { unlockAudio } from "../../game/audio/sfx";
-import { WALK_STEP_MS } from "../../game/ui/heldWalk";
+import { stepMs } from "../../game/player/pace";
 import type { Direction } from "../../game/types";
 import { windowInTheWay } from "./useWide";
 import type { State } from "./useGameState";
@@ -42,10 +43,16 @@ export function useMouse(app: State & Walking) {
 
   const tileOf = (e: MouseEvent<HTMLElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    const col = ((e.clientX - box.left) / box.width) * VIEW_W;
-    const row = ((e.clientY - box.top) / box.height) * VIEW_H;
-    if (col < 0 || row < 0 || col >= VIEW_W || row >= VIEW_H) return null;
-    return { x: Math.floor(view.x + col), y: Math.floor(view.y + row) };
+    const col = ((e.clientX - box.left) / box.width) * lens.w;
+    const row = ((e.clientY - box.top) / box.height) * (lens.h / lens.k);
+    if (col < 0 || row < 0 || col >= lens.w || row >= lens.h / lens.k) return null;
+    const [x, y] = [view.x + col, view.y + row];
+    // Bodies stand up in the 2.5D picture: a click on the chest of a monster is a click on the monster.
+    if (lens.deep) {
+      const near = gameRef.current.monsters.map((m) => ({ m, dx: Math.abs(m.x + 0.5 - x), up: m.y + 0.95 - y })).filter(({ dx, up }) => dx < 0.6 && up > -0.2 && up < 1.7).sort((a, b) => a.dx + Math.abs(a.up - 0.6) - b.dx - Math.abs(b.up - 0.6))[0];
+      if (near) return { x: near.m.x, y: near.m.y };
+    }
+    return { x: Math.floor(x), y: Math.floor(y) };
   };
 
   /** Loot on the tile, unless a monster stands on it. */
@@ -111,13 +118,14 @@ export function useMouse(app: State & Walking) {
       const dir = path.shift();
       if (!dir) return arrived();
       if (before.player.dead || windowInTheWay()) return;
+      const long = stepMs(before);
       runActionRef.current({ type: "move", dir, steps: 1, quiet: quiet || path.length > 0 });
       const { player: now } = gameRef.current;
       const [moved, jumped] = [now.x !== before.player.x || now.y !== before.player.y, Math.abs(now.x - before.player.x) + Math.abs(now.y - before.player.y) > 1];
       if (!moved && path.length > 0) return;
       // Stairs put one elsewhere: what is left of this path belongs to the other floor.
       if (jumped) return arrived();
-      if (path.length > 0) timer.current = window.setTimeout(walk, WALK_STEP_MS);
+      if (path.length > 0) timer.current = window.setTimeout(walk, long);
       else arrived();
     };
     walk();
@@ -144,7 +152,7 @@ export function useMouse(app: State & Walking) {
       // The far half of what is in sight is planned again, once it can be seen better.
       const stop = route[stairs === last || out < 0 ? last : Math.max(0, Math.ceil(last * 0.6))];
       const path = stop && pathTo(player, monsters, stop.x, stop.y);
-      if (path) follow(path, () => { timer.current = window.setTimeout(next, WALK_STEP_MS); }, true);
+      if (path) follow(path, () => { timer.current = window.setTimeout(next, stepMs(gameRef.current)); }, true);
     };
     // The map closes first, or it would be in the way.
     timer.current = window.setTimeout(next, 60);
