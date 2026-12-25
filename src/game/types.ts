@@ -616,6 +616,9 @@ export interface ProgressState {
   arts?: number[];
   /** How far each spell has grown, by its id. Every trail keeps its own. */
   ranks?: Record<string, number>;
+  /** Spells of no trail: those the character has, and the one on each of the two keys. */
+  owned?: string[];
+  worn?: string[];
   /** The character stands still in a fight and does not walk after the target. */
   stand?: boolean;
   /** Which map this character knows. The world was laid out anew for the second one. */
@@ -843,6 +846,8 @@ export type GameAction =
   /** A spell of the bar, by its id. */
   | { type: "art"; id: string; at?: { x: number; y: number } }
   | { type: "art_rank"; id: string }
+  | { type: "special_buy"; id: string }
+  | { type: "special_wear"; id: string }
   | { type: "art_reset" }
   | { type: "chase_mode" }
   | { type: "guard_mode"; up?: boolean }

@@ -1,4 +1,4 @@
-import { artsOf, VITA, type Art } from "../battle/arts";
+import { SPECIALS, artsOf, VITA, type Art } from "../battle/arts";
 import { soundKey } from "./powerWords";
 import type { BranchId } from "../types";
 
@@ -6,8 +6,9 @@ import type { BranchId } from "../types";
 const HEARD: Record<string, string[]> = {
   Vita: ["vida", "fita", "evita", "cura", "curar", "heal"], Titan: ["titã", "titans"], Lumen: ["lume", "lúmen", "human"], Égide: ["egidio", "agile", "e gide"], Rubra: ["rubro", "ruby"],
   Flama: ["fama", "chama", "flame", "bola de fogo", "fireball"], Fulgor: ["fulgo", "vulgar"], Vórtex: ["vortice", "vortex"], Cicuta: ["sicuta", "secuta"], Umbra: ["ombra", "um bra", "sombra"], Anátema: ["anatema", "ana tema"],
+  Gêmeo: ["gemeos", "gemea"], Cronos: ["chronos", "quronos"], Leviatã: ["leviata", "leviathan"], Draco: ["drago", "dragon"], Lupus: ["lupos", "lopes"], Ursa: ["urso", "bolsa"], Quimera: ["quimeira", "chimera"], Corvos: ["corvo"],
   Nexus: ["nexo", "lexus"], Sagita: ["sagitta", "sagitario", "sagita"], Trinca: ["trinta"], Presa: ["pressa"], Bote: ["bot", "boti"], Leque: ["lek", "leck"], Zênite: ["zenit", "senite"],
-  Oráculo: ["oracle"], Faísca: ["fa isca"], Juízo: ["juizo"], Fênix: ["fenix", "phoenix"], Ceifa: ["seifa", "safe"], Liana: ["diana", "leana"], Flora: ["flor"], Machado: ["machados"], Pacto: ["impacto"],
+  Oráculo: ["oracle"], Faísca: ["fa isca"], Juízo: ["juizo"], Fênix: ["fenix", "phoenix"], Ceifa: ["seifa", "safe"], Flora: ["flor"], Machado: ["machados"], Pacto: ["impacto"],
 };
 function apart(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -23,7 +24,7 @@ export function hearArt(text: string, branch: BranchId, loose = false): Art | nu
   const said = text.trim().replace(/^(?:lan[cç]ar|conjurar|usar|cast|use)\s+/i, "");
   const words = said.split(/\s+/).filter(Boolean);
   if (words.length === 0 || words.length > 3) return null;
-  const list = [...artsOf(branch), VITA];
+  const list = [...artsOf(branch), VITA, ...SPECIALS.map(({ art }) => art)];
   const heard = [said, ...(words.every((word) => soundKey(word) === soundKey(words[0])) ? [words[0]] : [])].map(soundKey);
   const exact = list.find((art) => [art.name, ...(HEARD[art.name] ?? [])].some((name) => heard.includes(soundKey(name))));
   if (exact || !loose || words.length > 1) return exact ?? null;

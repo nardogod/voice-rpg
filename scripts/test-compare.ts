@@ -2,7 +2,8 @@ import { compareGear } from "../src/game/combat/compareGear.ts";
 import { combatStats } from "../src/game/combat/stats.ts";
 import { gearFits } from "../src/game/combat/weapons.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
-import { applyEquip, createInitialState, slotForItem } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { applyEquip, slotForItem } from "../src/game/helpers.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 
 let failed = 0;

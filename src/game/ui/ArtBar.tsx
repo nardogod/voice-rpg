@@ -3,12 +3,13 @@ import { HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { blockChance } from "../battle/might";
-import { artPoints, battleOf, guarding, kit } from "../battle/state";
+import { artPoints, battleOf, guarding, kit, specials } from "../battle/state";
 import { ITEMS } from "../content/data";
 import { ItemIcon } from "../art/icons";
 import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
 
+const KEYS: Record<number, string> = { 9: "Z", 10: "X" };
 /** The nine keys of the free combat, with the wait of each one winding down over its picture. */
 export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: { game: GameState; lang: Lang; onCast: (id: string) => void; onAim: (id: string | null) => void; onBook: () => void; onChase: () => void; onGuard: () => void }) {
   const pt = lang === "pt";
@@ -27,16 +28,19 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
   }, [running]);
   return (
     <div className="art-bar" data-testid="art-bar">
-      {kit(game.player).map((art, slot) => {
-        if (!art) return <span key={slot} className="art-slot is-shut"><kbd>{slot + 1}</kbd><small>{pt ? "Nível" : "Level"} {OPENS[PLACES[slot]]}</small></span>;
+      {[...kit(game.player), ...specials(game.player)].map((art, slot) => {
+        const key = KEYS[slot] ?? String(slot + 1);
+        // The two rare places only show once there is something to put there.
+        if (!art && slot > HEAL_SLOT) return null;
+        if (!art) return <span key={slot} className="art-slot is-shut"><kbd>{key}</kbd><small>{pt ? "Nível" : "Level"} {OPENS[PLACES[slot]]}</small></span>;
         const cost = Math.max(1, Math.round(game.player.maxMana * PRICE[art.slot]));
         const rest = Math.max(0, (ready[art.id] ?? 0) - now);
         const pause = art.slot !== HEAL_SLOT && art.shape !== "self" ? Math.max(0, breath - now) : 0;
         const share = Math.max(rest / (art.wait * 1000), pause > rest ? pause / BREATH : 0);
         return (
-          <button key={slot} type="button" className={`art-slot${rest > 0 ? " is-waiting" : ""}${game.player.mana < cost ? " is-dry" : ""}${wanted === art.id ? " is-wanted" : ""}`} data-testid={`art-${slot + 1}`}
+          <button key={slot} type="button" className={`art-slot${art.slot > HEAL_SLOT ? " is-rare" : ""}${rest > 0 ? " is-waiting" : ""}${game.player.mana < cost ? " is-dry" : ""}${wanted === art.id ? " is-wanted" : ""}`} data-testid={`art-${slot + 1}`}
             title={`${art.name}: ${art.text[lang]} (${shapeName(art, lang)}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
-            <kbd>{slot + 1}</kbd>
+            <kbd>{key}</kbd>
             <span className="art-face">
               <ArtIcon id={art.id} size={40} />
               {share > 0 ? <i style={{ height: `${Math.min(1, share) * 100}%` }} /> : null}

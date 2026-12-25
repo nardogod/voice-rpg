@@ -1,4 +1,4 @@
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { parseCommand, type ParseContext } from "../src/game/voice/parser.ts";
 import { createSpeechTurn } from "../src/game/voice/speech.ts";
 import type { ParsedCommand } from "../src/game/types.ts";

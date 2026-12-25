@@ -81,7 +81,7 @@ check((await phone.enterAccount("Nardo", "nova1")) === null && levels() === "Tho
 // A new season: what the server kept from the old one stays behind, on a device that was in and on a new one.
 await db.exec("update voice_accounts set data = data - 'season', rev = rev + 1 where key = 'nardo'");
 phone = await open("phone");
-check(phone.cloudState().phase === "in" && levels() === "" && (disk.get("voice-rpg-before-act-1") ?? "").includes("Thor"), "characters of the old season stay behind, with a copy", levels());
+check(phone.cloudState().phase === "in" && levels() === "" && (disk.get("voice-rpg-before-season-2") ?? "").includes("Thor"), "characters of the old season stay behind, with a copy", levels());
 let laptop = await open("laptop");
 check((await laptop.enterAccount("Nardo", "nova1")) === null && levels() === "", "a new device does not bring them back either", levels());
 make("Novo");

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { SpellIcon } from "../art/spellIcons";
+import { FORMS } from "../battle/arts";
 import { battleOf } from "../battle/state";
 import type { GameState, Lang } from "../types";
 
@@ -11,10 +12,11 @@ const rows = (list: Row[], now: number): Buff[] => list.flatMap(([id, until, ico
 
 /** Everything working on the character right now, with the seconds left. */
 export function buffsOf(game: GameState, now = Date.now()): Buff[] {
-  const { buffs: b, curses: c, dot } = battleOf(game);
+  const { buffs: b, curses: c, dot, form } = battleOf(game);
   const light = game.player.light;
   return [
     ...rows([
+      ["form", form?.until, "grove_beast", form ? `Forma: ${FORMS[form.id].names.pt}` : "", form ? `Form: ${FORMS[form.id].names.en}` : ""],
       ["shield", b.shield, "guard", "Proteção", "Guard"], ["reflect", b.reflect, "mirror_wall", "Devolve dano", "Reflects damage"], ["rage", b.rage, "battle_cry", "Dano maior", "More damage"],
       ["haste", b.haste, "quick_hands", "Mais rápido", "Faster"], ["undying", b.undying, "last_breath", "Não morre", "Cannot die"], ["regen", b.regen, "renew", "Regeneração", "Regeneration"],
       ["hide", b.hide, "vanish", "Escondido", "Hidden"], ["next", b.next, "steady_aim", "Próximo golpe forte", "Next blow is heavy"],

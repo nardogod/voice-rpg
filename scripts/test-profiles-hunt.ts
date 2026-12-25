@@ -1,4 +1,4 @@
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { claimHunt, startHunt } from "../src/game/adventure/dungeons.ts";
 import { createCharacterProfile, listProfiles, switchCharacterProfile } from "../src/game/player/profiles.ts";
 import {
@@ -54,7 +54,7 @@ withMemoryStorage();
 
 localStorage.setItem(
   SAVE_KEY,
-  JSON.stringify({ season: 1,
+  JSON.stringify({ season: 2,
     depot: [{ id: "chain_armor", qty: 1 }],
     selectedVocation: "knight",
     selectedBranch: "guardian",

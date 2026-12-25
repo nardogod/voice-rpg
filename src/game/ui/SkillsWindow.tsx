@@ -3,6 +3,7 @@ import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
 import { useEffect } from "react";
 import { ArtBook } from "./ArtBook";
+import { SpecialBook } from "./SpecialBook";
 import { stillTaught } from "../player/spells";
 import { MasteryBoard } from "./MasteryBoard";
 import { openPerks } from "../player/mastery";
@@ -58,7 +59,7 @@ export function SkillsWindow({
   onClose,
   onLearn,
   fighting,
-  onArts, onRank, onReset,
+  onArts, onRank, onReset, onSpecial,
   onPerk,
 }: {
   tab: SkillsTab;
@@ -73,6 +74,7 @@ export function SkillsWindow({
   onArts: (picks: (number | undefined)[]) => void;
   onRank: (id: string) => void;
   onReset: () => void;
+  onSpecial: (id: string, buy: boolean) => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {
   const pt = lang === "pt";
@@ -185,6 +187,7 @@ export function SkillsWindow({
     return (
       <>
         <ArtBook player={player} lang={lang} fighting={fighting} onPick={onArts} onRank={onRank} onReset={onReset} />
+        <SpecialBook player={player} lang={lang} fighting={fighting} inVillage={inVillage} onSpecial={onSpecial} />
         <h3 className="skill-section">{pt ? "Outras magias" : "Other spells"}</h3>
         {known.map(row)}
         {next.map(row)}

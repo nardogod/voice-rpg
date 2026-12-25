@@ -7,7 +7,8 @@ import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, t
  */
 export * from "./atlas";
 
-export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina";
+export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina"
+  | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 
 export interface NpcDef {
   id: NpcId;
@@ -35,6 +36,17 @@ export const NPCS: NpcDef[] = [
   { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 32, 27).x, at("vale", 32, 27).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
+  // Whoever keeps a shop in the city stands in front of it: see shops.ts.
+  { id: "duarte", name: "Duarte the Merchant", namePt: "Duarte, o Mercador", aliases: ["duarte", "mercador", "merchant"], ...at("vale", 25, 35) },
+  { id: "livia", name: "Livia the Alchemist", namePt: "Lívia, a Alquimista", aliases: ["livia", "alquimista", "alchemist", "pocoes"], ...at("vale", 28, 35) },
+  { id: "caio", name: "Caio the Mapmaker", namePt: "Caio, o Cartógrafo", aliases: ["caio", "cartografo", "mapmaker"], ...at("vale", 22, 35) },
+  { id: "dalva", name: "Dalva of the Forge", namePt: "Dalva da Forja", aliases: ["dalva", "ferreira", "ferreiro", "forja", "smith"], ...at("vale", 38, 36) },
+  { id: "tomas", name: "Tomas the Craftsman", namePt: "Tomás, o Artesão", aliases: ["tomas", "artesao", "oficina", "craftsman"], ...at("vale", 44, 36) },
+  { id: "greta", name: "Greta, Hunt Master", namePt: "Greta, Mestra de Caça", aliases: ["greta", "mestre de caca", "caca", "hunt"], ...at("vale", 52, 30) },
+  { id: "joana", name: "Joana, Head Gatherer", namePt: "Joana, Mestra da Coleta", aliases: ["joana", "coleta", "coletora", "gatherer"], ...at("vale", 40, 42) },
+  { id: "elias", name: "Elias, Spell Master", namePt: "Elias, Mestre de Magias", aliases: ["elias", "mago", "magias", "spell"], ...at("vale", 53, 8) },
+  { id: "otto", name: "Otto of the Depot", namePt: "Otto do Depot", aliases: ["otto", "depot", "armazem", "deposito"], ...at("vale", 31, 36) },
+  { id: "aurora", name: "Priestess Aurora", namePt: "Sacerdotisa Aurora", aliases: ["aurora", "sacerdotisa", "priestess"], ...at("vale", 8, 8) },
 ];
 const npcTiles = new Map(NPCS.map((npc) => [`${npc.x},${npc.y}`, npc]));
 export const npcAt = (x: number, y: number): NpcDef | null => npcTiles.get(`${x},${y}`) ?? null;

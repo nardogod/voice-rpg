@@ -12,6 +12,8 @@ import { buildItemIcon } from "./itemIcons";
 import { isCityZone } from "../helpers";
 import { npcSprite } from "./npcArt";
 import { passersBy } from "./crowd";
+import { SHOPS } from "../content/shops";
+import { signSpot, signSprite } from "./signs";
 import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
 import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
@@ -23,8 +25,9 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { battleOf, type Zone } from "../battle/state";
-import { ARTS } from "../battle/arts";
+import { battleOf, formOf, type Zone } from "../battle/state";
+import { ARTS, FORMS } from "../battle/arts";
+import type { PresencePacket } from "../online/multiplayer";
 import type { World3 } from "../art3d/world";
 import type { Block, Look } from "../art3d/figure";
 import { LOOKOUTS, LOST_PAGES, hasFound, riddleOf } from "../adventure/explore";
@@ -253,7 +256,28 @@ function drawShadow(ctx: CanvasRenderingContext2D, px: number, py: number, width
   glow(ctx, px + 16, py + 30, width * 0.8, "#140c20", 0.75, 0.42);
 }
 
-const monsterFrame = (m: MapMonster, moving: boolean, now: number) => (moving ? 2 : 0) + (Math.floor(now / (moving ? 110 : 420) + m.x) % 2);
+/** Stands and breathes, or walks: one leg, together, the other leg, together. Two steps in a row would look like sliding. */
+const GAIT = [2, 0, 3, 0];
+const frameOf = (seed: number, moving: boolean, now: number) => (moving ? GAIT[Math.floor(now / 95 + seed * 1.7) % 4] : Math.floor(now / 420 + seed) % 2);
+/** Every step lifts the body a little, so that those without legs move too. */
+const bob = (seed: number, moving: boolean, now: number) => (moving ? Math.abs(Math.sin((now / 190 + seed * 0.85) * Math.PI)) * 0.075 : 0);
+const monsterFrame = (m: MapMonster, moving: boolean, now: number) => frameOf(m.uid.length + (m.uid.charCodeAt(m.uid.length - 1) % 7), moving, now);
+const formNow = (state: GameState, wall: number) => formOf(battleOf(state), wall);
+let lastWest = false;
+/** The character in its own body, or in the one it has taken. */
+function heroSprite(state: GameState, player: PlayerState, moving: boolean, now: number, blow = -1): { sprite: HTMLCanvasElement; size: number } {
+  const form = formNow(state, Date.now());
+  if (player.facing === "west" || player.facing === "east") lastWest = player.facing === "west";
+  if (!form) return { sprite: playerSprite(player, moving, now, blow), size: 1 };
+  return { sprite: monsterSprite(form.look, blow >= 0 && blow < 1 ? 2 : frameOf(0, moving, now), lastWest), size: form.size };
+}
+/** A friend may be a beast for a while as well. */
+const peerLook = (peer: PresencePacket, moving: boolean, now: number): { sprite: HTMLCanvasElement; size: number } => {
+  const form = peer.form ? FORMS[peer.form] : null;
+  return form ? { sprite: monsterSprite(form.look, frameOf(1, moving, now), peer.facing === "west"), size: form.size } : { sprite: playerSprite(peerToPlayerState(peer), moving, now), size: 1 };
+};
+const petSprite = (state: GameState, pet: { look: string; west?: boolean; id: string }, moving: boolean, now: number) =>
+  pet.look === "me" ? playerSprite({ ...state.player, facing: pet.west ? "west" : "east" }, moving, now) : monsterSprite(pet.look, frameOf(pet.id.length, moving, now), Boolean(pet.west));
 
 function playerPose(moving: boolean, now: number): Pose {
   if (moving) return (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(now / 115) % 4];
@@ -295,7 +319,8 @@ function drawMonster(
     }
   }
   const sprite = monsterSprite(m.templateId, monsterFrame(m, at.moving, now), facingWest);
-  chip(`m:${m.uid}`, sprite, px, py, facingWest ? 1 : -1, m.maxHp, now);
+  const hop = snap(bob(m.uid.length, at.moving, now) * TILE_PX);
+  chip(`m:${m.uid}`, sprite, px, py - hop, facingWest ? 1 : -1, m.maxHp, now);
   drawShadow(ctx, px, py, 26);
   if (m.rare) {
     // A golden rim around the body and a ring on the ground: rare at first sight, by day and by night.
@@ -310,11 +335,11 @@ function drawMonster(
     ctx.save();
     ctx.shadowColor = "#ffd23a";
     ctx.shadowBlur = 7 * SHARP * pulse;
-    drawSprite(ctx, sprite, left, top);
-    drawSprite(ctx, sprite, left, top);
+    drawSprite(ctx, sprite, left, top - hop);
+    drawSprite(ctx, sprite, left, top - hop);
     ctx.restore();
   }
-  drawStanding(ctx, sprite, px, py);
+  drawStanding(ctx, sprite, px, py - hop);
   if (hurt > 0) drawFlash(ctx, sprite, px + 16 - wideOf(sprite) / 2, py + 32 - tallOf(sprite), hurt);
 }
 
@@ -604,6 +629,8 @@ function drawBanner(ctx: CanvasRenderingContext2D, zone: string, name: string, n
 }
 
 function drawNpc(ctx: CanvasRenderingContext2D, npc: NpcDef, now: number): void {
+  const shop = SHOPS[npc.id];
+  if (shop) { const at = signSpot(npc); drawStanding(ctx, signSprite(shop.service), at.x * TILE_PX, at.y * TILE_PX); }
   const sprite = npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2);
   if (npc.id === "aldemar") ctx.globalAlpha = 0.72 + Math.sin(now / 600) * 0.12;
   drawStanding(ctx, sprite, npc.x * TILE_PX, npc.y * TILE_PX);
@@ -1004,11 +1031,12 @@ export function renderWorld(
     for (const { m, at } of monstersAt) {
       if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
     }
-    for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; drawStanding(ctx, monsterSprite(pet.look, Math.floor(now / 200) % 2, Boolean(pet.west)), pet.x * TILE_PX, pet.y * TILE_PX); ctx.globalAlpha = 1; }
+    for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; drawStanding(ctx, petSprite(state, pet, true, now), pet.x * TILE_PX, pet.y * TILE_PX); ctx.globalAlpha = 1; }
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
-    if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.hunt ? { ...state.player, afk: true } : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
+    if (rowOf(playerAt.y) === y && formNow(state, wall)) { const { sprite } = heroSprite(state, state.player, playerAt.moving, now); drawStanding(ctx, sprite, playerAt.x * TILE_PX, playerAt.y * TILE_PX - snap(bob(0, playerAt.moving, now) * TILE_PX)); }
+    else if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.hunt ? { ...state.player, afk: true } : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
   }
 
   for (const { at, light } of [{ at: playerAt, light: state.player.light }, ...peersAt.map(({ peer, at }) => ({ at, light: peer.light }))]) {
@@ -1235,14 +1263,15 @@ export function renderDeep(
   const digging = state.player.dig ? GATHER_NODES.find((node) => node.id === state.player.dig!.node) : undefined;
   const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player;
   const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
-  looks.push({ key: "me", sprite: playerSprite(me, playerAt.moving, now, swing), x: playerAt.x + toward.x / TILE_PX + shake(pain), y: playerAt.y + toward.y / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
-  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, sprite: playerSprite(peerToPlayerState(peer), at.moving, now), x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
-  for (const { pet, at } of petsAt) looks.push({ key: pet.id, sprite: monsterSprite(pet.look, (at.moving ? 2 : 0) + (Math.floor(now / 130) % 2), Boolean(pet.west)), x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99, lift: pet.look === "vault_bat" ? 0.5 : 0 });
+  looks.push({ key: "me", ...heroSprite(state, me, playerAt.moving, now, swing), lift: bob(0, playerAt.moving, now) * (formNow(state, wall) ? 1 : 0), x: playerAt.x + toward.x / TILE_PX + shake(pain), y: playerAt.y + toward.y / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
+  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, ...peerLook(peer, at.moving, now), x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
+  for (const { pet, at } of petsAt) looks.push({ key: pet.id, sprite: petSprite(state, pet, at.moving, now), x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99, lift: (pet.look === "vault_bat" ? 0.5 : 0) + bob(pet.id.length, at.moving, now) });
   for (const { m, at } of monstersAt) {
     const hurt = sting(`m:${m.uid}`, m.hp, now);
     const lean = leaning.get(m.uid) ?? STILL;
-    looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
+    looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, lift: bob(m.uid.length, at.moving, now), flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
   }
+  for (const npc of people) { const shop = SHOPS[npc.id]; if (shop) looks.push({ key: `sign${npc.id}`, sprite: signSprite(shop.service), ...signSpot(npc), size: 0.8 }); }
   for (const npc of people) looks.push({ key: `n${npc.id}`, sprite: npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2), x: npc.x, y: npc.y, alpha: npc.id === "aldemar" ? 0.72 : 1 });
   if (isCityZone(state.player.x, state.player.y)) for (const { id, x, y, sprite } of passersBy(onScreen, wall)) looks.push({ key: id, sprite, x, y });
   const blocks: Block[] = [];

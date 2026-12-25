@@ -1,4 +1,7 @@
 import { useEffect, useRef, type MouseEvent } from "react";
+import { SHOPS } from "../content/shops";
+import { signUrl } from "../art/signs";
+import { useMapZoom } from "./mapZoom";
 import { MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, isTurned, sizeOf, zoneAt } from "../content/data";
 import { getZoneName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
@@ -25,13 +28,17 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   const floor = (below ? floorBounds(player.x, player.y) : null) ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
   const { x: left, y: top, w, h } = floor;
 
+  const { view, cell, atWhole, atNearest, step, show, hand } = useMapZoom(w, h, { x: player.x - left, y: player.y - top }, below);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" || event.key.toLowerCase() === "m") onClose();
+      if (event.key === "+" || event.key === "=") step(1);
+      if (event.key === "-") step(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, step]);
   useEffect(() => {
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
@@ -44,10 +51,14 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   for (let y = top; y < top + h; y += 1) {
     for (let x = left; x < left + w; x += 1) {
       const text = LANDMARKS[TILE_GRID[y][x]];
+      // Where the shops have signs of their own, a letter would only be in the way.
+      if (text === "M" && NPCS.some((npc) => SHOPS[npc.id] && Math.abs(npc.x - x) < 12 && Math.abs(npc.y - y) < 12)) continue;
       if (text && isSeen(player, x, y)) marks.push({ x, y, kind: "place", text });
     }
   }
-  for (const npc of NPCS.filter((npc) => here(npc) && isSeen(player, npc.x, npc.y))) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
+  const met = NPCS.filter((npc) => here(npc) && isSeen(player, npc.x, npc.y));
+  const shops = met.filter((npc) => SHOPS[npc.id]);
+  for (const npc of met.filter((npc) => !SHOPS[npc.id])) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
   for (const spot of visibleSpots(player).filter((spot) => here(spot) && isSeen(player, spot.x, spot.y))) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });
   for (const m of game.monsters) if (m.hp > 0 && here(m) && isSeen(player, m.x, m.y)) marks.push({ x: m.x, y: m.y, kind: "monster", text: "" });
   for (const stone of game.gravestones) if (stone.items.length > 0 && here(stone)) marks.push({ x: stone.x, y: stone.y, kind: "grave", text: "†" });
@@ -83,7 +94,14 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
           </button>
         </div>
         <div className="world-body">
-        <div className="world-sheet" style={{ aspectRatio: `${w} / ${h}`, maxWidth: `calc((100dvh - 190px) * ${w / h})` }} data-testid="world-sheet" onClick={walk}>
+        <div className="world-frame">
+        <div className="world-zoom">
+          <button type="button" className="btn btn-compact" data-testid="map-in" disabled={atNearest} title={pt ? "Aproximar (+)" : "Zoom in (+)"} aria-label={pt ? "Aproximar" : "Zoom in"} onClick={() => step(1)}>+</button>
+          <button type="button" className="btn btn-compact" data-testid="map-out" disabled={atWhole} title={pt ? "Afastar (−)" : "Zoom out (−)"} aria-label={pt ? "Afastar" : "Zoom out"} onClick={() => step(-1)}>−</button>
+          <button type="button" className="btn btn-compact" data-testid="map-me" title={pt ? "Onde eu estou" : "Where I am"} onClick={() => show(player.x - left, player.y - top)}>{pt ? "Eu" : "Me"}</button>
+        </div>
+        <div className="world-view" ref={view} {...hand}>
+        <div className="world-sheet" style={{ width: w * cell, height: h * cell }} data-testid="world-sheet" onClick={walk}>
           <canvas ref={canvasRef} width={w * MAP_CELL} height={h * MAP_CELL} />
           {below ? null : REGIONS.filter((region) => !region.id.startsWith("dock")).map((region) => {
             const size = sizeOf(region.id);
@@ -97,8 +115,33 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
           {marks.map((mark, index) => (
             <span key={index} title={mark.name} className={`world-mark is-${mark.kind}`} style={spotOf(mark)}>{mark.text}</span>
           ))}
+          {/* From far away ten signs would be one blot: the name of the city is enough there. */}
+          {cell < 4.5 ? null : shops.map((npc) => {
+            const { service, label } = SHOPS[npc.id]!;
+            const side = Math.max(12, Math.min(34, Math.round(cell * 2)));
+            return (
+              <span key={npc.id} className="world-shop" data-testid={`map-shop-${service}`} style={spotOf(npc)}>
+                <img src={signUrl(service)} width={side} height={side} alt={label[lang]} draggable={false} />
+                {cell >= 17 ? <b>{label[lang]}</b> : null}
+              </span>
+            );
+          })}
+        </div>
+        </div>
         </div>
         <div className="area-list" data-testid="area-list">
+          {shops.length > 0 ? (
+            <div className="area-row" data-testid="shop-list">
+              <div><strong>{pt ? "Lojas da cidade" : "Shops of the city"}</strong><span className="muted">{pt ? "mostrar no mapa" : "show on the map"}</span></div>
+              <div className="shop-list">
+                {shops.map((npc) => (
+                  <button key={npc.id} type="button" className="btn btn-compact" title={pt ? npc.namePt : npc.name} data-testid={`find-${SHOPS[npc.id]!.service}`} onClick={() => show(npc.x - left, npc.y - top, 22)}>
+                    <img src={signUrl(SHOPS[npc.id]!.service)} width={20} height={20} alt="" draggable={false} /> {SHOPS[npc.id]!.label[lang]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="area-row">
             <div><strong>{pt ? "Cartografia" : "Cartography"} {skill.level}</strong><span className="muted">{skill.next ? `${skill.xp}/${skill.next}` : ""}</span></div>
             <span className="muted">{pt ? `Explore, compre mapas na cidade ou desenhe os seus. Mapa desenhado mostra onde coletar. Páginas perdidas: ${LOST_PAGES.filter((page) => hasFound(player, page.id)).length} de ${LOST_PAGES.length}.` : `Explore, buy maps in a city or draw your own. A map you draw shows where to gather. Lost pages: ${LOST_PAGES.filter((page) => hasFound(player, page.id)).length} of ${LOST_PAGES.length}.`}</span>
@@ -123,7 +166,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
         </div>
         </div>
         <div className="world-legend">
-          <span>{pt ? "Clique no mapa para andar até lá." : "Click the map to walk there."}</span>
+          <span>{pt ? "Clique para andar até lá. Roda do mouse aproxima, arrastar move." : "Click to walk there. The wheel zooms, a drag moves the map."}</span>
           <span><i className="world-mark is-player" /> {pt ? "Você" : "You"}</span>
           <span><i className="world-mark is-monster" /> {pt ? "Monstro" : "Monster"}</span>
           <span><i className="world-mark is-goal" /> {pt ? "Seu objetivo" : "Your goal"}</span>

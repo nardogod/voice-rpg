@@ -7,6 +7,9 @@ import { crawlBarrier, gateIsOpen } from "./crawl";
 import { MAX_LEVEL, xpPace } from "../content/config";
 import { addGoldValue } from "../player/coins";
 import { canCarry, overweightMessage } from "../player/capacity";
+import { ARTS } from "../battle/arts";
+import { withSpecial } from "../battle/state";
+import { SHOPS } from "../content/shops";
 import { GATHER_SPOTS, ITEMS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
 import { statsForLevel } from "../player/death";
 import { addInventoryItem, isWalkable, normalizeText } from "../helpers";
@@ -68,6 +71,12 @@ export const QUEST_ITEMS: Record<string, QuestItemDef> = {
   bull_oath: { name: "The Bull's Oath", namePt: "Juramento do Touro", visual: look("seal", "#c98a3a", "#5a3018", "#ffd84a"), from: { monsters: ["bull_king"], chance: 1 } },
   swallowed_sun: { name: "Swallowed Sun", namePt: "Sol Engolido", visual: look("ore", "#ffb83a", "#d8572a", "#ffffd0"), from: { monsters: ["eclipse_lord"], chance: 1 } },
   log_leaf: { name: "Leaf of a Ship's Log", namePt: "Folha do Diário de Bordo", visual: look("scroll", "#b8d8e0", "#3a6a8a", "#1a2a3a"), from: { monsters: ["tide_serpent"], chance: 0.8 } },
+  dragon_breath: { name: "Dragon's Breath", namePt: "Sopro de Dragão", visual: look("potion", "#ff7a2c", "#8e2436", "#ffe27a"), from: { monsters: ["dragon"], chance: 1 } },
+  hound_ember: { name: "Hound Ember", namePt: "Brasa de Cão", visual: look("ore", "#ff8a3c", "#4a2a24", "#fff0a0"), from: { monsters: ["ash_hound"], chance: 0.7 } },
+  leviathan_scale: { name: "Leviathan Scale", namePt: "Escama de Leviatã", visual: look("hide", "#3f9ac8", "#1f4a6a", "#c8f4ff"), from: { monsters: ["tide_serpent"], chance: 0.6 } },
+  drowned_song: { name: "Drowned Song", namePt: "Canção Afogada", visual: look("scroll", "#8fd8e0", "#2a5a6a", "#ffffff"), from: { monsters: ["drowned_bell"], chance: 0.8 } },
+  still_second: { name: "Still Second", namePt: "Segundo Parado", visual: look("ring", "#ffe08a", "#8a6a3a", "#ffffff"), from: { monsters: ["hourglass"], chance: 0.6 } },
+  other_face: { name: "Other Face", namePt: "Outra Face", visual: look("seal", "#c8d8f0", "#4a5a7a", "#ff8ad8"), from: { monsters: ["mirror_twin"], chance: 0.7 } },
   struck_name: { name: "Struck Name", namePt: "Nome Riscado", visual: look("seal", "#3a2a52", "#e0a83a", "#ffd84a"), from: { monsters: ["nameless_king"], chance: 1 } },
 };
 
@@ -103,7 +112,7 @@ export interface QuestDef {
   waiting: Text;
   thanks: Text;
   /** `gear` gives the piece of the Wayfarer set that suits the class of whoever did the work. */
-  reward: { gold: number; xp: number; items?: Record<string, number>; gear?: GiftKind[]; materials?: Partial<Record<MaterialId, number>> };
+  reward: { gold: number; xp: number; items?: Record<string, number>; gear?: GiftKind[]; materials?: Partial<Record<MaterialId, number>>; /** A spell nobody sells. */ art?: string };
 }
 
 export const STORY_TITLE: Text = { pt: "Ato I: O Nome Riscado", en: "Act I: The Struck Name" };
@@ -484,8 +493,40 @@ export const QUESTS: QuestDef[] = [
     thanks: { pt: "Agora sim. Se cansar de areia, meu barco sabe o caminho.", en: "That is better. If you get tired of sand, my boat knows the way." },
     reward: { gold: 260, xp: 360, items: { strong_mana_potion: 2 } },
   },
+  // Three spells that gold does not buy.
+  {
+    id: "last_egg", giver: "greta", level: 14,
+    title: { pt: "O Último Ovo", en: "The Last Egg" },
+    items: { hound_ember: 6, dragon_breath: 1 },
+    hint: { pt: "Cães de Cinza, nas Terras de Cinza, e o Dragão, no Covil", en: "Ash Hounds, in the Ashlands, and the Dragon, in the Lair" },
+    offer: { pt: "Isto aqui não é pedra: é um ovo. Está frio faz trinta anos, e eu não tenho coragem de jogar fora. Se ele ainda ouvir, só vai ouvir fogo de verdade. Seis brasas de cão de cinza para o ninho, e um sopro de dragão para acordar. O sopro só se tira do dragão. Vá pronto.", en: "This is no stone: it is an egg. It has been cold for thirty years, and I have not the heart to throw it away. If it still listens, it only listens to true fire. Six embers of ash hounds for the nest, and one breath of a dragon to wake it. The breath only comes out of the dragon. Go prepared." },
+    waiting: { pt: "Seis brasas e um sopro. Contra o dragão, gelo na arma e sangue frio: ande, não fique na frente dele.", en: "Six embers and one breath. Against the dragon, ice on the weapon and a cool head: move, do not stand before it." },
+    thanks: { pt: "Rachou! Olhe para ele... já escolheu você. Quando estiver sem saída, chame pelo nome: Draco.", en: "It cracked! Look at it... it has already chosen you. When there is no way out, call it by its name: Draco." },
+    reward: { gold: 1500, xp: 1200, art: "legend_draco" },
+  },
+  {
+    id: "leviathan", giver: "brisa", level: 20,
+    title: { pt: "A Mesa Posta", en: "The Laid Table" },
+    items: { leviathan_scale: 5, drowned_song: 2 },
+    hint: { pt: "Serpentes da Maré e Sinos Afogados, no Recife Seco, na Ilha Partida", en: "Tide Serpents and Drowned Bells, in the Dry Reef, on the Broken Isle" },
+    offer: { pt: "O barco com a mesa posta era do meu pai. O que o levou não foi tempestade: foi o Leviatã. Dizem que ele atende a quem canta a canção dos afogados vestindo as escamas dos filhos dele. Cinco escamas, duas canções. Eu não quero vingança. Quero que ele me deva um favor.", en: "The boat with the laid table was my father's. What took him was no storm: it was the Leviathan. They say it answers whoever sings the song of the drowned wearing the scales of its children. Five scales, two songs. I do not want revenge. I want it to owe me a favour." },
+    waiting: { pt: "Cinco escamas e duas canções. Os sinos roubam a voz: bata antes de falar.", en: "Five scales and two songs. The bells steal voices: strike before you speak." },
+    thanks: { pt: "Ele veio. Olhou para mim, e abaixou a cabeça. Agora o favor é seu, você pagou por ele: chame Leviatã, e o mar passa.", en: "It came. It looked at me, and lowered its head. The favour is yours now, you paid for it: call Leviathan, and the sea will pass." },
+    reward: { gold: 4000, xp: 3000, art: "legend_leviathan" },
+  },
+  {
+    id: "stopped_hour", giver: "elias", level: 25,
+    title: { pt: "A Hora Parada", en: "The Stopped Hour" },
+    items: { still_second: 4, other_face: 4 },
+    hint: { pt: "Ampulhetas Vivas e Gêmeos do Espelho, no Jardim de Vidro", en: "Living Hourglasses and Mirror Twins, in the Glass Garden" },
+    offer: { pt: "Vendo magias caras, e mesmo assim guardo uma que não vendo. Ela para o tempo. Eu a usei uma vez e envelheci nove anos, porque não tinha onde guardar os segundos. Traga quatro segundos parados, e quatro faces de espelho para eles não saberem de quem são. Aí ela é sua, sem o preço que eu paguei.", en: "I sell dear spells, and still I keep one that I do not sell. It stops time. I used it once and grew nine years older, for I had nowhere to keep the seconds. Bring me four still seconds, and four faces from a mirror so that they do not know whose they are. Then it is yours, without the price I paid." },
+    waiting: { pt: "Quatro segundos, quatro faces. No Jardim, não confie em nada que se mexa igual a você.", en: "Four seconds, four faces. In the Garden, trust nothing that moves just like you." },
+    thanks: { pt: "Pronto. Diga Eternidade, e o mundo espera. Só não demore: ele se lembra de quem o fez esperar.", en: "There. Say Eternity, and the world waits. But do not linger: it remembers who made it wait." },
+    reward: { gold: 9000, xp: 6000, art: "legend_eternity" },
+  },
 ];
 
+type ShopId = "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 /** What people say when they have no work to offer. */
 const SMALL_TALK: Record<NpcId, Text> = {
   maren: { pt: "Descanse na fonte antes de sair. O Vale precisa de você inteiro.", en: "Rest at the fountain before you leave. The Vale needs you whole." },
@@ -503,6 +544,7 @@ const SMALL_TALK: Record<NpcId, Text> = {
   zara: { pt: "Cem lanternas, uma escada e nenhum ajudante. Óleo nunca é demais.", en: "A hundred lamps, one ladder and no helper. One can never have too much oil." },
   omar: { pt: "Pirâmide ao norte, ruínas ao sul. As duas têm uma porta que não se arromba: leia as estantes atrás de mim e depois me conte.", en: "A pyramid to the north, ruins to the south. Both have a door nobody can force: read the shelves behind me, and then tell me about it." },
   salim: { pt: "Tapetes! Quase sem areia!", en: "Rugs! Almost free of sand!" },
+  ...(Object.fromEntries(Object.entries(SHOPS).map(([id, shop]) => [id, shop.says])) as Record<ShopId, Text>),
 };
 
 export const questById = (id: string): QuestDef | undefined => QUESTS.find((quest) => quest.id === id);
@@ -631,9 +673,10 @@ export function npcNear(x: number, y: number): NpcDef | null {
   return null;
 }
 
-export function findNpc(query: string): NpcDef | null {
+/** Two people may answer to the same trade: whoever is close by goes first. */
+export function findNpc(query: string, near: NpcDef | null = null): NpcDef | null {
   const said = normalizeText(query);
-  return NPCS.find((npc) => npc.aliases.some((alias) => said.split(" ").includes(alias))) ?? null;
+  return [...(near ? [near] : []), ...NPCS].find((npc) => npc.aliases.some((alias) => said.split(" ").includes(alias))) ?? null;
 }
 
 export interface TalkEntry {
@@ -701,7 +744,7 @@ export const questXp = (quest: QuestDef): number => Math.round((quest.reward.xp 
 export function rewardText(quest: QuestDef, lang: Lang, player: PlayerState): string {
   const pt = lang === "pt";
   const items = Object.entries(rewardItems(player, quest)).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
-  return [`${quest.reward.gold}g`, `${questXp(quest)} XP`, ...items].join(" · ");
+  return [`${quest.reward.gold}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : [])].join(" · ");
 }
 
 export function applyQuestAction(player: PlayerState, action: QuestAction, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
@@ -744,6 +787,7 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
       story: { ...progress.story, [quest.id]: "done" },
     },
   };
+  if (quest.reward.art) next = withSpecial(next, quest.reward.art);
   next = addGoldValue(next, quest.reward.gold);
   const grown = gainXp(next, questXp(quest), lang);
   const done = pt ? `Missão concluída: ${quest.title.pt}! +${rewardText(quest, lang, player)}.` : `Quest complete: ${quest.title.en}! +${rewardText(quest, lang, player)}.`;

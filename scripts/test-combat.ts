@@ -8,7 +8,7 @@ import {
   startCombatTurn,
   weaponRange,
 } from "../src/game/combat/combat.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import type { MapMonster } from "../src/game/types.ts";
 
 let failed = 0;

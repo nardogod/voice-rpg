@@ -7,15 +7,8 @@ import {
   withdrawCoinsFromDepot,
   withdrawFromDepot,
 } from "../src/game/player/depot.ts";
-import {
-  addInventoryItem,
-  applyEquip,
-  applyUnequip,
-  createInitialState,
-  isCityZone,
-  equipmentDefense,
-  findOwnedItemByQuery,
-} from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { addInventoryItem, applyEquip, applyUnequip, isCityZone, equipmentDefense, findOwnedItemByQuery } from "../src/game/helpers.ts";
 import {
   applyPersistedProgress,
   HUD_PREF_KEY,

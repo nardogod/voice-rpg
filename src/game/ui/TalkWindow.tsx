@@ -1,10 +1,11 @@
 import { useEffect } from "react";
-import type { NpcId } from "../content/data";
-import { MaterialIcon, PixImage } from "../art/icons";
+import { ITEMS, type NpcId } from "../content/data";
+import { SHOPS } from "../content/shops";
+import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
 import { buildItemIcon } from "../art/itemIcons";
 import { npcSprite } from "../art/npcArt";
 import { QUEST_ITEMS, npcName, questParts, rewardText, smallTalk, talkEntries } from "../adventure/story";
-import type { Lang, MaterialId, PlayerState, QuestAction } from "../types";
+import type { Lang, MaterialId, GameAction, PlayerState } from "../types";
 
 export function QuestPartIcon({ id, size }: { id: string; size: number }) {
   const item = QUEST_ITEMS[id];
@@ -19,13 +20,15 @@ export function TalkWindow({
   notice,
   onAction,
   onClose,
+  onShop,
 }: {
   npcId: NpcId;
   lang: Lang;
   player: PlayerState;
   notice: string;
-  onAction: (action: QuestAction) => void;
+  onAction: (action: GameAction) => void;
   onClose: () => void;
+  onShop: () => void;
 }) {
   const pt = lang === "pt";
   const entries = talkEntries(player, npcId, lang);
@@ -50,6 +53,18 @@ export function TalkWindow({
         </div>
         {notice ? <div className="talk-text" role="status">{notice}</div> : null}
         {entries.length === 0 && !notice ? <p className="talk-text">{smallTalk(npcId, lang)}</p> : null}
+        {SHOPS[npcId]?.service === "potions" ? (
+          <div className="talk-wares">
+            {(["health_potion", "mana_potion"] as const).map((id) => (
+              <button key={id} type="button" className="btn btn-primary" data-testid={`ware-${id}`} onClick={() => onAction({ type: "buy", itemId: id })}>
+                <ItemIcon item={ITEMS[id]} size={28} /> {pt ? ITEMS[id].namePt : ITEMS[id].name} · {ITEMS[id].value}g
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {SHOPS[npcId] && !["potions", "heal", "depot"].includes(SHOPS[npcId]!.service) ? (
+          <button type="button" className="btn" data-testid="talk-shop" onClick={onShop}>{pt ? "Abrir" : "Open"}: {SHOPS[npcId]!.label[lang]}</button>
+        ) : null}
         {entries.map(({ quest, status, text }) => (
           <section key={quest.id} className="talk-quest">
             <div className="talk-title">

@@ -1,7 +1,8 @@
 import { fromOldMap as old } from "./old-map.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
-import { createInitialState, createStarterDepot, isWalkable } from "../src/game/helpers.ts";
+import { createInitialState, createStarterDepot } from "./kitted.ts";
+import { isWalkable } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import {
   FORGE_ATK,

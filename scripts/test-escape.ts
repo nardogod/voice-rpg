@@ -3,7 +3,7 @@ import { fromOldMap as old } from "./old-map.ts";
 import { castRecall, fleeChance, recallMinutes, recallPrice, RECALL_COOLDOWN_MS } from "../src/game/combat/escape.ts";
 import { goldFromStacks, addGoldValue } from "../src/game/player/coins.ts";
 import { MONSTERS } from "../src/game/content/data.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { sanitizeProgress } from "../src/game/player/progress.ts";
 import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";

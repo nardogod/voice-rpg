@@ -2,11 +2,8 @@ import { fromOldMap as old } from "./old-map.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import { applyDeathPenalty, formatDeathReport } from "../src/game/player/death.ts";
 import { nearbyGravestone, recoverGravestone } from "../src/game/player/gravestone.ts";
-import {
-  addInventoryItem,
-  applyEquip,
-  createInitialState,
-} from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { addInventoryItem, applyEquip } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import {
   applyPersistedProgress,
@@ -328,7 +325,7 @@ assert(reloaded.gravestones[0].items.length > 0, "reloaded gravestone keeps the 
 
 memory.set(
   SAVE_KEY,
-  JSON.stringify({ season: 1,
+  JSON.stringify({ season: 2,
     version: 2,
     accountName: "Conta Local",
     activeProfileId: "mage-illegal",

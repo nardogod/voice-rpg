@@ -1,3 +1,4 @@
+import { knowCity } from "../adventure/explore";
 import { BRANCHES, VOCATIONS } from "../content/data";
 import { createInitialState } from "../helpers";
 import {
@@ -91,7 +92,7 @@ export function createNamedCharacter(
     const blank = createInitialState(input.vocation, true, input.lang, branch);
     const fresh = {
       ...blank,
-      player: { ...blank.player, girl: input.girl === true },
+      player: { ...knowCity(blank.player), girl: input.girl === true },
       accountName: state.accountName || "Conta Local",
       profileId: "profile-1",
       profileName: checked.name,
@@ -170,7 +171,7 @@ export function createCharacterProfile(
   const profile = profileFromState(
     {
       ...fresh,
-      player: { ...fresh.player, girl: input.girl === true },
+      player: { ...knowCity(fresh.player), girl: input.girl === true },
       accountName: state.accountName,
       profileId: id,
       profileName: name,

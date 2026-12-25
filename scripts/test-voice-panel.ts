@@ -4,7 +4,7 @@ import {
   VOICE_PREF_KEY,
 } from "../src/game/player/storage.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 
 let failed = 0;
 

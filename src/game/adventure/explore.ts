@@ -144,6 +144,14 @@ export function toNewWorld(progress: PlayerState["progress"]): PlayerState["prog
   for (const area of known) for (const at of area.squares) seen[at] = 1;
   return { ...kept, world: WORLD_AGE, ...(known.length > 0 ? { charted: write(seen) } : {}) };
 }
+/** Everybody knows the streets of the city they grew up in: the land outside is still dark. */
+export function knowCity(player: PlayerState): PlayerState {
+  const city = REGIONS.find((region) => region.id === "vale")!;
+  const { w, h } = sizeOf("vale");
+  const seen = seenOf(player).slice();
+  for (let y = city.y; y < city.y + h; y += CELL) for (let x = city.x; x < city.x + w; x += CELL) seen[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)] = 1;
+  return { ...player, progress: { ...player.progress, charted: write(seen) } };
+}
 /** Quests whose thanks include a map. */
 export const MAP_GIFTS: Record<string, AreaId> = { smoke: "vale", barn: "forest", smith: "mine", toll: "warroad", antidote: "swamp", crown: "crypt", maze: "desert", lamp_oil: "ruins", quiet_road: "pyramid", ember: "ashlands", swallowed_sun: "glacier", dry_sea: "reef", glass_notes: "garden" };
 

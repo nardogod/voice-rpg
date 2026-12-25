@@ -1,7 +1,7 @@
 import { fromOldMap as old } from "./old-map.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
 import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/content/data.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { trainerCatalogFor } from "../src/game/player/spells.ts";
 import { vocationPools } from "../src/game/combat/stats.ts";
 import type { BranchId, PathId, PlayerState } from "../src/game/types.ts";

@@ -131,7 +131,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       if (parsed.type === "npc_talk" || parsed.type === "quest_next") {
         const { player } = gameRef.current;
         const near = npcNear(player.x, player.y);
-        const asked = parsed.type === "npc_talk" && parsed.query ? findNpc(parsed.query) : near;
+        const asked = parsed.type === "npc_talk" && parsed.query ? findNpc(parsed.query, near) : near;
         const pt = curLang === "pt";
         if (fighting(gameRef.current) || !near || !asked || Math.max(Math.abs(asked.x - player.x), Math.abs(asked.y - player.y)) > 1) {
           const who = asked ? (pt ? asked.namePt : asked.name) : pt ? "alguém" : "somebody";

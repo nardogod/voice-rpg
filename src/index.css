@@ -1686,13 +1686,36 @@ input {
   max-width: 1180px;
 }
 
-.world-sheet {
+.world-frame { position: relative; min-width: 0; }
+.world-view {
   position: relative;
-  margin: 0 auto;
-  width: 100%;
-  cursor: pointer;
+  display: flex;
+  height: calc(100dvh - 210px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  scrollbar-width: thin;
+  background: #0e0a16;
   border: 2px solid var(--border);
 }
+.world-sheet {
+  position: relative;
+  flex: none;
+  margin: auto;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+.world-zoom { position: absolute; z-index: 2; top: 10px; left: 10px; display: grid; gap: 5px; }
+.world-zoom .btn { min-width: 38px; min-height: 38px; padding: 0 6px; font-size: 20px; font-weight: 700; line-height: 1; }
+.world-zoom .btn:last-child { font-size: 14px; }
+.world-shop { position: absolute; display: grid; justify-items: center; transform: translate(-50%, -50%); pointer-events: none; }
+.world-shop img, .shop-list img { image-rendering: pixelated; }
+.world-shop b { position: absolute; top: 100%; font-size: 11px; line-height: 1.2; color: #ffffff; white-space: nowrap; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; }
+.shop-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.shop-list .btn { display: flex; align-items: center; gap: 5px; padding: 3px 5px; }
+.talk-wares { display: flex; flex-wrap: wrap; gap: 8px; }
+.talk-wares .btn { display: inline-flex; align-items: center; gap: 6px; }
 .world-sheet canvas {
   position: absolute;
   inset: 0;
@@ -2513,7 +2536,7 @@ input {
 .area-row .btn { font-size: 12px; min-height: 28px; }
 .area-row.is-whole { border-color: var(--gold); }
 .area-acts { display: flex; gap: 5px; flex-wrap: wrap; }
-@media (max-width: 999px) { .world-body { grid-template-columns: 1fr; } .area-list { max-height: 34dvh; } }
+@media (max-width: 999px) { .world-body { grid-template-columns: minmax(0, 1fr); } .world-view { height: 46dvh; } .area-list { max-height: 34dvh; } }
 @media (prefers-reduced-motion: reduce) { .strike.is-now { animation: none; } }
 
 .world-mark.is-node { width: 7px; height: 7px; background: #7be08a; border: 1px solid #14101d; border-radius: 50%; }

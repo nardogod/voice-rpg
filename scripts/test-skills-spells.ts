@@ -1,7 +1,7 @@
 import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { addGoldValue } from "../src/game/player/coins.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { createCharacterProfile } from "../src/game/player/profiles.ts";
 import {

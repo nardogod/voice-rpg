@@ -3,7 +3,7 @@ import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { WARD_HITS, exuraSioHealAmount, lightTarget, planAid, receiveAid, type PartyMemberView } from "../src/game/combat/coop.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { parseMessage } from "../src/game/online/multiplayer.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { PARTY_SPELLS, partySpell } from "../src/game/content/partySpells.ts";

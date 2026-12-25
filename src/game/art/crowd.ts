@@ -70,7 +70,7 @@ export function passersBy(near: (spot: { x: number; y: number }) => boolean, wal
     if (!near(spot)) continue;
     const walks = from.x !== to.x || from.y !== to.y;
     const facing: Direction = walks ? WAYS.find(([, dx, dy]) => dx === to.x - from.x && dy === to.y - from.y)![0] : "south";
-    out.push({ id, ...spot, sprite: characterSprite(gear, facing, walks ? (Math.floor(wall / 190) % 2 ? "stepA" : "stepB") : Math.floor(wall / 900) % 2 ? "breathe" : "idle", 0, body) });
+    out.push({ id, ...spot, sprite: characterSprite(gear, facing, walks ? (["stepA", "idle", "stepB", "idle"] as const)[Math.floor((wall + late) / 115) % 4] : Math.floor(wall / 900) % 2 ? "breathe" : "idle", 0, body) });
   }
   return out;
 }

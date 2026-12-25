@@ -1,3 +1,5 @@
+import { npcNear } from "../../game/adventure/story";
+import { SHOPS } from "../../game/content/shops";
 import { MAP_GIFTS } from "../../game/adventure/explore";
 import { mapWith } from "./wander";
 import { setFollow } from "../../game/adventure/guide";
@@ -17,7 +19,9 @@ export function rest(ctx: ActionContext): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
   const { pushFx } = ctx.app;
 
-  if (!isNearTile(prev.player.x, prev.player.y, "fountain")) {
+  const healer = npcNear(prev.player.x, prev.player.y);
+  const byHand = healer !== null && SHOPS[healer.id]?.service === "heal";
+  if (!isNearTile(prev.player.x, prev.player.y, "fountain") && !byHand) {
     const msg =
       curLang === "pt"
         ? "REGRA BLOQUEADA: Você precisa estar perto da Fonte da Vila Segura para descansar."
@@ -33,8 +37,8 @@ export function rest(ctx: ActionContext): GameState {
   pushFx(prev.player.x, prev.player.y, "FULL REST", "#2ecc71");
   const msg =
     curLang === "pt"
-      ? "A água da Fonte restaurou 100% da sua Vida e Mana!"
-      : "The Village Fountain restored your HP and Mana to full!";
+      ? byHand ? "Aurora restaurou 100% da sua Vida e Mana!" : "A água da Fonte restaurou 100% da sua Vida e Mana!"
+      : byHand ? "Aurora restored your HP and Mana to full!" : "The Village Fountain restored your HP and Mana to full!";
   ctx.spoken = msg;
   queueSfx(playHealSfx);
   return {

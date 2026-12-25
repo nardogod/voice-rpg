@@ -1,5 +1,5 @@
 import { BRANCHES } from "../src/game/content/data.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { chebyshev, findKiteStep } from "../src/game/combat/combat.ts";
 import {
   createCharacterProfile,

@@ -13,6 +13,16 @@ export type Shape =
   /** Stays on the ground. */ | "zone"
   | "self" | "ally";
 
+/** A body the character can take: what it does to blows given and taken, to the legs and to the bite. */
+export type FormId = "wolf" | "bear" | "stag" | "chimera";
+export interface Form { look: string; size: number; gives: number; takes: number; pace: number; /** Wait between two bites, their strength beside a plain attack, and their reach. */ swing: number; bite: number; reach?: number; sweep?: boolean; names: Record<Lang, string> }
+export const FORMS: Record<FormId, Form> = {
+  wolf: { look: "wolf", size: 1.2, gives: 1.25, takes: 1.05, pace: 1.35, swing: 0.7, bite: 1.2, reach: 1.5, names: { pt: "Lobo", en: "Wolf" } },
+  bear: { look: "bear", size: 1.3, gives: 1.1, takes: 0.7, pace: 1, swing: 1, bite: 1.6, reach: 1.5, names: { pt: "Urso", en: "Bear" } },
+  stag: { look: "glass_stag", size: 1.15, gives: 1, takes: 0.85, pace: 1.4, swing: 1, bite: 1, names: { pt: "Cervo", en: "Stag" } },
+  chimera: { look: "void_hound", size: 1.6, gives: 1.4, takes: 0.7, pace: 1.35, swing: 0.8, bite: 2.2, reach: 2, sweep: true, names: { pt: "Quimera", en: "Chimera" } },
+};
+
 /** What a spell does besides its blow. Numbers are seconds, or a share of the full health. */
 export interface ArtEffects {
   dot?: number; drain?: number; slow?: number; weak?: number; mark?: number; stun?: number; root?: number; blind?: number; fear?: number; push?: number; pull?: number;
@@ -25,6 +35,12 @@ export interface ArtEffects {
   /** Seconds before it lands. */ late?: number;
   /** For ground: tiles a second it walks by itself, after the nearest monster. */ roam?: number;
   splash?: number; behind?: number; visit?: number; pet?: string;
+  /** Allies: seconds they stay, seconds more for those already here, and a leap at the target at once. */
+  stay?: number; bond?: number; sic?: number;
+  /** The body the character takes, and for how many seconds. */
+  form?: FormId; lasts?: number;
+  /** Every other spell is ready again. */
+  renew?: number;
 }
 export interface Art {
   id: string;
@@ -54,7 +70,7 @@ export const STYLES: Record<BranchId, Record<Lang, [string, string, string]>> = 
   elemental: { pt: ["Fogo", "Raio", "Gelo"], en: ["Fire", "Lightning", "Ice"] },
   curse: { pt: ["Praga", "Pacto", "Espectro"], en: ["Plague", "Pact", "Spectre"] },
   classic: { pt: ["Luz", "Proteção", "Julgamento"], en: ["Light", "Protection", "Judgement"] },
-  naturalist: { pt: ["Espinhos", "Raízes", "Fera"], en: ["Thorns", "Roots", "Beast"] },
+  naturalist: { pt: ["Espinhos", "Metamorfose", "Invocação"], en: ["Thorns", "Metamorphosis", "Summoning"] },
   assassin: { pt: ["Veneno", "Sombra", "Lâminas"], en: ["Poison", "Shadow", "Blades"] },
   hunter: { pt: ["Precisão", "Armadilha", "Tempestade"], en: ["Precision", "Trap", "Tempest"] },
 };
@@ -120,18 +136,18 @@ const LIST: Art[] = [
   art("classic", 3, 0, "Milagre", "self", 0, 0, 40, { heal: 0.7 }, "#ffffff", "holy", "Cura quase tudo na hora.", "Heals almost everything at once."),
   art("classic", 3, 1, "Santuário", "zone", 3.2, 0.2, 35, { hold: 7, bless: 1, guard: 1 }, "#ffd98a", "holy", "Dentro dele você sofre metade.", "Inside it you suffer half."),
   art("classic", 3, 2, "Zênite", "around", 4.2, 2.4, 28, {}, "#ffb03a", "holy", "O sol do meio-dia sobre todos em volta.", "The noon sun on everybody around."),
-  art("naturalist", 0, 0, "Flora", "one", 6.5, 1.2, 2.5, { dot: 1 }, "#7fd05a", "earth", "Chicote de espinhos que continua ferindo.", "A whip of thorns that keeps wounding."),
-  art("naturalist", 0, 1, "Liana", "one", 6.5, 0.8, 4, { root: 1.4 }, "#6cc25a", "earth", "Segura o alvo no lugar.", "Holds the target in place."),
-  art("naturalist", 0, 2, "Presa", "one", 6.5, 0.9, 3, { mark: 1 }, "#ffb85a", "earth", "Marca o alvo para a sua fera.", "Marks the target for your beast."),
-  art("naturalist", 1, 0, "Vendaval", "cone", 4.6, 1.1, 7, { push: 1 }, "#9be8c0", "energy", "Vento que empurra todos para trás.", "Wind that pushes everybody back."),
-  art("naturalist", 1, 1, "Raízes", "rain", 2.6, 0.8, 8, { root: 1.8 }, "#b98652", "earth", "Raízes prendem o grupo.", "Roots hold the group."),
-  art("naturalist", 1, 2, "Bosque", "zone", 2.4, 0.28, 9, { hold: 5, bless: 1 }, "#5fb04a", "earth", "Chão vivo: cura você, fere eles.", "Living ground: heals you, hurts them."),
+  art("naturalist", 0, 0, "Flora", "one", 6.5, 1.35, 2.5, { dot: 1 }, "#7fd05a", "earth", "Chicote de espinhos que continua ferindo.", "A whip of thorns that keeps wounding."),
+  art("naturalist", 0, 1, "Garra", "one", 6.5, 1.05, 2.5, { dot: 0.6 }, "#ffa85a", "physical", "Uma garra enorme rasga o alvo.", "A huge claw tears the target."),
+  art("naturalist", 0, 2, "Presa", "one", 6.5, 0.8, 3, { mark: 1, sic: 1 }, "#ffb85a", "earth", "Marca o alvo, e todas as suas feras saltam nele.", "Marks the target, and all your beasts leap at it."),
+  art("naturalist", 1, 0, "Raízes", "rain", 2.6, 1.05, 8, { root: 1.8 }, "#b98652", "earth", "Raízes prendem o grupo.", "Roots hold the group."),
+  art("naturalist", 1, 1, "Bramido", "around", 3.2, 1.1, 7, { weak: 1 }, "#e0a050", "earth", "Um urro que fere e enfraquece quem está em volta.", "A roar that wounds and weakens everybody around."),
+  art("naturalist", 1, 2, "Corvos", "zone", 2.2, 0.24, 9, { hold: 6, aim: 1, roam: 2.4 }, "#8a7ab8", "earth", "Um bando de corvos persegue e bica por 6 segundos.", "A flock of ravens hunts and pecks for 6 seconds."),
   art("naturalist", 2, 0, "Casca", "self", 0, 0, 11, { reflect: 5 }, "#a87446", "earth", "Casca de espinhos: quem bate se fura.", "Bark of thorns: whoever hits you is pricked."),
-  art("naturalist", 2, 1, "Broto", "self", 0, 0, 12, { regen: 6 }, "#a0f08a", "earth", "Vida volta por 6 segundos.", "Health comes back over 6 seconds."),
-  art("naturalist", 2, 2, "Totem", "ally", 0, 0.44, 15, { pet: "bear", n: 1 }, "#d8a86a", "earth", "Um urso segura os monstros.", "A bear holds the monsters."),
+  art("naturalist", 2, 1, "Ursa", "self", 0, 0, 26, { form: "bear", lasts: 9, heal: 0.08 }, "#c08a52", "earth", "Vira urso por 9 segundos: cura um pouco, sofre 30% menos e a patada é pesada.", "Turns into a bear for 9 seconds: heals a little, suffers 30% less and the paw is heavy."),
+  art("naturalist", 2, 2, "Totem", "ally", 0, 0.18, 26, { pet: "bear", n: 1, stay: 12 }, "#d8a86a", "earth", "Um urso fica na frente e segura os monstros por até 12 segundos: cada golpe que ele leva o cansa.", "A bear stands ahead and holds the monsters for up to 12 seconds: every blow it takes tires it."),
   art("naturalist", 3, 0, "Primavera", "around", 4.2, 1.8, 32, { heal: 0.35 }, "#ff8fa8", "earth", "Tudo floresce: fere eles e cura você.", "Everything blooms: hurts them and heals you."),
-  art("naturalist", 3, 1, "Selva", "zone", 3.6, 0.45, 32, { hold: 5, aim: 1, slow: 1 }, "#2f8a3c", "earth", "Mata fechada que prende e fere.", "Thick forest that holds and wounds."),
-  art("naturalist", 3, 2, "Matilha", "ally", 0, 0.33, 36, { pet: "wolf", n: 3 }, "#b0b8c8", "earth", "Três lobos caçam com você.", "Three wolves hunt with you."),
+  art("naturalist", 3, 1, "Estouro", "line", 7, 2.7, 28, { stun: 1.2 }, "#c89a6a", "earth", "Uma manada inteira passa por cima de tudo à frente.", "A whole herd runs over everything ahead."),
+  art("naturalist", 3, 2, "Matilha", "ally", 0, 0.16, 36, { pet: "wolf", n: 3, stay: 13 }, "#b0b8c8", "earth", "Três lobos caçam com você.", "Three wolves hunt with you."),
   art("assassin", 0, 0, "Cicuta", "one", 1.7, 0.6, 3, { dot: 2 }, "#a8f04a", "earth", "Lâmina envenenada.", "A poisoned blade."),
   art("assassin", 0, 1, "Punhal", "one", 1.7, 1.65, 3, {}, "#d9e0ee", "physical", "Facada precisa em um alvo.", "A precise stab at one target."),
   art("assassin", 0, 2, "Leque", "cone", 3, 1.55, 3.5, {}, "#e8eef5", "physical", "Facas abertas para a frente.", "Knives fanned out ahead."),
@@ -218,17 +234,17 @@ const LIST: Art[] = [
   art("classic", 7, 1, "Templo", "zone", 4, 0.5, 50, { hold: 8, bless: 1, guard: 1 }, "#ffe0a0", "holy", "Um templo de luz por 8 segundos.", "A temple of light for 8 seconds."),
   art("classic", 7, 2, "Redenção", "rain", 4.2, 4.2, 48, { late: 0.9 }, "#ffb02a", "holy", "Espadas de luz caem do céu.", "Swords of light fall from the sky."),
   art("naturalist", 4, 0, "Acúleo", "line", 6.5, 1.2, 5, { dot: 1 }, "#8ad05a", "earth", "Espinhos saem do chão em linha.", "Thorns come out of the ground in a line."),
-  art("naturalist", 4, 1, "Tronco", "one", 6.5, 1.15, 5, { stun: 0.6 }, "#b07a44", "earth", "Um tronco derruba o alvo.", "A log knocks the target down."),
-  art("naturalist", 4, 2, "Garra", "one", 6.5, 1.2, 5, { dot: 1 }, "#ffa85a", "physical", "Uma garra enorme rasga o alvo.", "A huge claw tears the target."),
+  art("naturalist", 4, 1, "Lupus", "self", 0, 0, 24, { form: "wolf", lasts: 10 }, "#b8c4d8", "earth", "Vira lobo por 10 segundos: corre, morde rápido e bate 25% mais forte.", "Turns into a wolf for 10 seconds: runs, bites quickly and hits 25% harder."),
+  art("naturalist", 4, 2, "Lobo", "ally", 0, 0.12, 14, { pet: "wolf", n: 1, stay: 24 }, "#b0b8c8", "earth", "Um lobo luta ao seu lado por 24 segundos. Dá para ter dois.", "A wolf fights at your side for 24 seconds. You can have two."),
   art("naturalist", 5, 0, "Roseira", "zone", 2.6, 0.3, 9, { hold: 5, aim: 1, dot: 1 }, "#ff7a9a", "earth", "Um roseiral que corta quem passa.", "A rose bush that cuts whoever passes."),
-  art("naturalist", 5, 1, "Cipoal", "cone", 5, 0.9, 9, { root: 1.6 }, "#5fa84a", "earth", "Cipós varrem a frente e prendem.", "Vines sweep ahead and hold."),
+  art("naturalist", 5, 1, "Salto", "rush", 6.5, 1.3, 9, { splash: 1, stun: 0.6 }, "#d8e08a", "earth", "Salta como fera e cai batendo em volta.", "Leaps like a beast and lands striking around."),
   art("naturalist", 5, 2, "Manada", "line", 7, 1.25, 9, { push: 1 }, "#c89a6a", "earth", "Uma manada passa por cima de todos.", "A herd runs over everybody."),
   art("naturalist", 6, 0, "Seiva", "self", 0, 0, 15, { regen: 5, reflect: 4 }, "#b0f07a", "earth", "Vida volta e a pele se enche de espinhos.", "Health comes back and the skin grows thorns."),
-  art("naturalist", 6, 1, "Carvalho", "self", 0, 0, 15, { shield: 5, heal: 0.1 }, "#a07a4a", "earth", "Pele de carvalho: metade do dano.", "Skin of oak: half damage."),
-  art("naturalist", 6, 2, "Instinto", "self", 0, 0, 16, { rage: 5, haste: 5 }, "#ffd06a", "earth", "Mais força e velocidade por 5 segundos.", "More strength and speed for 5 seconds."),
+  art("naturalist", 6, 1, "Cervo", "self", 0, 0, 30, { form: "stag", lasts: 7, regen: 4, haste: 3 }, "#a8f0ff", "earth", "Vira cervo por 7 segundos: a vida volta e ninguém o alcança.", "Turns into a stag for 7 seconds: health comes back and nobody catches it."),
+  art("naturalist", 6, 2, "Laço", "self", 0, 0, 16, { bond: 6, rage: 5, heal: 0.08 }, "#ffd06a", "earth", "Você e as feras viram um só: cura, todos batem 50% mais, e elas ficam mais 6 segundos.", "You and the beasts are one: heals, all hit 50% harder, and they stay 6 seconds more."),
   art("naturalist", 7, 0, "Espinheiro", "around", 4.4, 3.4, 48, { dot: 2, root: 1.5 }, "#5aa83a", "earth", "Um mar de espinhos em volta de você.", "A sea of thorns around you."),
-  art("naturalist", 7, 1, "Ancestral", "rain", 4, 3.8, 48, { late: 0.8, root: 2.5 }, "#7fd07a", "earth", "Uma árvore antiga brota no meio deles.", "An ancient tree bursts up among them."),
-  art("naturalist", 7, 2, "Alfa", "ally", 0, 0.42, 50, { pet: "bear", n: 3 }, "#e8b87a", "earth", "Três ursos enormes atendem ao chamado.", "Three huge bears answer the call."),
+  art("naturalist", 7, 1, "Quimera", "self", 0, 0, 60, { form: "chimera", lasts: 14, heal: 0.15 }, "#b06aff", "earth", "Vira a fera de todas as feras por 14 segundos: bate 40% mais, sofre 30% menos e cada mordida pega todos em volta.", "Turns into the beast of all beasts for 14 seconds: hits 40% harder, suffers 30% less, and each bite takes everybody around."),
+  art("naturalist", 7, 2, "Alfa", "ally", 0, 0.24, 50, { pet: "bear", n: 3, stay: 12 }, "#e8b87a", "earth", "Três ursos enormes atendem ao chamado.", "Three huge bears answer the call."),
   art("assassin", 4, 0, "Víbora", "chain", 6, 0.6, 5, { n: 3, dot: 1.5 }, "#8ade3a", "earth", "Uma cobra de veneno morde três.", "A snake of poison bites three."),
   art("assassin", 4, 1, "Cutilada", "one", 1.7, 1.4, 5, { blind: 1 }, "#b080ff", "death", "Corte nos olhos: ele erra por um instante.", "A cut at the eyes: it misses for a moment."),
   art("assassin", 4, 2, "Estocada", "line", 4, 1.4, 5, {}, "#f0f4ff", "physical", "Atravessa todos em linha reta.", "Goes through everybody in a straight line."),
@@ -259,18 +275,37 @@ export const HEAL_SLOT = 8;
 /** The heal everybody has. It keeps its own time, so healing never costs an attack. */
 export const VITA: Art = { id: "vita", branch: null, slot: HEAL_SLOT, pick: 0, name: "Vita", shape: "self", reach: 0, power: 0, wait: 6, fx: { heal: 0.24 }, color: "#6fe08a", element: "holy", text: { pt: "Cura. Não atrapalha as magias de ataque.", en: "Heals. It never gets in the way of attack spells." } };
 
-export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, VITA].map((entry) => [entry.id, entry]));
+// ---------------------------------------------------------------- spells of no trail
+
+/** Two more keys: what gold buys from the Spell Master, and what only a quest teaches. Any calling, one of each at a time. */
+export const SOLD_SLOT = 9;
+export const LEGEND_SLOT = 10;
+export interface Special { art: Art; level: number; /** Price, or the quest that teaches it. */ gold?: number; quest?: string }
+const special = (id: string, slot: number, pick: number, level: number, from: { gold: number } | { quest: string }, name: string, shape: Shape, reach: number, power: number, wait: number, fx: ArtEffects, color: string, element: DamageElement, pt: string, en: string): Special =>
+  ({ level, ...from, art: { id, branch: null, slot, pick, name, shape, reach, power, wait, fx, color, element, text: { pt, en } } });
+export const SPECIALS: Special[] = [
+  special("sold_twin", SOLD_SLOT, 0, 10, { gold: 8000 }, "Gêmeo", "ally", 0, 0.62, 45, { pet: "me", n: 1, stay: 14 }, "#a8e0ff", "energy", "Um reflexo seu sai do espelho e luta 14 segundos com você.", "A reflection of yours leaves the mirror and fights 14 seconds with you."),
+  special("sold_oasis", SOLD_SLOT, 1, 14, { gold: 15000 }, "Oásis", "zone", 3, 0, 60, { hold: 9, bless: 2.4, guard: 1 }, "#5fe0c8", "holy", "Água limpa por 9 segundos: cura muito, protege pela metade, e serve para o grupo.", "Clean water for 9 seconds: heals a lot, halves the damage, and serves the party."),
+  special("sold_cronos", SOLD_SLOT, 2, 18, { gold: 30000 }, "Cronos", "self", 0, 0, 90, { renew: 1, haste: 5 }, "#ffe08a", "energy", "O relógio volta: todas as magias da sua trilha ficam prontas de novo.", "The clock turns back: every spell of your trail is ready again."),
+  special("sold_nova", SOLD_SLOT, 3, 22, { gold: 50000 }, "Supernova", "around", 5.5, 5.2, 70, { stun: 1.2, dot: 1 }, "#ffb04a", "fire", "Você vira uma estrela por um instante. Nada fica de pé em volta.", "You are a star for a moment. Nothing around is left standing."),
+  special("legend_draco", LEGEND_SLOT, 0, 14, { quest: "last_egg" }, "Draco", "ally", 0, 1, 80, { pet: "dragon", n: 1, stay: 15, splash: 1 }, "#ff7a2c", "fire", "Um dragão luta por você por 15 segundos. O sopro queima todos em volta do alvo.", "A dragon fights for you for 15 seconds. Its breath burns everybody around the target."),
+  special("legend_leviathan", LEGEND_SLOT, 1, 20, { quest: "leviathan" }, "Leviatã", "cone", 9, 5.5, 75, { stun: 1.5, slow: 1 }, "#3fb8e8", "ice", "O mar inteiro passa por onde você olha.", "The whole sea passes where you look."),
+  special("legend_eternity", LEGEND_SLOT, 2, 25, { quest: "stopped_hour" }, "Eternidade", "around", 9, 1.6, 90, { stun: 4.5, mark: 1, next: 1 }, "#d8c0ff", "energy", "O tempo para para todos, menos para você, por quase 5 segundos.", "Time stops for everybody but you, for almost 5 seconds."),
+];
+export const specialOf = (id: string): Special | undefined => SPECIALS.find(({ art }) => art.id === id);
+
+export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, VITA, ...SPECIALS.map(({ art }) => art)].map((entry) => [entry.id, entry]));
 export const artsOf = (branch: BranchId): Art[] => LIST.filter((entry) => entry.branch === branch);
 
 /** The order of the bar, by the level at which each place opens. */
 export const PLACES = [0, 4, 1, 5, 2, 6, 3, 7] as const;
 /** The level at which each place opens. */
 export const OPENS = [1, 3, 6, 10, 2, 5, 8, 16] as const;
-export const opensAt = (entry: Art): number => (entry.slot === HEAL_SLOT ? 1 : OPENS[entry.slot]);
+export const opensAt = (entry: Art): number => (entry.slot >= HEAL_SLOT ? (specialOf(entry.id)?.level ?? 1) : OPENS[entry.slot]);
 /** Share of the full mana that a spell of each place takes. */
-export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.06] as const;
+export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.06, 0.16, 0.2] as const;
 /** The two spells of each trail that shake the screen. */
-export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7;
+export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7 || entry.slot >= SOLD_SLOT;
 
 // ---------------------------------------------------------------- the trail and its points
 
@@ -288,7 +323,7 @@ export function grown(art: Art, rank: number): Art {
   if (!out) {
     const up = rank - 1;
     const fx: ArtEffects = { ...art.fx };
-    for (const k of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "hold", "root", "stun", "blind", "heal", "dot"] as const) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.07 * up) * 1000) / 1000;
+    for (const k of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "hold", "root", "stun", "blind", "heal", "dot", "lasts", "stay", "bond"] as const) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.07 * up) * 1000) / 1000;
     const wide = ["cone", "around", "rain", "zone"].includes(art.shape) ? (rank >= 5 ? 0.8 : rank >= 3 ? 0.4 : 0) : 0;
     if (fx.n) fx.n += art.shape === "ally" ? (rank >= 5 ? 1 : 0) : rank >= 5 ? 2 : rank >= 3 ? 1 : 0;
     out = { ...art, power: art.power * (1 + 0.12 * up), wait: Math.round(art.wait * (1 - 0.04 * up) * 10) / 10, reach: art.reach + wide, fx };

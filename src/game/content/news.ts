@@ -5,6 +5,55 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-empty-hands",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "De mãos vazias", en: "Empty hands" },
+    groups: [
+      {
+        title: { pt: "Todos começam do zero", en: "Everybody starts anew" },
+        lines: {
+          pt: ["Os personagens antigos foram aposentados. Uma cópia ficou guardada no seu aparelho.", "Você começa só com a arma da sua classe: sem armadura, sem poção, sem ouro e com o Depot vazio.", "O Mercador agora vende as primeiras roupas e escudos."],
+          en: ["The old characters have retired. A copy was kept on your device.", "You begin with the weapon of your calling and nothing else: no armour, no potion, no gold and an empty Depot.", "The Merchant now sells the first clothes and shields."],
+        },
+      },
+      {
+        title: { pt: "Lojistas na rua", en: "Shopkeepers in the street" },
+        lines: {
+          pt: ["Dez pessoas atendem na frente das suas lojas, cada uma com uma placa desenhada: mercador, poções, mapas, forja, oficina, caça, coleta, magias, depot e cura.", "Clique, encoste ou diga \"falar com o mercador\". A janela certa abre na hora."],
+          en: ["Ten people serve in front of their shops, each with a painted sign: merchant, potions, maps, forge, workshop, hunt, gathering, spells, depot and healing.", "Click, walk into them or say \"talk to the merchant\". The right window opens at once."],
+        },
+      },
+      {
+        title: { pt: "Mapa com zoom", en: "A map with zoom" },
+        lines: {
+          pt: ["Roda do mouse, botões + e −, ou pinça no celular. Arraste para mover.", "As lojas aparecem no mapa com a placa delas, e a lista ao lado mostra onde cada uma fica.", "O mapa pequeno também tem + e −."],
+          en: ["Mouse wheel, + and − buttons, or a pinch on a phone. Drag to move it.", "The shops show on the map with their signs, and the list beside it shows where each one is.", "The small map has + and − as well."],
+        },
+      },
+      {
+        title: { pt: "Magias raras e lendárias", en: "Rare and legendary spells" },
+        lines: {
+          pt: ["Quatro magias caras à venda com o Elias, para qualquer classe, na tecla Z: Gêmeo, Oásis, Cronos e Supernova. De 8 mil a 50 mil de ouro.", "Três magias que ninguém vende, na tecla X: Draco, Leviatã e Eternidade. Cada uma vem de uma missão difícil: com Greta no nível 14, Brisa no 20 e Elias no 25."],
+          en: ["Four dear spells sold by Elias, for any calling, on the Z key: Gêmeo, Oásis, Cronos and Supernova. From 8 to 50 thousand gold.", "Three spells nobody sells, on the X key: Draco, Leviatã and Eternidade. Each comes from a hard quest: Greta at level 14, Brisa at 20 and Elias at 25."],
+        },
+      },
+      {
+        title: { pt: "Naturalista novo", en: "A new Naturalist" },
+        lines: {
+          pt: ["Trilha Metamorfose: vire lobo, urso, cervo e Quimera. Cada forma muda sua força, sua defesa e sua velocidade.", "Trilha Invocação: lobos, ursos e corvos lutam com você, até seis ao mesmo tempo. Presa manda todos saltarem no alvo.", "As raízes foram para a trilha Espinhos."],
+          en: ["The Metamorphosis trail: turn into a wolf, a bear, a stag and the Chimera. Each body changes your strength, defence and speed.", "The Summoning trail: wolves, bears and ravens fight with you, up to six at once. Presa sends them all at the target.", "The roots went to the Thorns trail."],
+        },
+      },
+      {
+        title: { pt: "Todo mundo anda direito", en: "Everybody walks properly" },
+        lines: {
+          pt: ["Moradores e monstros que deslizavam agora dão passos."],
+          en: ["Townsfolk and monsters that used to slide now take steps."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-large-world",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "Mundo grande", en: "A larger world" },

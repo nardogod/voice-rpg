@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { MqttClient } from "mqtt";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import {
   createMqttTransport,
   parseMessage,

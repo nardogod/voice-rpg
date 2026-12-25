@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { scene, setPicture } from "../look";
 import { mouseSpot } from "../pointer";
 import { renderDeep, renderWorld } from "../../game/art/render";
-import { kit } from "../../game/battle/state";
+import { kit, specials } from "../../game/battle/state";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
 import { isWide, windowInTheWay } from "./useWide";
@@ -35,7 +35,8 @@ export function useControls(app: State & Actions & Walking & Windows) {
         if (!e.repeat) heldWalk.press(dir);
       } else if (!e.repeat && !windowInTheWay()) {
         const { player } = gameRef.current;
-        const art = kit(player)[Number(e.key) - 1];
+        const rare = ["z", "x"].indexOf(e.key.toLowerCase());
+        const art = rare >= 0 ? specials(player)[rare] : kit(player)[Number(e.key) - 1];
         if (art) return void runAction({ type: "art", id: art.id, at: mouseSpot() });
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {

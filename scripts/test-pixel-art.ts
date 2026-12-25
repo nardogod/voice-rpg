@@ -1,6 +1,7 @@
 import { ECHO_OF } from "../src/game/content/creatures4.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
-import { createInitialState, slotForItem } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { slotForItem } from "../src/game/helpers.ts";
 import { CREATURES, creature } from "../src/game/art/figures/creatures.ts";
 import { dressed, type Pose } from "../src/game/art/figures/dress.ts";
 import { EMPTY } from "../src/game/art/figures/brush.ts";

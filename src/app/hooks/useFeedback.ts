@@ -1,3 +1,4 @@
+import { battleOf, formOf } from "../../game/battle/state";
 import { useCallback } from "react";
 import { outsideOf } from "../../game/adventure/crawl";
 import { fxDuration } from "../../game/art/fx";
@@ -112,6 +113,7 @@ export function useFeedback(app: State) {
         id: playerIdRef.current,
         name: state.profileName,
         afk: state.hunt !== null,
+        form: formOf(battleOf(state), Date.now()) ? battleOf(state).form?.id : undefined,
       }),
     );
   }, [publishMmo]);

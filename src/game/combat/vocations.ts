@@ -668,7 +668,6 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
 }
 
 export function applyClassLoadout(player: PlayerState, vocation: VocationId, branch: BranchId): PlayerState {
-  const voc = VOCATIONS[vocation];
   const branchDef = BRANCHES[branch];
   const pools = vocationPools({ ...player, vocation, branch, level: player.level });
   let next: PlayerState = {
@@ -681,9 +680,7 @@ export function applyClassLoadout(player: PlayerState, vocation: VocationId, bra
     mana: pools.maxMana,
     shieldTurns: 0,
   };
-  const gear = voc.starterGear;
-  for (const piece of [branchDef.starterWeapon, gear.head, gear.armor, gear.legs, gear.boots, gear.shield]) {
-    if (!piece) continue;
+  for (const piece of [branchDef.starterWeapon]) {
     if (inventoryQty(ownedEntries(next), piece.id) <= 0) {
       next = { ...next, inventory: addInventoryItem(next.inventory, piece) };
     }

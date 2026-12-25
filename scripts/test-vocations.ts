@@ -264,7 +264,7 @@ assert(loaded.characters.archer?.branch === "hunter", "character save stores the
 
 memory.set(
   SAVE_KEY,
-  JSON.stringify({ season: 1,
+  JSON.stringify({ season: 2,
     depot: [],
     characters: {
       paladin: {

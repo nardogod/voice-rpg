@@ -1,3 +1,4 @@
+import { SHOPS } from "../../game/content/shops";
 import type { ChangeEvent } from "react";
 import { claimHunt, startHunt } from "../../game/adventure/dungeons";
 import { DungeonWindow } from "../../game/ui/DungeonWindow";
@@ -51,6 +52,7 @@ export function Windows({ app }: { app: App }) {
           notice={talkNotice}
           onAction={(action) => setTalkNotice(runAction(action))}
           onClose={closeTalk}
+          onShop={() => { closeTalk(); app.openShop(talkTo, SHOPS[talkTo]!.service); }}
         />
       ) : null}
       {showMap ? <WorldMap game={game} lang={lang} onAction={runAction} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onVia={(to) => { runAction({ type: "via", to }); setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
@@ -104,6 +106,7 @@ export function Windows({ app }: { app: App }) {
           onPerk={(mastery, tier, pick) => setSkillsNotice(runAction({ type: "choose_perk", mastery, tier, pick }))}
           fighting={Object.keys(game.battle?.foes ?? {}).length > 0}
           onArts={(picks) => setSkillsNotice(runAction({ type: "set_arts", picks }))}
+          onSpecial={(id, buy) => setSkillsNotice(runAction({ type: buy ? "special_buy" : "special_wear", id }))}
           onRank={(id) => setSkillsNotice(runAction({ type: "art_rank", id }))}
           onReset={() => setSkillsNotice(runAction({ type: "art_reset" }))}
           onLearn={(spell) => {

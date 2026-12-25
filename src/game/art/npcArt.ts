@@ -23,11 +23,23 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   menina: () => outfit({ armor: dyed(ITEMS.mage_robe, "#f0e0a0", "#c88a4a", "#ffffff") }),
   zara: () => outfit({ armor: dyed(ITEMS.mage_robe, "#c8482e", "#ffb03a", "#fff0a8"), weapon: ITEMS.snakebite_rod }),
   omar: () => outfit({ head: dyed(ITEMS.mage_hat, "#2f6f6a", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#e8dcc0", "#2f6f6a", "#ffd84a") }),
+  duarte: () => outfit({ head: dyed(ITEMS.leather_helmet, "#8a2f4a", "#5a1f34", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#4a7a4a", "#6b4226", "#ffd84a"), legs: ITEMS.leather_legs }),
+  livia: () => outfit({ head: dyed(ITEMS.mage_hat, "#3f8f6a", "#24503c", "#b8f0a0"), armor: dyed(ITEMS.mage_robe, "#4fa87a", "#24503c", "#f6e08a") }),
+  caio: () => outfit({ head: dyed(ITEMS.leather_helmet, "#b8843a", "#6b4226", "#fff0c0"), armor: dyed(ITEMS.mage_robe, "#4a6a9a", "#c89a5a", "#fff0c0") }),
+  dalva: () => outfit({ armor: dyed(ITEMS.leather_armor, "#8a4a2c", "#33262a", "#e0a83a"), legs: ITEMS.leather_legs, weapon: ITEMS.mace }),
+  tomas: () => outfit({ head: dyed(ITEMS.leather_helmet, "#4a5a8a", "#2a3454", "#d8e0f0"), armor: dyed(ITEMS.leather_armor, "#c8a06a", "#6b4a2c", "#4a5a8a"), legs: ITEMS.leather_legs }),
+  greta: () => outfit({ head: dyed(ITEMS.leather_helmet, "#3a4a2c", "#26301e", "#c9483a"), armor: dyed(ITEMS.leather_armor, "#55663a", "#2c3420", "#c9483a"), legs: ITEMS.leather_legs, weapon: ITEMS.training_spear }),
+  joana: () => outfit({ head: dyed(ITEMS.leather_helmet, "#e0c070", "#a8843a", "#7aa84a"), armor: dyed(ITEMS.leather_armor, "#7aa84a", "#6b4a2c", "#f0e0a0"), legs: ITEMS.leather_legs }),
+  elias: () => outfit({ head: dyed(ITEMS.mage_hat, "#3a4a9a", "#ffd84a", "#ffffff"), armor: dyed(ITEMS.mage_robe, "#3a4a9a", "#ffd84a", "#ffffff"), weapon: ITEMS.snakebite_rod }),
+  otto: () => outfit({ head: dyed(ITEMS.steel_helmet, "#a88a5a", "#6b4a2c", "#e0c060"), armor: dyed(ITEMS.leather_armor, "#6a5a7a", "#3a3044", "#e0c060"), legs: ITEMS.leather_legs }),
+  aurora: () => outfit({ head: dyed(ITEMS.leather_helmet, "#ffffff", "#d8c890", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#f8f4e8", "#e0b84a", "#d63a44") }),
   salim: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f2ece0", "#c98a4a", "#d9483f"), armor: dyed(ITEMS.mage_robe, "#d98a3a", "#7a2a62", "#ffe08a") }),
 };
 
 /** Who they are under the clothes. */
 const BODIES: Record<NpcId, Body> = {
+  duarte: { branch: "guardian", beard: true }, livia: { girl: true, branch: "naturalist" }, caio: { branch: "hunter" }, dalva: { girl: true, branch: "berserker" }, tomas: { branch: "elemental", beard: true },
+  greta: { girl: true, branch: "guardian" }, joana: { girl: true, branch: "elemental" }, elias: { branch: "classic", beard: true }, otto: { branch: "berserker", beard: true }, aurora: { girl: true, branch: "classic" },
   maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },
   rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, brisa: { girl: true, branch: "hunter" }, olavo: { branch: "guardian", beard: true }, iris: { girl: true, branch: "classic" }, menina: { girl: true, branch: "elemental" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
 };

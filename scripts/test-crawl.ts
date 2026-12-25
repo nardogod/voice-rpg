@@ -6,7 +6,8 @@ import { CRAWL, DOOR_MS, beaten, crawlBarrier, enterCrawl, gateIsOpen, isCleared
 import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { applyDeathPenalty, seededRandom } from "../src/game/player/death.ts";
 import { castRecall, fleeChance } from "../src/game/combat/escape.ts";
-import { createInitialState, getZoneAt, isWalkable } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { getZoneAt, isWalkable } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { sellPrice } from "../src/game/player/progress.ts";
 import { profileFromState } from "../src/game/player/storage.ts";

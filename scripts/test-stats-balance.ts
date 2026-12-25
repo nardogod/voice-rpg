@@ -1,6 +1,7 @@
 import { CURSE_DIRECT } from "../src/game/combat/vocations.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
-import { applyEquip, createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { applyEquip } from "../src/game/helpers.ts";
 import {
   BRANCH_GROWTH,
   basicAttackBonus,

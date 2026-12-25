@@ -10,7 +10,7 @@ import { toNewWorld } from "../adventure/explore";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS, TILE_GRID, VOCATIONS, createInitialQuests } from "../content/data";
 import { statsForLevel } from "./death";
-import { createInitialState, createStarterDepot, unequipBerserkerShield, isWalkable } from "../helpers";
+import { createInitialState, unequipBerserkerShield, isWalkable } from "../helpers";
 import { ensureGuardianClub, unequipIllegalWeapon } from "../combat/weapons";
 import { migrateBranchId, migrateVocationId } from "../combat/vocations";
 import type { LightState,
@@ -101,9 +101,9 @@ export interface SavedProfile {
   gearApart: true;
 }
 
-/** Everybody began again with the first act. What came before is kept on the device, in case it is missed. */
-export const SEASON = 1;
-const BEFORE_KEY = "voice-rpg-before-act-1";
+/** Everybody began again with the large world and with empty hands. What came before is kept on the device, in case it is missed. */
+export const SEASON = 2;
+const BEFORE_KEY = "voice-rpg-before-season-2";
 
 export interface AccountSave {
   version: 2;
@@ -285,7 +285,7 @@ function profileFromLegacyCharacter(
 }
 
 function migrateLegacySave(raw: LegacySaveData): AccountSave {
-  const depot = Array.isArray(raw.depot) ? raw.depot : serializeInv(createStarterDepot());
+  const depot = Array.isArray(raw.depot) ? raw.depot : [];
   const selected = migrateVocationId(raw.selectedVocation) ?? undefined;
   const profiles: SavedProfile[] = [];
   const characters = raw.characters && typeof raw.characters === "object" ? raw.characters : {};
@@ -433,7 +433,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
       ring: null,
     },
     gold: Math.max(0, Math.floor(Number(raw.gold) || 0)),
-    depot: Array.isArray(raw.depot) ? raw.depot : serializeInv(createStarterDepot()),
+    depot: Array.isArray(raw.depot) ? raw.depot : [],
     hunt: sanitizeHunt(raw.hunt),
     huntReport: sanitizeReport(raw.huntReport),
     gravestones: serializeGravestones(deserializeGravestones(raw.gravestones)),

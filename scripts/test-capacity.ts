@@ -9,7 +9,8 @@ import {
   tryAddGold,
   tryAddItem,
 } from "../src/game/player/capacity.ts";
-import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { addInventoryItem } from "../src/game/helpers.ts";
 import type { GameState } from "../src/game/types.ts";
 
 let failed = 0;

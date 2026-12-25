@@ -2,7 +2,7 @@ import { GATHER_NODES } from "../src/game/player/gathering.ts";
 import { pathTo } from "../src/game/player/pathing.ts";
 import { canStepOn } from "../src/game/adventure/story.ts";
 import { NPCS, VIEW_H, VIEW_W, at as spot, cameraAt } from "../src/game/content/data.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { routeTo } from "../src/game/adventure/guide.ts";
 import type { Direction, MapMonster } from "../src/game/types.ts";
 

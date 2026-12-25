@@ -1,5 +1,5 @@
 import { partySpell } from "../src/game/content/partySpells.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { parseCommand, type ParseContext } from "../src/game/voice/parser.ts";
 import {
   acceptPartyInvite,

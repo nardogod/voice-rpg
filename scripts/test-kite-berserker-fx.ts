@@ -3,11 +3,8 @@ import { oldScreens as old } from "./old-map.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
 import { chebyshev, findKiteStep } from "../src/game/combat/combat.ts";
 import { COMBAT_FX_MS, spellFxKind, weaponFxKind } from "../src/game/art/fx.ts";
-import {
-  applyEquip,
-  createInitialState,
-  findOwnedItemByQuery,
-} from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { applyEquip, findOwnedItemByQuery } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { applyPersistedProgress, SAVE_KEY, saveGameProgress } from "../src/game/player/storage.ts";
 import { switchClass } from "../src/game/combat/vocations.ts";

@@ -1,7 +1,8 @@
 import { addGoldValue, coinStacksFromGold, convertCoinStacks, goldFromStacks, spendGoldValue } from "../src/game/player/coins.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import { depositToDepot, withdrawFromDepot } from "../src/game/player/depot.ts";
-import { addInventoryItem, createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { addInventoryItem } from "../src/game/helpers.ts";
 import { applyPersistedProgress, saveGameProgress, SAVE_KEY } from "../src/game/player/storage.ts";
 import type { GameState } from "../src/game/types.ts";
 
@@ -147,7 +148,7 @@ assert(
 
 localStorage.setItem(
   SAVE_KEY,
-  JSON.stringify({ season: 1,
+  JSON.stringify({ season: 2,
     depot: [],
     characters: {
       knight: {

@@ -1,4 +1,4 @@
-import { ARTS, MAX_RANK, RANK_COST, VITA, grown, opensAt, trailArts, type Art } from "./arts";
+import { ARTS, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, type Art, type Form, type FormId } from "./arts";
 import type { GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
@@ -44,6 +44,8 @@ export interface Battle {
   zones: Zone[];
   coming: Coming[];
   pets: Pet[];
+  /** The body the character has taken. */
+  form?: { id: FormId; until: number };
   /** Asked for from too far away: it is cast as soon as the character gets there. */
   wanted?: string;
   /** Where the mouse was when it was asked for. */
@@ -71,6 +73,20 @@ export const artFor = (player: PlayerState, id: string): Art => grown(ARTS[id], 
 export function kit(player: PlayerState): (Art | null)[] {
   return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) ? artFor(player, art.id) : null));
 }
+/** The spells of no trail: what was bought, and what a quest taught. */
+export function specials(player: PlayerState): [sold: Art | null, legend: Art | null] {
+  const { owned = [], worn = [] } = player.progress ?? {};
+  const pick = (slot: number) => { const id = worn.find((entry) => ARTS[entry]?.slot === slot && owned.includes(entry)); return id && player.level >= opensAt(ARTS[id]) ? ARTS[id] : null; };
+  return [pick(SOLD_SLOT), pick(LEGEND_SLOT)];
+}
+/** Learned, and on its key: one of each kind at a time. */
+export function withSpecial(player: PlayerState, id: string): PlayerState {
+  const { owned = [], worn = [] } = player.progress;
+  return { ...player, progress: { ...player.progress, owned: owned.includes(id) ? owned : [...owned, id], worn: [...worn.filter((entry) => ARTS[entry]?.slot !== ARTS[id].slot), id] } };
+}
+export const canCast = (player: PlayerState, id: string): boolean => [...kit(player), ...specials(player)].some((art) => art?.id === id);
+/** The body the character is in now, if it is not its own. */
+export const formOf = (battle: Battle, now: number): Form | null => (battle.form && battle.form.until > now ? FORMS[battle.form.id] : null);
 /** One point a level from the second on. What was put into another trail is waiting there and does not count. */
 export function artPoints(player: PlayerState): { all: number; spent: number; left: number } {
   const all = Math.max(0, player.level - 1);

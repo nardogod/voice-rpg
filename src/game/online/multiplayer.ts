@@ -5,6 +5,7 @@ import { activeLight, sanitizeLight } from "../player/light";
 import type { AidKind } from "../content/partySpells";
 import { createProgress } from "../player/progress";
 import mqtt, { type MqttClient } from "mqtt";
+import { FORMS, type FormId } from "../battle/arts";
 import { capeTier } from "../player/gathering";
 import { MAP_H, MAP_W, ITEMS } from "../content/data";
 import { statsForLevel } from "../player/death";
@@ -69,6 +70,8 @@ export interface PresencePacket {
   run?: string;
   /** Mastered crafts. Older versions do not send it. */
   cape?: number;
+  /** The beast this character has turned into. */
+  form?: FormId;
   /** Looks only. Older versions do not send it. */
   girl?: boolean;
   /** Away in an AFK dungeon. Older versions do not send it. */
@@ -439,7 +442,7 @@ export function newPacketId(prefix = "m"): string {
 
 export function presenceFromPlayer(
   player: PlayerState,
-  identity: { id: string; name: string; afk?: boolean },
+  identity: { id: string; name: string; afk?: boolean; form?: FormId },
   now = Date.now(),
 ): PresencePacket {
   return {
@@ -460,6 +463,7 @@ export function presenceFromPlayer(
     cape: capeTier(player),
     ...(player.girl ? { girl: true } : {}),
     ...(identity.afk ? { afk: true } : {}),
+    ...(identity.form ? { form: identity.form } : {}),
     ...(player.run?.group ? { run: player.run.group } : {}),
     updatedAt: now,
   };
@@ -582,7 +586,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
     }
 
     if (row.type === "chat") {

@@ -2,7 +2,8 @@ import { ITEMS } from "../src/game/content/data.ts";
 import { carriedWeight } from "../src/game/player/capacity.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";
 import { depositAllToDepot, depositToDepot } from "../src/game/player/depot.ts";
-import { addInventoryItem, applyEquip, applyUnequip, createInitialState, inventoryQty, ownedEntries, wornItems } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { addInventoryItem, applyEquip, applyUnequip, inventoryQty, ownedEntries, wornItems } from "../src/game/helpers.ts";
 import { applyJourneyAction } from "../src/game/player/progress.ts";
 import { SAVE_KEY, applyPersistedProgress, loadAccount, saveGameProgress } from "../src/game/player/storage.ts";
 import { BRANCH_IDS, switchClass } from "../src/game/combat/vocations.ts";
@@ -75,7 +76,7 @@ assert(owned(back.player) === owned(town.player), "a new save reloads unchanged"
 const account = loadAccount();
 const oldProfile = { ...account.profiles[0], inventory: ownedEntries(town.player).map((entry) => ({ id: entry.item.id, qty: entry.qty })) } as Record<string, unknown>;
 delete oldProfile.gearApart;
-memory.set(SAVE_KEY, JSON.stringify({ season: 1, ...account, profiles: [oldProfile] }));
+memory.set(SAVE_KEY, JSON.stringify({ season: 2, ...account, profiles: [oldProfile] }));
 back = applyPersistedProgress(start("guardian"));
 assert(owned(back.player) === owned(town.player), "an old save loses only the bag copy of worn gear", [owned(back.player), owned(town.player)]);
 for (let i = 0; i < 3; i += 1) {

@@ -1,4 +1,4 @@
-import { ARTS, MAX_RANK } from "../battle/arts";
+import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
 import { sanitizeGround } from "./ground";
 import { ECHO_ENTRIES } from "../content/creatures4";
 import { sanitizeTales } from "../adventure/lore";
@@ -177,6 +177,10 @@ export const SHOP_ITEMS = [
   "health_potion",
   "mana_potion",
   "torch",
+  // The first clothes and tools: nobody is born with them.
+  "leather_helmet", "leather_armor", "leather_legs", "leather_boots", "wooden_shield",
+  "mage_hat", "mage_robe", "cloth_legs", "cloth_boots", "wooden_buckler",
+  "wooden_club", "hand_axe", "axe", "wand_of_decay", "necrotic_rod", "training_bow",
   "steel_helmet",
   "steel_armor",
   "steel_legs",
@@ -230,6 +234,11 @@ function sanitizeArts({ arts, path, ranks }: Partial<ProgressState>): Pick<Progr
   return out;
 }
 
+function sanitizeSpecials({ owned, worn }: Partial<ProgressState>): Pick<ProgressState, "owned" | "worn"> {
+  const mine = names(owned, 20).filter((id) => specialOf(id));
+  return mine.length > 0 ? { owned: mine, worn: names(worn, 4).filter((id) => mine.includes(id)) } : {};
+}
+
 export function sanitizeProgress(raw: unknown): ProgressState {
   const source = (raw && typeof raw === "object" ? raw : {}) as Partial<ProgressState>;
   const pick = (rows: unknown, known: (id: string) => boolean, max?: number) => {
@@ -270,6 +279,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...sanitizeArts(source),
+    ...sanitizeSpecials(source),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
     ...(typeof source.charted === "string" && /^[\w-]{0,2000}$/.test(source.charted) ? { charted: source.charted } : {}),

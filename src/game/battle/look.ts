@@ -13,7 +13,7 @@ export function artFxKind(art: Art): CombatFxKind {
   if (art.shape === "one") return art.element === "physical" ? (art.fx.dot ? "bleed_slash" : art.branch === "guardian" ? "blunt" : "slash") : bolt;
   return art.shape === "ally" || art.shape === "back" ? "sigil" : wide;
 }
-export const artPower = (art: Art): number => [0, 1, 1, 3, 1, 1, 1, 3, 0][art.slot];
+export const artPower = (art: Art): number => [0, 1, 1, 3, 1, 1, 1, 3, 0, 3, 3][art.slot];
 
 /** The picture of each spell on the bar, three to a place. */
 const ICONS: Record<BranchId, string> = {

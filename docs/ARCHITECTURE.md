@@ -551,3 +551,12 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 
 - `startToil` / `endToil` in `player/gathering.ts`: from a city, much slower than by hand, 10 hours at most, into the Depot. The clock does the work, so the game may be closed.
 - By hand, `strikeWell` pays more when Space comes at the right moment.
+
+## Shops, rare spells and other bodies
+
+- `content/shops.ts`: who keeps a shop in the city and which service it is. Where they stand is in `NPCS` (`world.ts`), the picture on the sign in `art/signs.ts`, the opening in `useWindows.ts` (`openShop`). A shopkeeper with a quest to give talks first.
+- `ui/mapZoom.ts`: the size of the world map in pixels for each tile, with wheel, pinch, drag and buttons. `MiniMap.tsx` has four spans of its own.
+- `SPECIALS` in `battle/arts.ts`: spells of no trail. `gold` ones are bought (key Z), `quest` ones come from `reward.art` of a quest (key X). `progress.owned` holds what one has, `progress.worn` the one on each key; `specials()` and `canCast()` in `battle/state.ts`.
+- `FORMS`: bodies a spell with `fx.form` gives for `fx.lasts` seconds. The engine reads strength, defence, pace and bite; the picture is the sprite of a creature. Friends see it through `form` in the presence packet.
+- Allies: `fx.stay` seconds, six at most. A bear holds what it bites, and each blow it takes shortens its stay.
+- `SEASON` in `player/storage.ts`: raising it starts everybody anew, with a copy of the old save on the device. A new character has only the weapon of the calling; tests that want somebody dressed use `scripts/kitted.ts`.

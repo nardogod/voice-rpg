@@ -2,7 +2,8 @@ import { fromOldMap as was } from "./old-map.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { MAX_QUALITY, CRAFT_IDS, RECIPES, canRefine, craftItem, craftSkill, craftableUpgrade, dismantle, makeTool, qualityOdds, recipesFor, refine, refining, salvage, toolTier } from "../src/game/player/crafting.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
-import { applyEquip, createInitialState, quickPotion } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { applyEquip, quickPotion } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { MATERIALS, applyJourneyAction, createProgress, forgeCost, forgedName, gearBonus, nextGoal, sanitizeProgress, sellPrice } from "../src/game/player/progress.ts";
 import { combatStats } from "../src/game/combat/stats.ts";
@@ -113,7 +114,7 @@ const memory = new Map<string, string>();
   removeItem: (key: string) => memory.delete(key),
 };
 const old = { ...loadAccount().profiles[0], id: "old", name: "Velho", vocation: "archer", branch: "sniper", level: 6, gearApart: true, inventory: [], learnedSpells: ["exura", "precision_shot", "crippling_shot"], equipment: { head: null, armor: null, legs: null, boots: null, weapon: "sniper_bow", shield: null, ring: null } };
-memory.set(SAVE_KEY, JSON.stringify({ season: 1, ...loadAccount(), profiles: [old], activeProfileId: "old" }));
+memory.set(SAVE_KEY, JSON.stringify({ season: 2, ...loadAccount(), profiles: [old], activeProfileId: "old" }));
 const moved = applyProfileById(createInitialState("archer", true, "pt"), "old")?.player;
 assert(moved?.branch === "assassin" && moved.level === 6 && moved.equipment.weapon?.id === "sniper_bow", "an old Sniper loads as an Assassin with the same gear", moved?.branch);
 assert(Boolean(moved?.learnedSpells.includes("shadow_strike") && moved.learnedSpells.includes("smoke_bomb") && moved.inventory.some((row) => row.item.id === "assassin_dagger")), "paid spells are swapped and a dagger waits in the bag", moved?.learnedSpells);

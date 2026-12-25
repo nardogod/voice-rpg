@@ -8,6 +8,9 @@ import { castNew, fallNew, landNew, stayNew, strikeNew } from "./trails";
 import { Shapes } from "./shapes";
 import { Sparks, type Spray } from "./sparks";
 
+/** First halves of trails that were made anew: their pictures are with the new ones. */
+const CHANGED = new Set(["naturalist_01", "naturalist_11", "naturalist_21", "naturalist_31", "naturalist_12"]);
+
 type Vec = { x: number; y: number };
 const PALE: Record<DamageElement, [main: string, light: string, dark: string]> = {
   physical: ["#ffe2b8", "#ffffff", "#8a7a68"], fire: ["#ff7a1c", "#ffe27a", "#7a1c08"], ice: ["#7ad4ff", "#f0fcff", "#2a6aa8"], energy: ["#b48cff", "#fff6c0", "#4a3aa8"],
@@ -102,7 +105,7 @@ export class Magic {
     const head = (size: number, tint: string) => { const g = new THREE.Object3D(); return { g, each: (at: THREE.Vector3) => { this.spray({ look: "glow", n: 2, at: [at.x, at.y, at.z], life: 0.07, size, to: 0.8, color: tint }); } }; };
     this.light(from.x, from.y, 2.4, color, 200, 0.6);
     const name = art?.id ?? "";
-    if (name === "naturalist_42" || name === "berserker_71") return;
+    if (name === "naturalist_01" || name === "legend_draco" || name === "berserker_71") return;
     if (name === "berserker_01" || name.startsWith("assassin")) {
       // Something thrown: it spins and shines.
       const spin = trail("star", { size: 0.2, life: 0.18, color: "#ffffff" }, 40);
@@ -117,7 +120,7 @@ export class Magic {
       this.shapes.after(early, () => { for (let i = 0; i < 3; i += 1) this.shapes.bolt(a, b, i ? "#b8a0ff" : color, 0.32, i ? 0.12 : 0.34, i ? 1.1 : 0.55); this.light((a.x + b.x) / 2, (a.z + b.z) / 2, 4, color, 250, 1); });
       return;
     }
-    if (name === "naturalist_00" || name === "naturalist_01" || name === "curse_01") {
+    if (name === "naturalist_00" || name === "curse_01") {
       // A whip, a vine or a stolen thread of life: it stays between the two for a moment.
       const drain = name === "curse_01";
       const n = Math.round(far * 5);
@@ -187,7 +190,7 @@ export class Magic {
     const aura = (tint: string, looks: Spray["look"], n = 30) => { this.spray({ look: looks, n, at, wide: 0.7, rim: true, up: 2.2, swirl: 4, life: 0.8, size: 0.32, spin: 3, color: "#ffffff", color2: tint }); this.shapes.ring(x, z, 1.5, tint, 0.5, 1.4); this.light(x, z, 3.5, tint, 500, 0.9); };
     const pillar = (tint: string, wide = 1.6, high = 5) => { this.shapes.beam(x, z, wide, high, tint, 0.9, 1.2); this.light(x, z, 4.5, tint, 800, 1.1); };
 
-    if (art.slot > 3 && art.slot !== HEAL_SLOT) return castNew(this, art, x, z, to, angle);
+    if ((art.slot > 3 && art.slot !== HEAL_SLOT) || CHANGED.has(art.id)) return castNew(this, art, x, z, to, angle);
     switch (art.id) {
       // Guardian: gold, stone and weight
       case "guardian_00": slash("#ffe08a", 1.9, 2.1, { tilt: 0.7, power: 2 }); if (to) { this.shapes.after(0.08, () => { this.shapes.mark("crack", to.x, to.y, 0.9, "#ffd45a", 0.9); this.debris(to.x, to.y, 7, "#a89a88"); this.quake(0.08); }); } break;
@@ -233,9 +236,7 @@ export class Magic {
       case "classic_30": pillar("#ffffff", 3, 8); pillar("#ffe9a0", 5, 8); this.shapes.mark("sun", x, z, 3, "#fff0b0", 2.2, { spin: 0.5, follow: me, power: 1.4 }); this.spray({ look: "feather", n: 34, at: [x, 3.6, z], wide: 2, up: -0.7, jitter: 0.7, life: 2, size: 0.4, spin: 2, to: 0.9, color: "#ffffff" }); this.spray({ look: "cross", n: 26, at, wide: 1.6, up: 2.2, life: 1.2, size: 0.32, color: "#fff6c0", color2: "#7be08a" }); break;
       case "classic_32": this.shapes.beam(x, z, reach * 1.6, 9, "#ffb03a", 1.1, 1.3); this.shapes.mark("sun", x, z, reach * 1.2, "#ffd45a", 2.4, { spin: 0.5, from: 0.05, power: 1.6 }); this.shapes.after(0.12, () => { this.blast(x, z, "holy", reach, "#ffb03a"); this.spray({ look: "flame", n: 70, at, wide: reach, up: 2.4, life: 0.8, size: 0.7, color: "#fffbe0", color2: "#ff9a1c" }); this.quake(0.45); }); break;
       // Naturalist
-      case "naturalist_10": for (let i = 0; i < 3; i += 1) this.shapes.after(i * 0.09, () => this.shapes.front(x, z, angle, reach * (0.95 + i * 0.12), 1.6, i % 2 ? "#c8fff0" : "#5fd8b0", 0.6, 1.1, 0.2 + i * 0.25)); along(10, (px, pz, t) => { this.spray({ look: "leaf", n: 6, at: [px, 0.7, pz], wide: t * 1.9, push: [fx * 7, 0.6, fz * 7], drag: 1.6, swirl: 3, life: 0.8, size: 0.28, spin: 8, color: "#c8f08a", color2: "#4a9a3c", solid: true }); this.spray({ look: "streak", n: 5, at: [px, 0.6, pz], wide: t * 1.9, push: [fx * 9, 0, fz * 9], life: 0.35, size: 0.7, aim: true, color: "#e0fff0" }); }, 0.3); break;
       case "naturalist_20": this.shapes.spikes(x, z, 0.8, 14, "#8a5a34", 0.8, { dark: true, high: 1.1, lean: 0.4 }); aura("#c8925a", "leaf", 20); break;
-      case "naturalist_21": this.shapes.mark("flowers", x, z, 1.5, "#a0f08a", 1.6, { follow: me }); aura("#a0f08a", "leaf", 26); this.spray({ look: "petal", n: 18, at, wide: 1, up: 2, swirl: 3, life: 1.1, size: 0.26, spin: 4, color: "#ffc8e0", color2: "#ff8fb0" }); break;
       case "naturalist_22": case "naturalist_32": this.shapes.mark("vines", x, z, 1.8, "#8ad05a", 1.6, { spin: 0.6 }); this.spray({ look: "leaf", n: 40, at, wide: 1.4, up: 2.4, swirl: 5, life: 1, size: 0.32, spin: 6, color: "#c8f08a", color2: "#3a7a2c", solid: true }); this.dust(x, z, 14, 1.4); break;
       case "naturalist_30": this.shapes.mark("flowers", x, z, reach * 1.1, "#ffa8c8", 3, { from: 0.05, power: 1.4 }); this.shapes.mark("vines", x, z, reach, "#8ae06a", 2.6, { from: 0.05 }); this.blast(x, z, "earth", reach, "#ff9ab8"); this.spray({ look: "petal", n: 130, at, wide: reach, up: 3, swirl: 1.8, fall: 1.4, life: 2, size: 0.34, spin: 5, to: 0.8, color: "#fff0f6", color2: "#ff7aa4" }); pillar("#c8ffa8", 3, 5); break;
       // Assassin
@@ -277,7 +278,7 @@ export class Magic {
     if (art.branch === "hunter") { this.shapes.mark("circle", x, z, reach, color, s + 0.4, { spin: 1 }); if (art.element === "fire") this.shot({ x: this.hero.x, y: this.hero.z }, { x, y: z }, ms, "fire", color, art); else drops(16, (px, pz, at) => this.shapes.after(at, () => this.arrow(new THREE.Vector3(px + 1.6, 7, pz - 1), new THREE.Vector3(px, 0.1, pz), 0.24, color, 1.2, art))); return; }
     if (art.element === "holy") { this.shapes.mark("sun", x, z, reach, color, s + 0.5, { spin: 1.4 }); drops(9, (px, pz, at) => this.shapes.after(at, () => this.shapes.beam(px, pz, 0.6, 7, "#fff0b0", 0.4))); return; }
     if (art.element === "ice") { this.shapes.mark("frost", x, z, reach, "#a8e4ff", s + 0.8); this.spray({ look: "snow", n: 60, at: [x, 3.4, z], wide: reach, up: -7, life: 0.5, size: 0.3, spin: 3, to: 0.9, color: "#ffffff" }); return; }
-    if (art.id === "naturalist_11") { this.shapes.mark("vines", x, z, reach * 1.05, "#c8a05a", s + 1.6, { from: 0.05 }); return; }
+    if (art.id === "naturalist_10") { this.shapes.mark("vines", x, z, reach * 1.05, "#c8a05a", s + 1.6, { from: 0.05 }); return; }
     this.shapes.mark("runes", x, z, reach, color, s + 0.5, { spin: 2 });
   }
 
@@ -301,7 +302,7 @@ export class Magic {
       case "classic_12": this.shapes.beam(x, z, reach * 1.2, 7, "#fff0b0", 0.7, 1.3); this.spray({ look: "star", n: 36, at, wide: reach, up: 2.4, life: 0.8, size: 0.44, spin: 2, color: "#ffffff", color2: "#ffe08a" }); break;
       case "curse_12": this.shapes.mark("web", x, z, reach, "#b8a8f0", 2.4, { spin: 0.3 }); for (let i = 0; i < 7; i += 1) { const a = (i / 7) * 6.28; this.shapes.bolt(new THREE.Vector3(x + Math.sin(a) * reach, 0.1, z + Math.cos(a) * reach), new THREE.Vector3(x, 1.4, z), "#a79bd6", 0.9, 0.12, 0.25, 1.2); } break;
       case "curse_30": this.spray({ look: "bubble", n: 60, at, wide: reach, up: 2.6, life: 0.9, size: 0.46, to: 1.6, color: "#ffb0f0", color2: "#8ade2a" }); this.spray({ look: "drop", n: 60, at, wide: reach * 0.7, out: 4, up: 4, fall: 9, life: 1, size: 0.26, color: "#e4ff8a", color2: "#d84ab8" }); this.shapes.mark("pool", x, z, reach * 1.1, "#9ade3a", 3, { power: 1.2 }); this.quake(0.45); break;
-      case "naturalist_11": this.shapes.spikes(x, z, reach, 40, "#7a5230", 2, { dark: true, high: 1.3 }); this.debris(x, z, 22, "#6a4a2c"); this.dust(x, z, 16, reach); break;
+      case "naturalist_10": this.shapes.spikes(x, z, reach, 40, "#7a5230", 2, { dark: true, high: 1.3 }); this.debris(x, z, 22, "#6a4a2c"); this.dust(x, z, 16, reach); break;
       case "hunter_11": this.hit(x, z, "fire", 3, color); this.shapes.mark("scorch", x, z, reach, "", 2.6, {}); this.debris(x, z, 18, "#4a3a30"); this.quake(0.2); break;
       default: this.dust(x, z, 10, reach);
     }
@@ -367,11 +368,11 @@ export class Magic {
         }
         case "berserker_32": if (this.every(key, 0.13, now)) this.whirl(reach, color, 0.26, false); some(60, { look: "streak", at: [x, 0.5, z], wide: reach, rim: true, swirl: 11, up: 0.6, life: 0.5, size: 0.6, aim: true, color: "#fff0e8", color2: color }); some(22, { look: "smoke", at, wide: reach, swirl: 6, up: 0.9, life: 0.7, size: 0.9, to: 1.6, color: "#8a7a68", solid: true }); break;
         case "classic_11": case "classic_31": if (first) { this.shapes.mark("sun", x, z, reach * 1.05, "#ffd45a", left, { spin: 0.35, power: 1.1 }); if (zone.art === "classic_31") { this.shapes.mark("runes", x, z, reach * 1.02, "#fff0b0", left, { spin: -0.3 }); this.shapes.dome({ x, z }, reach, "#ffd98a", left, () => true, 0.3); } } some(28, { look: "streak", at, wide: reach, up: 2.4, life: 1, size: 0.55, aim: true, color: "#fffbe0", color2: "#ffc84a" }); some(9, { look: "cross", at, wide: reach, up: 1.4, life: 1.1, size: 0.24, color: "#fff6c0", color2: "#8ae08a" }); break;
-        case "naturalist_12": case "naturalist_31": if (first) { this.shapes.mark("vines", x, z, reach * 1.08, "#7ad05a", left, { from: 0.05 }); this.shapes.mark("flowers", x, z, reach * 0.8, "#ffd0e0", left, { from: 0.05, power: 0.7 }); this.shapes.spikes(x, z, reach, zone.art === "naturalist_31" ? 54 : 20, "#3f8a3a", left, { dark: true, high: zone.art === "naturalist_31" ? 1.4 : 0.6, delay: (far) => far * 0.08 }); } some(22, { look: "leaf", at, wide: reach, up: 1.5, swirl: 1.4, life: 1.1, size: 0.26, spin: 4, color: "#b8f07a", color2: "#3a7a2c", solid: true }); some(16, { look: "glow", at, wide: reach, up: 1.2, life: 1.2, size: 0.2, color: "#e4ffa0", color2: "#5ac04a" }); break;
+        case "naturalist_31": if (first) { this.shapes.mark("vines", x, z, reach * 1.08, "#7ad05a", left, { from: 0.05 }); this.shapes.mark("flowers", x, z, reach * 0.8, "#ffd0e0", left, { from: 0.05, power: 0.7 }); this.shapes.spikes(x, z, reach, zone.art === "naturalist_31" ? 54 : 20, "#3f8a3a", left, { dark: true, high: zone.art === "naturalist_31" ? 1.4 : 0.6, delay: (far) => far * 0.08 }); } some(22, { look: "leaf", at, wide: reach, up: 1.5, swirl: 1.4, life: 1.1, size: 0.26, spin: 4, color: "#b8f07a", color2: "#3a7a2c", solid: true }); some(16, { look: "glow", at, wide: reach, up: 1.2, life: 1.2, size: 0.2, color: "#e4ffa0", color2: "#5ac04a" }); break;
         case "assassin_10": if (first) this.shapes.mark("pool", x, z, reach * 1.1, "#6aa81c", left, { power: 0.8 }); some(44, { look: "smoke", at: [x, 0.25, z], wide: reach, up: 0.5, swirl: 0.7, life: 1.4, size: 1.5, to: 1.4, color: "#5a8a24", solid: true }); some(16, { look: "bubble", at, wide: reach, up: 0.9, life: 0.9, size: 0.24, to: 1.5, color: "#c8f04a" }); break;
         case "hunter_21": if (first) { this.shapes.mark("trap", x, z, reach * 1.05, "#cfd8e2", left, { power: 1.2 }); this.shapes.spikes(x, z, reach, 26, "#b8c4d0", left, { dark: true, high: 0.4, lean: 0.4 }); } some(6, { look: "star", at, wide: reach, life: 0.5, size: 0.3, color: "#ffffff" }); break;
         case "hunter_32": if (first) this.shapes.mark("trap", x, z, reach * 1.05, "#bcd0e8", left, { spin: 0.4 }); strike(0.055, (px, pz) => { this.arrow(new THREE.Vector3(px + 1.8, 7, pz - 1.2), new THREE.Vector3(px, 0.1, pz), 0.24, color, 1.25, art); this.shapes.after(0.24, () => this.dust(px, pz, 2, 0.2)); }); break;
-        default: if (art.slot > 3) stayNew(this, art, x, z, first, left, some, strike, walker); else some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
+        default: if (art.slot > 3 || CHANGED.has(art.id)) stayNew(this, art, x, z, first, left, some, strike, walker); else some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
       }
     }
     const { buffs } = battle;
@@ -430,7 +431,7 @@ export class Magic {
         else { const art = e.art ? ARTS[e.art] : undefined; if (art?.shape === "rain") this.falling(art, e.x, e.y, e.ms); else if (art?.shape === "rush") { this.blast(e.x, e.y, "physical", e.reach, e.color); this.shapes.mark("crack", e.x, e.y, e.reach, e.color, 1.2); this.debris(e.x, e.y, 14, "#9a8468"); } }
       } else if (e.kind === "burst") {
         if (e.size >= 3 && e.art) this.landing(ARTS[e.art], e.x, e.y);
-        else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art && ARTS[e.art].slot > 3) strikeNew(this, ARTS[e.art], e.x, e.y); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
+        else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art && (ARTS[e.art].slot > 3 || CHANGED.has(e.art))) strikeNew(this, ARTS[e.art], e.x, e.y); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
       }
     }
   }

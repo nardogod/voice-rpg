@@ -2,7 +2,7 @@ import { oldScreens as old } from "./old-map.ts";
 import { AREAS, CLEAVE } from "../src/game/content/areas.ts";
 import { ALL_SPELLS, BRANCHES } from "../src/game/content/data.ts";
 import { nextInLine, othersAnswer, reachOf, rousedOf, sees, victims } from "../src/game/combat/area.ts";
-import { createInitialState } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
 import { spellBlurb } from "../src/game/player/skillTree.ts";
 import type { GameState, MapMonster } from "../src/game/types.ts";
 

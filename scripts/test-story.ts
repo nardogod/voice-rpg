@@ -6,7 +6,8 @@ import { goldFromStacks } from "../src/game/player/coins.ts";
 import { CRAWL_LIST } from "../src/game/adventure/crawl.ts";
 import { GATHER_SPOTS, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID } from "../src/game/content/data.ts";
 import { LORE } from "../src/game/content/creatures.ts";
-import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
+import { createInitialState } from "./kitted.ts";
+import { getZoneAt } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { contractOffers, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import {

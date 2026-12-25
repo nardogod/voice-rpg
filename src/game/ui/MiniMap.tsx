@@ -1,4 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { SHOPS } from "../content/shops";
+import { signIcon } from "../art/signs";
+import { keep, keptNumber } from "./mapZoom";
 import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isRoom, isTurned } from "../content/data";
 import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
@@ -8,19 +11,28 @@ import { fogOver } from "../art/fog";
 import { isSeen } from "../adventure/explore";
 import type { GameState, Lang } from "../types";
 
-/** Pixels for each tile, and how much of the world fits. */
-const CELL = MAP_CELL;
-const SPAN_X = 34;
-const SPAN_Y = 22;
+const [WIDE, HIGH] = [170, 110];
+/** The canvas has twice these pixels, so the signs of the shops can be told apart. */
+const FINE = 2;
+/** Tiles from side to side, the nearest first. */
+const SPANS = [17, 34, 68, 136];
+const KEPT = "voice-rpg-minimap-zoom";
 
 /** Always in sight on a computer: the land around the character, who is near and who wants something. */
 export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers: { x: number; y: number }[]; lang: Lang; onOpen: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { player, monsters, quests } = game;
+  const [zoom, setZoom] = useState(() => Math.min(SPANS.length, Math.max(1, keptNumber(KEPT, 2))) - 1);
+  const step = (by: number) => setZoom((old) => { const next = Math.max(0, Math.min(SPANS.length - 1, old + by)); keep(KEPT, next + 1); return next; });
 
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
+    const SPAN_X = SPANS[zoom];
+    const SPAN_Y = (SPAN_X * HIGH) / WIDE;
+    const CELL = WIDE / SPAN_X;
+    ctx.setTransform(FINE, 0, 0, FINE, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     // Under the ground only the floor one stands on is known; a dungeon room fits whole.
     const floor = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) ? floorBounds(player.x, player.y) : null;
     const under = floor !== null;
@@ -30,7 +42,7 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     const top = from(player.y, span.y, span.h, SPAN_Y);
     ctx.fillStyle = "#0e0a14";
     ctx.fillRect(0, 0, SPAN_X * CELL, SPAN_Y * CELL);
-    ctx.drawImage(atlasMap(), span.x * CELL, span.y * CELL, span.w * CELL, span.h * CELL, (span.x - left) * CELL, (span.y - top) * CELL, span.w * CELL, span.h * CELL);
+    ctx.drawImage(atlasMap(), span.x * MAP_CELL, span.y * MAP_CELL, span.w * MAP_CELL, span.h * MAP_CELL, (span.x - left) * CELL, (span.y - top) * CELL, span.w * CELL, span.h * CELL);
     fogOver(ctx, player, left, top, SPAN_X, SPAN_Y, CELL);
     const dot = (x: number, y: number, color: string, size: number) => {
       const [px, py] = [Math.round((x + 0.5 - left) * CELL), Math.round((y + 0.5 - top) * CELL)];
@@ -41,7 +53,14 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     };
     if (!under) {
       for (const spot of visibleSpots(player)) if (isSeen(player, spot.x, spot.y)) dot(spot.x, spot.y, "#7be08a", 4);
-      for (const npc of NPCS) if (isSeen(player, npc.x, npc.y)) dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
+      for (const npc of NPCS) {
+        if (!isSeen(player, npc.x, npc.y)) continue;
+        const shop = SHOPS[npc.id];
+        if (shop) {
+          const side = Math.min(20, CELL * 2);
+          if (CELL >= 5) ctx.drawImage(signIcon(shop.service), (npc.x + 0.5 - left) * CELL - side / 2, (npc.y + 0.5 - top) * CELL - side / 2, side, side);
+        } else dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
+      }
     }
     const prey = questPrey(player, quests);
     for (const m of monsters) if (m.hp > 0 && inSight(m.x, m.y, player.x, player.y)) dot(m.x, m.y, prey.get(m.templateId) === "quest" ? "#ffb52e" : "#ff5252", prey.get(m.templateId) === "quest" ? 6 : 4);
@@ -51,11 +70,18 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     for (const peer of peers) if (!under || inSight(peer.x, peer.y, player.x, player.y)) dot(peer.x, peer.y, "#5ad0ff", 6);
     dot(player.x, player.y, "#ffd84a", 8);
     dot(player.x, player.y, "#ffffff", 4);
-  }, [player, monsters, quests, peers]);
+  }, [player, monsters, quests, peers, zoom]);
 
+  const pt = lang === "pt";
   return (
-    <button type="button" className="mini-map" data-testid="mini-map" title={lang === "pt" ? "Abrir o mapa (M)" : "Open the map (M)"} onClick={onOpen}>
-      <canvas ref={ref} width={SPAN_X * CELL} height={SPAN_Y * CELL} />
-    </button>
+    <div className="mini-map" onWheel={(event) => event.deltaY && step(event.deltaY < 0 ? -1 : 1)}>
+      <button type="button" className="mini-map-open" data-testid="mini-map" title={pt ? "Abrir o mapa (M)" : "Open the map (M)"} onClick={onOpen}>
+        <canvas ref={ref} width={WIDE * FINE} height={HIGH * FINE} />
+      </button>
+      <div className="mini-map-zoom">
+        <button type="button" data-testid="mini-in" disabled={zoom === 0} aria-label={pt ? "Aproximar" : "Zoom in"} title={pt ? "Aproximar" : "Zoom in"} onClick={() => step(-1)}>+</button>
+        <button type="button" data-testid="mini-out" disabled={zoom === SPANS.length - 1} aria-label={pt ? "Afastar" : "Zoom out"} title={pt ? "Afastar" : "Zoom out"} onClick={() => step(1)}>−</button>
+      </div>
+    </div>
   );
 }

@@ -96,6 +96,7 @@ export function slotForItem(item: ItemDef): EquipSlot | "ring" | null {
   }
 }
 
+/** How somebody of the calling looks well dressed, for the pictures of the first screen. */
 export function createStarterEquipment(voc: VocationDef, weapon: ItemDef = voc.starterWeapon): EquipmentState {
   return {
     head: voc.starterGear.head,
@@ -105,42 +106,6 @@ export function createStarterEquipment(voc: VocationDef, weapon: ItemDef = voc.s
     weapon,
     shield: voc.starterGear.shield,
   };
-}
-
-export function starterBackpackExtras(vocId: VocationId, branchId?: BranchId): ItemDef[] {
-  if (vocId === "knight") {
-    return branchId === "berserker" ? [ITEMS.club, ITEMS.wooden_club] : [ITEMS.hand_axe, ITEMS.wooden_club];
-  }
-  if (vocId === "mage") return [ITEMS.wand_of_dragonbreath];
-  if (vocId === "healer") return [ITEMS.moonlight_rod];
-  return [ITEMS.hunter_bow, ITEMS.training_bow];
-}
-
-export function createStarterDepot(): InventoryEntry[] {
-  return [
-    { item: ITEMS.wand_of_decay, qty: 1 },
-    { item: ITEMS.necrotic_rod, qty: 1 },
-    { item: ITEMS.axe, qty: 1 },
-    { item: ITEMS.hatchet, qty: 1 },
-    { item: ITEMS.studded_club, qty: 1 },
-    { item: ITEMS.mace, qty: 1 },
-    { item: ITEMS.chain_armor, qty: 1 },
-    { item: ITEMS.brass_shield, qty: 1 },
-  ];
-}
-
-export function createStarterInventory(voc: VocationDef, weapon: ItemDef = voc.starterWeapon, branchId?: BranchId): InventoryEntry[] {
-  // Worn gear lives in the equipment slots only, never in the bag as well.
-  const entries: InventoryEntry[] = [
-    { item: ITEMS.gold_coin, qty: 20 },
-    { item: ITEMS.health_potion, qty: 1 },
-  ];
-  for (const extra of starterBackpackExtras(voc.id, branchId)) {
-    if (extra.id === weapon.id) continue;
-    entries.push({ item: extra, qty: 1 });
-  }
-  if (branchId === "berserker" && voc.starterGear.shield) entries.push({ item: voc.starterGear.shield, qty: 1 });
-  return entries;
 }
 
 export function equipmentDefense(player: PlayerState): number {
@@ -278,18 +243,16 @@ export function createInitialState(
       maxHp: pools.maxHp,
       mana: pools.maxMana,
       maxMana: pools.maxMana,
-      gold: 20,
+      gold: 0,
       ...at("vale", 32, 27),
       facing: "east",
       equippedWeapon: weapon,
       equippedRing: null,
-      equipment:
-        branch === "berserker"
-          ? { ...createStarterEquipment(voc, weapon), shield: null }
-          : createStarterEquipment(voc, weapon),
+      // Nobody is given anything but the weapon of the calling: the rest is won, bought or made.
+      equipment: { head: null, armor: null, legs: null, boots: null, weapon, shield: null },
       shieldTurns: 0,
       dead: false,
-      inventory: createStarterInventory(voc, weapon, branch),
+      inventory: [],
       skills: starterSkills(),
       learnedSpells: starterLearnedSpells(),
       progress: createProgress(),
@@ -297,7 +260,7 @@ export function createInitialState(
     monsters: createInitialMonsters(),
     activeMonsterUid: null,
     quests: createInitialQuests(),
-    depot: createStarterDepot(),
+    depot: [],
     combatTurn: null,
     effects: EMPTY_EFFECTS,
     deathReport: null,
