@@ -78,6 +78,23 @@ phone = await open("phone");
 check(phone.cloudState().phase === "out", "a reset password sends every device out");
 check((await phone.enterAccount("Nardo", "nova1")) === null && levels() === "Thor 10,Solta 1", "the new password opens the same characters, once", levels());
 
+// A new season: what the server kept from the old one stays behind, on a device that was in and on a new one.
+await db.exec("update voice_accounts set data = data - 'season', rev = rev + 1 where key = 'nardo'");
+phone = await open("phone");
+check(phone.cloudState().phase === "in" && levels() === "" && (disk.get("voice-rpg-before-act-1") ?? "").includes("Thor"), "characters of the old season stay behind, with a copy", levels());
+let laptop = await open("laptop");
+check((await laptop.enterAccount("Nardo", "nova1")) === null && levels() === "", "a new device does not bring them back either", levels());
+make("Novo");
+await laptop.pushSave();
+phone = await open("phone");
+check(levels() === "Novo 1", "a character of this season reaches every device", levels());
+laptop = await open("tablet");
+make("Cedo");
+await laptop.createAccount("Cedo", "1234");
+laptop = await open("sofa");
+check((await laptop.enterAccount("Cedo", "1234")) === null && levels() === "Cedo 1", "an account just made is of this season", levels());
+phone = await open("phone");
+
 const direct = (what: string, body: object) => fetch(`${url}/rest/v1/rpc/${what}`, { method: "POST", body: JSON.stringify(body) }).then((answer) => answer.status);
 check((await direct("voice_reset", { p_name: "Nardo", p_pass: "hacker" })) === 403 && (await direct("voice_session", {})) === 403, "the public key cannot reset a password");
 const peek = await db.transaction(async (tx) => { await tx.exec("set local role anon"); await tx.query("select * from public.voice_accounts"); }).then(() => "read", () => "refused");

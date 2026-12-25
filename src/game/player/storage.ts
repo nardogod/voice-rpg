@@ -526,6 +526,19 @@ export function loadAccount(): AccountSave {
   }
 }
 
+/** What came from the server: characters of an earlier season stay behind, with a copy on this device. */
+export function ofThisSeason(account: AccountSave & { season?: number }): AccountSave {
+  if (account.season === SEASON) return account;
+  try {
+    if (account.profiles?.length && !localStorage.getItem(BEFORE_KEY)) localStorage.setItem(BEFORE_KEY, JSON.stringify(account));
+  } catch {
+    // No room for the copy: the server keeps its own.
+  }
+  return { ...emptyAccount(), accountName: account.accountName };
+}
+/** Everything that goes to the server says which season it is from. */
+export const stamped = (account: AccountSave): AccountSave & { season: number } => ({ ...account, season: SEASON });
+
 let frozen = false;
 /** After leaving an account the page reloads: until then nothing may write the old characters back. */
 export const freezeSaves = (): void => void (frozen = true);
@@ -533,7 +546,7 @@ export const freezeSaves = (): void => void (frozen = true);
 export function saveAccount(account: AccountSave): void {
   if (!storageAvailable() || frozen || !ownsTab()) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ ...account, season: SEASON }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify(stamped(account)));
   } catch {
     // Safari private mode can throw; gameplay continues without persistence.
   }

@@ -1,4 +1,4 @@
-import { SAVE_KEY, loadAccount, saveAccount, type AccountSave, type SavedProfile } from "../player/storage";
+import { SAVE_KEY, loadAccount, ofThisSeason, saveAccount, stamped, type AccountSave, type SavedProfile } from "../player/storage";
 import { ownsTab } from "../player/tab";
 import { CLOUD_KEY, CLOUD_URL } from "./cloudConfig";
 
@@ -117,7 +117,7 @@ export function joinProfiles(account: AccountSave, extra: SavedProfile[]): Accou
 export async function createAccount(name: string, pass: string): Promise<CloudError | null> {
   const mine = read(OWNER_KEY) ? null : loadAccount();
   const data: AccountSave = { ...(mine ?? { version: 2, activeProfileId: "", profiles: [] }), accountName: name.trim().slice(0, 24) };
-  const answer = await ask("create", { p_name: name, p_pass: pass, p_data: data });
+  const answer = await ask("create", { p_name: name, p_pass: pass, p_data: stamped(data) });
   if (answer.error) return answer.error;
   if (!mine) write(BACKUP_KEY, read(SAVE_KEY));
   saveAccount(data);
@@ -131,7 +131,7 @@ export async function enterAccount(name: string, pass: string): Promise<CloudErr
   // What is here and belongs to an account stays out of this one; what belongs to nobody comes along.
   const loose = read(OWNER_KEY) ? [] : loadAccount().profiles;
   write(BACKUP_KEY, read(SAVE_KEY));
-  saveAccount(answer.data!);
+  saveAccount(ofThisSeason(answer.data!));
   keep(answer, answer.token!);
   if (loose.length > 0) {
     saveAccount(joinProfiles(loadAccount(), loose));
@@ -157,7 +157,7 @@ export async function resumeAccount(): Promise<void> {
     return pushSave();
   }
   if (dirty(link)) write(BACKUP_KEY, read(SAVE_KEY));
-  saveAccount(answer.data!);
+  saveAccount(ofThisSeason(answer.data!));
   keep(answer, link.token);
 }
 
