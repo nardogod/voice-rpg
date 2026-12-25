@@ -1,8 +1,9 @@
 import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
 import { applySharedXp } from "../../game/online/multiplayer";
 import { startCombatTurn } from "../../game/combat/combat";
-import { dropRun, enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
+import { enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
 import { MONSTERS } from "../../game/content/data";
+import { openPortal } from "../../game/adventure/portal";
 import { castRecall, fleeChance } from "../../game/combat/escape";
 import { POWER_WORDS } from "../../game/voice/powerWords";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
@@ -33,11 +34,17 @@ export function recall(ctx: ActionContext): GameState {
     pushFx(4, 8, POWER_WORDS.recall, "#9fd0ff");
     pushFlash(4, 8, "#9fd0ff");
   }
-  const lost = result.ok && prev.player.run ? (curLang === "pt" ? " A chave e o que estava no baú ficaram na masmorra." : " The key and the chest stay in the dungeon.") : "";
+  const runId = prev.player.run?.group;
+  const friends = runId !== undefined && Object.values(ctx.app.peersRef.current).some((peer) => peer.run === runId);
+  // Still where the spell was cast, so the portal knows the way back.
+  const out = result.ok ? openPortal({ ...prev, player: { ...result.player, x: prev.player.x, y: prev.player.y } }, friends) : prev;
+  const waits = out.player.paused !== undefined;
+  const lost = !result.ok || !out.player.progress.portal ? ""
+    : curLang === "pt"
+      ? ` Um portal ficou aberto na vila por 10 minutos${waits ? ": a masmorra espera por você" : prev.player.run ? ", até a porta da masmorra. A chave e o baú ficaram com o grupo" : ""}.`
+      : ` A portal stays open in the village for 10 minutes${waits ? ": the dungeon waits for you" : prev.player.run ? ", to the dungeon door. The key and the chest stay with the group" : ""}.`;
   ctx.spoken = result.message + lost;
-  // Leaving the dungeon first, so its monsters go with it; then the village.
   const { x, y, facing } = result.player;
-  const out = result.ok ? dropRun({ ...prev, player: result.player }) : prev;
   return { ...out, player: { ...out.player, x, y, facing }, logs: addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message + lost), nextLogId: ctx.logId };
 }
 

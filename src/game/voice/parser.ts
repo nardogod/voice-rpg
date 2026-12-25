@@ -36,6 +36,8 @@ export interface ParseContext {
   inVillage?: boolean;
   /** The group is sharing a chest, so "quero" and "passo" are answers. */
   rolling?: boolean;
+  /** Something lies on the ground here, so "take" is about it and not about the Depot. */
+  loot?: boolean;
   bagOpen?: boolean;
   hudMinimized?: boolean;
 }
@@ -396,6 +398,15 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "learn_spell", query: learnMatch[1].trim() };
   }
 
+  if (/^(?:portal|entrar no portal|usar (?:o )?portal|voltar (?:pelo|no) portal|(?:voltar|retornar) (?:para a|pra|a) (?:masmorra|dungeon|caca)|enter portal|use portal|back to (?:the )?dungeon)$/.test(norm)) return { type: "portal" };
+  if (/^(?:loot automatico|ligar loot automatico|pegar tudo sozinho|auto loot(?: on)?)$/.test(norm)) return { type: "loot_auto", on: true };
+  if (/^(?:escolher (?:o )?loot|desligar loot automatico|loot manual|choose loot|auto loot off)$/.test(norm)) return { type: "loot_auto", on: false };
+  const thrown = norm.match(/^(?:jogar fora|joga fora|descartar|descarta|largar|soltar|throw away|drop|discard) (?:(?:a|o|as|os|uma|um|the|my) )?(.+)$/)?.[1];
+  if (thrown) return { type: "drop_item", itemQuery: thrown };
+  if (ctx.loot) {
+    const said = norm.match(/^(pegar|pega|pegue|take|loot|deixar|deixa|leave)(?: (?:(?:a|o|as|os|the) )?(.+))?$/);
+    if (said) return { type: /^(?:deix|leave)/.test(said[1]) ? "loot_leave" : "loot_take", ...(said[2] && !/^(?:tudo|todos|loot|all|everything)$/.test(said[2]) ? { itemQuery: said[2] } : {}) };
+  }
   if (/^(?:entrar|entra|entre|entrar na (?:masmorra|dungeon|cripta)|usar (?:a )?chave|abrir (?:a )?porta|enter|enter (?:the )?dungeon|use (?:the )?key)$/.test(norm)) {
     return { type: "crawl_enter" };
   }

@@ -108,6 +108,8 @@ interface TibiaHudProps {
   onUse: (item: ItemDef) => void;
   onForge: () => void;
   onDeposit: (item: ItemDef) => void;
+  onDrop: (item: ItemDef, qty: number) => void;
+  onAutoLoot: (on: boolean) => void;
   onStore: (material?: MaterialId) => void;
   onWithdraw: (item: ItemDef) => void;
 }
@@ -134,6 +136,8 @@ export function TibiaHud({
   onUse,
   onForge,
   onDeposit,
+  onDrop,
+  onAutoLoot,
   onStore,
   onWithdraw,
 }: TibiaHudProps) {
@@ -402,6 +406,8 @@ export function TibiaHud({
           onUse,
           onForge,
           onDeposit,
+          onDrop,
+          onAutoLoot,
           onStore,
           onWithdraw,
         })}
@@ -490,6 +496,8 @@ function renderActionBar({
   onUse,
   onForge,
   onDeposit,
+  onDrop,
+  onAutoLoot,
   onStore,
   onWithdraw,
 }: {
@@ -507,6 +515,8 @@ function renderActionBar({
   onUse: (item: ItemDef) => void;
   onForge: () => void;
   onDeposit: (item: ItemDef) => void;
+  onDrop: (item: ItemDef, qty: number) => void;
+  onAutoLoot: (on: boolean) => void;
   onStore: (material?: MaterialId) => void;
   onWithdraw: (item: ItemDef) => void;
 }) {
@@ -527,7 +537,17 @@ function renderActionBar({
     );
   }
   if (!selection) {
-    return <div className="tibia-action-hint">{pt ? "Toque um item para ver as ações." : "Tap an item to see actions."}</div>;
+    const auto = player.progress.autoLoot === true;
+    return (
+      <>
+        <div className="tibia-action-hint">{pt ? "Toque um item para ver as ações." : "Tap an item to see actions."}</div>
+        <div className="tibia-action-btns">
+          <button type="button" className={`btn btn-compact${auto ? " is-active" : ""}`} aria-pressed={auto} data-testid="auto-loot" onClick={() => onAutoLoot(!auto)}>
+            {pt ? `Loot: ${auto ? "pegar tudo sozinho" : "eu escolho"}` : `Loot: ${auto ? "automatic" : "I choose"}`}
+          </button>
+        </div>
+      </>
+    );
   }
   if (selection.kind === "material") {
     const { name, namePt, from, fromPt } = MATERIALS[selection.id];
@@ -635,6 +655,11 @@ function renderActionBar({
                 {pt ? "Depositar" : "Deposit"}
               </button>
             ) : null}
+            {equipped || selectedItem.kind === "coin" ? null : [1, player.inventory.find((entry) => entry.item.id === selectedItem.id)?.qty ?? 1].filter((qty, i, all) => all.indexOf(qty) === i).map((qty) => (
+              <button key={qty} type="button" className="btn btn-compact" data-testid={`drop-${qty}`} onClick={() => onDrop(selectedItem, qty)}>
+                {pt ? "Jogar fora" : "Throw away"}{qty > 1 ? ` x${qty}` : ""}
+              </button>
+            ))}
           </>
         )}
       </div>

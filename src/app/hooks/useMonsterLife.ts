@@ -6,7 +6,8 @@ import { addThreat } from "../../game/adventure/groupLoot";
 import { groupDrops, isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/data";
 import { statsForLevel } from "../../game/player/death";
-import { isWalkable, randInt } from "../../game/helpers";
+import { putOnGround } from "../../game/player/ground";
+import { isWalkable, randInt, sameScreen } from "../../game/helpers";
 import type { RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
@@ -72,6 +73,7 @@ export function useMonsterLife(app: State & Feedback) {
     let nextGoldGain = (inRun ? 0 : goldGain) + journey.gold;
     let nextInv = [...player.inventory];
     const lootLines: string[] = [];
+    const fallen: string[] = [];
 
     const mName = curLang === "pt" ? tpl.namePt : tpl.name;
     lootLines.push(
@@ -90,16 +92,20 @@ export function useMonsterLife(app: State & Feedback) {
           forChest.push(item);
           continue;
         }
-        const loot = tryAddItem({ ...player, inventory: nextInv }, item, 1, curLang);
-        nextInv = loot.player.inventory;
+        const loot = player.progress.autoLoot ? tryAddItem({ ...player, inventory: nextInv }, item, 1, curLang) : null;
+        if (loot) nextInv = loot.player.inventory;
         const iName = curLang === "pt" ? item.namePt : item.name;
-        if (loot.taken > 0) {
+        if (loot && loot.taken > 0) {
           lootLines.push(curLang === "pt" ? `Loot obtido: ${iName}!` : `Loot drop: ${iName}!`);
+          continue;
         }
-        if (loot.note) lootLines.push(loot.note);
+        // Struck down by a friend on the next screen, it still falls where this player can reach it.
+        player = putOnGround(player, item.id, 1, sameScreen(monster.x, monster.y, player.x, player.y) ? monster : player);
+        fallen.push(iName);
       }
     }
 
+    if (fallen.length > 0) lootLines.push(curLang === "pt" ? `No chão: ${fallen.join(", ")}. Diga "pegar tudo".` : `On the ground: ${fallen.join(", ")}. Say "take all".`);
     lootLines.push(...journey.lines);
     const skinned = skin(player, tpl.id, curLang);
     player = skinned.player;

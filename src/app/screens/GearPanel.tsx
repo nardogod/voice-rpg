@@ -84,6 +84,11 @@ export function GearPanel({ app }: { app: App }) {
             qty: item.kind === "coin" ? game.player.inventory.find((entry) => entry.item.id === item.id)?.qty ?? 1 : 1,
           })
         }
+        onDrop={(item, qty) => {
+          runAction({ type: "drop_item", itemQuery: item.name, qty });
+          setHudSelection(null);
+        }}
+        onAutoLoot={(on) => runAction({ type: "loot_auto", on })}
         onStore={(material) => runAction({ type: "depot_store", material })}
         onWithdraw={(item) =>
           runAction({

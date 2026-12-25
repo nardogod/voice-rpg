@@ -1,3 +1,5 @@
+import { sanitizeGround } from "./ground";
+import { sanitizePortal } from "../adventure/portal";
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
 import { canCarry, overweightMessage } from "./capacity";
 import { CRAFT_IDS, MAX_QUALITY, craftItem, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
@@ -228,6 +230,9 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     craftXp: count(source.craftXp),
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
     ...sanitizeStory(source),
+    ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
+    ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
+    ...(source.autoLoot === true ? { autoLoot: true } : {}),
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),

@@ -547,6 +547,11 @@ export interface ProgressState {
   perks?: Record<string, number>;
   /** When the spell home was last cast. */
   recallAt?: number;
+  /** Where the portal in the village leads, and until when. */
+  portal?: { x: number; y: number; until: number };
+  ground?: GroundItem[];
+  /** Loot goes straight to the bag. Unset, the player chooses. */
+  autoLoot?: boolean;
 }
 
 export type JourneyAction =
@@ -594,8 +599,13 @@ export interface DungeonRun {
   materials: Partial<Record<MaterialId, number>>;
 }
 
+/** Something on the ground, for this player alone. */
+export interface GroundItem { itemId: string; qty: number; x: number; y: number; until: number }
+
 export interface PlayerState {
   run?: DungeonRun;
+  /** A dungeon left through the spell home, waiting behind the portal. Not saved. */
+  paused?: { x: number; y: number; run: DungeonRun; monsters: MapMonster[] };
   /** The spot being worked right now, and the spots already spent. Neither is saved. */
   dig?: { node: string; left: number; x: number; y: number };
   spent?: Record<string, number>;
@@ -748,6 +758,13 @@ export type GameAction =
   | { type: "depot_store"; material?: MaterialId }
   | { type: "flee" }
   | { type: "recall" }
+  | { type: "portal" }
+  /** Without a name, everything that lies here. */
+  | { type: "loot_take"; itemQuery?: string }
+  | { type: "loot_leave"; itemQuery?: string }
+  | { type: "loot_auto"; on: boolean }
+  /** Without a number, the whole stack. */
+  | { type: "drop_item"; itemQuery: string; qty?: number }
   | { type: "crawl_enter" }
   /** Without an index, the answer is for the first item still undecided. */
   | { type: "roll"; want: boolean; index?: number; all?: boolean }

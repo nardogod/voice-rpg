@@ -1,3 +1,4 @@
+import { groundHere } from "../../game/player/ground";
 import { useCallback } from "react";
 import { claimHunt } from "../../game/adventure/dungeons";
 import { getZoneAt, isNearTile, normalizeText, ownedEntries } from "../../game/helpers";
@@ -45,6 +46,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
         inVillage: getZoneAt(state.player.x, state.player.y) === "village",
         rolling: Boolean(state.player.run?.rolls),
+        loot: groundHere(state.player).length > 0,
       });
       if (!parsed) {
         return langRef.current === "pt" ? "Comando vazio" : "Empty command";
@@ -353,6 +355,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       nearMerchant: isNearTile(state.player.x, state.player.y, "merchant"),
       inVillage: getZoneAt(state.player.x, state.player.y) === "village",
         rolling: Boolean(state.player.run?.rolls),
+        loot: groundHere(state.player).length > 0,
     };
     const parsed = parseCommand(tail, ctx);
     if (!parsed || parsed.type === "blocked") return null;
@@ -370,6 +373,8 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       parsed.type === "attack" ||
       parsed.type === "flee" ||
       parsed.type === "recall" ||
+      parsed.type === "portal" ||
+      ((parsed.type === "loot_take" || parsed.type === "loot_leave") && /\b(?:tudo|all)$/.test(norm)) ||
       parsed.type === "crawl_enter" ||
       parsed.type === "use_item" ||
       parsed.type === "map_open" ||

@@ -1,3 +1,4 @@
+import { handleGround, throughPortal } from "./ground";
 import { countMaterials } from "../../game/player/materials";
 import { getZoneAt } from "../../game/helpers";
 import { startCombatTurn, targetFromAfar } from "../../game/combat/combat";
@@ -153,6 +154,13 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "crawl_enter":
     case "crawl_quit":
       return crawl(ctx, action);
+    case "loot_take":
+    case "loot_leave":
+    case "loot_auto":
+    case "drop_item":
+      return handleGround(ctx, action);
+    case "portal":
+      return throughPortal(ctx);
     case "recall":
       return recall(ctx);
     case "flee":

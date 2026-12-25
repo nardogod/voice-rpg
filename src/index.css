@@ -2286,6 +2286,15 @@ input {
 /* The dungeon door and the dungeon itself */
 .crawl-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; margin-bottom: 8px; background: var(--panel); border: 2px solid #8a6a2c; }
 .crawl-bar .muted { font-weight: 400; margin-left: 4px; }
+
+.loot-bar { padding: 5px 10px; }
+.loot-icons { display: flex; align-items: center; gap: 4px; }
+.loot-all { display: flex; gap: 6px; }
+.loot-rows { flex: 1 0 100%; display: grid; gap: 4px; max-height: 214px; overflow-y: auto; }
+.loot-row { display: flex; align-items: center; gap: 6px; }
+.loot-copy { flex: 1; min-width: 0; display: grid; font-size: 13px; }
+.loot-copy small { color: var(--text-secondary); font-size: 11px; }
+.loot-copy small.is-missing { color: #ff8a7a; }
 .crawl-clock { color: #ff9f43; }
 .crawl-track { position: relative; flex: 1 0 100%; height: 10px; background: var(--well); border: 2px solid var(--border); }
 .crawl-track i { position: absolute; inset: 0 auto 0 0; background: #a86ad8; transition: width 0.3s; }

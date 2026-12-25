@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-25-loot",
+    date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
+    title: { pt: "Escolha o Seu Loot", en: "Choose Your Loot" },
+    groups: [
+      {
+        title: { pt: "Loot no chão", en: "Loot on the ground" },
+        lines: {
+          pt: ["Os itens dos monstros agora caem no chão por 10 minutos. Pegue um por um ou toque em Pegar tudo. Por voz: \"pegar tudo\", \"pegar espada\", \"deixar tudo\".", "Ouro e materiais continuam indo direto para você.", "Prefere como era antes? Na bolsa, mude Loot para pegar tudo sozinho, ou diga \"loot automático\".", "Toque num item da mochila para jogar fora. Se errar, dá para pegar de volta."],
+          en: ["Items now fall to the ground for 10 minutes. Take them one by one or tap Take all. By voice: \"take all\", \"take sword\", \"leave all\".", "Gold and materials still come straight to you.", "Prefer it as before? In the bag, switch Loot to automatic, or say \"auto loot\".", "Tap an item in the bag to throw it away. If it was a mistake, you can take it back."],
+        },
+      },
+      {
+        title: { pt: "Portal de volta", en: "A portal back" },
+        lines: {
+          pt: ["O Retorno agora deixa um portal aberto na vila por 10 minutos. Guarde suas coisas e volte para onde estava, uma vez.", "Sozinho numa masmorra com chave, ela espera por você: monstros vencidos, chave e baú continuam lá.", "Por voz: \"portal\" ou \"voltar para a masmorra\"."],
+          en: ["Recall now leaves a portal open in the village for 10 minutes. Store your things and go back to where you were, once.", "Alone in a dungeon with a key, it waits for you: beaten monsters, key and chest stay as they were.", "By voice: \"portal\" or \"back to the dungeon\"."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-24-arrow",
     date: { pt: "24 de dezembro de 2026", en: "December 24, 2026" },
     title: { pt: "Siga a Seta", en: "Follow the Arrow" },

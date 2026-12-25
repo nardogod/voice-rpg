@@ -484,3 +484,7 @@ A name and a password bring the characters to any device. `supabase/accounts.sql
 ## Quest arrow
 
 `adventure/guide.ts`: `questPrey` says which creatures to mark (gold for quests and the hunt task, silver for village goals); `wayToQuest` searches the whole map on foot for the nearest target of the followed quest (`progress.follow`, or the goal card's quest when unset). `render.ts` draws the arrow and the marks, `MiniMap` the destination.
+
+## Loot and portal
+
+`player/ground.ts`: items fall on the ground (`progress.ground`, private to each player, ten minutes, reachable from the whole screen) unless `progress.autoLoot`. Thrown away items land there too. `adventure/portal.ts`: Recall opens a one-use portal (`progress.portal`). A dungeon walked alone waits in `player.paused`, which is not saved: after a reload the portal leads to its door.

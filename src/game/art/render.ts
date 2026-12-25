@@ -1,3 +1,6 @@
+import { ITEMS } from "../content/items";
+import type { GroundItem } from "../types";
+import { PORTAL_AT, portalOpen } from "../adventure/portal";
 import { questPrey, wayToQuest, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
@@ -567,6 +570,46 @@ function drawAim(ctx: CanvasRenderingContext2D, from: Shift, to: Shift, now: num
   }
 }
 
+const lootSprites = new Map<string, HTMLCanvasElement>();
+/** Something on the ground, a little apart from what fell on the same tile, with a glint now and then. */
+function drawLoot(ctx: CanvasRenderingContext2D, entry: GroundItem, order: number, now: number): void {
+  let icon = lootSprites.get(entry.itemId);
+  if (!icon) lootSprites.set(entry.itemId, (icon = solid(buildItemIcon(ITEMS[entry.itemId].visual).trimmed().toCanvas())));
+  const [x, y] = [entry.x * TILE_PX + 6 + ((order * 7) % 12) - 4, entry.y * TILE_PX + 11 + ((order * 5) % 7) - 3];
+  ctx.fillStyle = "rgba(10, 6, 24, 0.4)";
+  ctx.beginPath();
+  ctx.ellipse(x + 10, y + 18, 9, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.drawImage(icon, snap(x), snap(y), 20, 20);
+  const shine = (now / 1600 + order * 0.37) % 1;
+  if (shine > 0.25) return;
+  ctx.globalAlpha = Math.sin((shine / 0.25) * Math.PI);
+  ctx.fillStyle = "#fff6c8";
+  ctx.fillRect(snap(x + 14), snap(y), 2, 8);
+  ctx.fillRect(snap(x + 11), snap(y + 3), 8, 2);
+  ctx.globalAlpha = 1;
+}
+
+/** The portal of the spell home: an upright whirl of blue light. */
+function drawPortal(ctx: CanvasRenderingContext2D, now: number): void {
+  const [x, y] = [PORTAL_AT.x * TILE_PX + 16, PORTAL_AT.y * TILE_PX + 6];
+  const breath = 1 + Math.sin(now / 320) * 0.05;
+  for (const [w, h, color] of [[15, 25, "#152a5c"], [13, 22, "#2a5fc4"], [10, 18, "#4a9af0"], [6, 12, "#9fd0ff"], [3, 6, "#ffffff"]] as const) {
+    ctx.fillStyle = color;
+    // Stacked bars instead of a smooth curve keep it in the grain of the rest.
+    for (let row = -h; row < h; row += 2) {
+      const half = w * breath * Math.sqrt(1 - (row / h) ** 2);
+      const sway = Math.sin(now / 200 + row / 5) * 1.5;
+      ctx.fillRect(snap(x - half + sway), y + row, snap(half * 2), 2);
+    }
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const turn = now / 700 + (i * Math.PI) / 3;
+    ctx.fillStyle = i % 2 ? "#ffe27a" : "#d8f0ff";
+    ctx.fillRect(snap(x + Math.cos(turn) * 16), snap(y + Math.sin(turn) * 25), 3, 3);
+  }
+}
+
 const QUEST_GOLD = "#ffb52e";
 /** A golden arrow head that hops over somebody or something a quest asks for. */
 function drawQuestMark(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, big = false, tone = QUEST_GOLD): void {
@@ -768,6 +811,8 @@ export function renderWorld(
   drawAmbience(ctx, view.x, view.y, now, wall, false);
   showGateOpen(hasGateKey(state.player));
   showOpenDoors((x, y) => (TILE_GRID[y][x] === "chest" ? isCleared(state.player) : gateIsOpen(state.player, x)));
+  const portal = onScreen(PORTAL_AT) && portalOpen(state);
+  const ground = (state.player.progress.ground ?? []).filter((entry) => onScreen(entry) && entry.until > Date.now());
   const spots = visibleSpots(state.player).filter(onScreen);
   const people = NPCS.filter(onScreen);
   const nodes = GATHER_NODES.filter(onScreen);
@@ -798,6 +843,8 @@ export function renderWorld(
       ctx.globalAlpha = 1;
     }
     for (const node of nodes) if (node.y === y) drawNode(ctx, node, nodeReady(state.player, node, wall), state.player.dig?.node === node.id, now);
+    for (const [i, entry] of ground.entries()) if (entry.y === y) drawLoot(ctx, entry, i, now);
+    if (portal && PORTAL_AT.y === y) drawPortal(ctx, now);
     for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
     for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
     for (const stone of state.gravestones ?? []) {

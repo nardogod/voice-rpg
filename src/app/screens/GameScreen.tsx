@@ -1,6 +1,8 @@
 import { GatherBar } from "../../game/ui/GatherBar";
 import { CrawlBar } from "../../game/ui/CrawlBar";
 import { GoalCard } from "../../game/ui/Journey";
+import { LootBar, PortalBar } from "../../game/ui/LootBar";
+import { portalMinutes, portalOpen, portalToDungeon } from "../../game/adventure/portal";
 import { MiniMap } from "../../game/ui/MiniMap";
 import { nextGoal } from "../../game/player/progress";
 import { useWide } from "../hooks/useWide";
@@ -48,6 +50,8 @@ export function GameScreen({ app }: { app: App }) {
           </div>
           <Bars app={app} />
           <div className="game-notes">
+            <LootBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onAction={runAction} />
+            {portalOpen(game) && app.inVillage && !activeMonster ? <PortalBar minutes={portalMinutes(game)} dungeon={portalToDungeon(game)} lang={lang} onEnter={() => runAction({ type: "portal" })} /> : null}
             <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={Boolean(activeMonster)} lang={lang} onEnter={() => runAction({ type: "crawl_enter" })} onQuit={askToQuitCrawl} />
             <GatherBar player={game.player} fighting={Boolean(activeMonster)} lang={lang} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           </div>
