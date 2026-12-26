@@ -1,9 +1,8 @@
-import { kit } from "../../game/battle/state";
+import { spokenKit } from "../../game/player/hotbar";
 import type { ChangeEvent, KeyboardEvent } from "react";
 import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
 import { formatDeathReport } from "../../game/player/death";
-import { dungeonById, formatHuntClock, huntIsOver, huntRemainingMs } from "../../game/adventure/dungeons";
-import { HuntReportCard } from "../../game/ui/DungeonWindow";
+import { HuntCard } from "../../game/ui/DungeonWindow";
 import { isNearTile } from "../../game/helpers";
 import { describeParsedOutcome, getVoiceOptions } from "../../game/voice/options";
 import { unlockAudio } from "../../game/audio/sfx";
@@ -176,7 +175,7 @@ export function VoicePanel({ app }: { app: App }) {
         <div className="voice-option-grid">
           {getVoiceOptions({
             lang,
-            arts: kit(game.player),
+            arts: spokenKit(game.player),
             inCombat: app.inFight || Boolean(activeMonster),
             mapOpen: showMap,
             nearFountain: isNearTile(game.player.x, game.player.y, "fountain"),
@@ -216,31 +215,7 @@ export function VoicePanel({ app }: { app: App }) {
         </button>
       )}
 
-      {game.hunt && (
-        <div className="hunt-banner">
-          <strong>{lang === "pt" ? "Masmorra AFK" : "AFK Dungeon"}</strong>
-          <div>
-            {lang === "pt" ? dungeonById(game.hunt.dungeon).namePt : dungeonById(game.hunt.dungeon).name} ·{" "}
-            {huntIsOver(game.hunt, nowMs)
-              ? lang === "pt"
-                ? "pronta para resgatar"
-                : "ready to claim"
-              : formatHuntClock(huntRemainingMs(game.hunt, nowMs))}
-          </div>
-          <div className="hunt-bar">
-            <div
-              className="hunt-bar-fill"
-              style={{
-                width: `${Math.min(
-                  100,
-                  ((nowMs - game.hunt.startedAt) / Math.max(1, game.hunt.endsAt - game.hunt.startedAt)) * 100,
-                )}%`,
-              }}
-            />
-          </div>
-        </div>
-      )}
-      <HuntReportCard game={game} lang={lang} />
+      <HuntCard game={game} lang={lang} nowMs={nowMs} onOpen={() => app.setShowHunt(true)} />
       {game.deathReport && (
         <div className="death-report">
           <strong>{lang === "pt" ? "Relatório de morte" : "Death report"}</strong>

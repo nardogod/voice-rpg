@@ -125,12 +125,14 @@ export function Windows({ app }: { app: App }) {
           lang={lang}
           nowMs={nowMs}
           onClose={() => setShowHunt(false)}
+          onGather={() => { setShowHunt(false); openJourney("gather"); }}
           onStart={(id, style, trip) => {
             const started = startHunt(gameRef.current, id, style, lang, Date.now(), trip);
             gameRef.current = started.state;
             setGame(started.state);
             setNowMs(Date.now());
             speak(started.message);
+            return started.message;
           }}
           onClaim={() => {
             const claimed = claimHunt(gameRef.current, lang);

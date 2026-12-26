@@ -10,6 +10,7 @@ import { CRAFT_IDS, MAX_QUALITY, craftItem, craftableUpgrade, dismantle, makeToo
 import { HIDE_LEVELS, LINES, LINE_IDS, TIERS, TIER_NEEDS, lineOf, tierOf } from "../content/tiers";
 import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
+import { sanitizeBar } from "./barPlan";
 import { sanitizeMastery, trainMastery } from "./mastery";
 import { tradeSkill, trainTrade } from "./gathering";
 import { canMeet, questDrops, sanitizeStory, storyGoal } from "../adventure/story";
@@ -282,6 +283,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeSpecials(source),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
+    ...(sanitizeBar(source.bar) ? { bar: sanitizeBar(source.bar) } : {}),
     ...(typeof source.charted === "string" && /^[\w-]{0,2000}$/.test(source.charted) ? { charted: source.charted } : {}),
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
     ...(names(source.drawn, 40).length > 0 ? { drawn: names(source.drawn, 40) } : {}),

@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { scene, setPicture } from "../look";
 import { mouseSpot } from "../pointer";
 import { renderDeep, renderWorld } from "../../game/art/render";
-import { kit, specials } from "../../game/battle/state";
+import { specials } from "../../game/battle/state";
+import { barHand, barOf, keyName, spokenKit } from "../../game/player/hotbar";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
 import { isWide, windowInTheWay } from "./useWide";
@@ -23,6 +24,8 @@ export function useControls(app: State & Actions & Walking & Windows) {
     const onKey = (e: globalThis.KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+      // F5 is a slot like the others: it must not reload the game in the middle of a fight. Ctrl+F5 still does.
+      if (/^f\d+$/i.test(e.key) && barHand.press && barOf(gameRef.current.player).keys.includes(keyName(e) ?? "")) e.preventDefault();
       if (windowInTheWay() && document.querySelector(".journey-overlay")) return;
       if (e.key === "Enter" && tag !== "BUTTON" && isWide() && !windowInTheWay()) {
         e.preventDefault();
@@ -35,8 +38,13 @@ export function useControls(app: State & Actions & Walking & Windows) {
         if (!e.repeat) heldWalk.press(dir);
       } else if (!e.repeat && !windowInTheWay()) {
         const { player } = gameRef.current;
+        // The keys of the bar come first; the old letters still work when no slot has taken them.
+        const { keys } = barOf(player);
+        const pressed = keyName(e) ?? "";
+        const slot = keys.includes(pressed) ? keys.indexOf(pressed) : keys.indexOf(pressed.replace("shift+", ""));
+        if (slot >= 0 && barHand.press) { e.preventDefault(); return barHand.press(slot, true); }
         const rare = ["z", "x"].indexOf(e.key.toLowerCase());
-        const art = rare >= 0 ? specials(player)[rare] : kit(player)[Number(e.key) - 1];
+        const art = rare >= 0 ? specials(player)[rare] : spokenKit(player)[Number(e.key) - 1];
         if (art) return void runAction({ type: "art", id: art.id, at: mouseSpot() });
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {
@@ -44,7 +52,6 @@ export function useControls(app: State & Actions & Walking & Windows) {
           " ": () => { e.preventDefault(); runAction(gameRef.current.player.dig ? { type: "strike" } : { type: "aim" }); },
           q: () => drink("healHp"),
           e: () => drink("healMana"),
-          r: () => runAction({ type: "flee" }),
           f: () => runAction({ type: "chase_mode" }),
           g: () => runAction({ type: "guard_mode" }),
           t: () => runAction({ type: "use_item", itemQuery: "torch" }),
@@ -57,6 +64,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
           b: () => (journeyTab === "bestiary" ? closeJourney() : openJourney("bestiary")),
           i: () => (journeyTab === "items" ? closeJourney() : openJourney("items")),
           m: () => setShowMap(true),
+          h: () => app.setShowHunt(true),
           k: () => (skillsTab ? closeSkills() : openSkills("spells")),
         };
         hotkeys[e.key.toLowerCase()]?.();

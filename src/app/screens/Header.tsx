@@ -5,6 +5,7 @@ import { getZoneName } from "../../game/helpers";
 import { skyName } from "../../game/player/light";
 import { inviteUrlForWorld } from "../../game/online/multiplayer";
 import { setSfxEnabled, unlockAudio } from "../../game/audio/sfx";
+import { formatHuntClock, huntIsOver, huntRemainingMs } from "../../game/adventure/dungeons";
 import type { Lang } from "../../game/types";
 import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
@@ -61,6 +62,9 @@ export function Header({ app }: { app: App }) {
               <button type="button" className="btn btn-compact" onClick={() => openJourney("bestiary")}>
                 {lang === "pt" ? "Bestiário" : "Bestiary"} <kbd>B</kbd>
               </button>
+              <button type="button" className={`btn btn-compact${game.hunt && huntIsOver(game.hunt, app.nowMs) ? " btn-primary" : ""}`} data-testid="open-hunt" onClick={() => setShowHunt(true)}>
+                {lang === "pt" ? "Caça AFK" : "AFK Hunt"} {game.hunt ? <span className="hunt-left">{huntIsOver(game.hunt, app.nowMs) ? (lang === "pt" ? "pronta" : "ready") : formatHuntClock(huntRemainingMs(game.hunt, app.nowMs))}</span> : null} <kbd>H</kbd>
+              </button>
             </>
           ) : null}
           <button type="button" className="btn btn-compact" onClick={() => setShowMap((v) => !v)}>
@@ -110,7 +114,7 @@ export function Header({ app }: { app: App }) {
             {lang === "pt" ? "Conta" : "Account"}
           </button>
           <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
-            {lang === "pt" ? "Masmorras AFK" : "AFK Dungeons"}
+            {lang === "pt" ? "Caça AFK" : "AFK Hunt"}
           </button>
           <button type="button" className="btn btn-compact" data-testid="open-news" onClick={() => openJourney("news")}>
             {lang === "pt" ? "Novidades" : "News"}

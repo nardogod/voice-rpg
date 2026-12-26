@@ -16,6 +16,7 @@ import { ChatPanel } from "./ChatPanel";
 import { WorldView } from "./WorldView";
 import { Bars } from "./Bars";
 import { SituationBar } from "./SituationBar";
+import { ActionBar } from "./ActionBar";
 import { Controls } from "./Controls";
 import { SpellPanel } from "./SpellPanel";
 import { PierBar, ThingBar } from "../../game/ui/ThingBar";
@@ -64,8 +65,9 @@ export function GameScreen({ app }: { app: App }) {
           </div>
           <SituationBar app={app} />
           <div className="hotbar">
+            {wide ? <ActionBar app={app} /> : null}
             <Controls app={app} />
-            <SpellPanel app={app} />
+            {wide ? null : <SpellPanel app={app} />}
           </div>
           {wide ? null : <VillageActions app={app} />}
         </div>

@@ -583,3 +583,11 @@ Only the 2.5D picture (computers) has it; phones keep the classic drawings. `cas
 - `cast/studio.ts` sends the work to one or two workers. Until a picture is ready the last one of the same body stands in. Open windows go first (`whenReady`), and long lists only ask for what is in sight (`Likeness.tsx`).
 - `art/grim.ts` `climateAt` gives each zone its cloud, lamps, tone and stone. `art3d/gloom.ts` paints ground, walls and footings with it.
 - The opening pictures in `public/title/` are screenshots of the game. Retake them when the look changes.
+
+## The bar of the computer
+
+`app/screens/ActionBar.tsx` draws twenty slots; `player/hotbar.ts` has the rules and `progress.bar` the plan (slots, a key for each slot, what was taken off). A slot holds `art:0`..`art:8` (place in the trail, not the spell), `rare:0/1`, `tool:*` or `cast:*`. New things go to the first free slot by themselves. `barHand.press` is how the keyboard reaches the bar. `spokenKit` gives the order of the numbers one says; phones show the spells in that order too. Keys in `TAKEN` (`player/barPlan.ts`) cannot be bound.
+
+## The AFK window
+
+`ui/DungeonWindow.tsx`: plan, journey and report. `tripForecast` gives the averages with the potions in the bag. The totals of a running journey come from `claimHunt` on the present moment, which is safe because the luck is fixed by the seed; `report.trail` has one letter per dungeon (won, lost, rare). `art/arena.ts` draws the stage; it is only a picture, and the health bars there are not rules.

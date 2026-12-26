@@ -625,6 +625,8 @@ export interface ProgressState {
   stand?: boolean;
   /** Which map this character knows. The world was laid out anew for the second one. */
   world?: number;
+  /** The two rows of buttons on a computer (player/hotbar.ts). Unset, the usual ones. */
+  bar?: BarPlan;
   /** Fighting behind the shield. */
   guard?: boolean;
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
@@ -764,6 +766,8 @@ export interface Gravestone {
 }
 
 export type DungeonId = "den" | "mine" | "tomb" | "warcamp" | "nest" | "abyss";
+/** What is on each slot of the bar, the key of each slot, and what the player took off. */
+export interface BarPlan { slots: (string | null)[]; keys: string[]; off: string[] }
 export type HuntStyle = "aggressive" | "balanced" | "defensive";
 /** Who waits inside an AFK dungeon: the usual ones, many small ones or a few strong ones. */
 export type HuntRoute = "normal" | "horde" | "elite";
@@ -798,6 +802,9 @@ export interface HuntReport {
   level?: number;
   route?: HuntRoute;
   hours: number;
+  /** Hours it was sent for, to send it again, and how each dungeon went: won, lost or won with a rare piece. */
+  asked?: number;
+  trail?: string;
   runs: number;
   wins: number;
   /** Dungeons tried after the potions ran out. */
@@ -867,6 +874,7 @@ export type GameAction =
   | { type: "map_draw"; area: string }
   | { type: "dig_chest" }
   | { type: "set_arts"; picks: (number | undefined)[] }
+  | { type: "set_bar"; bar: BarPlan | null }
   | { type: "use_item"; itemQuery: string }
   | { type: "equip_item"; itemQuery: string }
   | { type: "unequip_item"; slot: EquipSlot | "ring" }

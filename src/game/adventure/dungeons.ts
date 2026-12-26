@@ -29,17 +29,15 @@ export interface DungeonDef {
   elite: string[];
   material: MaterialId;
   rare: MaterialId;
-  /** Place on the mission map, in percent. */
-  at: [x: number, y: number];
 }
 
 export const DUNGEONS: DungeonDef[] = [
-  { id: "den", name: "Wolf Den", namePt: "Toca dos Lobos", level: 3, foes: ["wolf", "goblin", "wolf", "bear"], horde: ["rat", "thistle_imp", "wolf", "goblin", "thistle_imp", "wolf"], elite: ["troll", "bear", "reed_stalker"], material: "hide", rare: "fang", at: [17, 82] },
-  { id: "mine", name: "Lost Mine", namePt: "Mina Perdida", level: 5, foes: ["rotworm", "dwarf", "dwarf", "dwarf_soldier"], horde: ["gravel_mole", "rotworm", "dwarf", "gravel_mole", "rotworm", "powder_keg"], elite: ["dwarf_soldier", "powder_keg", "quarry_golem"], material: "ore", rare: "core", at: [48, 70] },
-  { id: "tomb", name: "Forgotten Tomb", namePt: "Tumba Esquecida", level: 7, foes: ["skeleton", "ghoul", "skeleton", "ghoul"], horde: ["bog_candle", "skeleton", "vault_bat", "ghoul", "vault_bat", "skeleton"], elite: ["bandaged_king", "choir_of_teeth", "velvet_vampire"], material: "silk", rare: "ash", at: [82, 78] },
-  { id: "warcamp", name: "War Camp", namePt: "Acampamento de Guerra", level: 9, foes: ["orc_spearman", "orc", "orc_shaman", "orc_berserker"], horde: ["goblin", "orc", "goblin", "orc_spearman", "orc", "war_drummer"], elite: ["war_drummer", "bridge_ogre", "orc_berserker"], material: "tusk", rare: "rune", at: [77, 44] },
-  { id: "nest", name: "Widow's Nest", namePt: "Ninho da Viúva", level: 11, foes: ["giant_spider", "minotaur", "giant_spider", "cyclops"], horde: ["vault_bat", "rust_moth", "giant_spider", "vault_bat", "rust_moth", "giant_spider"], elite: ["giant_spider", "rime_weaver", "pearl_widow"], material: "silk", rare: "eye", at: [40, 40] },
-  { id: "abyss", name: "Dragon Abyss", namePt: "Abismo do Dragão", level: 14, foes: ["cyclops", "orc_berserker", "necromancer", "dragon"], horde: ["ember_newt", "ash_hound", "cinder_bones", "ember_newt", "ash_hound", "slag_giant"], elite: ["slag_giant", "rime_weaver", "frost_hydra"], material: "tusk", rare: "scale", at: [58, 13] },
+  { id: "den", name: "Wolf Den", namePt: "Toca dos Lobos", level: 3, foes: ["wolf", "goblin", "wolf", "bear"], horde: ["rat", "thistle_imp", "wolf", "goblin", "thistle_imp", "wolf"], elite: ["troll", "bear", "reed_stalker"], material: "hide", rare: "fang" },
+  { id: "mine", name: "Lost Mine", namePt: "Mina Perdida", level: 5, foes: ["rotworm", "dwarf", "dwarf", "dwarf_soldier"], horde: ["gravel_mole", "rotworm", "dwarf", "gravel_mole", "rotworm", "powder_keg"], elite: ["dwarf_soldier", "powder_keg", "quarry_golem"], material: "ore", rare: "core" },
+  { id: "tomb", name: "Forgotten Tomb", namePt: "Tumba Esquecida", level: 7, foes: ["skeleton", "ghoul", "skeleton", "ghoul"], horde: ["bog_candle", "skeleton", "vault_bat", "ghoul", "vault_bat", "skeleton"], elite: ["bandaged_king", "choir_of_teeth", "velvet_vampire"], material: "silk", rare: "ash" },
+  { id: "warcamp", name: "War Camp", namePt: "Acampamento de Guerra", level: 9, foes: ["orc_spearman", "orc", "orc_shaman", "orc_berserker"], horde: ["goblin", "orc", "goblin", "orc_spearman", "orc", "war_drummer"], elite: ["war_drummer", "bridge_ogre", "orc_berserker"], material: "tusk", rare: "rune" },
+  { id: "nest", name: "Widow's Nest", namePt: "Ninho da Viúva", level: 11, foes: ["giant_spider", "minotaur", "giant_spider", "cyclops"], horde: ["vault_bat", "rust_moth", "giant_spider", "vault_bat", "rust_moth", "giant_spider"], elite: ["giant_spider", "rime_weaver", "pearl_widow"], material: "silk", rare: "eye" },
+  { id: "abyss", name: "Dragon Abyss", namePt: "Abismo do Dragão", level: 14, foes: ["cyclops", "orc_berserker", "necromancer", "dragon"], horde: ["ember_newt", "ash_hound", "cinder_bones", "ember_newt", "ash_hound", "slag_giant"], elite: ["slag_giant", "rime_weaver", "frost_hydra"], material: "tusk", rare: "scale" },
 ];
 export const dungeonById = (id: DungeonId): DungeonDef => DUNGEONS.find((entry) => entry.id === id)!;
 
@@ -181,6 +179,30 @@ export function fitLevel(player: PlayerState, id: DungeonId): number {
   return dungeon.level;
 }
 
+/** What a whole journey should bring, on average. The potions in the bag count: past them the odds drop. */
+export function tripForecast(player: PlayerState, dungeon: DungeonDef, level: number, route: HuntRoute, hours: number, odds: DungeonOdds) {
+  const prize = tripPrize(dungeon, level, route);
+  const comfort = tripPrize(dungeon, tripLevel(dungeon, Math.min(level, player.level)), route);
+  const runs = Math.floor((hours * HOUR) / odds.runMs);
+  const lasts = Math.floor(Math.min(odds.health > 0 ? healthPotionsOf(player) / odds.health : Infinity, odds.mana > 0 ? manaPotionsOf(player) / odds.mana : Infinity));
+  const supplied = Math.min(runs, lasts);
+  const wins = (supplied * odds.success + (runs - supplied) * odds.successDry) / 100;
+  const lost = runs - wins;
+  return {
+    runs, supplied, wins,
+    gold: wins * prize.gold + lost * comfort.gold * DEFEAT_SHARE,
+    xp: wins * prize.xp + lost * comfort.xp * DEFEAT_SHARE,
+    common: wins * (prize.common + 0.5),
+    shards: wins * prize.shards,
+    /** Chance of at least one rare piece found whole, in percent. */
+    rare: (1 - (1 - prize.rare) ** wins) * 100,
+    health: supplied * odds.health, mana: supplied * odds.mana,
+    /** Chance of each dungeon over the whole journey, with the potions there are, and how many more would cover it all. */
+    chance: runs > 0 ? Math.round((wins / runs) * 100) : 0,
+    lacks: { health: Math.max(0, Math.ceil(runs * odds.health - healthPotionsOf(player))), mana: Math.max(0, Math.ceil(runs * odds.mana - manaPotionsOf(player))) },
+  };
+}
+
 export function huntElapsedMs(hunt: AfkHunt, now = Date.now()): number {
   return Math.max(0, Math.min(now, hunt.endsAt) - hunt.startedAt);
 }
@@ -259,6 +281,7 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
   const runs = huntRuns(hunt, now);
   const supplies = { health: healthPotionsOf(state.player), mana: manaPotionsOf(state.player) };
   let [wins, dryRuns, usedHealth, usedMana, gold, xp, common, luck] = [0, 0, 0, 0, 0, 0, 0, 0];
+  let trail = "";
   let { player } = state;
   for (let i = 0; i < runs; i += 1) {
     const supplied = supplies.health - usedHealth >= odds.health && supplies.mana - usedMana >= odds.mana;
@@ -269,10 +292,11 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
     const won = rng() * 100 < (supplied ? odds.success : odds.successDry);
     gold += won ? prize.gold : comfort.gold * DEFEAT_SHARE;
     xp += won ? prize.xp : comfort.xp * DEFEAT_SHARE;
+    trail += won ? "w" : "l";
     if (won) {
       wins += 1;
       common += prize.common + (rng() < 0.5 ? 1 : 0);
-      if (rng() < prize.rare) luck += 1;
+      if (rng() < prize.rare) { luck += 1; trail = `${trail.slice(0, -1)}r`; }
     }
     for (let hit = 0; hit < 8; hit += 1) player = trainWeaponSkill(player, lang).player;
     for (let hit = 0; hit < 6; hit += 1) player = trainShielding(player, lang).player;
@@ -311,6 +335,8 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
     level,
     route,
     hours: huntElapsedMs(hunt, now) / HOUR,
+    asked: Math.round((hunt.endsAt - hunt.startedAt) / HOUR),
+    trail,
     runs,
     wins,
     dryRuns,

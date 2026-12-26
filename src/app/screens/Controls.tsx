@@ -66,13 +66,6 @@ export function Controls({ app }: { app: App }) {
             <small>x{quickPotion(game.player, "healMana").qty}</small>
           </span>
         </button>
-        <button type="button" className="btn is-tool" title={lang === "pt" ? "Fugir" : "Flee"} onClick={() => runAction({ type: "flee" })}>
-          <kbd>R</kbd>
-          <ItemIcon item={ITEMS.leather_boots} size={24} />
-          <span>
-            {lang === "pt" ? "Fugir" : "Flee"}
-          </span>
-        </button>
         <button type="button" className="btn is-tool" title={lang === "pt" ? "Tocha" : "Torch"} data-testid="light-torch" onClick={() => runAction({ type: "use_item", itemQuery: "torch" })}>
           <kbd>T</kbd>
           <ItemIcon item={ITEMS.torch} size={24} />

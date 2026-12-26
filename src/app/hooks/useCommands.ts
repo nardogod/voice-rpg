@@ -1,4 +1,5 @@
-import { fighting, kit } from "../../game/battle/state";
+import { fighting } from "../../game/battle/state";
+import { spokenKit } from "../../game/player/hotbar";
 import { groundHere } from "../../game/player/ground";
 import { useCallback } from "react";
 import { claimHunt } from "../../game/adventure/dungeons";
@@ -38,7 +39,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         branch: state.player.branch,
         inventory: ownedEntries(state.player),
         inCombat: Boolean(state.activeMonsterUid) || fighting(state),
-        arts: kit(state.player).map((art) => art?.id ?? null),
+        arts: spokenKit(state.player).map((art) => art?.id ?? null),
         mapOpen: showMapRef.current,
         bagOpen: bagOpenRef.current,
         hudMinimized: hudMinimizedRef.current,
@@ -363,7 +364,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       branch: state.player.branch,
       inventory: ownedEntries(state.player),
       inCombat: Boolean(state.activeMonsterUid) || fighting(state),
-        arts: kit(state.player).map((art) => art?.id ?? null),
+        arts: spokenKit(state.player).map((art) => art?.id ?? null),
       mapOpen: showMapRef.current,
       bagOpen: bagOpenRef.current,
       hudMinimized: hudMinimizedRef.current,

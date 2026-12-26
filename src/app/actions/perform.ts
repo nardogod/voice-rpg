@@ -1,3 +1,4 @@
+import { sanitizeBar } from "../../game/player/barPlan";
 import { chart, digChest, noticed, strike, toil } from "./wander";
 import { settle } from "../../game/adventure/home";
 import { callKing, closeTale, travel, useThing } from "./world";
@@ -48,6 +49,11 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
   if (action.type === "class_switch") return switchVocation(ctx, action);
   if (action.type === "blocked") return refuse(ctx, action);
   if (action.type === "tale_seen") return closeTale(ctx, action);
+  if (action.type === "set_bar") {
+    const { bar: _old, ...rest } = ctx.prev.player.progress;
+    const bar = sanitizeBar(action.bar);
+    return { ...ctx.prev, player: { ...ctx.prev.player, progress: bar ? { ...rest, bar } : rest } };
+  }
   if (action.type === "respawn") return atPeace(respawn(ctx));
   if (action.type === "crawl_fallen") return friendStruck(ctx, action);
   if (action.type === "pack_fallen") return packFell(ctx, action);

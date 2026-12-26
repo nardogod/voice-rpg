@@ -6,6 +6,7 @@ import { elementTips } from "../../game/combat/elements";
 import { nearbyGravestone } from "../../game/player/gravestone";
 import { threatColor } from "../../game/player/progress";
 import { npcNear } from "../../game/adventure/story";
+import { MonsterPicture } from "../../game/art/icons";
 import type { App } from "../useGame";
 
 /** The fight, or what is around. */
@@ -24,14 +25,18 @@ export function SituationBar({ app }: { app: App }) {
         </button>
       ) : activeMonster && activeMonsterTpl ? (
         <>
+          <span className="foe-face"><MonsterPicture id={activeMonster.templateId} size={28} /></span>
           <strong>
             {lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}{" "}
             <span style={{ color: threatColor(activeMonsterTpl.level, game.player.level) }}>
               {lang === "pt" ? "Nv" : "Lv"} {activeMonsterTpl.level}
             </span>
           </strong>
+          <span className="foe-life" role="img" aria-label={`HP ${activeMonster.hp}/${activeMonster.maxHp}`}>
+            <i style={{ width: `${Math.max(0, Math.min(100, (activeMonster.hp / activeMonster.maxHp) * 100))}%` }} />
+            <b>{activeMonster.hp}/{activeMonster.maxHp}</b>
+          </span>
           <span className="muted">
-            HP {activeMonster.hp}/{activeMonster.maxHp} ·{" "}
             {aim ? (
               <strong className={aim === "me" ? "foe-heavy" : "foe-intent"} data-testid="aim">
                 {lang === "pt" ? "Mira" : "After"}: {aim === "me" ? (lang === "pt" ? "VOCÊ" : "YOU") : (peers[aim]?.name ?? "?")} ·{" "}

@@ -234,7 +234,7 @@ function sanitizeHunt(raw: AfkHunt | null | undefined): AfkHunt | null {
 }
 
 function sanitizeReport(raw: HuntReport | null | undefined): HuntReport | null {
-  return raw && DUNGEONS.some((entry) => entry.id === raw.dungeon) && Array.isArray(raw.skills) ? raw : null;
+  return raw && DUNGEONS.some((entry) => entry.id === raw.dungeon) && Array.isArray(raw.skills) ? { ...raw, trail: typeof raw.trail === "string" ? raw.trail.replace(/[^wlr]/g, "").slice(0, 200) : undefined } : null;
 }
 
 function defaultProfileName(vocation: VocationId, lang: "pt" | "en" = "pt"): string {

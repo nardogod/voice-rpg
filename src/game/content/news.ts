@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-26-your-bar",
+    date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
+    title: { pt: "A barra é sua", en: "The bar is yours" },
+    groups: [
+      {
+        title: { pt: "Duas fileiras, na ordem que você quiser", en: "Two rows, in the order you like" },
+        lines: {
+          pt: ["No computador há vinte espaços: F1 a F10 em cima, 1 a 0 embaixo. Poções, tocha, Retorno, Seguir e Guarda também ficam ali.", "Clique em Organizar, ou com o botão direito em um espaço. Arraste para mudar a ordem, troque a tecla ou inverta as fileiras.", "Os números da voz seguem a sua ordem. As letras antigas continuam valendo se você não usar a tecla para outra coisa.", "O botão Fugir saiu: para escapar, corra. F5 virou espaço da barra; para recarregar a página use Ctrl+F5."],
+          en: ["On a computer there are twenty slots: F1 to F10 above, 1 to 0 below. Potions, torch, Recall, Follow and Guard live there too.", "Click Arrange, or right-click a slot. Drag to change the order, change the key or swap the rows.", "The numbers you say follow your order. The old letters still work unless you give the key other work.", "The Flee button is gone: to escape, run. F5 is now a slot of the bar; to reload the page use Ctrl+F5."],
+        },
+      },
+      {
+        title: { pt: "Caça AFK repaginada", en: "The AFK hunt, made anew" },
+        lines: {
+          pt: ["Tecla H. Você vê seu personagem lutando, cada vitória e derrota e tudo o que já ganhou até agora.", "Antes de enviar, a previsão mostra vitórias, ouro, XP e a chance do raro com as poções que você tem, e quantas faltam.", "Na volta, um clique envia de novo com o mesmo plano. As chances e os prêmios são os mesmos de antes."],
+          en: ["Key H. You see your character fighting, each win and loss and all it has earned so far.", "Before sending, the forecast shows wins, gold, XP and the chance of the rare piece with the potions you have, and how many are missing.", "Back home, one click sends it again with the same plan. The odds and prizes are the same as before."],
+        },
+      },
+      {
+        title: { pt: "Mais fácil de ler na luta", en: "Easier to read in a fight" },
+        lines: {
+          pt: ["O alvo tem retrato e barra de vida.", "Com menos de 30% de vida, a borda do mapa fica vermelha.", "Passe o mouse em um botão para ver o que ele faz."],
+          en: ["The target has a picture and a health bar.", "Under 30% health, the edge of the map turns red.", "Hover a button to see what it does."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-26-dark-world",
     date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
     title: { pt: "Um mundo mais sombrio", en: "A darker world" },

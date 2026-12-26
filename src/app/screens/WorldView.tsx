@@ -79,6 +79,7 @@ export function WorldView({ app }: { app: App }) {
             </>
           ) : null}
           <canvas ref={canvasRef} className="world-canvas" />
+          {!player.dead && player.hp < player.maxHp * 0.3 ? <div className="near-death" data-testid="near-death" /> : null}
           <BuffStrip game={app.game} lang={app.lang} />
           <div className="tile-layer" ref={layer}>
             {reach.map(({ x, y, foe }) => (

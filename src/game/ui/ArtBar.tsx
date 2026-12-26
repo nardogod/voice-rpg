@@ -3,8 +3,9 @@ import { HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { blockChance } from "../battle/might";
-import { artPoints, battleOf, guarding, kit, specials } from "../battle/state";
+import { artPoints, battleOf, guarding, specials } from "../battle/state";
 import { ITEMS } from "../content/data";
+import { spokenKit } from "../player/hotbar";
 import { ItemIcon } from "../art/icons";
 import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
@@ -28,7 +29,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
   }, [running]);
   return (
     <div className="art-bar" data-testid="art-bar">
-      {[...kit(game.player), ...specials(game.player)].map((art, slot) => {
+      {[...spokenKit(game.player), ...specials(game.player)].map((art, slot) => {
         const key = KEYS[slot] ?? String(slot + 1);
         // The two rare places only show once there is something to put there.
         if (!art && slot > HEAL_SLOT) return null;
