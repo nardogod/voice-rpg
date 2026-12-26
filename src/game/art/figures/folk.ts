@@ -27,6 +27,8 @@ export interface Look {
   torso: "plate" | "harness" | "tunic" | "robe";
   cape?: Ramp; fur?: boolean; shield?: boolean; beard?: boolean; paint?: boolean; girl?: boolean;
   tool?: "sword" | "axe" | "spear" | "staff" | "bow" | "club" | "mace" | "dagger" | "wand" | "crook"; orb?: Ramp; heavy?: boolean;
+  /** A cap of cloth or leather, whatever its old shape. */
+  soft?: boolean;
   skin?: Ramp; helmet?: Ramp; greaves?: Ramp; crest?: Ramp; charm?: number;
   /** What the weapon and the shield are made of. `size` grows with the level the weapon asks for. */
   blade?: Ramp; guard?: Ramp; grip?: Ramp; size?: number; gleam?: number;

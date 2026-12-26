@@ -2,8 +2,8 @@ import { ITEMS, type NpcId } from "../content/data";
 import { EMPTY, blend } from "./figures/brush";
 import { dressed, type Body } from "./figures/dress";
 import { figureCanvas } from "./sprite";
-import { lens } from "./lens";
-import { grownNpc } from "./cast";
+import { cast, heroSitting, marenSitting } from "./cast";
+import { sit, type Sitting } from "./cast/studio";
 import type { EquipmentState, ItemDef } from "../types";
 
 /** Clothes in any colour, on the same paper doll the players use. */
@@ -46,10 +46,18 @@ const BODIES: Record<NpcId, Body> = {
   rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, brisa: { girl: true, branch: "hunter" }, olavo: { branch: "guardian", beard: true }, iris: { girl: true, branch: "classic" }, menina: { girl: true, branch: "elemental" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
 };
 
+const worn = new Map<NpcId, EquipmentState>();
+export function npcSitting(id: NpcId, frame: number): Sitting {
+  if (id === "maren") return marenSitting(frame);
+  let gear = worn.get(id);
+  if (!gear) worn.set(id, (gear = OUTFITS[id]()));
+  return heroSitting(gear, "south", frame % 2 ? "breathe" : "idle", 0, BODIES[id], id === "aldemar" ? "ghost" : undefined);
+}
+
 const canvases = new Map<string, HTMLCanvasElement>();
 export function npcSprite(id: NpcId, frame: number): HTMLCanvasElement {
-  const key = `${id}|${frame % 2}|${lens.deep}`;
-  if (!canvases.has(key)) { const grown = grownNpc(id, frame); if (grown) canvases.set(key, grown); }
+  if (cast.on) return sit(npcSitting(id, frame));
+  const key = `${id}|${frame % 2}`;
   let sprite = canvases.get(key);
   if (!sprite) {
     const figure = dressed(OUTFITS[id](), "south", frame % 2 ? "breathe" : "idle", 0, BODIES[id]);

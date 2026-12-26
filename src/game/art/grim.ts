@@ -1,4 +1,26 @@
-import { isRoom, isTurned, zoneAt } from "../content/data";
+import { isDeep, isRoom, isTurned, zoneAt } from "../content/data";
+import type { ZoneId } from "../types";
+import { rockTheme } from "./figures/scene";
 
-/** Where the land wears the grim look. For now, only the first city. */
-export const isGloomy = (x: number, y: number): boolean => !isTurned(y) && !isRoom(y) && zoneAt(Math.round(x), Math.round(y)) === "village";
+/**
+ * How the weather weighs on each place of the open land. `cloud` is how grey the day is and `lamps` whether
+ * they burn by day; `tone` is what the painted soils are multiplied by. The desert stays bright: with
+ * everything dark, nothing is.
+ */
+export interface Climate { cloud: number; lamps: boolean; tone: readonly [number, number, number]; /** What paving is cut from, against the grey stone of the Vale. */ stone?: readonly [number, number, number] }
+const VALE: Climate = { cloud: 0.62, lamps: false, tone: [0.7, 0.68, 0.66] };
+const TOWN: Climate = { cloud: 1, lamps: true, tone: [0.62, 0.6, 0.58] };
+const DESERT: Climate = { cloud: 0.12, lamps: false, tone: [0.8, 0.74, 0.7], stone: [2.1, 1.72, 1.2] };
+const ICE: Climate = { cloud: 0.5, lamps: false, tone: [0.74, 0.77, 0.82], stone: [0.95, 1.05, 1.22] };
+const EMBER: Climate = { cloud: 0.8, lamps: false, tone: [0.74, 0.68, 0.66] };
+const REEF: Climate = { cloud: 0.4, lamps: false, tone: [0.72, 0.72, 0.72] };
+const NIGHTLY: Climate = { cloud: 0.7, lamps: true, tone: [0.7, 0.68, 0.76] };
+const OWN: Partial<Record<ZoneId, Climate>> = { village: TOWN, greyport: { ...ICE, cloud: 0.8, lamps: true }, lastport: { ...REEF, cloud: 0.7, lamps: true }, mirage: { ...DESERT, lamps: false } };
+const THEMES = { plain: VALE, desert: DESERT, ice: ICE, ember: EMBER, eclipse: NIGHTLY, glass: REEF, reef: REEF } as const;
+
+/** Whether the ground here belongs to the open land, which wears the grim look. */
+export const isOpenLand = (x: number, y: number): boolean => !isTurned(y) && !isRoom(y) && !isDeep(y) && x >= 0 && y >= 0;
+export function climateAt(x: number, y: number): Climate | null {
+  const [tx, ty] = [Math.round(x), Math.round(y)];
+  return isOpenLand(tx, ty) ? OWN[zoneAt(tx, ty)] ?? THEMES[rockTheme(tx, ty)] : null;
+}

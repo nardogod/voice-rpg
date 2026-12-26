@@ -1,3 +1,5 @@
+import { beastSitting, heroSitting } from "../art/cast";
+import { Likeness } from "../art/Likeness";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   DUNGEONS, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, POTIONS_PER_RUN, SHARDS_PER_RARE, TOP_LEVEL, fitLevel, foesOf, routesOpen, tripLevel, tripPrize,
@@ -7,7 +9,6 @@ import { MONSTERS } from "../content/data";
 import { MaterialIcon } from "../art/icons";
 import { hash, mix, smoothNoise } from "../art/pixelArt";
 import { characterSprite, monsterSprite } from "../art/sprites";
-import { solidUrl } from "../art/solid";
 import { PixelText } from "../art/pixelSvg";
 import { MATERIALS } from "../player/progress";
 import { SKILL_LABELS } from "../player/skills";
@@ -96,10 +97,6 @@ function paintIsland(canvas: HTMLCanvasElement, reached: number): void {
   }
 }
 
-function Sprite({ make, size }: { make: () => HTMLCanvasElement; size: number }) {
-  return <img src={solidUrl(make())} alt="" height={size} draggable={false} />;
-}
-
 const chanceColor = (chance: number) => (chance >= 85 ? "#7be08a" : chance >= 60 ? "#ffd84a" : chance >= 35 ? "#ff9f43" : "#ff5a4a");
 const oneDecimal = (value: number, pt: boolean) => { const text = String(Math.round(value * 10) / 10); return pt ? text.replace(".", ",") : text; };
 
@@ -138,7 +135,7 @@ function DungeonSheet({ dungeon, game, lang, onStart }: { dungeon: DungeonDef; g
       <div className="dungeon-foes">
         {[...new Set(foesOf(dungeon, route))].map((id) => (
           <span key={id}>
-            <Sprite make={() => monsterSprite(id, 0, false)} size={36} />
+            <Likeness of={beastSitting(id, 0, false)} old={() => monsterSprite(id, 0, false)} height={36} />
             <small>{pt ? MONSTERS[id].namePt : MONSTERS[id].name}</small>
           </span>
         ))}
@@ -281,7 +278,7 @@ export function DungeonWindow({ game, lang, nowMs, onStart, onClaim, onClose }: 
             );
           })}
           <span className="dungeon-hero" style={{ left: `${dungeonById(here).at[0]}%`, top: `${dungeonById(here).at[1]}%` }}>
-            <Sprite make={() => characterSprite(game.player.equipment, "south", "idle", 0, { branch: game.player.branch, girl: game.player.girl })} size={40} />
+            <Likeness of={heroSitting(game.player.equipment, "south", "idle", 0, { branch: game.player.branch, girl: game.player.girl })} old={() => characterSprite(game.player.equipment, "south", "idle", 0, { branch: game.player.branch, girl: game.player.girl })} height={40} />
           </span>
         </div>
         {hunt ? (

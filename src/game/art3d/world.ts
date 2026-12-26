@@ -9,7 +9,7 @@ import type { GameState } from "../types";
 import { Figure3, type Block, type Look } from "./figure";
 import { BEYOND, SEA, parcel, type Parcel } from "./land";
 import { Magic } from "./magic";
-import { isGloomy } from "../art/grim";
+import { climateAt } from "../art/grim";
 import { PAINT, clock, heroAt, rimOf } from "./materials";
 
 /** From the best picture down to the one an old machine can still draw. */
@@ -135,9 +135,9 @@ export class World3 {
     this.sun.intensity = sky ? 1.5 + day * 1.3 : 0.9;
     this.sun.color.set(sky ? (day > 0.6 ? 0xfff2dc : 0xffd0a8) : 0xd8d0f0);
     this.sky.intensity = sky ? 2.1 : 2.5;
-    const wanted = isGloomy(hero.x, hero.y) ? 1 : 0;
+    const wanted = climateAt(hero.x, hero.y)?.cloud ?? 0;
     this.gloom = this.gloom < 0 ? wanted : this.gloom + (wanted - this.gloom) * Math.min(1, dt * 1.2);
-    rimOf.value = this.gloom;
+    rimOf.value = 1;
     if (this.gloom > 0) { this.sun.intensity *= 1 + 0.45 * this.gloom; this.sky.intensity *= 1 - 0.3 * this.gloom; }
     const texel = 34 / this.sun.shadow.mapSize.x;
     const [sx, sz] = [Math.round(cx / texel) * texel, Math.round(cz / texel) * texel];

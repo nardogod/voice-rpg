@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-26-dark-world",
+    date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
+    title: { pt: "Um mundo mais sombrio", en: "A darker world" },
+    groups: [
+      {
+        title: { pt: "Tudo redesenhado no computador", en: "All redrawn on the computer" },
+        lines: {
+          pt: ["As oito classes, os moradores e todas as criaturas ganharam corpos mais adultos, com metal, couro e pano de verdade.", "Cada região tem seu clima: praça de pedra com lampiões, cinzas em brasa, neve fria, mata escura.", "Janelas, barras e botões trocaram o roxo por ferro e pedra."],
+          en: ["The eight classes, the townsfolk and every creature have grown-up bodies, with real metal, leather and cloth.", "Each region has a mood of its own: a stone square with lamps, glowing ash, cold snow, dark woods.", "Windows, bars and buttons traded purple for iron and stone."],
+        },
+      },
+      {
+        title: { pt: "Armadura treina peça por peça", en: "Armour trains piece by piece" },
+        lines: {
+          pt: ["Antes, com menos de 3 peças do mesmo tipo você não ganhava nada de maestria. Agora cada peça treina, e com 3 o treino é completo.", "Os bônus continuam pedindo 3 peças do mesmo tipo.", "O registro da luta mostra quanto cada maestria ganhou. O couro inicial também treina."],
+          en: ["With fewer than 3 pieces of one kind you used to gain no mastery at all. Now each piece trains, and 3 give the full training.", "The gifts still ask for 3 pieces of one kind.", "The fight log shows how much each mastery gained. The first leather trains too."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-26-every-level",
     date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
     title: { pt: "Cada nível conta", en: "Every level counts" },

@@ -24,11 +24,12 @@ export function grown(look: Look, way: Way, step: number, breath: number, swing:
   const metal = of(look.metal ?? look.cloth, "iron", 0.5, 0.66);
   const trim = of(look.trim, plate ? "iron" : "leather", 0.7, 0.8);
   const skin = aged(look.skin?.[2] ?? 0xb98a66, "skin", 0.82, 1.06);
-  const hair = aged(look.hair[2], "hair", 0.8, 0.9);
+  const hair = aged(look.hair[2], "hair", 0.55, 0.86);
+  const cap = look.head === "helm" && look.soft ? "hood" : look.head;
   const legsM = look.greaves ? of(look.greaves, "iron", 0.5, 0.62) : of(look.legs, "cloth", 0.55, 0.62);
   const bootsM = of(look.boots, "leather", 0.6, 0.6);
   const bare = look.boots[2] === 0xc08a62;
-  const wide = side ? 6.4 : girl ? 9 : 11.4;
+  const wide = side ? (look.heavy ? 7.2 : 6.4) : girl ? 9 : look.heavy ? 12.8 : 11.4;
   const waist = side ? 5.4 : girl ? 6.2 : 8;
 
   const leg = (k: number) => {
@@ -126,7 +127,7 @@ export function grown(look: Look, way: Way, step: number, breath: number, swing:
     let elbow: [number, number] = side ? [sh[0] - 1.4 + sway * 3, -36.6 + b] : [k * (wide + 3), -36 + b + sway * 0.8];
     let hand: [number, number] = side ? [sh[0] + 2.8 + sway * 6, -28 + b] : [k * (wide + 3.2), -27 + b + sway * 1.6];
     const tool = right ? look.tool : undefined;
-    const pole = tool === "spear" || tool === "crook" || tool === "staff";
+    const pole = tool === "spear" || tool === "crook" || tool === "staff" || tool === "bow";
     if (pole) { hand = side ? [sh[0] + 9, -35 + b] : [k * (wide + 4.4), -33 + b]; elbow = side ? [sh[0] + 2, -36 + b] : [k * (wide + 3.8), -38 + b]; }
     if (!right && look.shield) { hand = side ? [6, -34 + b] : [-wide - 1.6, -33 + b]; elbow = side ? [2, -37 + b] : [-wide - 3.4, -37 + b]; }
     let aim: [number, number] = side ? [0.55, -0.835] : [0.3 * k, -0.954];
@@ -157,18 +158,18 @@ export function grown(look: Look, way: Way, step: number, breath: number, swing:
     const y = -60 + b;
     const x = side ? 1.6 : 0;
     f.limb(side ? 0 : 0, -53 + b, 0, -49 + b, 3.6, 4.2, skin, { dim: 0.7 });
-    if (girl && look.head !== "helm" && look.head !== "hood") { if (back) f.poly([[-7, y - 4], [7, y - 4], [8, y + 8], [5, y + 19], [0, y + 21], [-5, y + 19], [-8, y + 8]], hair, { round: 0.7 }); else for (const k of side ? [-1] : [-1, 1]) f.limb(k * 6.6, y - 2, k * 7.8, y + 15, 3.4, 1.6, hair, { dim: 0.9 }); }
+    if (girl && cap !== "helm" && cap !== "hood") { if (back) f.poly([[-7, y - 4], [7, y - 4], [8, y + 8], [5, y + 19], [0, y + 21], [-5, y + 19], [-8, y + 8]], hair, { round: 0.7 }); else for (const k of side ? [-1] : [-1, 1]) f.limb(k * 6.6, y - 2, k * 7.8, y + 15, 3.4, 1.6, hair, { dim: 0.9 }); }
     f.ball(x, y, side ? 7.2 : 6.9, 8.2, skin);
     if (!back) face(f, look, x, y, side, skin, hair, girl, branch);
-    if (look.head === "bare" || look.head === "crown") {
+    if (cap === "bare" || cap === "crown") {
       if (back) f.ball(0, y - 1.4, 7.7, 8.4, hair); else {
         f.ball(x - (side ? 2.2 : 0), y - 3.4, 7.7, 6.6, hair, { clip: (px, py) => py < y - 3 + (side ? (px < x - 1 ? 9 : px > x + 4 ? -2 : -0.6) : Math.abs(px) > 5 ? 5 : -1 - Math.abs(px + 1.5) * 0.3) });
         f.fringe(x - 6, y - 5.4, x + 5.6, y - 6, 7, side ? -1 : 0.6, 3.6, 1.5, hair, { shadow: 0.6 });
       }
       if (!girl) f.fringe(x - 7.2, y + 1, x - 6.4, y + 4, 2, -0.6, 4.6, 1.5, hair);
     }
-    if (look.head === "crown") { const g = of(look.hat, "iron", 0.8, 0.95); f.poly([[x - 7.6, y - 4], [x - 7.8, y - 10], [x - 5, y - 7.4], [x - 2.6, y - 11.4], [x, y - 7.8], [x + 2.6, y - 11.4], [x + 5, y - 7.4], [x + 7.8, y - 10], [x + 7.6, y - 4]], g, { round: 0.6 }); f.ball(x, y - 6, 1.3, 1.3, of(look.crest, "iron", 1, 1)); }
-    if (look.head === "helm") {
+    if (cap === "crown") { const g = of(look.hat, "iron", 0.8, 0.95); f.poly([[x - 7.6, y - 4], [x - 7.8, y - 10], [x - 5, y - 7.4], [x - 2.6, y - 11.4], [x, y - 7.8], [x + 2.6, y - 11.4], [x + 5, y - 7.4], [x + 7.8, y - 10], [x + 7.6, y - 4]], g, { round: 0.6 }); f.ball(x, y - 6, 1.3, 1.3, of(look.crest, "iron", 1, 1)); }
+    if (cap === "helm") {
       const m = of(look.helmet, "iron", 0.5, 0.64);
       if (back) { f.ball(0, y - 1.6, 8.2, 9, m); f.poly([[-7.6, y + 3], [7.6, y + 3], [8.8, y + 9], [-8.8, y + 9]], m, { round: 0.7 }); f.line(0, y - 10, 0, y + 3, 0.5, 1.35); }
       else {
@@ -181,13 +182,15 @@ export function grown(look: Look, way: Way, step: number, breath: number, swing:
         f.line(x, y - 10.4, x, y - 6, 0.5, 1.35); for (const i of [-6, -3, 3, 6]) f.ball(x + i, y - 4.2, 0.55, 0.55, BUCKLE, { shadow: 0.4 });
       }
     }
-    if (look.head === "hood" || look.head === "hat" || look.head === "cap") hood(f, look, x, y, side, back, of(look.hat, "cloth", 0.55, 0.62));
+    if (back && cap === "hat") f.ball(0, y, 7.5, 8.6, hair);
+    if (cap === "hood" || cap === "hat" || cap === "cap") hood(f, look, x, y, side, back, of(look.hat, "cloth", 0.55, 0.62));
   };
 
   cape(true);
   if (side) { arm(false); if (look.torso === "robe") robe(); else { leg(1); leg(-1); torso(); } head(); arm(true); }
   else {
     if (look.torso === "robe") robe(); else { for (const k of [-1, 1]) leg(k); torso(); }
+    if (back && look.tool === "bow") { f.limb(-5, -50 + b, 4, -30 + b, 3.4, 2.8, STRAP); for (const [i, c] of [[-1.8, "#8e3a2c"], [0.4, "#b0a488"], [2.4, "#8e3a2c"]] as const) f.limb(-6.4 + i, -51 + b, -7.6 + i, -58 + b, 0.9, 1.3, mat(c, "hair")); }
     if (back) { arm(false); arm(true); cape(false); head(); } else { head(); arm(false); arm(true); }
   }
   return f;
@@ -203,6 +206,7 @@ function face(f: Carve, look: Look, x: number, y: number, side: boolean, skin: M
     f.limb(0, y - 1.4, 0.2, y + 2, 0.8, 1.2, skin, { shadow: 0.8 }); f.line(-1.7, y + 4.3, 1.7, y + 4.3, 0.42, 0.42); f.line(-1.2, y + 5.4, 1.2, y + 5.4, 0.4, 1.12);
     if (branch === "guardian" && !girl) f.line(3.2, y - 4.4, 4.6, y + 2.6, 0.3, 1.35);
   }
+  if (look.paint && !side) for (const k of [-1, 1]) { f.limb(k * 2, y + 1.6, k * 5.8, y + 0.8, 0.7, 0.5, mat("#7e2420", "cloth"), { shadow: 0 }).limb(k * 2.4, y + 3, k * 5.6, y + 2.6, 0.6, 0.4, mat("#7e2420", "cloth"), { shadow: 0 }); }
   if (look.beard) {
     const m = shade(hair, 0.92);
     if (side) { f.limb(x + 1, y + 4.4, x + 4.6, y + 6.6, 3.2, 2.8, m); f.fringe(x - 1, y + 6, x + 6, y + 6.6, 6, 0.6, 4.6, 1.5, m); f.limb(x + 3, y + 3, x + 6.6, y + 3.4, 1, 0.8, m); }
@@ -247,6 +251,13 @@ function weapon(f: Carve, look: Look, tool: NonNullable<Look["tool"]>, hand: rea
   else if (tool === "spear") {
     f.limb(hand[0] - 0.6, -1, hand[0] + 0.8, -74 + b, 1.3, 1.1, grip); const x = hand[0] + 0.9;
     f.poly([[x - 3, -76 + b], [x, -91 + b], [x, -72 + b]], steel, { lean: [-0.25, -0.1], bevel: 0.8 }).poly([[x, -91 + b], [x + 3, -76 + b], [x, -72 + b]], steel, { lean: [0.3, 0.1], bevel: 0.8, shadow: 0.2 }); f.limb(x, -73.6 + b, x, -69 + b, 1.7, 1.5, guard);
+  } else if (tool === "bow") {
+    // A recurve taller than the chest, wrapped at the grip, with the string straight behind it
+    const [x, y] = hand;
+    const bend = (t: number): [number, number] => [x + 1 - Math.abs(t) ** 1.7 * 7 + (Math.abs(t) > 0.82 ? (Math.abs(t) - 0.82) * 22 : 0), y + t * 25];
+    f.limb(...bend(-0.98), ...bend(0.98), 0.32, 0.32, mat("#c8bfa8", "cloth"), { shadow: 0.5 });
+    for (let i = -8; i < 8; i += 1) { const thick = 1.95 - Math.abs(i + 0.5) * 0.12; f.limb(...bend(i / 8), ...bend((i + 1) / 8), thick, thick, grip); }
+    for (const t of [-0.14, 0, 0.14]) f.limb(bend(t)[0] - 1.8, bend(t)[1], bend(t)[0] + 1.8, bend(t)[1] + 0.8, 1, 1, STRAP, { shadow: 0.5 }); for (const t of [-0.5, 0.5]) f.ball(...bend(t), 2, 1.3, guard); if (look.gleam !== undefined) for (const t of [-0.7, 0.7]) f.ball(...bend(t), 1, 1, mat(look.gleam, "light"), { shadow: 0 });
   } else if (tool === "crook" || tool === "staff") {
     const x = hand[0];
     f.limb(x - 1, -1, x + 0.4, -40 + b, 1.4, 1.6, grip).limb(x + 0.4, -40 + b, x - 0.6, -66 + b, 1.6, 1.5, grip); f.ball(x + 0.8, -22, 2, 1.8, grip).ball(x - 0.2, -52 + b, 2.1, 1.8, grip);

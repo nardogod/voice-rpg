@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { VIEW_H, VIEW_W } from "../content/data";
-import type { TileType } from "../types";
+import { openSoil } from "../art/figures/scene";
+import type { Climate } from "../art/grim";
 import { clock, heroAt, PEEK, PEEK_DECL, WORLD } from "./materials";
 
 /**
@@ -17,6 +18,9 @@ export function weather(r: number, g: number, b: number): [number, number, numbe
   return [x, y * 0.95, z * 0.93].map((v) => Math.min(1, v ** 1.25 * 0.72)) as [number, number, number];
 }
 
+/** The desert: the colours only lose their polish. */
+export const sunbaked = (r: number, g: number, b: number): [number, number, number] => { const grey = r * 0.3 + g * 0.59 + b * 0.11; return [r, g, b].map((v, i) => (grey + (v - grey) * 0.78) * [0.82, 0.78, 0.74][i]) as [number, number, number]; };
+
 const NOISE = `
 float g1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 g2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
@@ -24,22 +28,11 @@ float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(g1(i)
 float gf(vec2 p){return gn(p)*.5+gn(p*2.1+7.)*.28+gn(p*4.3+3.)*.22;}
 `;
 
-/** Which of the tiles here are stone and which are grass, one dot a tile, with one tile of the neighbours around. */
-function soilMap(tile: (x: number, y: number) => TileType, left: number, top: number): THREE.DataTexture {
+/** Which of the tiles here are stone, which grass and which keep the soil that was painted, one dot a tile. */
+function soilMap(left: number, top: number): THREE.DataTexture {
   const [w, h] = [VIEW_W + 2, VIEW_H + 2];
   const data = new Uint8Array(w * h * 4);
-  const GREEN = new Set<TileType>(["grass"]);
-  const EARTH = new Set<TileType>(["dirt", "crops", "mud", "sand", "gate", "tent", "mill", "barn"]);
-  const kindOf = (x: number, y: number): number => {
-    const t = tile(x, y);
-    if (GREEN.has(t)) return 1;
-    if (EARTH.has(t)) return 2;
-    if (t !== "tree" && t !== "house") return 0;
-    let green = 0;
-    for (const [i, j] of [[-1, 0], [1, 0], [0, 1], [0, -1], [-1, 1], [1, 1], [-1, -1], [1, -1]]) if (tile(x + i, y + j) === "grass") green += 1;
-    return green >= 3 || (t === "tree" && green >= 1) ? 1 : 0;
-  };
-  for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const kind = kindOf(left + i - 1, top + j - 1); data[(j * w + i) * 4 + (kind === 0 ? 0 : kind)] = 255; data[(j * w + i) * 4 + 3] = 255; }
+  for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const soil = openSoil(left + i - 1, top + j - 1); data[(j * w + i) * 4 + (soil === "cobble" ? 0 : soil === "grass" ? 1 : 2)] = 255; data[(j * w + i) * 4 + 3] = 255; }
   const map = new THREE.DataTexture(data, w, h);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
@@ -47,15 +40,15 @@ function soilMap(tile: (x: number, y: number) => TileType, left: number, top: nu
 }
 
 /** The ground of one piece of land. */
-export function gloomFloor(tile: (x: number, y: number) => TileType, left: number, top: number): THREE.MeshLambertMaterial & { soil: THREE.DataTexture } {
+export function gloomFloor(left: number, top: number, climate: Climate): THREE.MeshLambertMaterial & { soil: THREE.DataTexture } {
   const material = new THREE.MeshLambertMaterial() as THREE.MeshLambertMaterial & { soil: THREE.DataTexture };
-  const soil = (material.soil = soilMap(tile, left, top));
+  const soil = (material.soil = soilMap(left, top));
   material.customProgramCacheKey = () => "gloomFloor";
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { soil: { value: soil }, soilAt: { value: new THREE.Vector4(left - 1.5, top - 1.5, VIEW_W + 2, VIEW_H + 2) } });
+    Object.assign(s.uniforms, { soil: { value: soil }, soilAt: { value: new THREE.Vector4(left - 1.5, top - 1.5, VIEW_W + 2, VIEW_H + 2) }, tone: { value: new THREE.Vector3(...climate.tone) }, paving: { value: new THREE.Vector3(...(climate.stone ?? [1, 1, 1])) } });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec2 vW;uniform sampler2D soil;uniform vec4 soilAt;${NOISE}
+varying vec2 vW;uniform sampler2D soil;uniform vec4 soilAt;uniform vec3 tone,paving;${NOISE}
 vec3 stones(vec2 w,float dirt){
  vec2 bent=w+.09*vec2(gn(w*3.1),gn(w*3.1+40.));
  vec2 p=bent*vec2(1.62,1.78),n=floor(p),f=fract(p),mg=vec2(0.),mr=vec2(0.);float md=8.;
@@ -92,7 +85,7 @@ vec3 turf(vec2 w){
  vec4 kind=texture2D(soil,(w-soilAt.xy)/soilAt.zw);
  float ragged=(gf(w*5.)-.5)*.55+(g1(floor(w*24.))-.5)*.16;
  float dirt=smoothstep(.50,.70,gf(w*.42+11.));
- vec3 rock=stones(w,dirt);
+ vec3 rock=pow(pow(stones(w,dirt),vec3(1.95))*paving,vec3(1./1.95));
  float muck=smoothstep(.69,.77,gf(w*.8+77.)+.08*(g1(floor(w*30.))-.5));
  rock=mix(rock,vec3(.175,.125,.088)*(.65+.7*gf(w*13.)),muck*.62);
  float g=smoothstep(.46,.54,kind.g+ragged);
@@ -104,14 +97,19 @@ vec3 turf(vec2 w){
  c=mix(c,mix(vec3(.34,.16,.05),vec3(.42,.28,.08),g1(cell+5.)),on);
  c*=1.-.35*leaf*(1.-on)*step(length((w-at-vec2(.02,.025))*vec2(1.,1.8)),.06);
  c=mix(pow(c*vec3(1.0,1.015,1.04),vec3(1.95)),c*.50,g);
- diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.55,.5,.5),c,1.-smoothstep(.45,.55,kind.b+ragged*.6));}`);
+ vec3 soilC=diffuseColor.rgb;float mean=dot(soilC,vec3(.3,.59,.11));
+ soilC=mix(vec3(mean),soilC,.72)*tone*(.78+.44*gf(w*.7+90.))*(.93+.14*gf(w*9.));
+ soilC*=1.-.22*smoothstep(.62,.8,gf(w*1.9+140.));
+ diffuseColor.rgb=mix(soilC,c,1.-smoothstep(.45,.55,kind.b+ragged*.6));}`);
   };
   return material;
 }
 
 /** Walls, roofs and wood of the grim look: finer, worn at the edges, dark at the foot and mossy where the rain stays. */
-export const WORN = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-WORN.onBeforeCompile = (s) => {
+const worn = (moss: number) => {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  material.customProgramCacheKey = () => `worn${moss}`;
+  material.onBeforeCompile = (s) => {
   s.uniforms.heroAt = heroAt;
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float kind;varying float vK;varying vec3 vO,vF;varying vec3 vP;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvK=kind;vO=position;vF=normal;${WORLD}`);
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
@@ -126,9 +124,14 @@ float worn(float k,vec2 p){vec2 q=floor(p*44.);float dust=gf(p*9.);
  if(k<5.5)return .70+.6*dust;
  return .62+.62*dust+.16*(g1(q)-.5);}`)
     .replace("#include <color_fragment>", `#include <color_fragment>\n${PEEK}{vec3 an=abs(vF);vec2 uv=an.y>.85?vO.xz:an.x>an.z?vec2(vO.z,vO.y*(an.y>.2?1.35:1.)):vec2(vO.x,vO.y*(an.y>.2?1.35:1.));float k=floor(vK+.5);diffuseColor.rgb*=worn(k,uv);
- float damp=smoothstep(.56,.74,gf(uv*1.6+vec2(k*7.))-.12*step(k,.5)-(k>2.5&&k<3.5?.1:0.)+.10*step(vP.y,.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.115,.04)*(.7+.6*g1(floor(uv*44.))),damp*.62*step(.5,k)*(k>1.5&&k<2.5?.4:1.));
+ float damp=smoothstep(.56,.74,gf(uv*1.6+vec2(k*7.))-.12*step(k,.5)-(k>2.5&&k<3.5?.1:0.)+.10*step(vP.y,.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.115,.04)*(.7+.6*g1(floor(uv*44.))),damp*${moss.toFixed(2)}*step(.5,k)*(k>1.5&&k<2.5?.4:1.));
  diffuseColor.rgb*=mix(.46,1.,smoothstep(-.05,.62,vP.y));}`);
+  };
+  return material;
 };
+export const WORN = worn(0.62);
+/** The same walls where it never rains. */
+export const DRY = worn(0);
 
 let soft: THREE.Texture | null = null;
 /** The dark where a wall meets the ground, which no sun reaches. */

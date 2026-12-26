@@ -64,7 +64,7 @@ export function shadeOf(map: THREE.Texture): THREE.MeshDepthMaterial {
 export function liquid(kind: "sea" | "pond" | "beyond" | "lava"): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({ transparent: kind !== "lava", depthWrite: kind === "lava" });
   material.customProgramCacheKey = () => `liquid${kind}`;
-  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.36,.70,.86)", "vec3(.09,.36,.60)", "vec3(.05,.24,.47)", "vec3(.03,.17,.37)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
+  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.30,.46,.52)", "vec3(.075,.22,.32)", "vec3(.042,.15,.235)", "vec3(.024,.10,.17)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
   material.onBeforeCompile = (s) => {
     s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;");

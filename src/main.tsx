@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { claimTab } from "./game/player/tab";
+import { picture } from "./app/look";
 import "./index.css";
 import "./desktop.css";
 
@@ -12,6 +13,7 @@ if (!root) {
 
 // Before anything reads the save.
 claimTab();
+picture();
 createRoot(root).render(
   <StrictMode>
     <App />

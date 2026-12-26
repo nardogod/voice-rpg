@@ -2,9 +2,9 @@ import { Figure, rand, ramp, type Ramp } from "./brush";
 import { BRASS, INK, IRON, LEATHER, LINEN, RED, WOOD } from "./folk";
 
 /** What stands on the map: worn stone, dry wood, dark leaves. Each comes with its middle and its floor. */
-const LEAF = ramp("0e2014 1c4020 327030 58983c 94c050");
-const NEEDLE = ramp("0a1c18 14382a 22603e 40845a 70ac70");
-const BARK = ramp("140e0c 30221a 4e3a2a 70563c 947654");
+export const LEAF = ramp("0e2014 1c4020 327030 58983c 94c050");
+export const NEEDLE = ramp("0a1c18 14382a 22603e 40845a 70ac70");
+export const BARK = ramp("140e0c 30221a 4e3a2a 70563c 947654");
 const DEAD = ramp("120e10 2c2422 483c34 685a4c 8c7e6a");
 const ROCK = ramp("16161c 34363e 565a62 7e828a aaaeb0");
 const ROOFS = { red: ramp("1e0c10 4c1c1c 7c3228 a4503a c47c58"), blue: ramp("10141e 24344c 3c5472 5c7a98 8ca8be") };

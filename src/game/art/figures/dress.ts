@@ -45,7 +45,7 @@ export function lookOf(gear: EquipmentState, body: Body = {}, cape = 0): Look {
     torso: !armor ? "tunic" : armor.visual.shape === "robe" ? "robe" : armor.make === "plate" ? "plate" : "tunic",
     metal: armor?.make === "plate" ? main(armor) : undefined, legs: legs ? main(legs) : TROUSERS, greaves: legs?.make === "plate" ? main(legs) : undefined, boots: boots ? main(boots) : BAREFOOT,
     head: !head ? "bare" : /crown/.test(head.id) ? "crown" : head.visual.shape === "hat" ? "hat" : hooded ? "hood" : "helm",
-    hat: head ? main(head) : undefined, helmet: head ? main(head) : undefined, crest: head ? gem(head) : undefined,
+    soft: head?.id.startsWith("leather_helmet"), hat: head ? main(head) : undefined, helmet: head ? main(head) : undefined, crest: head ? gem(head) : undefined,
     cape: cape > 0 ? CAPES[Math.min(cape, CAPES.length) - 1] : undefined, charm: amulet ? hex(amulet.visual.palette.primary) : undefined,
   };
   if (weapon) {

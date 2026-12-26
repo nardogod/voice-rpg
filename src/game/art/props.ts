@@ -6,6 +6,10 @@ import { turnFigure } from "./figures/creatures";
 import * as land from "./figures/land";
 import { hash } from "./pixelArt";
 import { figureCanvas } from "./sprite";
+import { cutOf } from "./cast/record";
+import { plan } from "./cast/studio";
+import { FUR } from "./cast/stuff";
+import type { Stroke } from "./figures/brush";
 
 /** Which drawing stands on which tile. */
 const made = new Map<string, HTMLCanvasElement>();
@@ -13,10 +17,21 @@ const made = new Map<string, HTMLCanvasElement>();
 const homeOf = (x: number, y: number) => { const spot = isTurned(y) ? turnSpot(x, y) : { x, y }; return zoneAt(spot.x, spot.y); };
 /** On the other side everything stands in other colours. */
 let beyond = false;
-const cut = (name: string, cx: number, foot: number, draw: () => Figure): HTMLCanvasElement => {
+const kindOf = (name: string): string => /^(fell|oak)/.test(name) ? "oak" : name.startsWith("node") ? (/fiber|cotton/.test(name) ? "flax" : "vein") : name.replace(/[^a-z_].*$/, "").replace(/(true|false|shut)$/, "").replace(/_.*$/, "");
+const cut = (name: string, cx: number, foot: number, draw: () => Figure, dye?: (stroke: Stroke) => Stroke): HTMLCanvasElement => {
   const key = beyond ? `beyond,${name}` : name;
   let sprite = made.get(key);
-  if (!sprite) made.set(key, (sprite = figureCanvas(beyond ? turnFigure(draw().fit(cx, foot)) : draw().fit(cx, foot))));
+  if (!sprite) {
+    const wash = beyond ? ("beyond" as const) : undefined;
+    const fitted = draw().fit(cx, foot);
+    made.set(key, (sprite = figureCanvas(beyond ? turnFigure(fitted) : fitted)));
+    const [half, up] = [fitted.w, (fitted.h - 2) * 2];
+    plan(sprite, () => {
+      const kind = kindOf(name);
+      const order = cutOf(draw, cx, foot, false, FUR[kind] ?? "stone", kind === "tent" ? "leather" : FUR[kind] === "wood" ? "wood" : FUR[kind] === "iron" ? "iron" : "stone");
+      return { kind: "cut", wash, cut: { ...order, strokes: dye ? order.strokes.map(dye) : order.strokes, box: { half, up, down: 4 }, plain: kind === "oak" || kind === "spruce" } };
+    });
+  }
   return sprite;
 };
 
@@ -62,6 +77,10 @@ export function woodSprite(material: MaterialId, seed: number): HTMLCanvasElemen
       figure.c[i] = (g > r * 1.04 ? crown : trunk)[step];
     });
     return figure;
+  }, (stroke) => {
+    if (!("tones" in stroke)) return stroke;
+    const [r, g] = [stroke.tones[2] >> 16, (stroke.tones[2] >> 8) & 255];
+    return { ...stroke, tones: ramp(g > r * 1.04 ? leaves : bark) };
   });
 }
 export const gravestoneSprite = (): HTMLCanvasElement => cut("grave", land.MIDDLE, land.FLOOR, land.gravestone);

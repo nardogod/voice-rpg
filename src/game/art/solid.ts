@@ -1,5 +1,6 @@
 import type { Pix } from "./pixelArt";
 import { isWhole, pictureOf } from "./sprite";
+import { carvePlan, planned } from "./cast/studio";
 import { reliefPixels, type Picture, type Relief } from "./relief";
 
 /**
@@ -50,6 +51,7 @@ export function solid(sprite: HTMLCanvasElement, kind: Relief = "body"): HTMLCan
   if (ready) return ready;
   if (asked.has(sprite)) return sprite;
   asked.add(sprite);
+  if (planned(sprite)) { carvePlan(sprite, (canvas) => made.set(sprite, canvas)); return sprite; }
   const picture = pictureOf(sprite);
   if (!picture) return sprite;
   if (worker === undefined) worker = startWorker();

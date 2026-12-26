@@ -572,3 +572,14 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 
 - `player/growth.ts` reads the rules and tells the road of each mastery, craft and trade (`roadOf`), of the character (`levelRoad`) and of the fighting skills (`skillWorth`). The board, the skills window and the notice (`ui/GrowthToast.tsx`) only show what it says. A new recipe or material shows up there by itself.
 - `EDGE` in `mastery.ts` is what every level of a mastery is worth while its gear is worn; `perkSum` adds it to the gifts.
+
+Armour mastery trains per piece (`lessons` in `player/mastery.ts`): each piece is worth a sixth of the monster's XP, three or more give the full half. Levels and gifts still work only from three pieces of one make (`STYLE_PIECES`).
+
+## The dark look
+
+Only the 2.5D picture (computers) has it; phones keep the classic drawings. `cast.on` says which.
+
+- `art/cast/carve.ts` carves figures from volumes with a stuff (iron, leather, cloth, wood...). `hero.ts`, `maren.ts` and `beasts.ts` are made for it. Everything else is recorded from the old drawing code (`figures/brush.ts` `record`) and carved again by `replay.ts`.
+- `cast/studio.ts` sends the work to one or two workers. Until a picture is ready the last one of the same body stands in. Open windows go first (`whenReady`), and long lists only ask for what is in sight (`Likeness.tsx`).
+- `art/grim.ts` `climateAt` gives each zone its cloud, lamps, tone and stone. `art3d/gloom.ts` paints ground, walls and footings with it.
+- The opening pictures in `public/title/` are screenshots of the game. Retake them when the look changes.

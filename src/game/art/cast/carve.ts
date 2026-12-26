@@ -4,7 +4,7 @@
  * what it is made of: cloth folds, iron shines and rusts, fur has strands. Each one throws a small shadow on
  * what lies under it, which is what makes the layers of clothing read.
  */
-export type Stuff = "cloth" | "iron" | "leather" | "skin" | "hair" | "wood" | "bone" | "light";
+export type Stuff = "cloth" | "iron" | "leather" | "skin" | "hair" | "wood" | "bone" | "light" | "ember" | "leaf" | "stone";
 export interface Mat { c: readonly [number, number, number]; k: Stuff }
 export interface Put { turn?: number; dim?: number; bevel?: number; round?: number; lean?: readonly [number, number]; shadow?: number; clip?: (x: number, y: number) => boolean; grain?: number }
 type P = readonly [number, number];
@@ -118,6 +118,9 @@ export class Carve {
     else if (m.k === "iron") { tone = 0.84 + 0.3 * noise(long * 0.9, wide * 0.9); if (noise(long * 2.6 + 30, wide * 0.7) > 0.8) tone *= 1.18; spec = 0.34; gain = 0.92; base = 0.17; }
     else if (m.k === "leather") { tone = 0.8 + 0.38 * noise(long * 1.5 + 4, wide * 1.5); spec = 0.1; }
     else if (m.k === "hair") { const s = noise(wide * 2.7 + 50, long * 0.32); tone = 0.62 + 0.72 * s * g + 0.12 * noise(wide * 6, long * 0.7); gain = 0.9; }
+    else if (m.k === "ember") { tone = 0.86 + 0.3 * noise(long * 0.8, wide * 0.8); base = 0.86; gain = 0.42; }
+    else if (m.k === "leaf") { const s = noise(long * 1.5, wide * 1.5 + 8); tone = (s > 0.6 ? 1.3 : s < 0.34 ? 0.62 : 0.92) + 0.16 * (noise(long * 4, wide * 4) - 0.5); }
+    else if (m.k === "stone") { const s = Math.abs(noise(long * 0.35 + 20, wide * 0.35) - 0.5); tone = (0.78 + 0.4 * noise(long * 1.2, wide * 1.2)) * (s < 0.025 ? 0.55 : 1); }
     else if (m.k === "wood") { tone = 0.7 + 0.55 * noise(wide * 2.4, long * 0.25 + 3); }
     else if (m.k === "bone") { tone = 0.86 + 0.24 * noise(long, wide); spec = 0.12; }
     else { tone = 0.95 + 0.12 * noise(long * 0.8, wide * 0.8); base = 0.46; gain = 0.82; }
@@ -125,7 +128,7 @@ export class Carve {
     const day = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / len);
     // A colder light from behind, on the side of the dark.
     const back = Math.max(0, (nx * 0.75 + ny * 0.1 - 0.42) / len) * 0.36;
-    const ink = nz < 0.42 ? 0.72 + nz * 0.67 : 1;
+    const ink = m.k === "ember" ? 1 : nz < 0.42 ? 0.72 + nz * 0.67 : 1;
     const v = (base + day * gain) * tone * ink * (o.dim ?? 1);
     const shine = spec * Math.max(0, day * 1.12 - 0.42) ** 3 * 520 * tone;
     let r = m.c[0] * v * (0.94 + day * 0.12), g2 = m.c[1] * v, b = m.c[2] * v * (1.1 - day * 0.16);
@@ -161,6 +164,8 @@ export class Carve {
     return this;
   }
   /** A plate or a cut of cloth. `bevel` rounds its rim, `round` bends it around the body. */
+  /** Marks with corners of their own: slits, teeth, buttons. */
+  tile(x: number, y: number, w: number, h: number, m: Mat): this { return this.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], m, { bevel: 0.7, shadow: 0 }); }
   poly(points: readonly P[], m: Mat, o: Put = {}): this {
     const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
     const [ax, ay, bx, by] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -206,6 +211,8 @@ export class Carve {
     if (shines) this.eyes.push({ x: x * this.flip, y: this.low(y), r, c: m.c });
     return this;
   }
+  /** Something that shines in the dark, already painted. */
+  note(x: number, y: number, r: number, color: number): void { this.eyes.push({ x: x * this.flip, y: this.low(y), r, c: mat(color, "light").c }); }
   /** A ragged fringe: many small locks along a line, falling the way `dx, dy` says. */
   fringe(x0: number, y0: number, x1: number, y1: number, n: number, dx: number, dy: number, r: number, m: Mat, o: Put = {}): this {
     for (let i = 0; i < n; i += 1) {
@@ -218,7 +225,7 @@ export class Carve {
   }
 
   /** Mud up from the feet, then everything at its final size with a dark line around it. Cut to what is there. */
-  finish(only = false): { data: Uint8ClampedArray; w: number; h: number } {
+  finish(only = false, box?: { half: number; up: number; down: number }): { data: Uint8ClampedArray; w: number; h: number } {
     const step = FINE / OUT;
     const [W, H] = [Math.floor(this.w / step), Math.floor(this.h / step)];
     const small = new Float32Array(W * H * 4);
@@ -248,10 +255,12 @@ export class Carve {
     const mid = W / 2;
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (small[(y * W + x) * 4 + 3] > 0) { top = Math.min(top, y); half = Math.max(half, Math.abs(x + 0.5 - mid) + 2.5); }
     top = Math.max(0, top - 2); half = Math.min(mid, Math.ceil(half));
-    const bottom = Math.min(H, Math.round((this.foot + 2 * FINE) / step));
+    let bottom = Math.min(H, Math.round((this.foot + 2 * FINE) / step));
+    // In the frame of the drawing it takes the place of.
+    if (box) { const floor = this.foot / step; top = Math.round(floor - box.up * OUT); bottom = Math.round(floor + box.down * OUT); half = Math.round(box.half * OUT); }
     const [w, h] = [half * 2, bottom - top];
     const data = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y += 1) data.set(out.subarray(((y + top) * W + mid - half) * 4, ((y + top) * W + mid + half) * 4), y * w * 4);
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const [px, py] = [mid - half + x, y + top]; if (px < 0 || py < 0 || px >= W || py >= H) continue; const from = (py * W + px) * 4; data.set(out.subarray(from, from + 4), (y * w + x) * 4); }
     return { data, w, h };
   }
 }

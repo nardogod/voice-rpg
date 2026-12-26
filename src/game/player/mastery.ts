@@ -53,11 +53,24 @@ export function masteryOf(player: PlayerState, id: MasteryId): { level: number; 
   return level === MAX_MASTERY ? { level, xp: 0, next: 0 } : { level, xp, next: masteryXpFor(level) };
 }
 
-/** Three pieces of one make are a style; fewer are just clothes. */
+export type Make = "plate" | "leather" | "cloth";
+export const MAKES: readonly Make[] = ["plate", "leather", "cloth"];
+/** Pieces of one make that turn clothes into a style: its levels and gifts work from here on. */
+export const STYLE_PIECES = 3;
+/** How many pieces of each make are on. The first leather suits everybody, so it carries no `make`; a crown goes with the chest under it. */
+export function piecesOn(player: PlayerState): Record<Make, number> {
+  const { head, armor, legs, boots } = player.equipment ?? {};
+  const of = (item: ItemDef | null | undefined): Make | undefined => item?.make ?? (item?.id.startsWith("leather_") ? "leather" : undefined);
+  const count: Record<Make, number> = { plate: 0, leather: 0, cloth: 0 };
+  for (const make of [head ? of(head) ?? of(armor) : undefined, of(armor), of(legs), of(boots)]) if (make) count[make] += 1;
+  return count;
+}
+
+/** Three pieces of one make are a style; fewer teach, but give nothing yet. */
 export function wornMasteries(player: PlayerState): MasteryId[] {
-  const { weapon, shield, head, armor, legs, boots } = player.equipment ?? {};
-  const makes = [head, armor, legs, boots].map((item: ItemDef | null | undefined) => item?.make);
-  const style = (["plate", "leather", "cloth"] as const).find((make) => makes.filter((entry) => entry === make).length >= 3);
+  const { weapon, shield } = player.equipment ?? {};
+  const pieces = piecesOn(player);
+  const style = MAKES.find((make) => pieces[make] >= STYLE_PIECES);
   return [...(weapon?.weaponFamily ? [weapon.weaponFamily as WeaponFamily] : []), ...(style ? [style] : []), ...(shield && player.branch === "guardian" ? (["shield"] as const) : [])];
 }
 
@@ -100,14 +113,24 @@ export function choosePerk(player: PlayerState, id: MasteryId, tier: number, pic
   return { ok: true, player: next, message: `${def[lang]}: ${perkText(def.perks[tier][pick], lang)}.` };
 }
 
-/** A victory teaches the weapon in full; clothes and shield learn half. */
+/** What a victory teaches: the weapon in full, the shield half, and each piece worn a sixth, up to half. */
+export function lessons(player: PlayerState, xp: number): { id: MasteryId; gained: number }[] {
+  const pieces = piecesOn(player);
+  const { weapon, shield } = player.equipment ?? {};
+  return [
+    ...(weapon?.weaponFamily ? [{ id: weapon.weaponFamily as MasteryId, gained: xp }] : []),
+    ...MAKES.filter((make) => pieces[make] > 0).map((make) => ({ id: make as MasteryId, gained: Math.max(1, Math.round((xp / 2) * Math.min(1, pieces[make] / STYLE_PIECES))) })),
+    ...(shield && player.branch === "guardian" ? [{ id: "shield" as const, gained: Math.round(xp / 2) }] : []),
+  ];
+}
+export const lessonText = (player: PlayerState, xp: number, lang: Lang): string => lessons(player, xp).map(({ id, gained }) => `${masteryById(id)[lang]} +${gained}`).join(", ");
+
 export function trainMastery(player: PlayerState, xp: number, lang: Lang): { player: PlayerState; lines: string[] } {
   const lines: string[] = [];
   let next = player;
-  for (const id of wornMasteries(player)) {
+  for (const { id, gained } of lessons(player, xp)) {
     const def = masteryById(id);
     const before = masteryOf(next, id).level;
-    const gained = Math.round(xp * (id === "plate" || id === "leather" || id === "cloth" || id === "shield" ? 0.5 : 1));
     next = { ...next, progress: { ...next.progress, mastery: { ...next.progress.mastery, [id]: (next.progress.mastery?.[id] ?? 0) + gained } } };
     const { level } = masteryOf(next, id);
     if (level === before) continue;

@@ -10,6 +10,26 @@ export const EMPTY = -1;
 
 export interface PartOptions { bias?: number; turn?: number; clip?: (x: number, y: number) => boolean; seam?: boolean; gloss?: boolean }
 
+/**
+ * What was painted, stroke by stroke, in the pixels of the figure. The grown-up look carves the same strokes
+ * again, larger and in the stuff they are made of (art/cast/replay.ts).
+ */
+export interface Mask { x: number; y: number; w: number; h: number; bits: Uint8Array }
+export type Stroke =
+  | { t: "ball"; x: number; y: number; rx: number; ry: number; turn: number; tones: Ramp; bias: number; clip?: Mask }
+  | { t: "limb"; x0: number; y0: number; x1: number; y1: number; r0: number; r1: number; tones: Ramp; bias: number; clip?: Mask }
+  | { t: "flat"; points: (readonly [number, number])[]; tones: Ramp; bias: number; clip?: Mask }
+  | { t: "rect"; x: number; y: number; w: number; h: number; color: number }
+  | { t: "eye"; x: number; y: number; w: number; h: number; color: number };
+let tape: Stroke[] | null = null;
+export function record<T>(draw: () => T): { made: T; strokes: Stroke[] } {
+  const strokes: Stroke[] = [];
+  tape = strokes;
+  try { return { made: draw(), strokes }; } finally { tape = null; }
+}
+/** Places inside a pixel at which a clip is asked. */
+export const MASK_FINE = 3;
+
 export class Figure {
   readonly c: Int32Array;
   readonly w: number;
@@ -28,11 +48,24 @@ export class Figure {
 
   at(x: number, y: number): number { return x < 0 || y < 0 || x >= this.w || y >= this.h ? EMPTY : this.c[y * this.w + x]; }
   private set(x: number, y: number, color: number): void { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y * this.w + x] = color; }
-  dot(x: number, y: number, color: number): void { this.set(Math.round(this.px(x)), Math.round(this.py(y)), color); }
+  dot(x: number, y: number, color: number): void {
+    tape?.push({ t: "rect", x: Math.round(this.px(x)), y: Math.round(this.py(y)), w: 1, h: 1, color });
+    this.set(Math.round(this.px(x)), Math.round(this.py(y)), color);
+  }
   row(x: number, y: number, count: number, color: number): void { this.rect(x, y, count, 1, color); }
+  private mask(clip: PartOptions["clip"], x0: number, y0: number, x1: number, y1: number): Mask | undefined {
+    if (!clip) return undefined;
+    const { kx, ky, cx, cy, dy } = this.pull;
+    const [x, y] = [Math.floor(x0), Math.floor(y0)];
+    const [w, h] = [(Math.ceil(x1) - x + 1) * MASK_FINE, (Math.ceil(y1) - y + 1) * MASK_FINE];
+    const bits = new Uint8Array(w * h);
+    for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) bits[j * w + i] = clip(cx + (x + (i + 0.5) / MASK_FINE - cx) / kx - 0.5, cy + (y + (j + 0.5) / MASK_FINE - dy - cy) / ky - 0.5) ? 1 : 0;
+    return { x, y, w, h, bits };
+  }
   rect(x: number, y: number, w: number, h: number, color: number): void {
     const [x0, y0] = [Math.round(this.px(Math.round(x))), Math.round(this.py(Math.round(y)))];
     const [x1, y1] = [Math.max(x0 + 1, Math.round(this.px(Math.round(x) + Math.ceil(w)))), Math.max(y0 + 1, Math.round(this.py(Math.round(y) + Math.ceil(h))))];
+    tape?.push({ t: "rect", x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
     for (let j = y0; j < y1; j += 1) for (let i = x0; i < x1; i += 1) this.set(i, j, color);
   }
   /** Rows of keys, each key a colour; a dot is left alone. */
@@ -73,6 +106,7 @@ export class Figure {
     [cx, cy, rx, ry] = [this.px(cx), this.py(cy), rx * this.pull.kx, ry * this.pull.ky];
     const [cos, sin] = [Math.cos(o.turn ?? 0), Math.sin(o.turn ?? 0)];
     const reach = Math.max(rx, ry) + 1;
+    tape?.push({ t: "ball", x: cx, y: cy, rx, ry, turn: o.turn ?? 0, tones, bias: o.bias ?? 0, clip: this.mask(o.clip, cx - reach, cy - reach, cx + reach, cy + reach) });
     this.part(cx - reach, cy - reach, cx + reach, cy + reach, tones, o, (x, y) => {
       const [dx, dy] = [x - cx, y - cy];
       const u = (dx * cos + dy * sin) / rx;
@@ -90,6 +124,7 @@ export class Figure {
     const reach = Math.max(r0, r1) + 1;
     const [dx, dy] = [x1 - x0, y1 - y0];
     const long = dx * dx + dy * dy || 1;
+    tape?.push({ t: "limb", x0, y0, x1, y1, r0, r1, tones, bias: o.bias ?? 0, clip: this.mask(o.clip, Math.min(x0, x1) - reach, Math.min(y0, y1) - reach, Math.max(x0, x1) + reach, Math.max(y0, y1) + reach) });
     this.part(Math.min(x0, x1) - reach, Math.min(y0, y1) - reach, Math.max(x0, x1) + reach, Math.max(y0, y1) + reach, tones, o, (x, y) => {
       const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / long));
       const r = r0 + (r1 - r0) * t;
@@ -108,6 +143,7 @@ export class Figure {
     const ys = points.map((p) => p[1]);
     const [nx, ny] = o.lean ?? [0, 0];
     const normal = [nx, ny, Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))] as const;
+    tape?.push({ t: "flat", points: [...points], tones, bias: o.bias ?? 0, clip: this.mask(o.clip, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)) });
     this.part(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), tones, o, (x, y) => {
       let inside = false;
       for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
@@ -135,7 +171,11 @@ export class Figure {
   /** Eyes that shine in the dark, on top of being painted. */
   readonly eyes: { x: number; y: number; color: number }[] = [];
   eye(x: number, y: number, color: number, w = 1, h = 1): this {
+    const kept = tape;
+    tape = null;
     this.rect(x, y, w, h, color);
+    tape = kept;
+    tape?.push({ t: "eye", x: Math.round(this.px(x)), y: Math.round(this.py(y)), w, h, color });
     for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) this.eyes.push({ x: Math.round(this.px(x + i)), y: Math.round(this.py(y + j)), color });
     return this;
   }

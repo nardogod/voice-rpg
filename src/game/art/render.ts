@@ -45,7 +45,8 @@ import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
 import { activeLight } from "../player/light";
 import { LAMP, drawLighting, drawVignette, lightMap, isDark, sceneLamps, showBurning, showGrim, visibility } from "./lighting";
-import { isGloomy } from "./grim";
+import { climateAt } from "./grim";
+import { cast, warm } from "./cast";
 import type {
   CombatFx,
   FloatingFx,
@@ -290,6 +291,7 @@ const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
   const cape = player.cape ?? capeTier(player);
+  if (cast.on) warm(player.equipment, cape, bodyOf(player));
   const look = (pose: Pose) => characterSprite(player.equipment, player.facing, pose, cape, bodyOf(player));
   if (blow < 0 || blow >= 1) return look(playerPose(moving, now));
   return look(SWINGS[Math.floor(blow * SWINGS.length)]);
@@ -923,7 +925,7 @@ export function renderWorld(
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
   useLens(false, state.player.y);
-  showGrim(() => false);
+  showGrim(() => null);
   if (ctx.canvas.width !== VIEW_W * TILE_PX * SHARP) { ctx.canvas.width = VIEW_W * TILE_PX * SHARP; ctx.canvas.height = VIEW_H * TILE_PX * SHARP; }
   ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
   ctx.clearRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
@@ -1219,7 +1221,7 @@ export function renderDeep(
 ): { fxList: FloatingFx[]; combatFx: CombatFx[] } {
   const wall = Date.now();
   useLens(true, state.player.y);
-  showGrim(isGloomy);
+  showGrim(climateAt);
   const [width, height] = [lens.w * TILE_PX, lens.h * TILE_PX];
   if (ctx.canvas.width !== Math.round(width * SHARP)) { ctx.canvas.width = Math.round(width * SHARP); ctx.canvas.height = Math.round(height * SHARP); }
   ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
@@ -1296,7 +1298,7 @@ export function renderDeep(
   const [left, top] = [Math.floor(view.x), Math.floor(view.y)];
   const lamps = sceneLamps(left, top, Math.ceil(view.x + lens.w), Math.ceil(view.y + rows), now, [], wall);
   const carry = (at: Shift, held: PlayerState["light"]) => {
-    lamps.push({ x: at.x + 0.5, y: at.y + 0.5, radius: 2, color: "#8f86a8", power: 0.75 });
+    lamps.push({ x: at.x + 0.5, y: at.y + 0.5, radius: 3.2, color: "#a89c98", power: 0.85 });
     const lit = activeLight({ light: held }, wall);
     if (lit) lamps.push({ x: at.x + 0.5, y: at.y + 0.4, radius: lit.radius + 0.5 + Math.sin(now / 90) * 0.08, color: lit.kind === "torch" ? LAMP.torch : lit.radius > 8 ? LAMP.vis : LAMP.spell });
   };

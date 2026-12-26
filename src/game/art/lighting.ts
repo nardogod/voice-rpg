@@ -27,9 +27,9 @@ const MIDNIGHT: Rgb = [108, 124, 192];
 const BEYOND: Rgb = [196, 176, 236];
 /** A town under low cloud: grey by day, so its lamps are never put out. */
 const OVERCAST: Rgb = [170, 170, 178];
-let grim: (x: number, y: number) => boolean = () => false;
+let grim: (x: number, y: number) => { cloud: number; lamps: boolean } | null = () => null;
 /** Who says where the land is grim. Only the 2.5D picture asks for it. */
-export function showGrim(where: (x: number, y: number) => boolean): void { grim = where; }
+export function showGrim(where: typeof grim): void { grim = where; }
 const CAVERN: Rgb = [122, 110, 156];
 
 const blend = (a: Rgb, b: Rgb, t: number) => a.map((value, i) => Math.round(value + (b[i] - value) * t)) as Rgb;
@@ -39,7 +39,8 @@ function airOf(x: number, y: number, now: number): Rgb {
   if (isDeep(y) || isUnderground(GROUND_GRID[y]?.[x] ?? "cave_wall")) return CAVERN;
   const day = daylight(now);
   const sky = day > 0.5 ? blend(DUSK, NOON, day * 2 - 1) : blend(MIDNIGHT, DUSK, day * 2);
-  return grim(x, y) ? blend(blend(MIDNIGHT, OVERCAST, day), sky, 0.12) : sky;
+  const here = grim(x, y);
+  return here ? blend(sky, blend(MIDNIGHT, OVERCAST, day), here.cloud * 0.9) : sky;
 }
 
 /** The light no lamp gives. Under the ground there is none, whatever the floor is. */
@@ -97,7 +98,7 @@ export function sceneLamps(left: number, top: number, right: number, bottom: num
     for (let x = left - 3; x < right + 3; x += 1) {
       const tile = TILE_GRID[y]?.[x];
       if (!tile) continue;
-      const night = dusk || grim(x, y);
+      const night = dusk || grim(x, y)?.lamps === true;
       const add = (dy: number, radius: number, color: string, power = 1) => lamps.push({ x: x + 0.5, y: y + dy, radius, color, power });
       if (tile === "torch") add(0.1, 4 + Math.sin(now / 140 + x) * 0.12 + Math.sin(now / 57 + y) * 0.08, LAMP.torch);
       else if (tile === "cave_wall" && isCrystal(x, y)) add(0.8, 2.3 + Math.sin(now / 900 + x) * 0.25, LAMP.crystal, 0.75);

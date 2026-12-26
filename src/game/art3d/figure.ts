@@ -5,6 +5,10 @@ import { isWhole, tallOf, wideOf } from "../art/sprite";
 import { UNSEEN, inked, shadeOf } from "./materials";
 import { QUAD, SUNWARD } from "./land";
 
+/** Carved pictures carry their own shade: they take more of the light of the scene. */
+export const CARVED = 1.7;
+/** Whoever moves stands out from what does not. */
+const ALIVE = 2.05;
 const textures = new WeakMap<HTMLCanvasElement, THREE.Texture>();
 /** The drawing as something the graphics card can wear. The shaped picture replaces the small one when it is ready. */
 export function textureOf(sprite: HTMLCanvasElement, plain = false): THREE.Texture {
@@ -13,7 +17,7 @@ export function textureOf(sprite: HTMLCanvasElement, plain = false): THREE.Textu
   if (!texture) {
     texture = new THREE.CanvasTexture(picture);
     texture.colorSpace = THREE.SRGBColorSpace;
-    const rough = picture === sprite && !isWhole(sprite);
+    const rough = !isWhole(picture) && picture === sprite;
     texture.generateMipmaps = !rough;
     texture.magFilter = rough ? THREE.NearestFilter : THREE.LinearFilter;
     texture.minFilter = rough ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
@@ -66,10 +70,10 @@ export class Figure3 {
     const map = textureOf(sprite);
     if (map !== this.map) { this.map = map; this.seen.material.map = map; this.shade.customDepthMaterial = shadeOf(map); }
     // A finished picture brings its own shadows and its own outline, so it only needs the light.
-    const whole = isWhole(sprite);
+    const whole = isWhole(sprite) || isWhole(solid(sprite));
     this.seen.material.userData.whole.value = whole ? 1 : 0;
-    this.seen.material.color.setScalar(whole ? 1.7 : 1);
-    const grow = size * (whole ? 1.1 : 1);
+    this.seen.material.color.setScalar(whole ? (flat ? CARVED : ALIVE) : 1);
+    const grow = size * (isWhole(sprite) ? 1.1 : 1);
     const [w, h] = [(wideOf(sprite) / 32) * grow, (tallOf(sprite) / 32) * grow];
     this.seen.scale.set(w, h * LEAN, 1);
     this.shade.scale.set(w, h * 1.15, 1);

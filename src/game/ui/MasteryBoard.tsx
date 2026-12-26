@@ -5,7 +5,7 @@ import { ItemIcon, MaterialIcon } from "../art/icons";
 import { ITEMS } from "../content/data";
 import { CRAFTS, CRAFT_IDS, craftSkill } from "../player/crafting";
 import { MAX_TRADE_SKILL, TRADES, TRADE_IDS, tradeSkill } from "../player/gathering";
-import { MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteryById, masteryOf, perkText, wornMasteries } from "../player/mastery";
+import { MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteryById, masteryOf, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
 import type { CraftId, Lang, MasteryId, MaterialId, PlayerState, TradeId } from "../types";
 
 type NodeId = MasteryId | TradeId | CraftId;
@@ -48,7 +48,7 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
   const now = state(picked);
   const how = isMastery(picked)
     ? ["plate", "leather", "cloth"].includes(picked)
-      ? pt ? "Aprende com cada vitória usando 3 peças ou mais desse tipo." : "Learns from each victory with 3 or more pieces of this kind on."
+      ? pt ? `Cada peça desse tipo treina a cada vitória; com ${STYLE_PIECES} o treino é completo. Você veste ${piecesOn(player)[picked as Make]} de 4.` : `Each piece of this kind trains with every victory; ${STYLE_PIECES} give the full training. You wear ${piecesOn(player)[picked as Make]} of 4.`
       : pt ? "Aprende com cada vitória usando isso." : "Learns from each victory with it in hand."
     : isCraft(picked) ? (pt ? `Treina na oficina: ${CRAFTS[picked].makes.pt}.` : `Trains in the workshop: ${CRAFTS[picked].makes.en}.`)
     : picked === "hunting" ? (pt ? "Treina cumprindo tarefas do Mestre de Caça." : "Trains by doing the Hunt Master's tasks.")
@@ -110,7 +110,7 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
             );
           })
         : <GrowthRoad key={picked} steps={road.steps} level={now.level} lang={lang} />}
-      {isMastery(picked) ? <div className="faint">{worn.includes(picked) ? (pt ? "Em uso: os níveis e os bônus escolhidos estão valendo." : "In use: the levels and the gifts you picked are working.") : pt ? "Níveis e bônus só valem enquanto você usa esse equipamento." : "Levels and gifts only work while you wear this gear."}</div> : null}
+      {isMastery(picked) ? <div className="faint">{worn.includes(picked) ? (pt ? "Em uso: os níveis e os bônus escolhidos estão valendo." : "In use: the levels and the gifts you picked are working.") : ["plate", "leather", "cloth"].includes(picked) ? (pt ? `Os níveis e os bônus passam a valer com ${STYLE_PIECES} peças desse tipo vestidas.` : `Levels and gifts start working with ${STYLE_PIECES} pieces of this kind on.`) : pt ? "Níveis e bônus só valem enquanto você usa esse equipamento." : "Levels and gifts only work while you wear this gear."}</div> : null}
     </div>
   );
 }

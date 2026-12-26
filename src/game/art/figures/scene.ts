@@ -30,7 +30,7 @@ export const screenFloor = (col: number, row: number): Figure => paintFloor(soil
 
 const HARD = new Set<Soil>(["rock", "wall", "palisade", "water", "mirror"]);
 /** The soil as it runs on under walls, rock and shore: there the 2.5D picture puts shapes of its own. */
-function openSoil(tx: number, ty: number): Soil | null {
+export function openSoil(tx: number, ty: number): Soil | null {
   const own = soilAt(tx, ty);
   if (!own || !HARD.has(own)) return own;
   for (const far of [1, 2]) {

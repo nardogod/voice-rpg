@@ -1,12 +1,13 @@
 import { Carve, mat, shade } from "./carve";
 
 /** Those who came back in boats and found no isle. Big, tired, armed; a knotted cord at the belt keeps the names. */
-export function orc(step: number, breath: number, west: boolean): Carve {
-  const f = new Carve(54, 104, west, 0.8);
+export interface Orcish { skin?: string; rag?: string; tool?: "axe" | "spear" | "staff"; paint?: string; plate?: boolean; crown?: boolean; big?: number }
+export function orc(step: number, breath: number, west: boolean, look: Orcish = {}): Carve {
+  const f = new Carve(look.big ? 62 : 54, look.big ? 128 : 104, west, look.big ?? 0.8);
   const s = step === 1 ? 1 : step === 3 ? -1 : 0;
   const up = step % 2 ? -1.4 : 0;
   const b = breath + up;
-  const skin = mat("#676b4d", "skin"), hide = mat("#4e3b2a", "leather"), fur = mat("#5b5148", "hair"), iron = mat("#66666c", "iron"), rag = mat("#5a3530", "cloth"), bone = mat("#b8ab8c", "bone"), wood = mat("#5a412b", "wood"), black = mat("#1f1a1a", "hair");
+  const skin = mat(look.skin ?? "#676b4d", "skin"), hide = mat("#4e3b2a", "leather"), fur = mat("#5b5148", "hair"), iron = mat("#66666c", "iron"), rag = mat(look.rag ?? "#5a3530", "cloth"), bone = mat("#b8ab8c", "bone"), wood = mat("#5a412b", "wood"), black = mat("#1f1a1a", "hair");
   // The axe goes behind the arm that holds it
   for (const k of [-1, 1]) {
     const lift = Math.max(0, k * s) * 4.4;
@@ -19,6 +20,7 @@ export function orc(step: number, breath: number, west: boolean): Carve {
   f.poly([[-10, -34 + b], [10, -34 + b], [11.6, -26 + up], [-11.6, -26 + up]], skin, { round: 0.6 });
   f.ball(0, -36 + b, 11.8, 9.6, skin); f.ball(-5.2, -45 + b, 8.6, 7.2, skin).ball(5.6, -45 + b, 8.6, 7.2, skin, { dim: 0.9 });
   f.line(0, -47 + b, 0, -30 + b, 0.5, 0.6); for (const y of [-37, -33.4]) f.line(-6, y + b, 6, y + b, 0.35, 0.74); f.line(-9, -41.6 + b, -3, -35 + b, 0.4, 1.4); f.line(-7.6, -42.6 + b, -4.6, -39.4 + b, 0.35, 1.35);
+  if (look.plate) { for (const k of [-1, 1]) f.poly([[0, -50 + b], [k * 12, -50 + b], [k * 13, -40 + b], [k * 8, -33 + b], [0, -31 + b]], iron, { lean: [k * 0.26, 0], bevel: 2 }); f.line(-8, -46 + b, -4, -38 + b, 0.5, 1.4); }
   f.limb(10, -50 + b, -9.4, -30 + b, 1.9, 1.9, hide); f.limb(-9.6, -50 + b, 9.6, -31 + b, 1.6, 1.6, hide); f.ball(0.2, -40.6 + b, 3.4, 3.4, iron); f.ball(0.2, -40.6 + b, 1.5, 1.5, shade(iron, 0.55), { shadow: 0.4 });
   f.poly([[-11, -30 + b], [11, -30 + b], [13 + s, -14], [8 + s, -10], [5 + s, -15], [1.6 + s, -8.4], [-3 + s, -14], [-7 + s, -9], [-13 + s, -14]], rag, { round: 0.5 }); for (const x of [-8, -3, 2.4, 7]) f.line(x, -26 + b, x * 1.12 + s, -13, 0.6, 0.64);
   f.fringe(-11, -29 + b, 11, -29 + b, 13, 0, 5, 2, fur, { shadow: 0.7 }); f.poly([[-11.4, -32 + b], [11.4, -32 + b], [11.6, -28 + b], [-11.6, -28 + b]], hide, { round: 0.6 }); f.poly([[-3, -33 + b], [3, -33 + b], [3.6, -29.4 + b], [0, -26.4 + b], [-3.6, -29.4 + b]], iron);
@@ -33,6 +35,8 @@ export function orc(step: number, breath: number, west: boolean): Carve {
   f.ball(0, y + 1.6, 2.5, 1.9, skin); for (const k of [-1, 1]) f.line(k * 1.1, y + 2.3, k * 1.3, y + 2.3, 0.5, 0.3);
   f.poly([[-7.4, y + 3.4], [7.4, y + 3.4], [6.6, y + 8.4], [2.6, y + 10.6], [-2.6, y + 10.6], [-6.6, y + 8.4]], skin, { round: 0.5, bevel: 2.4 }); f.line(-5.4, y + 4.6, 5.4, y + 4.6, 0.8, 0.32);
   for (const k of [-1, 1]) f.limb(k * 4.2, y + 5.6, k * 5.2, y + 0.6, 1.3, 0.35, bone); for (const x of [-1.8, 0, 1.8]) f.limb(x, y + 5.4, x, y + 3.8, 0.7, 0.4, bone, { shadow: 0.4 });
+  if (look.paint) { const p = mat(look.paint, "cloth"); for (const k of [-1, 1]) f.limb(k * 2.4, y + 1.6, k * 6.6, y + 0.6, 0.9, 0.7, p, { shadow: 0 }).limb(k * 3, y + 3.2, k * 6.4, y + 2.6, 0.7, 0.5, p, { shadow: 0 }); f.limb(0, y - 8, 0, y - 4.6, 0.9, 0.6, p, { shadow: 0 }); }
+  if (look.crown) { const g = mat("#8f7434", "iron"); f.poly([[-8.8, y - 4.6], [-9.6, y - 11], [-6, y - 8], [-3.4, y - 13.4], [0, y - 9], [3.4, y - 13.4], [6, y - 8], [9.6, y - 11], [8.8, y - 4.6]], g, { round: 0.6 }); f.ball(0, y - 6.6, 1.7, 1.7, mat("#8e2420", "iron")); }
   f.line(3, y - 7.4, 5.6, y + 4, 0.4, 1.4); f.fringe(-3.4, y + 9.6, 3.4, y + 9.6, 5, 0, 4.4, 1.2, black);
   // A pelt over one shoulder, iron over the other
   const arm = (k: number) => {
@@ -40,9 +44,13 @@ export function orc(step: number, breath: number, west: boolean): Carve {
     const sh: [number, number] = [k * 13, -47 + b], el: [number, number] = [k * 18, -36 + b + s * k], ha: [number, number] = [k * 18, -25 + b - s * k * 1.8];
     if (k > 0) {
       const at = (d: number, a = 0): [number, number] => [ha[0] + 0.26 * d + 0.966 * a, ha[1] - 0.966 * d + 0.26 * a];
+      if (look.tool === "spear") { f.limb(ha[0] - 1, -1, ha[0] + 1, -78 + b, 1.6, 1.4, wood); f.poly([[ha[0] - 3, -78 + b], [ha[0] + 1, -95 + b], [ha[0] + 5.4, -78 + b], [ha[0] + 1, -72 + b]], iron, { bevel: 2 }); f.fringe(ha[0] - 1.4, -72 + b, ha[0] + 3.4, -72 + b, 4, 0.4, 7, 1.3, rag); }
+      else if (look.tool === "staff") { f.limb(ha[0] - 1, -1, ha[0] + 1, -76 + b, 1.7, 1.5, wood); f.ball(ha[0] + 1, -80 + b, 5.2, 5.6, bone); for (const e of [-2, 2]) f.ball(ha[0] + 1 + e, -80 + b, 1.3, 1.5, mat("#1a1210", "light"), { shadow: 0 }).ball(ha[0] + 1 + e, -80 + b, 0.7, 0.8, mat("#6fc0d8", "light"), { shadow: 0 }); f.fringe(ha[0] - 2, -74 + b, ha[0] + 4, -74 + b, 5, 0, 9, 1.4, rag); }
+      else {
       f.limb(...at(-15), ...at(33), 1.9, 1.7, wood);
       f.poly([at(20, 1), at(16.6, 12), at(20, 17), at(24, 14.6), at(28, 18.4), at(33, 15.6), at(35, 10), at(31, 1)], iron, { bevel: 2.4 }).line(...at(20, 14), ...at(32, 14), 0.5, 0.55).line(...at(24, 5), ...at(29, 9), 0.4, 0.5); f.poly([at(22, -1), at(20.6, -8), at(25, -5), at(29.6, -8.6), at(29, -1)], iron, { bevel: 1.4 }); f.limb(...at(21), ...at(31), 2.6, 2.6, hide); for (const d of [22, 25, 28]) f.line(...at(d, -2.6), ...at(d + 1.6, 2.6), 0.35, 0.5);
       f.limb(...at(19), ...at(10, 4.4), 0.5, 0.4, hide).limb(...at(10, 4.4), ...at(6.6, 5), 1.5, 0.5, bone);
+      }
     }
     f.limb(...sh, ...el, 6.4, 5, skin, { dim }).limb(...el, ...ha, 4.9, 4, skin, { dim }); f.line(sh[0] - k * 2, sh[1] + 4, el[0] - k * 2, el[1] - 2, 0.5, 0.78);
     f.limb(el[0], el[1] + 3.4, ha[0], ha[1] - 2, 5, 4.2, hide, { dim }); for (const t of [0.35, 0.6, 0.85]) f.line(el[0] - 4.4, el[1] + (ha[1] - el[1]) * t, el[0] + 4.4, el[1] + (ha[1] - el[1]) * t + 0.8, 0.45, 0.55);

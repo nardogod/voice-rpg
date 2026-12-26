@@ -16,6 +16,7 @@ import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
+import { lessonText } from "../../game/player/mastery";
 import { MATERIALS, recordKill, studiedLuck } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
 import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState, Haul } from "../../game/types";
@@ -86,6 +87,9 @@ export function useMonsterLife(app: State & Feedback) {
         ? `${mName} derrotado! +${xpGain} XP${inRun ? `, +${goldGain} ouro` : ""}.`
         : `${mName} defeated! +${xpGain} XP${inRun ? `, +${goldGain} gold` : ""}.`,
     );
+
+    const taught = lessonText(player, tpl.xp, curLang);
+    if (taught) lootLines.push(`${curLang === "pt" ? "Maestria" : "Mastery"}: ${taught}.`);
 
     // A rare one always leaves the best it has.
     const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;

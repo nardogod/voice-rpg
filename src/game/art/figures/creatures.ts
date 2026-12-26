@@ -16,7 +16,7 @@ const ROCK = ramp("16181e 3a404a 646c76 949ca2 c8ccca");
 const ICE = ramp("0e2038 2c5c84 5c9cc4 a0d4ea f0ffff");
 const NIGHT = ramp("0a0814 1c1830 342c50 544878 8878ac");
 const CLOTH_BLACK = ramp("08080e 181822 2c2c3a 484858 70707e");
-const FLESH = ramp("4a2a22 94603c c48c60 e0b084 f4d4ac");
+export const FLESH = ramp("4a2a22 94603c c48c60 e0b084 f4d4ac");
 const PALLID = ramp("2c302c 5c6858 8c9a80 b4c0a0 dce0c4");
 
 const goblinFace = (f: Figure, x: number, y: number, skin: Ramp, eye = 0xffe040) => {

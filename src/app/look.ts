@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { World3 } from "../game/art3d/world";
+import { cast } from "../game/art/cast/studio";
 import { isWide } from "./hooks/useWide";
 
 /** Which picture of the world is on: the 2.5D one or the classic. A computer starts with the first, a phone with the second. */
@@ -15,9 +16,10 @@ const read = (): Picture => {
 };
 let now: Picture | null = null;
 const ears = new Set<() => void>();
-export const picture = (): Picture => (now ??= read());
+export const picture = (): Picture => { if (!now) { now = read(); cast.on = now === "deep"; } return now; };
 export function setPicture(next: Picture, keep = true): void {
   now = next;
+  cast.on = next === "deep";
   if (keep) try { localStorage.setItem(KEY, next); } catch { /* private window */ }
   for (const ear of ears) ear();
 }

@@ -1,6 +1,8 @@
 import { MATERIAL_VISUALS, buildItemIcon, buildSlotIcon } from "./itemIcons";
 import { monsterSprite } from "./sprites";
 import { solidUrl } from "./solid";
+import { beastSitting } from "./cast";
+import { Likeness } from "./Likeness";
 import type { Pix } from "./pixelArt";
 import type { ItemDef, MaterialId } from "../types";
 
@@ -13,11 +15,8 @@ function flatUrl(pix: Pix): string {
   return url;
 }
 
-const portraits = new Map<string, string>();
 export function MonsterPicture({ id, size }: { id: string; size: number }) {
-  let url = portraits.get(id);
-  if (!url) portraits.set(id, (url = solidUrl(monsterSprite(id, 0, false))));
-  return <img src={url} className="monster-portrait" width={size} height={size} alt="" draggable={false} />;
+  return <Likeness of={beastSitting(id, 0, false)} old={() => monsterSprite(id, 0, false)} className="monster-portrait" width={size} height={size} />;
 }
 
 export function PixImage({ pix, size, className, item }: { pix: Pix | HTMLCanvasElement; size: number; className: string; item?: string }) {

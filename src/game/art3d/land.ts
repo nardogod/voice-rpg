@@ -1,25 +1,27 @@
 import * as THREE from "three";
 import { TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
 import { rockTheme } from "../art/figures/scene";
-import { floorOf } from "../art/solid";
+import { floorOf, solid } from "../art/solid";
 import { groundCanvas } from "../art/pixelTiles";
 import { hash } from "../art/pixelArt";
 import { objectSprite, isCrystal } from "../art/props";
-import { FINE } from "../art/sprite";
+import { FINE, isWhole } from "../art/sprite";
 import { LEAN } from "../art/lens";
 import type { TileType } from "../types";
 import * as build from "./buildings";
 import { EARTH, GLOW, PAINT, ROCK, UNSEEN, finish, inked, liquid, plant, shadeOf } from "./materials";
-import { isGloomy } from "../art/grim";
-import { WORN, footings, gloomFloor, halos, weather } from "./gloom";
+import { climateAt, isOpenLand } from "../art/grim";
+import { DRY, WORN, footings, gloomFloor, halos, sunbaked, weather } from "./gloom";
 import * as old from "./oldTown";
-import { textureOf } from "./figure";
+import { CARVED, textureOf } from "./figure";
 import { tone } from "./sparks";
 
 const N = 3;
 const ROCKS: Record<ReturnType<typeof rockTheme>, [face: string, top: string]> = {
   plain: ["#6a6070", "#4e5a48"], desert: ["#a87848", "#c49a62"], ice: ["#6f9cbc", "#dcecf6"], ember: ["#5a403c", "#3c302e"], eclipse: ["#4c4270", "#3a3458"], glass: ["#5c98a4", "#a4dcdc"], reef: ["#8c705c", "#a88c70"],
 };
+/** Rock of the open Vale, without the violet of its caves. */
+const BARE = ["#716a5e", "#5a5f48"] as const;
 const SHORE: Partial<Record<TileType, string>> = { sand: "#c9a868", snow: "#d4e4ee", basalt: "#4a4446", grass: "#6a6a3c", mud: "#4c5238" };
 const LIVE = new Set<TileType>(["torch", "brazier", "lever", "altar", "chest", "gate", "crawl_door", "crawl_gate", "stairs_up", "stairs_down", "bell", "slab", "waystone", "rift", "hoard", "stone_door"]);
 const STILL = new Set<TileType>(["tree", "dead_tree", "cactus", "tomb", "epitaph", "bookshelf"]);
@@ -78,7 +80,9 @@ export function parcel(col: number, row: number): Parcel {
   const [left, top] = [col * VIEW_W, row * VIEW_H];
   const tile = seer(col, row);
   const beyond = isTurned(top);
-  const grim = isGloomy(left + 9, top + 6) || isGloomy(left, top + 6) || isGloomy(left + 17, top + 6);
+  const grim = isOpenLand(left, top);
+  const climate = climateAt(left + 9, top + 6)!;
+  const wet = grim && rockTheme(left + 9, top + 6) !== "desert";
   const under = isRoom(top) || isDeep(top);
   const wild = new Map<string, number>();
   const high = (x: number, y: number): number => {
@@ -109,16 +113,18 @@ export function parcel(col: number, row: number): Parcel {
     const [tx, ty] = [Math.round(mx), Math.round(mz)];
     // Caves on the open land have a roof as well.
     const roof = under || (!beyond && !hasSky(tx, ty));
-    if (peak >= 0.2) { const [side, cap] = ROCKS[rockTheme(tx, ty)]; color.copy(tone(side)); 
+    if (peak >= 0.2) { const theme = rockTheme(tx, ty); const [side, cap] = grim && theme === "plain" ? BARE : ROCKS[theme]; color.copy(tone(side)); 
       // What one cannot walk on must be read at a glance, by night too: the top of the rock is dark, its face and its brink are light.
       const flat = peak - low < 0.42 && my > 0.6;
       if (flat && !roof) color.lerp(tone(cap), 0.75).multiplyScalar(0.9);
       else color.multiplyScalar((roof ? 1.2 : 0.85) + my * 0.22);
+      if (grim) { const grey = color.r * 0.3 + color.g * 0.59 + color.b * 0.11; color.setRGB(grey + (color.r - grey) * 0.7, grey + (color.g - grey) * 0.7, grey + (color.b - grey) * 0.7).multiplyScalar(0.78); }
     }
     else {
       let near = "#b89a68";
       for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const c1 = SHORE[tile(tx + i, ty + j)]; if (c1) { near = c1; break; } }
       color.copy(tone(tile(tx, ty) === "lava" ? "#3a2420" : near));
+      if (grim) color.multiplyScalar(0.62);
       if (my < -0.25) color.multiplyScalar(0.62);
     }
     if (beyond) color.setRGB(color.g * 0.62 + color.b * 0.3, color.r * 0.3 + color.b * 0.22, color.g * 0.5 + color.r * 0.28 + color.b * 0.45 + 0.02);
@@ -138,7 +144,7 @@ export function parcel(col: number, row: number): Parcel {
   const owned: THREE.BufferGeometry[] = [];
   if (pos.length > 0) { const g = finish(pos, col3, kin); owned.push(g); const m = new THREE.Mesh(g, PAINT); m.receiveShadow = m.castShadow = true; group.add(m); }
   let settle = () => {};
-  const floor = grim ? gloomFloor(tile, left, top) : new THREE.MeshLambertMaterial();
+  const floor = grim ? gloomFloor(left, top, climate) : new THREE.MeshLambertMaterial();
   if (level.length > 0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(level, 3));
@@ -214,23 +220,23 @@ export function parcel(col: number, row: number): Parcel {
     else if (t === "ship") built.push({ shape: build.ship(), x, y: -0.45, z: y, turn: 0.35, size: 1.1 });
     else if (t === "grass" || t === "dark_grass" || t === "sand" || t === "mud" || t === "snow") {
       const family = beyond ? "violet" : t === "grass" ? "green" : t === "sand" ? "sand" : t === "snow" ? "snow" : t === "mud" ? "green" : "dry";
-      const much = t === "grass" ? (grim ? 5 : 3) : t === "mud" ? 2 : t === "dark_grass" ? 1 : hash(x, y, 14) > 0.86 ? 1 : 0;
+      const much = t === "grass" ? (grim ? 4 : 3) : t === "mud" ? 2 : t === "dark_grass" ? 1 : hash(x, y, 14) > 0.86 ? 1 : 0;
       for (let i = 0; i < much; i += 1) if (hash(x, y, 70 + i) < 0.62) add(tuft(`${family}${Math.floor(hash(x, y, 80 + i) * 4)}`), x + hash(x, y, 90 + i) - 0.5, y + hash(x, y, 100 + i) - 0.5, 0.8 + hash(x, y, 110 + i) * 0.4, true);
     }
   }
-  const shape = plant(built, grim ? weather : undefined);
-  if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, grim ? WORN : PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
+  const shape = plant(built, wet ? weather : grim ? sunbaked : undefined);
+  if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, grim ? (wet ? WORN : DRY) : PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
   const lit: THREE.Mesh[] = [];
   const windows = plant([...glows, ...panes.flatMap(({ x, z, turn, up }) => [{ shape: build.PANES, x, y: 0, z, turn }, ...(up ? [{ shape: build.PANES_UP, x, y: 0, z, turn }] : [])])]);
   if (windows) { owned.push(windows); const m = new THREE.Mesh(windows, GLOW); lit.push(m); group.add(m); }
   if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.86, 0.86, 0.04, 14); owned.push(g); const m = new THREE.Mesh(g, grim ? POND : SEA); m.position.set(x, 0.35, y); group.add(m); }
 
-  const air = halos(shine);
+  const air = climate?.lamps ? halos(shine) : null;
   if (air) group.add(air);
   const feet: Parameters<typeof footings>[0] = [];
   if (grim) {
     const SPAN: Partial<Record<TileType, [w: number, d: number, back: number]>> = { inn: [6, 4.4, 0.7], keep: [10.6, 6.4, 1.8], temple: [6.4, 5.6, 1.4], smithy: [4.4, 3.4, 0.5], barn: [4.4, 4.4, 1], mill: [3.8, 3.8, 0.5], statue: [2.5, 2.4, 0], fountain: [4, 4, 0], lamp: [0.8, 0.7, 0], crates: [1.7, 1.5, 0], tree: [1.6, 1.2, -0.1], board: [1.5, 0.8, 0], merchant: [2.2, 1.6, 0] };
-    for (let y = top; y < top + VIEW_H; y += 1) for (let x = left; x < left + VIEW_W; x += 1) { const span = SPAN[tile(x, y)]; if (span) feet.push({ x, z: y - span[2], w: span[0], d: span[1] }); }
+    for (let y = top; y < top + VIEW_H; y += 1) for (let x = left; x < left + VIEW_W; x += 1) { const t = tile(x, y); const span = SPAN[t]; if (span && (t !== "tree" || climate.lamps)) feet.push({ x, z: y - span[2], w: span[0], d: span[1] }); }
     for (const { x, z, turn } of panes) feet.push({ x, z, w: 3, d: 2.7, turn });
   }
   const dark = footings(feet);
@@ -245,7 +251,9 @@ export function parcel(col: number, row: number): Parcel {
     const [w, h] = small ? [26 / 34, 20 / 34] : [(sprite.width * FINE) / 32, (sprite.height * FINE) / 32];
     let current = textureOf(sprite, small);
     const material = inked(current, swaying.has(sprite), !small);
-    if (grim) material.color.set(small ? "#8c8a6c" : "#a0a07e");
+    if (grim && small) material.color.set(wet ? "#8c8a6c" : "#b8a888");
+    const bright = () => { if (!small && isWhole(solid(sprite))) material.color.setScalar(CARVED); };
+    bright();
     mats.push(material);
     const seen = new THREE.InstancedMesh(QUAD, material, list.length);
     const shade = small ? null : new THREE.InstancedMesh(QUAD, UNSEEN, list.length);
@@ -256,7 +264,7 @@ export function parcel(col: number, row: number): Parcel {
     seen.receiveShadow = small;
     seen.frustumCulled = false;
     group.add(seen); meshes.push(seen);
-    if (shade) { shade.castShadow = true; shade.customDepthMaterial = shadeOf(current); shade.frustumCulled = false; group.add(shade); meshes.push(shade); shaping.push(() => { const next = textureOf(sprite); if (next === current) return false; current = next; material.map = next; shade.customDepthMaterial = shadeOf(next); return true; }); }
+    if (shade) { shade.castShadow = true; shade.customDepthMaterial = shadeOf(current); shade.frustumCulled = false; group.add(shade); meshes.push(shade); shaping.push(() => { const next = textureOf(sprite); if (next === current) return false; current = next; material.map = next; bright(); shade.customDepthMaterial = shadeOf(next); return true; }); }
   }
   return {
     group, live, fires, wells, panes: lit, smokes, grim,
