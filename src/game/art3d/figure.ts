@@ -54,7 +54,7 @@ export class Figure3 {
   stamp = 0;
 
   constructor(sprite: HTMLCanvasElement) {
-    this.seen = new THREE.Mesh(QUAD, inked(textureOf(sprite), false, false));
+    this.seen = new THREE.Mesh(QUAD, inked(textureOf(sprite), false, false, true));
     this.shade.castShadow = true;
     this.shade.rotation.y = SUNWARD;
     this.foot.position.y = 0.05;

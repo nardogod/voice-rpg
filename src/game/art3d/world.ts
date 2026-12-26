@@ -9,7 +9,8 @@ import type { GameState } from "../types";
 import { Figure3, type Block, type Look } from "./figure";
 import { BEYOND, SEA, parcel, type Parcel } from "./land";
 import { Magic } from "./magic";
-import { PAINT, clock, heroAt } from "./materials";
+import { isGloomy } from "../art/grim";
+import { PAINT, clock, heroAt, rimOf } from "./materials";
 
 /** From the best picture down to the one an old machine can still draw. */
 const GRADES = [{ sharp: 1.5, shadow: 2048, rich: 1 }, { sharp: 1, shadow: 1024, rich: 0.6 }, { sharp: 0.75, shadow: 0, rich: 0.35 }];
@@ -29,6 +30,8 @@ export class World3 {
   private readonly figures = new Map<string, Figure3>();
   private readonly blocks = new Map<string, THREE.Mesh>();
   private last = 0;
+  /** How grim the place is, 0 to 1; it turns slowly as one walks out of it. */
+  private gloom = -1;
   private frame = 0;
   private slow = 16;
   private grade = 0;
@@ -132,12 +135,16 @@ export class World3 {
     this.sun.intensity = sky ? 1.5 + day * 1.3 : 0.9;
     this.sun.color.set(sky ? (day > 0.6 ? 0xfff2dc : 0xffd0a8) : 0xd8d0f0);
     this.sky.intensity = sky ? 2.1 : 2.5;
+    const wanted = isGloomy(hero.x, hero.y) ? 1 : 0;
+    this.gloom = this.gloom < 0 ? wanted : this.gloom + (wanted - this.gloom) * Math.min(1, dt * 1.2);
+    rimOf.value = this.gloom;
+    if (this.gloom > 0) { this.sun.intensity *= 1 + 0.45 * this.gloom; this.sky.intensity *= 1 - 0.3 * this.gloom; }
     const texel = 34 / this.sun.shadow.mapSize.x;
     const [sx, sz] = [Math.round(cx / texel) * texel, Math.round(cz / texel) * texel];
     this.sun.position.set(sx - 13, 24, sz + 7);
     this.sun.target.position.set(sx, 0, sz);
     const night = day < 0.6 || !sky;
-    for (const piece of pieces) for (const pane of piece.panes) pane.visible = night || day < 0.95;
+    for (const piece of pieces) for (const pane of piece.panes) pane.visible = piece.grim || night || day < 0.95;
 
     const all = [...looks];
     for (const piece of pieces) for (const { tile, x, y } of piece.live) {
@@ -167,7 +174,8 @@ export class World3 {
     if (target) { this.ring.position.set(target.x, 0.07, target.y + 0.12); this.ring.scale.setScalar(1 + Math.sin(now / 160) * 0.06); }
 
     // Fires breathe sparks, fountains throw water.
-    for (const { fires, wells } of pieces) {
+    for (const { fires, wells, smokes } of pieces) {
+      for (const { x, y, z } of smokes) if (Math.random() < dt * 3.6) magic.sparks.add({ look: "smoke", n: 1, at: [x, y, z], wide: 0.08, up: 0.7, push: [0.32, 0, 0], jitter: 0.12, life: 3.4, size: 0.42, to: 3.2, color: "#8c8a90", color2: "#4a4850" });
       for (const { x, y } of fires) if (Math.random() < dt * 7) magic.sparks.add({ look: "ember", n: 1, at: [x, 1.5, y + 0.1], wide: 0.1, up: 1.3, jitter: 0.5, life: 0.9, size: 0.07, color: "#fff0a0", color2: "#ff5a1c" });
       for (const { x, y } of wells) if (Math.random() < dt * 60) magic.sparks.add({ look: "drop", n: 1, at: [x, 1.7, y], out: 0.75, up: 1.9, fall: 6, life: 0.72, size: 0.11, color: "#e8f8ff", color2: "#7ac4ff" });
     }

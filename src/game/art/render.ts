@@ -44,7 +44,8 @@ import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
 import { activeLight } from "../player/light";
-import { LAMP, drawLighting, drawVignette, lightMap, isDark, sceneLamps, showBurning, visibility } from "./lighting";
+import { LAMP, drawLighting, drawVignette, lightMap, isDark, sceneLamps, showBurning, showGrim, visibility } from "./lighting";
+import { isGloomy } from "./grim";
 import type {
   CombatFx,
   FloatingFx,
@@ -922,6 +923,7 @@ export function renderWorld(
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
   useLens(false, state.player.y);
+  showGrim(() => false);
   if (ctx.canvas.width !== VIEW_W * TILE_PX * SHARP) { ctx.canvas.width = VIEW_W * TILE_PX * SHARP; ctx.canvas.height = VIEW_H * TILE_PX * SHARP; }
   ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);
   ctx.clearRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
@@ -1217,6 +1219,7 @@ export function renderDeep(
 ): { fxList: FloatingFx[]; combatFx: CombatFx[] } {
   const wall = Date.now();
   useLens(true, state.player.y);
+  showGrim(isGloomy);
   const [width, height] = [lens.w * TILE_PX, lens.h * TILE_PX];
   if (ctx.canvas.width !== Math.round(width * SHARP)) { ctx.canvas.width = Math.round(width * SHARP); ctx.canvas.height = Math.round(height * SHARP); }
   ctx.setTransform(SHARP, 0, 0, SHARP, 0, 0);

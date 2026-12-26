@@ -4,9 +4,11 @@ import { tone } from "./sparks";
 /** Where the hero stands: trees, roofs and rock in front of him let him show through. */
 export const heroAt = { value: new THREE.Vector2(-99, -99) };
 export const clock = { value: 0 };
-const PEEK_DECL = "varying vec3 vP;uniform vec2 heroAt;";
-const PEEK = "float ahead=vP.z-heroAt.y;if(ahead>.35&&ahead<6.&&vP.y>.25&&length(vec2(vP.x-heroAt.x,(vP.y-ahead*1.15-.9)*.72))<1.35&&mod(floor(gl_FragCoord.x*.5)+floor(gl_FragCoord.y*.5),2.)<1.)discard;";
-const WORLD = "\n#ifdef USE_INSTANCING\nvP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;\n#else\nvP=(modelMatrix*vec4(position,1.)).xyz;\n#endif\n";
+/** How strongly those who walk stand out from the ground: more where the land is grim. */
+export const rimOf = { value: 0 };
+export const PEEK_DECL = "varying vec3 vP;uniform vec2 heroAt;";
+export const PEEK = "float ahead=vP.z-heroAt.y;if(ahead>.35&&ahead<6.&&vP.y>.25&&length(vec2(vP.x-heroAt.x,(vP.y-ahead*1.15-.9)*.72))<1.35&&mod(floor(gl_FragCoord.x*.5)+floor(gl_FragCoord.y*.5),2.)<1.)discard;";
+export const WORLD = "\n#ifdef USE_INSTANCING\nvP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;\n#else\nvP=(modelMatrix*vec4(position,1.)).xyz;\n#endif\n";
 
 /** Bricks, planks and tiles, in pixels as large as those of the characters. The kind of each face comes with the shape. */
 export const PAINT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -33,12 +35,17 @@ export const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 const drawings = new WeakMap<THREE.Texture, { seen: THREE.MeshLambertMaterial; shade: THREE.MeshDepthMaterial }>();
 /** A drawing that stands in the world. `sways` for trees: the wind bends the top. */
-export function inked(map: THREE.Texture, sways: boolean, peek: boolean): THREE.MeshLambertMaterial {
+/** `rimmed` for whoever walks: a dark outline and light on the shoulders, so nobody is lost on dark stone. */
+export function inked(map: THREE.Texture, sways: boolean, peek: boolean, rimmed = false): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true });
-  material.customProgramCacheKey = () => `inked${sways}${peek}`;
+  material.customProgramCacheKey = () => `inked${sways}${peek}${rimmed}`;
   material.onBeforeCompile = (s) => {
     s.uniforms.heroAt = heroAt; s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;uniform float clock;").replace("#include <begin_vertex>", `#include <begin_vertex>\n${WORLD}${sways ? "float bend=position.y*position.y*.035;transformed.x+=bend*sin(clock*1.4+vP.x*.7+vP.z*1.3)+bend*.4*sin(clock*3.7+vP.x*2.);" : ""}`);
+    if (rimmed) {
+      s.uniforms.rim = rimOf;
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float rim;").replace("#include <opaque_fragment>", `if(rim>0.){vec2 px=1./vec2(textureSize(map,0));float ink=0.,up=1.-texture2D(map,vMapUv+vec2(0.,px.y*5.)).a;for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);ink=max(ink,1.-texture2D(map,vMapUv+o*px*2.).a);}outgoingLight=outgoingLight*(1.+.06*rim)+up*rim*vec3(.16,.12,.07);outgoingLight=mix(outgoingLight,vec3(.012,.010,.012),ink*rim*.9);}\n#include <opaque_fragment>`);
+    }
     if (peek) s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${PEEK_DECL}`).replace("#include <map_fragment>", `#include <map_fragment>\n${PEEK}`);
   };
   return material;
@@ -52,10 +59,10 @@ export function shadeOf(map: THREE.Texture): THREE.MeshDepthMaterial {
 }
 
 /** Water of the sea, with the light sliding over it; `beyond` for the other side of the world, and lava. */
-export function liquid(kind: "sea" | "beyond" | "lava"): THREE.MeshBasicMaterial {
+export function liquid(kind: "sea" | "pond" | "beyond" | "lava"): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({ transparent: kind !== "lava", depthWrite: kind === "lava" });
   material.customProgramCacheKey = () => `liquid${kind}`;
-  const shades = { sea: ["vec3(.36,.70,.86)", "vec3(.09,.36,.60)", "vec3(.05,.24,.47)", "vec3(.03,.17,.37)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
+  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.36,.70,.86)", "vec3(.09,.36,.60)", "vec3(.05,.24,.47)", "vec3(.03,.17,.37)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
   material.onBeforeCompile = (s) => {
     s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;");
@@ -90,7 +97,7 @@ export function finish(pos: number[], col: number[], kin: number[]): THREE.Buffe
   return out;
 }
 /** Several finished shapes, each moved to its place, as one. */
-export function plant(list: { shape: THREE.BufferGeometry; x: number; y: number; z: number; turn?: number; size?: number }[]): THREE.BufferGeometry | null {
+export function plant(list: { shape: THREE.BufferGeometry; x: number; y: number; z: number; turn?: number; size?: number }[], tint?: (r: number, g: number, b: number) => [number, number, number]): THREE.BufferGeometry | null {
   if (list.length === 0) return null;
   const [pos, col, kin]: number[][] = [[], [], []];
   const m = new THREE.Matrix4();
@@ -98,7 +105,7 @@ export function plant(list: { shape: THREE.BufferGeometry; x: number; y: number;
   for (const { shape, x, y, z, turn = 0, size = 1 } of list) {
     m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(size, size, size));
     const { position, color, kind } = shape.attributes;
-    for (let i = 0; i < position.count; i += 1) { v.fromBufferAttribute(position, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); col.push(color.getX(i), color.getY(i), color.getZ(i)); kin.push(kind.getX(i)); }
+    for (let i = 0; i < position.count; i += 1) { v.fromBufferAttribute(position, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); col.push(...(tint ? tint(color.getX(i), color.getY(i), color.getZ(i)) : [color.getX(i), color.getY(i), color.getZ(i)])); kin.push(kind.getX(i)); }
   }
   return finish(pos, col, kin);
 }

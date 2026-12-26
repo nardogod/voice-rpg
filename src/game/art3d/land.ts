@@ -10,6 +10,9 @@ import { LEAN } from "../art/lens";
 import type { TileType } from "../types";
 import * as build from "./buildings";
 import { EARTH, GLOW, PAINT, ROCK, UNSEEN, finish, inked, liquid, plant, shadeOf } from "./materials";
+import { isGloomy } from "../art/grim";
+import { WORN, footings, gloomFloor, halos, weather } from "./gloom";
+import * as old from "./oldTown";
 import { textureOf } from "./figure";
 import { tone } from "./sparks";
 
@@ -66,7 +69,7 @@ export { QUAD };
 export const SUNWARD = -1.16;
 
 export interface Live { tile: TileType; x: number; y: number }
-export interface Parcel { group: THREE.Group; live: Live[]; fires: Live[]; wells: { x: number; y: number }[]; panes: THREE.Mesh[]; settle: () => void; drop: () => void }
+export interface Parcel { group: THREE.Group; live: Live[]; fires: Live[]; wells: { x: number; y: number }[]; panes: THREE.Mesh[]; smokes: { x: number; y: number; z: number }[]; grim: boolean; settle: () => void; drop: () => void }
 
 const lava = liquid("lava");
 /** One piece of the land, as wide as the classic screen: ground, cliffs, buildings and what grows on it. */
@@ -75,6 +78,7 @@ export function parcel(col: number, row: number): Parcel {
   const [left, top] = [col * VIEW_W, row * VIEW_H];
   const tile = seer(col, row);
   const beyond = isTurned(top);
+  const grim = isGloomy(left + 9, top + 6) || isGloomy(left, top + 6) || isGloomy(left + 17, top + 6);
   const under = isRoom(top) || isDeep(top);
   const wild = new Map<string, number>();
   const high = (x: number, y: number): number => {
@@ -134,7 +138,7 @@ export function parcel(col: number, row: number): Parcel {
   const owned: THREE.BufferGeometry[] = [];
   if (pos.length > 0) { const g = finish(pos, col3, kin); owned.push(g); const m = new THREE.Mesh(g, PAINT); m.receiveShadow = m.castShadow = true; group.add(m); }
   let settle = () => {};
-  const floor = new THREE.MeshLambertMaterial();
+  const floor = grim ? gloomFloor(tile, left, top) : new THREE.MeshLambertMaterial();
   if (level.length > 0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(level, 3));
@@ -159,6 +163,8 @@ export function parcel(col: number, row: number): Parcel {
   const built: Parameters<typeof plant>[0] = [];
   const glows: Parameters<typeof plant>[0] = [];
   const panes: { x: number; z: number; turn: number; up: boolean }[] = [];
+  const smokes: Parcel["smokes"] = [];
+  const shine: Parameters<typeof halos>[0] = [];
   const drawn = new Map<HTMLCanvasElement, { x: number; z: number; size: number }[]>();
   const swaying = new Set<HTMLCanvasElement>();
   const add = (sprite: HTMLCanvasElement, x: number, z: number, size: number, sways: boolean) => { const list = drawn.get(sprite) ?? []; list.push({ x, z, size }); drawn.set(sprite, list); if (sways) swaying.add(sprite); };
@@ -180,6 +186,12 @@ export function parcel(col: number, row: number): Parcel {
         const turn = [0.6, 0.35, -0.35, -0.6][Math.floor(r * 4)];
         built.push({ shape: build.house((["red", "blue", "teal", "red", "green", "gold"] as const)[Math.floor(hash(x, y, 8) * 6)], big), x, y: 0, z: y, turn });
         panes.push({ x, z: y, turn, up: big });
+        if (grim) {
+          const [c, n] = [Math.cos(turn), Math.sin(turn)];
+          if (!big) built.push({ shape: old.houseTrim(), x, y: 0, z: y, turn });
+          smokes.push({ x: x + 0.55 * c - 0.35 * n, y: big ? 3.7 : 2.75, z: y - 0.55 * n - 0.35 * c });
+          for (const side of [-0.55, 0.55]) shine.push({ x: x + side * c + 0.8 * n, y: 0.95, z: y - side * n + 0.8 * c, size: 1, power: 0.5 });
+        }
       }
     } else if (t === "wall") {
       const [side, along] = [same(-1, 0) || same(1, 0), same(0, -1) || same(0, 1)];
@@ -188,29 +200,41 @@ export function parcel(col: number, row: number): Parcel {
       if ((side && along) || (ends === 1 && zone === "village")) built.push({ shape: build.tower(kind, kind === "sand" ? "gold" : kind === "dark" ? "violet" : "blue"), x, y: -0.4, z: y, size: 0.86 });
       else built.push({ shape: build.wall(kind, tile(x, y - 1) === "wall" || tile(x, y - 1) === "cave_wall" ? 1.56 : 1.17), x, y: -0.4, z: y, turn: along && !side ? Math.PI / 2 : 0 });
     } else if (t === "palisade") built.push({ shape: build.palisade(), x, y: 0, z: y, turn: (same(0, -1) || same(0, 1)) && !(same(-1, 0) || same(1, 0)) ? Math.PI / 2 : 0 });
-    else if (t === "keep" || t === "temple" || t === "inn" || t === "smithy") { built.push({ shape: build[t](), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS[t], x, y: 0, z: y }); }
-    else if (t === "barn" || t === "mill" || t === "statue") built.push({ shape: build[t](), x, y: 0, z: y });
-    else if (t === "lamp") { built.push({ shape: build.lampPost(), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS.lamp, x, y: 0, z: y }); }
-    else if (t === "crates") built.push({ shape: build.crates(), x, y: 0, z: y, turn: (r - 0.5) * 1.6, size: 1.1 });
+    else if (t === "keep" || t === "temple" || t === "inn" || t === "smithy") { built.push({ shape: build[t](), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS[t], x, y: 0, z: y });
+      if (grim && t === "inn") { built.push({ shape: old.innYard(), x, y: 0, z: y }); smokes.push({ x: x + 1.5, y: 4.6, z: y - 1.3 }); for (const [i, h] of [[-1.55, 2.1], [-0.5, 2.1], [0.5, 2.1], [1.55, 2.1], [-1.5, 0.95], [1.4, 1.3]]) shine.push({ x: x + i, y: h, z: y + 0.6, size: 1.1, power: 0.42 }); } }
+    else if (t === "barn" || t === "mill" || t === "statue") built.push({ shape: grim && t === "statue" ? old.mourner() : build[t](), x, y: 0, z: y });
+    else if (t === "lamp") { built.push({ shape: grim ? old.ironLamp() : build.lampPost(), x, y: 0, z: y }); glows.push({ shape: grim ? old.LAMP_FIRE : build.LIGHTS.lamp, x, y: 0, z: y }); if (grim) shine.push({ x, y: old.LAMP_HIGH, z: y + 0.2, size: 2.1, power: 0.8 }); }
+    else if (t === "crates") built.push(grim ? { shape: old.heap(Math.floor(s * 9)), x, y: 0, z: y, turn: (r - 0.5) * 0.8, size: 1.15 } : { shape: build.crates(), x, y: 0, z: y, turn: (r - 0.5) * 1.6, size: 1.1 });
     else if (t === "crops") for (let i = 0; i < 6; i += 1) add(tuft(`wheat${Math.floor(hash(x, y, 80 + i) * 4)}`), x + ((i % 3) - 1) * 0.33 + (hash(x, y, 90 + i) - 0.5) * 0.16, y + (i > 2 ? 0.25 : -0.25) + (hash(x, y, 100 + i) - 0.5) * 0.14, 1.15 + hash(x, y, 110 + i) * 0.3, true);
     else if (t === "tent") built.push({ shape: build.tent(), x, y: 0, z: y, turn: (r - 0.5) * 0.8 });
     else if (t === "planks") built.push({ shape: build.planks(), x, y: 0.02, z: y, turn: same(-1, 0) || same(1, 0) ? Math.PI / 2 : 0 });
-    else if (t === "fountain") { built.push({ shape: build.fountain(), x, y: 0, z: y }); wells.push({ x, y }); }
+    else if (t === "fountain") { built.push({ shape: grim ? old.basin() : build.fountain(), x, y: 0, z: y }); wells.push({ x, y }); }
     else if (t === "merchant") built.push({ shape: build.stall(x + y), x, y: 0, z: y, size: 0.86 });
     else if (t === "board") built.push({ shape: build.board(), x, y: 0, z: y, turn: -0.25 });
     else if (t === "ship") built.push({ shape: build.ship(), x, y: -0.45, z: y, turn: 0.35, size: 1.1 });
     else if (t === "grass" || t === "dark_grass" || t === "sand" || t === "mud" || t === "snow") {
       const family = beyond ? "violet" : t === "grass" ? "green" : t === "sand" ? "sand" : t === "snow" ? "snow" : t === "mud" ? "green" : "dry";
-      const much = t === "grass" ? 3 : t === "mud" ? 2 : t === "dark_grass" ? 1 : hash(x, y, 14) > 0.86 ? 1 : 0;
+      const much = t === "grass" ? (grim ? 5 : 3) : t === "mud" ? 2 : t === "dark_grass" ? 1 : hash(x, y, 14) > 0.86 ? 1 : 0;
       for (let i = 0; i < much; i += 1) if (hash(x, y, 70 + i) < 0.62) add(tuft(`${family}${Math.floor(hash(x, y, 80 + i) * 4)}`), x + hash(x, y, 90 + i) - 0.5, y + hash(x, y, 100 + i) - 0.5, 0.8 + hash(x, y, 110 + i) * 0.4, true);
     }
   }
-  const shape = plant(built);
-  if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
+  const shape = plant(built, grim ? weather : undefined);
+  if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, grim ? WORN : PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
   const lit: THREE.Mesh[] = [];
   const windows = plant([...glows, ...panes.flatMap(({ x, z, turn, up }) => [{ shape: build.PANES, x, y: 0, z, turn }, ...(up ? [{ shape: build.PANES_UP, x, y: 0, z, turn }] : [])])]);
   if (windows) { owned.push(windows); const m = new THREE.Mesh(windows, GLOW); lit.push(m); group.add(m); }
-  if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.86, 0.86, 0.04, 14); owned.push(g); const m = new THREE.Mesh(g, SEA); m.position.set(x, 0.35, y); group.add(m); }
+  if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.86, 0.86, 0.04, 14); owned.push(g); const m = new THREE.Mesh(g, grim ? POND : SEA); m.position.set(x, 0.35, y); group.add(m); }
+
+  const air = halos(shine);
+  if (air) group.add(air);
+  const feet: Parameters<typeof footings>[0] = [];
+  if (grim) {
+    const SPAN: Partial<Record<TileType, [w: number, d: number, back: number]>> = { inn: [6, 4.4, 0.7], keep: [10.6, 6.4, 1.8], temple: [6.4, 5.6, 1.4], smithy: [4.4, 3.4, 0.5], barn: [4.4, 4.4, 1], mill: [3.8, 3.8, 0.5], statue: [2.5, 2.4, 0], fountain: [4, 4, 0], lamp: [0.8, 0.7, 0], crates: [1.7, 1.5, 0], tree: [1.6, 1.2, -0.1], board: [1.5, 0.8, 0], merchant: [2.2, 1.6, 0] };
+    for (let y = top; y < top + VIEW_H; y += 1) for (let x = left; x < left + VIEW_W; x += 1) { const span = SPAN[tile(x, y)]; if (span) feet.push({ x, z: y - span[2], w: span[0], d: span[1] }); }
+    for (const { x, z, turn } of panes) feet.push({ x, z, w: 3, d: 2.7, turn });
+  }
+  const dark = footings(feet);
+  if (dark) group.add(dark);
 
   const m4 = new THREE.Matrix4();
   const meshes: THREE.InstancedMesh[] = [];
@@ -221,6 +245,7 @@ export function parcel(col: number, row: number): Parcel {
     const [w, h] = small ? [26 / 34, 20 / 34] : [(sprite.width * FINE) / 32, (sprite.height * FINE) / 32];
     let current = textureOf(sprite, small);
     const material = inked(current, swaying.has(sprite), !small);
+    if (grim) material.color.set(small ? "#8c8a6c" : "#a0a07e");
     mats.push(material);
     const seen = new THREE.InstancedMesh(QUAD, material, list.length);
     const shade = small ? null : new THREE.InstancedMesh(QUAD, UNSEEN, list.length);
@@ -234,10 +259,11 @@ export function parcel(col: number, row: number): Parcel {
     if (shade) { shade.castShadow = true; shade.customDepthMaterial = shadeOf(current); shade.frustumCulled = false; group.add(shade); meshes.push(shade); shaping.push(() => { const next = textureOf(sprite); if (next === current) return false; current = next; material.map = next; shade.customDepthMaterial = shadeOf(next); return true; }); }
   }
   return {
-    group, live, fires, wells, panes: lit,
+    group, live, fires, wells, panes: lit, smokes, grim,
     settle: () => { settle(); for (const refresh of shaping) refresh(); },
-    drop: () => { for (const g of owned) g.dispose(); for (const m of meshes) m.dispose(); for (const m of mats) m.dispose(); floor.map?.dispose(); floor.dispose(); },
+    drop: () => { for (const g of owned) g.dispose(); for (const m of meshes) m.dispose(); for (const m of mats) m.dispose(); floor.map?.dispose(); if ("soil" in floor) (floor.soil as THREE.Texture).dispose(); for (const m of [air, dark]) if (m) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } floor.dispose(); },
   };
 }
 export const SEA = liquid("sea");
+const POND = liquid("pond");
 export const BEYOND = liquid("beyond");

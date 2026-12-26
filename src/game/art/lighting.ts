@@ -25,6 +25,11 @@ const DUSK: Rgb = [255, 172, 128];
 const MIDNIGHT: Rgb = [108, 124, 192];
 /** The other side has no hours: it is always just after the sun went. */
 const BEYOND: Rgb = [196, 176, 236];
+/** A town under low cloud: grey by day, so its lamps are never put out. */
+const OVERCAST: Rgb = [170, 170, 178];
+let grim: (x: number, y: number) => boolean = () => false;
+/** Who says where the land is grim. Only the 2.5D picture asks for it. */
+export function showGrim(where: (x: number, y: number) => boolean): void { grim = where; }
 const CAVERN: Rgb = [122, 110, 156];
 
 const blend = (a: Rgb, b: Rgb, t: number) => a.map((value, i) => Math.round(value + (b[i] - value) * t)) as Rgb;
@@ -33,7 +38,8 @@ function airOf(x: number, y: number, now: number): Rgb {
   if (isTurned(y)) return BEYOND;
   if (isDeep(y) || isUnderground(GROUND_GRID[y]?.[x] ?? "cave_wall")) return CAVERN;
   const day = daylight(now);
-  return day > 0.5 ? blend(DUSK, NOON, day * 2 - 1) : blend(MIDNIGHT, DUSK, day * 2);
+  const sky = day > 0.5 ? blend(DUSK, NOON, day * 2 - 1) : blend(MIDNIGHT, DUSK, day * 2);
+  return grim(x, y) ? blend(blend(MIDNIGHT, OVERCAST, day), sky, 0.12) : sky;
 }
 
 /** The light no lamp gives. Under the ground there is none, whatever the floor is. */
@@ -85,12 +91,13 @@ export function showBurning(isIt: (x: number, y: number) => boolean): void { bur
 /** Lamps that belong to the map, plus the flash of every spell in the air. */
 export function sceneLamps(left: number, top: number, right: number, bottom: number, now: number, fx: CombatFx[], nowMs: number): Lamp[] {
   const lamps: Lamp[] = [];
-  const night = daylight(nowMs) < 0.95;
+  const dusk = daylight(nowMs) < 0.95;
   // A lamp a few steps outside the picture still throws its light into it.
   for (let y = top - 3; y < bottom + 3; y += 1) {
     for (let x = left - 3; x < right + 3; x += 1) {
       const tile = TILE_GRID[y]?.[x];
       if (!tile) continue;
+      const night = dusk || grim(x, y);
       const add = (dy: number, radius: number, color: string, power = 1) => lamps.push({ x: x + 0.5, y: y + dy, radius, color, power });
       if (tile === "torch") add(0.1, 4 + Math.sin(now / 140 + x) * 0.12 + Math.sin(now / 57 + y) * 0.08, LAMP.torch);
       else if (tile === "cave_wall" && isCrystal(x, y)) add(0.8, 2.3 + Math.sin(now / 900 + x) * 0.25, LAMP.crystal, 0.75);
