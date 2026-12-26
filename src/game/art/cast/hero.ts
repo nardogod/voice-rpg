@@ -12,7 +12,7 @@ const DARK = mat("#171316", "cloth");
 interface Rig { side: boolean; back: boolean; s: number; up: number; b: number }
 
 export function grown(look: Look, way: Way, step: number, breath: number, swing: number, branch = "guardian"): Carve {
-  const f = new Carve(52, 104, way === "west");
+  const f = new Carve(52, 104, way === "west", 0.74);
   const [side, back] = [way === "east" || way === "west", way === "north"];
   const s = step === 1 ? 1 : step === 3 ? -1 : 0;
   const rig: Rig = { side, back, s, up: step % 2 ? -1.2 : 0, b: breath * 0.8 + (step % 2 ? -1.2 : 0) };

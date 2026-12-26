@@ -3,13 +3,16 @@ import type { ItemDef, Lang, MasteryId, PerkKind, PlayerState, WeaponFamily } fr
 /**
  * Masteries: every kind of gear is learned by fighting with it. Each has three milestones, and at
  * each one the player picks one of two gifts. A gift only works while that gear is worn, and the
- * choice can be changed at any time outside a fight.
+ * choice can be changed at any time outside a fight. The levels in between add a little on their own (`EDGE`).
  */
 export interface Perk { kind: PerkKind; value: number }
 export interface MasteryDef { id: MasteryId; pt: string; en: string; item: string; perks: [[Perk, Perk], [Perk, Perk], [Perk, Perk]] }
 
 export const MILESTONES = [5, 15, 25] as const;
 export const MAX_MASTERY = 30;
+/** Every level is worth something by itself: a weapon hits harder, what is worn holds back a little more. In percent. */
+export const EDGE = { strike: 0.4, guard: 0.15 } as const;
+export const edgeOf = (id: MasteryId): { kind: "strike" | "guard"; each: number } => (id === "plate" || id === "leather" || id === "cloth" || id === "shield" ? { kind: "guard", each: EDGE.guard } : { kind: "strike", each: EDGE.strike });
 
 const perk = (kind: PerkKind, value: number): Perk => ({ kind, value });
 export const MASTERIES: MasteryDef[] = [
@@ -65,15 +68,17 @@ export function chosenPerk(player: PlayerState, id: MasteryId, tier: number): 0 
 }
 
 export function perkSum(player: PlayerState, kind: PerkKind): number {
-  if (!player.progress?.perks) return 0;
+  if (!player.progress) return 0;
   let sum = 0;
   for (const id of wornMasteries(player)) {
+    const edge = edgeOf(id);
+    if (edge.kind === "guard" ? kind === "guard" : kind === "basic" || kind === "spell") sum += (masteryOf(player, id).level - 1) * edge.each;
     masteryById(id).perks.forEach((pair, tier) => {
       const pick = chosenPerk(player, id, tier);
       if (pick !== null && pair[pick].kind === kind) sum += pair[pick].value;
     });
   }
-  return sum;
+  return Math.round(sum * 100) / 100;
 }
 
 /** Gifts that are open and still to be picked, worn or not. */

@@ -2,7 +2,7 @@ import { Carve, mat, shade } from "./carve";
 
 /** Those who came back in boats and found no isle. Big, tired, armed; a knotted cord at the belt keeps the names. */
 export function orc(step: number, breath: number, west: boolean): Carve {
-  const f = new Carve(54, 104, west);
+  const f = new Carve(54, 104, west, 0.8);
   const s = step === 1 ? 1 : step === 3 ? -1 : 0;
   const up = step % 2 ? -1.4 : 0;
   const b = breath + up;

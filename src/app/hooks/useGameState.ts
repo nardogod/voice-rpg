@@ -45,6 +45,8 @@ export function useGameState() {
   const [showHunt, setShowHunt] = useState<boolean>(false);
   const [skillsTab, setSkillsTab] = useState<SkillsTab | null>(null);
   const [skillsNotice, setSkillsNotice] = useState("");
+  /** Which circle of the board to open on: the one that has just gone up. */
+  const [skillsFocus, setSkillsFocus] = useState<string | null>(null);
   const [journeyTab, setJourneyTab] = useState<JourneyTab | null>(null);
   const [journeyNotice, setJourneyNotice] = useState<string>("");
   const [talkTo, setTalkTo] = useState<NpcId | null>(null);
@@ -239,6 +241,8 @@ export function useGameState() {
     setShowHunt,
     setJourneyTab,
     setSkillsTab,
+    skillsFocus,
+    setSkillsFocus,
     setJourneyNotice,
     setTalkNotice,
     setTalkTo,

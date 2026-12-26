@@ -96,6 +96,7 @@ export function Windows({ app }: { app: App }) {
       <GroupChest player={game.player} lang={lang} now={nowMs} onRoll={(want, index, all) => runAction({ type: "roll", want, index, all })} />
       {skillsTab ? (
         <SkillsWindow
+          focus={app.skillsFocus}
           tab={skillsTab}
           lang={lang}
           player={game.player}

@@ -11,6 +11,8 @@ type P = readonly [number, number];
 
 const CAST = [[2, 3, 0.6], [4, 6, 0.8], [-1, 1, 0.62], [1, -1, 0.62]] as const;
 const FINE = 3;
+/** Where the shoulders are, in units. */
+const NECK = 50;
 /** Pixels to a unit in the finished picture: 72 to a tile. */
 export const OUT = 1.5;
 const L = (() => { const v = [-0.52, -0.66, 0.54]; const n = Math.hypot(...v); return v.map((a) => a / n); })();
@@ -40,11 +42,14 @@ export class Carve {
   private readonly cx: number;
   private readonly foot: number;
   private readonly flip: number;
+  private readonly squat: number;
   /** Where the eyes ended up, in units. */
   readonly eyes: { x: number; y: number; r: number; c: Mat["c"] }[] = [];
 
   /** `wide` units to each side of the middle, `tall` units up; two rows under the feet. */
-  constructor(wide: number, tall: number, flip = false) {
+  /** `squat` presses everything below the shoulders towards the ground, and leaves the head as it is. */
+  constructor(wide: number, tall: number, flip = false, squat = 1) {
+    this.squat = squat;
     this.w = wide * 2 * FINE; this.h = (tall + 6) * FINE;
     this.cx = wide * FINE; this.foot = tall * FINE;
     this.flip = flip ? -1 : 1;
@@ -52,18 +57,22 @@ export class Carve {
     this.full = new Uint8Array(this.w * this.h);
   }
 
+  /** From the drawing to the picture, and back. */
+  private low(y: number): number { return y > -NECK ? y * this.squat : y + NECK * (1 - this.squat); }
+  private high(y: number): number { return y > -NECK * this.squat ? y / this.squat : y - NECK * (1 - this.squat); }
+
   /** `at` answers the way the surface faces, or null outside; `along` is the direction strands and grain run in. */
   private cut(box: [number, number, number, number], from: P, along: P, m: Mat, o: Put, at: (x: number, y: number) => readonly [number, number, number] | null): void {
     const F = this.flip;
     const [bx0, bx1] = F > 0 ? [box[0], box[2]] : [-box[2], -box[0]];
     const x0 = Math.max(0, Math.floor(bx0 * FINE + this.cx) - 1), x1 = Math.min(this.w - 1, Math.ceil(bx1 * FINE + this.cx) + 1);
-    const y0 = Math.max(0, Math.floor(box[1] * FINE + this.foot) - 1), y1 = Math.min(this.h - 1, Math.ceil(box[3] * FINE + this.foot) + 1);
+    const y0 = Math.max(0, Math.floor(this.low(box[1]) * FINE + this.foot) - 1), y1 = Math.min(this.h - 1, Math.ceil(this.low(box[3]) * FINE + this.foot) + 1);
     if (x1 < x0 || y1 < y0) return;
     const w = x1 - x0 + 1;
     const mine = new Uint8Array(w * (y1 - y0 + 1));
     const paint = new Float32Array(mine.length * 3);
     for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
-      const ux = ((x + 0.5 - this.cx) / FINE) * F, uy = (y + 0.5 - this.foot) / FINE;
+      const ux = ((x + 0.5 - this.cx) / FINE) * F, uy = this.high((y + 0.5 - this.foot) / FINE);
       if (o.clip && !o.clip(ux, uy)) continue;
       const n = at(ux, uy);
       if (!n) continue;
@@ -180,10 +189,10 @@ export class Carve {
   line(x0: number, y0: number, x1: number, y1: number, r: number, by: number): this {
     const [dx, dy] = [x1 - x0, y1 - y0];
     const long = dx * dx + dy * dy || 1;
-    for (let y = Math.floor((Math.min(y0, y1) - r) * FINE + this.foot); y <= (Math.max(y0, y1) + r) * FINE + this.foot; y += 1) for (let i = Math.floor((Math.min(x0, x1) - r) * FINE); i <= (Math.max(x0, x1) + r) * FINE + 1; i += 1) {
+    for (let y = Math.floor(this.low(Math.min(y0, y1) - r) * FINE + this.foot); y <= this.low(Math.max(y0, y1) + r) * FINE + this.foot; y += 1) for (let i = Math.floor((Math.min(x0, x1) - r) * FINE); i <= (Math.max(x0, x1) + r) * FINE + 1; i += 1) {
       const x = Math.round(this.cx + i * this.flip);
       if (x < 0 || y < 0 || x >= this.w || y >= this.h || !this.full[y * this.w + x]) continue;
-      const [ux, uy] = [i / FINE, (y + 0.5 - this.foot) / FINE];
+      const [ux, uy] = [i / FINE, this.high((y + 0.5 - this.foot) / FINE)];
       const t = Math.max(0, Math.min(1, ((ux - x0) * dx + (uy - y0) * dy) / long));
       if (Math.hypot(ux - x0 - dx * t, uy - y0 - dy * t) > r) continue;
       const to = (y * this.w + x) * 3;
@@ -194,7 +203,7 @@ export class Carve {
   eye(x: number, y: number, r: number, hex: string, shines = false): this {
     const m = mat(hex, "light");
     this.ball(x, y, r, r * 0.8, m, { shadow: 0 });
-    if (shines) this.eyes.push({ x: x * this.flip, y, r, c: m.c });
+    if (shines) this.eyes.push({ x: x * this.flip, y: this.low(y), r, c: m.c });
     return this;
   }
   /** A ragged fringe: many small locks along a line, falling the way `dx, dy` says. */

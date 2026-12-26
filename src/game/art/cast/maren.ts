@@ -2,7 +2,7 @@ import { Carve, mat, shade } from "./carve";
 
 /** The one who keeps the Vale: an old scribe under a travelling cloak, gloved to the wrists, with a sprig that never dries. */
 export function maren(breath: number): Carve {
-  const f = new Carve(52, 104);
+  const f = new Carve(52, 104, false, 0.74);
   const b = breath * 0.8;
   const cloak = mat("#34383f", "cloth"), lining = mat("#1f2024", "cloth"), gown = mat("#3f5a58", "cloth"), gold = mat("#96793f", "iron"), white = mat("#c4bfb6", "hair"), skin = mat("#c9a184", "skin"), glove = mat("#2b2322", "leather"), wood = mat("#5c4430", "wood"), green = mat("#56663a", "leather");
   // Behind: the inside of the cloak

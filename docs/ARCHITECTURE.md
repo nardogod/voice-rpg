@@ -567,3 +567,8 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 - `content/fates.ts`: quests that end in a decision. `quest_deliver` needs `pick`; the choice is kept in `progress.fates`. `after` is told at once, `later` in the last tale of the act. `gone` takes somebody out of the world (`isGone`), `needs` asks for a secret.
 - `content/cases.ts` and `adventure/cases.ts`: texts with blanks to fill in (`case_solve`). The answer to a wrong try says only whether one or more are wrong. A solved case is the secret `case:<id>`, a read writing is `read:<id>`.
 - When a clue is rewritten, `scripts/test-mysteries.ts` checks that it still tells the order the puzzle wants.
+
+## What growing gives
+
+- `player/growth.ts` reads the rules and tells the road of each mastery, craft and trade (`roadOf`), of the character (`levelRoad`) and of the fighting skills (`skillWorth`). The board, the skills window and the notice (`ui/GrowthToast.tsx`) only show what it says. A new recipe or material shows up there by itself.
+- `EDGE` in `mastery.ts` is what every level of a mastery is worth while its gear is worn; `perkSum` adds it to the gifts.

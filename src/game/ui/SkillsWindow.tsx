@@ -2,6 +2,8 @@ import { aidRange } from "../combat/coop";
 import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
 import { useEffect } from "react";
+import { levelRoad, skillWorth } from "../player/growth";
+import { GrowthRoad } from "./GrowthRoad";
 import { ArtBook } from "./ArtBook";
 import { SpecialBook } from "./SpecialBook";
 import { stillTaught } from "../player/spells";
@@ -61,7 +63,9 @@ export function SkillsWindow({
   fighting,
   onArts, onRank, onReset, onSpecial,
   onPerk,
+  focus,
 }: {
+  focus?: string | null;
   tab: SkillsTab;
   lang: Lang;
   player: PlayerState;
@@ -104,6 +108,7 @@ export function SkillsWindow({
             </span>
             <strong>{player.skills[id].level}</strong>
           </div>
+          <div className="skill-label" data-testid={`worth-${id}`}><small className="growth-now">{skillWorth(player, id, lang).now}</small><small>{pt ? "próximo nível" : "next level"} {skillWorth(player, id, lang).each}</small></div>
           <div className="bar-track">
             <div className={`bar-fill ${id === "magic" ? "bar-mp" : "bar-skill"}`} style={{ width: `${pct}%` }} />
           </div>
@@ -129,6 +134,9 @@ export function SkillsWindow({
             <div className="bar-fill bar-xp" style={{ width: `${(player.xp / Math.max(1, player.nextXp)) * 100}%` }} />
           </div>
         </div>
+        <span className="growth-now"><b>{pt ? "Cada nível" : "Each level"}</b> {levelRoad(player, lang).each}</span>
+        <h3 className="skill-section">{pt ? "Magias da sua trilha" : "Spells of your trail"}</h3>
+        <GrowthRoad steps={levelRoad(player, lang).steps} level={player.level} lang={lang} />
         <div className="skill-totals">
           <div><small>HP</small>{player.hp}/{player.maxHp}</div>
           <div><small>MP</small>{player.mana}/{player.maxMana}</div>
@@ -220,7 +228,7 @@ export function SkillsWindow({
           </button>
         </div>
         {notice ? <div className="journey-notice">{notice}</div> : null}
-        <div className="journey-list">{tab === "skills" ? skills() : tab === "mastery" ? <MasteryBoard player={player} lang={lang} onPick={onPerk} /> : spells()}</div>
+        <div className="journey-list">{tab === "skills" ? skills() : tab === "mastery" ? <MasteryBoard key={focus ?? ""} focus={focus} player={player} lang={lang} onPick={onPerk} /> : spells()}</div>
       </div>
     </div>
   );
