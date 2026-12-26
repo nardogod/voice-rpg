@@ -20,6 +20,7 @@ import { Controls } from "./Controls";
 import { SpellPanel } from "./SpellPanel";
 import { PierBar, ThingBar } from "../../game/ui/ThingBar";
 import { VillageActions } from "./VillageActions";
+import { GrowthToast } from "../../game/ui/GrowthToast";
 import { VoicePanel } from "./VoicePanel";
 import { LogPanel } from "./LogPanel";
 import { GearPanel } from "./GearPanel";
@@ -87,6 +88,7 @@ export function GameScreen({ app }: { app: App }) {
         </div>
       </div>
       <Windows app={app} />
+      <GrowthToast player={game.player} who={game.profileId} lang={lang} onOpen={(id) => { app.setSkillsFocus(id); app.openSkills(id ? "mastery" : "skills"); }} />
       {wide ? <ItemCard app={app} /> : null}
       {cloud.phase === "elsewhere" ? (
         <div className="map-overlay is-center account-elsewhere" data-testid="account-elsewhere">

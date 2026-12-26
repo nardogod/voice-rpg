@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-26-every-level",
+    date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
+    title: { pt: "Cada nível conta", en: "Every level counts" },
+    groups: [
+      {
+        title: { pt: "A árvore mostra o caminho", en: "The tree shows the way" },
+        lines: {
+          pt: ["Toque em qualquer círculo das Maestrias: você vê o que já ganhou, o que cada nível dá e tudo o que abre até o fim.", "Nos ofícios aparecem os materiais, as ferramentas e as peças que a sua classe pode fazer em cada nível.", "Em Habilidades, cada barra diz quanto ela está valendo e quanto o próximo nível soma."],
+          en: ["Tap any circle of the Masteries: you see what you have gained, what each level gives and all that opens up to the end.", "The crafts show the materials, the tools and the pieces your class can make at each level.", "Under Skills, each bar says what it is worth and what the next level adds."],
+        },
+      },
+      {
+        title: { pt: "Maestria vale em todo nível", en: "Mastery is worth it at every level" },
+        lines: {
+          pt: ["Antes só os níveis 5, 15 e 25 davam alguma coisa. Agora cada nível de arma soma 0,4% de dano, e cada nível de armadura ou escudo tira 0,15% do dano que você recebe.", "Vale para quem já treinou: os níveis que você tem já estão contando."],
+          en: ["Only levels 5, 15 and 25 used to give anything. Now each weapon level adds 0.4% damage, and each level of armour or shield takes 0.15% off the damage you receive.", "It counts for those who have already trained: the levels you have are working."],
+        },
+      },
+      {
+        title: { pt: "Ofício é ofício, nível é nível", en: "A craft is a craft, a level is a level" },
+        lines: {
+          pt: ["Cortar lenha, minerar e colher não sobem mais o nível do personagem: treinam só o ofício. Abrir o mapa andando treina só a Cartografia.", "O nível do personagem vem de lutas, missões e descobertas, como mirantes, páginas e baús."],
+          en: ["Cutting wood, mining and harvesting no longer raise the level of the character: they train the trade alone. Opening the map on foot trains Cartography alone.", "The level of the character comes from fights, quests and discoveries, such as lookouts, pages and chests."],
+        },
+      },
+      {
+        title: { pt: "Aviso ao subir", en: "A notice when you go up" },
+        lines: {
+          pt: ["Subiu uma habilidade, um ofício ou uma maestria? Aparece na tela o que mudou e o que abriu. Clique no aviso para ir direto a ela."],
+          en: ["Did a skill, a craft or a mastery go up? The screen shows what changed and what opened. Click the notice to go straight to it."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-26-who-asked",
     date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
     title: { pt: "Quem pediu", en: "Who asked" },

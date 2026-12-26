@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { nextStep, roadOf } from "../player/growth";
+import { GrowthRoad } from "./GrowthRoad";
 import { ItemIcon, MaterialIcon } from "../art/icons";
 import { ITEMS } from "../content/data";
 import { CRAFTS, CRAFT_IDS, craftSkill } from "../player/crafting";
@@ -28,16 +30,19 @@ const isCraft = (id: NodeId): id is CraftId => (CRAFT_IDS as string[]).includes(
 const isMastery = (id: NodeId): id is MasteryId => MASTERIES.some((entry) => entry.id === id);
 
 /** Everything a character can grow in, on one board: what is worn shines, what waits for a choice blinks. */
-export function MasteryBoard({ player, lang, onPick }: { player: PlayerState; lang: Lang; onPick: (id: MasteryId, tier: number, pick: 0 | 1) => void }) {
+export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerState; lang: Lang; focus?: string | null; onPick: (id: MasteryId, tier: number, pick: 0 | 1) => void }) {
   const pt = lang === "pt";
   const worn = wornMasteries(player);
-  const [picked, setPicked] = useState<NodeId>(worn[0] ?? "sword");
+  const [picked, setPicked] = useState<NodeId>((SPOTS.find((spot) => spot.id === focus)?.id ?? worn[0]) ?? "sword");
+  const road = roadOf(player, picked, lang);
+  const ahead = nextStep(road);
   const state = (id: NodeId): { level: number; max: number; share: number; xp: number; next: number } => {
     const [now, max] = isMastery(id) ? [masteryOf(player, id), MAX_MASTERY] : isCraft(id) ? [craftSkill(player, id), MAX_TRADE_SKILL] : [tradeSkill(player, id as TradeId), MAX_TRADE_SKILL];
     return { ...now, max, share: now.next ? now.xp / now.next : 1 };
   };
   const waiting = (id: NodeId) => isMastery(id) && MILESTONES.some((needs, tier) => masteryOf(player, id).level >= needs && chosenPerk(player, id, tier) === null);
   const nameOf = (id: NodeId) => (isMastery(id) ? masteryById(id)[lang] : isCraft(id) ? CRAFTS[id][lang] : TRADES[id as TradeId][lang]);
+  const hint = (id: NodeId, level: number) => { const next = nextStep(roadOf(player, id, lang)); return `${nameOf(id)} ${level}${next ? `. ${pt ? "Próximo no nível" : "Next at level"} ${next.level}: ${next.opens[0].text}` : ""}`; };
   const icon = (id: NodeId, size: number) =>
     isMastery(id) ? <ItemIcon item={ITEMS[masteryById(id).item]} size={size} /> : isCraft(id) ? <MaterialIcon id={CRAFT_LOOK[id]} size={size} /> : <MaterialIcon id={TRADE_LOOK[id as TradeId]} size={size} />;
   const now = state(picked);
@@ -68,7 +73,7 @@ export function MasteryBoard({ player, lang, onPick }: { player: PlayerState; la
               className={`mastery-node${isMastery(spot.id) && worn.includes(spot.id) ? " is-worn" : ""}${picked === spot.id ? " is-picked" : ""}${waiting(spot.id) ? " is-waiting" : ""}${isMastery(spot.id) ? "" : " is-small"}`}
               style={{ left: `${spot.x}%`, top: `${spot.y}%`, "--share": `${Math.round((level >= max ? 1 : share) * 360)}deg` } as React.CSSProperties}
               data-testid={`mastery-${spot.id}`}
-              title={`${nameOf(spot.id)} ${level}`}
+              title={hint(spot.id, level)}
               aria-label={`${nameOf(spot.id)}, ${pt ? "nível" : "level"} ${level}`}
               onClick={() => setPicked(spot.id)}
             >
@@ -83,7 +88,10 @@ export function MasteryBoard({ player, lang, onPick }: { player: PlayerState; la
         <div className="journey-copy">
           <strong>{nameOf(picked)} · {pt ? "nível" : "level"} {now.level}/{now.max}</strong>
           <div className="bar-track"><div className="bar-fill bar-skill" style={{ width: `${Math.round(now.share * 100)}%` }} /></div>
-          <span className="journey-reward">{now.next ? `${now.xp}/${now.next} XP` : pt ? "Dominada" : "Mastered"} · {how}</span>
+          <span className="journey-reward">{now.next ? (pt ? `Faltam ${(now.next - now.xp).toLocaleString("pt-BR")} XP para o ${now.level + 1}` : `${(now.next - now.xp).toLocaleString("en")} XP to ${now.level + 1}`) : pt ? "Dominada" : "Mastered"} · {how}</span>
+          <span className="growth-now" data-testid="growth-now"><b>{pt ? "Agora" : "Now"}</b> {road.now}</span>
+          {now.next ? <span className="growth-now" data-testid="growth-each"><b>{pt ? "Cada nível" : "Each level"}</b> {road.each}</span> : null}
+          {ahead ? <span className="growth-now"><b>{pt ? `Nível ${ahead.level}` : `Level ${ahead.level}`}</b> {ahead.opens[0].text}{ahead.opens.length > 1 ? (pt ? ` e mais ${ahead.opens.length - 1}` : ` and ${ahead.opens.length - 1} more`) : ""}</span> : null}
         </div>
       </div>
       {isMastery(picked)
@@ -101,8 +109,8 @@ export function MasteryBoard({ player, lang, onPick }: { player: PlayerState; la
               </div>
             );
           })
-        : null}
-      {isMastery(picked) ? <div className="faint">{worn.includes(picked) ? (pt ? "Em uso: os bônus escolhidos estão valendo." : "In use: the gifts you picked are working.") : pt ? "Os bônus só valem enquanto você usa esse equipamento." : "The gifts only work while you wear this gear."}</div> : null}
+        : <GrowthRoad key={picked} steps={road.steps} level={now.level} lang={lang} />}
+      {isMastery(picked) ? <div className="faint">{worn.includes(picked) ? (pt ? "Em uso: os níveis e os bônus escolhidos estão valendo." : "In use: the levels and the gifts you picked are working.") : pt ? "Níveis e bônus só valem enquanto você usa esse equipamento." : "Levels and gifts only work while you wear this gear."}</div> : null}
     </div>
   );
 }

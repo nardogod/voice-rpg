@@ -226,9 +226,8 @@ export function lookAround(player: PlayerState, lang: Lang): Step | null {
     }
   }
   if (fresh === 0 && lines.length === 0) return null;
-  // Only the open land teaches something: caves and rooms are walked again and again.
-  if (layer(y) === 0 && player.progress.charted) xp += fresh * (1 + Math.floor(player.level / 3));
-  else fresh = 0;
+  // Only the open land teaches something, and it teaches Cartography: caves and rooms are walked again and again.
+  if (layer(y) !== 0 || !player.progress.charted) fresh = 0;
   const { level } = chartSkill(player);
   next = learn({ ...next, progress: { ...next.progress, charted: write(seen) } }, (player.progress.charted ? fresh * 4 : 0) + (tower ? 60 : 0));
   if (chartSkill(next).level > level) lines.push(pt ? `Cartografia subiu para ${chartSkill(next).level}!` : `Cartography is now ${chartSkill(next).level}!`);
