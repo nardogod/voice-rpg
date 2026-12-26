@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { solid } from "../art/solid";
 import { LEAN } from "../art/lens";
-import { tallOf, wideOf } from "../art/sprite";
+import { isWhole, tallOf, wideOf } from "../art/sprite";
 import { UNSEEN, inked, shadeOf } from "./materials";
 import { QUAD, SUNWARD } from "./land";
 
@@ -13,9 +13,10 @@ export function textureOf(sprite: HTMLCanvasElement, plain = false): THREE.Textu
   if (!texture) {
     texture = new THREE.CanvasTexture(picture);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.generateMipmaps = picture !== sprite;
-    texture.magFilter = picture === sprite ? THREE.NearestFilter : THREE.LinearFilter;
-    texture.minFilter = picture === sprite ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
+    const rough = picture === sprite && !isWhole(sprite);
+    texture.generateMipmaps = !rough;
+    texture.magFilter = rough ? THREE.NearestFilter : THREE.LinearFilter;
+    texture.minFilter = rough ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter;
     textures.set(picture, texture);
   }
   return texture;
@@ -64,7 +65,12 @@ export class Figure3 {
   wear({ sprite, x, y, size = 1, flash = 0, gold, alpha = 1, lift = 0, tilt = 0, flat }: Look): void {
     const map = textureOf(sprite);
     if (map !== this.map) { this.map = map; this.seen.material.map = map; this.shade.customDepthMaterial = shadeOf(map); }
-    const [w, h] = [(wideOf(sprite) / 32) * size, (tallOf(sprite) / 32) * size];
+    // A finished picture brings its own shadows and its own outline, so it only needs the light.
+    const whole = isWhole(sprite);
+    this.seen.material.userData.whole.value = whole ? 1 : 0;
+    this.seen.material.color.setScalar(whole ? 1.7 : 1);
+    const grow = size * (whole ? 1.1 : 1);
+    const [w, h] = [(wideOf(sprite) / 32) * grow, (tallOf(sprite) / 32) * grow];
     this.seen.scale.set(w, h * LEAN, 1);
     this.shade.scale.set(w, h * 1.15, 1);
     this.foot.scale.set(w * 0.3, 1, w * 0.17);

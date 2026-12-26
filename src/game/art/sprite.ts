@@ -10,6 +10,21 @@ export const FINE = 32 / 24;
 const units = new WeakMap<HTMLCanvasElement, number>();
 const pictures = new WeakMap<HTMLCanvasElement, Picture>();
 
+const whole = new WeakSet<HTMLCanvasElement>();
+/** Already painted with its light and its outline: nothing is left to shape. */
+export const isWhole = (sprite: HTMLCanvasElement): boolean => whole.has(sprite);
+/** A finished picture, `perTile` of its pixels to a tile. */
+export function wholeCanvas({ data, w, h }: Picture, perTile: number): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")?.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+  units.set(canvas, 32 / perTile);
+  pictures.set(canvas, { data, w, h });
+  whole.add(canvas);
+  return canvas;
+}
+
 export const unitOf = (sprite: HTMLCanvasElement): number => units.get(sprite) ?? ART_SCALE;
 export const wideOf = (sprite: HTMLCanvasElement): number => sprite.width * unitOf(sprite);
 export const tallOf = (sprite: HTMLCanvasElement): number => sprite.height * unitOf(sprite);

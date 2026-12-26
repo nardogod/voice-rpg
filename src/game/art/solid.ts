@@ -1,5 +1,5 @@
 import type { Pix } from "./pixelArt";
-import { pictureOf } from "./sprite";
+import { isWhole, pictureOf } from "./sprite";
 import { reliefPixels, type Picture, type Relief } from "./relief";
 
 /**
@@ -45,6 +45,7 @@ const startWorker = () => hire((data) => {
 
 /** The shaped picture, or the small one while the shaped one is on its way. */
 export function solid(sprite: HTMLCanvasElement, kind: Relief = "body"): HTMLCanvasElement {
+  if (isWhole(sprite)) return sprite;
   const ready = made.get(sprite);
   if (ready) return ready;
   if (asked.has(sprite)) return sprite;
@@ -113,7 +114,7 @@ export function solidUrl(source: Pix | HTMLCanvasElement): string {
   if (!url) {
     const sprite = source instanceof HTMLCanvasElement ? source : source.toCanvas();
     const picture = pictureOf(sprite);
-    url = (made.get(sprite) ?? (picture ? keep(sprite, reliefPixels(picture)) : sprite)).toDataURL();
+    url = (isWhole(sprite) ? sprite : made.get(sprite) ?? (picture ? keep(sprite, reliefPixels(picture)) : sprite)).toDataURL();
     pictures.set(source, url);
   }
   return url;

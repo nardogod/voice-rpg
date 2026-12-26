@@ -1321,7 +1321,7 @@ export function renderDeep(
   for (const npc of people) {
     const at = flat(npc);
     const mark = npcMark(state.player, npc.id);
-    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, at.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
+    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, Math.min(at.y * TILE_PX - 24, at.y * TILE_PX + 6 - tallOf(npcSprite(npc.id, 0)) * 1.1) + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
   }
   for (const { door, level } of CRAWL_LIST) if (onScreen(door)) { const at = flat(door); drawPixelText(ctx, String(level), at.x * TILE_PX + 16, at.y * TILE_PX - 30, threatColor(level, state.player.level), 3); }
   for (const page of LOST_PAGES) if (onScreen(page) && !hasFound(state.player, page.id)) { const at = lying(page); drawPage(ctx, at.x * TILE_PX + 16, at.y * TILE_PX + 12 + Math.sin(now / 420) * 2); }

@@ -2,6 +2,8 @@ import { ITEMS, type NpcId } from "../content/data";
 import { EMPTY, blend } from "./figures/brush";
 import { dressed, type Body } from "./figures/dress";
 import { figureCanvas } from "./sprite";
+import { lens } from "./lens";
+import { grownNpc } from "./cast";
 import type { EquipmentState, ItemDef } from "../types";
 
 /** Clothes in any colour, on the same paper doll the players use. */
@@ -46,7 +48,8 @@ const BODIES: Record<NpcId, Body> = {
 
 const canvases = new Map<string, HTMLCanvasElement>();
 export function npcSprite(id: NpcId, frame: number): HTMLCanvasElement {
-  const key = `${id}|${frame % 2}`;
+  const key = `${id}|${frame % 2}|${lens.deep}`;
+  if (!canvases.has(key)) { const grown = grownNpc(id, frame); if (grown) canvases.set(key, grown); }
   let sprite = canvases.get(key);
   if (!sprite) {
     const figure = dressed(OUTFITS[id](), "south", frame % 2 ? "breathe" : "idle", 0, BODIES[id]);

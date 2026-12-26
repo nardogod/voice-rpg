@@ -38,13 +38,15 @@ const drawings = new WeakMap<THREE.Texture, { seen: THREE.MeshLambertMaterial; s
 /** `rimmed` for whoever walks: a dark outline and light on the shoulders, so nobody is lost on dark stone. */
 export function inked(map: THREE.Texture, sways: boolean, peek: boolean, rimmed = false): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, alphaToCoverage: true });
+  material.userData.whole = { value: 0 };
   material.customProgramCacheKey = () => `inked${sways}${peek}${rimmed}`;
   material.onBeforeCompile = (s) => {
     s.uniforms.heroAt = heroAt; s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;uniform float clock;").replace("#include <begin_vertex>", `#include <begin_vertex>\n${WORLD}${sways ? "float bend=position.y*position.y*.035;transformed.x+=bend*sin(clock*1.4+vP.x*.7+vP.z*1.3)+bend*.4*sin(clock*3.7+vP.x*2.);" : ""}`);
     if (rimmed) {
       s.uniforms.rim = rimOf;
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float rim;").replace("#include <opaque_fragment>", `if(rim>0.){vec2 px=1./vec2(textureSize(map,0));float ink=0.,up=1.-texture2D(map,vMapUv+vec2(0.,px.y*5.)).a;for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);ink=max(ink,1.-texture2D(map,vMapUv+o*px*2.).a);}outgoingLight=outgoingLight*(1.+.06*rim)+up*rim*vec3(.16,.12,.07);outgoingLight=mix(outgoingLight,vec3(.012,.010,.012),ink*rim*.9);}\n#include <opaque_fragment>`);
+      s.uniforms.whole = material.userData.whole;
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float rim,whole;").replace("#include <opaque_fragment>", `if(rim>0.){vec2 px=1./vec2(textureSize(map,0));float ink=0.,up=1.-texture2D(map,vMapUv+vec2(0.,px.y*5.)).a;for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);ink=max(ink,1.-texture2D(map,vMapUv+o*px*2.).a);}outgoingLight=outgoingLight*(1.+.06*rim)+up*rim*vec3(.16,.12,.07);outgoingLight=mix(outgoingLight,vec3(.012,.010,.012),ink*rim*.9*(1.-whole));}\n#include <opaque_fragment>`);
     }
     if (peek) s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${PEEK_DECL}`).replace("#include <map_fragment>", `#include <map_fragment>\n${PEEK}`);
   };
