@@ -4,7 +4,7 @@ import { SHOPS } from "../content/shops";
 import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
 import { buildItemIcon } from "../art/itemIcons";
 import { npcSprite } from "../art/npcArt";
-import { QUEST_ITEMS, npcName, questParts, rewardText, smallTalk, talkEntries } from "../adventure/story";
+import { QUEST_ITEMS, npcName, questParts, rewardText, fateOptions, isGone, smallTalk, talkEntries } from "../adventure/story";
 import type { Lang, MaterialId, GameAction, PlayerState } from "../types";
 
 export function QuestPartIcon({ id, size }: { id: string; size: number }) {
@@ -32,6 +32,7 @@ export function TalkWindow({
 }) {
   const pt = lang === "pt";
   const entries = talkEntries(player, npcId, lang);
+  const gone = isGone(player, npcId);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
@@ -45,14 +46,14 @@ export function TalkWindow({
     <div className="map-overlay talk-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="map-modal talk-modal" data-testid="talk-window" role="dialog" aria-modal="true" aria-label={npcName(npcId, lang)}>
         <div className="talk-head">
-          <PixImage pix={npcSprite(npcId, 0)} size={64} className="monster-portrait" />
-          <strong>{npcName(npcId, lang)}</strong>
+          {gone ? null : <PixImage pix={npcSprite(npcId, 0)} size={64} className="monster-portrait" />}
+          <strong>{gone && !notice ? (pt ? "Uma cadeira vazia" : "An empty chair") : npcName(npcId, lang)}</strong>
           <button type="button" className="btn btn-compact" data-testid="talk-close" onClick={onClose}>
             {pt ? "Fechar" : "Close"}
           </button>
         </div>
-        {notice ? <div className="talk-text" role="status">{notice}</div> : null}
-        {entries.length === 0 && !notice ? <p className="talk-text">{smallTalk(npcId, lang)}</p> : null}
+        {notice ? <div className="talk-text is-told" role="status">{notice.replaceAll(" ⭐", "\n⭐")}</div> : null}
+        {entries.length === 0 && !notice ? <p className="talk-text">{smallTalk(npcId, lang, player)}</p> : null}
         {SHOPS[npcId]?.service === "potions" ? (
           <div className="talk-wares">
             {(["health_potion", "mana_potion"] as const).map((id) => (
@@ -87,7 +88,16 @@ export function TalkWindow({
                 </span>
               ))}
             </div>
-            {status === "active" ? null : (
+            {status === "ready" && fateOptions(player, quest.id).length > 0 ? (
+              <div className="fate-options">
+                {fateOptions(player, quest.id).map((option, i) => (
+                  <button key={option.id} type="button" className="btn" data-testid={`fate-${quest.id}-${option.id}`} onClick={() => onAction({ type: "quest_deliver", questId: quest.id, pick: option.id })}>
+                    <b>{i + 1}</b> {option.label[lang]}
+                  </button>
+                ))}
+                <small className="muted">{pt ? "Ninguém vai dizer qual é a certa. Não dá para voltar atrás." : "Nobody will say which one is right. It cannot be undone."}</small>
+              </div>
+            ) : status === "active" ? null : (
               <button
                 type="button"
                 className="btn btn-primary"

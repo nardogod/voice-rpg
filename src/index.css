@@ -2566,3 +2566,16 @@ input {
 .shift.is-down { color: #ff7a6a; text-shadow: 0 0 6px rgba(255, 80, 60, 0.6); }
 .sell-spoils { width: 100%; margin: 4px 0; }
 .tibia-pack-tabs { flex-wrap: wrap; }
+
+.talk-text.is-told { white-space: pre-line; line-height: 1.6; }
+.journey-modal [role="status"], .journey-notice { white-space: pre-line; }
+.fate-options { display: grid; gap: 8px; margin-top: 10px; }
+.fate-options .btn { display: flex; align-items: center; gap: 10px; text-align: left; justify-content: flex-start; min-height: 44px; }
+.fate-options .btn b { color: var(--gold); }
+.case-text { line-height: 1.6 !important; }
+.case:not(.is-solved) .case-text { line-height: 2.3 !important; }
+.case-text select { max-width: 100%; min-height: 34px; padding: 3px 6px; font: inherit; color: #ffe9b0; background: #2a2140; border: 1px solid var(--gold); }
+.case-text b { color: #ffe27a; }
+.case.is-solved { border-color: #9a6ae0; }
+.retold { margin: 6px 0 0; line-height: 1.5; }
+.tale-modal { max-height: calc(100dvh - 24px); overflow-y: auto; }

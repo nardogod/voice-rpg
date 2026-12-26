@@ -1,4 +1,5 @@
 import { BELLS, BELL_CALL, BRAZIERS, KING, KING_LISTENS, LIT_AT_FIRST, NAME_PIECES, RIFTS, SLABS, WAYSTONES, ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, REWARDS, STONE_DOORS, THINGS, type MysteryId, type Thing } from "../content/mysteries";
+import { CASES } from "../content/cases";
 import { ITEMS, MONSTERS, isTurned, turnSpot, zoneAt } from "../content/data";
 import { canCarry, overweightMessage, tryAddItem } from "../player/capacity";
 import { addGoldValue } from "../player/coins";
@@ -9,7 +10,7 @@ import type { GameState, Lang, MaterialId, PlayerState, ZoneId } from "../types"
 /** The rules of the mysteries in content/mysteries.ts: pure steps from one player to the next. */
 export interface Touch { ok: boolean; player: PlayerState; message: string; /** Something opened. */ solved?: boolean }
 
-const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`)]);
+const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`), ...CASES.map(({ id }) => `case:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "writing" ? [`read:${thing.id}`] : []))]);
 const RUNG = /^rung:[0-2]{1,4}$/;
 export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret) || RUNG.test(secret)) : []);
 
@@ -169,7 +170,8 @@ export function touch(player: PlayerState, lang: Lang, how: { material?: Materia
     const landing = turnSpot(player.x, player.y);
     return { ok: true, solved: true, player: { ...player, ...landing }, message: isTurned(landing.y) ? (pt ? "O teto vira chão. Você está no Avesso." : "The ceiling becomes the floor. You are in the Turned World.") : pt ? "O chão volta a ser chão. Você está de volta." : "The floor is the floor again. You are back." };
   }
-  return { ok: true, player, message: describe(player, near, lang) };
+  // Whatever is read stays with the reader: the chronicles keep it.
+  return { ok: true, player: near.kind === "writing" ? learn(player, `read:${near.id}`) : player, message: describe(player, near, lang) };
 }
 
 /** Saying the king's name. It only means something to him, when he is worn out enough to listen. */

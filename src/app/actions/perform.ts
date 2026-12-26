@@ -12,7 +12,7 @@ import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
 import { move } from "./move";
-import { answerQuest, buy, rest, useDepot, follow, workInTown } from "./town";
+import { answerCase, answerQuest, buy, rest, useDepot, follow, workInTown } from "./town";
 import { crawl, friendStruck, packFell, recall, roll } from "./travel";
 
 /** Says no, with the reason, and leaves everything else as it was. */
@@ -126,6 +126,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "shop_sell":
     case "sell_spoils":
       return workInTown(ctx, action);
+    case "case_solve":
+      return answerCase(ctx, action);
     case "quest_accept":
     case "quest_deliver":
       return answerQuest(ctx, action);

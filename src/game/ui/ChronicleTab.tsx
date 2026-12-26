@@ -6,10 +6,13 @@ import { nameRead } from "../adventure/mysteries";
 import { questById } from "../adventure/story";
 import { LOST_PAGES, hasFound } from "../adventure/explore";
 import { PAGES } from "../content/pages";
-import type { Lang, PlayerState } from "../types";
+import { fatesMade } from "../adventure/story";
+import { THINGS } from "../content/mysteries";
+import { CaseBoard } from "./CaseBoard";
+import type { GameAction, Lang, PlayerState } from "../types";
 
 /** Who everybody is and what they want, as far as this character has found out. */
-export function ChronicleTab({ player, lang }: { player: PlayerState; lang: Lang }) {
+export function ChronicleTab({ player, lang, onAction }: { player: PlayerState; lang: Lang; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
   const [open, setOpen] = useState<string | null>(null);
   const origin = ORIGINS[player.branch];
@@ -18,6 +21,8 @@ export function ChronicleTab({ player, lang }: { player: PlayerState; lang: Lang
   const told = TALES.filter((tale) => isTold(player, tale));
   const searching = player.progress.story[questById("torn_page")!.id] === "done" || read.length > 0;
   const pages = LOST_PAGES.filter((spot) => hasFound(player, spot.id));
+  const writings = THINGS.flatMap((thing) => (thing.kind === "writing" && (player.progress.secrets ?? []).includes(`read:${thing.id}`) ? [thing] : []));
+  const fates = fatesMade(player);
   const moment = (tale: Tale) => (
     <div key={tale.id} className="journey-row chronicle">
       <div className="journey-copy">
@@ -43,6 +48,7 @@ export function ChronicleTab({ player, lang }: { player: PlayerState; lang: Lang
           </div>
         </div>
       ) : null}
+      <CaseBoard player={player} lang={lang} onAction={onAction} />
       {(Object.keys(CHRONICLE_GROUPS) as (keyof typeof CHRONICLE_GROUPS)[]).map((group) => {
         const all = CHRONICLES.filter((entry) => entry.group === group);
         return (
@@ -68,6 +74,14 @@ export function ChronicleTab({ player, lang }: { player: PlayerState; lang: Lang
           </div>
         </div>
       ) : null}
+      {writings.length > 0 ? <div className="log-title">{pt ? "O QUE VOCÊ LEU" : "WHAT YOU READ"} · {writings.length}</div> : null}
+      {writings.map((thing) => (
+        <div key={thing.id} className="journey-row chronicle"><div className="journey-copy"><strong>{thing.name[lang]}</strong><p>{thing.text[lang]}</p></div></div>
+      ))}
+      {fates.length > 0 ? <div className="log-title">{pt ? "O QUE VOCÊ DECIDIU" : "WHAT YOU DECIDED"}</div> : null}
+      {fates.map(({ quest, option }) => (
+        <div key={quest.id} className="journey-row chronicle" data-testid={`decided-${quest.id}`}><div className="journey-copy"><strong>{quest.title[lang]}: {option.label[lang]}</strong><p>{option.after[lang]}</p></div></div>
+      ))}
       {told.length > 0 ? <div className="log-title">{pt ? "MOMENTOS" : "MOMENTS"}</div> : null}
       {told.map(moment)}
     </>

@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-26-who-asked",
+    date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
+    title: { pt: "Quem pediu", en: "Who asked" },
+    groups: [
+      {
+        title: { pt: "A história foi reescrita", en: "The story was rewritten" },
+        lines: {
+          pt: ["As 33 missões, as conversas, o diário perdido e as crônicas têm texto novo, mais sério: culpa, luto, cumplicidade e gente que fez coisa errada com um bom motivo.", "O fim de cada missão agora é contado. Ele fica guardado em História: toque no nome de uma missão terminada."],
+          en: ["All 33 quests, the talks, the lost diary and the chronicles have new, more serious words: guilt, grief, complicity and people who did wrong for a good reason.", "The end of each quest is now told. It is kept under Story: tap the name of a finished quest."],
+        },
+      },
+      {
+        title: { pt: "Escolhas sem volta", en: "No way back" },
+        lines: {
+          pt: ["Sete missões terminam numa decisão sua. Ninguém diz qual é a certa, e o fim do Ato I lembra de todas.", "Clique na opção ou diga \"escolher um\", \"escolher dois\"."],
+          en: ["Seven quests end with a decision of yours. Nobody says which one is right, and the end of Act I remembers them all.", "Click an option or say \"choose one\", \"choose two\"."],
+        },
+      },
+      {
+        title: { pt: "Casos", en: "Cases" },
+        lines: {
+          pt: ["Em Crônicas há casos para deduzir. Leia, compare quem mentiu e preencha as lacunas. O jogo não dá a resposta.", "Tudo o que você lê pelo mundo fica anotado ali."],
+          en: ["Under Chronicles there are cases to work out. Read, compare who lied and fill in the blanks. The game does not give the answer.", "Everything you read around the world is noted there."],
+        },
+      },
+      {
+        title: { pt: "Vocação definitiva", en: "A calling for good" },
+        lines: {
+          pt: ["O botão de trocar vocação saiu. Para jogar com outra classe, crie outro personagem."],
+          en: ["The button to change calling is gone. To play another class, make another character."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-25-empty-hands",
     date: { pt: "25 de dezembro de 2026", en: "December 25, 2026" },
     title: { pt: "De mãos vazias", en: "Empty hands" },

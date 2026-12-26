@@ -560,3 +560,10 @@ Every clue is in the game: books in Mirage, a wall in the pyramid and four grave
 - `FORMS`: bodies a spell with `fx.form` gives for `fx.lasts` seconds. The engine reads strength, defence, pace and bite; the picture is the sprite of a creature. Friends see it through `form` in the presence packet.
 - Allies: `fx.stay` seconds, six at most. A bear holds what it bites, and each blow it takes shortens its stay.
 - `SEASON` in `player/storage.ts`: raising it starts everybody anew, with a copy of the old save on the device. A new character has only the weapon of the calling; tests that want somebody dressed use `scripts/kitted.ts`.
+
+## Story, decisions and cases
+
+- `adventure/story.ts` holds the quests. `quest_deliver` answers with the whole ending: what the decision caused, the thanks and the reward.
+- `content/fates.ts`: quests that end in a decision. `quest_deliver` needs `pick`; the choice is kept in `progress.fates`. `after` is told at once, `later` in the last tale of the act. `gone` takes somebody out of the world (`isGone`), `needs` asks for a secret.
+- `content/cases.ts` and `adventure/cases.ts`: texts with blanks to fill in (`case_solve`). The answer to a wrong try says only whether one or more are wrong. A solved case is the secret `case:<id>`, a read writing is `read:<id>`.
+- When a clue is rewritten, `scripts/test-mysteries.ts` checks that it still tells the order the puzzle wants.

@@ -39,7 +39,7 @@ export const NPCS: NpcDef[] = [
   // Whoever keeps a shop in the city stands in front of it: see shops.ts.
   { id: "duarte", name: "Duarte the Merchant", namePt: "Duarte, o Mercador", aliases: ["duarte", "mercador", "merchant"], ...at("vale", 25, 35) },
   { id: "livia", name: "Livia the Alchemist", namePt: "Lívia, a Alquimista", aliases: ["livia", "alquimista", "alchemist", "pocoes"], ...at("vale", 28, 35) },
-  { id: "caio", name: "Caio the Mapmaker", namePt: "Caio, o Cartógrafo", aliases: ["caio", "cartografo", "mapmaker"], ...at("vale", 22, 35) },
+  { id: "caio", name: "Cosme the Mapmaker", namePt: "Cosme, o Cartógrafo", aliases: ["cosme", "cartografo", "mapmaker"], ...at("vale", 22, 35) },
   { id: "dalva", name: "Dalva of the Forge", namePt: "Dalva da Forja", aliases: ["dalva", "ferreira", "ferreiro", "forja", "smith"], ...at("vale", 38, 36) },
   { id: "tomas", name: "Tomas the Craftsman", namePt: "Tomás, o Artesão", aliases: ["tomas", "artesao", "oficina", "craftsman"], ...at("vale", 44, 36) },
   { id: "greta", name: "Greta, Hunt Master", namePt: "Greta, Mestra de Caça", aliases: ["greta", "mestre de caca", "caca", "hunt"], ...at("vale", 52, 30) },

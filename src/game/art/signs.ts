@@ -64,5 +64,17 @@ export function signSprite(service: Service): HTMLCanvasElement {
   }
   return sprite;
 }
+let chair: HTMLCanvasElement | null = null;
+/** A chair nobody sits on any more, and a cup beside it. */
+export function chairSprite(): HTMLCanvasElement {
+  if (chair) return chair;
+  const pix = new Pix(24, 26);
+  const [dark, wood, lit] = ["#2a1a1e", "#8a5230", "#c08850"];
+  pix.rect(3, 0, 12, 14, dark); pix.rect(4, 1, 10, 12, wood); pix.rect(6, 3, 2, 9, dark); pix.rect(10, 3, 2, 9, dark); pix.rect(4, 1, 10, 1, lit);
+  pix.rect(2, 13, 14, 5, dark); pix.rect(3, 14, 12, 3, wood); pix.rect(3, 14, 12, 1, lit);
+  for (const x of [2, 13]) { pix.rect(x, 17, 3, 8, dark); pix.rect(x + 1, 17, 1, 7, wood); }
+  pix.rect(17, 19, 7, 6, dark); pix.rect(18, 20, 4, 4, "#f0e6d8"); pix.rect(18, 20, 4, 1, "#a5693a");
+  return (chair = pix.toCanvas(true));
+}
 /** Where the post stands: against the front of the shop, at the side of whoever keeps it. */
 export const signSpot = (npc: { x: number; y: number }) => ({ x: npc.x + 1.1, y: npc.y - 0.4 });

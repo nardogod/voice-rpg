@@ -13,8 +13,8 @@ import { isCityZone } from "../helpers";
 import { npcSprite } from "./npcArt";
 import { passersBy } from "./crowd";
 import { SHOPS } from "../content/shops";
-import { signSpot, signSprite } from "./signs";
-import { QUEST_ITEMS, hasGateKey, npcMark, visibleSpots } from "../adventure/story";
+import { chairSprite, signSpot, signSprite } from "./signs";
+import { QUEST_ITEMS, hasGateKey, isGone, npcMark, visibleSpots } from "../adventure/story";
 import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
 import { stage } from "../battle/stage";
@@ -988,7 +988,8 @@ export function renderWorld(
   const portal = onScreen(portalAt) && portalOpen(state);
   const ground = (state.player.progress.ground ?? []).filter((entry) => onScreen(entry) && entry.until > Date.now());
   const spots = visibleSpots(state.player).filter(onScreen);
-  const people = NPCS.filter(onScreen);
+  const people = NPCS.filter((npc) => onScreen(npc) && !isGone(state.player, npc.id));
+  const chairs = NPCS.filter((npc) => onScreen(npc) && isGone(state.player, npc.id));
   const nodes = GATHER_NODES.filter(onScreen);
 
   const standing: Standing[] = [];
@@ -1031,6 +1032,7 @@ export function renderWorld(
     for (const { m, at } of monstersAt) {
       if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
     }
+    for (const npc of chairs) if (npc.y === y) drawStanding(ctx, chairSprite(), npc.x * TILE_PX, npc.y * TILE_PX);
     for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; drawStanding(ctx, petSprite(state, pet, true, now), pet.x * TILE_PX, pet.y * TILE_PX); ctx.globalAlpha = 1; }
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
@@ -1240,7 +1242,8 @@ export function renderDeep(
   const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now, () => natureOf(m.templateId).pace) }));
   const petsAt = battleOf(state).pets.map((pet) => ({ pet, at: glide(`pet:${pet.id}`, pet.x, pet.y, now, () => 230) }));
   const peersAt = remotes.filter(onScreen).map((peer) => ({ peer, at: glide(`p:${peer.id}`, peer.x, peer.y, now) }));
-  const people = NPCS.filter(onScreen);
+  const people = NPCS.filter((npc) => onScreen(npc) && !isGone(state.player, npc.id));
+  const chairs = NPCS.filter((npc) => onScreen(npc) && isGone(state.player, npc.id));
   const nodes = GATHER_NODES.filter(onScreen);
   trackFallen(state.monsters.filter(onScreen), now);
 
@@ -1271,6 +1274,7 @@ export function renderDeep(
     const lean = leaning.get(m.uid) ?? STILL;
     looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, lift: bob(m.uid.length, at.moving, now), flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
   }
+  for (const npc of chairs) looks.push({ key: `c${npc.id}`, sprite: chairSprite(), x: npc.x, y: npc.y });
   for (const npc of people) { const shop = SHOPS[npc.id]; if (shop) looks.push({ key: `sign${npc.id}`, sprite: signSprite(shop.service), ...signSpot(npc), size: 0.8 }); }
   for (const npc of people) looks.push({ key: `n${npc.id}`, sprite: npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2), x: npc.x, y: npc.y, alpha: npc.id === "aldemar" ? 0.72 : 1 });
   if (isCityZone(state.player.x, state.player.y)) for (const { id, x, y, sprite } of passersBy(onScreen, wall)) looks.push({ key: id, sprite, x, y });

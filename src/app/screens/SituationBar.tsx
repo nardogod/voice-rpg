@@ -1,3 +1,4 @@
+import { isGone } from "../../game/adventure/story";
 import { getZoneAt, getZoneName } from "../../game/helpers";
 import { battleOf } from "../../game/battle/state";
 import { temperLine } from "../../game/battle/temper";
@@ -46,7 +47,7 @@ export function SituationBar({ app }: { app: App }) {
         </button>
       ) : npcNear(game.player.x, game.player.y) ? (
         <button type="button" className="btn btn-primary" data-testid="talk-button" onClick={() => openTalk(npcNear(game.player.x, game.player.y)!.id)}>
-          {lang === "pt" ? `Falar com ${npcNear(game.player.x, game.player.y)!.namePt}` : `Talk to ${npcNear(game.player.x, game.player.y)!.name}`}
+          {isGone(game.player, npcNear(game.player.x, game.player.y)!.id) ? (lang === "pt" ? "Olhar a cadeira vazia" : "Look at the empty chair") : lang === "pt" ? `Falar com ${npcNear(game.player.x, game.player.y)!.namePt}` : `Talk to ${npcNear(game.player.x, game.player.y)!.name}`}
         </button>
       ) : (
         <span className="muted">

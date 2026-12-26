@@ -7,7 +7,7 @@ import { describeParsedOutcome } from "../../game/voice/options";
 import { parseCommand, parseNumberedOption } from "../../game/voice/parser";
 import { nextGoal } from "../../game/player/progress";
 import { listTrainerLines, tryLearnSpell } from "../../game/player/spells";
-import { findNpc, npcNear, talkEntries } from "../../game/adventure/story";
+import { findNpc, npcNear, fateOptions, talkEntries } from "../../game/adventure/story";
 import { tradeLockedMessage } from "../shared";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
@@ -141,9 +141,22 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         }
         if (parsed.type === "npc_talk") return openTalkRef.current(asked.id) || (pt ? asked.namePt : asked.name);
         const entry = talkEntries(player, asked.id, curLang).find((row) => row.status !== "active");
+        // A decision is heard in full before it is made.
+        if (entry?.status === "ready" && fateOptions(player, entry.quest.id).length > 0) return openTalkRef.current(asked.id) || asked.namePt;
         if (!entry) return openTalkRef.current(asked.id) || (pt ? asked.namePt : asked.name);
         const outcome = runAction({ type: entry.status === "ready" ? "quest_deliver" : "quest_accept", questId: entry.quest.id });
         setTalkTo(asked.id);
+        setTalkNotice(outcome);
+        return outcome;
+      }
+      if (parsed.type === "fate_pick") {
+        const { player } = gameRef.current;
+        const near = npcNear(player.x, player.y);
+        const entry = near ? talkEntries(player, near.id, curLang).find((row) => row.status === "ready" && fateOptions(player, row.quest.id).length > 0) : undefined;
+        const option = entry ? fateOptions(player, entry.quest.id)[parsed.way] : undefined;
+        if (!near || !entry || !option) { const msg = curLang === "pt" ? "Não há nada para decidir aqui." : "There is nothing to decide here."; speak(msg); return msg; }
+        const outcome = runAction({ type: "quest_deliver", questId: entry.quest.id, pick: option.id });
+        setTalkTo(near.id);
         setTalkNotice(outcome);
         return outcome;
       }

@@ -7,7 +7,7 @@ import { getZoneName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
 import { wayToQuest } from "../adventure/guide";
-import { npcMark, visibleSpots } from "../adventure/story";
+import { isGone, npcMark, visibleSpots } from "../adventure/story";
 import { ISLES, knowsWay } from "../adventure/home";
 import { fogOver } from "../art/fog";
 import { AREAS_OF_MAP, LOOKOUTS, PIECES, chartSkill, inkFor, isDrawn, isSeen, hasFound, knowsIsle, mapPrice, riddleOf, riddleText, shareSeen, walkedFor, LOST_PAGES } from "../adventure/explore";
@@ -56,7 +56,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
       if (text && isSeen(player, x, y)) marks.push({ x, y, kind: "place", text });
     }
   }
-  const met = NPCS.filter((npc) => here(npc) && isSeen(player, npc.x, npc.y));
+  const met = NPCS.filter((npc) => !isGone(player, npc.id) && here(npc) && isSeen(player, npc.x, npc.y));
   const shops = met.filter((npc) => SHOPS[npc.id]);
   for (const npc of met.filter((npc) => !SHOPS[npc.id])) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
   for (const spot of visibleSpots(player).filter((spot) => here(spot) && isSeen(player, spot.x, spot.y))) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });

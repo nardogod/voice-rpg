@@ -53,52 +53,52 @@ export const ALTARS: Altar[] = [
 
 const WRITINGS: Writing[] = [
   writing("statue_vale", ["vale", 32, 20], text("Estátua da Praça", "Statue in the Square"), text(
-    "\"Ao rei que ergueu estes muros.\" O nome foi raspado a cinzel, e o rosto também. Embaixo alguém escreveu a carvão: \"éramos doze à mesa\".",
-    "\"To the king who raised these walls.\" The name was chiselled off, and the face too. Below, somebody wrote in charcoal: \"we were twelve at the table\".",
+    "\"Ao rei que ergueu estes muros.\" O nome foi raspado a cinzel, e o rosto também, com cuidado, por alguém que sabia cinzelar. Embaixo, a carvão, outra mão escreveu: \"éramos doze à mesa\".",
+    "\"To the king who raised these walls.\" The name was chiselled off, and the face too, carefully, by somebody who knew the trade. Below, in charcoal, another hand wrote: \"we were twelve at the table\".",
   )),
   writing("grave_lake", ["lake", 12, 9], text("Pedra da Ilha", "Stone on the Island"), text(
-    "\"Aqui descansa quem não quis esquecer. As garças vêm todo ano. Ninguém lhes contou que acabou.\"",
-    "\"Here rests one who would not forget. The herons come every year. Nobody told them it is over.\"",
+    "\"Aqui descansa quem não quis esquecer. As garças vêm todo ano. Ninguém lhes contou que acabou.\" A terra em volta foi mexida há pouco.",
+    "\"Here rests one who would not forget. The herons come every year. Nobody told them it is over.\" The earth around it was turned not long ago.",
   )),
   writing("grave_wreck", ["wreck", 14, 3], text("Diário de Bordo em Pedra", "Log Cut in Stone"), text(
-    "\"Décimo dia. A água foi embora de noite, sem barulho. O capitão mandou esperar a maré.\"",
-    "\"Tenth day. The water left at night, without a sound. The captain said to wait for the tide.\"",
+    "\"Décimo dia. A água foi embora de noite, sem barulho. Mandei esperar a maré. Quadragésimo dia. Ainda me obedecem. Eu preferia que não.\"",
+    "\"Tenth day. The water left at night, without a sound. I told them to wait for the tide. Fortieth day. They still obey me. I wish they would not.\"",
   )),
   writing("book_bull", ["mirage", 14, 2], text("O Dia do Touro", "The Day of the Bull"), text(
-    "\"No primeiro dia o sol nasceu antes de todos. O touro só se levantou depois que o rio encheu. E a lua chegou por último, quando ele já dormia.\" Alguém anotou na margem: as alavancas do segundo andar gostam desta história.",
-    "\"On the first day the sun rose before everyone. The bull only got up after the river was full. And the moon came last, when he was already asleep.\" Somebody wrote in the margin: the levers on the second floor like this story.",
+    "\"Quando a lua chegou, o touro já dormia. Ele só tinha se levantado depois que o rio encheu, e o rio só encheu porque alguém, antes de todos, derreteu a serra.\" Na margem, outra letra: decorei isto para abrir uma porta, não para rezar.",
+    "\"When the moon arrived the bull was already asleep. He had only got up after the river filled, and the river only filled because somebody, before everyone, had melted the hills.\" In the margin, another hand: I learned this by heart to open a door, not to pray.",
   )),
   writing("book_ruins", ["mirage", 16, 2], text("Os Quatro de Antes", "The Four from Before"), text(
-    "\"Antes de Miragem houve outra cidade, e quatro pessoas a ergueram. Os túmulos delas estão nas ruínas, ao sul. Cada altar da cripta só aceita, três vezes, aquilo que o dono amou em vida.\"",
-    "\"Before Mirage there was another city, and four people raised it. Their graves are in the ruins, to the south. Each altar of the crypt only takes, three times over, what its owner loved in life.\"",
+    "\"Antes de Miragem houve outra cidade, e quatro pessoas a ergueram sobre o que não contaram a ninguém. Os túmulos estão nas ruínas, ao sul. Cada altar da cripta só aceita, três vezes, aquilo que o dono amou. O que ele fez não interessa ao altar.\"",
+    "\"Before Mirage there was another city, and four people raised it upon what they told nobody. Their graves are in the ruins, to the south. Each altar of the crypt only takes, three times over, what its owner loved. What its owner did is no concern of the altar.\"",
   )),
   writing("log_bells", ["lastport", 15, 6], text("O Diário do Sineiro", "The Bell-ringer's Log"), text(
-    "\"Para chamar a maré são quatro toques. O grave chama, o agudo responde, o médio pergunta e o grave encerra. Meu pai errava sempre o terceiro, e por isso o mar daqui era tão nervoso.\"",
-    "\"It takes four strokes to call the tide. The low one calls, the high one answers, the middle one asks and the low one closes. My father always got the third wrong, which is why the sea here was so nervous.\"",
+    "\"São quatro toques. Começa e termina no mesmo sino, o que caiu em cima do meu pai: o maior. Os outros dois tocam uma vez cada. E o médio não responde ao grave desde o enterro. Só entra depois do agudo.\"",
+    "\"There are four strokes. It begins and ends on the same bell, the one that fell on my father: the biggest. The other two ring once each. And the middle one has not answered the low one since the funeral. It only comes in after the high one.\"",
   )),
   writing("book_temple", ["greyport", 15, 6], text("Regra do Templo", "Rule of the Temple"), text(
-    "\"O acólito que mexe num fogo mexe também nos dois ao lado. Vésper dizia que era para lembrar que ninguém reza sozinho. A laje atrás do poço só se lê com os cinco acesos.\"",
-    "\"The acolyte who stirs one fire stirs the two beside it as well. Vesper said it was to remind us that nobody prays alone. The slab behind the pit can only be read with all five burning.\"",
+    "\"O acólito que mexe num fogo mexe também nos dois ao lado. Vésper dizia que era para lembrar que ninguém reza sozinho. Também ninguém tranca uma porta sozinho. A laje atrás do poço só se lê com os cinco acesos.\"",
+    "\"The acolyte who stirs one fire stirs the two beside it as well. Vesper said it was to remind us that nobody prays alone. Nor does anybody bar a door alone. The slab behind the pit can only be read with all five burning.\"",
   )),
   writing("wall_pyramid", ["pyramid1", 3, 11], text("Inscrição", "Inscription"), text(
-    "\"Quatro alavancas, uma ordem. Quem errar recomeça. A cidade guarda a história nas estantes.\"",
-    "\"Four levers, one order. Whoever fails begins again. The city keeps the story on its shelves.\"",
+    "\"Quatro alavancas, uma ordem. Quem erra recomeça. Os construtores também recomeçaram, muitas vezes, com outros construtores.\" A cidade guarda a história nas estantes.",
+    "\"Four levers, one order. Whoever fails begins again. The builders began again too, many times, with other builders.\" The city keeps the story on its shelves.",
   )),
   writing("grave_anselmo", ["ruins", 3, 2], text("Túmulo de Anselmo, o ferreiro", "Grave of Anselmo, the smith"), text(
-    "\"Ouvia o martelo até dormindo. Se quiser alegrá-lo, traga o que sai da mina: minério de ferro.\"",
-    "\"He heard the hammer even in his sleep. To please him, bring what comes out of a mine: iron ore.\"",
+    "\"Fez as correntes e depois fez as chaves, e nunca disse para quem foram as correntes. Pediu para ficar com o que sai da mina antes de virar qualquer coisa: minério, ainda inocente.\"",
+    "\"He made the chains and then he made the keys, and never said who the chains were for. He asked to be left with what comes out of a mine before it becomes anything: ore, still innocent.\"",
   )),
   writing("grave_betina", ["ruins", 13, 2], text("Túmulo de Betina, a costureira", "Grave of Betina, the seamstress"), text(
-    "\"Vestiu três rainhas. Dizia que o melhor fio não vem de planta nenhuma: vem de quem tem oito patas.\"",
-    "\"She dressed three queens. She used to say that the best thread comes from no plant: it comes from whoever has eight legs.\"",
+    "\"Costurou três mortalhas de rainha antes de elas adoecerem. Sabia demais e cobrava pouco. O fio dela não vinha de planta nenhuma: vinha de quem tem oito patas.\"",
+    "\"She sewed three queens' shrouds before they fell ill. She knew too much and charged too little. Her thread came from no plant: it came from whoever has eight legs.\"",
   )),
   writing("grave_caio", ["ruins", 3, 8], text("Túmulo de Caio, o caçador", "Grave of Caio, the hunter"), text(
-    "\"De cada fera guardava uma lembrança só, a que arranha.\"",
-    "\"From each beast he kept a single keepsake, the one that scratches.\"",
+    "\"De cada fera guardava uma lembrança só, a que arranha. Quando faltaram feras, a coleção continuou crescendo.\"",
+    "\"From each beast he kept a single keepsake, the one that scratches. When the beasts ran out, the collection went on growing.\"",
   )),
   writing("grave_dora", ["ruins", 13, 8], text("Túmulo de Dora, a plantadora", "Grave of Dora, the planter"), text(
-    "\"Do campo dela saiu a roupa da cidade inteira. Só queria colher a fibra do linho mais uma vez.\"",
-    "\"The clothes of the whole city came from her field. She only wished to harvest the fiber of the flax once more.\"",
+    "\"No ano da fome deu o pão aos filhos dos outros e disse aos seus que já tinha comido. Os seus não a perdoaram. Só queria colher a fibra do linho mais uma vez.\"",
+    "\"In the year of the famine she gave the bread to other people's children, and told her own that she had eaten. Hers did not forgive her. She only wished to harvest the fiber of the flax once more.\"",
   )),
 ];
 
@@ -121,7 +121,7 @@ export const KING = "nameless_king";
 export const KING_LISTENS = 0.65;
 export const SLABS: Slab[] = [
   { kind: "slab", id: "slab_vale", piece: "AU", ...at("crypt", 2, 1), name: text("Laje Riscada", "Scratched Slab"), needs: { quest: "crown" },
-    shut: text("O Rei Aldemar põe a mão sobre a pedra. \"Primeiro a minha coroa. Depois a gente conversa sobre o meu irmão.\"", "King Aldemar lays his hand on the stone. \"My crown first. Then we talk about my brother.\""),
+    shut: text("O Rei Aldemar põe a mão sobre a pedra. \"Primeiro a minha coroa. Depois eu conto o que fiz para ficar com ela.\"", "King Aldemar lays his hand on the stone. \"My crown first. Then I will tell you what I did to keep it.\""),
     text: text("O cinzel arrancou quase tudo. Sobraram as duas primeiras letras: AU.", "The chisel tore off almost everything. The first two letters are left: AU.") },
   { kind: "slab", id: "slab_mirage", piece: "RÉ", ...at("pyramid3", 16, 4), name: text("Laje Riscada", "Scratched Slab"),
     shut: text("", ""),

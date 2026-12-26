@@ -30,7 +30,7 @@ export function Windows({ app }: { app: App }) {
 
   return (
     <>
-      {tale ? <TaleWindow key={tale.id} tale={tale} player={game.player} lang={lang} onSpeak={speak} onClose={() => runAction({ type: "tale_seen", id: tale.id })} /> : null}
+      {tale && !talkTo ? <TaleWindow key={tale.id} tale={tale} player={game.player} lang={lang} onSpeak={speak} onClose={() => runAction({ type: "tale_seen", id: tale.id })} /> : null}
       {journeyTab ? (
         <JourneyModal
           tab={journeyTab}

@@ -10,6 +10,7 @@ import { depositAllToDepot, depositCoinsToDepot, depositToDepot, withdrawCoinsFr
 import { addInventoryItem, findOwnedItemByQuery, isCityZone, isNearTile } from "../../game/helpers";
 import { applyJourneyAction } from "../../game/player/progress";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
+import { solveCase } from "../../game/adventure/cases";
 import { applyQuestAction } from "../../game/adventure/story";
 import type { GameState } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
@@ -90,6 +91,15 @@ export function answerQuest(ctx: ActionContext, action: ActionOf<"quest_accept" 
     logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
     nextLogId: ctx.logId,
   };
+}
+
+export function answerCase(ctx: ActionContext, action: ActionOf<"case_solve">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const result = solveCase(prev.player, action.id, action.answers, curLang);
+  ctx.spoken = result.message;
+  queueSfx(result.ok ? () => playVictorySfx(false) : playBlockedSfx);
+  if (result.player.level > prev.player.level) ctx.app.presentLevelUp(result.player, prev.player.level, result.player.level, curLang);
+  return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
 export function buy(ctx: ActionContext, action: ActionOf<"buy">): GameState {

@@ -1,3 +1,7 @@
+import { FATES } from "../src/game/content/fates.ts";
+import { CASES, caseById } from "../src/game/content/cases.ts";
+import { caseSolved, openCases, solveCase } from "../src/game/adventure/cases.ts";
+import { LOST_PAGES } from "../src/game/adventure/explore.ts";
 import { rememberSecret } from "../src/game/adventure/mysteries.ts";
 import { inSight } from "../src/game/content/world.ts";
 import { fromOldMap as was } from "./old-map.ts";
@@ -11,7 +15,7 @@ import { getZoneAt } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { contractOffers, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import {
-  GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoal, talkEntries, visibleSpots,
+  fateOptions, fatesMade, isGone, smallTalk, GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoal, talkEntries, visibleSpots,
 } from "../src/game/adventure/story.ts";
 import type { PlayerState } from "../src/game/types.ts";
 
@@ -91,12 +95,37 @@ for (const quest of QUESTS) {
   assert(hasGateKey(hero) === (hero.progress.story[GATE_QUEST] === "done"), "the key comes only from its quest");
   hero = { ...hero, inventory: hero.inventory.filter((entry) => entry.item.kind === "coin") };
   if (quest.secret) hero = rememberSecret(hero, quest.secret);
-  const done = applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt");
+  const ways = fateOptions(hero, quest.id);
+  if (ways.length > 0) {
+    assert(!applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt").ok, `${quest.id} waits for a decision`);
+    for (const way of ways) {
+      const tried = applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id, pick: way.id }, "pt");
+      assert(tried.ok && tried.message.startsWith(way.after.pt) && fatesMade(tried.player).some(({ option }) => option === way) && sanitizeProgress(JSON.parse(JSON.stringify(tried.player.progress))).fates?.[quest.id] === way.id, `${quest.id}: "${way.id}" is told, kept and saved`, tried.message);
+    }
+  }
+  const done = applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id, pick: ways[0]?.id }, "pt");
+  assert(done.message.includes(quest.thanks.pt), `${quest.id}: the end is told`);
   assert(done.ok, `${quest.id} is completed`, done.message);
   hero = done.player;
 }
 assert(canStepOn(hero, gate.x, gate.y) && [0, 1, 2, 3, 4].some((contractsDone) => contractOffers({ ...hero, level: 14, progress: { ...hero.progress, contractsDone } }).some((offer) => offer.templateId === "dragon" && offer.required === 1)), "the key opens the gate and its contracts");
 assert(storyGoal(hero, "pt") === null && nextGoal(hero, [], "pt").title.length > 0, "after the story there is still something to do");
+
+// Decisions and cases
+assert(Object.keys(FATES).every((id) => questById(id) && FATES[id].options.length >= 2) && Object.keys(FATES).length === 7, "every decision belongs to a quest");
+assert(isGone(hero, "maren") && smallTalk("maren", "pt", hero) !== smallTalk("maren", "pt") && !isGone(cook, "maren"), "whoever was called is no longer there");
+assert(fateOptions(rememberSecret(hero, "case:diary"), "truth").length === 3 && fateOptions(hero, "truth").length === 2, "the third way is only for whoever read the diary");
+const right = (id: string) => Object.fromEntries(Object.entries(caseById(id)!.blanks).map(([key, blank]) => [key, blank.answer]));
+assert(openCases(fresh()).length === 0 && !solveCase(fresh(), "witnesses", right("witnesses"), "pt").ok, "a case opens only when there is something to go on");
+const reader = { ...hero, progress: { ...hero.progress, found: LOST_PAGES.map((page) => page.id) } };
+for (const entry of CASES) {
+  const [key] = Object.keys(entry.blanks);
+  const other = Object.keys(entry.blanks[key].options).find((id) => id !== entry.blanks[key].answer)!;
+  assert(Object.values(entry.blanks).every((blank) => blank.options[blank.answer]) && [...entry.text.pt.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join() === Object.keys(entry.blanks).sort().join() && [...entry.text.en.matchAll(/\{(\w+)\}/g)].length === Object.keys(entry.blanks).length, `${entry.id}: every hole has an answer`);
+  assert(!solveCase(reader, entry.id, { ...right(entry.id), [key]: other }, "pt").ok, `${entry.id}: one wrong answer is not enough`);
+  const closed = solveCase(reader, entry.id, right(entry.id), "pt");
+  assert(closed.ok && caseSolved({ ...closed.player, progress: sanitizeProgress(JSON.parse(JSON.stringify(closed.player.progress))) }, entry.id) && !solveCase(closed.player, entry.id, right(entry.id), "pt").ok, `${entry.id}: closed once, and it stays closed`);
+}
 
 // Saves and voice
 const midway = cook.progress;
@@ -109,6 +138,7 @@ const say = (text: string, lang: "pt" | "en" = "pt") => parseCommand(text, { lan
 assert(say("falar com Borin")?.type === "npc_talk" && say("conversar com a anciã")?.type === "npc_talk" && say("talk to the cook", "en")?.type === "npc_talk", "talking by voice finds the person");
 assert(say("falar oi pessoal")?.type === "world_chat" && say("falar com vocês é bom")?.type === "world_chat", "chat still works");
 assert(say("aceitar missão")?.type === "quest_next" && say("entregar")?.type === "quest_next" && say("aceitar grupo")?.type === "party_accept" && say("aceitar troca")?.type === "trade_accept", "accepting a quest does not clash with groups and trades");
+assert([["escolher um", 0], ["escolho a segunda", 1], ["escolher três", 2]].every(([text, way]) => { const said = say(text as string); return said?.type === "fate_pick" && said.way === way; }), "decisions by voice");
 const story = say("diário");
 assert(story?.type === "journey_open" && story.tab === "story", "the journal opens by voice");
 const music = say("desligar música");

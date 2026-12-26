@@ -9,6 +9,7 @@ import { addGoldValue } from "../player/coins";
 import { canCarry, overweightMessage } from "../player/capacity";
 import { ARTS } from "../battle/arts";
 import { withSpecial } from "../battle/state";
+import { FATES, type FateOption } from "../content/fates";
 import { SHOPS } from "../content/shops";
 import { GATHER_SPOTS, ITEMS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
 import { statsForLevel } from "../player/death";
@@ -115,6 +116,13 @@ export interface QuestDef {
   reward: { gold: number; xp: number; items?: Record<string, number>; gear?: GiftKind[]; materials?: Partial<Record<MaterialId, number>>; /** A spell nobody sells. */ art?: string };
 }
 
+/** What is said when everything has been brought and there is nothing to decide. */
+const BROUGHT: Text[] = [
+  { pt: "Ponha aqui. Deixe eu olhar.", en: "Put it here. Let me look." },
+  { pt: "Então você voltou. Nem todos voltam.", en: "So you came back. Not all of them do." },
+  { pt: "Está tudo aí? Você está sangrando na minha mesa.", en: "Is it all there? You are bleeding on my table." },
+];
+
 export const STORY_TITLE: Text = { pt: "Ato I: O Nome Riscado", en: "Act I: The Struck Name" };
 export const GATE_QUEST = "gate_key";
 export const STUDY_KILLS = 5;
@@ -125,15 +133,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Fumaça no Leste", en: "Smoke in the East" },
     items: { torn_note: 3 },
     hint: { pt: "Goblins, na Floresta dos Lobos, ao sul", en: "Goblins, in the Wolf Forest, to the south" },
-    offer: {
-      pt: "Ontem o vigia esqueceu o nome da filha por uma tarde inteira. É assim que o Silêncio começa. E ele nunca vem sozinho: há fumaça no leste, e os goblins da floresta têm moedas novas. Alguém paga para vigiarem a vila. Traga três bilhetes que eles carregam.",
-      en: "Yesterday the watchman forgot his daughter's name for a whole afternoon. That is how the Hush begins. And it never comes alone: there is smoke in the east, and the forest goblins have new coins. Somebody pays them to watch the village. Bring me three of the notes they carry.",
-    },
-    waiting: { pt: "Os goblins ficam na floresta, descendo a estrada. Junte os bilhetes; um só não conta a história toda.", en: "The goblins are in the forest, down the road. Gather the notes; one alone does not tell the whole story." },
-    thanks: {
-      pt: "\"Vigiem a vila até o chifre tocar.\" É letra de orc. Eles se juntam numa fortaleza no fim da Estrada da Guerra. Se querem um chifre, querem chamar alguma coisa. Precisamos entrar lá antes.",
-      en: "\"Watch the village until the horn sounds.\" That is an orc's hand. They are gathering in a fortress at the end of the War Road. If they want a horn, they want to call something. We have to get in first.",
-    },
+    offer: { pt: "Ontem o vigia esqueceu o nome da filha por uma tarde inteira. Ela tem seis anos e ficou parada na porta, esperando ele lembrar. É assim que o Silêncio começa. E há fumaça no leste, e os goblins da floresta têm moedas novas. Alguém paga para vigiarem a vila. Traga três dos bilhetes que eles carregam. Não me traga explicações deles.", en: "Yesterday the watchman forgot his daughter's name for a whole afternoon. She is six, and she stood at the door waiting for him to remember. That is how the Hush begins. And there is smoke in the east, and the forest goblins have new coins. Somebody pays them to watch the village. Bring me three of the notes they carry. Do not bring me their explanations." },
+    waiting: { pt: "Os goblins ficam na floresta, descendo a estrada. Um bilhete só não conta a história toda.", en: "The goblins are in the forest, down the road. One note alone does not tell the whole story." },
+    thanks: { pt: "\"Vigiem a vila até o chifre tocar.\" Letra de orc. Eles se juntam numa fortaleza no fim da Estrada da Guerra. Quem quer um chifre quer chamar alguma coisa, e o que eles querem chamar não pode vir. Não me pergunte como sei. Na minha idade a gente sabe.", en: "\"Watch the village until the horn sounds.\" An orc's hand. They are gathering in a fortress at the end of the War Road. Whoever wants a horn wants to call something, and what they want to call must not come. Do not ask me how I know. At my age one knows." },
     reward: { gold: 60, xp: 40, items: { health_potion: 2 } },
   },
   {
@@ -141,15 +143,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Ferreiro da Mina", en: "The Smith in the Mine" },
     items: { stolen_gear: 3 },
     hint: { pt: "Soldados Anões na Mina, a leste. Entregue a Borin", en: "Dwarf Soldiers in the Mine, to the east. Deliver to Borin" },
-    offer: {
-      pt: "O portão da fortaleza foi feito por um anão: Borin. Ele se escondeu no norte da Mina Abandonada quando os próprios soldados o roubaram. Recupere três engrenagens e leve direto a ele. Quem devolve o que é dos outros ganha o direito de fazer perguntas.",
-      en: "The gate of the fortress was made by a dwarf: Borin. He hid in the north of the Abandoned Mine when his own soldiers robbed him. Recover three of his gears and take them straight to him. Whoever gives back what is not theirs earns the right to ask questions.",
-    },
-    waiting: { pt: "Minhas engrenagens! Os soldados da mina venderam metade, mas ainda andam com algumas. Volte com três.", en: "My gears! The soldiers in the mine sold half, but they still carry some. Come back with three." },
-    thanks: {
-      pt: "Então a velha Maren ainda manda gente no meu esconderijo. Meu avô já dizia isso dela. Sim, eu fiz o portão, e me arrependo todo dia. Ele só abre com uma chave de duas metades. A minha está aqui. A outra eu confiei aos mortos.",
-      en: "So old Maren still sends people to my hideout. My grandfather used to say the same of her. Yes, I made that gate, and I regret it every day. It only opens with a key in two halves. Mine is here. The other I trusted to the dead.",
-    },
+    offer: { pt: "O portão da fortaleza foi feito por um anão: Borin. Recebeu bem por ele. Depois os próprios soldados o roubaram, e ele se escondeu no norte da Mina Abandonada para ninguém perguntar de onde veio o dinheiro. Recupere três engrenagens dele. Quem devolve ganha o direito de perguntar.", en: "The gate of the fortress was made by a dwarf: Borin. He was well paid for it. Then his own soldiers robbed him, and he hid in the north of the Abandoned Mine so that nobody would ask where the money came from. Recover three of his gears. Whoever gives back earns the right to ask." },
+    waiting: { pt: "Minhas engrenagens. Os soldados venderam metade e brigam pelo resto. Volte com três. E limpe antes, por favor.", en: "My gears. The soldiers sold half and fight over the rest. Come back with three. And wipe them first, please." },
+    thanks: { pt: "Então a velha Maren ainda sabe onde eu moro. Meu avô dizia a mesma frase, com a mesma cara. Sim, fiz o portão. Eu sabia para quem era, sabia para quê, e tinha dívida. Ele só abre com uma chave de duas metades. A minha está aqui. A outra eu confiei aos mortos, que não vendem nada.", en: "So old Maren still knows where I live. My grandfather used to say the same words, with the same face. Yes, I made the gate. I knew who it was for, I knew what for, and I had debts. It only opens with a key in two halves. Mine is here. The other I trusted to the dead, who sell nothing." },
     reward: { gold: 140, xp: 100, materials: { ore: 6 } },
   },
   {
@@ -157,15 +153,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Os Mortos Não Dormem", en: "The Dead Do Not Sleep" },
     items: { old_bone: 4, black_seal: 1 },
     hint: { pt: "Esqueletos e o Necromante, na Cripta. Entregue a Irmã Sela, no Pântano", en: "Skeletons and the Necromancer, in the Crypt. Deliver to Sister Sela, in the Swamp" },
-    offer: {
-      pt: "Escondi a outra metade na cripta do Rei Aldemar, ao sul da Estrada da Guerra. Agora um necromante acordou a guarda inteira e faz a mesma pergunta a cada um, a noite toda. Traga quatro ossos da guarda e o selo negro que ele usa. Leve à Irmã Sela, no pântano. Ela sabe devolver o sono a eles.",
-      en: "I hid the other half in King Aldemar's crypt, south of the War Road. Now a necromancer has woken the whole guard and asks each of them the same question, all night long. Bring four bones of the guard and the black seal he wears. Take them to Sister Sela, in the swamp. She knows how to give them back their sleep.",
-    },
-    waiting: { pt: "Ouço os mortos daqui. Preciso de quatro ossos da guarda e do selo negro do necromante. Leve luz: a cripta é escura.", en: "I can hear the dead from here. I need four bones of the guard and the necromancer's black seal. Take a light: the crypt is dark." },
-    thanks: {
-      pt: "Durmam, guardas de Aldemar. Sabe o que ele perguntava? \"Como se chamava o irmão do seu rei?\" E nenhum soube responder. Um rei com um irmão, e ninguém lembra. Aqui, presa ao osso, estava a metade da chave.",
-      en: "Sleep, guards of Aldemar. Do you know what he was asking? \"What was your king's brother called?\" And none of them could answer. A king with a brother, and nobody remembers. Here, tied to the bone, was the other half of the key.",
-    },
+    offer: { pt: "Escondi a outra metade na cripta do Rei Aldemar, ao sul da Estrada da Guerra. Agora há um necromante lá, que acordou a guarda inteira e faz a mesma pergunta a cada um, a noite toda. Maren mandou recado: quer o selo negro dele, e nenhuma conversa. Traga também quatro ossos da guarda e leve à Irmã Sela, no pântano. Ela devolve o sono a quem merece.", en: "I hid the other half in King Aldemar's crypt, south of the War Road. Now there is a necromancer in there, who woke the whole guard and asks each of them the same question, all night long. Maren sent word: she wants his black seal, and no conversation. Bring four bones of the guard as well, and take it all to Sister Sela, in the swamp. She gives sleep back to those who deserve it." },
+    waiting: { pt: "Ouço os mortos daqui. Quatro ossos da guarda e o selo do necromante. Leve luz. E se ele falar com você, não responda: eu respondi uma vez.", en: "I can hear the dead from here. Four bones of the guard and the necromancer's seal. Take a light. And if he speaks to you, do not answer: I did, once." },
+    thanks: { pt: "Durmam, guardas de Aldemar. O necromante não queria exército, sabia? Tinha perdido a mulher para o Silêncio e procurava quem abriu a porta. Perguntava a todos: \"Como se chamava o irmão do seu rei?\" Nenhum soube. Um rei com um irmão, e ninguém lembra. Aqui, presa ao osso, estava a metade da chave.", en: "Sleep, guards of Aldemar. The necromancer did not want an army, did you know? He had lost his wife to the Hush and was looking for whoever opened the door. He asked them all: \"What was your king's brother called?\" None of them knew. A king with a brother, and nobody remembers. Here, tied to the bone, was the other half of the key." },
     reward: { gold: 260, xp: 220, items: { strong_health_potion: 2 } },
   },
   {
@@ -173,15 +163,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "A Chave de Duas Metades", en: "The Key in Two Halves" },
     items: { iron_band: 3, orc_rune: 1 },
     hint: { pt: "Berserkers e Xamãs, na Estrada da Guerra. Entregue a Borin, na Mina", en: "Berserkers and Shamans, on the War Road. Deliver to Borin, in the Mine" },
-    offer: {
-      pt: "Borin vai precisar de ferro orc para unir as metades: o portão reconhece o próprio metal. Três argolas dos berserkers e uma runa de xamã bastam. Eles acampam na Estrada da Guerra, a leste da floresta.",
-      en: "Borin will need orc iron to join the halves: the gate knows its own metal. Three bands from the berserkers and one shaman's rune will do. They camp on the War Road, east of the forest.",
-    },
-    waiting: { pt: "Três argolas de berserker e uma runa de xamã. Com menos que isso, a chave quebra na fechadura.", en: "Three berserker bands and a shaman's rune. With any less, the key breaks in the lock." },
-    thanks: {
-      pt: "Pronto. Feia, pesada e minha melhor obra. A runa diz \"casa\", se quer saber. Estranho escrever isso numa arma. O portão no fim da Estrada da Guerra vai abrir para você, e só para você.",
-      en: "Done. Ugly, heavy and my finest work. The rune says \"home\", if you want to know. An odd thing to write on a weapon. The gate at the end of the War Road will open for you, and only for you.",
-    },
+    offer: { pt: "Borin vai precisar de ferro orc para unir as metades: o portão reconhece o próprio metal. Três argolas dos berserkers e uma runa de xamã. Eles acampam na Estrada da Guerra. As argolas são de casamento, só para você saber o que está carregando.", en: "Borin will need orc iron to join the halves: the gate knows its own metal. Three bands from the berserkers and one shaman's rune. They camp on the War Road. The bands are wedding rings, just so that you know what you are carrying." },
+    waiting: { pt: "Três argolas e uma runa. Com menos que isso, a chave quebra na fechadura e fico eu devendo aos dois lados.", en: "Three bands and a rune. With any less the key breaks in the lock, and I end up owing both sides." },
+    thanks: { pt: "Pronto. Feia, pesada, e minha melhor obra. A runa diz \"casa\". Gravaram isso em todas as armas. Eu já fiz lâmina para muita gente, e quem ataca costuma escrever \"vitória\". O portão no fim da estrada vai abrir para você.", en: "Done. Ugly, heavy, and my finest work. The rune says \"home\". They cut it into every weapon. I have made blades for many people, and those who attack tend to write \"victory\". The gate at the end of the road will open for you." },
     reward: { gold: 240, xp: 180, materials: { tusk: 6 } },
   },
   {
@@ -189,15 +173,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Fortaleza Orc", en: "Orc Fortress" },
     items: { war_plan: 3, war_horn: 1 },
     hint: { pt: "Planos e o Senhor da Guerra, na Fortaleza Orc. Volte a Maren", en: "Plans and the Warlord, in the Orc Fortress. Return to Maren" },
-    offer: {
-      pt: "Lá dentro você vai achar planos espalhados pelas tendas: pegue três. Depois, o Senhor da Guerra, na sala do trono. Ele não larga o chifre nem para dormir. Leve tudo a Maren.",
-      en: "Inside you will find plans lying around the tents: take three. Then the Warlord, in the throne room. He does not let go of the horn even to sleep. Take everything to Maren.",
-    },
+    offer: { pt: "Pegue três planos nas tendas. Depois, o Senhor da Guerra, na sala do trono. Ele dorme abraçado ao chifre. Leve tudo a Maren, que é o que ela pediu. E escute: há gente lá dentro que não luta. Eu vendi berços também.", en: "Take three plans from the tents. Then the Warlord, in the throne room. He sleeps with his arms around the horn. Take it all to Maren, which is what she asked for. And listen: there are people in there who do not fight. I sold cradles as well." },
     waiting: { pt: "Ainda ouço os tambores. Três planos e o chifre: é isso que acaba com o cerco.", en: "I can still hear the drums. Three plans and the horn: that is what ends the siege." },
-    thanks: {
-      pt: "O Vale deve a vida a você. Mas olhe o chifre: isto não é osso de boi. É de dragão. E ele já foi tocado uma vez, há muito tempo. Eu lembro... lembro de ter lido.",
-      en: "The Vale owes you its life. But look at the horn: this is not the bone of an ox. It is a dragon's. And it was blown once, long ago. I remember... I remember reading about it.",
-    },
+    thanks: { pt: "Na praça soltaram fogos. Alguém pôs uma coroa de flores na sua cabeça, e as crianças disputaram para tocar na sua arma. Ninguém perguntou quantos eram, do outro lado.", en: "In the square they lit fireworks. Somebody put a crown of flowers on your head, and the children fought to touch your weapon. Nobody asked how many there were, on the other side." },
     reward: { gold: 900, xp: 500, items: { warlord_ring: 1 } },
   },
   {
@@ -205,15 +183,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "A Última Brasa", en: "The Last Ember" },
     items: { dragon_heart: 1 },
     hint: { pt: "O Dragão, no covil ao norte da Fortaleza", en: "The Dragon, in the lair north of the Fortress" },
-    offer: {
-      pt: "O chifre acordou o dono. A montanha ao norte da fortaleza está quente outra vez. Aquele dragão carregou alguém nas costas um dia, e o Silêncio nasceu na mesma noite. Vá quando estiver pronto, com gelo se puder, e traga o coração dele.",
-      en: "The horn woke its owner. The mountain north of the fortress is warm again. That dragon once carried somebody on its back, and the Hush was born that same night. Go when you are ready, with ice if you can, and bring me its heart.",
-    },
-    waiting: { pt: "A montanha ainda solta fumaça. O dragão resiste ao fogo, mas odeia gelo.", en: "The mountain still smokes. The dragon shrugs off fire, but hates ice." },
-    thanks: {
-      pt: "Ainda está quente. E bate num ritmo de quem espera alguém. Vou guardá-lo sob a fonte. Agora ouça: o que você procura não está no Vale. Há um porto a sudoeste daqui, e uma cidade no deserto onde ainda guardam livros velhos.",
-      en: "It is still warm. And it beats like something waiting for somebody. I will keep it under the fountain. Now listen: what you are looking for is not in the Vale. There is a pier south-west of here, and a city in the desert where they still keep old books.",
-    },
+    offer: { pt: "O chifre acordou o dono. A montanha ao norte da fortaleza está quente outra vez. Aquele dragão carregou alguém nas costas um dia, e o Silêncio nasceu na mesma noite. Enquanto ele respirar, essa história respira junto. Traga o coração.", en: "The horn woke its owner. The mountain north of the fortress is warm again. That dragon once carried somebody on its back, and the Hush was born that same night. While it breathes, that story breathes with it. Bring me the heart." },
+    waiting: { pt: "A montanha ainda solta fumaça. O dragão não sente fogo, mas odeia gelo. Não converse com ele.", en: "The mountain still smokes. The dragon feels no fire, but hates ice. Do not talk to it." },
+    thanks: { pt: "Ainda bate. Devagar, como quem espera alguém. Vou guardá-lo sob a fonte, onde ninguém ouça. O Vale está salvo, e você devia parar aqui. Mas não vai, já vi essa cara. Então: há um porto a sudoeste, e uma cidade no deserto onde ainda guardam livros velhos.", en: "It still beats. Slowly, like something waiting for somebody. I will keep it under the fountain, where nobody can hear. The Vale is safe, and you ought to stop here. But you will not, I have seen that face before. So: there is a pier to the south-west, and a city in the desert where they still keep old books." },
     reward: { gold: 2000, xp: 900, items: { strong_health_potion: 5, strong_mana_potion: 5 } },
   },
   {
@@ -221,15 +193,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "A Página Arrancada", en: "The Torn Page" },
     items: { list_scrap: 3 },
     hint: { pt: "Barco no Píer do Vale. Vizires Enfaixados, na Ilha de Miragem. Entregue a Omar, em Miragem", en: "Boat at the Vale Pier. Bandaged Viziers, on the Isle of Mirage. Deliver to Omar, in Mirage" },
-    offer: {
-      pt: "Omar, o bibliotecário de Miragem, procura uma página há anos. Os vizires do deserto rasgaram-na em pedaços e usam como atadura. Junte três pedaços e entregue a ele. Se alguém souber de onde vem o Silêncio, está escrito ali. E... conte a mim primeiro o que estiver escrito. Está bem?",
-      en: "Omar, the librarian of Mirage, has been after a page for years. The viziers of the desert tore it up and wear it as bandages. Gather three scraps and take them to him. If anyone knows where the Hush comes from, it is written there. And... tell me first what it says. Will you?",
-    },
-    waiting: { pt: "Três pedaços. Os vizires andam pelo deserto e dentro da pirâmide.", en: "Three scraps. The viziers walk the desert and the inside of the pyramid." },
-    thanks: {
-      pt: "É ela. Uma lista de reis, com um buraco no fim. Um rei inteiro riscado do mundo! E quatro que se recusaram a esquecer: um deles se fechou na pirâmide com um pedaço do nome. Procure lajes riscadas, uma em cada ilha.",
-      en: "This is it. A list of kings, with a hole at the end. A whole king struck from the world! And four who refused to forget: one of them shut himself in the pyramid with a piece of the name. Look for scratched slabs, one on each isle.",
-    },
+    offer: { pt: "Omar, o bibliotecário de Miragem, procura uma página há anos. Os vizires do deserto a rasgaram e usam como atadura. Junte três pedaços. Se alguém souber de onde vem o Silêncio, está escrito ali. E antes de mostrar a ele, conte a mim. Só a mim. Está bem?", en: "Omar, the librarian of Mirage, has been after a page for years. The viziers of the desert tore it up and wear it as bandages. Gather three scraps. If anyone knows where the Hush comes from, it is written there. And before you show him, tell me. Only me. Will you?" },
+    waiting: { pt: "Três pedaços. Os vizires andam pelo deserto e dentro da pirâmide. Tire com cuidado: algumas ataduras ainda seguram alguma coisa.", en: "Three scraps. The viziers walk the desert and the inside of the pyramid. Pull gently: some of the bandages are still holding something in." },
+    thanks: { pt: "Um rei inteiro riscado do mundo. Embaixo, a ordem, com duas assinaturas: a do irmão e a de uma escrivã, raspada. Quatro pessoas se recusaram a obedecer, e cada uma guardou um pedaço do nome. Uma se fechou na pirâmide. Procure lajes riscadas, uma em cada ilha.", en: "A whole king struck from the world. Below, the order, with two signatures: his brother's, and that of a scribe, scraped off. Four people refused to obey, and each kept a piece of the name. One shut itself in the pyramid. Look for scratched slabs, one on each isle." },
     reward: { gold: 1100, xp: 700, items: { strong_health_potion: 3, strong_mana_potion: 3 } },
   },
   {
@@ -237,15 +203,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Juramento do Touro", en: "The Bull's Oath" },
     items: { bull_oath: 1 },
     hint: { pt: "O Rei Touro, no fundo da Pirâmide do Touro. Leia as estantes de Miragem antes", en: "The Bull King, at the bottom of the Bull Pyramid. Read the shelves of Mirage first" },
-    offer: {
-      pt: "O guarda da pirâmide jurou ao rei que não deixaria ninguém passar sem ler. Por isso as alavancas. A resposta está nas estantes atrás de mim, e falta óleo numa delas: Zara tem. Traga o juramento dele. Quero saber a quem um touro jura.",
-      en: "The guard of the pyramid swore to the king that he would let nobody through who had not read. Hence the levers. The answer is on the shelves behind me, and one of the levers wants oil: Zara has some. Bring me his oath. I want to know to whom a bull swears.",
-    },
-    waiting: { pt: "Sol, rio, touro, lua. A ordem está no livro, não na força.", en: "Sun, river, bull, moon. The order is in the book, not in the strength." },
-    thanks: {
-      pt: "\"Guardo isto até que alguém pergunte por ela.\" Por ela? O juramento não fala do rei. Fala de uma menina. Não há menina nenhuma nos livros... O templo que engoliu o sol talvez saiba. Procure Olavo, em Porto Cinza.",
-      en: "\"I keep this until somebody asks after her.\" Her? The oath does not speak of the king. It speaks of a girl. There is no girl in any of the books... The temple that swallowed the sun may know. Look for Olavo, in Greyport.",
-    },
+    offer: { pt: "O guarda da pirâmide jurou que não deixaria ninguém passar sem ler. Por isso as alavancas. A resposta está nas estantes atrás de mim, e quem escreveu não quis facilitar. Uma delas está presa de ferrugem: Zara tem óleo. Traga o juramento. Quero saber a quem um touro jura.", en: "The guard of the pyramid swore to let nobody through who had not read. Hence the levers. The answer is on the shelves behind me, and whoever wrote it had no wish to make it easy. One of them is stuck with rust: Zara has oil. Bring me the oath. I want to know to whom a bull swears." },
+    waiting: { pt: "Quem tem pressa volta ao começo. A ordem está numa história, e a história está na estante, contada de trás para frente.", en: "Whoever is in a hurry goes back to the beginning. The order is in a story, and the story is on the shelf, told back to front." },
+    thanks: { pt: "\"Guardo isto até que alguém pergunte por ela.\" Ela? O juramento não fala do rei. Fala de uma menina. Ele ficou duzentos e quarenta anos esperando uma pergunta, e nós entramos batendo. Quem fechou o templo do Eclipse talvez saiba quem era. Procure Olavo, em Porto Cinza.", en: "\"I keep this until somebody asks after her.\" Her? The oath does not speak of the king. It speaks of a girl. It waited two hundred and forty years for a question, and we came in swinging. Whoever shut the temple of the Eclipse may know who she was. Look for Olavo, in Greyport." },
     reward: { gold: 1500, xp: 900, items: { great_health_potion: 2, great_mana_potion: 2 } },
   },
   {
@@ -253,15 +213,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Quem Engoliu o Sol", en: "Who Swallowed the Sun" },
     items: { swallowed_sun: 1 },
     hint: { pt: "Barco até a Ilha do Eclipse. O Senhor do Eclipse, no templo. Entregue a Olavo, em Porto Cinza", en: "Boat to the Isle of the Eclipse. The Lord of the Eclipse, in the temple. Deliver to Olavo, in Greyport" },
-    offer: {
-      pt: "Havia um padre na corte, Vésper. Quando o rei sumiu, ele fechou o templo e o sol foi junto. Se ele viu o que aconteceu naquela noite, vai estar no que ele engoliu. É longe e é frio. Vá forte.",
-      en: "There was a priest at court, Vesper. When the king vanished he shut the temple, and the sun went with it. If he saw what happened that night, it will be in what he swallowed. It is far and it is cold. Go strong.",
-    },
-    waiting: { pt: "Eu servi naquele templo. Não olhe para o poço no meio. Traga o que ele engoliu.", en: "I served in that temple. Do not look into the pit in the middle. Bring back what he swallowed." },
-    thanks: {
-      pt: "Quente... tinha esquecido como era. Olhe dentro: um pai com uma menina no colo e uma mulher com uma pena na mão. A mulher está chorando. Eu conheço esse rosto, mas não de onde. Fale com Íris, no Último Porto.",
-      en: "Warm... I had forgotten what that was like. Look inside: a father with a girl in his arms, and a woman with a quill in her hand. The woman is crying. I know that face, but not from where. Speak to Iris, at Last Port.",
-    },
+    offer: { pt: "Havia um padre na corte, Vésper. Quando o rei sumiu, ele fechou o templo com os fiéis dentro, e o sol foi junto. Se viu o que aconteceu naquela noite, está no que ele engoliu. É longe e é frio. Leve alguém, se tiver.", en: "There was a priest at court, Vesper. When the king vanished he shut the temple with the faithful inside, and the sun went with it. If he saw what happened that night, it is in what he swallowed. It is far and it is cold. Take somebody with you, if you have anybody." },
+    waiting: { pt: "Eu servi naquele templo. Não olhe para o poço no meio. Se ouvir batidas na porta, é o vento. Repita isso até acreditar.", en: "I served in that temple. Do not look into the pit in the middle. If you hear knocking at the door, it is the wind. Repeat that until you believe it." },
+    thanks: { pt: "Antes de soltá-lo, olhei dentro. Um pai com a filha no colo, ditando. Uma mulher escreve. Ela para, e ele repete a palavra, com paciência. A mulher está chorando e a letra dela não treme. Eu conheço esse rosto, mas não de onde. Fale com Íris, no Último Porto.", en: "Before letting go of it, I looked inside. A father with his daughter in his arms, dictating. A woman writes. She stops, and he repeats the word, patiently. The woman is crying and her hand does not shake. I know that face, but not from where. Speak to Iris, at Last Port." },
     reward: { gold: 3200, xp: 1800, items: { great_health_potion: 4, great_mana_potion: 4 } },
   },
   {
@@ -269,15 +223,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Diário de Bordo", en: "The Ship's Log" },
     items: { log_leaf: 3 },
     hint: { pt: "Barco até a Ilha Partida. Serpentes da Maré, no Recife Seco. Entregue a Íris, no Último Porto", en: "Boat to the Broken Isle. Tide Serpents, on the Dry Reef. Deliver to Iris, at Last Port" },
-    offer: {
-      pt: "O último navio do palácio encalhou no Recife quando o mar foi embora. As serpentes da maré fizeram ninho com o diário de bordo. Três folhas bastam. Íris nasceu lá e lê aquela letra.",
-      en: "The last ship from the palace ran aground on the Reef when the sea left. The tide serpents lined their nest with the ship's log. Three leaves will do. Iris was born there and reads that hand.",
-    },
+    offer: { pt: "O último navio do palácio encalhou no Recife quando o mar foi embora. O capitão mandou a tripulação esperar a maré, e a tripulação obedeceu. As serpentes fizeram ninho com o diário de bordo. Três folhas. Íris nasceu lá e lê aquela letra.", en: "The last ship from the palace ran aground on the Reef when the sea left. The captain told the crew to wait for the tide, and the crew obeyed. The serpents lined their nest with the log. Three leaves. Iris was born there and reads that hand." },
     waiting: { pt: "Três folhas. Se o papel estiver molhado, é ele: é a única coisa molhada no recife.", en: "Three leaves. If the paper is wet, that is it: it is the only wet thing on the reef." },
-    thanks: {
-      pt: "\"Embarcou a escrivã, sozinha, com as mãos sujas de tinta. Pediu para ir ao Vale. Perguntei o nome dela, e ela pensou muito.\" Uma escrivã. No Vale. Você conhece alguma velha no Vale?",
-      en: "\"The scribe came aboard, alone, with ink on her hands. She asked to be taken to the Vale. I asked her name, and she had to think for a long time.\" A scribe. In the Vale. Do you know any old woman in the Vale?",
-    },
+    thanks: { pt: "\"Embarcou a escrivã, sozinha, com as mãos pretas de tinta. Perguntei o nome dela, e ela pensou muito. De noite falou dormindo: 'o ensaio foi na ilha deles, e funcionou, e estavam jantando'. Desceu no Vale.\" Uma escrivã, no Vale, há duzentos e quarenta anos. Você toma chá com alguém de lá?", en: "\"The scribe came aboard, alone, her hands black with ink. I asked her name, and she had to think for a long time. At night she talked in her sleep: 'the trial was on their isle, and it worked, and they were having supper'. She got off at the Vale.\" A scribe, in the Vale, two hundred and forty years ago. Do you have tea with anybody there?" },
     reward: { gold: 4600, xp: 2600, items: { great_health_potion: 5, great_mana_potion: 5 } },
   },
   {
@@ -285,15 +233,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Nome Riscado", en: "The Struck Name" },
     items: { struck_name: 1 },
     hint: { pt: "O Rei Sem Nome, na Cidadela Partida, além do Jardim de Vidro", en: "The Nameless King, in the Broken Citadel, past the Glass Garden" },
-    offer: {
-      pt: "Íris fala demais. Sim, eu estive lá. Aquele rei é a ferida por onde o Silêncio entra. Acabe com ele e isso termina: para o Vale, para mim. Traga o último nome riscado e não converse com ele. Prometa que não vai conversar com ele.",
-      en: "Iris talks too much. Yes, I was there. That king is the wound the Hush comes in through. End him and this is over: for the Vale, for me. Bring me the last struck name, and do not talk to him. Promise me you will not talk to him.",
-    },
-    waiting: { pt: "Ele desfaz escudos com uma palavra e fica mais forte a cada turno. Não dê tempo a ele. E não escute.", en: "He undoes shields with a word and grows stronger every turn. Give him no time. And do not listen." },
-    thanks: {
-      pt: "Acabou, então. Acabou... Por que o sino continua mudo? Por que eu ainda estou aqui? Vá descansar. Se aquele morto da cripta mandar chamar você, não vá.",
-      en: "It is over, then. Over... Why is the bell still silent? Why am I still here? Go and rest. If that dead man in the crypt sends for you, do not go.",
-    },
+    offer: { pt: "Íris fala demais. Sim, eu estive lá. Aquele homem é a ferida por onde o Silêncio entra. Acabe com ele e isso termina: para o Vale, para mim. Traga o último nome riscado e não converse com ele. Já mandei trinta e sete antes de você. Os que conversaram não voltaram para o chá.", en: "Iris talks too much. Yes, I was there. That man is the wound the Hush comes in through. End him and this is over: for the Vale, for me. Bring me the last struck name, and do not talk to him. I sent thirty-seven before you. Those who talked did not come back for tea." },
+    waiting: { pt: "Ele desfaz escudos com uma palavra e fica mais forte com o tempo. Não dê tempo a ele. E não escute.", en: "He undoes shields with a word and grows stronger with time. Give him no time. And do not listen." },
+    thanks: { pt: "Acabou, então. Trinta e oito. Por que o sino continua mudo? Por que eu ainda estou aqui? Vá descansar. Se aquele morto da cripta mandar chamar você, não vá.", en: "It is over, then. Thirty-eight. Why is the bell still silent? Why am I still here? Go and rest. If that dead man in the crypt sends for you, do not go." },
     reward: { gold: 9000, xp: 6000, items: { nameless_seal: 1 } },
   },
   {
@@ -301,15 +243,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Dizer em Voz Alta", en: "Said Aloud" },
     items: {},
     hint: { pt: "Leia as quatro lajes riscadas, uma em cada ilha. Enfraqueça o Rei na Cidadela Partida e diga o nome dele em voz alta", en: "Read the four scratched slabs, one on each isle. Weaken the King in the Broken Citadel and say his name aloud" },
-    offer: {
-      pt: "Mataram meu irmão outra vez, ouvi dizer. Vai voltar: a Morte não acha quem não tem nome. Eu assinei a ordem. A escrivã jurou que era vontade dele, e eu era covarde demais para perguntar. Há quatro lajes, uma em cada ilha, cada uma com um pedaço. Quando ele estiver cansado de lutar, chame-o. Em voz alta. Pelo nome.",
-      en: "They have killed my brother again, I hear. He will be back: Death cannot find someone with no name. I signed the order. The scribe swore it was his wish, and I was too much of a coward to ask. There are four slabs, one on each isle, each with a piece. When he is tired of fighting, call him. Aloud. By his name.",
-    },
-    waiting: { pt: "Quatro pedaços, nesta ordem: o meu, o do touro, o do templo e o do sino. Ele só escuta quando já está bem ferido.", en: "Four pieces, in this order: mine, the bull's, the temple's and the bell's. He only listens once he is badly hurt." },
-    thanks: {
-      pt: "Você falou com ele. Eu vejo pelo jeito que me olha. Sente. Desta vez sou eu que vou contar.",
-      en: "You talked to him. I can tell from the way you look at me. Sit. This time I will do the telling.",
-    },
+    offer: { pt: "Mataram meu irmão outra vez, ouvi dizer. Ele volta: a Morte não acha quem não tem nome. Eu assinei a ordem. A escrivã jurou que era vontade dele, e eu queria a coroa, então não perguntei. Fui um rei razoável. Pode pôr na balança, se achar que serve. Há quatro lajes, uma em cada ilha, cada uma com um pedaço. Quando ele estiver cansado de lutar, chame-o. Em voz alta. Pelo nome.", en: "They have killed my brother again, I hear. He comes back: Death cannot find somebody with no name. I signed the order. The scribe swore it was his wish, and I wanted the crown, so I did not ask. I was a fair king. You may put that on the scales, if you think it weighs anything. There are four slabs, one on each isle, each with a piece. When he is tired of fighting, call him. Aloud. By his name." },
+    waiting: { pt: "Quatro pedaços, nesta ordem: o meu, o do touro, o do templo e o do sino. Ele só escuta quando já está bem ferido. É de família.", en: "Four pieces, in this order: mine, the bull's, the temple's and the bell's. He only listens once he is badly hurt. It runs in the family." },
+    thanks: { pt: "Lá fora a vila acorda. Alguém abre uma janela, alguém chama um filho pelo nome, e o filho responde.", en: "Outside the village is waking. Somebody opens a window, somebody calls a child by name, and the child answers." },
     reward: { gold: 12000, xp: 8000, items: { turned_ring: 1 } },
   },
 
@@ -318,9 +254,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Ratos no Celeiro", en: "Rats in the Barn" },
     items: { rat_tail: 4 },
     hint: { pt: "Ratos, nos Campos Verdes", en: "Rats, in the Green Meadows" },
-    offer: { pt: "Primeira vez fora do muro? Comece pelos ratos dos trigais, a leste: comem mais trigo do que a vila inteira. Quatro rabos e eu pago, sem perguntas.", en: "First time outside the wall? Start with the rats in the wheat fields, to the east: they eat more wheat than the whole village. Four tails and I pay, no questions asked." },
+    offer: { pt: "Primeira vez fora do muro? Comece pelos ratos dos trigais, a leste. Parece pouco. No inverno passado perdemos um quarto do trigo e onze velhos, e ninguém gosta de pôr as duas contas na mesma frase. Quatro rabos, e eu pago.", en: "First time outside the wall? Start with the rats in the wheat fields, to the east. It sounds like little. Last winter we lost a quarter of the wheat and eleven old people, and nobody likes to put the two sums in one sentence. Four tails, and I pay." },
     waiting: { pt: "Quatro rabos. Eu conto.", en: "Four tails. I do count." },
-    thanks: { pt: "Um, dois, três, quatro. Bom trabalho. Leve estas tochas: as cavernas ao norte da vila são um breu.", en: "One, two, three, four. Good work. Take these torches: the caves north of the village are pitch dark." },
+    thanks: { pt: "Um, dois, três, quatro. Leve estas tochas, as cavernas ao norte são um breu. E não entre no celeiro: há um prisioneiro orc lá dentro, com uma filha. Ele se entregou. Ninguém sabe o que fazer com quem se entrega.", en: "One, two, three, four. Take these torches, the caves to the north are pitch dark. And stay out of the barn: there is an orc prisoner in there, with a daughter. He gave himself up. Nobody knows what to do with somebody who gives himself up." },
     reward: { gold: 35, xp: 30, items: { torch: 2 } },
   },
   {
@@ -328,9 +264,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Pedágio de Troll", en: "Troll Toll" },
     items: { toll_pouch: 4 },
     hint: { pt: "Trolls, no Pântano, ao sul da floresta", en: "Trolls, in the Swamp, south of the forest" },
-    offer: { pt: "Os trolls do pântano inventaram um pedágio. O preço é tudo o que você tiver. Recupere quatro bolsas dos viajantes e eu devolvo aos donos.", en: "The swamp trolls invented a toll. The price is everything you have. Recover four travellers' pouches and I will return them to their owners." },
+    offer: { pt: "Os trolls do pântano inventaram um pedágio. O preço é tudo. Quem não tem o bastante completa com o que está vestindo, ou com o que está dentro. Recupere quatro bolsas, e eu procuro os donos. Ou as famílias.", en: "The swamp trolls invented a toll. The price is everything. Whoever is short makes it up with what they are wearing, or with what is inside it. Recover four pouches, and I will look for the owners. Or the families." },
     waiting: { pt: "Siga a estrada da floresta até o fim. Se o chão ficou mole, você chegou.", en: "Follow the forest road to its end. If the ground turned soft, you are there." },
-    thanks: { pt: "Uma delas era minha. Não conte a ninguém.", en: "One of them was mine. Tell nobody." },
+    thanks: { pt: "Esta aqui é de um homem que eu mandei por aquela estrada. Eu disse que estava limpa. Eu achava que estava. A viúva vai perguntar, e eu vou dizer que fui eu.", en: "This one belongs to a man I sent down that road. I told him it was clear. I thought it was. His widow will ask, and I will say it was me." },
     reward: { gold: 110, xp: 70, materials: { hide: 6 } },
   },
   {
@@ -338,9 +274,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Torta de Caçador", en: "Hunter's Pie" },
     items: { mushroom: 3, bear_ham: 2 },
     hint: { pt: "Cogumelos no chão e ursos, na Floresta", en: "Mushrooms on the ground and bears, in the Forest" },
-    offer: { pt: "Minha torta leva três cogumelos vermelhos, que crescem nos cantos da floresta, e dois pernis de urso. Os ursos discordam da receita.", en: "My pie takes three red mushrooms, which grow in the corners of the forest, and two bear hams. The bears disagree with the recipe." },
-    waiting: { pt: "O forno está aceso! Três cogumelos e dois pernis.", en: "The oven is hot! Three mushrooms and two hams." },
-    thanks: { pt: "Que cheiro! Deixei uns pedaços em frasco para você. Não pergunte como se engarrafa uma torta.", en: "What a smell! I put some of it in bottles for you. Do not ask how one bottles a pie." },
+    offer: { pt: "Hoje faz um ano do meu marido, e a torta dele leva três cogumelos vermelhos e dois pernis de urso. Foi um urso, sim. Eu sei como soa. Ele ia achar graça.", en: "It is a year today since my husband, and his pie takes three red mushrooms and two bear hams. It was a bear, yes. I know how it sounds. He would have laughed." },
+    waiting: { pt: "O forno está aceso. Três cogumelos e dois pernis.", en: "The oven is hot. Three mushrooms and two hams." },
+    thanks: { pt: "Sente. Pus um lugar a mais, sem querer. Minha mãe fazia isso, e a mãe dela. Nunca foi para um morto, sabe? A gente sempre teve a impressão de que era para alguém que ainda ia chegar.", en: "Sit. I set one place too many, without meaning to. My mother did that, and her mother. It was never for the dead, you know. We always had the feeling it was for somebody who had yet to arrive." },
     reward: { gold: 80, xp: 70, items: { health_potion: 4 } },
   },
   {
@@ -348,9 +284,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Antídoto", en: "The Antidote" },
     items: { snake_fang: 4, swamp_lily: 3 },
     hint: { pt: "Cobras e lírios no chão, no Pântano", en: "Snakes and lilies on the ground, in the Swamp" },
-    offer: { pt: "Três crianças da vila foram mordidas. O antídoto leva quatro presas de cobra e três lírios do pântano. Os lírios crescem na beira d'água, um em cada canto.", en: "Three village children were bitten. The antidote takes four snake fangs and three swamp lilies. The lilies grow by the water, one in each corner." },
+    offer: { pt: "Três crianças da vila foram mordidas. O antídoto leva quatro presas de cobra e três lírios, que crescem na beira d'água. Num outro ano eu demorei porque quis ter certeza. Desta vez não vou querer.", en: "Three village children were bitten. The antidote takes four snake fangs and three lilies, which grow by the water. Another year I was slow because I wanted to be sure. This time I will not want to be." },
     waiting: { pt: "Depressa, mas olhe onde pisa. Quatro presas, três lírios.", en: "Hurry, but watch your step. Four fangs, three lilies." },
-    thanks: { pt: "Vai dar para as três e ainda sobra. O que sobra é seu.", en: "Enough for all three, and some to spare. What is left is yours." },
+    thanks: { pt: "O que sobrou no fundo do frasco é seu.", en: "What was left at the bottom of the flask is yours." },
     reward: { gold: 80, xp: 80, items: { strong_health_potion: 2 } },
   },
   {
@@ -358,9 +294,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Ferramentas Perdidas", en: "Lost Tools" },
     items: { pickaxe: 3, worm_slime: 3 },
     hint: { pt: "Picaretas no chão da Mina e Vermes da Terra nas cavernas", en: "Pickaxes on the floor of the Mine and Rotworms in the caves" },
-    offer: { pt: "Larguei três picaretas pela mina quando fugi. E, já que vai andar, traga três gosmas de verme: não existe graxa melhor.", en: "I dropped three pickaxes around the mine when I ran. And since you will be walking, bring three worm slimes: there is no better grease." },
-    waiting: { pt: "Três picaretas, três gosmas. E não misture na bolsa.", en: "Three pickaxes, three slimes. And do not mix them in the bag." },
-    thanks: { pt: "Afiadas e engraxadas. Leve este minério; eu já não tenho braço para tanto.", en: "Sharp and greased. Take this ore; I no longer have the arm for so much." },
+    offer: { pt: "Larguei três picaretas pela mina quando fugi. Não eram minhas. Eram dos três que ficaram segurando a porta para eu passar. E traga três gosmas de verme: sem graxa elas enferrujam, e eu prometi cuidar.", en: "I dropped three pickaxes around the mine when I ran. They were not mine. They belonged to the three who stayed to hold the door so that I could get through. And bring three worm slimes: without grease they rust, and I promised to take care of them." },
+    waiting: { pt: "Três picaretas, três gosmas. Cada cabo tem um nome. Não precisa me dizer quais achou.", en: "Three pickaxes, three slimes. Each handle has a name on it. You need not tell me which ones you found." },
+    thanks: { pt: "Dagna, Orrin, e a do menino, que nem tinha idade. Vou pendurar na parede, viradas para a porta. Leve este minério. Eu já não tenho braço para tanto.", en: "Dagna, Orrin, and the boy's, who was not even of age. I will hang them on the wall, facing the door. Take this ore. I no longer have the arm for so much." },
     reward: { gold: 110, xp: 100, materials: { ore: 10 } },
   },
   {
@@ -368,9 +304,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Caderno de Campo", en: "Field Notes" },
     items: {}, study: 6,
     hint: { pt: "Derrote 5 de cada uma de 6 criaturas diferentes", en: "Defeat 5 each of 6 different creatures" },
-    offer: { pt: "Estou escrevendo o bestiário definitivo do Vale, e você tem o que me falta: coragem. Estude seis criaturas diferentes, derrotando cinco de cada, e me conte tudo.", en: "I am writing the definitive bestiary of the Vale, and you have what I lack: courage. Study six different creatures, defeating five of each, and tell me everything." },
+    offer: { pt: "Escrevo o nome de cada criatura antes que suma. Não é ciência, é pressa. Ontem abri o caderno numa página com a minha letra e um desenho lindo, e não faço ideia do que é. Estude seis criaturas, cinco de cada, e me conte enquanto você lembra.", en: "I write down the name of every creature before it is gone. It is not science, it is haste. Yesterday I opened the notebook at a page in my own hand, with a lovely drawing, and I have no idea what it is. Study six creatures, five of each, and tell me while you remember." },
     waiting: { pt: "Seis criaturas, cinco de cada. O Bestiário mostra quanto falta.", en: "Six creatures, five of each. The Bestiary shows how much is left." },
-    thanks: { pt: "Fascinante! O troll faz mesmo esse barulho? Seu nome vai na dedicatória.", en: "Fascinating! Does the troll really make that noise? Your name goes in the dedication." },
+    thanks: { pt: "Escrevi tudo duas vezes e guardei em casas diferentes. Pus o seu nome na dedicatória. Se um dia você for esquecido, vai ter sido por alguém que não leu.", en: "I wrote it all twice and keep it in two different houses. I put your name in the dedication. If you are ever forgotten, it will be by somebody who did not read." },
     reward: { gold: 260, xp: 160, items: { mana_potion: 4 } },
   },
   {
@@ -378,9 +314,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "A Coroa Partida", en: "The Broken Crown" },
     items: { crown_shard: 3, grave_flower: 3 },
     hint: { pt: "Carniçais e flores no chão, na Cripta", en: "Ghouls and flowers on the ground, in the Crypt" },
-    offer: { pt: "Um vivo, enfim. Os carniçais roeram minha coroa: traga três pedaços. E três flores de túmulo, que ninguém me deixa há duzentos anos.", en: "A living soul, at last. The ghouls gnawed my crown: bring me three shards. And three grave flowers, which nobody has left me for two hundred years." },
-    waiting: { pt: "Tenho todo o tempo do mundo. Três pedaços, três flores.", en: "I have all the time in the world. Three shards, three flowers." },
-    thanks: { pt: "Pesa menos do que eu lembrava. Leve a seda da minha mortalha. Eu insisto: não sinto frio.", en: "It weighs less than I remember. Take the silk of my shroud. I insist: I do not feel the cold." },
+    offer: { pt: "Um vivo, enfim. Os carniçais roeram minha coroa: traga três pedaços. E três flores de túmulo. Reinei quarenta anos, mandei erguer onze pontes, e ninguém me deixa uma flor. Comecei a desconfiar de que há um motivo.", en: "A living soul, at last. The ghouls gnawed my crown: bring me three shards. And three grave flowers. I reigned for forty years, I had eleven bridges built, and nobody leaves me a flower. I have begun to suspect there is a reason." },
+    waiting: { pt: "Tenho todo o tempo do mundo. É esse o castigo, se você estava em dúvida.", en: "I have all the time in the world. That is the punishment, in case you were wondering." },
+    thanks: { pt: "Pesa menos do que eu lembrava. Era de outro antes de ser minha, e nunca serviu direito. Leve a seda da minha mortalha. E a laje ali atrás, agora pode olhar.", en: "It weighs less than I remember. It was another's before it was mine, and it never sat right. Take the silk of my shroud. And that slab back there, you may look at it now." },
     reward: { gold: 200, xp: 200, materials: { silk: 10 } },
   },
   {
@@ -388,19 +324,19 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Labirinto sem Saída", en: "The Maze with No Way Out" },
     items: { minotaur_horn: 4, cyclops_eye: 1 },
     hint: { pt: "Minotauros e Ciclopes, no Deserto", en: "Minotaurs and Cyclopes, in the Desert" },
-    offer: { pt: "Amigo! Entrei neste deserto para vender tapetes e estou aqui há um mês. Quatro chifres de minotauro e um olho de ciclope pagam minha caravana de volta, e sobra para você.", en: "Friend! I came into this desert to sell rugs and I have been here a month. Four minotaur horns and one cyclops eye will pay for my caravan home, with some left for you." },
-    waiting: { pt: "Quatro chifres e um olho. Cuidado quando o minotauro abaixar a cabeça.", en: "Four horns and one eye. Beware when the minotaur lowers its head." },
-    thanks: { pt: "Que beleza de olho! Tome, este brasão veio parar nas minhas mãos. Não pergunte como.", en: "What a beautiful eye! Here, this crest came into my hands. Do not ask how." },
-    reward: { gold: 420, xp: 260, materials: { crest: 1 } },
+    offer: { pt: "Amigo! Entrei neste deserto para vender tapetes e estou aqui há dois anos. Éramos dois. Febre, coitado. Quatro chifres de minotauro e um olho de ciclope pagam minha caravana de volta. Se achar alguma coisa dele lá dentro, nem precisa trazer.", en: "Friend! I came into this desert to sell rugs and I have been here two years. There were two of us. Fever, poor man. Four minotaur horns and one cyclops eye will pay for my caravan home. If you find anything of his in there, no need to bring it." },
+    waiting: { pt: "Quatro chifres e um olho. Cuidado quando o minotauro abaixar a cabeça. E leve água. Leve mais do que acha que precisa.", en: "Four horns and one eye. Beware when the minotaur lowers its head. And take water. Take more than you think you need." },
+    thanks: { pt: "A caravana parte ao amanhecer.", en: "The caravan leaves at dawn." },
+    reward: { gold: 420, xp: 260 },
   },
   {
     id: "thistles", giver: "rurik", level: 2, after: "barn",
     title: { pt: "Risadas na Mata", en: "Laughter in the Woods" },
     items: { thistle_cap: 3 },
     hint: { pt: "Diabretes do Cardo, na Floresta dos Lobos", en: "Thistle Imps, in the Wolf Forest" },
-    offer: { pt: "Alguém ri na mata toda vez que um vigia tropeça. São os diabretes do cardo. Traga três gorros deles e eu paro de ouvir piada na guarita.", en: "Somebody laughs in the woods every time a watchman trips. It is the thistle imps. Bring me three of their caps and the jokes in the guardhouse will stop." },
+    offer: { pt: "Alguém ri na mata toda vez que um vigia cai. São os diabretes do cardo. Semana passada riram a noite inteira, e de manhã achei o motivo. Tinha dezenove anos. Traga três gorros.", en: "Somebody laughs in the woods every time a watchman falls. It is the thistle imps. Last week they laughed all night, and in the morning I found out why. He was nineteen. Bring me three caps." },
     waiting: { pt: "Três gorros. Eles correm quando apanham: não deixe.", en: "Three caps. They run when beaten: do not let them." },
-    thanks: { pt: "Agora quem ri sou eu. Estas botas eram do meu tempo de andarilho. Andam sozinhas, quase.", en: "Now I am the one laughing. These boots are from my wandering days. They nearly walk by themselves." },
+    thanks: { pt: "Achei que ia me sentir melhor. Leve estas botas. Eram dele, quase novas. A mãe pediu que alguém andasse com elas.", en: "I thought I would feel better. Take these boots. They were his, almost new. His mother asked that somebody walk in them." },
     reward: { gold: 50, xp: 45, gear: ["boots"] },
   },
   {
@@ -408,9 +344,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Caldo de Fosso", en: "Ditch Broth" },
     items: { crab_pincer: 4 },
     hint: { pt: "Caranguejos do Fosso, no Pântano", en: "Ditch Crabs, in the Swamp" },
-    offer: { pt: "O caldo da casa leva pinça de caranguejo, e o último cozinheiro que foi buscar voltou sem o chapéu. Quatro pinças, e pode ficar com um chapéu melhor que o dele.", en: "The broth of the house takes crab pincers, and the last cook who went for them came back without his hat. Four pincers, and you may have a better hat than his." },
+    offer: { pt: "O caldo da casa leva pinça de caranguejo. No ano da fome levou outras coisas, e a vila inteira comeu e ninguém perguntou. Eu também não contei. Quatro pinças, e hoje ele vai ser só caldo.", en: "The broth of the house takes crab pincers. In the year of the famine it took other things, and the whole village ate and nobody asked. I did not tell, either. Four pincers, and today it will be only broth." },
     waiting: { pt: "Quatro pinças. Andam de lado, mas chegam na frente.", en: "Four pincers. They walk sideways, but they get there first." },
-    thanks: { pt: "Isso é que é caldo! Tome: protege a cabeça e não cai na panela.", en: "Now that is a broth! Here: it guards your head and does not fall in the pot." },
+    thanks: { pt: "Prove. É só caranguejo, eu juro. Era raiz e couro de sela, naquele ano. Vi a sua cara. Couro de sela, só isso. Tome este capacete.", en: "Taste it. It is only crab, I swear. It was roots and saddle leather, that year. I saw your face. Saddle leather, nothing else. Take this helmet." },
     reward: { gold: 80, xp: 75, gear: ["helmet"] },
   },
   {
@@ -418,9 +354,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Túneis que Eu Não Cavei", en: "Tunnels I Did Not Dig" },
     items: { mole_claw: 3 },
     hint: { pt: "Toupeiras de Cascalho, na Mina Abandonada", en: "Gravel Moles, in the Abandoned Mine" },
-    offer: { pt: "Tem túnel novo na minha mina, e nenhum anão cava torto assim. São toupeiras de cascalho. Três garras, antes que o teto desça.", en: "There are new tunnels in my mine, and no dwarf digs that crooked. It is the gravel moles. Three claws, before the roof comes down." },
-    waiting: { pt: "Três garras. Se o chão tremer, pule.", en: "Three claws. If the ground shakes, jump." },
-    thanks: { pt: "Boas garras. Dão ótimos formões. Leve estas calças: joelho protegido é joelho velho.", en: "Good claws. They make fine chisels. Take these leggings: a guarded knee gets to be an old knee." },
+    offer: { pt: "Tem túnel novo na minha mina, e nenhum anão cava torto assim. São toupeiras. Três garras, antes que o teto desça. Quando a gente ouve o teto, já não adianta: eu ouvi uma vez, do lado de fora.", en: "There are new tunnels in my mine, and no dwarf digs that crooked. It is the moles. Three claws, before the roof comes down. By the time one hears the roof it is no use: I heard it once, from the outside." },
+    waiting: { pt: "Três garras. Se o chão tremer, saia da frente.", en: "Three claws. If the ground shakes, get out of the way." },
+    thanks: { pt: "Boas garras. Vou fazer escoras com isto. Leve estas calças: joelho protegido é joelho que ainda sobe escada aos duzentos.", en: "Good claws. I will make props with these. Take these leggings: a guarded knee still climbs stairs at two hundred." },
     reward: { gold: 130, xp: 120, gear: ["legs"] },
   },
   {
@@ -428,9 +364,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Luzes que Cansam", en: "Lights That Tire" },
     items: { cold_wick: 3 },
     hint: { pt: "Velas do Brejo, no Pântano", en: "Bog Candles, in the Swamp" },
-    offer: { pt: "Os viajantes seguem uma luz no brejo e chegam aqui sem forças nem para falar. Apague três velas do brejo e me traga os pavios. Depois eu acendo uma que presta.", en: "Travellers follow a light in the bog and arrive here too weak to speak. Put out three bog candles and bring me their wicks. Then I will light one worth following." },
-    waiting: { pt: "Três pavios. Não olhe muito tempo para a chama.", en: "Three wicks. Do not look at the flame too long." },
-    thanks: { pt: "Frios como eu pensava. Um peregrino deixou esta arma comigo e não voltou. Ela merece andar.", en: "Cold, as I thought. A pilgrim left this weapon with me and never returned. It deserves to travel." },
+    offer: { pt: "Os viajantes seguem uma luz no brejo e chegam aqui sem forças nem para falar. Os que chegam. Apague três velas do brejo e me traga os pavios. Eu explico depois. Se eu explicar antes, você não vai.", en: "Travellers follow a light in the bog and arrive here too weak to speak. Those who arrive. Put out three bog candles and bring me the wicks. I will explain afterwards. If I explain first, you will not go." },
+    waiting: { pt: "Três pavios. Não olhe muito tempo para a chama. Se ela parecer alguém, olhe para o outro lado.", en: "Three wicks. Do not look at the flame too long. If it looks like somebody, look the other way." },
+    thanks: { pt: "Volte quando quiser. Eu não durmo cedo.", en: "Come back whenever you like. I do not go to bed early." },
     reward: { gold: 130, xp: 130, gear: ["weapon"] },
   },
   {
@@ -438,9 +374,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Quem Come o Ferro", en: "Who Eats the Iron" },
     items: { rust_dust: 4 },
     hint: { pt: "Mariposas da Ferrugem, na Mina Abandonada", en: "Rust Moths, in the Abandoned Mine" },
-    offer: { pt: "Minhas melhores peças viram pó durante a noite. São as mariposas. Quero quatro punhados desse pó, para descobrir o que elas não comem.", en: "My best pieces turn to dust overnight. It is the moths. I want four handfuls of that dust, to find out what they will not eat." },
-    waiting: { pt: "Quatro punhados. Guarde o escudo para o fim: elas adoram um escudo erguido.", en: "Four handfuls. Save your shield for last: they love a raised one." },
-    thanks: { pt: "Descobri: elas não comem trabalho bem-feito. Fiz esta para o seu tamanho.", en: "I found out: they do not eat good work. I made this one in your size." },
+    offer: { pt: "Minhas melhores peças viram pó durante a noite. São as mariposas da ferrugem. Quero quatro punhados desse pó, para descobrir o que elas não comem.", en: "My best pieces turn to dust overnight. It is the rust moths. I want four handfuls of that dust, to find out what they will not eat." },
+    waiting: { pt: "Quatro punhados. Elas adoram um escudo erguido.", en: "Four handfuls. They love a raised shield." },
+    thanks: { pt: "Descobri. Comeram o portão que eu guardei de amostra e não tocaram no berço. O mesmo ferro, a mesma forja. Tire a sua conclusão, eu já tirei a minha. Fiz esta para o seu tamanho.", en: "I found out. They ate the gate I kept as a sample and never touched the cradle. The same iron, the same forge. Draw your own conclusion, I have drawn mine. I made this one in your size." },
     reward: { gold: 200, xp: 190, gear: ["armor"] },
   },
   {
@@ -448,9 +384,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Silêncio no Coro", en: "Silence in the Choir" },
     items: { broken_note: 3 },
     hint: { pt: "Coros de Dentes, na Cripta Esquecida", en: "Choirs of Teeth, in the Forgotten Crypt" },
-    offer: { pt: "Mandei cantar no meu enterro. Duzentos anos depois, ainda cantam, e desafinaram faz cento e noventa. Quebre três notas desse coro.", en: "I ordered singing at my burial. Two hundred years later they still sing, and they have been out of tune for a hundred and ninety. Break three notes of that choir." },
+    offer: { pt: "Mandei cantar no meu enterro, e paguei para que não parassem. Eles não pararam. Não puderam. Duzentos anos depois ainda cantam, com o que sobrou da boca. Quebre três notas desse coro. É a única ordem minha que eu queria desfazer. Bem, uma das duas.", en: "I ordered singing at my burial, and paid for it never to stop. It never did. They could not. Two hundred years later they still sing, with what is left of their mouths. Break three notes of that choir. It is the only order of mine I would undo. Well, one of the two." },
     waiting: { pt: "Três notas. Eles roubam a voz: tenha um golpe que não dependa dela.", en: "Three notes. They steal voices: have a blow that does not need one." },
-    thanks: { pt: "Ouve? Nada. Que beleza. Esta lamparina ficava ao lado do trono. A morte pesa menos perto dela.", en: "Do you hear it? Nothing. How lovely. This lamp stood beside the throne. Death weighs less near it." },
+    thanks: { pt: "Ouve? Nada. Eles me agradeceram, um por um, ao passar. Eu não esperava. Teria preferido que cuspissem. Esta lamparina ficava ao lado do trono.", en: "Do you hear it? Nothing. They thanked me, one by one, as they went by. I did not expect that. I would rather they had spat. This lamp stood beside the throne." },
     reward: { gold: 520, xp: 360, items: { lamp_amulet: 1 } },
   },
   {
@@ -458,9 +394,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Mar que Foi Embora", en: "The Sea That Left" },
     items: { living_coral: 3, bell_clapper: 1 },
     hint: { pt: "Cavaleiros de Coral e o Sino Afogado, no Recife Seco, na Ilha Partida", en: "Coral Knights and the Drowned Bell, in the Dry Reef, on the Broken Isle" },
-    offer: { pt: "Amigo! Meu avô vendia barcos na Ilha Partida. Hoje lá só tem areia, e um sino que toca sozinho. Três corais vivos e o badalo desse sino: quero saber para onde foi o mar.", en: "Friend! My grandfather sold boats on the Broken Isle. Today there is only sand there, and a bell that rings by itself. Three living corals and that bell's clapper: I want to know where the sea went." },
+    offer: { pt: "Meu avô vendia barcos na Ilha Partida. Hoje só tem areia, e um sino que toca sozinho. Três corais vivos e o badalo desse sino. Dizem que quem encosta no ouvido escuta quem ficou a bordo. Eu devo uma conversa a alguém, e estou treinando.", en: "My grandfather sold boats on the Broken Isle. Today there is only sand, and a bell that rings by itself. Three living corals and that bell's clapper. They say that whoever holds it to their ear hears those who stayed aboard. I owe somebody a talk, and I am practising." },
     waiting: { pt: "Três corais e o badalo. Se ouvir ondas, não acredite.", en: "Three corals and the clapper. If you hear waves, do not believe them." },
-    thanks: { pt: "Encoste no ouvido. Ouviu? O mar não foi embora: está escondido. Fique com a concha, ela gosta de você.", en: "Hold it to your ear. Hear that? The sea did not leave: it is hiding. Keep the shell, it likes you." },
+    thanks: { pt: "Ouviu? Não é o mar. É gente conversando baixo, esperando a maré. Ainda estão sendo educados uns com os outros. Fique com a concha. Eu não consigo.", en: "Did you hear? It is not the sea. It is people talking low, waiting for the tide. They are still being polite to each other. Keep the shell. I cannot." },
     reward: { gold: 1800, xp: 1500, items: { tide_amulet: 1 } },
   },
   {
@@ -468,9 +404,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Botânica Impossível", en: "Impossible Botany" },
     items: { glass_tine: 2, stopped_sand: 2 },
     hint: { pt: "Cervos de Vidro e Ampulhetas, no Jardim de Vidro", en: "Glass Stags and Hourglasses, in the Glass Garden" },
-    offer: { pt: "Dizem que além do recife há um jardim onde nada cresce e nada morre. Isso não cabe no meu livro! Duas pontas de galhada e dois punhados de areia parada, por favor.", en: "They say that past the reef there is a garden where nothing grows and nothing dies. That does not fit in my book! Two antler tines and two handfuls of stopped sand, please." },
-    waiting: { pt: "Duas pontas, dois punhados. E tome nota de tudo!", en: "Two tines, two handfuls. And take notes of everything!" },
-    thanks: { pt: "A areia não cai! Vou precisar de um segundo volume. Estes frascos são os mais fortes que já destilei.", en: "The sand does not fall! I will need a second volume. These bottles are the strongest I ever distilled." },
+    offer: { pt: "Além do recife há um jardim onde nada cresce e nada morre. Minha mãe está doente. Não me olhe assim, eu sei o que estou perguntando. Duas pontas de galhada e dois punhados de areia parada.", en: "Past the reef there is a garden where nothing grows and nothing dies. My mother is ill. Do not look at me like that, I know what I am asking. Two antler tines and two handfuls of stopped sand." },
+    waiting: { pt: "Duas pontas, dois punhados. Ela perguntou de você ontem. Achou que você era meu irmão.", en: "Two tines, two handfuls. She asked after you yesterday. She thought you were my brother." },
+    thanks: { pt: "Mostrei a areia a ela. Ela viu que não caía e disse: \"Guarde isso, menina. Coitado de quem fica.\" Joguei fora metade. Do resto destilei estes frascos. Beba tudo e envelheça.", en: "I showed her the sand. She saw that it did not fall and said: \"Put that away, girl. Pity whoever stays.\" I threw half of it out. From the rest I distilled these. Drink them all, and get old." },
     reward: { gold: 2600, xp: 2400, items: { great_health_potion: 5, great_mana_potion: 5 } },
   },
   {
@@ -478,9 +414,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Óleo de Lanterna", en: "Lamp Oil" },
     items: { scarab_wax: 3 },
     hint: { pt: "Escaravelhos de Bronze, no deserto e na Pirâmide do Touro", en: "Bronze Scarabs, in the desert and the Bull Pyramid" },
-    offer: { pt: "Está vendo como a cidade brilha? Sou eu. O óleo que não falha leva cera de escaravelho de bronze. Traga três e encho um frasco para você também. Solta até ferrugem velha.", en: "See how the city shines? That is me. The oil that never fails takes wax from bronze scarabs. Bring me three and I will fill a flask for you too. It loosens even old rust." },
+    offer: { pt: "Está vendo como a cidade brilha? Sou eu. O Silêncio entra primeiro pelas ruas escuras. O óleo que não falha leva cera de escaravelho de bronze. Traga três, e encho um frasco para você também. Solta até ferrugem velha.", en: "See how the city shines? That is me. The Hush comes in through dark streets first. The oil that never fails takes wax from bronze scarabs. Bring me three, and I will fill a flask for you too. It loosens even old rust." },
     waiting: { pt: "Três ceras. Bata neles com terra ou gelo: ferro só escorrega.", en: "Three lumps of wax. Hit them with earth or ice: iron just slides off." },
-    thanks: { pt: "Perfeito. Este frasco é seu: qualquer coisa emperrada vai ceder.", en: "Perfect. This flask is yours: anything stuck will give way." },
+    thanks: { pt: "Perfeito. Este frasco é seu. Dizem por aí que eu nunca perdi uma rua. Conte as lanternas: noventa e nove. Eu digo cem. Ninguém nunca contou, e eu não corrijo.", en: "Perfect. This flask is yours. They say around here that I never lost a street. Count the lamps: ninety-nine. I say a hundred. Nobody ever counted, and I do not correct them." },
     reward: { gold: 220, xp: 320, items: { strong_health_potion: 2 } },
   },
   {
@@ -488,9 +424,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "Estrada sem Sustos", en: "A Road without Scares" },
     items: { harpy_plume: 3 },
     hint: { pt: "Harpias das Dunas, no deserto em volta de Miragem", en: "Dune Harpies, in the desert around Mirage" },
-    offer: { pt: "As harpias aprenderam a cortar as cordas dos meus camelos. Traga três plumas para eu pendurar na frente: elas não chegam perto do cheiro das irmãs.", en: "The harpies have learned to cut the ropes of my camels. Bring me three plumes to hang at the front: they stay away from the smell of their sisters." },
+    offer: { pt: "As harpias aprenderam a cortar as cordas dos meus camelos. Antes levavam a carga. Agora levam quem vai em cima. Três plumas, para eu pendurar na frente: elas não chegam perto do cheiro das irmãs mortas.", en: "The harpies have learned to cut the ropes of my camels. They used to take the load. Now they take whoever is on top. Three plumes, for me to hang at the front: they stay away from the smell of dead sisters." },
     waiting: { pt: "Três plumas. Elas atiram de longe, então chegue rápido.", en: "Three plumes. They shoot from afar, so close in quickly." },
-    thanks: { pt: "Agora sim. Se cansar de areia, meu barco sabe o caminho.", en: "That is better. If you get tired of sand, my boat knows the way." },
+    thanks: { pt: "Funcionou. Elas seguem a caravana de longe e choram a noite toda, igualzinho a gente. Os camelos se acostumaram. Eu ainda não.", en: "It worked. They follow the caravan from afar and weep all night, just like people. The camels got used to it. I have not, yet." },
     reward: { gold: 260, xp: 360, items: { strong_mana_potion: 2 } },
   },
   // Three spells that gold does not buy.
@@ -499,9 +435,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "O Último Ovo", en: "The Last Egg" },
     items: { hound_ember: 6, dragon_breath: 1 },
     hint: { pt: "Cães de Cinza, nas Terras de Cinza, e o Dragão, no Covil", en: "Ash Hounds, in the Ashlands, and the Dragon, in the Lair" },
-    offer: { pt: "Isto aqui não é pedra: é um ovo. Está frio faz trinta anos, e eu não tenho coragem de jogar fora. Se ele ainda ouvir, só vai ouvir fogo de verdade. Seis brasas de cão de cinza para o ninho, e um sopro de dragão para acordar. O sopro só se tira do dragão. Vá pronto.", en: "This is no stone: it is an egg. It has been cold for thirty years, and I have not the heart to throw it away. If it still listens, it only listens to true fire. Six embers of ash hounds for the nest, and one breath of a dragon to wake it. The breath only comes out of the dragon. Go prepared." },
-    waiting: { pt: "Seis brasas e um sopro. Contra o dragão, gelo na arma e sangue frio: ande, não fique na frente dele.", en: "Six embers and one breath. Against the dragon, ice on the weapon and a cool head: move, do not stand before it." },
-    thanks: { pt: "Rachou! Olhe para ele... já escolheu você. Quando estiver sem saída, chame pelo nome: Draco.", en: "It cracked! Look at it... it has already chosen you. When there is no way out, call it by its name: Draco." },
+    offer: { pt: "Isto não é pedra: é um ovo. Tirei do ninho há trinta anos, por um preço que hoje me dá vergonha. A mãe procurou por onze dias. Está frio desde então. Seis brasas de cão de cinza para o ninho, e um sopro de dragão para acordar. Sim, daquele dragão. Eu sei o que estou pedindo.", en: "This is no stone: it is an egg. I took it from the nest thirty years ago, for a price I am ashamed of today. The mother searched for eleven days. It has been cold ever since. Six embers of ash hounds for the nest, and one dragon's breath to wake it. Yes, that dragon. I know what I am asking." },
+    waiting: { pt: "Seis brasas e um sopro. Contra o dragão, gelo na arma e sangue frio: não fique na frente dele.", en: "Six embers and one breath. Against the dragon, ice on the weapon and a cool head: do not stand before it." },
+    thanks: { pt: "Rachou. Ele cheirou o frasco com o sopro da mãe, depois cheirou a sua mão. Entendeu as duas coisas, eu acho. Mesmo assim ficou. Chame pelo nome quando não houver saída: Draco. E mereça.", en: "It cracked. It smelled the flask with its mother's breath, then it smelled your hand. It understood both, I think. It stayed all the same. Call it by its name when there is no way out: Draco. And deserve it." },
     reward: { gold: 1500, xp: 1200, art: "legend_draco" },
   },
   {
@@ -509,9 +445,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "A Mesa Posta", en: "The Laid Table" },
     items: { leviathan_scale: 5, drowned_song: 2 },
     hint: { pt: "Serpentes da Maré e Sinos Afogados, no Recife Seco, na Ilha Partida", en: "Tide Serpents and Drowned Bells, in the Dry Reef, on the Broken Isle" },
-    offer: { pt: "O barco com a mesa posta era do meu pai. O que o levou não foi tempestade: foi o Leviatã. Dizem que ele atende a quem canta a canção dos afogados vestindo as escamas dos filhos dele. Cinco escamas, duas canções. Eu não quero vingança. Quero que ele me deva um favor.", en: "The boat with the laid table was my father's. What took him was no storm: it was the Leviathan. They say it answers whoever sings the song of the drowned wearing the scales of its children. Five scales, two songs. I do not want revenge. I want it to owe me a favour." },
+    offer: { pt: "O barco com a mesa posta era da minha mãe. O que a levou não foi tempestade: foi o Leviatã. Ele atende a quem canta a canção dos afogados vestindo as escamas dos filhos dele. Cinco escamas, duas canções. Passei vinte anos querendo matar aquilo. Agora só quero olhar para ele e perguntar se foi rápido.", en: "The boat with the laid table was my mother's. What took her was no storm: it was the Leviathan. It answers whoever sings the song of the drowned wearing the scales of its children. Five scales, two songs. I spent twenty years wanting to kill it. Now I only want to look at it and ask whether it was quick." },
     waiting: { pt: "Cinco escamas e duas canções. Os sinos roubam a voz: bata antes de falar.", en: "Five scales and two songs. The bells steal voices: strike before you speak." },
-    thanks: { pt: "Ele veio. Olhou para mim, e abaixou a cabeça. Agora o favor é seu, você pagou por ele: chame Leviatã, e o mar passa.", en: "It came. It looked at me, and lowered its head. The favour is yours now, you paid for it: call Leviathan, and the sea will pass." },
+    thanks: { pt: "Ele veio. Viu as escamas em mim e soube de quem eram. Ficamos os dois ali, cada um com os seus mortos. Depois abaixou a cabeça. O favor é seu, você pagou por ele: chame Leviatã, e o mar passa.", en: "It came. It saw the scales on me and knew whose they were. We stayed there, the two of us, each with our own dead. Then it lowered its head. The favour is yours, you paid for it: call Leviathan, and the sea will pass." },
     reward: { gold: 4000, xp: 3000, art: "legend_leviathan" },
   },
   {
@@ -519,9 +455,9 @@ export const QUESTS: QuestDef[] = [
     title: { pt: "A Hora Parada", en: "The Stopped Hour" },
     items: { still_second: 4, other_face: 4 },
     hint: { pt: "Ampulhetas Vivas e Gêmeos do Espelho, no Jardim de Vidro", en: "Living Hourglasses and Mirror Twins, in the Glass Garden" },
-    offer: { pt: "Vendo magias caras, e mesmo assim guardo uma que não vendo. Ela para o tempo. Eu a usei uma vez e envelheci nove anos, porque não tinha onde guardar os segundos. Traga quatro segundos parados, e quatro faces de espelho para eles não saberem de quem são. Aí ela é sua, sem o preço que eu paguei.", en: "I sell dear spells, and still I keep one that I do not sell. It stops time. I used it once and grew nine years older, for I had nowhere to keep the seconds. Bring me four still seconds, and four faces from a mirror so that they do not know whose they are. Then it is yours, without the price I paid." },
+    offer: { pt: "Vendo magias caras, e guardo uma que não vendo. Ela para o tempo. Usei uma vez, para ficar mais um pouco ao lado de uma cama. Ganhei cinco segundos e envelheci nove anos. Traga quatro segundos parados, e quatro faces de espelho para eles não saberem de quem são. Aí ela é sua, sem o preço que eu paguei.", en: "I sell dear spells, and keep one that I do not sell. It stops time. I used it once, to stay a little longer beside a bed. I gained five seconds and grew nine years older. Bring me four still seconds, and four faces from a mirror so that they do not know whose they are. Then it is yours, without the price I paid." },
     waiting: { pt: "Quatro segundos, quatro faces. No Jardim, não confie em nada que se mexa igual a você.", en: "Four seconds, four faces. In the Garden, trust nothing that moves just like you." },
-    thanks: { pt: "Pronto. Diga Eternidade, e o mundo espera. Só não demore: ele se lembra de quem o fez esperar.", en: "There. Say Eternity, and the world waits. But do not linger: it remembers who made it wait." },
+    thanks: { pt: "Pronto. Diga Eternidade, e o mundo espera. Você vai querer usar numa cama também, um dia. Todo mundo quer. Cinco segundos não bastam. Eu usaria de novo.", en: "There. Say Eternity, and the world waits. You will want to use it beside a bed too, some day. Everybody does. Five seconds are not enough. I would do it again." },
     reward: { gold: 9000, xp: 6000, art: "legend_eternity" },
   },
 ];
@@ -529,21 +465,21 @@ export const QUESTS: QuestDef[] = [
 type ShopId = "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 /** What people say when they have no work to offer. */
 const SMALL_TALK: Record<NpcId, Text> = {
-  maren: { pt: "Descanse na fonte antes de sair. O Vale precisa de você inteiro.", en: "Rest at the fountain before you leave. The Vale needs you whole." },
-  tilda: { pt: "Quem luta de barriga vazia perde em dobro.", en: "Whoever fights on an empty stomach loses twice." },
-  ines: { pt: "Cada criatura tem um elemento que a machuca mais. Está tudo no Bestiário.", en: "Every creature has an element that hurts it more. It is all in the Bestiary." },
-  rurik: { pt: "Sul, floresta. Leste, mina. Norte, orcs. Se ficar em dúvida, corra.", en: "South, forest. East, mine. North, orcs. If in doubt, run." },
-  borin: { pt: "Bom aço não tem pressa.", en: "Good steel is never in a hurry." },
-  sela: { pt: "O pântano só engole quem tem pressa.", en: "The swamp only swallows those in a hurry." },
-  aldemar: { pt: "Reinei por quarenta anos. Morto, já faz duzentos. Este cargo é mais calmo.", en: "I reigned for forty years. I have been dead for two hundred. This post is quieter." },
+  maren: { pt: "Descanse na fonte antes de sair. O chá já está servido. Está sempre.", en: "Rest at the fountain before you leave. The tea is poured already. It always is." },
+  tilda: { pt: "Coma. Quem luta de barriga vazia luta com pressa, e quem tem pressa não volta.", en: "Eat. Whoever fights on an empty stomach fights in a hurry, and those in a hurry do not come back." },
+  ines: { pt: "Cada criatura tem um elemento que a machuca mais. Está no Bestiário. Se um dia faltar uma página, me avise: eu não vou notar.", en: "Every creature has an element that hurts it more. It is in the Bestiary. If a page is ever missing, tell me: I will not notice." },
+  rurik: { pt: "Sul, floresta. Leste, mina. Norte, orcs. O nome dela é Lia. Eu digo alto toda manhã, para o caso.", en: "South, forest. East, mine. North, orcs. Her name is Lia. I say it aloud every morning, just in case." },
+  borin: { pt: "Bom aço não tem pressa. Quem tem é quem encomenda.", en: "Good steel is never in a hurry. The ones who order it are." },
+  sela: { pt: "As pessoas me contam tudo aqui. Acham que um pântano guarda segredo. Guarda. O problema é que devolve.", en: "People tell me everything here. They think a swamp keeps secrets. It does. The trouble is that it gives them back." },
+  aldemar: { pt: "Reinei quarenta anos. Morto, já faz duzentos. Como morto, cometi menos erros.", en: "I reigned for forty years. I have been dead for two hundred. As a dead man I have made fewer mistakes." },
   nadir: { pt: "Meu barco liga Miragem ao resto do que sobrou. Diga \"navegar\" e para onde.", en: "My boat joins Mirage to the rest of what is left. Say \"sail\" and where to." },
-  brisa: { pt: "O mar aqui ainda é mar. Diga \"navegar para Miragem\", se tiver com que pagar. E se vir um barco com a mesa posta, me avise.", en: "The sea here is still a sea. Say \"sail to Mirage\", if you can pay. And if you see a boat with its table set, tell me." },
+  brisa: { pt: "O mar aqui ainda é mar. Diga \"navegar para Miragem\", se tiver com que pagar. E se vir um barco com a mesa posta, não suba. Só me avise.", en: "The sea here is still a sea. Say \"sail to Mirage\", if you can pay. And if you see a boat with its table set, do not board it. Just tell me." },
   olavo: { pt: "Leste é gelo, depois templo, depois fogo. Volte antes de esquecer por que veio.", en: "East is ice, then temple, then fire. Come back before you forget why you came." },
-  iris: { pt: "Dezenove. Por quê? Quantos anos você tem?", en: "Nineteen. Why? How old are you?" },
+  iris: { pt: "Tenho dezenove anos. Enterrei meu marido na primavera, aos oitenta e um. Casamos com a mesma idade.", en: "I am nineteen. I buried my husband in the spring, at eighty-one. We were the same age when we married." },
   menina: { pt: "Você é novo aqui! Quem esqueceu você? Eu sei o nome de todo mundo desta vila. O meu? ... Eu sabia. Se você achar, me conta?", en: "You are new here! Who forgot you? I know the name of everybody in this village. Mine? ... I used to know. If you find it, will you tell me?" },
-  zara: { pt: "Cem lanternas, uma escada e nenhum ajudante. Óleo nunca é demais.", en: "A hundred lamps, one ladder and no helper. One can never have too much oil." },
+  zara: { pt: "Cem lanternas, uma escada e nenhum ajudante. Quem apaga luz por economia nunca viu o que ela segura.", en: "A hundred lamps, one ladder and no helper. Whoever puts out a light to save oil never saw what it was holding back." },
   omar: { pt: "Pirâmide ao norte, ruínas ao sul. As duas têm uma porta que não se arromba: leia as estantes atrás de mim e depois me conte.", en: "A pyramid to the north, ruins to the south. Both have a door nobody can force: read the shelves behind me, and then tell me about it." },
-  salim: { pt: "Tapetes! Quase sem areia!", en: "Rugs! Almost free of sand!" },
+  salim: { pt: "Tapetes! Quase sem areia! Estava rindo sozinho, não repare. Aqui a gente pega o costume.", en: "Rugs! Almost free of sand! I was laughing by myself, never mind. One picks up the habit out here." },
   ...(Object.fromEntries(Object.entries(SHOPS).map(([id, shop]) => [id, shop.says])) as Record<ShopId, Text>),
 };
 
@@ -692,7 +628,7 @@ export function talkEntries(player: PlayerState, npcId: NpcId, lang: Lang): Talk
     const status = questStatus(player, quest);
     if (status === "offer") return quest.giver === npcId ? [{ quest, status, text: quest.id === "smoke" ? `${ORIGINS[player.branch].maren[lang]} ${quest.offer[lang]}` : quest.offer[lang] }] : [];
     if (status === "ready") {
-      if (receiverOf(quest) === npcId) return [{ quest, status, text: lang === "pt" ? "Você conseguiu tudo! Deixe-me ver." : "You got everything! Let me see." }];
+      if (receiverOf(quest) === npcId) return [{ quest, status, text: (FATES[quest.id]?.ask ?? BROUGHT[QUESTS.indexOf(quest) % BROUGHT.length])[lang] }];
       return quest.giver === npcId ? [{ quest, status: "active", text: lang === "pt" ? `Leve tudo a ${npcName(receiverOf(quest), lang)}.` : `Take everything to ${npcName(receiverOf(quest), lang)}.` }] : [];
     }
     if (status === "active" && (receiverOf(quest) === npcId || quest.giver === npcId)) return [{ quest, status, text: quest.waiting[lang] }];
@@ -700,7 +636,18 @@ export function talkEntries(player: PlayerState, npcId: NpcId, lang: Lang): Talk
   }).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (a.quest.chapter ?? 99) - (b.quest.chapter ?? 99));
 }
 
-export const smallTalk = (npcId: NpcId, lang: Lang): string => SMALL_TALK[npcId][lang];
+/** Whoever is no longer there, by what this character decided. */
+export const isGone = (player: Pick<PlayerState, "progress">, npcId: NpcId): boolean => fatesMade(player).some(({ option }) => option.gone === npcId);
+/** What was decided so far, oldest quest first. */
+export function fatesMade(player: Pick<PlayerState, "progress">): { quest: QuestDef; option: FateOption }[] {
+  return QUESTS.flatMap((quest) => { const option = FATES[quest.id]?.options.find(({ id }) => id === player.progress.fates?.[quest.id]); return option ? [{ quest, option }] : []; });
+}
+/** The ways out of a quest that this character can see. */
+export const fateOptions = (player: PlayerState, questId: string): FateOption[] => (FATES[questId]?.options ?? []).filter(({ needs }) => !needs || (player.progress.secrets ?? []).includes(needs));
+export function smallTalk(npcId: NpcId, lang: Lang, player?: PlayerState): string {
+  const said = player ? fatesMade(player).flatMap(({ option }) => (option.talk?.[npcId] ? [option.talk[npcId]!] : [])) : [];
+  return (said[said.length - 1] ?? SMALL_TALK[npcId])[lang];
+}
 
 /** The mark over a person's head: ready to deliver, or with work to offer. */
 export function npcMark(player: PlayerState, npcId: NpcId): "?" | "!" | null {
@@ -767,15 +714,19 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
       message: pt ? `Missão aceita: ${quest.title.pt}. ${quest.hint.pt}.` : `Quest accepted: ${quest.title.en}. ${quest.hint.en}.`,
     };
   }
+  const options = fateOptions(player, quest.id);
+  const chosen = options.find(({ id }) => id === action.pick);
+  if (status === "ready" && options.length > 0 && !chosen) return fail(`Isto pede uma decisão sua: ${options.map(({ label }, i) => `${i + 1}, ${label.pt}`).join("; ")}.`, `This asks for a decision of yours: ${options.map(({ label }, i) => `${i + 1}, ${label.en}`).join("; ")}.`);
   if (status !== "ready") return fail("Ainda falta alguma coisa para essa missão.", "Something is still missing for that quest.");
   const handed = rewardItems(player, quest);
+  for (const [id, qty] of Object.entries(chosen?.items ?? {})) handed[id] = (handed[id] ?? 0) + qty;
   for (const [id, qty] of Object.entries(handed)) {
     if (!canCarry(player, ITEMS[id], qty)) return { ok: false, player, message: overweightMessage(ITEMS[id], qty, player, lang) };
   }
   const questItems = { ...progress.questItems };
   for (const id of Object.keys(quest.items)) delete questItems[id];
   const materials = { ...progress.materials };
-  for (const [id, qty] of Object.entries(quest.reward.materials ?? {})) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) + qty;
+  for (const [id, qty] of [...Object.entries(quest.reward.materials ?? {}), ...Object.entries(chosen?.materials ?? {})]) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) + qty;
   let next: PlayerState = {
     ...player,
     inventory: Object.entries(handed).reduce((bag, [id, qty]) => addInventoryItem(bag, ITEMS[id], qty), player.inventory),
@@ -785,18 +736,20 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
       questItems,
       gathered: progress.gathered.filter((spotId) => !Object.keys(quest.items).some((id) => spotId.startsWith(`${id}_`))),
       story: { ...progress.story, [quest.id]: "done" },
+      ...(chosen ? { fates: { ...progress.fates, [quest.id]: chosen.id } } : {}),
     },
   };
   if (quest.reward.art) next = withSpecial(next, quest.reward.art);
-  next = addGoldValue(next, quest.reward.gold);
-  const grown = gainXp(next, questXp(quest), lang);
+  next = addGoldValue(next, quest.reward.gold + (chosen?.gold ?? 0));
+  const grown = gainXp(next, questXp(quest) + Math.round(((chosen?.xp ?? 0) * xpPace(quest.level)) / 10) * 10, lang);
   const done = pt ? `Missão concluída: ${quest.title.pt}! +${rewardText(quest, lang, player)}.` : `Quest complete: ${quest.title.en}! +${rewardText(quest, lang, player)}.`;
-  return { ok: true, player: grown.player, message: [done, ...grown.lines].join(" ") };
+  // The end of the quest is what one came to hear: it goes first, and stays in the journal.
+  return { ok: true, player: grown.player, message: [...(chosen ? [chosen.after[lang]] : []), quest.thanks[lang], [done, ...grown.lines].join(" ")].join("\n\n") };
 }
 
 // ---------------------------------------------------------------- saves and goals
 
-export function sanitizeStory(source: Partial<ProgressState>): Pick<ProgressState, "story" | "questItems" | "gathered"> {
+export function sanitizeStory(source: Partial<ProgressState>): Pick<ProgressState, "story" | "questItems" | "gathered" | "fates"> {
   const story: ProgressState["story"] = {};
   const saved = source.story && typeof source.story === "object" ? source.story : {};
   for (const quest of QUESTS) if (saved[quest.id] === "active" || saved[quest.id] === "done") story[quest.id] = saved[quest.id];
@@ -807,7 +760,9 @@ export function sanitizeStory(source: Partial<ProgressState>): Pick<ProgressStat
     if (wanted.has(id) && amount > 0) questItems[id] = amount;
   }
   const gathered = Array.isArray(source.gathered) ? GATHER_SPOTS.filter((spot) => source.gathered!.includes(spot.id) && wanted.has(spot.itemId)).map((spot) => spot.id) : [];
-  return { story, questItems, gathered };
+  const picked = source.fates && typeof source.fates === "object" ? source.fates : {};
+  const fates = Object.fromEntries(Object.entries(FATES).flatMap(([id, { options }]) => (story[id] === "done" && options.some((option) => option.id === picked[id]) ? [[id, picked[id]]] : [])));
+  return { story, questItems, gathered, ...(Object.keys(fates).length > 0 ? { fates } : {}) };
 }
 
 /** Where the main story stands, in one line. */

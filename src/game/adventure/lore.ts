@@ -1,4 +1,5 @@
 import { CHRONICLES, ORIGINS, TALES, type Chronicle, type Tale, type When } from "../content/lore";
+import { fatesMade } from "./story";
 import type { Lang, PlayerState } from "../types";
 
 /** When each piece of the story is told. The words are in content/lore.ts. */
@@ -15,7 +16,7 @@ export const tellTale = (player: PlayerState, id: string): PlayerState => (TALES
 export const sanitizeTales = (raw: unknown[]): string[] => TALES.filter(({ id }) => raw.includes(id)).map(({ id }) => id);
 export function taleText(player: PlayerState, tale: Tale, lang: Lang): string[] {
   const origin = ORIGINS[player.branch];
-  return [...tale.text.map((part) => part[lang]), ...(tale.own ? [origin[tale.own][lang]] : [])];
+  return [...tale.text.map((part) => part[lang]), ...(tale.epilogue ? fatesMade(player).map(({ option }) => option.later[lang]) : []), ...(tale.own ? [origin[tale.own][lang]] : [])];
 }
 export const chronicleOpen = (player: PlayerState, entry: Chronicle): boolean => !entry.when || holds(player, entry.when);
 export const chronicleSecret = (player: PlayerState, entry: Chronicle): boolean => entry.secret !== undefined && holds(player, entry.secret.when);

@@ -2,7 +2,7 @@ import { SellSpoils } from "./SellSpoils";
 import { GRADES, gradeOf } from "../content/drops";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ItemIcon, MaterialIcon, MonsterPicture } from "../art/icons";
 import { goldFromStacks } from "../player/coins";
 import { CLASS_NAMES, LORE } from "../content/creatures";
@@ -145,6 +145,7 @@ export function JourneyModal({
     </button>
   );
 
+  const [toldQuest, setToldQuest] = useState<string | null>(null);
   const story = () => {
     const done = QUESTS.filter((quest) => quest.chapter && questStatus(player, quest) === "done").length;
     const chapters = QUESTS.filter((quest) => quest.chapter);
@@ -156,7 +157,11 @@ export function JourneyModal({
         <div key={quest.id} className={`journey-row story-row is-${status}`} data-testid={`quest-${quest.id}`}>
           <div className="story-mark">{status === "done" ? "✓" : (quest.chapter ?? (running ? "•" : mystery ? "–" : "!"))}</div>
           <div className="journey-copy">
-            <strong>{mystery && quest.chapter ? "???" : quest.title[lang]}</strong>
+            {status === "done" ? (
+              <button type="button" className="chronicle-title" aria-expanded={toldQuest === quest.id} data-testid={`retell-${quest.id}`} onClick={() => setToldQuest(toldQuest === quest.id ? null : quest.id)}>{quest.title[lang]}</button>
+            ) : <strong>{mystery && quest.chapter ? "???" : quest.title[lang]}</strong>}
+            {status === "done" && toldQuest === quest.id ? <p className="retold">{npcName(quest.giver, lang)}: {quest.offer[lang]}</p> : null}
+            {status === "done" && toldQuest === quest.id ? <p className="retold">{npcName(quest.receiver ?? quest.giver, lang)}: {quest.thanks[lang]}</p> : null}
             {status === "done" ? <span className="journey-reward">{pt ? "Concluída" : "Done"}</span> : null}
             {mystery ? <span className="journey-reward">{pt ? "Nível" : "Level"} {quest.level}</span> : null}
             {status === "offer" ? <span className="journey-reward">{pt ? "Fale com" : "Talk to"} {npcName(quest.giver, lang)}</span> : null}
@@ -475,7 +480,7 @@ export function JourneyModal({
           <div className="journey-notice">{pt ? "Volte a uma cidade para negociar." : "Return to a city to do business."}</div>
         ) : null}
         <div className="journey-list">
-          {tab === "story" ? story() : tab === "chronicles" ? <ChronicleTab player={player} lang={lang} /> : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? <WorkshopTab player={player} lang={lang} inVillage={inVillage} stats={(item) => itemStats(item, player, lang)} onAction={onAction} /> : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
+          {tab === "story" ? story() : tab === "chronicles" ? <ChronicleTab player={player} lang={lang} onAction={onAction} /> : tab === "contracts" ? contracts() : tab === "gather" ? <GatherTab player={player} lang={lang} onAction={onAction} /> : tab === "craft" ? <WorkshopTab player={player} lang={lang} inVillage={inVillage} stats={(item) => itemStats(item, player, lang)} onAction={onAction} /> : tab === "forge" ? forge() : tab === "shop" ? shop() : tab === "items" ? <ItemsTab player={player} lang={lang} stats={(item) => itemStats(item, player, lang)} /> : tab === "news" ? news() : bestiary()}
         </div>
       </div>
     </div>

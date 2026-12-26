@@ -582,6 +582,8 @@ export interface ProgressState {
   tales?: string[];
   /** Steps of the mysteries already taken, and cities already seen (adventure/mysteries.ts). */
   secrets?: string[];
+  /** Decisions made at the end of quests: the quest, and which way (content/fates.ts). */
+  fates?: Record<string, string>;
   crafts?: Partial<Record<CraftId, number>>;
   /** Best tool made for each trade, from 1 to 5. */
   tools?: Partial<Record<TradeId, number>>;
@@ -651,7 +653,7 @@ export type JourneyAction =
   /** Everything in the bag of spoils at once. */
   | { type: "sell_spoils" };
 
-export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string };
+export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string; /** What was decided, when it asks for a decision. */ pick?: string };
 
 export type JourneyTab = "story" | "chronicles" | "contracts" | "gather" | "craft" | "forge" | "shop" | "bestiary" | "items" | "news";
 
@@ -840,6 +842,7 @@ export interface GameState {
 export type GameAction =
   | JourneyAction
   | QuestAction
+  | { type: "case_solve"; id: string; answers: Record<string, string> }
   | { type: "move"; dir: Direction; steps: number; /** Middle of a held walk: nothing to say or log. */ quiet?: boolean }
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
@@ -946,5 +949,6 @@ export type ParsedCommand =
   | { type: "journey_open"; tab: JourneyTab }
   | { type: "npc_talk"; query: string }
   | { type: "quest_next" }
+  | { type: "fate_pick"; way: number }
   | { type: "music_set"; on: boolean }
   | GameAction;

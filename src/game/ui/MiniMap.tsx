@@ -6,7 +6,7 @@ import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isRoom, isTurned } from "../
 import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { questPrey, wayToQuest } from "../adventure/guide";
-import { npcMark, visibleSpots } from "../adventure/story";
+import { isGone, npcMark, visibleSpots } from "../adventure/story";
 import { fogOver } from "../art/fog";
 import { isSeen } from "../adventure/explore";
 import type { GameState, Lang } from "../types";
@@ -54,7 +54,7 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     if (!under) {
       for (const spot of visibleSpots(player)) if (isSeen(player, spot.x, spot.y)) dot(spot.x, spot.y, "#7be08a", 4);
       for (const npc of NPCS) {
-        if (!isSeen(player, npc.x, npc.y)) continue;
+        if (!isSeen(player, npc.x, npc.y) || isGone(player, npc.id)) continue;
         const shop = SHOPS[npc.id];
         if (shop) {
           const side = Math.min(20, CELL * 2);

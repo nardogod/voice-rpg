@@ -356,6 +356,8 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   // Before chat: "falar com Borin" is a visit, not a message to the world.
   const talkMatch = norm.match(/^(?:falar com|conversar com|talk to|speak to|speak with) (?:o |a |the )?(.+)$/);
   if (talkMatch && findNpc(talkMatch[1])) return { type: "npc_talk", query: talkMatch[1] };
+  const choice = norm.match(/^(?:escolher|escolho|decidir|decido|fico com|choose|i choose)(?: a| o)?(?: opcao| option)? (um|uma|dois|duas|tres|primeir[ao]|segund[ao]|terceir[ao]|one|two|three|first|second|third|[123])$/)?.[1];
+  if (choice) return { type: "fate_pick", way: /^(?:um|uma|prim|one|first|1)/.test(choice) ? 0 : /^(?:do|du|seg|two|second|2)/.test(choice) ? 1 : 2 };
   if (/^(?:conversar|falar|talk)$/.test(norm)) return { type: "npc_talk", query: "" };
   if (/^(?:aceitar|entregar|aceitar (?:a )?missao|entregar (?:a )?missao|entregar itens|accept|deliver|accept quest|deliver quest|turn in)$/.test(norm)) return { type: "quest_next" };
   const musicMatch = norm.match(/^(ligar|tocar|desligar|parar|tirar|play|start|stop|mute) (?:a |the )?(?:musica|music)$/);

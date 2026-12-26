@@ -54,7 +54,6 @@ export function useGameState() {
   const [starterName, setStarterName] = useState<string>("");
   const [starterError, setStarterError] = useState<string>("");
   const [starterBranch, setStarterBranch] = useState<BranchId>("guardian");
-  const [showVocSwitch, setShowVocSwitch] = useState<boolean>(false);
   const [accountDraft, setAccountDraft] = useState<string>("");
   const [profileDraft, setProfileDraft] = useState<string>("");
   const [newProfileName, setNewProfileName] = useState<string>("");
@@ -289,8 +288,6 @@ export function useGameState() {
     chatOpen,
     chatDraft,
     setChatDraft,
-    setShowVocSwitch,
-    showVocSwitch,
     levelUpBanner,
     handsFree,
     cmdText,
