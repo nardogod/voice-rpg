@@ -9,6 +9,7 @@ import { CLASS_NAMES, LORE } from "../content/creatures";
 import { CRAWL_LIST } from "../adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../content/data";
 import { giftLines } from "../player/mastery";
+import { shotCost } from "../battle/might";
 import { NEWS } from "../content/news";
 import { ItemsTab } from "./ItemsTab";
 import { ELEMENT_NAMES, elementTips } from "../combat/elements";
@@ -68,6 +69,7 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
     item.atkBonus ? `ATK +${item.atkBonus}` : "",
     item.spellBonus ? `MAG +${item.spellBonus}` : "",
     item.power ? `${powerName(player)} +${item.power}` : "",
+    shotCost(item) ? `${shotCost(item)} ${lang === "pt" ? "mana por tiro" : "mana a shot"}` : "",
     item.manaRegen ? `+${item.manaRegen} MP/2 s` : "",
     item.stun ? `${lang === "pt" ? "Atordoa" : "Stuns"} ${stunChance(player, item)}%` : "",
     ...Object.entries(item.resist ?? {}).map(([element, share]) => `${lang === "pt" ? "Resiste a" : "Resists"} ${ELEMENT_NAMES[element as DamageElement][lang].toLowerCase()} ${share}%`),

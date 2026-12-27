@@ -117,6 +117,15 @@ for (const branch of CLASSES) {
   const least = Math.min(...[1, 3, 5, 10, 20].map((level) => at(level, true) / at(level, false)));
   check(least >= 2, `${branch}: an armed hand strikes at least twice as hard as a bare one`, least);
 }
+// A shot drinks mana and teaches magic; without mana a spark is left.
+{
+  const base = scene("elemental", [["orc", 3, 0]]);
+  const shoot = (mana: number) => { const s = { ...base, player: { ...base.player, mana, maxMana: 0 }, monsters: base.monsters.map((m) => ({ ...m, hp: 9999, maxHp: 9999 })) }; return run(aimAt(s, "f0", 1000, env).state, 1000, 4500); };
+  const [full, empty] = [shoot(500), shoot(0)];
+  const learned = (s: GameState) => s.player.skills.magic.level * 1e6 + s.player.skills.magic.tries;
+  check(full.s.player.mana < 500 && learned(full.s) > learned(base), "a wand drinks mana and teaches magic", full.s.player.mana);
+  check(empty.s.monsters[0].hp < 9999 && empty.s.monsters[0].hp > full.s.monsters[0].hp && learned(empty.s) === learned(base), "without mana only a spark is left, and nothing is learned");
+}
 // The mouse: a spell goes where it points, and in reach of the arm.
 {
   const s = scene("elemental", [["orc", 5, 0], ["wolf", -4, 0]], 20);

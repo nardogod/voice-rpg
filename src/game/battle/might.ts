@@ -2,7 +2,7 @@ import { gearResist, incomingDamage, spellPowerBonus } from "../combat/stats";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
 import { forgeLevel } from "../player/progress";
 import { perkSum } from "../player/mastery";
-import type { BranchId, DamageElement, PlayerState } from "../types";
+import type { BranchId, DamageElement, ItemDef, PlayerState } from "../types";
 
 /**
  * How strong a blow is. Monsters set the scale: a character dressed for the level brings one of the same
@@ -96,6 +96,11 @@ export function handOf(player: PlayerState, luck: number, beast = false): number
   if (family === "magic") return (between(HEALTH, player.level) / 14) * 0.6 * worth * (1 + forgeLevel(player, weapon) * 0.04) * (1 + perkSum(player, "spell") / 100) + early;
   return own * (0.25 + 0.75 * worth) + early;
 }
+
+/** Mana of one shot of a wand or a rod: the great ones drink more. Nothing else asks for mana to strike. */
+export const shotCost = (weapon: ItemDef | null | undefined): number => (weapon?.weaponFamily === "wand" || weapon?.weaponFamily === "rod" ? 1 + Math.floor((weapon.minLevel ?? 1) / 7) : 0);
+/** What is left of a shot without mana: a spark, so that nobody stands there with nothing to do. */
+export const SPARK = 0.35;
 
 /** What a monster's blow takes from the player. */
 export function blowOn(player: PlayerState, attack: number, element?: DamageElement): number {

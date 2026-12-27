@@ -28,7 +28,7 @@ export interface Pet { id: string; art: string; look: string; x: number; y: numb
 /** Something already on its way: a spell that falls, a jump of a chain, or the trick of a monster. */
 export type Coming =
   | { id: number; at: number; kind: "land"; art: string; x: number; y: number }
-  | { id: number; at: number; kind: "hit"; art: string; uid: string; from: { x: number; y: number }; plain?: boolean; visit?: boolean }
+  | { id: number; at: number; kind: "hit"; art: string; uid: string; from: { x: number; y: number }; plain?: boolean; /** A shot without mana. */ dry?: boolean; visit?: boolean }
   | { id: number; at: number; kind: "trick"; uid: string; trick: Trick; x: number; y: number; angle: number };
 export interface Trick { shape: "around" | "line" | "cone" | "rain"; reach: number; power: number; does?: "burn" | "root" | "poison" | "mute" | "sap" | "drain" | "dispel"; dash?: boolean; boom?: boolean; magic?: boolean }
 

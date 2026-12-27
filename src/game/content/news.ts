@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-wand-mana",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "O tiro da varinha treina magia", en: "Wand shots teach magic" },
+    groups: [
+      {
+        title: { pt: "Varinhas e cajados", en: "Wands and rods" },
+        lines: {
+          pt: ["Cada tiro gasta um pouco de mana, e a mana gasta sobe o seu nível de magia. As mais fortes gastam mais: de 1 a 5.", "Sem mana sai só uma faísca fraca, que não treina."],
+          en: ["Each shot spends a little mana, and the mana spent raises your magic level. Stronger ones spend more: from 1 to 5.", "Without mana only a weak spark comes out, and it teaches nothing."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-armed-hand",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "A arma na mão conta", en: "The weapon in hand counts" },

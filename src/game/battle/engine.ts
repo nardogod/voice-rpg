@@ -10,7 +10,7 @@ import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type GiftKind } from "./arts";
-import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, spellForce, swingForce, unitOf } from "./might";
+import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf } from "./might";
 import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { lineOf, natureOf } from "./temper";
 import type { DamageElement, Direction, GameState, Lang, MapMonster, PerkKind, PlayerState } from "../types";
@@ -525,7 +525,7 @@ function arrive(r: Round, c: Coming): void {
   if (c.kind === "hit") {
     const m = r.get(c.uid);
     if (!m) return;
-    if (c.plain) { const raw = handOf(r.p, r.env.random(), Boolean(r.form)) * (TURN / 1800) * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? 1.2 : 1) * swingForce(r.p) * (r.form ? r.form.gives * r.form.bite : 1) * (guarding(r.p) ? GUARD_GIVES : 1) * (1 + (perkSum(r.p, "basic") + (r.form ? perkSum(r.p, "form") : 0)) / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); if (r.form?.sweep) for (const other of r.around(r.p, 2.2)) if (other.uid !== c.uid && r.b.foes[other.uid]) r.harm(other.uid, raw * 0.7, "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
+    if (c.plain) { const raw = handOf(r.p, r.env.random(), Boolean(r.form)) * (c.dry ? SPARK : 1) * (TURN / 1800) * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? 1.2 : 1) * swingForce(r.p) * (r.form ? r.form.gives * r.form.bite : 1) * (guarding(r.p) ? GUARD_GIVES : 1) * (1 + (perkSum(r.p, "basic") + (r.form ? perkSum(r.p, "form") : 0)) / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); if (r.form?.sweep) for (const other of r.around(r.p, 2.2)) if (other.uid !== c.uid && r.b.foes[other.uid]) r.harm(other.uid, raw * 0.7, "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
     if (c.visit) { const spot = r.beside(m); if (spot) { r.leap(spot); r.hero({ facing: turnOf(r.p, m) }); } }
     r.strike(c.uid, artFor(r.p, c.art));
   } else if (c.kind === "land") {
@@ -613,7 +613,10 @@ function hands(r: Round): void {
   if (apart <= reach + 0.05 && seen && b.swing <= now && (b.foes[foe.uid] || b.chase === foe.uid)) {
     b.swing = now + TURN * (r.on("haste") ? 0.6 : 1) * (form?.swing ?? 1);
     b.buffs.hide = 0;
-    const trained = trainWeaponSkill(r.p, r.env.lang);
+    // A wand drinks mana with each shot, and the mana spent teaches magic. Claws need none.
+    const cost = form ? 0 : shotCost(r.p.equippedWeapon);
+    const dry = cost > r.p.mana;
+    const trained = cost > 0 && !dry ? trainMagic({ ...r.p, mana: r.p.mana - cost }, cost, r.env.lang) : trainWeaponSkill(r.p, r.env.lang);
     r.s.player = trained.player;
     for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
     if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
@@ -621,7 +624,7 @@ function hands(r: Round): void {
     r.tell({ kind: "swing", to: { x: foe.x, y: foe.y } });
     const ms = reach > 2 ? 80 + apart * 40 : 120;
     if (reach > 2) r.tell({ kind: "bolt", from: { x: r.p.x, y: r.p.y }, to: foe, element: r.p.equippedWeapon?.element ?? "physical", color: "#ffe9b0", ms });
-    r.after(ms, { kind: "hit", art: "vita", uid: foe.uid, from: { x: r.p.x, y: r.p.y }, plain: true });
+    r.after(ms, { kind: "hit", art: "vita", uid: foe.uid, from: { x: r.p.x, y: r.p.y }, plain: true, ...(dry ? { dry } : {}) });
   }
 }
 
