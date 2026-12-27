@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-new-look",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "O mundo inteiro de cara nova", en: "The whole world, looking new" },
+    groups: [
+      {
+        title: { pt: "Tudo em 3D no computador", en: "All in 3D on a computer" },
+        lines: {
+          pt: ["Heróis, moradores e todas as criaturas têm corpo: andam, correm, atacam, sentem o golpe e caem no chão quando morrem.", "A armadura, o elmo, a arma e o escudo que você veste aparecem no personagem, nas cores de cada item.", "Casas, árvores, pedras, água e chão novos em todas as terras, nas cavernas e nas masmorras.", "O bestiário, as conversas e a caça AFK mostram os mesmos corpos do mapa."],
+          en: ["Heroes, townsfolk and every creature have a body: they walk, run, strike, flinch and fall when they die.", "The armour, helmet, weapon and shield you wear show on your character, in the colours of each item.", "New houses, trees, rocks, water and ground in every land, in caves and in dungeons.", "The bestiary, the talks and the AFK hunt show the same bodies as the map."],
+        },
+      },
+      {
+        title: { pt: "O que não mudou", en: "What did not change" },
+        lines: {
+          pt: ["Mapa, missões, magias, níveis, itens e o seu personagem estão como você deixou.", "No celular o jogo continua com o visual clássico, que é mais leve. No computador ele também está em Menu, Visual."],
+          en: ["Map, quests, spells, levels, items and your character are as you left them.", "Phones keep the classic look, which is lighter. On a computer it is also under Menu, Look."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-hunt-together",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Caçar em grupo, agora direito", en: "Hunting together, done right" },

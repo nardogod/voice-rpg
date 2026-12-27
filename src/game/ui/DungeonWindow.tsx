@@ -4,9 +4,9 @@ import {
   foesOf, formatHuntClock, healthPotionsOf, huntElapsedMs, huntIsOver, huntRemainingMs, huntRuns, manaPotionsOf, routesOpen, tripForecast, tripLevel, tripPrize,
 } from "../adventure/dungeons";
 import type { DungeonDef, Trip } from "../adventure/dungeons";
+import { openBooth } from "../art/booth";
+import { cast } from "../art/cast/studio";
 import { STAGE, drawArena, type Scene } from "../art/arena";
-import { beastSitting, cast, heroSitting } from "../art/cast";
-import { whenReady } from "../art/cast/studio";
 import { ItemIcon, MaterialIcon, MonsterPicture } from "../art/icons";
 import { PixelText } from "../art/pixelSvg";
 import { ITEMS, MONSTERS } from "../content/data";
@@ -29,12 +29,7 @@ function Arena({ player, dungeon, route, share }: { player: PlayerState; dungeon
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Omit<Scene, "share"> & { share: (() => number) | null }>(null!);
   scene.current = { dungeon, route, gear: player.equipment, body: { branch: player.branch, girl: player.girl }, share };
-  // The figures on the stage are carved before the rest of the world.
-  useEffect(() => {
-    if (!cast.on) return;
-    whenReady(heroSitting(player.equipment, "east", "idle", 0, { branch: player.branch, girl: player.girl }), () => undefined);
-    for (const id of new Set(foesOf(dungeonById(dungeon), route))) whenReady(beastSitting(id, 0, true), () => undefined);
-  }, [dungeon, route, player.equipment, player.branch, player.girl]);
+  useEffect(() => { if (cast.on) void openBooth().catch(() => undefined); }, []);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");
     if (!ctx) return;

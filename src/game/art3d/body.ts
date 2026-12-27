@@ -346,12 +346,28 @@ export class Body3 {
     this.wear(act.flash, act.gold, act.alpha);
   }
 
+  /** Holds still at one moment of a move, for a picture. */
+  pose(move: "idle" | "strike", at: number, face: number): void {
+    const name = this.clip(move);
+    const act = name ? this.acts.get(name) : undefined;
+    this.mixer?.stopAllAction();
+    if (act) { act.reset().setEffectiveWeight(1).play(); act.time = act.getClip().duration * Math.min(0.98, at); }
+    this.mixer?.update(0);
+    this.shape();
+    const lunge = !act && move === "strike" ? Math.sin(at * Math.PI) : 0;
+    this.inner.position.set(0, (this.plan.lift ?? 0) + this.rise, lunge * 0.25);
+    this.inner.rotation.x = lunge * 0.42;
+    this.group.rotation.y = face;
+    this.shade.visible = false;
+    this.wear(0, false, 1);
+  }
+
   private wear(flash: number, gold: boolean, alpha: number): void {
     for (const wear of this.wears) {
       const faint = alpha < 0.98 || Boolean(this.plan.ghost);
       if (wear.transparent !== faint) { wear.transparent = faint; wear.needsUpdate = true; }
       wear.opacity = this.plan.ghost ? 0.74 * alpha : alpha;
-      if (flash > 0) { wear.emissive.set(gold ? 0xffb020 : 0xffe8d8); wear.emissiveIntensity = flash * (gold ? 1 : 0.8); }
+      if (flash > 0) { wear.emissive.set(gold ? 0xffb020 : 0xffe8d8); wear.emissiveIntensity = flash * (gold ? 0.9 : 0.5); }
       else if (this.plan.ghost) { wear.emissive.set(this.plan.ghost); wear.emissiveIntensity = 0.28; }
       else wear.emissiveIntensity = 0;
     }

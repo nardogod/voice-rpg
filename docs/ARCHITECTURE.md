@@ -591,3 +591,12 @@ Only the 2.5D picture (computers) has it; phones keep the classic drawings. `cas
 ## The AFK window
 
 `ui/DungeonWindow.tsx`: plan, journey and report. `tripForecast` gives the averages with the potions in the bag. The totals of a running journey come from `claimHunt` on the present moment, which is safe because the luck is fixed by the seed; `report.trail` has one letter per dungeon (won, lost, rare). `art/arena.ts` draws the stage; it is only a picture, and the health bars there are not rules.
+
+## The 3D picture (computers)
+
+`src/game/art3d/` draws the land and everybody in it with three.js; the 2D canvas over it keeps bars, numbers and names.
+- `models.ts` loads `public/albion/*.glb` (CC0 models by KayKit and Quaternius, packed with meshopt); beasts are fetched when first met.
+- `plans.ts` says who looks like what: heroes by their equipment, monsters by their id. A new monster needs an entry in `PLANS`.
+- `body.ts` is one body with its moves; `stand.ts` and `things.ts` are doors, fires, chests and trees being felled.
+- `land.ts`, `floor.ts` and `wild.ts` are the ground, rocks, houses and plants of one screen of land; `photo.ts` takes the portraits of the windows.
+Phones use the classic picture and never download the models.

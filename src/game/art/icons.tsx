@@ -1,7 +1,6 @@
 import { MATERIAL_VISUALS, buildItemIcon, buildSlotIcon } from "./itemIcons";
 import { monsterSprite } from "./sprites";
 import { solidUrl } from "./solid";
-import { beastSitting } from "./cast";
 import { Likeness } from "./Likeness";
 import type { Pix } from "./pixelArt";
 import type { ItemDef, MaterialId } from "../types";
@@ -16,7 +15,7 @@ function flatUrl(pix: Pix): string {
 }
 
 export function MonsterPicture({ id, size }: { id: string; size: number }) {
-  return <Likeness of={beastSitting(id, 0, false)} old={() => monsterSprite(id, 0, false)} className="monster-portrait" width={size} height={size} />;
+  return <Likeness who={{ beast: id }} old={() => monsterSprite(id, 0, false)} className="monster-portrait" width={size} height={size} />;
 }
 
 export function PixImage({ pix, size, className, item }: { pix: Pix | HTMLCanvasElement; size: number; className: string; item?: string }) {

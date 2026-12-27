@@ -2,7 +2,6 @@ import type { SVGProps } from "react";
 import type { Pix } from "./pixelArt";
 import { textPix } from "./pixelFont";
 import { characterSprite, type Body } from "./sprites";
-import { heroSitting } from "./cast";
 import { Likeness } from "./Likeness";
 import type { EquipmentState } from "../types";
 
@@ -43,5 +42,5 @@ export function PixelText({ text, color = "#f4d58a", scale = 2 }: { text: string
 
 export function CharacterPortrait({ equipment, body }: { equipment: EquipmentState; body?: Body }) {
   const { branch, girl } = body ?? {};
-  return <Likeness of={heroSitting(equipment, "south", "idle", 0, { branch, girl })} old={() => characterSprite(equipment, "south", "idle", 0, { branch, girl })} className="character-portrait" height={84} />;
+  return <Likeness who={{ gear: equipment, body: { branch, girl }, cape: 0 }} old={() => characterSprite(equipment, "south", "idle", 0, { branch, girl })} className="character-portrait" height={84} />;
 }

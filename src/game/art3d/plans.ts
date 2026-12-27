@@ -97,7 +97,7 @@ const heroes = new Map<string, Plan>();
 /** Anybody in clothes. The armour says which body, the items lend their colours. */
 export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?: string): Plan {
   const branch = body.branch ?? "guardian";
-  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => item?.id ?? "").join()}|${branch}${body.girl ? "g" : ""}${body.beard ? "b" : ""}${cape}${ghost ?? ""}`;
+  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.girl ? "g" : ""}${body.beard ? "b" : ""}${cape}${ghost ?? ""}`;
   const known = heroes.get(key);
   if (known) return known;
   const make = gear.armor?.make ?? (gear.armor?.visual.shape === "robe" ? "cloth" : gear.armor?.visual.shape === "armor" && gear.armor.visual.finish ? "plate" : gear.armor ? "leather" : branch === "guardian" ? "leather" : ["elemental", "curse", "classic", "naturalist"].includes(branch) ? "cloth" : "leather");

@@ -1,11 +1,10 @@
-import { npcSitting } from "../art/npcArt";
 import { Likeness } from "../art/Likeness";
 import { useEffect } from "react";
 import { ITEMS, type NpcId } from "../content/data";
 import { SHOPS } from "../content/shops";
 import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
 import { buildItemIcon } from "../art/itemIcons";
-import { npcSprite } from "../art/npcArt";
+import { npcSprite, npcWho } from "../art/npcArt";
 import { QUEST_ITEMS, npcName, questParts, rewardText, fateOptions, isGone, smallTalk, talkEntries } from "../adventure/story";
 import type { Lang, MaterialId, GameAction, PlayerState } from "../types";
 
@@ -48,7 +47,7 @@ export function TalkWindow({
     <div className="map-overlay talk-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="map-modal talk-modal" data-testid="talk-window" role="dialog" aria-modal="true" aria-label={npcName(npcId, lang)}>
         <div className="talk-head">
-          {gone ? null : <Likeness of={npcSitting(npcId, 0)} old={() => npcSprite(npcId, 0)} width={64} height={64} className="monster-portrait" />}
+          {gone ? null : <Likeness who={npcWho(npcId)} old={() => npcSprite(npcId, 0)} width={64} height={64} className="monster-portrait" />}
           <strong>{gone && !notice ? (pt ? "Uma cadeira vazia" : "An empty chair") : npcName(npcId, lang)}</strong>
           <button type="button" className="btn btn-compact" data-testid="talk-close" onClick={onClose}>
             {pt ? "Fechar" : "Close"}

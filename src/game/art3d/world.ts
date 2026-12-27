@@ -236,7 +236,6 @@ export class World3 {
     this.camera.lookAt(cx + qx, 0, cz + qy);
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
-    if (this.frame % 5 === 0) (window as unknown as { __gl: unknown }).__gl = { calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles, pieces: pieces.length };
   }
 
   drop(): void {

@@ -4,6 +4,9 @@ import type { Body } from "./figures/dress";
 import { hash, mix, smoothNoise } from "./pixelArt";
 import { tallOf, wideOf } from "./sprite";
 import { characterSprite, monsterSprite } from "./sprites";
+import { booth } from "./booth";
+import { cast } from "./cast/studio";
+import type { Shot } from "../art3d/photo";
 
 /** The little stage of the AFK hunt: the place, the character and who waits there. While the character is away the fight goes on. */
 export const STAGE = { w: 640, h: 190, floor: 164 };
@@ -82,14 +85,27 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: Scene, now: numb
     ctx.drawImage(sprite, x - w / 2, y - h, w, h);
     ctx.filter = "none"; ctx.globalAlpha = 1;
   };
+  /** The bodies of the map on this stage; the small drawings where that look is off. */
+  const stand = (shot: Shot, old: () => HTMLCanvasElement, x: number, y: number, size: number, alpha = 1, white = 0) => {
+    if (!cast.on) { put(old(), x, y, size, alpha, white); return; }
+    const photo = booth.current?.snap(shot);
+    if (!photo) return;
+    const w = photo.span * 27 * size;
+    ctx.globalAlpha = alpha * 0.45; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(x, y - 2, Math.min(46, w * 0.22), 6, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.filter = `brightness(${1.1 + white})`;
+    ctx.drawImage(photo.canvas, x - w / 2, y - w * 0.89, w, w);
+    ctx.filter = "none"; ctx.globalAlpha = 1;
+  };
+  const hero = { gear, body, cape: 0 };
   const beat = still ? 0 : Math.floor(now / 520) % 2;
   const bar = (x: number, y: number, part: number, color: string) => { ctx.fillStyle = "#0b0908"; ctx.fillRect(x - 25, y, 50, 6); ctx.fillStyle = color; ctx.fillRect(x - 24, y + 1, 48 * Math.max(0, Math.min(1, part)), 4); };
   const { floor } = STAGE;
   const SIZE = 1.9;
   if (share === null) {
-    put(characterSprite(gear, "east", beat ? "breathe" : "idle", 0, body), 150, floor, SIZE);
+    stand({ who: hero, face: 1.1, at: beat * 0.5 }, () => characterSprite(gear, "east", beat ? "breathe" : "idle", 0, body), 150, floor, SIZE);
     const step = Math.min(92, 390 / foes.length);
-    foes.forEach((id, i) => put(monsterSprite(id, beat, true), 300 + step * i, floor - (i % 2) * 14, SIZE * (i === foes.length - 1 ? 1.12 : 0.95)));
+    foes.forEach((id, i) => stand({ who: { beast: id }, face: -0.9, at: beat * 0.5 }, () => monsterSprite(id, beat, true), 300 + step * i, floor - (i % 2) * 14, SIZE * (i === foes.length - 1 ? 1.12 : 0.95)));
     return;
   }
   const at = Math.min(foes.length - 1, Math.floor(share * foes.length));
@@ -99,10 +115,10 @@ export function drawArena(ctx: CanvasRenderingContext2D, scene: Scene, now: numb
   const lunge = (from: number) => { const k = (t - from) / 0.26; return k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0; };
   const [mine, theirs] = [lunge(0.02), lunge(0.52)];
   const swing = mine > 0 ? (["swing0", "swing1", "swing2", "swing3"] as const)[Math.min(3, Math.floor(((t - 0.02) / 0.26) * 4))] : beat ? "breathe" : "idle";
-  foes.slice(at + 1).forEach((id, i) => put(monsterSprite(id, beat, true), 440 + i * 62, floor - 20 + (i % 2) * 8, SIZE * 0.72, 0.5));
+  foes.slice(at + 1).forEach((id, i) => stand({ who: { beast: id }, face: -0.9, at: beat * 0.5 }, () => monsterSprite(id, beat, true), 440 + i * 62, floor - 20 + (i % 2) * 8, SIZE * 0.72, 0.5));
   const [hx, fx] = [240 + mine * 26 - theirs * 5, 345 - theirs * 26 + mine * 6];
-  put(monsterSprite(foes[at], theirs > 0 ? 2 : beat, true), fx, floor, SIZE * 1.12, 1, mine > 0.7 ? 1.2 : 0);
-  put(characterSprite(gear, "east", swing, 0, body), hx, floor, SIZE, 1, theirs > 0.7 ? 0.8 : 0);
+  stand(theirs > 0 ? { who: { beast: foes[at] }, face: -1.2, move: "strike", at: Math.floor(((t - 0.52) / 0.26) * 6) / 6 } : { who: { beast: foes[at] }, face: -1.2, at: beat * 0.5 }, () => monsterSprite(foes[at], theirs > 0 ? 2 : beat, true), fx, floor, SIZE * 1.12, 1, mine > 0.7 ? 1.2 : 0);
+  stand(mine > 0 ? { who: hero, face: 1.25, move: "strike", at: Math.floor(((t - 0.02) / 0.26) * 6) / 6 } : { who: hero, face: 1.25, at: beat * 0.5 }, () => characterSprite(gear, "east", swing, 0, body), hx, floor, SIZE, 1, theirs > 0.7 ? 0.8 : 0);
   bar(hx, floor + 6, 1 - 0.55 * inside * (0.5 + at / foes.length / 2), "#62b56f");
   bar(fx, floor + 6, 1 - inside, "#cf4638");
   if (mine > 0.35) { ctx.strokeStyle = "#ffe9b0"; ctx.lineWidth = 3; ctx.globalAlpha = mine; ctx.beginPath(); ctx.arc(fx - 26, floor - 34, 24, -1.1, 0.9); ctx.stroke(); ctx.globalAlpha = 1; }

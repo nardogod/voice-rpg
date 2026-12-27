@@ -154,7 +154,7 @@ export function Header({ app }: { app: App }) {
           </button>
           {deepAble() ? (
             <button type="button" className="btn btn-compact" data-testid="picture-toggle" onClick={() => setPicture(picture === "deep" ? "classic" : "deep")}>
-              {lang === "pt" ? "Visual" : "Look"}: {picture === "deep" ? "2.5D" : lang === "pt" ? "Clássico" : "Classic"}
+              {lang === "pt" ? "Visual" : "Look"}: {picture === "deep" ? "3D" : lang === "pt" ? "Clássico" : "Classic"}
             </button>
           ) : null}
           <button type="button" className="btn btn-compact" data-testid="aim-toggle" onClick={() => setAimMode(aim === "mouse" ? "target" : "mouse")}>

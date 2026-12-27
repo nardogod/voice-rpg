@@ -1,0 +1,2 @@
+Models in this folder were made by Kay Lousberg (KayKit, kaylousberg.com) and Quaternius (quaternius.com),
+and are released under CC0 1.0. They were repacked, recoloured and simplified for this game.

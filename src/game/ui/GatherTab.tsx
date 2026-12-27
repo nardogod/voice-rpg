@@ -1,4 +1,3 @@
-import { heroSitting } from "../art/cast";
 import { Likeness } from "../art/Likeness";
 import { MaterialIcon } from "../art/icons";
 import { characterSprite } from "../art/sprites";
@@ -25,7 +24,7 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
   return (
     <>
       <div className="journey-row" data-testid="cape-row">
-        <Likeness of={heroSitting(player.equipment, "north", "idle", Math.max(1, tier), { branch: player.branch, girl: player.girl })} old={() => characterSprite(player.equipment, "north", "idle", Math.max(1, tier), { branch: player.branch, girl: player.girl })} width={56} height={56} className="monster-portrait" />
+        <Likeness who={{ gear: player.equipment, body: { branch: player.branch, girl: player.girl }, cape: Math.max(1, tier) }} face={2.7} old={() => characterSprite(player.equipment, "north", "idle", Math.max(1, tier), { branch: player.branch, girl: player.girl })} width={56} height={56} className="monster-portrait" />
         <div className="journey-copy">
           <strong>{tier > 0 ? capeName(tier, lang) : pt ? "Nenhuma capa ainda" : "No cape yet"}</strong>
           <span className="journey-reward">

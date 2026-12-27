@@ -170,7 +170,7 @@ export function parcel(col: number, row: number): Parcel {
   const feet: Parameters<typeof footings>[0] = [];
   const [trees, grass, puts]: [Seed[], Seed[], Put[]] = [[], [], []];
   const side = (grim && theme === "plain" ? BARE : ROCKS[theme])[0];
-  const stone = dye(beyond ? "#8a6ab8" : side, 2.6);
+  const stone = dye(beyond ? "#8a6ab8" : side, under || !hasSky(left + 9, top + 6) ? 4.2 : 2.6);
   const wood = beyond ? dye("#a888d0") : undefined;
   for (let y = top; y < top + VIEW_H; y += 1) for (let x = left; x < left + VIEW_W; x += 1) {
     const t = tile(x, y);
