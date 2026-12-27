@@ -1,4 +1,5 @@
 import { ARTS, FORMS, MAX_RANK, SPECIALS, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
+import { GRIPS } from "../src/game/battle/ways.ts";
 import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { QUESTS } from "../src/game/adventure/story.ts";
@@ -204,7 +205,8 @@ check(speedOf(30) > speedOf(1) && stepOn("cobble", speedOf(30)) < stepOn("cobble
   const blows: number[] = [];
   let s = aimAt(strong, "f0", 1000, env).state;
   for (let now = 1000; now < 13000; now += 100) { const step = pulse({ ...s, monsters: s.monsters.map((m) => ({ ...m, hp: m.maxHp })) }, now, env); s = step.state; if (step.out.some((e) => e.kind === "swing")) blows.push(now); }
-  check(blows.length >= 5 && blows.slice(1).every((at, i) => at - blows[i] === TURN), "one blow each turn of two seconds", blows);
+  const pace = TURN * GRIPS.club.wait;
+  check(blows.length >= 5 && blows.slice(1).every((at, i) => at - blows[i] >= pace && at - blows[i] < pace + 100), "one blow each turn, as long as a club takes", blows);
 }
 const walker = { ...calm.player, level: 10 };
 check(stepMs({ player: walker, battle: { ...battleOf(calm), buffs: { haste: 9e15 } } }, 1) < stepMs({ player: walker }, 1) && stepMs({ player: walker, battle: { ...battleOf(calm), curses: { slow: 9e15 } } }, 1) > stepMs({ player: walker }, 1), "haste and slowness change the pace");

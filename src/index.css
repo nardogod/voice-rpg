@@ -2760,3 +2760,16 @@ input {
 .reading-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .reading-foot small { color: #6a5030; }
 @media (prefers-reduced-motion: reduce) { .place-banner { animation: none; } }
+
+.trait-way { border-left: 4px solid; }
+.trait-way span, .trait span { display: block; font-size: 13px; line-height: 1.35; }
+.trait-builds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trait-builds .btn { min-width: 0; height: auto; padding: 8px; text-align: left; white-space: normal; }
+.trait-builds .btn b { display: block; font-size: 13.5px; }
+.trait-builds .btn b i { color: var(--gold); font-style: normal; }
+.trait-builds .btn-primary b i { color: inherit; }
+.trait-builds .btn span { display: block; font-size: 11.5px; font-weight: 500; opacity: 0.88; }
+.trait { align-items: center; }
+.trait strong b { color: var(--gold); }
+.trait small { color: var(--text-secondary); }
+.trait > .btn { flex: none; min-width: 38px; min-height: 38px; font-size: 18px; }

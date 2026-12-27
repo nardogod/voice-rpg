@@ -616,3 +616,9 @@ From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `
 - `player/talents.ts` holds what the masteries give, by trail of spells; `player/mastery.ts` reads it (`perksOf`) and adds what the gear gives (`perkSum`). Choices are kept per trail: `2w:0` is trail 2, weapon side, first milestone.
 - `content/signatures.ts` has one ring for each trail and the gifts that the great weapons (`attuned`) echo at half strength.
 - An ally (`Pet` in `battle/state.ts`) stays until its health is gone, wherever its master goes. At most four at once; calling a spell again brings the same ones back whole.
+
+## How a character plays
+
+- `battle/ways.ts`: the rule of each trail of the Hunter and the Assassin (`WAYS`), and the hand of each kind of weapon (`GRIPS`). The rules live in `Round` in `battle/engine.ts` (`wayGives`, `ambush`, `dose`, `wayKill`) and in `plainBlow`; `wayMarks` in `battle/state.ts` says how many marks are lit.
+- `player/traits.ts`: one point for each level, summed into `perkSum` like the masteries.
+- `player/carcass.ts`: bodies of beasts and the knife. `content/places.ts`: what each place is, and why each writing matters.

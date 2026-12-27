@@ -1,4 +1,5 @@
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
+import { sanitizeTraits } from "./traits";
 import { sanitizeGround } from "./ground";
 import { ECHO_ENTRIES } from "../content/creatures4";
 import { sanitizeTales } from "../adventure/lore";
@@ -271,6 +272,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
     ...sanitizeStory(source),
     ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
+    ...(sanitizeTraits(source.traits) ? { traits: sanitizeTraits(source.traits) } : {}),
     ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
     ...(["mirage", "greyport", "lastport"].includes(source.home ?? "") ? { home: source.home } : {}),
     ...(source.viaAt ? { viaAt: count(source.viaAt, Date.now()) } : {}),

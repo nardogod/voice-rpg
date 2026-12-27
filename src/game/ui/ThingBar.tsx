@@ -1,7 +1,7 @@
 import { ISLES, fare, pierNear } from "../adventure/home";
 import { ALTARS, OFFERING } from "../content/mysteries";
 import type { Thing } from "../content/mysteries";
-import { describe, isSpent, thingBeside } from "../adventure/mysteries";
+import { isSpent, thingBeside } from "../adventure/mysteries";
 import { MATERIALS } from "../player/progress";
 import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
 
@@ -19,7 +19,7 @@ export function ThingBar({ player, fighting, lang, onAction }: { player: PlayerS
   const spent = isSpent(player, thing);
   // All that is carried in the right amount is offered, not only what would fit.
   const gifts = thing.kind === "altar" && !spent ? (Object.keys(player.progress.materials) as MaterialId[]).filter((id) => (player.progress.materials[id] ?? 0) >= OFFERING) : [];
-  const words = thing.kind === "writing" ? describe(player, thing, lang) : spent || thing.kind !== "altar" ? thing.name[lang] : `${thing.name[lang]}. ${lang === "pt" ? `Aceita ${OFFERING} de um material.` : `It takes ${OFFERING} of one material.`}${gifts.length === 0 ? (lang === "pt" ? " Você não carrega nada que sirva." : " You carry nothing to give.") : ""}`;
+  const words = spent || thing.kind !== "altar" ? thing.name[lang] : `${thing.name[lang]}. ${lang === "pt" ? `Aceita ${OFFERING} de um material.` : `It takes ${OFFERING} of one material.`}${gifts.length === 0 ? (lang === "pt" ? " Você não carrega nada que sirva." : " You carry nothing to give.") : ""}`;
   return (
     <div className="crawl-bar thing-bar" data-testid="thing-bar">
       <strong>{words}{spent && thing.kind === "altar" ? ` · ${ALTARS.filter((altar) => isSpent(player, altar)).length}/${ALTARS.length}` : ""}</strong>

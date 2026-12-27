@@ -1,3 +1,5 @@
+import { TraitsTab } from "./TraitsTab";
+import { traitsLeft, type Traits } from "../player/traits";
 import { aidRange } from "../combat/coop";
 import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
@@ -22,7 +24,7 @@ import { healPowerBonus, spellPowerBonus } from "../combat/stats";
 import type { Lang, MasteryId, PlayerState, SkillId, SpellDef } from "../types";
 import { spellHitDamage } from "../combat/vocations";
 
-export type SkillsTab = "skills" | "mastery" | "spells";
+export type SkillsTab = "skills" | "traits" | "mastery" | "spells";
 
 function training(player: PlayerState, skill: SkillId, pt: boolean): string {
   const { level, tries } = player.skills[skill];
@@ -62,7 +64,7 @@ export function SkillsWindow({
   onLearn,
   fighting,
   onArts, onRank, onReset, onSpecial,
-  onPerk,
+  onPerk, onTraits,
   focus,
 }: {
   focus?: string | null;
@@ -79,6 +81,7 @@ export function SkillsWindow({
   onRank: (id: string) => void;
   onReset: () => void;
   onSpecial: (id: string, buy: boolean) => void;
+  onTraits: (traits: Traits) => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {
   const pt = lang === "pt";
@@ -207,7 +210,7 @@ export function SkillsWindow({
     <div className="map-overlay">
       <div className="map-modal journey-modal" data-testid="skills-window">
         <div className="map-head">
-          <PixelText text={tab === "mastery" ? (pt ? "Maestrias" : "Masteries") : tab === "skills" ? (pt ? "Habilidades" : "Skills") : pt ? "Magias" : "Spells"} />
+          <PixelText text={tab === "traits" ? (pt ? "Atributos" : "Attributes") : tab === "mastery" ? (pt ? "Maestrias" : "Masteries") : tab === "skills" ? (pt ? "Habilidades" : "Skills") : pt ? "Magias" : "Spells"} />
           <span className="journey-gold">
             <ItemIcon item={ITEMS.gold_coin} qty={5} size={20} /> {gold}g
           </span>
@@ -219,6 +222,9 @@ export function SkillsWindow({
           <button type="button" className={tab === "skills" ? "btn btn-primary" : "btn"} onClick={() => onTab("skills")}>
             {pt ? "Habilidades" : "Skills"}
           </button>
+          <button type="button" className={tab === "traits" ? "btn btn-primary" : "btn"} data-testid="tab-traits" onClick={() => onTab("traits")}>
+            {pt ? "Atributos" : "Attributes"}{traitsLeft(player) > 0 ? <span className="tab-count">{traitsLeft(player)}</span> : null}
+          </button>
           <button type="button" className={tab === "mastery" ? "btn btn-primary" : "btn"} data-testid="tab-mastery" onClick={() => onTab("mastery")}>
             {pt ? "Maestrias" : "Masteries"}
             {openPerks(player) > 0 ? <b className="tab-count">{openPerks(player)}</b> : null}
@@ -228,7 +234,7 @@ export function SkillsWindow({
           </button>
         </div>
         {notice ? <div className="journey-notice">{notice}</div> : null}
-        <div className="journey-list">{tab === "skills" ? skills() : tab === "mastery" ? <MasteryBoard key={focus ?? ""} focus={focus} player={player} lang={lang} onPick={onPerk} /> : spells()}</div>
+        <div className="journey-list">{tab === "skills" ? skills() : tab === "traits" ? <TraitsTab player={player} lang={lang} fighting={fighting} onSet={onTraits} /> : tab === "mastery" ? <MasteryBoard key={focus ?? ""} focus={focus} player={player} lang={lang} onPick={onPerk} /> : spells()}</div>
       </div>
     </div>
   );

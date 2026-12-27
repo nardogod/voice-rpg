@@ -7,7 +7,7 @@ import { countMaterials } from "../../game/player/materials";
 import { isCityZone } from "../../game/helpers";
 import { playBlockedSfx } from "../../game/audio/sfx";
 import type { GameAction, GameState, MapMonster } from "../../game/types";
-import { recoverGrave, refuse, respawn, switchVocation, pickPerk } from "./character";
+import { recoverGrave, refuse, respawn, switchVocation, pickPerk, putTraits } from "./character";
 import { aim, atPeace, buySpecial, wearSpecial, castArt, chaseMode, guardMode, rankArt, resetArts, castOther, kite, letGo, setArts } from "./battle";
 import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
@@ -156,6 +156,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "depot_withdraw_coins":
     case "depot_deposit_all":
       return useDepot(ctx, action);
+    case "traits":
+      return putTraits(ctx, action);
     case "choose_perk":
       return pickPerk(ctx, action);
     case "follow":

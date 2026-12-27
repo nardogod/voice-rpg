@@ -1,3 +1,4 @@
+import type { Traits } from "./player/traits";
 import type { Carcass, Flay } from "./player/carcass";
 import type { Pool } from "./online/spoils";
 import type { Battle } from "./battle/state";
@@ -82,7 +83,9 @@ export type PerkKind =
   /** Poison, blood and fire; many at once; one at a time; allies and their health; blessings and forms; help for friends. */
   | "dot" | "area" | "single" | "pet" | "stay" | "bless" | "aid"
   /** What holds a monster; shorter waits; badly hurt oneself; a foe badly hurt; the legs; the shield; the bite of a beast. */
-  | "hold" | "quick" | "fury" | "hunt" | "pace" | "block" | "form";
+  | "hold" | "quick" | "fury" | "hunt" | "pace" | "block" | "form"
+  /** Time between blows, criticals, and how far the arm goes. */
+  | "speed" | "crit" | "reach";
 /** Something a mastery or a piece of gear gives, in percent or points. */
 export interface Perk { kind: PerkKind; value: number; name?: Record<Lang, string> }
 
@@ -461,7 +464,7 @@ export interface FloatingFx {
   bornAt: number;
   durationMs: number;
   /** Written on a stain that sits on the body: a wound, a miss, poison or a heal. */
-  splat?: "hit" | "miss" | "venom" | "heal" | "mine" | "pet";
+  splat?: "hit" | "miss" | "venom" | "heal" | "mine" | "pet" | "crit";
   /** Which of the four places around the body it takes. */
   seat?: number;
 }
@@ -645,6 +648,8 @@ export interface ProgressState {
   /** Experience with each kind of gear, and the gift picked at each milestone ("sword:0" → 0 or 1). */
   mastery?: Partial<Record<MasteryId, number>>;
   perks?: Record<string, number>;
+  /** Points of the character itself (player/traits.ts). */
+  traits?: Traits;
   /** When the spell home was last cast. */
   recallAt?: number;
   /** Where the portal in the village leads, and until when. */
@@ -877,6 +882,7 @@ export type GameAction =
   | { type: "special_buy"; id: string }
   | { type: "special_wear"; id: string }
   | { type: "art_reset" }
+  | { type: "traits"; traits: Traits }
   | { type: "chase_mode" }
   | { type: "guard_mode"; up?: boolean }
   /** A target: this one, the next one, or without either the nearest. */

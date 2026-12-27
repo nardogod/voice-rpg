@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-ways",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Cada um joga do seu jeito", en: "Everybody plays their own way" },
+    groups: [
+      {
+        title: { pt: "Caçador e Assassino", en: "Hunter and Assassin" },
+        lines: {
+          pt: ["Cada trilha tem uma regra própria, com marcas sob o seu nome.", "Precisão: mire parado e solte um tiro enorme. Armadilha: prenda e castigue quem está preso. Tempestade: cada flecha acelera a próxima, até atirar em três.", "Veneno: empilhe doses, e quem morre passa o veneno adiante. Sombra: golpes de emboscada, e matar arma outra. Lâminas: suba o ritmo e ganhe magia de graça."],
+          en: ["Each trail has a rule of its own, with marks under your name.", "Precision: aim standing still and let go one huge shot. Trap: catch them and punish whoever is caught. Storm: each arrow speeds up the next, until you shoot at three.", "Poison: pile up doses, and whoever dies passes them on. Shadow: ambushes, and a kill readies another. Blades: raise the rhythm and earn a free spell."],
+        },
+      },
+      {
+        title: { pt: "Armas", en: "Weapons" },
+        lines: {
+          pt: ["Cada tipo de arma tem o seu jeito. Adaga: muito rápida, com muitos críticos. Arco: de muito longe, fraco à queima-roupa. Lança: lenta, atravessa quem está atrás. Machado: pega quem está ao lado.", "Acerto crítico é novo: 70% mais dano, em laranja."],
+          en: ["Each kind of weapon has its own hand. Dagger: very quick, with many criticals. Bow: from far away, weak at arm's length. Spear: slow, goes through to whoever is behind. Axe: catches whoever is beside.", "Critical hits are new: 70% more damage, in orange."],
+        },
+      },
+      {
+        title: { pt: "Atributos, para todas as classes", en: "Attributes, for every calling" },
+        lines: {
+          pt: ["Você ganha um ponto por nível, contando os que já subiu, para pôr em Força, Destreza, Mira, Mente ou Vigor.", "Em Habilidades (K), Atributos, escolha um estilo pronto ou monte o seu: ataque rápido, golpe forte, só magias ou resistente. Mudar é grátis fora de luta."],
+          en: ["You get one point for each level, counting those you already have, to put in Strength, Dexterity, Aim, Mind or Grit.", "In Skills (K), Attributes, pick a ready style or build your own: quick strikes, heavy blow, all spells or steady. Changing is free outside a fight."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-world-tales",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "O mundo fala, e você esfola", en: "The world speaks, and you skin" },

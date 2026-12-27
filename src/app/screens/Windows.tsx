@@ -105,6 +105,7 @@ export function Windows({ app }: { app: App }) {
           onTab={openSkills}
           onClose={closeSkills}
           onPerk={(mastery, tier, pick) => setSkillsNotice(runAction({ type: "choose_perk", mastery, tier, pick }))}
+          onTraits={(traits) => setSkillsNotice(runAction({ type: "traits", traits }))}
           fighting={Object.keys(game.battle?.foes ?? {}).length > 0}
           onArts={(picks) => setSkillsNotice(runAction({ type: "set_arts", picks }))}
           onSpecial={(id, buy) => setSkillsNotice(runAction({ type: buy ? "special_buy" : "special_wear", id }))}

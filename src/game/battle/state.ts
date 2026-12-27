@@ -1,3 +1,4 @@
+import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
 import { ARTS, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, type Art, type Form, type FormId } from "./arts";
 import type { GameState, PlayerState } from "../types";
@@ -5,7 +6,7 @@ import type { GameState, PlayerState } from "../types";
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
 export interface Wound { until: number; next: number; each: number; color: string }
 export type Ail = "slow" | "weak" | "mark" | "stun" | "root" | "blind" | "fear" | "guard";
-export interface Mind extends Partial<Record<Ail, number>> {
+export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison of an assassin. */ doses?: number;
   /** After the player until then, unless it is hurt again. */
   mad: number;
   step: number;
@@ -54,6 +55,8 @@ export interface Battle {
   pets: Pet[];
   /** The body the character has taken. */
   form?: { id: FormId; until: number };
+  /** How far the way of the trail has come (ways.ts): marks, until when they last, since when and where one stands still, and for how long a spent one still counts. */
+  way?: { n: number; until: number; since: number; x: number; y: number; hot?: number };
   /** Asked for from too far away: it is cast as soon as the character gets there. */
   wanted?: string;
   /** Where the mouse was when it was asked for. */
@@ -105,6 +108,16 @@ export function artPoints(player: PlayerState): { all: number; spent: number; le
 }
 /** Behind the shield: more blows are stopped, one's own are softer, and the shield is learned three times as fast. */
 export const guarding = (player: PlayerState): boolean => player.progress?.guard === true && Boolean(player.equipment?.shield);
+/** The row of marks over the character: how many are lit, for the way of its trail (ways.ts). */
+export function wayMarks(state: Pick<GameState, "player" | "battle" | "activeMonsterUid">, now: number): { way: Way; n: number } | null {
+  const way = wayOf(state.player);
+  if (!way) return null;
+  const { way: come, foes } = battleOf(state);
+  const target = state.activeMonsterUid ? foes[state.activeMonsterUid] : undefined;
+  const held = () => Object.values(foes).filter((mind) => [mind.root, mind.slow, mind.stun].some((until) => lasts(until, now))).length;
+  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : come && come.until > now ? come.n : 0;
+  return { way, n: Math.min(way.most, n) };
+}
 /** In a fight: something is after the player, or was a moment ago. */
 export const fighting = (state: Pick<GameState, "battle" | "activeMonsterUid">): boolean => Object.keys(battleOf(state).foes).length > 0;
 

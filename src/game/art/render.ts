@@ -29,7 +29,7 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { blessingsOf, battleOf, formOf, type Zone, type Pet } from "../battle/state";
+import { blessingsOf, battleOf, fighting, formOf, wayMarks, type Zone, type Pet } from "../battle/state";
 import { ARTS, FORMS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
 import type { Block, Look, Plant } from "../art3d/figure";
@@ -576,6 +576,21 @@ function drawOwnPlate(ctx: CanvasRenderingContext2D, x: number, y: number, name:
   ctx.textAlign = "left";
 }
 
+/** How far the way of the trail has come, under the name: a mark for each step, and all of them shine when it is full. */
+function drawWay(ctx: CanvasRenderingContext2D, x: number, y: number, state: GameState, now: number, wall: number): void {
+  const come = wayMarks(state, wall);
+  if (!come || state.player.dead || (come.n === 0 && !fighting(state))) return;
+  const { way, n } = come;
+  const full = n >= way.most;
+  const [gap, r] = [7, 2.6];
+  for (let i = 0; i < way.most; i += 1) {
+    const px = x + (i - (way.most - 1) / 2) * gap;
+    if (i < n && full) glow(ctx, px, y, 7 + Math.sin(now / 110) * 1.5, way.color, 0.9);
+    ctx.fillStyle = "rgba(10, 8, 14, 0.92)"; ctx.beginPath(); ctx.arc(px, y, r + 1.2, 0, 7); ctx.fill();
+    ctx.fillStyle = i < n ? way.color : "#4a4a58"; ctx.beginPath(); ctx.arc(px, y, r, 0, 7); ctx.fill();
+  }
+}
+
 function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false) {
   const px = snap(peer.x * TILE_PX);
   const py = snap(peer.y * TILE_PX);
@@ -602,7 +617,7 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
 
 /** A number that jumps out of the body, falls to one side and fades. */
 /** Stains of the old kind: flat, with a dark rim and points all around. Drawn once for each kind. */
-const STAINS = { /** What one's allies do. */ pet: ["#148f86", "#0a4644", "#7af0e0"], hit: ["#c81e14", "#7a0c08", "#ff5a48"], mine: ["#c81e14", "#7a0c08", "#ff5a48"], miss: ["#2a4ed0", "#142a80", "#6a90ff"], venom: ["#2f9a1c", "#17560c", "#7ae05a"], heal: ["#a03ad8", "#561a80", "#dc92ff"] } as const;
+const STAINS = { /** A critical one. */ crit: ["#e8780c", "#7a3204", "#ffd060"], /** What one's allies do. */ pet: ["#148f86", "#0a4644", "#7af0e0"], hit: ["#c81e14", "#7a0c08", "#ff5a48"], mine: ["#c81e14", "#7a0c08", "#ff5a48"], miss: ["#2a4ed0", "#142a80", "#6a90ff"], venom: ["#2f9a1c", "#17560c", "#7ae05a"], heal: ["#a03ad8", "#561a80", "#dc92ff"] } as const;
 const stains = new Map<string, HTMLCanvasElement>();
 function stainOf(kind: keyof typeof STAINS): HTMLCanvasElement {
   let canvas = stains.get(kind);
@@ -633,7 +648,7 @@ function drawStain(ctx: CanvasRenderingContext2D, fx: FloatingFx, p: number): vo
   const [dx, dy] = SEATS[fx.seat ?? 0];
   const [x, y] = [fx.x * TILE_PX + 16 + dx, fx.y * TILE_PX + 8 + dy];
   const born = p < 0.07 ? 0.6 + (p / 0.07) * 0.6 : p < 0.13 ? 1.2 - ((p - 0.07) / 0.06) * 0.2 : 1;
-  const size = (fx.text.length > 3 ? 40 : fx.text.length > 2 ? 35 : 31) * born;
+  const size = (fx.splat === "crit" ? 48 : fx.text.length > 3 ? 40 : fx.text.length > 2 ? 35 : 31) * born;
   ctx.save();
   // It sits there and is gone, as it was in those years: no floating, no slow fading.
   ctx.globalAlpha = p > 0.92 ? (1 - p) / 0.08 : 1;
@@ -1136,6 +1151,7 @@ export function renderWorld(
   chip(`me:${state.profileId}`, playerSprite(state.player, false, now), playerAt.x * TILE_PX, playerAt.y * TILE_PX, foe && foe.x > state.player.x ? -1 : 1, state.player.maxHp, now);
   drawPuffs(ctx, now);
   drawSigns(ctx, state, now, wall, (at) => at, onScreen);
+  drawWay(ctx, playerAt.x * TILE_PX + 16, playerAt.y * TILE_PX - 6, state, now, wall);
   ctx.restore();
   drawLighting(ctx, view.x, view.y, lamps, now, wall, hasSky(state.player.x, state.player.y));
   const dim = dimming(combatFx, wall);
@@ -1465,6 +1481,7 @@ export function renderDeep(
   if (state.hunt) { const ready = huntIsOver(state.hunt, wall); drawAfkSign(ctx, mine.x, mine.y, now, ready ? "AFK OK" : "AFK", ready); }
   if (partyIds.length >= 2) drawPartyBadge(ctx, mine.x, mine.y);
   drawOwnPlate(ctx, mine.x * TILE_PX + 16, mine.y * TILE_PX + 24 - world.highOf("me") * TILE_PX, state.profileName, state.player.hp / Math.max(1, state.player.maxHp));
+  drawWay(ctx, mine.x * TILE_PX + 16, mine.y * TILE_PX + 24 - world.highOf("me") * TILE_PX + 6, state, now, wall);
   drawShouts(ctx, now, (uid) => { const at = monstersAt.find((entry) => entry.m.uid === uid)?.at; return at ? flat(at) : null; });
   if (localSpeech) { const at = flat(localSpeech); drawSpeechBubble(ctx, at.x, at.y, localSpeech.text, localSpeech.until, wall); }
 

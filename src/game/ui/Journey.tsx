@@ -9,6 +9,7 @@ import { CLASS_NAMES, LORE } from "../content/creatures";
 import { CRAWL_LIST } from "../adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../content/data";
 import { giftLines } from "../player/mastery";
+import { gripOf } from "../battle/ways";
 import { shotCost } from "../battle/might";
 import { NEWS } from "../content/news";
 import { ItemsTab } from "./ItemsTab";
@@ -64,6 +65,7 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
   [
     item.make ? MAKE_NAMES[item.make][lang] : "",
     item.maxDmg ? `${item.minDmg}–${item.maxDmg}` : "",
+    item.weaponFamily ? gripOf(item).tells[lang] : "",
     item.magicLevel ? `${lang === "pt" ? "Magia" : "Magic"} +${item.magicLevel}` : "",
     item.defBonus ? `DEF +${item.defBonus}` : "",
     item.atkBonus ? `ATK +${item.atkBonus}` : "",

@@ -1,3 +1,4 @@
+import { setTraits } from "../../game/player/traits";
 import { fighting } from "../../game/battle/state";
 import { homeOf } from "../../game/adventure/home";
 import { dropRun } from "../../game/adventure/crawl";
@@ -97,3 +98,11 @@ export function pickPerk(ctx: ActionContext, action: ActionOf<"choose_perk">): G
   return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
+/** Where the points of the character go. */
+export function putTraits(ctx: ActionContext, action: ActionOf<"traits">): GameState {
+  const { prev, curLang } = ctx;
+  const result = setTraits(prev.player, action.traits, fighting(prev), curLang);
+  ctx.spoken = result.message;
+  ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
+}

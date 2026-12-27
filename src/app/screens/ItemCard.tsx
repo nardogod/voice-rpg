@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { compareGear, type GearCard } from "../../game/combat/compareGear";
 import { ITEMS } from "../../game/content/data";
+import { gripOf } from "../../game/battle/ways";
 import { giftLines } from "../../game/player/mastery";
 import { forgedName } from "../../game/player/progress";
 import type { App } from "../useGame";
@@ -84,6 +85,7 @@ export function ItemCard({ app }: { app: App }) {
   return (
     <div ref={card} className="item-card" role="tooltip" data-testid="item-card">
       <strong>{forgedName(game.player, item, lang)}</strong>
+      {item.weaponFamily ? <span className="item-card-with">{gripOf(item).tells[lang]}</span> : null}
       {giftLines(game.player, item, lang).map((line) => <span key={line} className="item-card-gift">{line}</span>)}
       {data.same ? (
         <span className="item-card-with">{pt ? "Em uso. O que ele dá:" : "Being worn. What it gives:"}</span>

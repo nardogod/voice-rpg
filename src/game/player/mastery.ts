@@ -1,3 +1,4 @@
+import { traitSum } from "./traits";
 import { TALENTS, type Pair } from "./talents";
 import { STYLES } from "../battle/arts";
 import { BRANCHES } from "../content/branches";
@@ -49,7 +50,7 @@ const keyOf = (player: PlayerState, id: MasteryId, tier: number): string => (id 
 /** The kinds of gear this calling can wear: nobody is shown the road of a weapon they cannot lift. */
 const ARMS: Record<BranchId, MasteryId[]> = {
   guardian: ["club", "plate", "shield"], berserker: ["sword", "axe", "club", "plate"], elemental: ["wand", "cloth", "leather"], curse: ["wand", "cloth"],
-  classic: ["rod", "cloth"], naturalist: ["rod", "cloth"], assassin: ["dagger", "leather"], hunter: ["bow", "spear", "leather"],
+  classic: ["rod", "cloth"], naturalist: ["rod", "cloth"], assassin: ["dagger", "bow", "spear", "leather"], hunter: ["bow", "spear", "leather"],
 };
 export const masteriesFor = (branch: BranchId): MasteryId[] => ARMS[branch];
 
@@ -73,6 +74,9 @@ const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   quick: (n) => ({ pt: `Espera das magias -${n}%`, en: `Waits of spells -${n}%` }),
   fury: (n) => ({ pt: `Com menos de 40% da vida, dano +${n}%`, en: `Below 40% health, damage +${n}%` }),
   hunt: (n) => ({ pt: `Contra quem tem menos de 35% da vida, dano +${n}%`, en: `Against foes below 35% health, damage +${n}%` }),
+  speed: (n) => ({ pt: `Ataca ${n}% mais rápido`, en: `Strikes ${n}% faster` }),
+  crit: (n) => ({ pt: `Chance de crítico +${n}%`, en: `Critical chance +${n}%` }),
+  reach: (n) => ({ pt: `Alcance dos tiros +${n}`, en: `Reach of shots +${n}` }),
   pace: (n) => ({ pt: `Anda ${n}% mais rápido`, en: `Walks ${n}% faster` }),
   block: (n) => ({ pt: `Bloqueia +${n}% dos golpes com o escudo`, en: `Blocks +${n}% of blows with the shield` }),
   form: (n) => ({ pt: `Transformado em fera, dano +${n}%`, en: `In the shape of a beast, damage +${n}%` }),
@@ -127,6 +131,7 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
       if (pick !== null && pair[pick].kind === kind) sum += pair[pick].value;
     });
   }
+  sum += traitSum(player, kind);
   for (const gift of wornGifts(player)) if (gift.kind === kind) sum += gift.value;
   return Math.round(sum * 100) / 100;
 }
@@ -139,7 +144,7 @@ export function giftLines(player: PlayerState, item: ItemDef, lang: Lang): strin
 }
 const wornGifts = (player: PlayerState): Perk[] => [...Object.values(player.equipment ?? {}), player.equippedRing].flatMap((item) => (item ? giftsOf(player, item as ItemDef) : []));
 /** For the reckoning of hunts without the player: what a fight made of many small gifts comes to, as one share of damage. */
-export const strikeSum = (player: PlayerState): number => perkSum(player, "spell") + 0.35 * (["dot", "area", "single", "pet", "form", "hunt", "fury", "quick"] as const).reduce((sum, kind) => sum + perkSum(player, kind), 0);
+export const strikeSum = (player: PlayerState): number => perkSum(player, "spell") + 0.35 * (["dot", "area", "single", "pet", "form", "hunt", "fury", "quick", "speed", "crit"] as const).reduce((sum, kind) => sum + perkSum(player, kind), 0);
 
 /** Gifts that are open and still to be picked, worn or not. */
 export function openPerks(player: PlayerState): number {
