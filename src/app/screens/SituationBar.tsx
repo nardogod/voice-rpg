@@ -1,3 +1,4 @@
+import { levelFor } from "../../game/combat/might";
 import { deedText, handDeed } from "../deeds";
 import { isGone } from "../../game/adventure/story";
 import { getZoneAt, getZoneName } from "../../game/helpers";
@@ -29,8 +30,8 @@ export function SituationBar({ app }: { app: App }) {
           <span className="foe-face"><MonsterPicture id={activeMonster.templateId} size={28} /></span>
           <strong>
             {lang === "pt" ? activeMonsterTpl.namePt : activeMonsterTpl.name}{" "}
-            <span style={{ color: threatColor(activeMonsterTpl.level, game.player.level) }}>
-              {lang === "pt" ? "Nv" : "Lv"} {activeMonsterTpl.level}
+            <span style={{ color: threatColor(levelFor(game.player.level, activeMonster), game.player.level) }}>
+              {lang === "pt" ? "Nv" : "Lv"} {levelFor(game.player.level, activeMonster)}
             </span>
           </strong>
           <span className="foe-life" role="img" aria-label={`HP ${activeMonster.hp}/${activeMonster.maxHp}`}>

@@ -1,0 +1,61 @@
+import { at } from "../src/game/content/atlas.ts";
+import { INITIAL_SPAWNS, MONSTERS } from "../src/game/content/data.ts";
+import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
+import { disband, fullHealth, grow, growthOf, levelFor, levelOf, payOf, rally } from "../src/game/combat/might.ts";
+import { battleOf } from "../src/game/battle/state.ts";
+import { pulse, type Env } from "../src/game/battle/engine.ts";
+import { applyRemoteMonsterHit, newsOf } from "../src/game/online/multiplayer.ts";
+import { readShared, takeScene } from "../src/game/online/sharedWorld.ts";
+import { wayToQuest } from "../src/game/adventure/guide.ts";
+import { storyGoals } from "../src/game/adventure/story.ts";
+import { touch } from "../src/game/adventure/mysteries.ts";
+import { LEVERS } from "../src/game/content/mysteries.ts";
+import type { GameState, MapMonster, PlayerState } from "../src/game/types.ts";
+
+let failed = 0;
+const check = (ok: boolean, name: string, extra?: unknown) => { if (!ok) { failed += 1; console.error(`FAIL ${name}`, extra ?? ""); } };
+const base = createInitialState("mage", true, "pt", "elemental") as GameState;
+const born = (templateId: string, zone: string): MapMonster => { const spawn = INITIAL_SPAWNS.find((s) => s.templateId === templateId && getZoneAt(s.x, s.y) === zone)!; const { maxHp } = MONSTERS[templateId]; return { ...spawn, hp: maxHp, maxHp }; };
+
+// ---- the land past the first isle grows with the traveller
+const minotaur = born("minotaur", "desert");
+check(growthOf(9, minotaur) === 0 && growthOf(15, minotaur) === 3 && growthOf(22, minotaur) === 8 && growthOf(30, minotaur) === 8, "a minotaur grows, up to a limit", growthOf(22, minotaur));
+check(growthOf(30, born("wolf", "forest")) === 0 && growthOf(30, { ...minotaur, uid: "crawl_1a" }) === 0 && growthOf(30, { ...minotaur, uid: "lord_mirage" }) === 0, "not on the first isle, in a dungeon, nor a world boss");
+const strong = grow(minotaur, 8);
+check(strong.maxHp === fullHealth(strong) && strong.maxHp > minotaur.maxHp * 2 && levelOf(strong) === 16 && levelFor(22, minotaur) === 16 && payOf(strong) > 1.9, "more health, more pay, and the level it shows", strong.maxHp);
+check(grow(strong, 3) === strong && JSON.stringify(disband(strong)) === JSON.stringify(minotaur) && disband(minotaur) === minotaur, "never smaller in a fight, and itself again afterwards");
+check(rally(strong, 2).grown === 8 && rally(strong, 2).maxHp > strong.maxHp, "a party adds to it");
+
+// ---- and it comes at whoever is near
+const env = (mates: number[] = []): Env => ({ lang: "pt", random: () => 0.5, fell: (s) => s, mates: () => mates });
+const near = (level: number): GameState => ({ ...base, player: { ...base.player, level, hp: 300, maxHp: 300, x: minotaur.x + 2, y: minotaur.y }, monsters: [{ ...minotaur }], activeMonsterUid: null });
+const woken = pulse(near(22), 1000, env()).state;
+check(Boolean(battleOf(woken).foes[minotaur.uid]) && woken.monsters[0].grown === 8, "at level 22 the desert still attacks", woken.monsters[0]);
+check(pulse(near(22), 1000, env([12])).state.monsters[0].grown === undefined, "with a weaker friend beside, it stays within reach of both");
+check(!battleOf(pulse({ ...near(30) }, 1000, env()).state).foes[minotaur.uid], "at level 30 it leaves one alone at last");
+
+// ---- friends see the same creature
+const [news] = newsOf([minotaur], [{ ...strong, hp: strong.maxHp - 40 }]);
+check(news.damage === 40, "growing is not taken for a wound", news.damage);
+const packet = { type: "monster_hit" as const, packetId: "p", id: "a", attackerId: "a", uid: minotaur.uid, damage: 40, hp: strong.maxHp - 40, pack: 1, grown: 8, x: minotaur.x, y: minotaur.y, updatedAt: 0 };
+const [told] = applyRemoteMonsterHit([minotaur], packet);
+check(told.grown === 8 && told.hp === strong.maxHp - 40, "a blow from a friend brings its size along", told);
+const scene = readShared({ type: "scene", foes: [[minotaur.uid, "minotaur", minotaur.x, minotaur.y, 300, strong.maxHp, 0, 1, 8]], pets: [], zones: [] }, "p", "a", 0);
+check(scene?.type === "scene" && takeScene([minotaur], scene.foes, () => false)[0].grown === 8, "and so does their fight");
+
+// ---- the oath of the bull: the way leads through the oil
+const pilgrim = (story: Record<string, "active" | "done">, wax = 0): PlayerState => ({ ...base.player, level: 22, ...at("mirage", 10, 8), progress: { ...base.player.progress, follow: "bull_oath", story: { torn_page: "done", bull_oath: "active", ...story }, questItems: wax ? { scarab_wax: wax } : {}, secrets: ["seen:mirage"] } });
+const goal = (player: PlayerState) => { const target = wayToQuest(player, base.monsters)?.target; return target ? base.monsters.find((m) => m.x === target.x && m.y === target.y)?.templateId ?? getZoneAt(target.x, target.y) : null; };
+check(goal(pilgrim({})) === "mirage", "without oil: to Zara", goal(pilgrim({})));
+check(goal(pilgrim({ lamp_oil: "active" }, 2)) === "bronze_scarab", "with her errand: to the scarabs", goal(pilgrim({ lamp_oil: "active" }, 2)));
+check(goal(pilgrim({ lamp_oil: "active" }, 3)) === "mirage", "with the wax: back to her", goal(pilgrim({ lamp_oil: "active" }, 3)));
+check(goal(pilgrim({ lamp_oil: "done" })) === "pyramid", "with the oil: into the pyramid", goal(pilgrim({ lamp_oil: "done" })));
+const said = (player: PlayerState) => storyGoals(player, "pt").find(({ quest }) => quest === "bull_oath")!.detail;
+check(said(pilgrim({ lamp_oil: "active" })).includes("Zara") && !said(pilgrim({ lamp_oil: "done" })).includes("Zara"), "and the card says so");
+const lever = LEVERS.find(({ id }) => id === "bull")!;
+const stuck = { ...pilgrim({}), x: lever.x, y: lever.y + 1 };
+const down = touch({ ...stuck, progress: { ...stuck.progress, secrets: ["pull:bull", "pull:river", "pull:sun"] } }, "pt", { at: lever });
+check(down.ok && !down.player.progress.secrets!.some((secret) => secret.startsWith("pull:")), "a wrong order can be taken back", down.message);
+
+if (failed > 0) { console.error(`${failed} failed`); process.exit(1); }
+console.log("wilds: ok");

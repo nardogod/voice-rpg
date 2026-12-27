@@ -1,3 +1,4 @@
+import { growthOf } from "../../game/combat/might";
 import { CRAWL_LIST } from "../../game/adventure/crawl";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -7,14 +8,14 @@ import { PLACES } from "../../game/content/places";
 import { knows } from "../../game/adventure/mysteries";
 import { getZoneAt, getZoneName } from "../../game/helpers";
 import { openPage, useReading } from "../../game/ui/reading";
-import type { ZoneId } from "../../game/types";
+import type { PlayerState, ZoneId } from "../../game/types";
 import type { App } from "../useGame";
 
 const SHOWN_MS = 9000;
-const levelsOf = (zone: ZoneId): string => {
+const levelsOf = (zone: ZoneId, { level, x, y }: PlayerState): string => {
   const def = CRAWL_LIST.find(({ id }) => id === zone);
   // In a dungeon it is about whoever stands in it, wherever else they live.
-  const levels = def ? def.spawns.map(({ templateId }) => MONSTERS[templateId].level) : Object.values(MONSTERS).filter((tpl) => tpl.zone === zone).map((tpl) => tpl.level);
+  const levels = def ? def.spawns.map(({ templateId }) => MONSTERS[templateId].level) : Object.values(MONSTERS).filter((tpl) => tpl.zone === zone).map((tpl) => tpl.level + growthOf(level, { uid: "", templateId: tpl.id, x, y }));
   if (levels.length === 0) return "";
   const [low, high] = [Math.min(...levels), Math.max(...levels)];
   return low === high ? String(low) : `${low}–${high}`;
@@ -39,7 +40,7 @@ function PlaceBanner({ app }: { app: App }) {
     return () => window.clearTimeout(timer);
   }, [shown]);
   if (!shown) return null;
-  const levels = levelsOf(shown);
+  const levels = levelsOf(shown, player);
   return (
     <button type="button" key={shown} className="place-banner" data-testid="place-banner" onClick={() => setShown(null)}>
       <strong>{getZoneName(shown, lang)}</strong>

@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-wilds",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "As outras ilhas reagem a você", en: "The other isles answer to you" },
+    groups: [
+      {
+        title: { pt: "Monstros", en: "Monsters" },
+        lines: {
+          pt: ["Fora do Vale, os monstros acordam mais fortes conforme o seu nível, até 8 níveis acima do que eram. O número sobre a cabeça já mostra a força que terão.", "Eles atacam de mais longe, e pagam mais ouro e experiência.", "Em grupo, vale o nível do mais fraco por perto. Masmorras e chefes de mundo não mudam."],
+          en: ["Beyond the Vale, monsters wake stronger as your level grows, up to 8 levels above what they were. The number over their heads already shows how strong they will be.", "They attack from further away, and pay more gold and experience.", "In a party, the level of the weakest nearby counts. Dungeons and world bosses do not change."],
+        },
+      },
+      {
+        title: { pt: "Pirâmide do Touro", en: "The Bull Pyramid" },
+        lines: {
+          pt: ["A seta e o objetivo agora explicam que uma alavanca precisa do óleo da Zara, em Miragem, antes de levar você à porta.", "Puxar uma alavanca já abaixada ergue todas, para recomeçar a ordem."],
+          en: ["The arrow and the goal now tell that one lever needs oil from Zara, in Mirage, before leading you to the door.", "Pulling a lever that is already down raises them all, to start the order over."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-horizon",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Dez masmorras e motivos para voltar", en: "Ten dungeons, and reasons to come back" },

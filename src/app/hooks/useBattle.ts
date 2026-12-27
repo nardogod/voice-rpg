@@ -7,13 +7,12 @@ import { pulse, type Env, type Happening } from "../../game/battle/engine";
 import { battleOf } from "../../game/battle/state";
 import { artFxKind, artPower } from "../../game/battle/look";
 import { show3d } from "../../game/battle/stage";
-import { MONSTERS } from "../../game/content/data";
 import { markElement } from "../../game/art/elementFx";
 import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playShieldSfx, playDeathSfx, playEnemyHitSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
 import { playArtSfx } from "../../game/audio/artSfx";
 import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
 import { isCrawlMonster } from "../../game/adventure/crawl";
-import { rally } from "../../game/combat/might";
+import { levelFor, rally } from "../../game/combat/might";
 import { finishAfter } from "../../game/online/multiplayer";
 import { partyViewsFromWorld } from "../../game/online/party";
 import type { GameState, LogEntry, MapMonster } from "../../game/types";
@@ -36,6 +35,7 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
     lang: langRef.current,
     random: Math.random,
     others: (uid) => { const { run } = gameRef.current.player; const target = run?.group ? run.targets?.[uid] : undefined; return Boolean(run?.group && target && target !== "me") || (!run && isTheirs(uid)); },
+    mates: () => { const { x, y, run } = gameRef.current.player; return run ? [] : partyRef.current.memberIds.flatMap((id) => { const peer = id === playerIdRef.current ? undefined : peersRef.current[id]; return peer && !peer.afk && Math.abs(peer.x - x) <= 12 && Math.abs(peer.y - y) <= 10 ? [peer.level] : []; }); },
     tied: () => chosen().follow !== null,
     fell: (state, monster) => {
       const won = handleVictory(state.player, monster, state.monsters, state.quests, langRef.current);
@@ -195,7 +195,7 @@ function stirs(state: GameState): boolean {
   const b = battleOf(state);
   if (Object.keys(b.foes).length > 0 || b.zones.length > 0 || b.coming.length > 0 || b.pets.length > 0 || b.wanted || b.chase || b.dot || (b.buffs.regen ?? 0) > Date.now() || ((b.buffs.flow ?? 0) > Date.now() && state.player.hp < state.player.maxHp)) return true;
   const { x, y } = state.player;
-  return state.monsters.some((m) => Math.abs(m.x - x) <= 7 && Math.abs(m.y - y) <= 7 && m.hp > 0 && state.player.level < MONSTERS[m.templateId].level + 7);
+  return state.monsters.some((m) => Math.abs(m.x - x) <= 7 && Math.abs(m.y - y) <= 7 && m.hp > 0 && state.player.level < levelFor(state.player.level, m) + 7);
 }
 
 export type BattleHook = ReturnType<typeof useBattle>;

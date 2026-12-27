@@ -1,3 +1,4 @@
+import { levelFor } from "../../game/combat/might";
 import { chebyshev } from "../../game/combat/combat";
 import { lyingOf } from "../../game/player/carcass";
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
@@ -99,9 +100,9 @@ export function useMouse(app: State & Walking) {
     const npc = npcAt(tile.x, tile.y);
     const peer = monster ? undefined : peerAt(e);
     const tpl = monster ? MONSTERS[monster.templateId] : null;
-    const label = tpl ? `${pt ? tpl.namePt : tpl.name} · ${pt ? "Nv" : "Lv"} ${tpl.level}` : bodyAt(tile) ? `${pt ? "Esfolar" : "Skin"}: ${MONSTERS[bodyAt(tile)!.templateId][pt ? "namePt" : "name"]}` : peer ? `${peer.name} · ${pt ? "Nv" : "Lv"} ${peer.level}` : npc ? (pt ? npc.namePt : npc.name) : (thingAt(tile.x, tile.y)?.name[langRef.current] ?? (stairsAt(tile.x, tile.y) ? (pt ? "Escada" : "Stairs") : ""));
+    const label = tpl ? `${pt ? tpl.namePt : tpl.name} · ${pt ? "Nv" : "Lv"} ${levelFor(player.level, monster!)}` : bodyAt(tile) ? `${pt ? "Esfolar" : "Skin"}: ${MONSTERS[bodyAt(tile)!.templateId][pt ? "namePt" : "name"]}` : peer ? `${peer.name} · ${pt ? "Nv" : "Lv"} ${peer.level}` : npc ? (pt ? npc.namePt : npc.name) : (thingAt(tile.x, tile.y)?.name[langRef.current] ?? (stairsAt(tile.x, tile.y) ? (pt ? "Escada" : "Stairs") : ""));
     setPointed((old) =>
-      old && old.x === tile.x && old.y === tile.y && old.label === label ? old : { ...tile, label, color: tpl ? threatColor(tpl.level, player.level) : undefined, foe: Boolean(tpl) },
+      old && old.x === tile.x && old.y === tile.y && old.label === label ? old : { ...tile, label, color: tpl ? threatColor(levelFor(player.level, monster!), player.level) : undefined, foe: Boolean(tpl) },
     );
   };
 

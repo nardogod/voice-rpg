@@ -436,6 +436,8 @@ export interface MapMonster {
   maxHp: number;
   /** How many of a party it was made to face. */
   pack?: number;
+  /** Levels above its own, for whoever woke it (combat/might.ts). */
+  grown?: number;
   rare?: boolean;
 }
 

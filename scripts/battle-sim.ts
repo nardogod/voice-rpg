@@ -1,3 +1,5 @@
+import { grow, growthOf } from "../src/game/combat/might.ts";
+import { at } from "../src/game/content/atlas.ts";
 import { MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
@@ -21,8 +23,10 @@ export const FIELD = (() => {
 })();
 export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : [6, ZENITH[branch]]);
 
+/** A spot past the first isle, where the land grows with the traveller. */
+const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0 } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
@@ -35,10 +39,11 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   player.progress = { ...player.progress, arts: picks, ranks, ...grown };
   const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
   player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };
+  if (magicLevel) player.skills.magic = { level: magicLevel, tries: 0 };
   const monsters: MapMonster[] = [];
   foes.forEach((templateId, i) => {
     const a = random() * 0.5 + (i / foes.length) * Math.PI * 2;
-    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; monsters.push({ uid: `t${i}`, templateId, x, y, hp: maxHp, maxHp }); break; } }
+    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; const far = { uid: `t${i}`, templateId, ...PAST, hp: maxHp, maxHp }; monsters.push({ ...(wild ? grow(far, growthOf(level, far)) : far), x, y }); break; } }
   });
   let felled = 0;
   const env: Env = { lang: "pt", random, fell: (s, m) => { felled += 1; return { ...s, monsters: s.monsters.filter((o) => o.uid !== m.uid) }; } };

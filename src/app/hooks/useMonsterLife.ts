@@ -293,7 +293,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, me, damage, player.branch);
       contributorsRef.current[before.uid] = contributors;
       blowsRef.current.set(before.uid, Date.now());
-      publishMmo({ type: "monster_hit", packetId: nextPacketId(), id: nextPacketId(), attackerId: me, uid: before.uid, damage, hp: after.hp, pack: after.pack ?? 1, x: after.x, y: after.y, updatedAt: Date.now() });
+      publishMmo({ type: "monster_hit", packetId: nextPacketId(), id: nextPacketId(), attackerId: me, uid: before.uid, damage, hp: after.hp, pack: after.pack ?? 1, ...(after.grown ? { grown: after.grown } : {}), x: after.x, y: after.y, updatedAt: Date.now() });
     }
   }, [nextPacketId, publishMmo]);
 

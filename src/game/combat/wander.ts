@@ -99,7 +99,7 @@ export const MONSTER_REST = 0.04;
 /** Monsters nobody is fighting heal little by little, so hitting and running gets nowhere. */
 export function restMonsters(monsters: MapMonster[], held: ReadonlySet<string>): MapMonster[] {
   // Those left alone by a group become common again.
-  if (monsters.some((monster) => (monster.pack ?? 1) > 1 && !held.has(monster.uid))) monsters = monsters.map((monster) => (held.has(monster.uid) ? monster : disband(monster)));
+  if (monsters.some((monster) => ((monster.pack ?? 1) > 1 || monster.grown) && !held.has(monster.uid))) monsters = monsters.map((monster) => (held.has(monster.uid) ? monster : disband(monster)));
   const hurt = (monster: MapMonster) => monster.hp > 0 && monster.hp < monster.maxHp && !held.has(monster.uid);
   if (!monsters.some(hurt)) return monsters;
   return monsters.map((monster) =>

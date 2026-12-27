@@ -1,7 +1,7 @@
 import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isRoom, stairsAt } from "../content/data";
-import { KING, RIFTS, SLABS, STONE_DOORS } from "../content/mysteries";
+import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS } from "../content/mysteries";
 import { ISLES } from "./home";
-import { isSolved, nameRead } from "./mysteries";
+import { hasOil, isSolved, nameRead } from "./mysteries";
 import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
@@ -61,7 +61,15 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
   }
   const items = missing(player, quest);
   // Behind a door that is still shut: first the door.
-  if (items.includes("bull_oath") && !isSolved(player, "pyramid")) return STONE_DOORS.filter((door) => door.mystery === "pyramid");
+  if (items.includes("bull_oath") && !isSolved(player, "pyramid")) {
+    // One of the levers is rusted fast: before the door comes the oil, and before the oil whatever Zara asks for it.
+    if (!hasOil(player)) {
+      const oil = questById(OIL_QUEST)!;
+      if (questStatus(player, oil) !== "active") return person(oil.giver);
+      return missing(player, oil).flatMap((item) => beasts((beast) => QUEST_ITEMS[item].from!.monsters.includes(beast)));
+    }
+    return STONE_DOORS.filter((door) => door.mystery === "pyramid");
+  }
   const found = items.flatMap((item) => [
     ...GATHER_SPOTS.filter((spot) => spot.itemId === item && !player.progress.gathered.includes(spot.id)),
     ...(QUEST_ITEMS[item].from ? beasts((beast) => QUEST_ITEMS[item].from!.monsters.includes(beast)) : []),

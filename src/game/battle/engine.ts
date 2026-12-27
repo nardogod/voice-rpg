@@ -1,3 +1,4 @@
+import { grow, growthOf, levelFor, levelOf, strengthOf } from "../combat/might";
 import { MONSTERS, TILE_GRID } from "../content/data";
 import { inSight, stairsAt } from "../content/world";
 import { chebyshev, stepMonsterToward } from "../combat/combat";
@@ -47,6 +48,8 @@ export interface Env {
   fell: (state: GameState, monster: MapMonster) => GameState;
   /** Whom a monster of a shared dungeon is after, when it is not this player. */
   others?: (uid: string) => boolean;
+  /** Levels of the party members close by. */
+  mates?: () => number[];
   /** The character is walking after a friend, and does not run after the target. */
   tied?: () => boolean;
 }
@@ -137,6 +140,8 @@ class Round {
     const { now } = this;
     let mind = this.b.foes[monster.uid];
     if (mind) { mind.mad = now + FORGET; return mind; }
+    // Whatever wakes far from the first isle wakes as strong as the traveller asks for; in a party, as the weakest does.
+    if (!this.env.others?.(monster.uid)) { const more = growthOf(Math.min(this.p.level, ...(this.env.mates?.() ?? [])), monster); const awake = this.get(monster.uid); if (more > 0 && awake) this.set(monster.uid, grow(awake, more)); }
     const nature = natureOf(monster.templateId);
     mind = this.b.foes[monster.uid] = { mad: now + FORGET, step: now + 250, blow: now + 700 + this.env.random() * 500, trick: now + 2200 + this.env.random() * 3000 };
     const line = lineOf(monster.templateId, 0, this.env.lang);
@@ -157,9 +162,10 @@ class Round {
 
   /** Takes health from a monster and, when it was the last of it, brings home the prize. */
   harm(uid: string, raw: number, element: DamageElement, plain = false, venom = false, ally = false, crit = false): number {
-    const monster = this.get(uid);
-    if (!monster || monster.hp <= 0) return 0;
-    const mind = this.rouse(monster);
+    const asleep = this.get(uid);
+    if (!asleep || asleep.hp <= 0) return 0;
+    const mind = this.rouse(asleep);
+    const monster = this.get(uid) ?? asleep;
     const guard = this.ails(uid, "guard") && element !== "energy" ? 0.5 : 1;
     const much = Math.max(1, Math.round(withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(MONSTERS[monster.templateId].level) : foeHide(MONSTERS[monster.templateId].level)) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
     const hp = Math.max(0, monster.hp - much);
@@ -286,7 +292,7 @@ class Round {
     // A shield stops steel, not spells and not the great blows that are marked on the ground.
     if (monster && !trick && this.env.random() < blockChance(p, guard)) { this.number(p, 0, "#dfe8f4", "miss"); this.tell({ kind: "sound", what: "block" }); this.learnShield(guard); return; }
     const element = trick?.magic ? tpl?.magic?.element : undefined;
-    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(tpl.level) : foeArm(tpl?.level ?? 1)) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
+    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(monster ? levelOf(monster) : tpl.level) : foeArm(monster ? levelOf(monster) : tpl?.level ?? 1)) * (monster ? strengthOf(monster) : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
     if (uid && this.ails(uid, "weak")) much *= 0.65;
     if (monster && natureOf(monster.templateId).has("rage") && monster.hp < monster.maxHp * 0.4) much *= 1.3;
     if (this.on("shield")) much *= 0.5;
@@ -536,7 +542,7 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
   const safe = isCityZone(player.x, player.y);
   const hidden = lasts(b0.buffs.hide, now);
   // Who sees the player? Nobody bothers with somebody far above them.
-  const seers = safe || hidden ? [] : prev.monsters.filter((m) => m.hp > 0 && !b0.foes[m.uid] && Math.abs(m.x - player.x) <= 7 && Math.abs(m.y - player.y) <= 7 && !env.others?.(m.uid) && player.level < MONSTERS[m.templateId].level + 7 && far(m, player) <= natureOf(m.templateId).sight && inSight(m.x, m.y, player.x, player.y) && sees(m.x, m.y, player.x, player.y));
+  const seers = safe || hidden ? [] : prev.monsters.filter((m) => m.hp > 0 && !b0.foes[m.uid] && Math.abs(m.x - player.x) <= 7 && Math.abs(m.y - player.y) <= 7 && !env.others?.(m.uid) && player.level < levelFor(player.level, m) + 7 && far(m, player) <= natureOf(m.templateId).sight + (growthOf(player.level, m) > 0 ? 2 : 0) && inSight(m.x, m.y, player.x, player.y) && sees(m.x, m.y, player.x, player.y));
   if (seers.length === 0 && quiet(b0, now) && b0.pets.every((pet) => pet.hp >= pet.maxHp && far(pet, player) <= 2.5 && (pet.until === undefined || pet.until > now))) return { state: prev, out: [] };
 
   const r = new Round(prev, now, env);
@@ -820,7 +826,7 @@ function live(r: Round, uid: string): void {
   const crowd = 1 + 0.3 * Math.min(5, Object.keys(b.foes).length - 1);
   if (apart < 7) mind.mad = Math.max(mind.mad, now + 3000);
   if (env.others?.(uid) || r.ails(uid, "stun")) return;
-  const pace = nature.pace * hurry(tpl.level) * (r.ails(uid, "slow") ? 1.8 : 1) * (nature.has("rage") && m.hp < m.maxHp * 0.4 ? 0.8 : 1);
+  const pace = nature.pace * hurry(levelOf(m)) * (r.ails(uid, "slow") ? 1.8 : 1) * (nature.has("rage") && m.hp < m.maxHp * 0.4 ? 0.8 : 1);
   const step = (to: { x: number; y: number }): boolean => {
     if (r.ails(uid, "root") || mind.step > now || (to.x === m.x && to.y === m.y) || !r.free(to.x, to.y, uid) || isCityZone(to.x, to.y)) return false;
     mind.step = now + pace;

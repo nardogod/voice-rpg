@@ -2,7 +2,7 @@ import { ARTS, GIFTS } from "../battle/arts";
 import type { Happening } from "../battle/engine";
 import type { Pet, Zone } from "../battle/state";
 import { MAP_H, MAP_W, MONSTERS } from "../content/data";
-import { rally } from "../combat/might";
+import { grow, rally } from "../combat/might";
 import type { DamageElement, MapMonster } from "../types";
 
 /**
@@ -16,7 +16,7 @@ export interface GonePacket { type: "gone"; packetId: string; id: string; /** Ju
 export const LONGEST_REST = 6 * 3_600_000;
 export const isLord = (uid: string): boolean => uid.startsWith("lord_");
 export type Gone = [uid: string, left: number, rare: 0 | 1];
-export type Foe = [uid: string, templateId: string, x: number, y: number, hp: number, maxHp: number, rare: 0 | 1, pack: number];
+export type Foe = [uid: string, templateId: string, x: number, y: number, hp: number, maxHp: number, rare: 0 | 1, pack: number, grown?: number];
 export interface ScenePacket { type: "scene"; packetId: string; id: string; /** The dungeon it happens in. */ run?: string; foes: Foe[]; pets: [id: string, look: string, x: number, y: number, west: 0 | 1, life?: number][]; zones: [id: number, art: string, x: number, y: number, left: number][]; updatedAt: number }
 export interface ShowPacket { type: "show"; packetId: string; id: string; run?: string; events: Happening[]; updatedAt: number }
 export type SharedPacket = GonePacket | ScenePacket | ShowPacket;
@@ -65,7 +65,7 @@ export function readShared(row: Row, packetId: string, id: string, updatedAt: nu
   if (row.type === "gone") return { type: "gone", packetId, id, updatedAt, ...(row.ask === true ? { ask: true } : {}), list: list(row.list, 300, ([uid, left, rare]) => { const [u, l] = [text(uid, 40), num(left, 0, LONGEST_REST)]; return u && l !== null && (l <= 900_000 || isLord(u)) ? [u, l, rare === 1 ? 1 : 0] as Gone : null; }) };
   if (row.type === "scene") return {
     type: "scene", packetId, id, updatedAt, ...(run ? { run } : {}),
-    foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare, pack]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0, Math.floor(num(pack, 1, 4) ?? 1)] as Foe : null; }),
+    foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare, pack, grown]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0, Math.floor(num(pack, 1, 4) ?? 1), Math.floor(num(grown, 0, 8) ?? 0)] as Foe : null; }),
     pets: list(row.pets, 8, ([pet, look, x, y, west, life]) => { const [p, l, a, b] = [text(pet, 30), text(look, 40), X(x), Y(y)]; return p && l && (l === "me" || Object.hasOwn(MONSTERS, l)) && a !== null && b !== null ? [p, l, a, b, west === 1 ? 1 : 0, num(life, 0, 1) ?? 1] as ScenePacket["pets"][number] : null; }),
     zones: list(row.zones, 8, ([zone, name, x, y, left]) => { const [z, n, a, b, l] = [num(zone, 0, 1e9), text(name, 40), X(x), Y(y), num(left, 0, 60_000)]; return z !== null && n && Object.hasOwn(ARTS, n) && a !== null && b !== null && l !== null ? [z, n, a, b, l] as ScenePacket["zones"][number] : null; }),
   };
@@ -119,13 +119,13 @@ export const yieldsTo = (me: string, other: string): boolean => other < me;
  */
 export function takeScene(monsters: MapMonster[], foes: readonly Foe[], ownBlow: (uid: string) => boolean): MapMonster[] {
   let next = monsters;
-  for (const [uid, templateId, x, y, hp, maxHp, rare, pack] of foes) {
+  for (const [uid, templateId, x, y, hp, maxHp, rare, pack, grown = 0] of foes) {
     const i = next.findIndex((monster) => monster.uid === uid);
-    if (i < 0) { next = [...next, { uid, templateId, x, y, hp, maxHp, ...(rare ? { rare: true } : {}), ...(pack > 1 ? { pack } : {}) }]; continue; }
-    const known = rally(next[i], pack);
+    if (i < 0) { next = [...next, { uid, templateId, x, y, hp, maxHp, ...(rare ? { rare: true } : {}), ...(pack > 1 ? { pack } : {}), ...(grown > 0 ? { grown } : {}) }]; continue; }
+    const known = grow(rally(next[i], pack), grown);
     const ours = ownBlow(uid) || (known.pack ?? 1) > pack;
     const now = { ...known, x, y, ...(ours ? {} : { hp, maxHp }) };
-    if (now.x === next[i].x && now.y === next[i].y && now.hp === next[i].hp && now.maxHp === next[i].maxHp && now.pack === next[i].pack) continue;
+    if (now.x === next[i].x && now.y === next[i].y && now.hp === next[i].hp && now.maxHp === next[i].maxHp && now.pack === next[i].pack && now.grown === next[i].grown) continue;
     if (next === monsters) next = [...monsters];
     next[i] = now;
   }

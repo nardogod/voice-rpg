@@ -768,6 +768,8 @@ export function sanitizeStory(source: Partial<ProgressState>): Pick<ProgressStat
 
 export interface StoryGoal { quest: string; title: string; detail: string; value: number; max: number; ready: boolean; /** Not open yet. */ later?: boolean }
 /** Everything the story asks for now, the most useful first: to deliver, to do, to hear, and the next chapter. */
+/** The Bull waits behind a lever that only moves with the oil of another quest. */
+const oilFirst = (player: PlayerState, quest: QuestDef): boolean => quest.id === "bull_oath" && player.progress.story.lamp_oil !== "done" && !isSolved(player, "pyramid");
 export function storyGoals(player: PlayerState, lang: Lang): StoryGoal[] {
   const pt = lang === "pt";
   const talk = (npc: NpcId) => (pt ? `Fale com ${npcName(npc, lang)}` : `Talk to ${npcName(npc, lang)}`);
@@ -779,7 +781,7 @@ export function storyGoals(player: PlayerState, lang: Lang): StoryGoal[] {
     goals.push({
       quest: quest.id,
       title: `${quest.title[lang]}: ${parts.filter((part) => part.have < part.need).map((part) => `${part.label} ${part.have}/${part.need}`).join(", ")}`,
-      detail: quest.hint[lang],
+      detail: oilFirst(player, quest) ? (pt ? "Uma alavanca da pirâmide está enferrujada. Peça óleo a Zara, em Miragem: ela quer 3 ceras de Escaravelho de Bronze" : "One lever of the pyramid is rusted. Ask Zara, in Mirage, for oil: she wants 3 lumps of Bronze Scarab wax") : quest.hint[lang],
       value: parts.reduce((sum, part) => sum + part.have, 0),
       max: parts.reduce((sum, part) => sum + part.need, 0),
       ready: false,

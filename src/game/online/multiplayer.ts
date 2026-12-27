@@ -1,6 +1,6 @@
 import { titleById, titleOf } from "../player/titles";
 import { forgeLevel } from "../player/progress";
-import { rally } from "../combat/might";
+import { grow, rally } from "../combat/might";
 import type { Buff } from "../battle/state";
 import { readShares, readTurns, type Shares, type Turns } from "./spoils";
 import { LONGEST_REST, isLord, readShared, type SharedPacket } from "./sharedWorld";
@@ -148,6 +148,8 @@ export interface MonsterHitPacket {
   hp: number;
   /** Size of the group it was made to face. Older versions do not send it. */
   pack?: number;
+  /** Levels it has grown for whoever woke it. */
+  grown?: number;
   x: number;
   y: number;
   updatedAt: number;
@@ -650,7 +652,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const x = asInt(row.x, 0, MAP_W - 1);
       const y = asInt(row.y, 0, MAP_H - 1);
       if (!attackerId || !uid || damage == null || hp == null || x == null || y == null) return null;
-      return { type: "monster_hit", packetId, id, attackerId, uid, damage, hp, pack: asInt(row.pack, 1, 4) ?? 1, x, y, updatedAt };
+      return { type: "monster_hit", packetId, id, attackerId, uid, damage, hp, pack: asInt(row.pack, 1, 4) ?? 1, ...(asInt(row.grown, 1, 8) ? { grown: asInt(row.grown, 1, 8)! } : {}), x, y, updatedAt };
     }
 
     if (row.type === "monster_kill") {
@@ -865,7 +867,7 @@ export function applySharedXp(player: PlayerState, xpGain: number): { player: Pl
 export function applyRemoteMonsterHit(monsters: MapMonster[], packet: MonsterHitPacket): MapMonster[] {
   return monsters.map((known) => {
     if (known.uid !== packet.uid) return known;
-    const monster = isCrawlMonster(known.uid) ? known : rally(known, packet.pack ?? 1);
+    const monster = isCrawlMonster(known.uid) ? known : grow(rally(known, packet.pack ?? 1), packet.grown ?? 0);
     const nextHp = Math.max(0, Math.min(monster.hp - packet.damage, packet.hp));
     // Fights freeze a monster where they happen, so everyone sees it on the same tile.
     return { ...monster, x: packet.x, y: packet.y, hp: nextHp };
@@ -883,8 +885,8 @@ export function newsOf(told: MapMonster[], monsters: MapMonster[]): MonsterNews[
     const after = now.get(before.uid);
     if (after === before) return [];
     if (!after) return [{ before, damage: before.hp, grew: false }];
-    const grew = (after.pack ?? 1) > (before.pack ?? 1);
-    const damage = Math.max(0, (grew ? rally(before, after.pack!).hp : before.hp) - after.hp);
+    const grew = (after.pack ?? 1) > (before.pack ?? 1) || (after.grown ?? 0) > (before.grown ?? 0);
+    const damage = Math.max(0, (grew ? grow(rally(before, after.pack ?? 1), after.grown ?? 0).hp : before.hp) - after.hp);
     return damage > 0 || grew ? [{ before, after, damage, grew }] : [];
   });
 }

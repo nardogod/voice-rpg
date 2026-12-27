@@ -632,3 +632,7 @@ From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `
 - `battle/wonders.ts`: rare finds (light, sound, card, a chat packet with `find`), the surprise of any creature and the champion after many kills. `art/wonders.ts` paints the light in both pictures.
 - `player/daily.ts`: tasks of the day and rest. Nothing is lost by missing a day: two are kept.
 - `player/ledger.ts`: the pace of the hunt, never saved. `player/titles.ts`: titles. Title and forge of the weapon travel in the presence packet.
+
+## Lands that grow
+
+Outside the first isle a monster wakes at a level near the player's (`growthOf` in `combat/might.ts`): four short of it, at most 8 levels above its own (5 for a boss). `grown` on the monster travels in the scene and hit packets, so friends see the same one, and `disband` takes it off after the fight. In a party the weakest nearby decides (`Env.mates`). Dungeons and world bosses do not grow.

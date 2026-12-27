@@ -1,3 +1,4 @@
+import { levelFor } from "../combat/might";
 import { titleById, titleOf, type Title } from "../player/titles";
 import { forgeLevel } from "../player/progress";
 import { SHINE, drawWonders } from "./wonders";
@@ -39,7 +40,7 @@ import type { Block, Look, Plant } from "../art3d/figure";
 import { LOOKOUTS, LOST_PAGES, hasFound, riddleOf } from "../adventure/explore";
 import { LINES, LINE_IDS } from "../content/tiers";
 import { WALK_STEP_MS } from "../ui/heldWalk";
-import { MONSTER_LEVEL, threatColor } from "../player/progress";
+import { threatColor } from "../player/progress";
 import { ART_SCALE, Pix, hash, lighter } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { characterSprite, monsterEyes, monsterSprite, type Body, type Pose } from "./sprites";
@@ -1213,7 +1214,7 @@ export function renderWorld(
     const known = m.hp < m.maxHp || active;
     if (known) drawFoeBar(ctx, px, top - 8, m.hp, m.maxHp, active);
     if (hunted(state, m, wall)) drawPaw(ctx, px + 38, top - 8, now);
-    const level = MONSTER_LEVEL[m.templateId];
+    const level = levelFor(state.player.level, m);
     if (m.rare) for (const side of [-1, 1]) {
       const [cx, cy] = [px + 16 + side * 17, top - 15];
       for (const [size, tone] of [[6, "#1b1424"], [4, "#ffd84a"], [1.5, "#fff8d8"]] as const) {
@@ -1484,7 +1485,7 @@ export function renderDeep(
     const high = Math.min(py, py + 26 - world.highOf(`m${m.uid}`) * TILE_PX);
     if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
     if (hunted(state, m, wall)) drawPaw(ctx, px + 50, high - 8, now);
-    drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
+    drawPixelText(ctx, String(levelFor(state.player.level, m)), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(levelFor(state.player.level, m), state.player.level));
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));
   }
   for (const { pet, at: spot } of petsAt) { const at = flat(spot); const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)]; drawPetBar(ctx, px, Math.min(py, py + 26 - world.highOf(pet.id) * TILE_PX) - 8, pet); }
