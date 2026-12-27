@@ -13,7 +13,7 @@ import { hasMaterials, spendMaterials } from "./materials";
 import { sanitizeBar } from "./barPlan";
 import { sanitizeMastery, trainMastery } from "./mastery";
 import { tradeSkill, trainTrade } from "./gathering";
-import { canMeet, questDrops, sanitizeStory, storyGoal } from "../adventure/story";
+import { canMeet, questDrops, sanitizeStory, storyGoals } from "../adventure/story";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, LineId, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
 
 /**
@@ -617,72 +617,43 @@ export function applyJourneyAction(
 // ---------------------------------------------------------------- next goal
 
 export interface Goal {
+  /** The same goal keeps its name while its numbers move. */
+  id: string;
   title: string;
   detail: string;
   value: number;
   max: number;
   tab: JourneyTab;
   ready: boolean;
+  /** What the arrow on the ground follows for this goal, when there is somewhere to go. */
+  follow?: string;
+  /** The item that a click on the goal uses. */
+  use?: string;
 }
 
-/** The single most useful thing to do now. The game must never leave the player without one. */
-export function nextGoal(player: PlayerState, quests: QuestState[], lang: Lang): Goal {
+/** Everything worth doing now, the most useful first. There is always at least one. */
+export function goalsOf(player: PlayerState, quests: QuestState[], lang: Lang): Goal[] {
   const pt = lang === "pt";
+  const nameOf = (item: ItemDef) => (pt ? item.namePt : item.name);
   const { contract } = player.progress;
+  const goals: Goal[] = [];
   const upgrade = craftableUpgrade(player);
-  if (upgrade) {
-    return {
-      title: pt ? `Crie: ${upgrade.namePt}` : `Craft: ${upgrade.name}`,
-      detail: pt ? "É melhor do que o que você usa. Volte à vila." : "It beats what you are wearing. Head back to the village.",
-      value: 0,
-      max: 0,
-      tab: "craft",
-      ready: true,
-    };
-  }
-  const worn = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item));
-  const forgeable = worn.find((item) => canAffordForge(player, item));
-  if (forgeable) {
-    return {
-      title: pt ? `Forje ${forgeable.namePt} +${forgeLevel(player, forgeable) + 1}` : `Forge ${forgeable.name} +${forgeLevel(player, forgeable) + 1}`,
-      detail: pt ? "Você já tem o material. Volte à vila." : "You have the materials. Head back to the village.",
-      value: 0,
-      max: 0,
-      tab: "forge",
-      ready: true,
-    };
-  }
-  const story = storyGoal(player, lang);
-  if (story?.ready && !contract) return { ...story, tab: "story" };
+  if (upgrade) goals.push({ id: "craft", title: `${pt ? "Crie" : "Craft"}: ${nameOf(upgrade)}`, detail: pt ? "É melhor do que o que você usa. Volte à vila." : "It beats what you are wearing. Head back to the village.", value: 0, max: 0, tab: "craft", ready: true });
+  const forgeable = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item)).find((item) => canAffordForge(player, item));
+  if (forgeable) goals.push({ id: "forge", title: `${pt ? "Forje" : "Forge"} ${nameOf(forgeable)} +${forgeLevel(player, forgeable) + 1}`, detail: pt ? "Você já tem o material. Volte à vila." : "You have the materials. Head back to the village.", value: 0, max: 0, tab: "forge", ready: true });
+  const story = storyGoals(player, lang).map(({ quest, later, ...goal }): Goal => ({ ...goal, id: quest, tab: "story", ...(later ? {} : { follow: quest }) }));
+  const hunt: Goal[] = [];
   if (contract) {
-    const monster = pt ? MONSTERS[contract.templateId].namePt : MONSTERS[contract.templateId].name;
-    return {
-      title: `${pt ? "Contrato" : "Contract"}: ${monster} ${contract.progress}/${contract.required}`,
-      detail: story ? story.title : pt ? "Entregue sozinho ao completar." : "Pays by itself when complete.",
-      value: contract.progress,
-      max: contract.required,
-      tab: "contracts",
-      ready: false,
-    };
+    const monster = MONSTERS[contract.templateId];
+    hunt.push({ id: "contract", title: `${pt ? "Contrato" : "Contract"}: ${pt ? monster.namePt : monster.name} ${contract.progress}/${contract.required}`, detail: pt ? "Entregue sozinho ao completar." : "Pays by itself when complete.", value: contract.progress, max: contract.required, tab: "contracts", ready: false, follow: "contract" });
   }
-  if (story && !story.ready) return { ...story, tab: "story" };
-  const quest = quests.find((entry) => !entry.completed);
-  if (quest) {
-    return {
-      title: `${pt ? quest.titlePt : quest.title} ${quest.progress}/${quest.required}`,
-      detail: pt ? "Pegue também um contrato e ganhe em dobro." : "Take a contract too and get paid twice.",
-      value: quest.progress,
-      max: quest.required,
-      tab: "contracts",
-      ready: false,
-    };
-  }
-  return {
-    title: pt ? "Escolha um contrato na vila" : "Pick a contract in the village",
-    detail: pt ? "Sempre há uma criatura dando trabalho." : "There is always a creature causing trouble.",
-    value: 0,
-    max: 0,
-    tab: "contracts",
-    ready: true,
-  };
+  // A task in hand goes before the story, and what is ready to deliver before everything.
+  goals.push(...(contract ? [...hunt, ...story] : story));
+  // A key in the bag is a promise: right after the first thing to do.
+  for (const { item } of player.inventory.filter((entry) => entry.item.visual.shape === "key")) goals.splice(1, 0, { id: item.id, title: `${pt ? "Use a" : "Use the"} ${nameOf(item)}`, detail: pt ? "Clique aqui e vá direto para a masmorra." : "Click here and go straight to the dungeon.", value: 0, max: 0, tab: "items", ready: true, use: item.name });
+  for (const quest of quests.filter((entry) => !entry.completed).slice(0, 2)) goals.push({ id: `village:${quest.id}`, title: `${pt ? quest.titlePt : quest.title} ${quest.progress}/${quest.required}`, detail: pt ? "Pegue também um contrato e ganhe em dobro." : "Take a contract too and get paid twice.", value: quest.progress, max: quest.required, tab: "contracts", ready: false });
+  if (!contract) goals.push({ id: "pick", title: pt ? "Escolha um contrato na vila" : "Pick a contract in the village", detail: pt ? "Sempre há uma criatura dando trabalho." : "There is always a creature causing trouble.", value: 0, max: 0, tab: "contracts", ready: true });
+  return goals;
 }
+/** The single most useful thing to do now. */
+export const nextGoal = (player: PlayerState, quests: QuestState[], lang: Lang): Goal => goalsOf(player, quests, lang)[0];

@@ -57,7 +57,7 @@ export function BagPanel({ app }: { app: App }) {
                     className="btn btn-compact"
                     onClick={() => runAction({ type: "use_item", itemQuery: entry.item.name })}
                   >
-                    {lang === "pt" ? "Usar" : "Use"}
+                    {entry.item.visual.shape === "key" ? (lang === "pt" ? "Ir para a masmorra" : "Go to the dungeon") : lang === "pt" ? "Usar" : "Use"}
                   </button>
                 ) : slotForItem(entry.item) === null ? null : (
                   <button

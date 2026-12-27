@@ -73,7 +73,7 @@ export const CRAWLS: Record<CrawlId, CrawlDef> = {
     chest: { gold: [280, 380], materials: { silk: 4, ore: 4 }, loot: { strong_health_potion: 2, strong_mana_potion: 1 } },
     gear: ["orc_helmet", "orc_boots", "orc_legs", "stalker_hood", "stalker_boots", "stalker_legs", "silk_hat", "silk_boots", "silk_legs"],
     pieces: 1,
-    hint: { pt: "Precisa da Chave do Sineiro, que cai dos mortos desta cripta.", en: "It takes the Ringer's Key, which the dead of this crypt drop." },
+    hint: { pt: "Precisa da Chave do Sineiro, que cai dos mortos desta cripta. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Ringer's Key, which the dead of this crypt drop. Used from the bag, it brings you straight here." },
   },
   maze: {
     id: "maze",
@@ -102,7 +102,7 @@ export const CRAWLS: Record<CrawlId, CrawlDef> = {
     chest: { gold: [1600, 2200], materials: { tusk: 10, ore: 10, crest: 1, dust: 3 }, loot: { strong_health_potion: 4, strong_mana_potion: 4 } },
     gear: ["orc_armor", "orc_legs", "stalker_coat", "stalker_legs", "silk_robe", "silk_legs", "lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"],
     pieces: 2,
-    hint: { pt: "Precisa da Chave do Labirinto, que cai dos monstros deste deserto.", en: "It takes the Maze Key, which the monsters of this desert drop." },
+    hint: { pt: "Precisa da Chave do Labirinto, que cai dos monstros deste deserto. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Maze Key, which the monsters of this desert drop. Used from the bag, it brings you straight here." },
   },
 };
 export const CRAWL_LIST = Object.values(CRAWLS);
@@ -117,9 +117,13 @@ const bossOf = (def: CrawlDef): string => def.spawns[def.spawns.length - 1].uid;
 export const GOLDEN = { gold: 1.6, materials: 2 };
 /** How long the door waits, so that a wrong command does not cost a key. */
 export const DOOR_MS = 10_000;
+/** A party gets longer: the others may come from anywhere. */
+export const doorMs = (def: CrawlDef): number => (def.people > 1 ? 25_000 : DOOR_MS);
+/** The dungeon a key belongs to. */
+export const dungeonOf = (itemId: string): CrawlDef | null => CRAWL_LIST.find(({ keyId }) => keyId === itemId) ?? null;
 const roomOf = (x: number) => Math.floor(x / VIEW_W);
 export const isCrawlMonster = (uid: string): boolean => uid.startsWith("crawl_");
-export const secondsLeft = (player: PlayerState, now: number): number => (player.run && !player.run.sealed ? Math.max(0, Math.ceil((player.run.enteredAt + DOOR_MS - now) / 1000)) : 0);
+export const secondsLeft = (player: PlayerState, now: number): number => (player.run && !player.run.sealed ? Math.max(0, Math.ceil((player.run.enteredAt + doorMs(defOf(player)) - now) / 1000)) : 0);
 export const monstersLeft = (player: PlayerState, room = roomOf(player.x)): number => (player.run?.alive ?? []).filter((uid) => uid.startsWith(`crawl_${room + 1}`)).length;
 export const isCleared = (player: PlayerState): boolean => player.run !== undefined && !player.run.alive.some((uid) => baseUid(uid) === bossOf(defOf(player)));
 /** How much of the dungeon is beaten, from 0 to 100. */
@@ -166,7 +170,7 @@ type Result = { ok: boolean; state: GameState; message: string };
 
 /** Back in the crypt, on a free tile by the door, with the dungeon gone. */
 function outside(state: GameState): GameState {
-  const { outside: way } = defOf(state.player);
+  const way = outsideOf(state.player);
   const { run: _run, ...player } = state.player;
   const monsters = state.monsters.filter((monster) => !isCrawlMonster(monster.uid));
   const free = (x: number, y: number) => isWalkable(TILE_GRID[y][x]) && !monsters.some((monster) => monster.x === x && monster.y === y);
@@ -177,19 +181,23 @@ function outside(state: GameState): GameState {
 
 /** For whoever dies inside or is taken away: only the dungeon goes, and the body stays by the door. */
 export const dropRun = (state: GameState): GameState => (state.player.run ? outside(state) : state);
-export const outsideOf = (player: PlayerState): { x: number; y: number } => defOf(player).outside;
+export const outsideOf = (player: PlayerState): { x: number; y: number } => player.run?.from ?? defOf(player).outside;
 
 /** What a friend's open door looks like from outside: whoever stands near may follow for free. */
 export interface OpenDoor { crawl: CrawlId; runId: string; openedAt: number; hostName: string }
 
-export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId?: string, open?: OpenDoor | null): Result {
+export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId?: string, open?: OpenDoor | null, keyId?: string): Result {
   const pt = lang === "pt";
   const { player } = state;
   const no = (ptText: string, enText: string): Result => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
   if (player.dead || player.run) return no("Você já está em uma masmorra.", "You are already in a dungeon.");
-  const def = doorBeside(player);
+  const beside = doorBeside(player);
+  // A key opens its dungeon from anywhere, and a friend's open door calls the party from anywhere.
+  const called = !keyId && !beside && open && now < open.openedAt + doorMs(CRAWLS[open.crawl]) ? CRAWLS[open.crawl] : null;
+  const def = keyId ? dungeonOf(keyId) : beside ?? called;
+  if (def && def !== beside && fighting(state)) return no("Termine a luta antes de viajar para a masmorra.", "Finish the fight before going to the dungeon.");
   if (!def) return no("Não há entrada de masmorra ao seu lado.", "There is no dungeon door next to you.");
-  const follows = open && open.crawl === def.id && now < open.openedAt + DOOR_MS ? open : null;
+  const follows = open && open.crawl === def.id && now < open.openedAt + doorMs(def) ? open : null;
   if (!follows && keysOf(player, def) === 0) return { ok: false, state, message: crawlBarrier(player, def.door.x, def.door.y, lang)! };
   const group = def.people > 1 ? (follows?.runId ?? runId) : undefined;
   const mark = group ? `#${group}` : "";
@@ -198,7 +206,7 @@ export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId
     const maxHp = Math.round(MONSTERS[entry.templateId].maxHp * (entry.uid === boss ? 1 : def.tough));
     return { ...entry, uid: entry.uid + mark, hp: maxHp, maxHp };
   });
-  const seconds = Math.ceil(((follows?.openedAt ?? now) + DOOR_MS - now) / 1000);
+  const seconds = Math.ceil(((follows?.openedAt ?? now) + doorMs(def) - now) / 1000);
   return {
     ok: true,
     state: {
@@ -208,19 +216,19 @@ export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId
         ...def.inside,
         facing: "east",
         inventory: follows ? player.inventory : removeInventoryItem(player.inventory, def.keyId, 1),
-        run: { crawl: def.id, ...(group ? { group } : {}), ...(follows ? { guest: true } : {}), enteredAt: follows?.openedAt ?? now, sealed: false, alive: monsters.map((monster) => monster.uid), gold: 0, loot: {}, materials: {} },
+        run: { crawl: def.id, ...(group ? { group } : {}), ...(follows ? { guest: true } : {}), ...(def === beside ? {} : { from: { x: player.x, y: player.y } }), enteredAt: follows?.openedAt ?? now, sealed: false, alive: monsters.map((monster) => monster.uid), gold: 0, loot: {}, materials: {} },
       },
       monsters: [...state.monsters.filter((monster) => !isCrawlMonster(monster.uid)), ...monsters],
     },
     message: pt
-      ? `${def.names.pt}. A porta fecha em ${seconds} segundos${def.people > 1 && !follows ? ": quem do grupo estiver na porta pode entrar" : ""}. Para desistir agora, volte pela entrada, a oeste.`
-      : `${def.names.en}. The door shuts in ${seconds} seconds${def.people > 1 && !follows ? ": friends at the door may follow" : ""}. To change your mind, go back west.`,
+      ? `${def.names.pt}, nível recomendado ${def.level}. A porta fecha em ${seconds} segundos${def.people > 1 && !follows ? ": o seu grupo pode entrar de onde estiver" : ""}. Para desistir agora, volte pela entrada, a oeste.`
+      : `${def.names.en}, recommended level ${def.level}. The door shuts in ${seconds} seconds${def.people > 1 && !follows ? ": your party may follow from anywhere" : ""}. To change your mind, go back west.`,
   };
 }
 
 export function sealCrawl(state: GameState, lang: Lang, now = Date.now()): Result {
   const { run } = state.player;
-  if (!run || run.sealed || now < run.enteredAt + DOOR_MS) return { ok: false, state, message: "" };
+  if (!run || run.sealed || now < run.enteredAt + doorMs(defOf(state.player))) return { ok: false, state, message: "" };
   return {
     ok: true,
     state: { ...state, player: { ...state.player, run: { ...run, sealed: true } } },
@@ -231,7 +239,7 @@ export function sealCrawl(state: GameState, lang: Lang, now = Date.now()): Resul
 /** Walking back out before the door shuts. */
 export function leaveInTime(state: GameState, lang: Lang, now = Date.now()): Result | null {
   const { run } = state.player;
-  if (!run || run.sealed || now >= run.enteredAt + DOOR_MS) return null;
+  if (!run || run.sealed || now >= run.enteredAt + doorMs(defOf(state.player))) return null;
   const out = outside(state);
   if (run.guest) return { ok: true, state: out, message: lang === "pt" ? "Você saiu a tempo." : "You left in time." };
   const key = tryAddItem(out.player, ITEMS[defOf(state.player).keyId], 1, lang);

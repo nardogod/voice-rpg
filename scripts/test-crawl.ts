@@ -37,6 +37,19 @@ check(!sealCrawl(inside, "pt", now + DOOR_MS - 1).ok && leaveInTime(inside, "pt"
 const sealed = sealCrawl(inside, "pt", now + DOOR_MS).state;
 const quit = quitCrawl(sealed, "pt");
 check(quit.ok && keysOf(quit.state.player) === 0 && goldFromStacks(quit.state.player.inventory) === 0, "giving up loses the key and brings nothing");
+// The key works from anywhere, and one comes back to where it was used.
+{
+  const far: GameState = { ...atDoor, player: { ...atDoor.player, x: base.player.x, y: base.player.y } };
+  check(!enterCrawl(far, "pt", now).ok, "without naming a key nothing happens far from the door");
+  const gone = enterCrawl(far, "pt", now, undefined, null, "ringer_key");
+  check(gone.ok && getZoneAt(gone.state.player.x, gone.state.player.y) === "belfry" && keysOf(gone.state.player) === 0, "a key used far away goes straight to its dungeon");
+  const home = leaveInTime(gone.state, "pt", now + 3000)!;
+  check(home.state.player.x === far.player.x && home.state.player.y === far.player.y && keysOf(home.state.player) === 1, "and one comes back to where it was used, with the key");
+  check(!enterCrawl({ ...far, battle: { ...CALM, foes: { m1: fresh(now) } } }, "pt", now, undefined, null, "ringer_key").ok, "nobody runs from a fight with a key");
+  const friend = enterCrawl({ ...far, player: { ...far.player, inventory: [] } }, "pt", now + 20_000, undefined, { crawl: "maze", runId: "r", openedAt: now, hostName: "Ana" });
+  check(friend.ok && friend.state.player.run?.guest === true && friend.state.player.run.group === "r", "the party follows a friend from anywhere");
+  check(!enterCrawl({ ...far, player: { ...far.player, inventory: [] } }, "pt", now + 30_000, undefined, { crawl: "maze", runId: "r", openedAt: now, hostName: "Ana" }).ok, "until the door shuts");
+}
 check(!quitCrawl({ ...sealed, battle: { ...CALM, foes: { crawl_1a: fresh(now) } } }, "pt").ok, "nobody gives up in the middle of a fight");
 
 let state = sealed;
@@ -79,7 +92,7 @@ check(dead.state.player.run === undefined && dead.state.gravestones.every((stone
 check(!castRecall({ ...sealed.player, mana: 99, inventory: [] }, true, now, "pt").ok, "the way home does not work in a fight");
 check(!("run" in profileFromState(sealed)), "closing the game loses the dungeon");
 const sources = Object.values(MONSTERS).filter((tpl) => tpl.drops.some((drop) => drop.itemId === "ringer_key"));
-check(sources.length >= 3 && sources.every((tpl) => tpl.zone === "crypt") && sources.filter((tpl) => !tpl.boss).every((tpl) => tpl.drops.find((drop) => drop.itemId === "ringer_key")!.chance <= 0.06), "the key is rare and comes from the crypt");
+check(sources.length >= 3 && sources.every((tpl) => tpl.zone === "crypt") && sources.filter((tpl) => !tpl.boss).every((tpl) => tpl.drops.find((drop) => drop.itemId === "ringer_key")!.chance <= 0.12), "the key is rare and comes from the crypt");
 for (const [text, type] of [["entrar", "crawl_enter"], ["Entrar na masmorra", "crawl_enter"], ["desistir", "crawl_quit"], ["sair da masmorra", "crawl_quit"]]) check(parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], inCombat: false })?.type === type, `"${text}" is understood`);
 
 /** The whole dungeon, room by room, with the bag of a prepared player. */

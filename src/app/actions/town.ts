@@ -213,7 +213,8 @@ export function useDepot(ctx: ActionContext, action: ActionOf<"depot_deposit" | 
 /** Picks what the quest arrow follows. It works anywhere. */
 export function follow(ctx: ActionContext, action: ActionOf<"follow">): GameState {
   const result = setFollow(ctx.prev.player, action.quest, ctx.curLang);
-  ctx.spoken = result.message;
   ctx.queueSfx(playUiSfx);
+  if (action.quiet) return { ...ctx.prev, player: result.player };
+  ctx.spoken = result.message;
   return { ...ctx.prev, player: result.player, logs: ctx.addLog(ctx.prev.logs, "narrator", result.message), nextLogId: ctx.logId };
 }

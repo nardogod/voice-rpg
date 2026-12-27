@@ -659,7 +659,7 @@ function renderActionBar({
           <>
             {selectedItem.kind === "coin" || selectedItem.kind === "product" ? null : selectedItem.kind === "consumable" ? (
               <button type="button" className="btn btn-compact" onClick={() => onUse(selectedItem)}>
-                {pt ? "Usar" : "Use"}
+                {selectedItem.visual.shape === "key" ? (pt ? "Ir para a masmorra" : "Go to the dungeon") : pt ? "Usar" : "Use"}
               </button>
             ) : equipped && selectedEquipSlot ? (
               <button type="button" className="btn btn-compact" onClick={() => onUnequip(selectedEquipSlot)}>

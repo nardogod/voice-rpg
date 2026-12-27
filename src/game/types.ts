@@ -681,6 +681,8 @@ export interface LightState {
 /** A dungeon somebody is walking through. It is never saved: closing the game loses it. */
 export interface DungeonRun {
   crawl: "belfry" | "maze";
+  /** Where the key was used, when it was not at the door: one comes back there. */
+  from?: { x: number; y: number };
   /** Name of the run, for a dungeon several people walk together. */
   group?: string;
   /** Came in through a friend's door, so there is no key to give back. */
@@ -912,11 +914,11 @@ export type GameAction =
   | { type: "loot_auto"; on: boolean }
   /** Without a number, the whole stack. */
   | { type: "drop_item"; itemQuery: string; qty?: number }
-  | { type: "crawl_enter" }
+  | { type: "crawl_enter"; keyId?: string }
   /** Without an index, the answer is for the first item still undecided. */
   | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }
-  | { type: "follow"; quest: string | null }
+  | { type: "follow"; quest: string | null; quiet?: boolean }
   | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }

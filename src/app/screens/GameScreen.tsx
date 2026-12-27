@@ -5,7 +5,6 @@ import { GoalCard } from "../../game/ui/Journey";
 import { LootBar, PortalBar } from "../../game/ui/LootBar";
 import { portalMinutes, portalOpen, portalToDungeon } from "../../game/adventure/portal";
 import { MiniMap } from "../../game/ui/MiniMap";
-import { nextGoal } from "../../game/player/progress";
 import { useWide } from "../hooks/useWide";
 import { useCloud } from "../hooks/useCloud";
 import type { App } from "../useGame";
@@ -79,7 +78,7 @@ export function GameScreen({ app }: { app: App }) {
           {wide ? (
             <div className="corner-map">
               <MiniMap game={game} peers={Object.values(peers)} lang={lang} onOpen={() => setShowMap(true)} />
-              <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />
+              <GoalCard player={game.player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />
             </div>
           ) : null}
           <div className="corner-talk">

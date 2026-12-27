@@ -1,7 +1,7 @@
 import type { BattleHook } from "./useBattle";
 import { battleOf, fresh } from "../../game/battle/state";
 import { useCallback, useEffect, useRef } from "react";
-import { DOOR_MS, isCrawlMonster, type CrawlId } from "../../game/adventure/crawl";
+import { CRAWLS, doorMs, isCrawlMonster, type CrawlId } from "../../game/adventure/crawl";
 import { settleRolls, showPrize } from "../../game/adventure/groupChest";
 import { pickTarget, winnersOf, type GroupMember, type GroupPrize, type Wants } from "../../game/adventure/groupLoot";
 import { playUiSfx, playVictorySfx } from "../../game/audio/sfx";
@@ -80,9 +80,9 @@ export function useCrawlGroup(app: State & Feedback & BattleHook & Actions) {
     const { player } = gameRef.current;
     if (packet.kind === "open") {
       const { crawl, name } = data as { crawl: CrawlId; name: string };
-      if (player.run || !partyRef.current.memberIds.includes(packet.id)) return;
+      if (player.run || !Object.hasOwn(CRAWLS, crawl) || !partyRef.current.memberIds.includes(packet.id)) return;
       setOpenDoor({ crawl, runId: packet.runId, openedAt: Date.now(), hostName: String(name).slice(0, 24) });
-      const text = pt ? `${name} abriu uma masmorra. Quem estiver na porta pode dizer "entrar", em até ${DOOR_MS / 1000} segundos.` : `${name} opened a dungeon. Whoever is at the door may say "enter", within ${DOOR_MS / 1000} seconds.`;
+      const text = pt ? `${name} abriu uma masmorra. Clique em Entrar ou diga "entrar", de onde estiver, em até ${doorMs(CRAWLS[crawl]) / 1000} segundos.` : `${name} opened a dungeon. Click Follow or say "enter", from anywhere, within ${doorMs(CRAWLS[crawl]) / 1000} seconds.`;
       change((state) => ({ state, text }));
       playUiSfx();
       return;
@@ -125,7 +125,7 @@ export function useCrawlGroup(app: State & Feedback & BattleHook & Actions) {
   }, [runId, enteredAt]);
   useEffect(() => {
     if (!openDoor) return;
-    const timer = window.setTimeout(() => setOpenDoor(null), Math.max(0, openDoor.openedAt + DOOR_MS - Date.now()));
+    const timer = window.setTimeout(() => setOpenDoor(null), Math.max(0, openDoor.openedAt + doorMs(CRAWLS[openDoor.crawl]) - Date.now()));
     return () => window.clearTimeout(timer);
   }, [openDoor]);
 

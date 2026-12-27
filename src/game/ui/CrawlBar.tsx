@@ -1,4 +1,4 @@
-import { DOOR_MS, beaten, defOf, doorBeside, isCleared, type OpenDoor, keysOf, roomNumber, secondsLeft } from "../adventure/crawl";
+import { CRAWLS, doorMs, beaten, defOf, doorBeside, isCleared, type OpenDoor, keysOf, roomNumber, secondsLeft } from "../adventure/crawl";
 import type { Lang, PlayerState } from "../types";
 
 /** At the door: what it takes to go in. Inside: the room, what is left and what waits in the chest. */
@@ -6,10 +6,12 @@ export function CrawlBar({ player, fighting, lang, openDoor, friends, onEnter, o
   const pt = lang === "pt";
   const { run } = player;
   if (!run) {
-    const def = doorBeside(player);
+    // A friend's open door calls from anywhere.
+    const calls = openDoor && Date.now() < openDoor.openedAt + doorMs(CRAWLS[openDoor.crawl]) ? openDoor : null;
+    const def = doorBeside(player) ?? (calls ? CRAWLS[calls.crawl] : null);
     if (player.dead || fighting || !def) return null;
     const keys = keysOf(player, def);
-    const friend = openDoor && openDoor.crawl === def.id && Date.now() < openDoor.openedAt + DOOR_MS ? openDoor.hostName : null;
+    const friend = calls && calls.crawl === def.id ? calls.hostName : null;
     return (
       <div className="crawl-bar" data-testid="crawl-door">
         <strong>

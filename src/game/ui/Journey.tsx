@@ -41,7 +41,7 @@ import {
   threatColor,
   sellPrice,
   sellableQty,
-  type Goal,
+  goalsOf,
 } from "../player/progress";
 import { QUEST_ITEMS } from "../adventure/story";
 import { ChronicleTab } from "./ChronicleTab";
@@ -94,17 +94,37 @@ function Meter({ value, max }: { value: number; max: number }) {
   );
 }
 
-/** One line that always answers "what do I do next?". */
-export function GoalCard({ goal, lang, onOpen }: { goal: Goal; lang: Lang; onOpen: (tab: JourneyTab) => void }) {
+/** Always answers "what do I do next?", and lets one look at everything else there is to do. */
+export function GoalCard({ player, quests, lang, onOpen, onFollow, onUse }: { onUse: (item: string) => void; player: PlayerState; quests: QuestState[]; lang: Lang; onOpen: (tab: JourneyTab) => void; onFollow: (quest: string) => void }) {
+  const pt = lang === "pt";
+  const goals = goalsOf(player, quests, lang);
+  const [picked, setPicked] = useState<string | null>(player.progress.follow ?? null);
+  const seat = Math.max(0, goals.findIndex((goal) => goal.id === picked || goal.follow === picked));
+  const goal = goals[seat];
+  const turn = (by: number) => {
+    const next = goals[(seat + by + goals.length) % goals.length];
+    setPicked(next.id);
+    // The arrow on the ground goes along, unless it was turned off.
+    if (next.follow && player.progress.follow !== FOLLOW_OFF) onFollow(next.follow);
+  };
   return (
-    <button type="button" className={`goal-card${goal.ready ? " is-ready" : ""}`} data-testid="goal-card" onClick={() => onOpen(goal.tab)}>
-      <span className="goal-kicker">{lang === "pt" ? "Objetivo" : "Goal"}</span>
-      <span className="goal-text">
-        <strong>{goal.title}</strong>
-        <small>{goal.detail}</small>
-      </span>
-      {goal.max > 0 ? <Meter value={goal.value} max={goal.max} /> : null}
-    </button>
+    <div className={`goal-card${goal.ready ? " is-ready" : ""}`}>
+      <button type="button" className="goal-main" data-testid="goal-card" onClick={() => (goal.use ? onUse(goal.use) : onOpen(goal.tab))}>
+        <span className="goal-kicker">{pt ? "Objetivo" : "Goal"}</span>
+        <span className="goal-text">
+          <strong>{goal.title}</strong>
+          <small>{goal.detail}</small>
+        </span>
+        {goal.max > 0 ? <Meter value={goal.value} max={goal.max} /> : null}
+      </button>
+      {goals.length > 1 ? (
+        <div className="goal-turn">
+          <button type="button" data-testid="goal-back" aria-label={pt ? "Objetivo anterior" : "Previous goal"} onClick={() => turn(-1)}>▲</button>
+          <span data-testid="goal-seat">{seat + 1}/{goals.length}</span>
+          <button type="button" data-testid="goal-next" aria-label={pt ? "Próximo objetivo" : "Next goal"} onClick={() => turn(1)}>▼</button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

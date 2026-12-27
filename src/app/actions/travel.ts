@@ -15,7 +15,7 @@ import type { ActionContext, ActionOf } from "./context";
 export function crawl(ctx: ActionContext, action: ActionOf<"crawl_enter" | "crawl_seal" | "crawl_quit">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
-  const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang, Date.now(), Math.random().toString(36).slice(2, 8), ctx.app.openDoorRef.current) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
+  const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang, Date.now(), Math.random().toString(36).slice(2, 8), ctx.app.openDoorRef.current, action.keyId) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
   if (!result.message) return prev;
   ctx.spoken = result.message;
   queueSfx(result.ok ? playUiSfx : playBlockedSfx);

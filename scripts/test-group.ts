@@ -1,5 +1,5 @@
 import { fromOldMap as old } from "./old-map.ts";
-import { CRAWLS, beaten, enterCrawl, gateIsOpen, groupDrops, isCleared, leaveInTime, recordCrawlKill, sealCrawl, DOOR_MS } from "../src/game/adventure/crawl.ts";
+import { CRAWLS, beaten, enterCrawl, gateIsOpen, groupDrops, isCleared, leaveInTime, recordCrawlKill, sealCrawl, doorMs } from "../src/game/adventure/crawl.ts";
 import { answerRoll, fallenFor, openGroupChest, settleRolls } from "../src/game/adventure/groupChest.ts";
 import { addThreat, fits, groupPrize, healThreat, pickTarget, shareOf, winnersOf, type GroupMember, type GroupPrize } from "../src/game/adventure/groupLoot.ts";
 import { autoFight } from "../src/game/combat/autoFight.ts";
@@ -32,11 +32,11 @@ const host = enterCrawl(someone(true), "pt", now, "abc123").state;
 check(host.player.run?.group === "abc123" && host.monsters.some((monster) => monster.uid === "crawl_3a#abc123") && host.monsters.find((monster) => monster.uid === "crawl_1a#abc123")!.maxHp > MONSTERS.minotaur.maxHp * 2, "one key opens it, and its monsters are made for a group");
 const door = { crawl: "maze" as const, runId: "abc123", openedAt: now, hostName: "Lia" };
 const guest = enterCrawl(someone(false), "pt", now + 4000, "zzz", door).state;
-check(guest.player.run?.group === "abc123" && guest.player.run.enteredAt === now && !enterCrawl(someone(false), "pt", now + DOOR_MS + 1, "zzz", door).ok, "friends follow without a key, while the door is open");
+check(guest.player.run?.group === "abc123" && guest.player.run.enteredAt === now && !enterCrawl(someone(false), "pt", now + doorMs(maze) + 1, "zzz", door).ok, "friends follow without a key, while the door is open");
 check(leaveInTime(guest, "pt", now + 5000)!.state.player.inventory.length === 0 && leaveInTime(host, "pt", now + 5000)!.state.player.inventory.length === 1, "only the one who paid gets the key back");
 
 // The same kills, seen from both sides
-let [a, b] = [host, guest].map((state) => sealCrawl(state, "pt", now + DOOR_MS).state);
+let [a, b] = [host, guest].map((state) => sealCrawl(state, "pt", now + doorMs(maze)).state);
 for (const entry of maze.spawns) {
   const monster = a.monsters.find((row) => row.uid === `${entry.uid}#abc123`)!;
   const { gold, items } = groupDrops(monster);

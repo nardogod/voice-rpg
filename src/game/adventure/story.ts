@@ -765,25 +765,27 @@ export function sanitizeStory(source: Partial<ProgressState>): Pick<ProgressStat
   return { story, questItems, gathered, ...(Object.keys(fates).length > 0 ? { fates } : {}) };
 }
 
-/** Where the main story stands, in one line. */
-export function storyGoal(player: PlayerState, lang: Lang): { title: string; detail: string; value: number; max: number; ready: boolean } | null {
+export interface StoryGoal { quest: string; title: string; detail: string; value: number; max: number; ready: boolean; /** Not open yet. */ later?: boolean }
+/** Everything the story asks for now, the most useful first: to deliver, to do, to hear, and the next chapter. */
+export function storyGoals(player: PlayerState, lang: Lang): StoryGoal[] {
   const pt = lang === "pt";
-  const ready = QUESTS.find((quest) => questStatus(player, quest) === "ready");
-  if (ready) return { title: pt ? `Fale com ${npcName(receiverOf(ready), lang)}` : `Talk to ${npcName(receiverOf(ready), lang)}`, detail: `${ready.title[lang]}: ${pt ? "tudo pronto para entregar" : "everything is ready to deliver"}`, value: 0, max: 0, ready: true };
-  const active = QUESTS.filter((quest) => questStatus(player, quest) === "active").sort((a, b) => (b.level <= player.level ? 1 : 0) - (a.level <= player.level ? 1 : 0) || (a.chapter ?? 99) - (b.chapter ?? 99))[0];
-  if (active) {
-    const parts = questParts(player, active, lang);
-    return {
-      title: `${active.title[lang]}: ${parts.filter((part) => part.have < part.need).map((part) => `${part.label} ${part.have}/${part.need}`).join(", ")}`,
-      detail: active.hint[lang],
+  const talk = (npc: NpcId) => (pt ? `Fale com ${npcName(npc, lang)}` : `Talk to ${npcName(npc, lang)}`);
+  const by = (status: string) => QUESTS.filter((quest) => questStatus(player, quest) === status);
+  const within = (quest: QuestDef) => Number(quest.level <= player.level);
+  const goals: StoryGoal[] = by("ready").map((quest) => ({ quest: quest.id, title: talk(receiverOf(quest)), detail: `${quest.title[lang]}: ${pt ? "tudo pronto para entregar" : "everything is ready to deliver"}`, value: 0, max: 0, ready: true }));
+  for (const quest of by("active").sort((a, b) => within(b) - within(a) || (a.chapter ?? 99) - (b.chapter ?? 99))) {
+    const parts = questParts(player, quest, lang);
+    goals.push({
+      quest: quest.id,
+      title: `${quest.title[lang]}: ${parts.filter((part) => part.have < part.need).map((part) => `${part.label} ${part.have}/${part.need}`).join(", ")}`,
+      detail: quest.hint[lang],
       value: parts.reduce((sum, part) => sum + part.have, 0),
       max: parts.reduce((sum, part) => sum + part.need, 0),
       ready: false,
-    };
+    });
   }
-  const offer = QUESTS.find((quest) => questStatus(player, quest) === "offer");
-  if (offer) return { title: pt ? `Fale com ${npcName(offer.giver, lang)}` : `Talk to ${npcName(offer.giver, lang)}`, detail: `${offer.chapter ? `${pt ? "Capítulo" : "Chapter"} ${offer.chapter}: ` : ""}${offer.title[lang]}`, value: 0, max: 0, ready: true };
-  const next = QUESTS.find((quest) => quest.chapter && player.progress.story[quest.id] === undefined);
-  if (next) return { title: pt ? `Chegue ao nível ${next.level}` : `Reach level ${next.level}`, detail: `${pt ? "Capítulo" : "Chapter"} ${next.chapter}: ${next.title[lang]}`, value: player.level, max: next.level, ready: false };
-  return null;
+  for (const quest of by("offer")) goals.push({ quest: quest.id, title: talk(quest.giver), detail: `${quest.chapter ? `${pt ? "Capítulo" : "Chapter"} ${quest.chapter}: ` : ""}${quest.title[lang]}`, value: 0, max: 0, ready: true });
+  const next = QUESTS.find((quest) => quest.chapter && player.progress.story[quest.id] === undefined && quest.level > player.level);
+  if (next) goals.push({ quest: next.id, title: pt ? `Chegue ao nível ${next.level}` : `Reach level ${next.level}`, detail: `${pt ? "Capítulo" : "Chapter"} ${next.chapter}: ${next.title[lang]}`, value: player.level, max: next.level, ready: false, later: true });
+  return goals;
 }

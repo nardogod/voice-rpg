@@ -13,9 +13,9 @@ import { LORE } from "../src/game/content/creatures.ts";
 import { createInitialState } from "./kitted.ts";
 import { getZoneAt } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
-import { contractOffers, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
+import { contractOffers, goalsOf, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import {
-  fateOptions, fatesMade, isGone, smallTalk, GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoal, talkEntries, visibleSpots,
+  fateOptions, fatesMade, isGone, smallTalk, GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoals, talkEntries, visibleSpots,
 } from "../src/game/adventure/story.ts";
 import type { PlayerState } from "../src/game/types.ts";
 
@@ -85,7 +85,7 @@ for (const quest of QUESTS) {
   assert(questStatus(hero, quest) === "offer", `${quest.id} is on offer when its turn comes`, questStatus(hero, quest));
   assert(talkEntries(hero, quest.giver, "pt").some((entry) => entry.quest.id === quest.id && entry.status === "offer"), `${quest.id}: the giver tells it`);
   hero = applyQuestAction(beside(hero, quest.giver), { type: "quest_accept", questId: quest.id }, "pt").player;
-  assert(Boolean(storyGoal(hero, "pt")) && !applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt").ok, `${quest.id} cannot be delivered empty-handed`);
+  assert(storyGoals(hero, "pt").length > 0 && !applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt").ok, `${quest.id} cannot be delivered empty-handed`);
   for (let round = 0; round < 40; round += 1) {
     for (const id of Object.keys(quest.items)) for (const monster of QUEST_ITEMS[id].from?.monsters ?? []) hero = questDrops(hero, monster, "pt", () => 0).player;
     const spot = visibleSpots(hero)[0];
@@ -109,7 +109,7 @@ for (const quest of QUESTS) {
   hero = done.player;
 }
 assert(canStepOn(hero, gate.x, gate.y) && [0, 1, 2, 3, 4].some((contractsDone) => contractOffers({ ...hero, level: 14, progress: { ...hero.progress, contractsDone } }).some((offer) => offer.templateId === "dragon" && offer.required === 1)), "the key opens the gate and its contracts");
-assert(storyGoal(hero, "pt") === null && nextGoal(hero, [], "pt").title.length > 0, "after the story there is still something to do");
+assert(storyGoals(hero, "pt").length === 0 && nextGoal(hero, [], "pt").title.length > 0, "after the story there is still something to do");
 
 // Decisions and cases
 assert(Object.keys(FATES).every((id) => questById(id) && FATES[id].options.length >= 2) && Object.keys(FATES).length === 7, "every decision belongs to a quest");
@@ -161,6 +161,15 @@ assert(beyond.path.every((spot) => inSight(spot.x, spot.y, novice.x, novice.y)) 
 const silent = setFollow(tasked, "off", "pt").player;
 assert(wayToQuest(silent, spawned) === null && questPrey(silent, []).has("wolf") && wayToQuest(setFollow(silent, null, "pt").player, spawned) !== null && sanitizeProgress(silent.progress).follow === "off", "it can be turned off and on, and is saved");
 for (const [text, quest] of [["desligar seta", "off"], ["ligar seta", null], ["seta da missão", null]] as const) { const said = parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], inVillage: true } as unknown as Parameters<typeof parseCommand>[1]); assert(said?.type === "follow" && said.quest === quest, `"${text}" is understood`, said); }
+
+// More than one goal at a time, and the arrow goes with the one that is picked.
+{
+  const begin = createInitialState("knight", "guardian", "pt");
+  const list = goalsOf(begin.player, begin.quests, "pt");
+  assert(list.length > 2 && new Set(list.map((goal) => goal.id)).size === list.length && list[0].title === nextGoal(begin.player, begin.quests, "pt").title, "there are several goals, each one once");
+  const walkable = list.filter((goal) => goal.follow);
+  assert(walkable.length > 0 && walkable.every((goal) => followed({ ...begin.player, progress: { ...begin.player.progress, follow: goal.follow } }) === goal.follow), "the arrow follows every goal that has a place");
+}
 
 if (failed > 0) {
   console.error(`\n${failed} story test(s) failed`);

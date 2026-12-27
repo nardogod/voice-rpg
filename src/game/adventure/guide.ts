@@ -31,7 +31,7 @@ export function followed(player: PlayerState): string | null {
   if (follow === FOLLOW_OFF) return null;
   if (follow === FOLLOW_CONTRACT && contract) return follow;
   const picked = follow ? questById(follow) : undefined;
-  if (picked && ["active", "ready"].includes(questStatus(player, picked))) return picked.id;
+  if (picked && ["active", "ready", "offer"].includes(questStatus(player, picked))) return picked.id;
   const ready = QUESTS.find((quest) => questStatus(player, quest) === "ready");
   if (ready && !contract) return ready.id;
   if (contract) return FOLLOW_CONTRACT;

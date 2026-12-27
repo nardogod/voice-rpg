@@ -1,3 +1,5 @@
+import { crawl } from "./travel";
+import { dungeonOf } from "../../game/adventure/crawl";
 import { battleOf } from "../../game/battle/state";
 import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, removeInventoryItem, slotForItem } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
@@ -173,8 +175,9 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
     };
   }
   if (found.item.id.startsWith("bundle_")) return bundle(ctx, { type: "bundle", material: found.item.id.slice(7) as MaterialId, open: true });
+  if (dungeonOf(found.item.id)) return crawl(ctx, { type: "crawl_enter", keyId: found.item.id });
   if (!found.item.healHp && !found.item.healMana) {
-    const msg = curLang === "pt" ? `${found.item.namePt} não se usa daqui. Leve até a porta da masmorra e diga "entrar".` : `${found.item.name} is of no use here. Take it to the dungeon door and say "enter".`;
+    const msg = curLang === "pt" ? `${found.item.namePt} não se usa daqui.` : `${found.item.name} is of no use here.`;
     ctx.spoken = msg;
     queueSfx(playBlockedSfx);
     return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };

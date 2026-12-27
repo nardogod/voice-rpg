@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-goals-keys",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Mais objetivos, e chaves que levam até a masmorra", en: "More goals, and keys that take you there" },
+    groups: [
+      {
+        title: { pt: "Objetivos", en: "Goals" },
+        lines: {
+          pt: ["O quadro de objetivo tem setas: passe por tudo o que dá para fazer agora. A seta do chão acompanha a missão que você escolher."],
+          en: ["The goal card has arrows: look through everything there is to do now. The arrow on the ground goes with the quest you pick."],
+        },
+      },
+      {
+        title: { pt: "Chaves de masmorra", en: "Dungeon keys" },
+        lines: {
+          pt: ["Use a chave na bolsa ou no quadro de objetivo e vá direto para a masmorra, de qualquer lugar. Na saída você volta para onde estava.", "No Labirinto, o seu grupo pode entrar de onde estiver, em até 25 segundos.", "As chaves caem cerca de duas vezes mais."],
+          en: ["Use the key from the bag or from the goal card and go straight to the dungeon, from anywhere. On the way out you are back where you were.", "In the Maze, your party may follow from wherever they are, within 25 seconds.", "Keys fall about twice as often."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-wand-mana",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "O tiro da varinha treina magia", en: "Wand shots teach magic" },

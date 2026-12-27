@@ -3,7 +3,6 @@ import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/co
 import { GoalCard } from "../../game/ui/Journey";
 import { PARTY_SPELLS } from "../../game/content/partySpells";
 import { POWER_WORDS } from "../../game/voice/powerWords";
-import { nextGoal } from "../../game/player/progress";
 import { unlockAudio } from "../../game/audio/sfx";
 import { ArtBar } from "../../game/ui/ArtBar";
 import { SpellBar } from "../../game/ui/SpellBar";
@@ -48,7 +47,7 @@ export function SpellPanel({ app }: { app: App }) {
           runAction({ type: "spell", spell });
         }}
       />
-      {wide ? null : <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />}
+      {wide ? null : <GoalCard player={game.player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />}
     </>
   );
 }
