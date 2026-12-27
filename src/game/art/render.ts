@@ -1,7 +1,9 @@
 import { ITEMS } from "../content/items";
 import type { GroundItem, ItemDef } from "../types";
 import { portalOpen } from "../adventure/portal";
-import { isSpent, stoneDoorOpen, thingAt } from "../adventure/mysteries";
+import { isNews, isSpent, stoneDoorOpen, thingAt } from "../adventure/mysteries";
+import { THINGS, type Thing } from "../content/mysteries";
+import { carcassNear, lyingOf } from "../player/carcass";
 import { homeOf } from "../adventure/home";
 import { questPrey, wayToQuest, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
@@ -397,6 +399,44 @@ function drawFoeBar(ctx: CanvasRenderingContext2D, px: number, py: number, hp: n
 
 /** Marked by somebody who has beasts. */
 const hunted = (state: GameState, m: MapMonster, wall: number): boolean => state.player.branch === "naturalist" && (battleOf(state).foes[m.uid]?.mark ?? 0) > wall;
+/** Over a fallen beast: a knife, and a ring that fills while it works. */
+function drawKnife(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, near: boolean, part: number) {
+  const k = (near ? 1.25 : 1) * (1 + Math.sin(now / 260) * 0.05);
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  ctx.fillStyle = "#1a120ce0"; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = near ? "#ffd84a" : "#c8a878"; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.stroke();
+  if (part >= 0) { ctx.lineWidth = 3.5; ctx.strokeStyle = "#7be08a"; ctx.beginPath(); ctx.arc(0, 0, 10, -Math.PI / 2, -Math.PI / 2 + Math.min(1, part) * Math.PI * 2); ctx.stroke(); }
+  ctx.rotate(-0.7 + (part >= 0 ? Math.sin(now / 70) * 0.25 : 0));
+  ctx.fillStyle = "#e8eef4"; ctx.beginPath(); ctx.moveTo(-1.8, 1); ctx.lineTo(-1.8, -5); ctx.quadraticCurveTo(-1, -8, 2.2, -8.4); ctx.lineTo(2.2, 1); ctx.fill();
+  ctx.fillStyle = "#a8683a"; ctx.fillRect(-1.6, 1.4, 3.4, 5.6);
+  ctx.restore();
+}
+/** Something that still has a thing to say or to do: a small sheet or a spark that floats over it. */
+function drawNews(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, thing: Thing) {
+  const lift = Math.sin(now / 420 + thing.x) * 2.5;
+  ctx.save(); ctx.translate(x, y + lift);
+  glow(ctx, 0, 0, 15, "#ffd98a", 0.55);
+  if (thing.kind === "writing" || thing.kind === "slab") {
+    ctx.fillStyle = "#1a120c"; ctx.fillRect(-7.5, -9, 15, 17);
+    ctx.fillStyle = "#f4e6c0"; ctx.fillRect(-6, -7.5, 12, 14);
+    ctx.fillStyle = "#8a6a3c"; for (const [i, w] of [8, 8, 5].entries()) ctx.fillRect(-4, -4.5 + i * 3.6, w, 1.5);
+  } else {
+    ctx.rotate(Math.PI / 4); ctx.fillStyle = "#1a120c"; ctx.fillRect(-6, -6, 12, 12); ctx.fillStyle = "#8fe0ff"; ctx.fillRect(-4.2, -4.2, 8.4, 8.4); ctx.fillStyle = "#ffffff"; ctx.fillRect(-2.6, -2.6, 3, 3);
+  }
+  ctx.restore();
+}
+/** How far the eye catches it. */
+const CATCHES = 9;
+function drawSigns(ctx: CanvasRenderingContext2D, state: GameState, now: number, wall: number, place: (at: Shift) => Shift, seen: (at: Shift) => boolean) {
+  const { player } = state;
+  for (const thing of THINGS) if (seen(thing) && Math.hypot(thing.x - player.x, thing.y - player.y) <= CATCHES && isNews(player, thing)) { const at = place(thing); drawNews(ctx, at.x * TILE_PX + 16, at.y * TILE_PX - 18, now, thing); }
+  const near = carcassNear(player, wall);
+  for (const body of lyingOf(player, wall)) if (seen(body)) {
+    const at = place(body);
+    const { flay } = player;
+    drawKnife(ctx, at.x * TILE_PX + 16, at.y * TILE_PX - 4, now, near?.uid === body.uid, flay && flay.uid === body.uid ? (wall - flay.from) / (flay.until - flay.from) : -1);
+  }
+}
 /** The paw over a prey that the beasts were sent at. */
 function drawPaw(ctx: CanvasRenderingContext2D, x: number, y: number, now: number) {
   const k = 1 + Math.sin(now / 140) * 0.1;
@@ -1079,6 +1119,7 @@ export function renderWorld(
       if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
     }
     for (const npc of chairs) if (npc.y === y) drawStanding(ctx, chairSprite(), npc.x * TILE_PX, npc.y * TILE_PX);
+    for (const body of lyingOf(state.player, wall)) if (body.y === y && onScreen(body)) { const sprite = monsterSprite(body.templateId, 0, false); ctx.save(); ctx.translate(body.x * TILE_PX + 16, body.y * TILE_PX + 24); ctx.rotate(Math.PI / 2); ctx.globalAlpha = 0.92; drawSprite(ctx, sprite, -wideOf(sprite) / 2 - 2, -tallOf(sprite) / 2); ctx.restore(); }
     for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; const lean = pet.bit ? lunge(pet, pet.bit, (wall - pet.bit.at) * 0.7) : STILL; drawStanding(ctx, petSprite(state, pet, true, now), pet.x * TILE_PX + lean.x * 1.4, pet.y * TILE_PX + lean.y * 1.4); ctx.globalAlpha = 1; drawPetBar(ctx, pet.x * TILE_PX, pet.y * TILE_PX - 12, pet); }
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
@@ -1094,6 +1135,7 @@ export function renderWorld(
   const foe = state.monsters.find((m) => m.uid === state.activeMonsterUid);
   chip(`me:${state.profileId}`, playerSprite(state.player, false, now), playerAt.x * TILE_PX, playerAt.y * TILE_PX, foe && foe.x > state.player.x ? -1 : 1, state.player.maxHp, now);
   drawPuffs(ctx, now);
+  drawSigns(ctx, state, now, wall, (at) => at, onScreen);
   ctx.restore();
   drawLighting(ctx, view.x, view.y, lamps, now, wall, hasSky(state.player.x, state.player.y));
   const dim = dimming(combatFx, wall);
@@ -1340,6 +1382,7 @@ export function renderDeep(
     const near = Math.hypot(playerAt.x - at.x, playerAt.y - at.y) < 6;
     looks.push({ key: `m${m.uid}`, who: { beast: m.templateId }, face: blow ? angle(at, blow.at) : near ? angle(at, playerAt) : null, strike: blow?.part ?? -1, x: at.x + (lean.x * 0.7) / TILE_PX + shake(hurt) * 0.5, y: at.y + (lean.y * 0.7) / TILE_PX, flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
   }
+  for (const body of lyingOf(state.player, wall)) if (onScreen(body)) looks.push({ key: `c${body.uid}`, who: { beast: body.templateId }, down: true, x: body.x, y: body.y });
   const { things } = build3.current!;
   for (const npc of chairs) looks.push({ key: `c${npc.id}`, thing: things.bench(), x: npc.x, y: npc.y });
   for (const npc of people) { const shop = SHOPS[npc.id]; if (shop) looks.push({ key: `sign${npc.id}`, sprite: signSprite(shop.service), ...signSpot(npc), size: 0.8 }); }
@@ -1383,6 +1426,7 @@ export function renderDeep(
   if (onScreen(portal) && portalOpen(state)) drawPortal(ctx, flat(portal), now);
   for (const spot of visibleSpots(state.player).filter(onScreen)) { const at = lying(spot); drawSpot(ctx, spot.itemId, at.x, at.y, now); }
   drawPuffs(ctx, now, flat);
+  drawSigns(ctx, state, now, wall, flat, onScreen);
   for (const npc of people) {
     const at = flat(npc);
     const mark = npcMark(state.player, npc.id);

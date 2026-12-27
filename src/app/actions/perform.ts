@@ -1,7 +1,7 @@
 import { sanitizeBar } from "../../game/player/barPlan";
 import { chart, digChest, noticed, strike, toil } from "./wander";
 import { settle } from "../../game/adventure/home";
-import { callKing, closeTale, travel, useThing } from "./world";
+import { callKing, closeTale, travel, useThing, flay, sawPlace } from "./world";
 import { handleGround, throughPortal } from "./ground";
 import { countMaterials } from "../../game/player/materials";
 import { isCityZone } from "../../game/helpers";
@@ -84,6 +84,11 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     return deny(ctx, "blocked", "Seu personagem está coletando sozinho. Diga \"voltar da coleta\" para chamá-lo de volta.", "Your character is gathering alone. Say \"stop gathering\" to call it back.");
   }
   switch (action.type) {
+    case "saw_place":
+      return sawPlace(ctx, action);
+    case "flay":
+    case "flay_end":
+      return flay(ctx, action);
     case "strike":
       return strike(ctx);
     case "toil":

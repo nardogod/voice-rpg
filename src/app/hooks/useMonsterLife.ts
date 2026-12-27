@@ -1,3 +1,4 @@
+import { leaveCarcass, underSkin } from "../../game/player/carcass";
 import { addPiece } from "../../game/adventure/explore";
 import { useCallback } from "react";
 import { RARE, luckOf, payOf } from "../../game/combat/might";
@@ -15,7 +16,7 @@ import { newsOf, type MonsterKillPacket, type RemotePeer } from "../../game/onli
 import { chebyshev } from "../../game/combat/combat";
 import { SPOILS_RADIUS, divide, honest, type Pool } from "../../game/online/spoils";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
-import { skin } from "../../game/player/gathering";
+import { hasHide } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
 import { lessonText } from "../../game/player/mastery";
@@ -70,15 +71,14 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
     // A rare one always leaves the best it has.
     const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
-    // Whoever takes hides learns from every one, but there is only one hide to take.
-    const skinned = skin(player, tpl.id, curLang);
-    player = skinned.player;
+    // The hide is not loot: the body stays, and whoever puts the knife to it first has it.
+    if (!player.run) player = leaveCarcass(player, monster);
     let mine: Pool;
     let split = "";
     if (byFriend) mine = honest(byFriend, tpl.id, payOf(monster));
     else {
       const stuff = MATERIAL_DROPS[tpl.id];
-      const materials = [...(player.run || !stuff ? [] : [stuff]), ...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)] as [MaterialId, number][];
+      const materials = [...(player.run || !stuff || underSkin(tpl.id) ? [] : [stuff]), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)] as [MaterialId, number][];
       mine = { gold: shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster), items: shared ? [] : rollDrops(tpl.id, luck, Math.random, best), materials };
       // Everybody of the party who stood by or struck it has a part. Nothing is there twice.
       const sharers = player.run ? [] : partyMembers.filter((peer) => peer.hp > 0 && !peer.afk && (chebyshev(peer.x, peer.y, monster.x, monster.y) <= SPOILS_RADIUS || contributorsRef.current[monster.uid]?.has(peer.id)));
@@ -136,7 +136,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     // Materials are told together with the rest of the loot, below.
     lootLines.push(...journey.lines.filter((line) => !line.startsWith("+")));
     const extras = mine.materials;
-    lootLines.push(...skinned.lines);
+    if (!player.run && hasHide(tpl.id) && !player.progress.trades?.skinning) lootLines.push(curLang === "pt" ? "O corpo do animal ficou no chão. Chegue perto e aperte Espaço para esfolar." : "The body of the animal lies on the ground. Come close and press Space to skin it.");
     if (extras.length > 0) {
       const materials = { ...player.progress.materials };
       for (const [id, qty] of extras) {

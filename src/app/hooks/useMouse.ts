@@ -1,3 +1,5 @@
+import { chebyshev } from "../../game/combat/combat";
+import { lyingOf } from "../../game/player/carcass";
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { choose, chosen } from "../../game/online/chosen";
 import { WALK_KEYS } from "../shared";
@@ -72,11 +74,15 @@ export function useMouse(app: State & Walking) {
     const { player, monsters, activeMonsterUid } = gameRef.current;
     return !activeMonsterUid && !player.dead && !monsters.some((m) => m.x === tile.x && m.y === tile.y) && (player.progress.ground ?? []).some((entry) => entry.x === tile.x && entry.y === tile.y && entry.until > Date.now());
   };
+  /** A fallen beast on the tile, with nobody standing over it. */
+  const bodyAt = (tile: { x: number; y: number }) => { const { player, monsters } = gameRef.current; return player.dead || monsters.some((m) => m.x === tile.x && m.y === tile.y) ? undefined : lyingOf(player).find((body) => body.x === tile.x && body.y === tile.y); };
   /** A finger scrolls the page, but a tap on loot takes it. */
   const onTap = (e: MouseEvent<HTMLElement>) => {
     if ((e.nativeEvent as globalThis.PointerEvent).pointerType === "mouse") return;
     const tile = tileOf(e);
     if (tile && lootAt(tile)) return runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
+    const body = tile ? bodyAt(tile) : undefined;
+    if (body && chebyshev(body.x, body.y, gameRef.current.player.x, gameRef.current.player.y) <= 1) return runActionRef.current({ type: "flay", uid: body.uid });
     const peer = peerAt(e);
     if (peer && app.partyRef.current.memberIds.includes(peer.id)) choose({ friend: peer.id });
     else if (peer) app.setPeerCard(peer.id);
@@ -93,7 +99,7 @@ export function useMouse(app: State & Walking) {
     const npc = npcAt(tile.x, tile.y);
     const peer = monster ? undefined : peerAt(e);
     const tpl = monster ? MONSTERS[monster.templateId] : null;
-    const label = tpl ? `${pt ? tpl.namePt : tpl.name} · ${pt ? "Nv" : "Lv"} ${tpl.level}` : peer ? `${peer.name} · ${pt ? "Nv" : "Lv"} ${peer.level}` : npc ? (pt ? npc.namePt : npc.name) : (thingAt(tile.x, tile.y)?.name[langRef.current] ?? (stairsAt(tile.x, tile.y) ? (pt ? "Escada" : "Stairs") : ""));
+    const label = tpl ? `${pt ? tpl.namePt : tpl.name} · ${pt ? "Nv" : "Lv"} ${tpl.level}` : bodyAt(tile) ? `${pt ? "Esfolar" : "Skin"}: ${MONSTERS[bodyAt(tile)!.templateId][pt ? "namePt" : "name"]}` : peer ? `${peer.name} · ${pt ? "Nv" : "Lv"} ${peer.level}` : npc ? (pt ? npc.namePt : npc.name) : (thingAt(tile.x, tile.y)?.name[langRef.current] ?? (stairsAt(tile.x, tile.y) ? (pt ? "Escada" : "Stairs") : ""));
     setPointed((old) =>
       old && old.x === tile.x && old.y === tile.y && old.label === label ? old : { ...tile, label, color: tpl ? threatColor(tpl.level, player.level) : undefined, foe: Boolean(tpl) },
     );
@@ -114,6 +120,13 @@ export function useMouse(app: State & Walking) {
     const { player, monsters } = gameRef.current;
     if (player.dead) return;
     if (lootAt(tile)) return runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
+    const body = gameRef.current.activeMonsterUid ? undefined : bodyAt(tile);
+    if (body) {
+      const skinIt = () => runActionRef.current({ type: "flay", uid: body.uid });
+      if (chebyshev(player.x, player.y, body.x, body.y) <= 1) return skinIt();
+      const way = pathTo(player, monsters, body.x, body.y);
+      if (way) { way.pop(); return follow(way, skinIt); }
+    }
     const monster = monsters.find((m) => m.x === tile.x && m.y === tile.y);
     // A click on a monster picks it; a fighter without a bow walks up to it by itself.
     if (monster) return runActionRef.current({ type: "aim", uid: monster.uid });

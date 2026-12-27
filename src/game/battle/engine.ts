@@ -34,6 +34,8 @@ export type Happening =
   | { kind: "aid"; art: Art; share: number; reach: number; worst?: boolean; /** Only for this one. */ to?: string; /** Half as much again for this one. */ focus?: string; gifts?: [aid: GiftKind, seconds: number][] }
   /** Not of a fight: a blow at a tree, a vein or a plant. `last` fells it. */
   | { kind: "work"; x: number; y: number; trade: string; color: string; strike?: boolean; last?: boolean }
+  /** Somebody puts the knife to a fallen beast: for everybody else it is taken. */
+  | { kind: "flay"; uid: string; x: number; y: number }
   | { kind: "start"; uid: string }
   | { kind: "dead"; uid: string | null };
 

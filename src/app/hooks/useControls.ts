@@ -1,3 +1,4 @@
+import { handDeed } from "../deeds";
 import { useEffect } from "react";
 import { scene, setPicture } from "../look";
 import { mouseSpot } from "../pointer";
@@ -50,7 +51,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {
           tab: next,
-          " ": () => { e.preventDefault(); runAction(gameRef.current.player.dig ? { type: "strike" } : { type: "aim" }); },
+          " ": () => { e.preventDefault(); runAction(player.dig ? { type: "strike" } : handDeed(gameRef.current) ?? { type: "aim" }); },
           q: () => drink("healHp"),
           e: () => drink("healMana"),
           f: () => runAction({ type: "chase_mode" }),

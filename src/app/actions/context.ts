@@ -1,3 +1,4 @@
+import type { SharedWorld } from "../hooks/useSharedWorld";
 import type { GameAction, GameState, Lang, LogEntry, MapMonster } from "../../game/types";
 import type { NpcId } from "../../game/content/world";
 import type { Feedback } from "../hooks/useFeedback";
@@ -6,7 +7,7 @@ import type { MonsterLife } from "../hooks/useMonsterLife";
 import type { BattleHook } from "../hooks/useBattle";
 
 /** What an action may reach outside the game state: effects on the map, timers and victories. */
-export type ActionApp = State & Feedback & MonsterLife & BattleHook;
+export type ActionApp = State & Feedback & Pick<SharedWorld, "tellShow"> & MonsterLife & BattleHook;
 
 /** One action being answered. A handler returns the next state and leaves here what to say about it. */
 export interface ActionContext {

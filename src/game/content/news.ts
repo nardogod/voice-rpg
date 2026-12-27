@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-world-tales",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "O mundo fala, e você esfola", en: "The world speaks, and you skin" },
+    groups: [
+      {
+        title: { pt: "O mundo", en: "The world" },
+        lines: {
+          pt: ["Uma folha flutua sobre toda pedra, livro ou parede que você ainda não leu, e uma faísca azul sobre alavancas, sinos e altares.", "Aperte Espaço para ler. A página abre inteira e explica o que aquilo quer dizer. A primeira leitura dá XP.", "Na primeira visita, cada lugar conta o que é e por que ficou assim.", "Em Jornada, Crônicas, você vê o que já leu e onde ainda falta ler."],
+          en: ["A sheet floats over every stone, book or wall you have not read yet, and a blue spark over levers, bells and altars.", "Press Space to read. The page opens whole and tells what it means. The first reading gives XP.", "On the first visit, each place tells what it is and why it became like that.", "In Journey, Chronicles, you see what you have read and where there is still something to read."],
+        },
+      },
+      {
+        title: { pt: "Esfolar", en: "Skinning" },
+        lines: {
+          pt: ["O corpo do animal fica no chão por 1 minuto. Clique nele ou aperte Espaço para tirar a pele.", "A pele agora só sai na faca, e sempre sai pelo menos uma. Em grupo, fica com quem esfolar primeiro."],
+          en: ["The body of the animal lies there for 1 minute. Click it or press Space to take the hide.", "Hides now only come by the knife, and there is always at least one. In a party, whoever skins first has it."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-goals-keys",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Mais objetivos, e chaves que levam até a masmorra", en: "More goals, and keys that take you there" },

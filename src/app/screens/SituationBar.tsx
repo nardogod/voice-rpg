@@ -1,3 +1,4 @@
+import { deedText, handDeed } from "../deeds";
 import { isGone } from "../../game/adventure/story";
 import { getZoneAt, getZoneName } from "../../game/helpers";
 import { battleOf } from "../../game/battle/state";
@@ -49,6 +50,10 @@ export function SituationBar({ app }: { app: App }) {
       ) : nearbyGravestone(game) ? (
         <button type="button" className="btn btn-primary" onClick={() => runAction({ type: "recover_gravestone" })}>
           {lang === "pt" ? "Recuperar Lápide" : "Recover Gravestone"}
+        </button>
+      ) : handDeed(game) ? (
+        <button type="button" className="btn btn-primary" data-testid="deed-button" onClick={() => runAction(handDeed(game)!)}>
+          {deedText(game, lang)} <span className="deed-key">{lang === "pt" ? "Espaço" : "Space"}</span>
         </button>
       ) : npcNear(game.player.x, game.player.y) ? (
         <button type="button" className="btn btn-primary" data-testid="talk-button" onClick={() => openTalk(npcNear(game.player.x, game.player.y)!.id)}>

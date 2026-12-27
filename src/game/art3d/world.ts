@@ -145,6 +145,8 @@ export class World3 {
     const plan = this.planOf(look.who!);
     if (!plan || !isReady(plan)) return;
     let body = this.bodies.get(look.key);
+    // The beast that has just fallen is the body that stays on the ground: it does not fall twice.
+    if (!body && look.down && look.key.startsWith("c")) { const was = `m${look.key.slice(1)}`; const old = this.bodies.get(was); if (old && old.stamp !== this.frame) { this.bodies.delete(was); this.bodies.set(look.key, old); body = old; } }
     if (body && (body.key !== plan.key || (body.fallen >= 0 && !look.down))) { this.scene.remove(body.group); body.drop(); body = undefined; }
     if (!body) { body = new Body3(plan); this.bodies.set(look.key, body); this.scene.add(body.group); }
     body.stamp = this.frame;

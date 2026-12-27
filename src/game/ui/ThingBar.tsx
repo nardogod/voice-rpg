@@ -14,7 +14,8 @@ const AGAIN = new Set<Thing["kind"]>(["brazier", "bell", "slab", "rift"]);
 /** Beside a lever, an altar, a book or a chest of the mysteries: what it is and what can be done. */
 export function ThingBar({ player, fighting, lang, onAction }: { player: PlayerState; fighting: boolean; lang: Lang; onAction: (action: GameAction) => void }) {
   const thing = thingBeside(player);
-  if (!thing || fighting || player.dead) return null;
+  // What is written opens as a page: it has a button and a key of its own.
+  if (!thing || thing.kind === "writing" || fighting || player.dead) return null;
   const spent = isSpent(player, thing);
   // All that is carried in the right amount is offered, not only what would fit.
   const gifts = thing.kind === "altar" && !spent ? (Object.keys(player.progress.materials) as MaterialId[]).filter((id) => (player.progress.materials[id] ?? 0) >= OFFERING) : [];

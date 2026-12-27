@@ -1,3 +1,4 @@
+import { WorldTales } from "./WorldTales";
 import { RiddleBar, ToilBar } from "../../game/ui/WanderBar";
 import { GatherBar } from "../../game/ui/GatherBar";
 import { CrawlBar } from "../../game/ui/CrawlBar";
@@ -65,6 +66,7 @@ export function GameScreen({ app }: { app: App }) {
           </div>
           <div className="corner-target">
             <SituationBar app={app} />
+            <WorldTales app={app} />
             <AllyCard app={app} />
           </div>
           <div className="hotbar">

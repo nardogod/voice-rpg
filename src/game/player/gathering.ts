@@ -241,7 +241,8 @@ export function endToil(player: PlayerState, lang: Lang, now = Date.now()): Resu
 
 const HIDES = new Set(["wolf", "bear", "snake", "rat", "gravel_mole", "mire_toad", "reed_stalker", "vault_bat", "dune_harpy", "sand_ray", "ember_newt", "ash_hound", "frost_hydra", "minotaur", "dragon", "tide_serpent", "glass_stag", "void_hound"]);
 
-/** Every beast that falls teaches a little. The stronger it was, the better the hide, for a hand that knows how to take it. */
+export const hasHide = (templateId: string): boolean => HIDES.has(templateId);
+/** Every beast that is skinned teaches a little. The stronger it was, the better the hide, for a hand that knows how to take it. */
 export function skin(player: PlayerState, templateId: string, lang: Lang, random: () => number = Math.random): { player: PlayerState; lines: string[]; got: [MaterialId, number] | null } {
   if (!HIDES.has(templateId)) return { player, lines: [], got: null };
   const monster = MONSTERS[templateId];
@@ -250,8 +251,9 @@ export function skin(player: PlayerState, templateId: string, lang: Lang, random
   const tier = HIDE_LEVELS.filter((from, i) => monster.level >= from && level >= TIER_NEEDS[i]).length - 1;
   const sure = tier === 0 ? 0 : 2 + Math.floor((level - TIER_NEEDS[tier]) / 10);
   const luck = random() < 0.2 + level * 0.02 + toolTier(player, "skinning") * TOOL_HIDE ? 1 + Math.floor(level / 20) : 0;
-  const got = sure + luck;
-  return { player: trained.player, lines: trained.line ? [trained.line] : [], got: got > 0 ? [LINES.leather.raw[tier].id, got] : null };
+  // The knife never comes back empty: the work was done by hand.
+  const got = Math.max(1, sure + luck);
+  return { player: trained.player, lines: trained.line ? [trained.line] : [], got: [LINES.leather.raw[tier].id, got] };
 }
 
 // ---------------------------------------------------------------- bundles

@@ -7,6 +7,8 @@ import { questById } from "../adventure/story";
 import { LOST_PAGES, hasFound } from "../adventure/explore";
 import { PAGES } from "../content/pages";
 import { fatesMade } from "../adventure/story";
+import { SENSES } from "../content/places";
+import { getZoneAt, getZoneName } from "../helpers";
 import { THINGS } from "../content/mysteries";
 import { CaseBoard } from "./CaseBoard";
 import type { GameAction, Lang, PlayerState } from "../types";
@@ -22,6 +24,8 @@ export function ChronicleTab({ player, lang, onAction }: { player: PlayerState; 
   const searching = player.progress.story[questById("torn_page")!.id] === "done" || read.length > 0;
   const pages = LOST_PAGES.filter((spot) => hasFound(player, spot.id));
   const writings = THINGS.flatMap((thing) => (thing.kind === "writing" && (player.progress.secrets ?? []).includes(`read:${thing.id}`) ? [thing] : []));
+  const allWritings = THINGS.filter((thing) => thing.kind === "writing");
+  const unread = [...new Set(allWritings.filter((thing) => !writings.some(({ id }) => id === thing.id)).map((thing) => getZoneName(getZoneAt(thing.x, thing.y), lang)))];
   const fates = fatesMade(player);
   const moment = (tale: Tale) => (
     <div key={tale.id} className="journey-row chronicle">
@@ -74,9 +78,10 @@ export function ChronicleTab({ player, lang, onAction }: { player: PlayerState; 
           </div>
         </div>
       ) : null}
-      {writings.length > 0 ? <div className="log-title">{pt ? "O QUE VOCÊ LEU" : "WHAT YOU READ"} · {writings.length}</div> : null}
+      <div className="log-title">{pt ? "O QUE VOCÊ LEU" : "WHAT YOU READ"} · {writings.length}/{allWritings.length}</div>
+      {unread.length > 0 ? <p className="faint">{pt ? "Ainda há o que ler em: " : "There is still something to read in: "}{unread.join(", ")}. {pt ? "Procure a folha que flutua." : "Look for the floating sheet."}</p> : null}
       {writings.map((thing) => (
-        <div key={thing.id} className="journey-row chronicle"><div className="journey-copy"><strong>{thing.name[lang]}</strong><p>{thing.text[lang]}</p></div></div>
+        <div key={thing.id} className="journey-row chronicle"><div className="journey-copy"><strong>{thing.name[lang]}</strong><p>{thing.text[lang]}</p>{SENSES[thing.id] ? <p className="is-secret">{SENSES[thing.id][lang]}</p> : null}</div></div>
       ))}
       {fates.length > 0 ? <div className="log-title">{pt ? "O QUE VOCÊ DECIDIU" : "WHAT YOU DECIDED"}</div> : null}
       {fates.map(({ quest, option }) => (

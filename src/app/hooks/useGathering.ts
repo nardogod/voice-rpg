@@ -8,6 +8,7 @@ import { playWorkSfx } from "../../game/audio/artSfx";
 import { playSkillUpSfx } from "../../game/audio/sfx";
 import { gatherOnce, nodeOf, unitMs } from "../../game/player/gathering";
 import type { GameState, LogEntry } from "../../game/types";
+import type { Actions } from "./useActions";
 import type { Feedback } from "./useFeedback";
 import type { State } from "./useGameState";
 
@@ -66,6 +67,18 @@ export function useGathering(app: State & Feedback) {
     }, beatOf(pace));
     return () => window.clearInterval(timer);
   }, [pace]);
+}
+
+/** The knife works for as long as the hands stay there. */
+export function useFlaying(app: State & Actions) {
+  const { game: { player }, runActionRef } = app;
+  const { flay } = player;
+  const away = flay !== undefined && (player.x !== flay.x || player.y !== flay.y || player.dead);
+  useEffect(() => {
+    if (!flay) return;
+    const timer = window.setTimeout(() => runActionRef.current({ type: "flay_end" }), away ? 0 : Math.max(0, flay.until - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [flay?.uid, flay?.until, away]);
 }
 
 /** Three blows for each unit, and never faster than an arm. */

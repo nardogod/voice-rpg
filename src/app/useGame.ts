@@ -3,7 +3,7 @@ import { useCommands } from "./hooks/useCommands";
 import { useControls } from "./hooks/useControls";
 import { useCrawlGroup } from "./hooks/useCrawlGroup";
 import { useFeedback } from "./hooks/useFeedback";
-import { useGathering } from "./hooks/useGathering";
+import { useFlaying, useGathering } from "./hooks/useGathering";
 import { useGameLoop } from "./hooks/useGameLoop";
 import { useGameState } from "./hooks/useGameState";
 import { useMicrophone } from "./hooks/useMicrophone";
@@ -30,6 +30,7 @@ export function useGame() {
   const monster = { ...life, ...useBattle(life) };
   const actions = { ...monster, ...useActions(monster) };
   useCrawlGroup(actions);
+  useFlaying(actions);
   const walking = { ...actions, ...useWalking(actions) };
   const party = { ...walking, ...useParty(walking) };
   const trade = { ...party, ...useTrade(party) };

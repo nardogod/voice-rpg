@@ -1,4 +1,5 @@
 import { BELLS, BELL_CALL, BRAZIERS, KING, KING_LISTENS, LIT_AT_FIRST, NAME_PIECES, RIFTS, SLABS, WAYSTONES, ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, REWARDS, STONE_DOORS, THINGS, type MysteryId, type Thing } from "../content/mysteries";
+import { PLACES } from "../content/places";
 import { CASES } from "../content/cases";
 import { ITEMS, MONSTERS, isTurned, turnSpot, zoneAt } from "../content/data";
 import { canCarry, overweightMessage, tryAddItem } from "../player/capacity";
@@ -11,8 +12,9 @@ import type { GameState, Lang, MaterialId, PlayerState, ZoneId } from "../types"
 export interface Touch { ok: boolean; player: PlayerState; message: string; /** Something opened. */ solved?: boolean }
 
 const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`), ...CASES.map(({ id }) => `case:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "writing" ? [`read:${thing.id}`] : []))]);
+const PLACE = /^place:[a-z_]+$/;
 const RUNG = /^rung:[0-2]{1,4}$/;
-export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret) || RUNG.test(secret)) : []);
+export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret) || RUNG.test(secret) || (PLACE.test(secret) && Object.hasOwn(PLACES, secret.slice(6)))) : []);
 
 export const knows = (player: PlayerState, secret: string): boolean => (player.progress.secrets ?? []).includes(secret);
 const learn = (player: PlayerState, ...secrets: string[]): PlayerState => ({ ...player, progress: { ...player.progress, secrets: [...new Set([...(player.progress.secrets ?? []), ...secrets])] } });
@@ -171,7 +173,20 @@ export function touch(player: PlayerState, lang: Lang, how: { material?: Materia
     return { ok: true, solved: true, player: { ...player, ...landing }, message: isTurned(landing.y) ? (pt ? "O teto vira chão. Você está no Avesso." : "The ceiling becomes the floor. You are in the Turned World.") : pt ? "O chão volta a ser chão. Você está de volta." : "The floor is the floor again. You are back." };
   }
   // Whatever is read stays with the reader: the chronicles keep it.
-  return { ok: true, player: near.kind === "writing" ? learn(player, `read:${near.id}`) : player, message: describe(player, near, lang) };
+  if (knows(player, `read:${near.id}`)) return { ok: true, player, message: describe(player, near, lang) };
+  // Curiosity is worth something: the first reading teaches.
+  const xp = readingXp(player);
+  const grown = gainXp(learn(player, `read:${near.id}`), xp, lang);
+  return { ok: true, player: grown.player, message: [describe(player, near, lang), `+${xp} XP.`, ...grown.lines].join(" ") };
+}
+export const readingXp = (player: PlayerState): number => Math.max(5, Math.round((player.nextXp * 0.04) / 5) * 5);
+/** There is still something here for this character: a sign floats over it. */
+export const isNews = (player: PlayerState, thing: Thing): boolean => (thing.kind === "writing" ? !knows(player, `read:${thing.id}`) : thing.kind === "bell" ? !isSolved(player, "reef") : thing.kind === "rift" ? worldTurns(player) : !isSpent(player, thing));
+/** What the hand does with it, for a button. */
+export function deedOf(player: PlayerState, thing: Thing, lang: Lang): string {
+  const pt = lang === "pt";
+  const [verb, en] = ({ writing: ["Ler", "Read"], slab: ["Ler", "Read"], lever: ["Puxar", "Pull"], altar: ["Olhar", "Look at"], hoard: ["Abrir", "Open"], brazier: ["Mexer no", "Stir the"], bell: ["Tocar", "Ring"], stone: isSpent(player, thing) ? ["Olhar", "Look at"] : ["Acordar", "Wake"], rift: worldTurns(player) ? ["Atravessar", "Cross"] : ["Olhar", "Look at"] } as const)[thing.kind];
+  return `${pt ? verb : en}: ${thing.name[lang]}`;
 }
 
 /** Saying the king's name. It only means something to him, when he is worn out enough to listen. */

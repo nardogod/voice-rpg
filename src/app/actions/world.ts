@@ -1,11 +1,16 @@
-import { fighting } from "../../game/battle/state";
+import { startFlay, endFlay } from "../../game/player/carcass";
+import { MATERIALS } from "../../game/player/progress";
+import { playWorkSfx } from "../../game/audio/artSfx";
+import { battleOf, fighting } from "../../game/battle/state";
 import { sail, via } from "../../game/adventure/home";
 import { tellTale } from "../../game/adventure/lore";
-import { rememberSecret, speakName, touch } from "../../game/adventure/mysteries";
+import { openPage } from "../../game/ui/reading";
+import { SENSES } from "../../game/content/places";
+import { knows, readingXp, rememberSecret, speakName, thingAt, thingBeside, touch } from "../../game/adventure/mysteries";
 import { effectsAfterFight } from "../../game/combat/vocations";
 import { turnSpot } from "../../game/content/data";
-import { RIFTS } from "../../game/content/mysteries";
-import { playBlockedSfx, playHealSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
+import { RIFTS, THINGS } from "../../game/content/mysteries";
+import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
 import type { GameState } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
 
@@ -13,6 +18,14 @@ import type { ActionContext, ActionOf } from "./context";
 export function useThing(ctx: ActionContext, action: ActionOf<"touch">): GameState {
   const { prev, curLang } = ctx;
   const result = touch(prev.player, curLang, { material: action.material, at: action.at });
+  const thing = action.at ? thingAt(action.at.x, action.at.y) : thingBeside(prev.player);
+  if (result.ok && thing && (thing.kind === "writing" || thing.kind === "slab")) {
+    const pt = curLang === "pt";
+    const all = THINGS.filter((entry) => entry.kind === "writing");
+    const read = all.filter((entry) => knows(result.player, `read:${entry.id}`)).length;
+    const first = thing.kind === "writing" && !knows(prev.player, `read:${thing.id}`);
+    ctx.queueSfx(() => openPage({ id: thing.id, title: thing.name[curLang], text: thing.text[curLang], sense: (SENSES[thing.id] ?? (thing.kind === "slab" ? SENSES.slab : undefined))?.[curLang], foot: `${first ? `+${readingXp(prev.player)} XP · ` : ""}${thing.kind === "slab" ? (pt ? "Guardado em Jornada, Crônicas" : "Kept in Journey, Chronicles") : pt ? `Leituras ${read}/${all.length} · guardado em Jornada, Crônicas` : `Readings ${read}/${all.length} · kept in Journey, Chronicles`}` }));
+  }
   ctx.spoken = result.message;
   ctx.queueSfx(result.solved ? () => playVictorySfx(false) : result.ok ? playUiSfx : playBlockedSfx);
   return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: ctx.logId };
@@ -53,4 +66,34 @@ export function callKing(ctx: ActionContext): GameState {
 
 export function closeTale(ctx: ActionContext, action: ActionOf<"tale_seen">): GameState {
   return { ...ctx.prev, player: tellTale(ctx.prev.player, action.id) };
+}
+
+/** The first visit to a place is remembered, so it is told only once. */
+export const sawPlace = (ctx: ActionContext, action: ActionOf<"saw_place">): GameState => ({ ...ctx.prev, player: rememberSecret(ctx.prev.player, `place:${action.zone}`) });
+
+/** The knife goes into a fallen beast, and comes out with its hide. */
+export function flay(ctx: ActionContext, action: ActionOf<"flay" | "flay_end">): GameState {
+  const { prev, curLang } = ctx;
+  const busy = fighting(prev);
+  if (action.type === "flay") {
+    const result = startFlay(prev.player, action.uid, busy, curLang);
+    if (!result.ok) {
+      if (!result.message) return prev;
+      ctx.spoken = result.message;
+      ctx.queueSfx(playBlockedSfx);
+      return { ...prev, logs: ctx.addLog(prev.logs, "blocked", result.message), nextLogId: ctx.logId };
+    }
+    const { uid } = result.player.flay!;
+    ctx.queueSfx(() => { ctx.app.tellShow([{ kind: "flay", uid, x: prev.player.x, y: prev.player.y }]); playWorkSfx("skinning"); });
+    return { ...prev, player: result.player, battle: { ...battleOf(prev), chase: undefined, wanted: undefined } };
+  }
+  const body = prev.player.carcasses?.find((entry) => entry.uid === prev.player.flay?.uid);
+  const result = endFlay(prev.player, busy, curLang);
+  if (!result.ok) return result.player === prev.player ? prev : { ...prev, player: result.player, logs: ctx.addLog(prev.logs, "system", result.message), nextLogId: ctx.logId };
+  const [id, qty] = result.got!;
+  const name = MATERIALS[id][curLang === "pt" ? "namePt" : "name"];
+  const text = [curLang === "pt" ? `Você esfolou o animal: ${qty} ${name}.` : `You skinned the animal: ${qty} ${name}.`, result.message].filter(Boolean).join(" ");
+  if (body) ctx.app.pushFx(body.x, body.y, `+${qty} ${name}`, "#e8b87a");
+  ctx.queueSfx(result.message ? playSkillUpSfx : playUiSfx);
+  return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, "loot", text), nextLogId: ctx.logId };
 }

@@ -1,3 +1,4 @@
+import type { Carcass, Flay } from "./player/carcass";
 import type { Pool } from "./online/spoils";
 import type { Battle } from "./battle/state";
 export type Lang = "pt" | "en";
@@ -713,6 +714,9 @@ export interface GroundItem { itemId: string; qty: number; x: number; y: number;
 export interface PlayerState {
   /** Not saved. */
   haul?: Haul;
+  /** Beasts brought down and not skinned yet, and the knife at work on one. */
+  carcasses?: Carcass[];
+  flay?: Flay;
   run?: DungeonRun;
   /** A dungeon left through the spell home, waiting behind the portal. Not saved. */
   paused?: { x: number; y: number; run: DungeonRun; monsters: MapMonster[] };
@@ -908,6 +912,9 @@ export type GameAction =
   /** The name of the king, said aloud. */
   | { type: "speak_name" }
   | { type: "tale_seen"; id: string }
+  | { type: "saw_place"; zone: ZoneId }
+  | { type: "flay"; uid?: string }
+  | { type: "flay_end" }
   /** Without a name, everything that lies here. */
   | { type: "loot_take"; itemQuery?: string; at?: { x: number; y: number } }
   | { type: "loot_leave"; itemQuery?: string }
