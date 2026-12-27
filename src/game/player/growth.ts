@@ -1,5 +1,5 @@
 import { opensAt, trailArts, VITA } from "../battle/arts";
-import { MAGIC_STEP } from "../battle/might";
+import { MAGIC_STEP, SWING_STEP } from "../battle/might";
 import { trailOf } from "../battle/state";
 import { BRANCH_GROWTH } from "../combat/stats";
 import { ITEMS } from "../content/data";
@@ -104,7 +104,7 @@ export function skillWorth(player: PlayerState, id: SkillId, lang: Lang): { now:
   const above = player.skills[id].level - (id === "magic" ? 0 : 10);
   if (id === "magic") return { now: pt ? `Magias e curas +${pct(above * step, lang)}` : `Spells and heals +${pct(above * step, lang)}`, each: `+${step}%` };
   if (id === "shielding") return { now: pt ? `Bloqueio +${pct(Math.min(25, above * 0.7), lang)}` : `Block +${pct(Math.min(25, above * 0.7), lang)}`, each: above * 0.7 >= 25 ? (pt ? "no máximo" : "at its most") : `+${pct(0.7, lang)}` };
-  return { now: pt ? `Ataque básico +${pct(above * step, lang)}` : `Basic attack +${pct(above * step, lang)}`, each: `+${step}%` };
+  return { now: pt ? `Ataque básico +${pct(above * SWING_STEP * 100, lang)}` : `Basic attack +${pct(above * SWING_STEP * 100, lang)}`, each: `+${SWING_STEP * 100}%` };
 }
 
 /** Every level a character has, in one row, to tell which one has just gone up. */

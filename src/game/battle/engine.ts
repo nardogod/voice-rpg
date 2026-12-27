@@ -10,7 +10,7 @@ import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type GiftKind } from "./arts";
-import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, healForce, spellForce, swingForce, unitOf } from "./might";
+import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, spellForce, swingForce, unitOf } from "./might";
 import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { lineOf, natureOf } from "./temper";
 import type { DamageElement, Direction, GameState, Lang, MapMonster, PerkKind, PlayerState } from "../types";
@@ -525,7 +525,7 @@ function arrive(r: Round, c: Coming): void {
   if (c.kind === "hit") {
     const m = r.get(c.uid);
     if (!m) return;
-    if (c.plain) { const raw = unitOf(r.p) * 0.6 * (TURN / 1800) * (0.85 + r.env.random() * 0.3) * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? 1.2 : 1) * swingForce(r.p) * (r.form ? r.form.gives * r.form.bite : 1) * (guarding(r.p) ? GUARD_GIVES : 1) * (1 + (perkSum(r.p, "basic") + (r.form ? perkSum(r.p, "form") : 0)) / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); if (r.form?.sweep) for (const other of r.around(r.p, 2.2)) if (other.uid !== c.uid && r.b.foes[other.uid]) r.harm(other.uid, raw * 0.7, "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
+    if (c.plain) { const raw = handOf(r.p, r.env.random(), Boolean(r.form)) * (TURN / 1800) * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? 1.2 : 1) * swingForce(r.p) * (r.form ? r.form.gives * r.form.bite : 1) * (guarding(r.p) ? GUARD_GIVES : 1) * (1 + (perkSum(r.p, "basic") + (r.form ? perkSum(r.p, "form") : 0)) / 100); const done = r.harm(c.uid, raw, r.p.equippedWeapon?.element ?? "physical", true); if (r.form?.sweep) for (const other of r.around(r.p, 2.2)) if (other.uid !== c.uid && r.b.foes[other.uid]) r.harm(other.uid, raw * 0.7, "physical", true); const leech = perkSum(r.p, "leech"); if (leech > 0) r.gulp((done * leech) / 100); r.tell({ kind: "sound", what: "hit" }); return; }
     if (c.visit) { const spot = r.beside(m); if (spot) { r.leap(spot); r.hero({ facing: turnOf(r.p, m) }); } }
     r.strike(c.uid, artFor(r.p, c.art));
   } else if (c.kind === "land") {

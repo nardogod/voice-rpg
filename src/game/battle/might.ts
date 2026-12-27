@@ -1,5 +1,6 @@
 import { gearResist, incomingDamage, spellPowerBonus } from "../combat/stats";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
+import { forgeLevel } from "../player/progress";
 import { perkSum } from "../player/mastery";
 import type { BranchId, DamageElement, PlayerState } from "../types";
 
@@ -38,9 +39,11 @@ export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 1
 export const foeArm = (level: number): number => between([1.2, 1.45, 1.7, 1.8, 1.85, 1.85, 1.9, 1.9, 1.95], level);
 /** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
 export const MAGIC_STEP = 0.01;
+/** Each level with a sword, axe, club, bow, spear or dagger: a wand has no skill, it hits by itself. */
+export const SWING_STEP = 0.02;
 export const spellForce = (player: PlayerState): number => 1 + magicSkillBonus(player) * MAGIC_STEP;
 export const healForce = (player: PlayerState): number => 1 + magicSkillBonus(player) * MAGIC_STEP + perkSum(player, "heal") / 100;
-export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSkillBonus(player), distanceSkillBonus(player)) * MAGIC_STEP;
+export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSkillBonus(player), distanceSkillBonus(player)) * SWING_STEP;
 
 /** How often a shield stops a blow whole, from 0 to 1. */
 export function blockChance(player: PlayerState, guard: boolean): number {
@@ -64,6 +67,34 @@ export function unitOf(player: PlayerState): number {
     strengths.set(player, unit);
   }
   return unit;
+}
+
+/** The middle of the damage written on a weapon that suits each level. */
+const USUAL: Record<"magic" | "blade" | "club", number[]> = {
+  magic: [4.5, 12, 19, 28, 37, 41, 45, 50, 54.5], blade: [9, 13, 22, 28, 36.5, 40, 44, 49, 53.5], club: [4, 6.5, 9, 12, 16, 18.5, 20, 22.5, 24.5],
+};
+/** Bare fists are worth this much of what the character is. */
+const FISTS = 0.3;
+/**
+ * One plain blow, the way of Tibia, with luck from 0 to 1: the weapon has the last word. The blow falls anywhere
+ * between its least and its most, so a better wand is felt at once, and without one there are only the fists.
+ * In the first levels the character is worth next to nothing, so the weapon's bare numbers are added there.
+ * Steel and bows grow with the skill of the arm (swingForce). A wand or a rod hits by its own numbers alone, whoever
+ * holds it, and what it gives a mage besides is the strength of the spells.
+ * A beast fights with its claws.
+ */
+export function handOf(player: PlayerState, luck: number, beast = false): number {
+  const weapon = player.equippedWeapon;
+  const own = unitOf(player) * 0.6;
+  if (beast) return own * (0.85 + luck * 0.3);
+  if (!weapon) return own * FISTS * (0.7 + luck * 0.6);
+  const [min, max] = [weapon.minDmg ?? 1, weapon.maxDmg ?? 3];
+  const roll = min + (max - min) * luck;
+  const family = weapon.weaponFamily === "wand" || weapon.weaponFamily === "rod" ? "magic" : weapon.weaponFamily === "club" ? "club" : "blade";
+  const worth = Math.min(1.8, roll / between(USUAL[family], player.level));
+  const early = Math.min(6, roll) * 0.8 * Math.max(0, (7 - player.level) / 6);
+  if (family === "magic") return (between(HEALTH, player.level) / 14) * 0.6 * worth * (1 + forgeLevel(player, weapon) * 0.04) * (1 + perkSum(player, "spell") / 100) + early;
+  return own * (0.25 + 0.75 * worth) + early;
 }
 
 /** What a monster's blow takes from the player. */

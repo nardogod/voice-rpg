@@ -3,7 +3,7 @@ import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { QUESTS } from "../src/game/adventure/story.ts";
 import { artPoints, battleOf, fighting, formOf, kit, lasts, specials, withSpecial } from "../src/game/battle/state.ts";
-import { blockChance } from "../src/game/battle/might.ts";
+import { blockChance, handOf } from "../src/game/battle/might.ts";
 import { lineOf, natureOf, temperLine } from "../src/game/battle/temper.ts";
 import { AREAS_OF_MAP, BURIED, LOOKOUTS, LOST_PAGES, PIECES, addPiece, buyMap, chartSkill, chestNear, digUp, drawMap, inkFor, isDrawn, isSeen, lookAround, mapPrice, riddleOf, riddleText, shareSeen } from "../src/game/adventure/explore.ts";
 import { BRANCHES, ITEMS, MONSTERS, NPCS, TILE_GRID, at } from "../src/game/content/data.ts";
@@ -16,7 +16,7 @@ import { speedOf, stepMs, stepOn } from "../src/game/player/pace.ts";
 import { REST_EVERY, REST_EVERY_TOWN, restPlayer } from "../src/game/player/rest.ts";
 import { applyJourneyAction, sanitizeProgress, spoilsOf } from "../src/game/player/progress.ts";
 import { createHeldWalk } from "../src/game/ui/heldWalk.ts";
-import { FIELD, duel, usual } from "./battle-sim.ts";
+import { FIELD, dressedFor, duel, usual } from "./battle-sim.ts";
 import { hero } from "./balance-sim.ts";
 import type { BranchId, GameState, MapMonster, PlayerState } from "../src/game/types.ts";
 
@@ -110,6 +110,12 @@ for (const branch of CLASSES) {
   check(war.out.some((e) => e.kind === "number" && e.text === "caiu") && battleOf(war.s).pets.length === 0, "blows bring them down", battleOf(war.s).pets.length);
   const pup = run(cast(aimAt(wild(2), "f0", 1000, env).state, "naturalist_02", 1000, env).state, 1100, 1500);
   check(battleOf(pup.s).pets.length === 1 && battleOf(pup.s).pets[0].young === true, "Presa calls a young wolf for whoever has no beast");
+}
+// The weapon counts from the first day.
+for (const branch of CLASSES) {
+  const at = (level: number, armed: boolean) => { const who = hero(branch, level, ...dressedFor(branch, level)); const p = armed ? who : { ...who, equippedWeapon: null, equipment: { ...who.equipment, weapon: null } }; return handOf(p, 0.5); };
+  const least = Math.min(...[1, 3, 5, 10, 20].map((level) => at(level, true) / at(level, false)));
+  check(least >= 2, `${branch}: an armed hand strikes at least twice as hard as a bare one`, least);
 }
 // The mouse: a spell goes where it points, and in reach of the arm.
 {

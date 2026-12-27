@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-armed-hand",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "A arma na mão conta", en: "The weapon in hand counts" },
+    groups: [
+      {
+        title: { pt: "Ataque básico", en: "Plain attack" },
+        lines: {
+          pt: ["Nos primeiros níveis o golpe dava quase o mesmo com ou sem arma. Agora é como no Tibia: quem manda é a arma, e o golpe cai entre o mínimo e o máximo dela.", "Trocar por uma varinha, arco ou espada melhor aparece na hora no número.", "Espada, machado, clava, arco, lança e adaga crescem com a skill: cada nível dá 2% de golpe, o dobro de antes.", "Varinhas e cajados têm dano próprio, que não depende de skill, e deixam as magias mais fortes.", "Sem arma só sobra o soco: fraco e só de perto."],
+          en: ["In the first levels a blow was almost the same with or without a weapon. Now it goes as in Tibia: the weapon has the last word, and the blow falls between its least and its most.", "A better wand, bow or sword shows in the number at once.", "Swords, axes, clubs, bows, spears and daggers grow with the skill: each level gives 2% of blow, twice as before.", "Wands and rods have damage of their own, which no skill changes, and make spells stronger.", "Without a weapon there are only the fists: weak, and only from close by."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-trail-tree",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Uma árvore para cada trilha", en: "A tree for every trail" },
