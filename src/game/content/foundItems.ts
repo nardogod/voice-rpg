@@ -1,5 +1,6 @@
 import { ring, wear, weapon } from "./craftItems";
 import { LINES, LINE_IDS, MADE_SHAPES, MADE_WORTH, RAW_SHAPES, RAW_WORTH } from "./tiers";
+import { SIGNATURES } from "./signatures";
 import type { ItemDef, ItemPalette } from "../types";
 
 /** Gear that no workshop makes: each piece falls from one creature, and carries something of it. */
@@ -51,6 +52,9 @@ export const FOUND_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   ring("tolling_ring", ["Tolling Ring", "Anel das Badaladas"], 9, 9, 22, p("#c89a3a", "#5a4020", "#fff0c0")),
   weapon("grave_rod", ["Grave Rod", "Cajado do Túmulo"], 10, "rod", "healer", [21, 34, 27], p("#5a3f78", "#2a1c3a", "#a8f05a"), { range: 3, element: "death", spellBonus: 13 }),
   wear("boulder_shield", ["Boulder Shield", "Escudo de Rocha"], "shield", 12, 80, p("#9a8f80", "#5a5248", "#d8c8a8"), 18, { minLevel: 10 }),
+
+  // One ring for each trail of spells, on the creature that lives the same way.
+  ...Object.values(SIGNATURES).flat().map(({ ring: id, names, level, palette, gifts }): [string, ItemDef] => { const [key, item] = ring(id, names, level, 1 + Math.round(level / 3), 6 + Math.round(level * 1.2), p(...palette)); return [key, { ...item, gifts }]; }),
 
   // Rings of the trophies: made in the workshop, one for each family.
   ring("claw_ring", ["Claw Ring", "Anel da Garra"], 5, 1, 13, p("#8a6a5a", "#3a2a2c", "#ffcf8a")),

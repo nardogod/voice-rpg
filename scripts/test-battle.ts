@@ -95,9 +95,21 @@ for (const branch of CLASSES) {
   check(battleOf(cast(wolf, "naturalist_21", 1200, env).state).form?.id === "bear" && Object.keys(FORMS).length === 4, "one body at a time");
   let pack = cast(wild(2), "naturalist_42", 1000, env).state;
   pack = cast(pack, "naturalist_32", 3000, env).state;
-  check(battleOf(pack).pets.length === 4 && battleOf(cast(cast({ ...pack, player: { ...pack.player } }, "naturalist_72", 5000, env).state, "naturalist_62", 7000, env).state).pets.length === 6, "the pack grows, up to six", battleOf(pack).pets.length);
+  check(battleOf(pack).pets.length === 4 && battleOf(cast(cast({ ...pack, player: { ...pack.player } }, "naturalist_72", 5000, env).state, "naturalist_62", 7000, env).state).pets.length === 4, "the pack grows, up to four", battleOf(pack).pets.length);
   const near = run(aimAt(pack, "f0", 3000, env).state, 3100, 3000);
   check(near.out.some((e) => e.kind === "burst" && e.art === "naturalist_42"), "and fights");
+  check(near.out.some((e) => e.kind === "number" && e.splat === "pet"), "their damage has a colour of its own");
+  // An ally stays until it dies, whatever it is.
+  const alone = (state: GameState): GameState => ({ ...state, monsters: [], activeMonsterUid: null });
+  const long = run(alone(pack), 3100, 240_000);
+  check(battleOf(long.s).pets.length === 4, "after four minutes they are all still there", battleOf(long.s).pets.length);
+  check(pulse(long.s, 400_000, env).state === long.s, "at rest they cost nothing");
+  const away = run({ ...long.s, player: { ...long.s.player, ...town } }, 400_000, 2000);
+  check(battleOf(away.s).pets.every((pet) => Math.abs(pet.x - town.x) <= 3 && Math.abs(pet.y - town.y) <= 3), "they are never left behind, not even in a city");
+  const war = run(aimAt({ ...cast(wild(2), "naturalist_22", 1000, env).state, monsters: pack.monsters.map((m) => ({ ...m, hp: 999_999, maxHp: 999_999 })) }, "f0", 3000, env).state, 3100, 240_000);
+  check(war.out.some((e) => e.kind === "number" && e.text === "caiu") && battleOf(war.s).pets.length === 0, "blows bring them down", battleOf(war.s).pets.length);
+  const pup = run(cast(aimAt(wild(2), "f0", 1000, env).state, "naturalist_02", 1000, env).state, 1100, 1500);
+  check(battleOf(pup.s).pets.length === 1 && battleOf(pup.s).pets[0].young === true, "Presa calls a young wolf for whoever has no beast");
 }
 // The mouse: a spell goes where it points, and in reach of the arm.
 {

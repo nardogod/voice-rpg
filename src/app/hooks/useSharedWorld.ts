@@ -96,7 +96,7 @@ export function useSharedWorld(app: State & Feedback) {
       publishMmo({
         type: "scene", packetId: nextPacketId(), id, ...run, updatedAt: now,
         foes: foes.map((m) => [m.uid, m.templateId, m.x, m.y, m.hp, m.maxHp, m.rare ? 1 : 0, m.pack ?? 1]),
-        pets: b.pets.map((pet) => [pet.id, pet.look, pet.x, pet.y, pet.west ? 1 : 0]),
+        pets: b.pets.map((pet) => [pet.id, pet.look, pet.x, pet.y, pet.west ? 1 : 0, Math.round((pet.hp / pet.maxHp) * 100) / 100]),
         zones: b.zones.map((zone) => [zone.id, zone.art, zone.x, zone.y, Math.max(0, zone.until - now)]),
       });
     }, SCENE_MS / 2);

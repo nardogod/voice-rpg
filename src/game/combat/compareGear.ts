@@ -3,6 +3,7 @@ import { slotForItem } from "../helpers";
 import { gearMagicLevel } from "../player/skills";
 import { basicAttackBonus, combatStats, gearResist, healPowerBonus, spellPowerBonus } from "./stats";
 import { basicAttackDamage, stunChance, thornDamage } from "./vocations";
+import { giftsOf } from "../player/mastery";
 import { equipBlock, gearFits } from "./weapons";
 import type { EquipSlot, ItemDef, Lang, PlayerState } from "../types";
 
@@ -75,7 +76,10 @@ export function compareGear(player: PlayerState, item: ItemDef, lang: Lang): Gea
   }
   for (const element of ["fire", "ice", "energy", "earth", "death"] as const) row(`${pt ? "Resiste a" : "Resists"} ${ELEMENT_NAMES[element][lang].toLowerCase()}`, gearResist(from, element), gearResist(to, element), "%");
   row(pt ? "Espinhos" : "Thorns", thornDamage(from), thornDamage(to));
-  const up = rows.some((entry) => entry.change > 0);
-  const down = rows.some((entry) => entry.change < 0);
+  // What a piece gives besides numbers counts for one side or the other.
+  const [now, then] = [worn ? giftsOf(player, worn) : [], giftsOf(player, item)].map((gifts) => new Map(gifts.map((gift) => [gift.kind, gift.value])));
+  const more = (a: Map<string, number>, b: Map<string, number>) => [...a].some(([kind, value]) => value > (b.get(kind) ?? 0));
+  const up = rows.some((entry) => entry.change > 0) || more(then, now);
+  const down = rows.some((entry) => entry.change < 0) || more(now, then);
   return { worn, same, block, verdict: same ? null : up && down ? "mixed" : up ? "better" : down ? "worse" : "equal", rows };
 }

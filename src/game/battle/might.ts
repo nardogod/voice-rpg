@@ -45,7 +45,7 @@ export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSki
 /** How often a shield stops a blow whole, from 0 to 1. */
 export function blockChance(player: PlayerState, guard: boolean): number {
   if (!player.equipment.shield) return 0;
-  return Math.min(guard ? 0.5 : 0.3, 0.05 + Math.max(0, (player.skills?.shielding.level ?? 10) - 10) * 0.007 + (guard ? 0.15 : 0));
+  return Math.min(guard ? 0.5 : 0.3, 0.05 + Math.max(0, (player.skills?.shielding.level ?? 10) - 10) * 0.007 + (guard ? 0.15 : 0)) + perkSum(player, "block") / 100;
 }
 /** In guard: what is left of a blow taken, and of a blow given. */
 export const GUARD_TAKES = 0.8;

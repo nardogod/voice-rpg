@@ -27,7 +27,7 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { blessingsOf, battleOf, formOf, type Zone } from "../battle/state";
+import { blessingsOf, battleOf, formOf, type Zone, type Pet } from "../battle/state";
 import { ARTS, FORMS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
 import type { Block, Look, Plant } from "../art3d/figure";
@@ -395,6 +395,27 @@ function drawFoeBar(ctx: CanvasRenderingContext2D, px: number, py: number, hp: n
   drawCrisp(ctx, active ? `${hp} / ${maxHp}` : String(hp), px + 16, py - 7, active ? 10.5 : 9, active ? "#ffffff" : "#e4dcf0");
 }
 
+/** Marked by somebody who has beasts. */
+const hunted = (state: GameState, m: MapMonster, wall: number): boolean => state.player.branch === "naturalist" && (battleOf(state).foes[m.uid]?.mark ?? 0) > wall;
+/** The paw over a prey that the beasts were sent at. */
+function drawPaw(ctx: CanvasRenderingContext2D, x: number, y: number, now: number) {
+  const k = 1 + Math.sin(now / 140) * 0.1;
+  ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+  for (const [grow, color] of [[1.4, "#1a0c08"], [0, "#ffb04a"]] as const) {
+    ctx.fillStyle = color;
+    for (const [dx, dy, r] of [[0, 2.5, 4.2], [-5.4, -2, 1.9], [-2, -4.8, 2], [2, -4.8, 2], [5.4, -2, 1.9]]) { ctx.beginPath(); ctx.ellipse(dx, dy, r + grow, (dy > 0 ? r * 0.85 : r * 1.25) + grow, 0, 0, 7); ctx.fill(); }
+  }
+  ctx.restore();
+}
+/** Over an ally: its health. It stays until this is empty. */
+function drawPetBar(ctx: CanvasRenderingContext2D, px: number, py: number, pet: Pet) {
+  const [life, wide] = [Math.max(0, pet.hp / pet.maxHp), 32];
+  const x = px + 16 - wide / 2;
+  ctx.fillStyle = "#0c1420"; ctx.fillRect(x - 1, py - 1, wide + 2, 6);
+  ctx.fillStyle = "#16363a"; ctx.fillRect(x, py, wide, 4);
+  ctx.fillStyle = life > 0.5 ? "#4ad8c0" : life > 0.25 ? "#f5a623" : "#ff4a3a"; ctx.fillRect(x, py, Math.max(1, wide * life), 4);
+}
+
 function drawPlayer(
   ctx: CanvasRenderingContext2D,
   player: PlayerState,
@@ -541,7 +562,7 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
 
 /** A number that jumps out of the body, falls to one side and fades. */
 /** Stains of the old kind: flat, with a dark rim and points all around. Drawn once for each kind. */
-const STAINS = { hit: ["#c81e14", "#7a0c08", "#ff5a48"], mine: ["#c81e14", "#7a0c08", "#ff5a48"], miss: ["#2a4ed0", "#142a80", "#6a90ff"], venom: ["#2f9a1c", "#17560c", "#7ae05a"], heal: ["#a03ad8", "#561a80", "#dc92ff"] } as const;
+const STAINS = { /** What one's allies do. */ pet: ["#148f86", "#0a4644", "#7af0e0"], hit: ["#c81e14", "#7a0c08", "#ff5a48"], mine: ["#c81e14", "#7a0c08", "#ff5a48"], miss: ["#2a4ed0", "#142a80", "#6a90ff"], venom: ["#2f9a1c", "#17560c", "#7ae05a"], heal: ["#a03ad8", "#561a80", "#dc92ff"] } as const;
 const stains = new Map<string, HTMLCanvasElement>();
 function stainOf(kind: keyof typeof STAINS): HTMLCanvasElement {
   let canvas = stains.get(kind);
@@ -1058,7 +1079,7 @@ export function renderWorld(
       if (rowOf(at.y) === y) drawMonster(ctx, m, at, m.uid === state.activeMonsterUid, state.player.x < m.x, now, m.uid === state.activeMonsterUid ? lunge(m, state.player, answer) : STILL);
     }
     for (const npc of chairs) if (npc.y === y) drawStanding(ctx, chairSprite(), npc.x * TILE_PX, npc.y * TILE_PX);
-    for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; drawStanding(ctx, petSprite(state, pet, true, now), pet.x * TILE_PX, pet.y * TILE_PX); ctx.globalAlpha = 1; }
+    for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; const lean = pet.bit ? lunge(pet, pet.bit, (wall - pet.bit.at) * 0.7) : STILL; drawStanding(ctx, petSprite(state, pet, true, now), pet.x * TILE_PX + lean.x * 1.4, pet.y * TILE_PX + lean.y * 1.4); ctx.globalAlpha = 1; drawPetBar(ctx, pet.x * TILE_PX, pet.y * TILE_PX - 12, pet); }
     for (const { peer, at } of peersAt) {
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
@@ -1110,6 +1131,7 @@ export function renderWorld(
     const top = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
     const known = m.hp < m.maxHp || active;
     if (known) drawFoeBar(ctx, px, top - 8, m.hp, m.maxHp, active);
+    if (hunted(state, m, wall)) drawPaw(ctx, px + 38, top - 8, now);
     const level = MONSTER_LEVEL[m.templateId];
     if (m.rare) for (const side of [-1, 1]) {
       const [cx, cy] = [px + 16 + side * 17, top - 15];
@@ -1305,7 +1327,12 @@ export function renderDeep(
   const angle = (from: Shift, to: Shift) => Math.atan2(to.x - from.x, to.y - from.y);
   looks.push({ key: "me", who: form ? { beast: form.look } : wearing(me), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], strike: swing, cast: conjures, down: Boolean(state.player.dead), x: playerAt.x + (toward.x * 0.6) / TILE_PX + shake(pain), y: playerAt.y + (toward.y * 0.6) / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
   for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, who: peer.form ? { beast: FORMS[peer.form].look } : wearing(peerToPlayerState(peer)), face: theirs.get(peer.id)?.at ? angle(at, theirs.get(peer.id)!.at!) : WAYS_TO[peer.facing], strike: theirs.get(peer.id)?.part ?? -1, cast: theirs.get(peer.id)?.cast, down: peer.hp <= 0, x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
-  for (const { pet, at } of petsAt) looks.push({ key: pet.id, who: pet.look === "me" ? wearing(state.player) : { beast: pet.look }, face: pet.west ? -1.2 : 1.2, x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99 });
+  for (const { pet, at } of petsAt) {
+    // A bite: it turns to the prey, throws itself at it and comes back.
+    const age = pet.bit ? wall - pet.bit.at : Infinity;
+    const lean = pet.bit ? lunge(at, pet.bit, age * 0.7) : STILL;
+    looks.push({ key: pet.id, who: pet.look === "me" ? wearing(state.player) : { beast: pet.look }, face: pet.bit && age < 900 ? angle(at, pet.bit) : pet.west ? -1.2 : 1.2, strike: age < SWING_MS ? age / SWING_MS : -1, x: at.x + (lean.x * 1.7) / TILE_PX, y: at.y + (lean.y * 1.7) / TILE_PX, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99 });
+  }
   for (const { m, at } of monstersAt) {
     const hurt = sting(`m:${m.uid}`, m.hp, now);
     const lean = leaning.get(m.uid) ?? STILL;
@@ -1373,9 +1400,11 @@ export function renderDeep(
     // The body itself shows in the dark here, so it says what it is as well: the pair of eyes is of the classic picture only.
     const high = Math.min(py, py + 26 - world.highOf(`m${m.uid}`) * TILE_PX);
     if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
+    if (hunted(state, m, wall)) drawPaw(ctx, px + 50, high - 8, now);
     drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));
   }
+  for (const { pet, at: spot } of petsAt) { const at = flat(spot); const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)]; drawPetBar(ctx, px, Math.min(py, py + 26 - world.highOf(pet.id) * TILE_PX) - 8, pet); }
   const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
   if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   for (const { peer, at } of peersAt) {

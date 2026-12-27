@@ -5,8 +5,9 @@ import { ItemIcon, MaterialIcon } from "../art/icons";
 import { ITEMS } from "../content/data";
 import { CRAFTS, CRAFT_IDS, craftSkill } from "../player/crafting";
 import { MAX_TRADE_SKILL, TRADES, TRADE_IDS, tradeSkill } from "../player/gathering";
-import { MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteryById, masteryOf, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
-import type { CraftId, Lang, MasteryId, MaterialId, PlayerState, TradeId } from "../types";
+import { MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteriesFor, masteryById, masteryOf, perksOf, trailIndex, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
+import { STYLES } from "../battle/arts";
+import type { BranchId, CraftId, Lang, MasteryId, MaterialId, PlayerState, TradeId } from "../types";
 
 type NodeId = MasteryId | TradeId | CraftId;
 interface Spot { id: NodeId; x: number; y: number; hub: number }
@@ -19,9 +20,12 @@ const HUBS: { pt: string; en: string; angle: number }[] = [
 ];
 const place = (angle: number, radius: number) => ({ x: SIZE / 2 + Math.cos((angle * Math.PI) / 180) * radius, y: SIZE / 2 + Math.sin((angle * Math.PI) / 180) * radius });
 const fan = (ids: NodeId[], hub: number, from: number, to: number): Spot[] => ids.map((id, i) => ({ id, hub, ...place(from + ((to - from) * i) / Math.max(1, ids.length - 1), 42) }));
-const SPOTS: Spot[] = [
-  ...fan(["sword", "axe", "club", "dagger", "bow", "spear", "wand", "rod"], 0, -165, -39),
-  ...fan(["plate", "leather", "cloth", "shield"], 1, -18, 36),
+/** Only what this calling can wear: the weapons above, the clothes at the side. */
+const BODY: MasteryId[] = ["plate", "leather", "cloth", "shield"];
+const spread = (ids: NodeId[], hub: number, middle: number, step: number): Spot[] => ids.map((id, i) => ({ id, hub, ...place(middle + (i - (ids.length - 1) / 2) * step, 42) }));
+const spotsFor = (branch: BranchId): Spot[] => [
+  ...spread(masteriesFor(branch).filter((id) => !BODY.includes(id)), 0, -102, 36),
+  ...spread(masteriesFor(branch).filter((id) => BODY.includes(id)), 1, 9, 30),
   ...fan([...CRAFT_IDS, ...TRADE_IDS], 2, 55, 179),
 ];
 const TRADE_LOOK: Record<TradeId, MaterialId> = { mining: "ore", woodcutting: "wood", harvesting: "fiber", skinning: "hide", hunting: "claw" };
@@ -33,7 +37,9 @@ const isMastery = (id: NodeId): id is MasteryId => MASTERIES.some((entry) => ent
 export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerState; lang: Lang; focus?: string | null; onPick: (id: MasteryId, tier: number, pick: 0 | 1) => void }) {
   const pt = lang === "pt";
   const worn = wornMasteries(player);
-  const [picked, setPicked] = useState<NodeId>((SPOTS.find((spot) => spot.id === focus)?.id ?? worn[0]) ?? "sword");
+  const SPOTS = spotsFor(player.branch);
+  const trail = STYLES[player.branch][lang][trailIndex(player)];
+  const [picked, setPicked] = useState<NodeId>((SPOTS.find((spot) => spot.id === focus)?.id ?? worn[0]) ?? masteriesFor(player.branch)[0]);
   const road = roadOf(player, picked, lang);
   const ahead = nextStep(road);
   const state = (id: NodeId): { level: number; max: number; share: number; xp: number; next: number } => {
@@ -94,16 +100,18 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
           {ahead ? <span className="growth-now"><b>{pt ? `Nível ${ahead.level}` : `Level ${ahead.level}`}</b> {ahead.opens[0].text}{ahead.opens.length > 1 ? (pt ? ` e mais ${ahead.opens.length - 1}` : ` and ${ahead.opens.length - 1} more`) : ""}</span> : null}
         </div>
       </div>
+      {isMastery(picked) && picked !== "shield" ? <div className="mastery-trail" data-testid="mastery-trail">{pt ? "Bônus da trilha" : "Gifts of the trail"} <b>{trail}</b></div> : null}
       {isMastery(picked)
-        ? masteryById(picked).perks.map((pair, tier) => {
+        ? perksOf(player, picked).map((pair, tier) => {
             const open = now.level >= MILESTONES[tier];
             const pick = chosenPerk(player, picked, tier);
             return (
               <div key={tier} className={`mastery-tier${open ? "" : " is-locked"}`}>
                 <strong>{pt ? "Nível" : "Level"} {MILESTONES[tier]}</strong>
                 {pair.map((entry, i) => (
-                  <button key={entry.kind} type="button" className={`btn btn-compact${pick === i ? " btn-primary" : ""}`} data-testid={`perk-${picked}-${tier}-${i}`} aria-pressed={pick === i} disabled={!open} onClick={() => onPick(picked, tier, i as 0 | 1)}>
-                    {perkText(entry, lang)}
+                  <button key={i} type="button" className={`btn btn-compact${pick === i ? " btn-primary" : ""}`} data-testid={`perk-${picked}-${tier}-${i}`} aria-pressed={pick === i} disabled={!open} onClick={() => onPick(picked, tier, i as 0 | 1)}>
+                    {entry.name ? <b>{entry.name[lang]}</b> : null}
+                    <span>{perkText(entry, lang)}</span>
                   </button>
                 ))}
               </div>

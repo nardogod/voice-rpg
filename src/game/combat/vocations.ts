@@ -22,7 +22,7 @@ import type {
   VocationId, DamageElement } from "../types";
 import { fadeOverheal, healOver } from "./overheal";
 import { forgeLevel } from "../player/progress";
-import { perkSum } from "../player/mastery";
+import { perkSum, strikeSum } from "../player/mastery";
 import { magicSkillBonus } from "../player/skills";
 import { combatStats, vocationPools } from "./stats";
 import { ensureGuardianClub, stashWorn, unequipIllegalWeapon } from "./weapons";
@@ -390,7 +390,7 @@ export function spellHit(
 ): number {
   const finishing = spell.effect === "execute" && monster.hp <= monster.maxHp * EXECUTE_BELOW ? 2 : 1;
   const fuelled = spell.effect === "combust" && (effects.burnTicks > 0 || effects.weakTicks > 0 || effects.snareTicks > 0 || effects.poisonTicks > 0) ? COMBUST_BONUS : 1;
-  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (1 + (caster ? perkSum(caster, "spell") : 0) / 100) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId, pierces(caster, spellElement(spell)))) + detonation(caster, effects, spell, monster.templateId);
+  return Math.round(spellHitDamage(spell, rolled, bonus) * fuelled * ownFactor(effects) * (1 + (caster ? strikeSum(caster) : 0) / 100) * (caster?.branch === "curse" ? CURSE_DIRECT : 1) * finishing * madnessBlow(caster, spell) * pathPower(caster, spellElement(spell)) * (effects.rageTicks > 0 ? RAGE_BONUS : 1) * (effects.markTicks > 0 ? MARK_BONUS : 1) * foeFactor(effects, spellElement(spell), monster.templateId, pierces(caster, spellElement(spell)))) + detonation(caster, effects, spell, monster.templateId);
 }
 
 export function drainedHealth(spell: SpellDef, damage: number, caster?: PlayerState): number {

@@ -2,7 +2,9 @@ import { fromOldMap as old } from "./old-map.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { slotForItem } from "../src/game/helpers.ts";
 import { rarityOf, sourcesOf } from "../src/game/player/itemSources.ts";
-import { EDGE, MASTERIES, MILESTONES, choosePerk, chosenPerk, masteryOf, openPerks, perkSum, trainMastery, wornMasteries } from "../src/game/player/mastery.ts";
+import { DROPS } from "../src/game/content/drops.ts";
+import { SIGNATURES } from "../src/game/content/signatures.ts";
+import { EDGE, MASTERIES, giftsOf, masteriesFor, perksOf, MILESTONES, choosePerk, chosenPerk, masteryOf, openPerks, perkSum, trainMastery, wornMasteries } from "../src/game/player/mastery.ts";
 import { recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import { gearResist, MAX_RESIST } from "../src/game/combat/stats.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
@@ -78,9 +80,9 @@ check(masteryOf(fighter, "sword").level >= 5 && grown.lines.some((line) => line.
 check(!choosePerk(fighter, "sword", 0, 0, true, "pt").ok, "not in the middle of a fight");
 fighter = choosePerk(fighter, "sword", 0, 0, false, "pt").player;
 const levels = Math.round((masteryOf(fighter, "sword").level - 1) * EDGE.strike * 100) / 100;
-check(perkSum(fighter, "basic") === Math.round((5 + levels) * 100) / 100 && perkSum({ ...fighter, equipment: { ...fighter.equipment, weapon: ITEMS.club } }, "basic") === 0, "the gift works only with that gear on");
+check(perkSum(fighter, "dot") === 15 && perkSum({ ...fighter, equipment: { ...fighter.equipment, weapon: null } } as PlayerState, "dot") === 0, "the gift works only with that gear on");
 fighter = choosePerk(fighter, "sword", 0, 1, false, "pt").player;
-check(perkSum(fighter, "basic") === levels && perkSum(fighter, "spell") === Math.round((4 + levels) * 100) / 100, "the choice can change");
+check(perkSum(fighter, "basic") === levels && perkSum(fighter, "dot") === 0 && perkSum(fighter, "leech") === 2, "the choice can change");
 const saved = sanitizeProgress(JSON.parse(JSON.stringify(fighter.progress)));
 check(chosenPerk({ ...fighter, progress: saved }, "sword", 0) === 1 && saved.mastery?.sword === fighter.progress.mastery?.sword, "masteries are saved");
 const bad = sanitizeProgress({ mastery: { sword: -4, spoon: 9 }, perks: { "sword:0": 7, "spoon:1": 1 } } as never);
@@ -88,13 +90,24 @@ check(!bad.mastery && !bad.perks, "damaged masteries are cleaned", [bad.mastery,
 const hours = [MILESTONES[0], MILESTONES[1], MILESTONES[2]].map((level) => { let sum = 0; for (let i = 1; i < level; i += 1) sum += Math.round(60 * 1.24 ** (i - 1)); return sum; });
 check(hours[0] < 500 && hours[1] > 3000 && hours[2] > 30000, "the first gift comes soon, the last one is a long road", hours);
 
+// The tree belongs to the trail
+const on = (branch: BranchId, trail: number, ring?: string): PlayerState => { const who = hero(branch, 20, 0, ANCIENT[branch]); return { ...who, equippedRing: ring ? ITEMS[ring] : null, progress: { ...who.progress, arts: [trail] } }; };
+const roads = (Object.keys(BRANCHES) as BranchId[]).flatMap((branch) => [0, 1, 2].map((trail) => JSON.stringify([masteriesFor(branch)[0], branch === "guardian" ? "plate" : masteriesFor(branch).at(-1)!].map((id) => perksOf(on(branch, trail), id)))));
+check(new Set(roads).size === 24, "every trail has a tree of its own");
+check((Object.keys(BRANCHES) as BranchId[]).every((branch) => [0, 1, 2].every((trail) => masteriesFor(branch).every((id) => perksOf(on(branch, trail), id).every(([a, b]) => a.kind !== b.kind)))), "each choice is between two different things");
+const caller = on("naturalist", 2);
+const chose = { ...caller, progress: { ...caller.progress, mastery: { rod: 9_999_999 }, perks: { "2w:0": 0 as const } } };
+check(perkSum(chose, "pet") > perkSum({ ...chose, progress: { ...chose.progress, arts: [0] } }, "pet"), "a choice stays with its trail");
+check(perkSum(on("naturalist", 2, "whistle_ring"), "pet") > perkSum(caller, "pet") && perkSum(caller, "pet") > 0 && giftsOf(on("naturalist", 0), ITEMS.ancient_rod)[0].kind === "dot", "rings and great weapons speak to the trail");
+check(Object.values(SIGNATURES).flat().every(({ ring, from }) => ITEMS[ring] && DROPS[from].some((drop) => drop.itemId === ring)), "every trail has its ring somewhere");
+
 // Balance: everything mastered is felt, and does not turn the game over.
 for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const plain = hero(branch, 19, 5, ANCIENT[branch]);
   const reach = (player: PlayerState) => { let wins = 0; for (let scale = 0.6; scale < 6; scale *= 1.06) for (let i = 0; i < 60; i += 1) { let state = ((i * 7 + 1) * 2654435761) >>> 0; if (autoFight(player, "cinder_bones", { random: () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; }, healBelow: 0.5, healthPotions: 2, scale }).won) wins += 1; } return 1.06 ** (wins / 60); };
   const gains = ([0, 1] as const).map((pick) => {
     const mastery = Object.fromEntries(MASTERIES.map(({ id }) => [id, 9_999_999]));
-    const perks = Object.fromEntries(MASTERIES.flatMap(({ id }) => MILESTONES.map((_, tier) => [`${id}:${tier}`, pick])));
+    const perks = Object.fromEntries(["0w", "0b", "shield"].flatMap((side) => MILESTONES.map((_, tier) => [`${side}:${tier}`, pick])));
     return Math.round((reach({ ...plain, progress: { ...plain.progress, mastery, perks } }) / reach(plain) - 1) * 100);
   });
   check(Math.max(...gains) >= 3 && Math.max(...gains) <= 40 && Math.min(...gains) >= 0, `${branch}: full masteries beat a monster ${gains.join("% or ")}% stronger`, gains);

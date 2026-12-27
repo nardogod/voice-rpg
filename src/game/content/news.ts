@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-trail-tree",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Uma árvore para cada trilha", en: "A tree for every trail" },
+    groups: [
+      {
+        title: { pt: "Maestrias", en: "Masteries" },
+        lines: {
+          pt: ["Os bônus das maestrias agora vêm da sua trilha de magias. São 24 árvores: a da Praga fala de veneno, a da Proteção de bênçãos, a da Invocação de feras.", "Cada trilha guarda as próprias escolhas. As antigas saíram: escolha de novo, de graça.", "O quadro só mostra as armas e armaduras que a sua classe usa."],
+          en: ["The gifts of the masteries now come from your trail of spells. There are 24 trees: Plague's speaks of venom, Protection's of blessings, Summoning's of beasts.", "Every trail keeps its own choices. The old ones are gone: choose again, for free.", "The board only shows the weapons and armour your calling uses."],
+        },
+      },
+      {
+        title: { pt: "Itens", en: "Items" },
+        lines: {
+          pt: ["24 anéis novos, um para cada trilha. Cada um cai de um monstro: o Apito das Feras, do Invocador, cai dos lobos.", "As grandes armas, da Ancestral em diante, seguem a sua trilha e dão metade desses bônus."],
+          en: ["24 new rings, one for each trail. Each falls from one creature: the Beast Whistle, for the Summoner, falls from wolves.", "The great weapons, from Ancient on, follow your trail and give half of the same gifts."],
+        },
+      },
+      {
+        title: { pt: "Invocações", en: "Summons" },
+        lines: {
+          pt: ["Aliado invocado agora fica com você até morrer. Não existe mais tempo: a barra em cima dele é a vida.", "Cabem 4 aliados ao mesmo tempo. Os monstros também batem neles, e fora da luta eles se recuperam. Chamar de novo traz os mesmos inteiros.", "Eles saltam na presa quando atacam, e o dano deles aparece em verde-água. O seu continua vermelho.", "Presa, a primeira magia do Invocador, chama um lobo se você estiver sem feras, e a primeira mordida de cada fera vale por duas. O alvo marcado mostra uma pata.", "Presa, Corvos e Manada ficam mais fortes com cada fera ao lado. Vita também cura as feras.", "Lamento, Assombro e Nexus ficam mais fortes com cada fantasma do Espectro."],
+          en: ["An ally you call now stays with you until it dies. There is no more clock: the bar over it is its health.", "There is room for 4 allies at once. Monsters strike them too, and out of a fight they recover. Called again, the same ones come back whole.", "They leap at the prey when they strike, and their damage shows in teal. Yours is still red.", "Presa, the Summoner's first spell, calls a wolf if you have no beasts, and the first bite of each beast counts twice. The marked target shows a paw.", "Presa, Corvos and Manada grow stronger with every beast beside you. Vita heals the beasts as well.", "Lamento, Assombro and Nexus grow stronger with every ghost of the Specter."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-blessings",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Bênçãos longas e loot dividido", en: "Long blessings and shared loot" },

@@ -1,12 +1,15 @@
-import type { ItemDef, Lang, MasteryId, PerkKind, PlayerState, WeaponFamily } from "../types";
+import { TALENTS, type Pair } from "./talents";
+import { STYLES } from "../battle/arts";
+import { BRANCHES } from "../content/branches";
+import { RING_OF, SIGNATURES } from "../content/signatures";
+import type { BranchId, ItemDef, Lang, MasteryId, Perk, PerkKind, PlayerState, WeaponFamily } from "../types";
 
 /**
  * Masteries: every kind of gear is learned by fighting with it. Each has three milestones, and at
- * each one the player picks one of two gifts. A gift only works while that gear is worn, and the
- * choice can be changed at any time outside a fight. The levels in between add a little on their own (`EDGE`).
+ * each one the player picks one of two gifts, which belong to the trail of spells (talents.ts). A gift
+ * only works while that gear is worn, and the choice can be changed at any time outside a fight. The levels in between add a little on their own (`EDGE`).
  */
-export interface Perk { kind: PerkKind; value: number }
-export interface MasteryDef { id: MasteryId; pt: string; en: string; item: string; perks: [[Perk, Perk], [Perk, Perk], [Perk, Perk]] }
+export interface MasteryDef { id: MasteryId; pt: string; en: string; item: string; /** Only the shield has gifts of its own. */ perks?: [Pair, Pair, Pair] }
 
 export const MILESTONES = [5, 15, 25] as const;
 export const MAX_MASTERY = 30;
@@ -16,20 +19,39 @@ export const edgeOf = (id: MasteryId): { kind: "strike" | "guard"; each: number 
 
 const perk = (kind: PerkKind, value: number): Perk => ({ kind, value });
 export const MASTERIES: MasteryDef[] = [
-  { id: "sword", pt: "Espadas", en: "Swords", item: "ancient_sword", perks: [[perk("basic", 5), perk("spell", 4)], [perk("leech", 3), perk("mana", 1)], [perk("basic", 7), perk("spell", 6)]] },
-  { id: "axe", pt: "Machados", en: "Axes", item: "ancient_axe", perks: [[perk("basic", 6), perk("spell", 3)], [perk("leech", 3), perk("basic", 4)], [perk("spell", 6), perk("leech", 3)]] },
-  { id: "club", pt: "Clavas", en: "Clubs", item: "ancient_mace", perks: [[perk("stun", 3), perk("basic", 5)], [perk("guard", 4), perk("mana", 1)], [perk("stun", 5), perk("spell", 6)]] },
-  { id: "bow", pt: "Arcos", en: "Bows", item: "ancient_bow", perks: [[perk("basic", 5), perk("spell", 4)], [perk("mana", 1), perk("basic", 4)], [perk("spell", 6), perk("basic", 6)]] },
-  { id: "spear", pt: "Lanças", en: "Spears", item: "ancient_spear", perks: [[perk("basic", 6), perk("guard", 3)], [perk("leech", 3), perk("mana", 1)], [perk("basic", 7), perk("spell", 6)]] },
-  { id: "dagger", pt: "Adagas", en: "Daggers", item: "ancient_dagger", perks: [[perk("leech", 2), perk("spell", 4)], [perk("basic", 4), perk("mana", 1)], [perk("spell", 6), perk("leech", 3)]] },
-  { id: "wand", pt: "Varinhas", en: "Wands", item: "ancient_wand", perks: [[perk("spell", 4), perk("mana", 1)], [perk("regen", 1), perk("spell", 4)], [perk("spell", 6), perk("mana", 2)]] },
-  { id: "rod", pt: "Cajados", en: "Rods", item: "ancient_rod", perks: [[perk("heal", 2), perk("spell", 4)], [perk("mana", 1), perk("regen", 1)], [perk("heal", 5), perk("spell", 6)]] },
-  { id: "plate", pt: "Placa", en: "Plate", item: "ancient_armor", perks: [[perk("guard", 3), perk("regen", 1)], [perk("guard", 4), perk("leech", 2)], [perk("guard", 5), perk("basic", 5)]] },
-  { id: "leather", pt: "Couro", en: "Leather", item: "ancient_coat", perks: [[perk("basic", 3), perk("regen", 1)], [perk("guard", 3), perk("spell", 4)], [perk("basic", 5), perk("guard", 4)]] },
-  { id: "cloth", pt: "Tecido", en: "Cloth", item: "ancient_robe", perks: [[perk("mana", 1), perk("regen", 1)], [perk("spell", 4), perk("heal", 3)], [perk("guard", 5), perk("mana", 2)]] },
+  { id: "sword", pt: "Espadas", en: "Swords", item: "ancient_sword" },
+  { id: "axe", pt: "Machados", en: "Axes", item: "ancient_axe" },
+  { id: "club", pt: "Clavas", en: "Clubs", item: "ancient_mace" },
+  { id: "bow", pt: "Arcos", en: "Bows", item: "ancient_bow" },
+  { id: "spear", pt: "Lanças", en: "Spears", item: "ancient_spear" },
+  { id: "dagger", pt: "Adagas", en: "Daggers", item: "ancient_dagger" },
+  { id: "wand", pt: "Varinhas", en: "Wands", item: "ancient_wand" },
+  { id: "rod", pt: "Cajados", en: "Rods", item: "ancient_rod" },
+  { id: "plate", pt: "Placa", en: "Plate", item: "ancient_armor" },
+  { id: "leather", pt: "Couro", en: "Leather", item: "ancient_coat" },
+  { id: "cloth", pt: "Tecido", en: "Cloth", item: "ancient_robe" },
   { id: "shield", pt: "Escudos", en: "Shields", item: "lord_shield", perks: [[perk("guard", 3), perk("thorns", 2)], [perk("regen", 1), perk("guard", 4)], [perk("thorns", 4), perk("guard", 5)]] },
 ];
 export const masteryById = (id: MasteryId): MasteryDef => MASTERIES.find((entry) => entry.id === id)!;
+
+export const trailIndex = (player: PlayerState): 0 | 1 | 2 => { const pick = player.progress?.arts?.[0]; return pick === 1 || pick === 2 ? pick : 0; };
+const isBody = (id: MasteryId) => id === "plate" || id === "leather" || id === "cloth";
+/** The three pairs a mastery offers this character. */
+export function perksOf(player: PlayerState, id: MasteryId): [Pair, Pair, Pair] {
+  const own = masteryById(id).perks;
+  if (own) return own;
+  const talents = TALENTS[player.branch][trailIndex(player)];
+  return isBody(id) ? talents.body : talents.weapon;
+}
+/** Every trail remembers its own choices, whatever the weapon in the hand. */
+const keyOf = (player: PlayerState, id: MasteryId, tier: number): string => (id === "shield" ? `shield:${tier}` : `${trailIndex(player)}${isBody(id) ? "b" : "w"}:${tier}`);
+
+/** The kinds of gear this calling can wear: nobody is shown the road of a weapon they cannot lift. */
+const ARMS: Record<BranchId, MasteryId[]> = {
+  guardian: ["club", "plate", "shield"], berserker: ["sword", "axe", "club", "plate"], elemental: ["wand", "cloth", "leather"], curse: ["wand", "cloth"],
+  classic: ["rod", "cloth"], naturalist: ["rod", "cloth"], assassin: ["dagger", "leather"], hunter: ["bow", "spear", "leather"],
+};
+export const masteriesFor = (branch: BranchId): MasteryId[] => ARMS[branch];
 
 const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   basic: (n) => ({ pt: `Ataques básicos +${n}%`, en: `Basic attacks +${n}%` }),
@@ -38,8 +60,22 @@ const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   mana: (n) => ({ pt: `+${n} de mana a cada 2 segundos`, en: `+${n} mana every 2 seconds` }),
   guard: (n) => ({ pt: `Recebe ${n}% menos dano`, en: `Takes ${n}% less damage` }),
   regen: (n) => ({ pt: `Cura ${n}% da vida a cada 10 segundos de luta`, en: `Heals ${n}% of health every 10 seconds of a fight` }),
-  heal: (n) => ({ pt: `Curas +${n}`, en: `Heals +${n}` }),
+  heal: (n) => ({ pt: `Curas +${n}%`, en: `Heals +${n}%` }),
   stun: (n) => ({ pt: `Atordoar +${n}%`, en: `Stun +${n}%` }),
+  dot: (n) => ({ pt: `Veneno, sangue e fogo +${n}%`, en: `Poison, blood and fire +${n}%` }),
+  area: (n) => ({ pt: `Magias de área +${n}%`, en: `Area spells +${n}%` }),
+  single: (n) => ({ pt: `Magias em um alvo +${n}%`, en: `Single-target spells +${n}%` }),
+  pet: (n) => ({ pt: `Seus aliados batem ${n}% mais forte`, en: `Your allies hit ${n}% harder` }),
+  stay: (n) => ({ pt: `Seus aliados têm ${n}% mais vida`, en: `Your allies have ${n}% more health` }),
+  bless: (n) => ({ pt: `Bênçãos, proteções e formas duram +${n}%`, en: `Blessings, guards and forms last +${n}%` }),
+  aid: (n) => ({ pt: `Curas em amigos +${n}%`, en: `Heals on friends +${n}%` }),
+  hold: (n) => ({ pt: `Prender, atrasar e atordoar duram +${n}%`, en: `Roots, slows and stuns last +${n}%` }),
+  quick: (n) => ({ pt: `Espera das magias -${n}%`, en: `Waits of spells -${n}%` }),
+  fury: (n) => ({ pt: `Com menos de 40% da vida, dano +${n}%`, en: `Below 40% health, damage +${n}%` }),
+  hunt: (n) => ({ pt: `Contra quem tem menos de 35% da vida, dano +${n}%`, en: `Against foes below 35% health, damage +${n}%` }),
+  pace: (n) => ({ pt: `Anda ${n}% mais rápido`, en: `Walks ${n}% faster` }),
+  block: (n) => ({ pt: `Bloqueia +${n}% dos golpes com o escudo`, en: `Blocks +${n}% of blows with the shield` }),
+  form: (n) => ({ pt: `Transformado em fera, dano +${n}%`, en: `In the shape of a beast, damage +${n}%` }),
   thorns: (n) => ({ pt: `Espinhos +${n}`, en: `Thorns +${n}` }),
 };
 export const perkText = (entry: Perk, lang: Lang): string => TEXT[entry.kind](entry.value)[lang];
@@ -76,7 +112,7 @@ export function wornMasteries(player: PlayerState): MasteryId[] {
 
 /** The gift taken at a milestone, or null while it is out of reach or still to be chosen. */
 export function chosenPerk(player: PlayerState, id: MasteryId, tier: number): 0 | 1 | null {
-  const pick = player.progress?.perks?.[`${id}:${tier}`];
+  const pick = player.progress?.perks?.[keyOf(player, id, tier)];
   return pick !== undefined && masteryOf(player, id).level >= MILESTONES[tier] ? (pick === 1 ? 1 : 0) : null;
 }
 
@@ -86,17 +122,28 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
   for (const id of wornMasteries(player)) {
     const edge = edgeOf(id);
     if (edge.kind === "guard" ? kind === "guard" : kind === "basic" || kind === "spell") sum += (masteryOf(player, id).level - 1) * edge.each;
-    masteryById(id).perks.forEach((pair, tier) => {
+    perksOf(player, id).forEach((pair, tier) => {
       const pick = chosenPerk(player, id, tier);
       if (pick !== null && pair[pick].kind === kind) sum += pair[pick].value;
     });
   }
+  for (const gift of wornGifts(player)) if (gift.kind === kind) sum += gift.value;
   return Math.round(sum * 100) / 100;
 }
+/** What a piece of gear gives this character besides its numbers. */
+export const giftsOf = (player: PlayerState, item: ItemDef): Perk[] => item.attuned ? SIGNATURES[player.branch][trailIndex(player)].echo : item.gifts ?? [];
+/** The same in words, and for a ring of a trail whom it was made for. */
+export function giftLines(player: PlayerState, item: ItemDef, lang: Lang): string[] {
+  const made = RING_OF[item.id];
+  return [...giftsOf(player, item).map((gift) => perkText(gift, lang)), ...(made ? [`${lang === "pt" ? "Feito para" : "Made for"} ${(lang === "pt" ? BRANCHES[made.branch].namePt : BRANCHES[made.branch].name)} · ${STYLES[made.branch][lang][made.trail]}`] : item.attuned ? [`${lang === "pt" ? "Segue a sua trilha" : "Follows your trail"}: ${STYLES[player.branch][lang][trailIndex(player)]}`] : [])];
+}
+const wornGifts = (player: PlayerState): Perk[] => [...Object.values(player.equipment ?? {}), player.equippedRing].flatMap((item) => (item ? giftsOf(player, item as ItemDef) : []));
+/** For the reckoning of hunts without the player: what a fight made of many small gifts comes to, as one share of damage. */
+export const strikeSum = (player: PlayerState): number => perkSum(player, "spell") + 0.35 * (["dot", "area", "single", "pet", "form", "hunt", "fury", "quick"] as const).reduce((sum, kind) => sum + perkSum(player, kind), 0);
 
 /** Gifts that are open and still to be picked, worn or not. */
 export function openPerks(player: PlayerState): number {
-  return MASTERIES.reduce((sum, { id }) => {
+  return masteriesFor(player.branch).reduce((sum, id) => {
     const { level } = masteryOf(player, id);
     return sum + MILESTONES.filter((needs, tier) => level >= needs && chosenPerk(player, id, tier) === null).length;
   }, 0);
@@ -106,11 +153,11 @@ export function choosePerk(player: PlayerState, id: MasteryId, tier: number, pic
   const pt = lang === "pt";
   const def = MASTERIES.find((entry) => entry.id === id);
   const no = (ptText: string, enText: string) => ({ ok: false, player, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
-  if (!def || !def.perks[tier]) return no("Essa maestria não existe.", "There is no such mastery.");
+  if (!def || !perksOf(player, id)[tier]) return no("Essa maestria não existe.", "There is no such mastery.");
   if (fighting) return no("Termine a luta antes de mudar a maestria.", "Finish the fight before changing a mastery.");
   if (masteryOf(player, id).level < MILESTONES[tier]) return no(`${def.pt} precisa chegar ao nível ${MILESTONES[tier]}.`, `${def.en} must reach level ${MILESTONES[tier]}.`);
-  const next = { ...player, progress: { ...player.progress, perks: { ...player.progress.perks, [`${id}:${tier}`]: pick } } };
-  return { ok: true, player: next, message: `${def[lang]}: ${perkText(def.perks[tier][pick], lang)}.` };
+  const next = { ...player, progress: { ...player.progress, perks: { ...player.progress.perks, [keyOf(player, id, tier)]: pick } } };
+  return { ok: true, player: next, message: `${def[lang]}: ${perksOf(player, id)[tier][pick].name?.[lang] ?? ""} ${perkText(perksOf(player, id)[tier][pick], lang)}.`.replace(":  ", ": ") };
 }
 
 /** What a victory teaches: the weapon in full, the shield half, and each piece worn a sixth, up to half. */
@@ -147,7 +194,8 @@ export function sanitizeMastery(source: { mastery?: unknown; perks?: unknown }):
   for (const { id } of MASTERIES) {
     const value = Math.max(0, Math.min(10_000_000, Math.floor(Number(xp[id]) || 0)));
     if (value > 0) mastery[id] = value;
-    MILESTONES.forEach((_, tier) => { const pick = picks[`${id}:${tier}`]; if (pick === 0 || pick === 1) perks[`${id}:${tier}`] = pick; });
   }
+  // Choices of before the trails had gifts of their own are left behind: they are made again, for free.
+  for (const [key, pick] of Object.entries(picks)) if (/^(?:[0-2][wb]|shield):[0-2]$/.test(key) && (pick === 0 || pick === 1)) perks[key] = pick;
   return { ...(Object.keys(mastery).length > 0 ? { mastery } : {}), ...(Object.keys(perks).length > 0 ? { perks } : {}) };
 }

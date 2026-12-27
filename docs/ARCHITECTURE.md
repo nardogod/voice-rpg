@@ -610,3 +610,9 @@ Phones use the classic picture and never download the models.
 From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `WIDEST` keeps a very wide screen from seeing farther) and the panels lie over it: `corner-map`, `corner-talk`, `corner-target`, the bar at the bottom and the pack (`packOpen`). The friend one has chosen lives in `src/game/online/chosen.ts`; what a healer's spell does on a friend is `FRIENDLY` in `battle/arts.ts`.
 
 `src/game/online/spoils.ts` divides what a monster leaves among the party: the killer rolls once, the parts travel in `monster_kill`, and `turnsRef` counts whose turn it is. The long blessings are the buffs `might`, `aegis` and `flow` (`LASTING` in `battle/state.ts`); `presence.auras` tells friends which ones somebody wears, and `art3d/auras.ts` draws them.
+
+## The tree, the gear and the allies
+
+- `player/talents.ts` holds what the masteries give, by trail of spells; `player/mastery.ts` reads it (`perksOf`) and adds what the gear gives (`perkSum`). Choices are kept per trail: `2w:0` is trail 2, weapon side, first milestone.
+- `content/signatures.ts` has one ring for each trail and the gifts that the great weapons (`attuned`) echo at half strength.
+- An ally (`Pet` in `battle/state.ts`) stays until its health is gone, wherever its master goes. At most four at once; calling a spell again brings the same ones back whole.

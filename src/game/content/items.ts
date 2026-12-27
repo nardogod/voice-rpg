@@ -4,10 +4,14 @@ import { FOUND_ITEMS } from "./foundItems";
 import { REALM_ITEMS } from "./realmItems";
 import type { ItemDef } from "../types";
 
+/** The great weapons, from level 14 on, listen to the trail of whoever holds them (signatures.ts). */
+const attuned = (items: Record<string, ItemDef>): Record<string, ItemDef> =>
+  Object.fromEntries(Object.entries(items).map(([id, item]) => [id, item.kind === "weapon" && /^(ancient|eclipse|tidal|dawn|turned)_/.test(id) ? { ...item, attuned: true } : item]));
+
 export const ITEMS: Record<string, ItemDef> = {
-  ...CRAFTED_ITEMS,
-  ...FOUND_ITEMS,
-  ...REALM_ITEMS,
+  ...attuned(CRAFTED_ITEMS),
+  ...attuned(FOUND_ITEMS),
+  ...attuned(REALM_ITEMS),
   ...PRODUCTS,
   wooden_club: {
     id: "wooden_club",

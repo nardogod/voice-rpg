@@ -190,5 +190,5 @@ export function castOther(ctx: ActionContext, action: ActionOf<"spell">): GameSt
   ctx.spoken = lightMessage(name, spell, spell.light.minutes, true, curLang);
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
-/** Nothing of a fight goes along to the next life or the next place. */
-export const atPeace = (state: GameState): GameState => ({ ...state, activeMonsterUid: null, battle: { ...CALM, ready: battleOf(state).ready, buffs: state.player.dead ? {} : Object.fromEntries(LASTING.flatMap((buff) => (battleOf(state).buffs[buff] ? [[buff, battleOf(state).buffs[buff]]] : []))) } });
+/** Nothing of a fight goes along to the next life or the next place, but for the allies: they follow as long as they and the player live. */
+export const atPeace = (state: GameState): GameState => ({ ...state, activeMonsterUid: null, battle: { ...CALM, pets: state.player.dead ? [] : battleOf(state).pets, ready: battleOf(state).ready, buffs: state.player.dead ? {} : Object.fromEntries(LASTING.flatMap((buff) => (battleOf(state).buffs[buff] ? [[buff, battleOf(state).buffs[buff]]] : []))) } });

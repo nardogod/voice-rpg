@@ -22,7 +22,7 @@ export const FIELD = (() => {
 export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : [6, ZENITH[branch]]);
 
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear] } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
@@ -32,7 +32,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   let points = level - 1;
   const order = [0, 1, 8, 4, 5, 2, 3, 6, 7].map((slot) => (slot === 8 ? "vita" : `${branch}_${slot}${picks[0]}`));
   for (const top of [3, 5]) for (const id of order) while ((ranks[id] ?? 1) < top && points >= RANK_COST[ranks[id] ?? 1]) { points -= RANK_COST[ranks[id] ?? 1]; ranks[id] = (ranks[id] ?? 1) + 1; }
-  player.progress = { ...player.progress, arts: picks, ranks };
+  player.progress = { ...player.progress, arts: picks, ranks, ...grown };
   const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
   player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };
   const monsters: MapMonster[] = [];
@@ -78,9 +78,10 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     if (target && b.chase !== target.uid && (["guardian", "berserker", "assassin"].includes(branch) || farBetween(target, p) > 6)) s = aimAt(s, target.uid, now, env).state;
     const bar = kit(p);
     const usable = bar.filter((a) => a && (b.ready[a.id] ?? 0) <= now && p.mana >= p.maxMana * 0.14);
-    const choose = usable.find((a) => {
+    const choose = usable.find((a) => a?.shape === "ally" && !b.pets.some((pet) => pet.art === a.id) && b.pets.length < 3) ?? usable.find((a) => {
       if (!a) return false;
       const e = a.fx;
+      if (a.shape === "ally") return false;
       if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);
       if (a.shape === "back") return near > 0 && p.hp < p.maxHp * 0.6;
       if (e.undying) return p.hp < p.maxHp * 0.3;

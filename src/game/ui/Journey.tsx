@@ -8,6 +8,7 @@ import { goldFromStacks } from "../player/coins";
 import { CLASS_NAMES, LORE } from "../content/creatures";
 import { CRAWL_LIST } from "../adventure/crawl";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../content/data";
+import { giftLines } from "../player/mastery";
 import { NEWS } from "../content/news";
 import { ItemsTab } from "./ItemsTab";
 import { ELEMENT_NAMES, elementTips } from "../combat/elements";
@@ -71,6 +72,7 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
     item.stun ? `${lang === "pt" ? "Atordoa" : "Stuns"} ${stunChance(player, item)}%` : "",
     ...Object.entries(item.resist ?? {}).map(([element, share]) => `${lang === "pt" ? "Resiste a" : "Resists"} ${ELEMENT_NAMES[element as DamageElement][lang].toLowerCase()} ${share}%`),
     item.thorns ? `${lang === "pt" ? "Espinhos" : "Thorns"} ${item.thorns}` : "",
+    ...giftLines(player, item, lang),
     item.light ? `${lang === "pt" ? "Luz por" : "Light for"} ${item.light.minutes} min` : "",
     item.healHp ? `+${item.healHp} HP` : "",
     item.healMana ? `+${item.healMana} MP` : "",

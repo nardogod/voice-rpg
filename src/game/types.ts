@@ -76,7 +76,14 @@ export type TradeId = "mining" | "woodcutting" | "harvesting" | "skinning" | "hu
 
 /** What can be mastered by fighting with it on. */
 export type MasteryId = WeaponFamily | "plate" | "leather" | "cloth" | "shield";
-export type PerkKind = "basic" | "spell" | "leech" | "mana" | "guard" | "regen" | "heal" | "stun" | "thorns";
+export type PerkKind =
+  | "basic" | "spell" | "leech" | "mana" | "guard" | "regen" | "heal" | "stun" | "thorns"
+  /** Poison, blood and fire; many at once; one at a time; allies and their health; blessings and forms; help for friends. */
+  | "dot" | "area" | "single" | "pet" | "stay" | "bless" | "aid"
+  /** What holds a monster; shorter waits; badly hurt oneself; a foe badly hurt; the legs; the shield; the bite of a beast. */
+  | "hold" | "quick" | "fury" | "hunt" | "pace" | "block" | "form";
+/** Something a mastery or a piece of gear gives, in percent or points. */
+export interface Perk { kind: PerkKind; value: number; name?: Record<Lang, string> }
 
 /** What an Elementalist masters. */
 export type PathId = "fire" | "lightning" | "ice";
@@ -332,6 +339,10 @@ export interface ItemDef {
   light?: { radius: number; minutes: number };
   /** Character level needed to wear it. */
   minLevel?: number;
+  /** What it gives besides its numbers: gear that speaks to one trail of spells. */
+  gifts?: Perk[];
+  /** It answers to whoever holds it: the gifts are those of the trail the character follows. */
+  attuned?: boolean;
   visual: ItemVisual;
   value: number;
   aliases: string[];
@@ -449,7 +460,7 @@ export interface FloatingFx {
   bornAt: number;
   durationMs: number;
   /** Written on a stain that sits on the body: a wound, a miss, poison or a heal. */
-  splat?: "hit" | "miss" | "venom" | "heal" | "mine";
+  splat?: "hit" | "miss" | "venom" | "heal" | "mine" | "pet";
   /** Which of the four places around the body it takes. */
   seat?: number;
 }

@@ -1,5 +1,6 @@
 import { TILE_GRID } from "../content/data";
 import { battleOf, formOf, lasts } from "../battle/state";
+import { perkSum } from "./mastery";
 import type { GameState, TileType } from "../types";
 
 /**
@@ -23,5 +24,5 @@ export function stepMs(state: Pick<GameState, "player" | "battle">, now = Date.n
   const { player } = state;
   const { buffs, curses } = battleOf(state);
   const share = (lasts(buffs.haste, now) ? 1.7 : 1) * (lasts(curses.slow, now) ? 0.6 : 1) * (formOf(battleOf(state), now)?.pace ?? 1);
-  return stepOn(TILE_GRID[player.y]?.[player.x], speedOf(player.level, share));
+  return stepOn(TILE_GRID[player.y]?.[player.x], speedOf(player.level, share * (1 + perkSum(player, "pace") / 100)));
 }

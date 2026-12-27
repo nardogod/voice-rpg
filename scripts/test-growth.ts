@@ -30,7 +30,7 @@ const plain = bare("guardian");
 const kind = plain.equipment.weapon!.weaponFamily as "sword";
 const trained = (id: string, level: number): PlayerState => ({ ...plain, progress: { ...plain.progress, mastery: { ...plain.progress.mastery, [id]: upTo(level, masteryXpFor) } } });
 check(perkSum(plain, "basic") === 0 && perkSum(trained(kind, 11), "basic") === 4 && perkSum(trained(kind, 11), "spell") === 4 && unitOf(trained(kind, 30)) > unitOf(plain) && swingForce(plain) >= 1, "each level with a weapon adds to blows and spells", [perkSum(trained(kind, 11), "basic")]);
-check(perkSum(trained("plate", 21), "guard") === 3 && incomingDamage(trained("plate", 30), 400) < incomingDamage(plain, 400), "each level of armour holds back a little");
+check(perkSum(trained("plate", 21), "guard") - perkSum(plain, "guard") === 3 && incomingDamage(trained("plate", 30), 400) < incomingDamage(plain, 400), "each level of armour holds back a little");
 check(perkSum(trained("wand", 30), "spell") === 0, "a weapon that is not in the hand gives nothing");
 check(MASTERIES.every(({ id }) => edgeOf(id).each * 29 <= 12), "no mastery is worth more than an eighth by its levels alone");
 

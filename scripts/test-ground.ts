@@ -60,7 +60,7 @@ check(Object.values(MONSTERS).every((tpl) => tpl.drops?.length > 0 && tpl.drops.
 check(Object.values(MONSTERS).filter((tpl) => !tpl.boss).every((tpl) => tpl.drops.every((drop) => ITEMS[drop.itemId].kind === "product" || drop.itemId === "torch" || drop.chance <= 0.15)), "gear is never common");
 check(Object.keys(PRODUCTS).every((id) => sellPrice(ITEMS[id]) > 0 && Object.values(MONSTERS).some((tpl) => tpl.drops.some((drop) => drop.itemId === id))), "all goods fall from somebody and sell");
 const always = rollDrops("bear", 1, () => 0);
-check(always.length === 2 && rollDrops("bear", 1, () => 0.99).length === 0 && rollDrops("bear", 1, () => 0.99, MONSTERS.bear.drops[1]).length === 1, "luck decides, and a rare one is sure of its best");
+check(always.length === MONSTERS.bear.drops.length && rollDrops("bear", 1, () => 0.99).length === 0 && rollDrops("bear", 1, () => 0.99, MONSTERS.bear.drops[1]).length === 1, "luck decides, and a rare one is sure of its best");
 check(parseCommand("pegar carne crua", { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], loot: true } as unknown as Parameters<typeof parseCommand>[1])?.type === "loot_take", "goods can be taken by voice");
 
 // The portal
