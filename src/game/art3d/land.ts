@@ -50,6 +50,9 @@ const LEAVES: Record<ReturnType<typeof rockTheme>, [kinds: [name: string, size: 
 const DEAD: [name: string, size: number][] = [["dead1", 0.36], ["dead2", 0.26], ["dead3", 0.21]];
 const dyes = new Map<string, THREE.Color>();
 const dye = (hex: string, k = 1): THREE.Color => { const key = hex + k; let c = dyes.get(key); if (!c) dyes.set(key, (c = tone(hex).clone().multiplyScalar(k))); return c; };
+const crowns = new Map<string, THREE.Color>();
+/** The cut trees are a little different each. */
+const crown = (tint: string, step: number): THREE.Color => { const key = tint + step; let c = crowns.get(key); if (!c) { c = new THREE.Color().setRGB([0.8, 1, 1.35, 0.62][step], [0.85, 1, 1.02, 0.74][step], [0.8, 1, 0.8, 1.2][step]); if (tint) c.multiply(tone(tint)); crowns.set(key, c); } return c; };
 const BEYOND_LEAF = "#b880ff";
 /** Rounds the strength of a colour, so that a few shades serve for many plants. */
 const shadeStep = (v: number): number => Math.round(v * 8) / 8;
@@ -181,7 +184,11 @@ export function parcel(col: number, row: number): Parcel {
       const [kinds, tints] = LEAVES[rockTheme(x, y)];
       const [name, size] = t === "tree" ? kinds[Math.floor(hash(x, y, 62) * kinds.length)] : DEAD[Math.floor(hash(x, y, 63) * 3)];
       const at = { x: x + (r - 0.5) * 0.4, z: y + 0.05 + (s - 0.5) * 0.3 };
-      trees.push({ name, ...at, size: size * (0.86 + hash(x, y, 64) * 0.34), turn: r * 6.283, lean: (s - 0.5) * 0.08, tint: beyond ? dye(BEYOND_LEAF) : dye(tints[Math.floor(hash(x, y, 65) * tints.length)], shadeStep(0.78 + hash(x, y, 66) * 0.3)), bark: wood });
+      // Broad crowns are cut from a few large faces, like the houses; pines, birches and dead wood keep their needles and twigs.
+      if (/^oak|^bush/.test(name) && !beyond) {
+        const round = hash(x, y, 68) < 0.45 ? "k_treeA" : "k_treeB";
+        puts.push({ name: round, ...at, size: 2.35 + hash(x, y, 64) * 0.9, turn: r * 6.283, tint: crown(theme === "plain" ? "" : tints[Math.floor(hash(x, y, 65) * tints.length)], Math.floor(hash(x, y, 66) * 4)) });
+      } else trees.push({ name, ...at, size: size * (0.86 + hash(x, y, 64) * 0.34), turn: r * 6.283, lean: (s - 0.5) * 0.08, tint: beyond ? dye(BEYOND_LEAF) : dye(tints[Math.floor(hash(x, y, 65) * tints.length)], shadeStep(0.78 + hash(x, y, 66) * 0.3)), bark: wood });
       if (t === "tree" && theme === "plain" && !beyond) for (let i = 0; i < 2; i += 1) if (hash(x, y, 67 + i) < 0.5) grass.push({ name: i ? "fern" : "plant1", x: at.x + (hash(x, y, 150 + i) - 0.5) * 0.9, z: at.z + 0.2 + hash(x, y, 152 + i) * 0.25, size: 0.26, turn: r * 5, tint: dye("#a8b878") });
     } else if (t === "cactus") {
       const palm = zoneAt(x, y) === "mirage" || zoneAt(x, y) === "lastport";
@@ -198,9 +205,9 @@ export function parcel(col: number, row: number): Parcel {
       else {
         const big = s > 0.62;
         const turn = [0.6, 0.35, -0.35, -0.6][Math.floor(r * 4)];
-        const kind = 1 + Math.floor(hash(x, y, 8) * 3);
-        puts.push({ name: `house${kind}`, x, z: y - 0.15, size: [0.98, 0.9, 1.12][kind - 1], turn });
-        smokes.push({ x: x + 0.3, y: 2.9, z: y - 0.4 });
+        const kind = hash(x, y, 8) < 0.55 ? "k_homeA" : "k_homeB";
+        puts.push({ name: kind, x, z: y - 0.1, size: kind === "k_homeA" ? 2.75 : 2.35, turn });
+        smokes.push({ x: x + 0.3, y: 2.7, z: y - 0.4 });
         for (const k of [-0.5, 0.5]) shine.push({ x: x + k * Math.cos(turn) + 0.95 * Math.sin(turn), y: 0.8, z: y - k * Math.sin(turn) + 0.95 * Math.cos(turn), size: 1, power: big ? 0.42 : 0.5 });
         feet.push({ x, z: y - 0.1, w: 2.7, d: 2.7, turn });
       }
@@ -208,33 +215,41 @@ export function parcel(col: number, row: number): Parcel {
       const [side, along] = [same(-1, 0) || same(1, 0), same(0, -1) || same(0, 1)];
       const kind = WALL_OF(x, y);
       const ends = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([i, j]) => same(i, j)).length;
-      if ((side && along) || (ends === 1 && zone === "village")) built.push({ shape: build.tower(kind, kind === "sand" ? "gold" : kind === "dark" ? "violet" : "blue"), x, y: -0.4, z: y, size: 0.86 });
+      if ((side && along) || (ends === 1 && zone === "village")) puts.push({ name: "k_tower", x, z: y, size: 1.75, tint: kind === "sand" ? dye("#ffd090", 1.2) : kind === "dark" ? dye("#a088c8") : kind === "ice" ? dye("#c0dcf0", 1.2) : undefined });
       else built.push({ shape: build.wall(kind, tile(x, y - 1) === "wall" || tile(x, y - 1) === "cave_wall" ? 1.56 : 1.17), x, y: -0.4, z: y, turn: along && !side ? Math.PI / 2 : 0 });
     } else if (t === "palisade") built.push({ shape: build.palisade(), x, y: 0, z: y, turn: (same(0, -1) || same(0, 1)) && !(same(-1, 0) || same(1, 0)) ? Math.PI / 2 : 0 });
-    else if (t === "keep" || t === "temple") { built.push({ shape: build[t](), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS[t], x, y: 0, z: y }); }
-    else if (t === "inn") { puts.push({ name: "inn", x, z: y - 1.1, size: 1.3 }, { name: "barrel", x: x - 2.5, z: y + 0.2, size: 2.9 }, { name: "barrel", x: x - 2.7, z: y - 0.3, size: 2.9, turn: 1 }, { name: "bags", x: x + 2.5, z: y, size: 2.2 }); smokes.push({ x: x + 1.2, y: 4.4, z: y - 1.4 }); for (const i of [-1.4, -0.4, 0.6, 1.5]) shine.push({ x: x + i, y: 1.1, z: y + 0.9, size: 1.2, power: 0.45 }); }
-    else if (t === "smithy") { puts.push({ name: "smithy", x, z: y - 0.8, size: 1.02 }); shine.push({ x: x - 0.4, y: 0.9, z: y + 0.6, size: 1.7, power: 0.8 }); smokes.push({ x: x - 0.7, y: 3.1, z: y - 1.2 }); }
-    else if (t === "barn") puts.push({ name: "stable", x, z: y - 1.1, size: 0.9 }, { name: "hay", x: x + 2.1, z: y + 0.1, size: 3.6 }, { name: "cart", x: x - 2.2, z: y + 0.1, size: 1.3, turn: 0.6 });
-    else if (t === "mill") puts.push({ name: "mill", x, z: y - 0.6, size: 1.02 }, { name: "bags", x: x + 1.6, z: y + 0.3, size: 2.2 });
+    else if (t === "temple") puts.push({ name: "k_church", x: x + 0.2, z: y - 1.4, size: 3.6 });
+    else if (t === "keep") { built.push({ shape: build[t](), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS[t], x, y: 0, z: y }); }
+    else if (t === "inn") { puts.push({ name: "k_tavern", x, z: y - 1.5, size: 3.7, turn: 0.35 }, { name: "k_barrel", x: x + 2.3, z: y - 0.5, size: 0.36 }, { name: "k_barrel", x: x + 2.85, z: y - 0.75, size: 0.36, turn: 1 }, { name: "k_barrow", x: x + 2.7, z: y + 0.25, size: 3.2, turn: 1.1 }); smokes.push({ x: x + 1.2, y: 4.4, z: y - 1.4 }); for (const i of [-1.4, -0.4, 0.6, 1.5]) shine.push({ x: x + i, y: 1.1, z: y + 0.9, size: 1.2, power: 0.45 }); }
+    else if (t === "smithy") { puts.push({ name: "k_smith", x, z: y - 0.9, size: 2.9, turn: -0.25 }, { name: "k_rack", x: x + 1.9, z: y + 0.1, size: 4, turn: -0.4 }); shine.push({ x: x - 0.4, y: 0.9, z: y + 0.6, size: 1.7, power: 0.8 }); smokes.push({ x: x - 0.7, y: 3.1, z: y - 1.2 }); }
+    else if (t === "barn") puts.push({ name: "k_lumbermill", x, z: y - 1.1, size: 2.5, turn: 0.3 }, { name: "hay", x: x + 2.1, z: y + 0.1, size: 3.6 }, { name: "k_barrow", x: x - 2.1, z: y + 0.1, size: 3.2, turn: 0.6 });
+    else if (t === "mill") puts.push({ name: "k_windmill", x, z: y - 0.5, size: 2.9, turn: 0.3 }, { name: "k_sack", x: x + 1.5, z: y + 0.3, size: 3.4 }, { name: "k_sack", x: x + 1.8, z: y + 0.05, size: 3.4, turn: 1.2 });
     else if (t === "statue") built.push({ shape: grim ? old.mourner() : build.statue(), x, y: 0, z: y });
     else if (t === "lamp") { built.push({ shape: grim ? old.ironLamp() : build.lampPost(), x, y: 0, z: y }); glows.push({ shape: grim ? old.LAMP_FIRE : build.LIGHTS.lamp, x, y: 0, z: y }); if (grim) shine.push({ x, y: old.LAMP_HIGH, z: y + 0.2, size: 2.1, power: 0.8 }); }
-    else if (t === "crates") { const kind = Math.floor(s * 4); if (kind === 3) puts.push({ name: "hay", x, z: y, size: 4, turn: r * 3 }); else puts.push({ name: "crate", x: x - 0.2, z: y, size: 2.6, turn: r }, { name: kind === 1 ? "barrel" : "crate", x: x + 0.3, z: y + 0.12, size: kind === 1 ? 3 : 2.1, turn: s * 3 }, kind === 2 ? { name: "bags", x, z: y + 0.32, size: 1.7, turn: r * 4 } : { name: "crate", x: x - 0.12, z: y, y: 0.52, size: 1.9, turn: s * 2 }); }
+    else if (t === "crates") {
+      const kind = Math.floor(s * 5);
+      if (kind === 4) puts.push({ name: "k_lumber", x, z: y, size: 1.7, turn: (r - 0.5) * 1.2 });
+      else if (kind === 3) puts.push({ name: "hay", x, z: y, size: 4, turn: r * 3 });
+      else if (kind === 2) puts.push({ name: "k_barrel", x: x - 0.22, z: y, size: 0.34, turn: r * 3 }, { name: "k_barrel", x: x + 0.34, z: y + 0.1, size: 0.32, turn: s * 3 });
+      else puts.push({ name: "k_cratebig", x: x - 0.2, z: y, size: 2.7, turn: r }, { name: kind ? "k_crateopen" : "k_sack", x: x + 0.36, z: y + 0.18, size: kind ? 1.9 : 3, turn: s * 3 }, { name: "k_cratebig", x: x - 0.16, z: y, y: 0.57, size: 1.8, turn: s * 2 });
+    }
     else if (t === "crops") for (let i = 0; i < 5; i += 1) grass.push({ name: "grass3", x: x + ((i % 2) - 0.5) * 0.5 + (hash(x, y, 90 + i) - 0.5) * 0.2, z: y + (i > 1 ? 0.25 : -0.25) + (hash(x, y, 100 + i) - 0.5) * 0.14, size: 0.44 + hash(x, y, 110 + i) * 0.12, turn: hash(x, y, 80 + i) * 6, tint: dye("#ffd860", 2) });
-    else if (t === "tent") puts.push({ name: "tent", x, z: y - 0.2, size: 0.092, turn: (r - 0.5) * 0.9 });
+    else if (t === "tent") puts.push({ name: "k_tent", x, z: y - 0.1, size: 3, turn: (r - 0.5) * 0.9 });
     else if (t === "planks") built.push({ shape: build.planks(), x, y: 0.02, z: y, turn: same(-1, 0) || same(1, 0) ? Math.PI / 2 : 0 });
     else if (t === "fountain") { built.push({ shape: grim ? old.basin() : build.fountain(), x, y: 0, z: y }); wells.push({ x, y }); }
-    else if (t === "merchant") puts.push({ name: (x + y) % 2 ? "market1" : "market2", x, z: y, size: (x + y) % 2 ? 1.55 : 1.9, turn: 0 });
+    else if (t === "merchant") puts.push({ name: "k_market", x, z: y - 0.1, size: 0.98, turn: (r - 0.5) * 0.24 });
     else if (t === "board") built.push({ shape: build.board(), x, y: 0, z: y, turn: -0.25 });
     else if (t === "ship") built.push({ shape: build.ship(), x, y: -0.45, z: y, turn: 0.35, size: 1.1 });
     else if (t === "grass" || t === "dark_grass" || t === "sand" || t === "mud" || t === "snow") {
       const lush = t === "grass" || t === "mud";
-      const many = t === "grass" ? 3 : t === "mud" ? 2 : hash(x, y, 14) > (t === "dark_grass" ? 0.55 : 0.88) ? 1 : 0;
-      const tint = beyond ? "#a070e0" : t === "sand" ? "#e8d080" : t === "snow" ? "#c8dce8" : t === "dark_grass" ? "#b0a068" : t === "mud" ? "#98a058" : "#b8c878";
+      const thick = drift(x * 0.45, y * 0.45, 203) + 0.5;
+      const many = t === "grass" ? Math.round(1 + thick * 9) : t === "mud" ? 3 : hash(x, y, 14) > (t === "dark_grass" ? 0.55 : 0.88) ? 1 : 0;
+      const tint = beyond ? "#a070e0" : t === "sand" ? "#e8d080" : t === "snow" ? "#c8dce8" : t === "dark_grass" ? "#b0a068" : t === "mud" ? "#98a058" : "#8aa070";
       for (let i = 0; i < many; i += 1) {
         const luck = hash(x, y, 70 + i);
         if (luck > 0.7) continue;
         const flower = lush && !beyond && luck < 0.045;
-        grass.push({ name: flower ? (luck < 0.02 ? "flower1" : "clover") : t === "grass" && luck < 0.09 ? "plant1" : hash(x, y, 80 + i) < 0.8 ? "grass1" : "grass3", x: x + hash(x, y, 90 + i) - 0.5, z: y + hash(x, y, 100 + i) - 0.5, size: (flower ? 0.24 : 0.27) + hash(x, y, 110 + i) * 0.13, turn: luck * 40, tint: dye(tint, shadeStep(0.75 + hash(x, y, 120 + i) * 0.4)) });
+        grass.push({ name: flower ? (luck < 0.02 ? "flower1" : "clover") : t === "grass" && luck < 0.052 ? "plant1" : "tuft", x: x + hash(x, y, 90 + i) - 0.5, z: y + hash(x, y, 100 + i) - 0.5, size: (flower ? 0.24 : 0.42) + hash(x, y, 110 + i) * (flower ? 0.13 : 0.32), turn: luck * 40, tint: dye(tint, shadeStep(0.7 + hash(x, y, 120 + i) * 0.45)) });
       }
     }
   }

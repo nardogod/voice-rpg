@@ -12,15 +12,15 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Tudo em 3D no computador", en: "All in 3D on a computer" },
         lines: {
-          pt: ["Heróis, moradores e todas as criaturas têm corpo: andam, correm, atacam, sentem o golpe e caem no chão quando morrem.", "A armadura, o elmo, a arma e o escudo que você veste aparecem no personagem, nas cores de cada item.", "Casas, árvores, pedras, água e chão novos em todas as terras, nas cavernas e nas masmorras.", "O bestiário, as conversas e a caça AFK mostram os mesmos corpos do mapa."],
-          en: ["Heroes, townsfolk and every creature have a body: they walk, run, strike, flinch and fall when they die.", "The armour, helmet, weapon and shield you wear show on your character, in the colours of each item.", "New houses, trees, rocks, water and ground in every land, in caves and in dungeons.", "The bestiary, the talks and the AFK hunt show the same bodies as the map."],
+          pt: ["Heróis, moradores e todas as criaturas têm corpo: andam, correm, atacam, sentem o golpe e caem no chão quando morrem.", "A armadura, o elmo, a arma e o escudo que você veste aparecem no personagem, nas cores de cada item.", "Casas, árvores, pedras, água e chão novos em todas as terras, nas cavernas e nas masmorras.", "O bestiário, as conversas e a caça AFK mostram os mesmos corpos do mapa.", "Janelas, botões, barras e espaços de item ganharam couro, madeira e latão, com letras mais fáceis de ler."],
+          en: ["Heroes, townsfolk and every creature have a body: they walk, run, strike, flinch and fall when they die.", "The armour, helmet, weapon and shield you wear show on your character, in the colours of each item.", "New houses, trees, rocks, water and ground in every land, in caves and in dungeons.", "The bestiary, the talks and the AFK hunt show the same bodies as the map.", "Windows, buttons, bars and item slots are now leather, wood and brass, with letters that are easier to read."],
         },
       },
       {
         title: { pt: "O que não mudou", en: "What did not change" },
         lines: {
-          pt: ["Mapa, missões, magias, níveis, itens e o seu personagem estão como você deixou.", "No celular o jogo continua com o visual clássico, que é mais leve. No computador ele também está em Menu, Visual."],
-          en: ["Map, quests, spells, levels, items and your character are as you left them.", "Phones keep the classic look, which is lighter. On a computer it is also under Menu, Look."],
+          pt: ["Mapa, missões, magias, níveis, itens e o seu personagem estão como você deixou.", "A roda do mouse aproxima e afasta a câmera; a distância de sempre continua sendo a normal.", "No celular o mapa continua com o visual clássico, que é mais leve. No computador ele também está em Menu, Visual."],
+          en: ["Map, quests, spells, levels, items and your character are as you left them.", "The mouse wheel brings the camera closer or farther; the usual distance is still the normal one.", "On phones the map keeps the classic look, which is lighter. On a computer it is also under Menu, Look."],
         },
       },
     ],

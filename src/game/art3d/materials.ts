@@ -34,7 +34,7 @@ float pattern(float k,vec2 p){float dust=pf(p*3.2),fine=pf(p*11.);
  if(k<4.5){float r=floor(p.y/.2);float x=p.x+mod(r,2.)*.12+p1(vec2(r,8.))*.05;float id=floor(x/.24);float h=p1(vec2(id,r));float ey=fract(p.y/.2),ex=fract(x/.24);float t=.66+.42*h+.14*(fine-.5);t*=.72+.42*ey;float rim=smoothstep(.0,.1,ey-.06*abs(ex-.5)*2.);return mix(.36,t,rim)*mix(.7,1.,smoothstep(.0,.08,min(ex,1.-ex)));}
  if(k<5.5)return .78+.42*dust;
  float bands=pf(vec2(p.x*.8,p.y*2.4));float t=.80+.46*floor(bands*5.+fine*.8)/5.+.16*(dust-.5);float crack=1.-smoothstep(.0,.03,abs(pn(p*1.6+20.)-.5));return t*(1.-.35*crack);}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\n${THROUGH}{vec3 an=abs(vF);float k=floor(vK+.5);diffuseColor.rgb*=pattern(k,an.y>.85?vO.xz:an.x>an.z?vec2(vO.z,vO.y*(an.y>.2?1.35:1.)):vec2(vO.x,vO.y*(an.y>.2?1.35:1.)));vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l)*vec3(1.05,1.,.9),c,${kinds ? ".9" : ".68"});c*=${kinds ? "1." : "(.80+.34*pf(vP.xz*1.4+vP.y*1.9))"};c*=mix(.56,1.04,smoothstep(-.05,.9,vP.y));diffuseColor.rgb=c;}`);
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${THROUGH}{vec3 an=abs(vF);float k=floor(vK+.5);diffuseColor.rgb*=pattern(k,an.y>.85?vO.xz:an.x>an.z?vec2(vO.z,vO.y*(an.y>.2?1.35:1.)):vec2(vO.x,vO.y*(an.y>.2?1.35:1.)));vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,${kinds ? "1." : ".9"});c*=${kinds ? "1." : "(.92+.16*pf(vP.xz*1.4+vP.y*1.9))"};c*=mix(.56,1.04,smoothstep(-.05,.5,vP.y));diffuseColor.rgb=c;}`);
   };
   return material;
 }

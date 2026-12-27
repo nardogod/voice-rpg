@@ -1,6 +1,5 @@
 import type { SVGProps } from "react";
 import type { Pix } from "./pixelArt";
-import { textPix } from "./pixelFont";
 import { characterSprite, type Body } from "./sprites";
 import { Likeness } from "./Likeness";
 import type { EquipmentState } from "../types";
@@ -30,14 +29,9 @@ export function PixSvg({ pix, ...props }: { pix: Pix } & SVGProps<SVGSVGElement>
   );
 }
 
-/** Heading in the pixel font. Screen readers get the original text. */
-export function PixelText({ text, color = "#f4d58a", scale = 2 }: { text: string; color?: string; scale?: number }) {
-  const pix = textPix(text, color);
-  return (
-    <span className="pixel-text" role="img" aria-label={text}>
-      <PixSvg pix={pix} width={pix.w * scale} />
-    </span>
-  );
+/** A heading, in the carved letters of the windows. `scale` keeps the sizes the pixel letters had. */
+export function PixelText({ text, color, scale = 2 }: { text: string; color?: string; scale?: number }) {
+  return <span className="pixel-text fancy" style={{ fontSize: 9 + scale * 6, ...(color ? { color } : {}) }}>{text}</span>;
 }
 
 export function CharacterPortrait({ equipment, body }: { equipment: EquipmentState; body?: Body }) {

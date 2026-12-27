@@ -29,7 +29,7 @@ export class Stand3 {
         own.onBeforeCompile = wear.onBeforeCompile;
         own.customProgramCacheKey = wear.customProgramCacheKey;
         const tint = leaf ? plant.tint : plant.bark;
-        if (tint) own.color.copy(tone(tint));
+        if (tint) own.color.copy(tone(tint)).multiplyScalar(leaf ? 1.7 : 1.2);
         this.own.push(own);
         const mesh = new THREE.Mesh(shape, own);
         mesh.castShadow = mesh.receiveShadow = true;

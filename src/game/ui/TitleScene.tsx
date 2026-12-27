@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ARTS } from "../battle/arts";
 import { MONSTERS, REGIONS } from "../content/data";
-import { textPix } from "../art/pixelFont";
-import { solid } from "../art/solid";
 import type { Lang } from "../types";
 
 /** The opening: the world as it looks in the game, one land after another, under the name of the game. */
@@ -22,7 +20,6 @@ const FACTS = {
 
 export function TitleScene({ lang }: { lang: Lang }) {
   const pt = lang === "pt";
-  const logo = useRef<HTMLCanvasElement>(null);
   const [at, setAt] = useState(0);
   // Each picture is fetched just before its turn.
   const [ready, setReady] = useState(1);
@@ -34,28 +31,11 @@ export function TitleScene({ lang }: { lang: Lang }) {
   }, []);
   useEffect(() => { const timer = window.setTimeout(() => setReady((n) => Math.max(n, Math.min(VIEWS.length, at + 2))), 1200); return () => window.clearTimeout(timer); }, [at]);
 
-  useEffect(() => {
-    const canvas = logo.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const name = textPix("VOICE RPG", "#ffb83e", "#3a1420").toCanvas();
-    // The shaped drawing arrives a moment later than the flat one.
-    const paint = () => {
-      const picture = solid(name);
-      [canvas.width, canvas.height] = [name.width * 12, name.height * 12];
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    };
-    paint();
-    const timers = [250, 900, 2000].map((ms) => window.setTimeout(paint, ms));
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
-
   return (
     <div className="title-scene" data-testid="title-scene">
       {VIEWS.slice(0, ready).map((view, i) => <img key={view.file} className={i === at ? "is-on" : ""} src={`${import.meta.env.BASE_URL}title/${view.file}.webp`} alt="" />)}
       <div className="title-front">
-        <canvas ref={logo} role="img" aria-label="Voice RPG" />
+        <h1 className="title-name">Voice RPG</h1>
         <p>{pt ? "Sua voz é a sua arma" : "Your voice is your weapon"}</p>
       </div>
       <span className="title-place" aria-hidden="true">{VIEWS[at].name[lang]}</span>

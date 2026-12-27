@@ -18,13 +18,13 @@ function dressed(base: THREE.MeshLambertMaterial, leaf: boolean, sway: number): 
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;uniform float clock;").replace("#include <begin_vertex>", `#include <begin_vertex>\n${WORLD}{float bend=position.y*position.y*${sway.toFixed(4)};transformed.x+=bend*(sin(clock*1.3+vP.x*.5+vP.z*.9)+.35*sin(clock*3.1+vP.x*2.+position.y));}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${PEEK_DECL}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\n${VEIL}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l)*vec3(1.05,1.,.88),c,.78);c*=mix(.62,${leaf ? "1.42" : "1.1"},smoothstep(0.,${leaf ? "2.8" : "1.6"},vP.y));diffuseColor.rgb=c;}`);
+      .replace("#include <color_fragment>", `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.9);c*=mix(.62,${leaf ? "1.42" : "1.1"},smoothstep(0.,${leaf ? "2.8" : "1.6"},vP.y));diffuseColor.rgb=c;}`);
   };
   worn.set(key, material);
   return material;
 }
 const shades = new Map<string, THREE.MeshDepthMaterial>();
-const shadeFor = (base: THREE.MeshLambertMaterial): THREE.MeshDepthMaterial => { let m = shades.get(base.uuid); if (!m) shades.set(base.uuid, (m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: base.map, alphaTest: 0.45, side: THREE.DoubleSide }))); return m; };
+const shadeFor = (base: THREE.MeshLambertMaterial): THREE.MeshDepthMaterial => { let m = shades.get(base.uuid); if (!m) shades.set(base.uuid, (m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: base.map, alphaTest: base.map ? 0.45 : 0, side: THREE.DoubleSide }))); return m; };
 
 /** Lumps of a plant ready to be worn by a single tree, such as one that is being felled. */
 export function limbsOf(name: string, sway = 0.0035): { shape: THREE.BufferGeometry; wear: THREE.MeshLambertMaterial; shade: THREE.MeshDepthMaterial | null; leaf: boolean }[] {

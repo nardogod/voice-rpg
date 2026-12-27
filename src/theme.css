@@ -1,0 +1,160 @@
+/* The look of the windows: worn leather, warm wood and thin brass, to go with the carved world.
+   It comes after the other sheets and only changes colours, corners and light. The layout stays theirs. */
+:root {
+  --bg: #211812;
+  --bg-elevated: #4a3626;
+  --bg-subtle: #2f221a;
+  --bg-input: #17100c;
+  --text: #f4e8d2;
+  --text-secondary: #cbb898;
+  --text-tertiary: #ab987a;
+  --border: #120c08;
+  --border-strong: #8a6a42;
+  --border-weak: #3d2c20;
+  --primary: #b0702a;
+  --primary-press: #8a5420;
+  --gold: #f0c45a;
+  --gold-soft: #f3deb0;
+  --bronze: #8a6636;
+  --panel: #2f221a;
+  --well: #17100c;
+  --ink: #150e0a;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --bevel: inset 0 1px 0 rgba(255, 226, 170, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+  --sunken: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+  --title-font: "Cinzel", Georgia, serif;
+}
+
+body {
+  background:
+    radial-gradient(110% 80% at 50% -10%, rgba(196, 140, 78, 0.24), transparent 65%),
+    radial-gradient(120% 90% at 50% 110%, rgba(0, 0, 0, 0.55), transparent 60%),
+    linear-gradient(#2c2018, #1a120d);
+  background-attachment: fixed;
+  image-rendering: auto;
+}
+
+/* Headings */
+.fancy { display: inline-block; font-family: var(--title-font); font-weight: 700; letter-spacing: 0.02em; line-height: 1.15; color: var(--gold-soft); text-shadow: 0 1px 0 #000, 0 2px 6px rgba(0, 0, 0, 0.5); }
+.header-info .title { font-family: var(--title-font); letter-spacing: 0.01em; color: var(--gold-soft); }
+
+/* Buttons */
+.btn {
+  border: 1px solid #1a110b;
+  background-color: #51392a;
+  background-image: linear-gradient(rgba(255, 220, 160, 0.16), rgba(0, 0, 0, 0.2));
+  box-shadow: inset 0 0 0 1px rgba(214, 168, 100, 0.24), var(--bevel), 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+.btn-primary {
+  color: #fff6e0;
+  background-color: #b0702a;
+  background-image: linear-gradient(rgba(255, 226, 150, 0.4), rgba(110, 48, 10, 0.3));
+  box-shadow: inset 0 0 0 1px rgba(255, 220, 140, 0.5), var(--bevel), 0 2px 5px rgba(0, 0, 0, 0.4);
+}
+.btn:disabled { filter: saturate(0.5); }
+
+/* Panels, cards and windows */
+.panel,
+.voc-card,
+.roster-card,
+.goal-card,
+.game-side .gear-panel,
+.voice-panel,
+.log-panel,
+.game-menu,
+.map-modal,
+.item-card,
+.party-toast,
+.party-member,
+.trade-modal,
+.mmo-drawer,
+.crawl-bar,
+.diag-card {
+  border: 1px solid #120c08;
+  border-radius: var(--radius-lg);
+  background-color: #2f221a;
+  background-image: linear-gradient(rgba(255, 214, 150, 0.07), rgba(0, 0, 0, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(198, 150, 84, 0.36), inset 0 0 26px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.map-modal { background-color: #291d16; }
+.goal-card.is-ready { box-shadow: inset 0 0 0 2px var(--gold), 0 0 16px rgba(240, 196, 90, 0.3); }
+.game-shell .map-overlay:not(.is-center) .map-head { background: linear-gradient(#33251b, #2b1f17); border-bottom: 1px solid rgba(198, 150, 84, 0.4); }
+
+/* Slots */
+.tibia-slot,
+.action-slot,
+.depot-slot,
+.bag-slot {
+  border-radius: 8px;
+  border: 1px solid #0f0906;
+  background-color: #1d140e;
+  box-shadow: inset 0 0 0 1px rgba(198, 150, 84, 0.3), inset 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+
+/* The frame of the world and the small map */
+.canvas-wrap {
+  padding: 5px;
+  border-radius: 12px;
+  background: linear-gradient(#a57a42, #5c3d20 45%, #7a5530);
+  box-shadow: inset 0 0 0 1px #f0cc88, inset 0 0 0 4px rgba(40, 22, 10, 0.55), 0 0 0 1px #0f0906, 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+.world-stage { border: 0; border-radius: 8px; overflow: hidden; }
+.mini-map { border-radius: 12px; border: 1px solid #0f0906; padding: 4px; background: linear-gradient(#a57a42, #5c3d20 45%, #7a5530); box-shadow: inset 0 0 0 1px #f0cc88, 0 4px 12px rgba(0, 0, 0, 0.4); }
+.mini-map canvas { border: 0; border-radius: 8px; }
+.mini-map-zoom button { border-radius: 6px; }
+
+/* Life, mana and experience */
+.bar-track { border: 1px solid #0f0906; border-radius: 9px; overflow: hidden; background: #160e0a; box-shadow: 0 0 0 1px rgba(198, 150, 84, 0.5), inset 0 2px 4px rgba(0, 0, 0, 0.6); }
+.bar-fill { border-radius: 8px; box-shadow: inset 0 5px 6px -3px rgba(255, 255, 255, 0.45), inset 0 -5px 6px -3px rgba(0, 0, 0, 0.45); }
+.bar-hp { background: linear-gradient(90deg, #a02a24, #e0503c); }
+.bar-mp { background: linear-gradient(90deg, #22609a, #4cb0e0); }
+.bar-xp { background: linear-gradient(90deg, #a87a22, #f0cc5c); }
+.bar-label { font-family: var(--font); letter-spacing: 0.02em; }
+
+.cmd-input { border-radius: 7px; border: 1px solid #0f0906; background: #17100c; box-shadow: inset 0 0 0 1px rgba(198, 150, 84, 0.28), inset 0 2px 5px rgba(0, 0, 0, 0.5); }
+.buff, .tile-cursor span, .crawl-track, .hotbar kbd, .action-slot kbd { border-radius: 5px; }
+.hunt-stage { border-radius: 9px; }
+.title-scene { border-radius: 14px; border: 1px solid #0f0906; box-shadow: 0 0 0 2px #a57a42, 0 0 0 3px #0f0906, 0 14px 30px rgba(0, 0, 0, 0.55); }
+.is-carved { filter: none; }
+
+/* Rows and small boxes inside the windows */
+.bar-slot, .stat-pill, .tibia-frame, .tibia-tab, .tibia-close, .tibia-min-toggle, .tibia-action-bar, .journey-row, .craft-pick, .hunt-place, .hunt-view, .hunt-forecast, .hunt-haul > span,
+.art-choice, .skill-row, .area-row, .world-view, .road-step, .bar-tip, .bar-desk, .bar-tray, .foe-face, .foe-life, .hunt-card, .hunt-warn, .growth-toast, .mmo-toast, .party-toast, .peer-card, .mmo-peer, .loot-bar { border-radius: 8px; }
+.journey-row, .craft-pick, .art-choice, .skill-row, .area-row, .hunt-place, .hunt-forecast, .hunt-haul > span, .hunt-card {
+  border: 1px solid #120c08;
+  background-color: #241811;
+  background-image: linear-gradient(rgba(255, 214, 150, 0.06), rgba(0, 0, 0, 0.14));
+  box-shadow: inset 0 0 0 1px rgba(198, 150, 84, 0.22);
+}
+.hunt-place.is-here, .craft-pick.is-active, .journey-row.is-active { border-color: var(--gold); background-image: linear-gradient(rgba(240, 180, 80, 0.26), rgba(120, 66, 20, 0.2)); }
+.tibia-frame { border: 1px solid #120c08; background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 0 0 1px rgba(198, 150, 84, 0.18); }
+.tibia-tab, .tibia-close, .stat-pill { border: 1px solid #120c08; box-shadow: inset 0 0 0 1px rgba(198, 150, 84, 0.24); }
+.tibia-tab.is-active { background: #b0702a; color: #fff6e0; }
+.voice-option-n { border-radius: 4px; }
+.bar-tip, .bar-desk, .mmo-toast, .party-toast, .peer-card, .growth-toast { background-color: #291d16; background-image: linear-gradient(rgba(255, 214, 150, 0.08), rgba(0, 0, 0, 0.16)); }
+@media (min-width: 1100px) { .mmo-drawer { background-color: #291d16; } }
+
+.bar-slot { border: 1px solid #120c08; background: linear-gradient(#4a3424, #2a1c13); box-shadow: inset 0 0 0 1px rgba(214, 168, 100, 0.42), 0 2px 5px rgba(0, 0, 0, 0.4); }
+.bar-slot kbd { top: -3px; left: -3px; border-radius: 5px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.bar-slot.is-empty { background: rgba(0, 0, 0, 0.24); border: 1px dashed rgba(198, 150, 84, 0.28); box-shadow: none; }
+.bar-slot.is-on { border-color: #8fdc9c; box-shadow: inset 0 0 0 1px #6fbf7c, 0 0 10px rgba(111, 191, 124, 0.35); }
+.bar-slot.is-wanted { box-shadow: 0 0 0 1px #7be08a; }
+.bar-slot.is-held { box-shadow: 0 0 0 2px var(--gold); }
+.bar-end b, .tab-count { border-radius: 5px; }
+.art-icon { border-radius: 7px; }
+
+@media (min-width: 1000px) {
+  .canvas-wrap { border-radius: 12px; background: linear-gradient(#a57a42, #5c3d20 45%, #7a5530); box-shadow: inset 0 0 0 1px #f0cc88, inset 0 0 0 4px rgba(40, 22, 10, 0.55), 0 0 0 1px #0f0906, 0 10px 26px rgba(0, 0, 0, 0.55); }
+  .canvas-wrap::before, .canvas-wrap::after { display: none; }
+  .bars .bar-track { height: 26px; border: 1px solid #0f0906; outline: 0; background: #160e0a; box-shadow: 0 0 0 1px rgba(214, 168, 100, 0.6), inset 0 2px 5px rgba(0, 0, 0, 0.7); }
+  .bars .bar-label { font: 700 13px var(--font); color: #fff6e4; }
+  .bars .bar-hp { background: linear-gradient(90deg, #a02a24, #e0503c); }
+  .bars .bar-mp { background: linear-gradient(90deg, #22609a, #4cb0e0); }
+  .bars .bar-xp { background: linear-gradient(90deg, #a87a22, #f0cc5c); }
+}
+
+.title-name { margin: 0.28em 0 0; font-family: var(--title-font); font-weight: 700; font-size: clamp(38px, 8.4vw, 104px); line-height: 1; letter-spacing: 0.03em; color: #ffd98a; text-shadow: 0 2px 0 #7a4316, 0 5px 0 #3a1c0a, 0 12px 26px rgba(0, 0, 0, 0.7); }
+.title-front p { margin: 0.35em 0 0; }
+.art-slot, .thing-slot { border-radius: 8px; }
+.voc-card { overflow: hidden; }

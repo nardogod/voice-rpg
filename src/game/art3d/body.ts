@@ -51,7 +51,7 @@ function alive(ghost: string | undefined, flat: boolean, map: THREE.Texture | nu
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <project_vertex>", "#include <project_vertex>\nvP=(modelMatrix*vec4(transformed,1.)).xyz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\n${PEEK_DECL}uniform vec3 ghost;${NOISE3}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\n${ghost ? "" : ""}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l)*vec3(1.03,1.,.95),c,.72);${ghost ? "c=mix(vec3(l)*1.4+.04,c,.35)*mix(vec3(1.),ghost,.75);" : ""}c*=.86+.2*nn3(vP*vec3(5.,3.,5.));c*=mix(.62,1.08,smoothstep(0.,1.3,vP.y));diffuseColor.rgb=c;}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\n{vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,.95);${ghost ? "c=mix(vec3(l)*1.4+.04,c,.35)*mix(vec3(1.),ghost,.75);" : ""}c*=.86+.2*nn3(vP*vec3(5.,3.,5.));c*=mix(.62,1.08,smoothstep(0.,1.3,vP.y));diffuseColor.rgb=c;}`)
       .replace("#include <opaque_fragment>", "{float edge=1.-abs(dot(normal,normalize(vViewPosition)));outgoingLight+=pow(edge,3.)*vec3(.20,.19,.17)*smoothstep(-.2,.7,normal.y);}\n#include <opaque_fragment>")
       .replace("varying vec3 vViewPosition;", "varying vec3 vViewPosition;");
   };
@@ -143,7 +143,7 @@ type Move = "idle" | "walk" | "run" | "strike" | "hurt" | "death" | "sit" | "cas
 const FINDS: Record<Move, RegExp> = { idle: /(^|_)Idle$|Flying$|^Swim$|ZombieIdle/, walk: /Walk(ing_A)?$|Flying$|^Swim$/, run: /Gallop$|Run(ning_A)?$/, strike: /Attack|Bite/, hurt: /HitReact|HitRecieve|_Hit$|Hit_A/, death: /Death/, sit: /Sit/, cast: /Spellcast_Shoot/ };
 
 const SQUASH = Math.sqrt(1 - TILT * TILT);
-const LIMBS: Record<string, number> = { lowerlegl: 1.42, lowerlegr: 1.42, footl: 1.36, footr: 1.36, chest: 1.14, lowerarml: 1.16, lowerarmr: 1.16, wristl: 1.12, wristr: 1.12 };
+const LIMBS: Record<string, number> = { lowerlegl: 1.16, lowerlegr: 1.16, footl: 1.14, footr: 1.14, chest: 1.06, lowerarml: 1.06, lowerarmr: 1.06 };
 const turnTo = (from: number, to: number, k: number) => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + d * k; };
 
 /** Somebody with a body: it stands, walks, strikes, flinches and falls. */
@@ -225,9 +225,9 @@ export class Body3 {
       mesh.applyMatrix4(matrix);
       (names.get(PLAIN(bone)) ?? scene).add(mesh);
     }
-    const small: Record<string, number> = { ...(human ? { head: 0.64, handr: 0.9, handl: 0.9 } : {}), ...plan.bones };
+    const small: Record<string, number> = { ...(human ? { head: 0.88 } : {}), ...plan.bones };
     for (const [bone, grow] of Object.entries(small)) { const node = names.get(PLAIN(bone)); if (node) this.shaped.push([node, grow]); }
-    const size = plan.tall / parts.high * (human ? 1.06 : 1);
+    const size = plan.tall / parts.high * (human ? 1.08 : 1);
     // Carved as toys, they are drawn out to the build of grown people.
     if (human) for (const [bone, k] of Object.entries(LIMBS)) { const node = names.get(bone); if (node) { this.longer.push({ bone: node, k, raw: node.position.clone(), put: new THREE.Vector3(NaN) }); if (bone === "lowerlegl" || bone === "footl") this.rise += node.position.length() * (k - 1) * size; } }
     let own: THREE.MeshLambertMaterial | null = null;

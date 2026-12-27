@@ -5,6 +5,8 @@ import { claimTab } from "./game/player/tab";
 import { picture } from "./app/look";
 import "./index.css";
 import "./desktop.css";
+import "@fontsource/cinzel/latin-700.css";
+import "./theme.css";
 
 const root = document.getElementById("root");
 if (!root) {

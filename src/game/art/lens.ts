@@ -10,12 +10,18 @@ export const lens = { deep: false, w: VIEW_W, h: VIEW_H, k: 1 };
 export const TILT = 0.755;
 /** Standing things look short from above; they are made taller by this much. */
 export const LEAN = 1 / Math.sqrt(1 - TILT * TILT);
-const FAR = 24;
+/** Tiles across, from closest to farthest; the wheel of the mouse chooses. */
+const NEAR = 14, FAR = 24, FAR_KEY = "voice-rpg-zoom";
+let far = (() => { try { const kept = Number(localStorage.getItem(FAR_KEY)); return kept >= NEAR && kept <= FAR ? kept : FAR; } catch { return FAR; } })();
+export function zoom(by: number): void {
+  far = Math.max(NEAR, Math.min(FAR, far + by));
+  try { localStorage.setItem(FAR_KEY, String(far)); } catch { /* private window */ }
+}
 
 export function useLens(deep: boolean, y: number): void {
   const close = isRoom(Math.round(y));
   lens.deep = deep;
-  lens.w = deep && !close ? FAR : VIEW_W;
+  lens.w = deep && !close ? far : VIEW_W;
   lens.h = (lens.w * VIEW_H) / VIEW_W;
   lens.k = deep ? TILT : 1;
 }

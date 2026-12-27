@@ -1,3 +1,4 @@
+import { lens } from "./lens";
 import { ART_SCALE, Pix, lighter } from "./pixelArt";
 
 /** 5x7 capitals: one hex byte per column, lowest bit on top. Empty side columns are trimmed. */
@@ -66,6 +67,16 @@ export function drawPixelText(
   color: string,
   scale = ART_SCALE,
 ): void {
+  if (lens.deep) {
+    // Over the carved world the letters are smooth, with a dark edge.
+    ctx.save();
+    ctx.font = `800 ${Math.round(4 + scale * 3.4)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.lineJoin = "round";
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(14, 9, 8, 0.9)"; ctx.fillStyle = color;
+    ctx.strokeText(text, x, y); ctx.fillText(text, x, y);
+    ctx.restore();
+    return;
+  }
   const key = `${color}|${text}`;
   let canvas = cache.get(key);
   if (!canvas) {

@@ -30,6 +30,7 @@ export class World3 {
   private readonly flares = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 9, 1.4));
   private readonly sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), SEA);
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
+  private readonly own = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a8dcff", transparent: true, opacity: 0.85, depthWrite: false }));
   private readonly parcels = new Map<string, Parcel & { used: number }>();
   private readonly figures = new Map<string, Figure3>();
   private readonly bodies = new Map<string, Body3>();
@@ -51,6 +52,8 @@ export class World3 {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.setClearColor(0x07050c);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -60,7 +63,7 @@ export class World3 {
     this.sea.position.y = -0.28;
     this.ring.position.y = 0.07;
     this.ring.renderOrder = 7;
-    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.magic.group);
+    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.own, this.magic.group);
   }
 
   private fit(): void {
@@ -154,13 +157,13 @@ export class World3 {
     const sky = hasSky(state.player.x, state.player.y);
     const day = daylight(wall);
     // The map of light over the picture brings the night; the scene itself only gets cooler and softer.
-    this.sun.intensity = sky ? 1.5 + day * 1.3 : 0.9;
+    this.sun.intensity = sky ? 2.1 + day * 1.9 : 1.3;
     this.sun.color.set(sky ? (day > 0.6 ? 0xfff2dc : 0xffd0a8) : 0xd8d0f0);
-    this.sky.intensity = sky ? 2.1 : 2.5;
+    this.sky.intensity = sky ? 1.75 : 2.7;
     const wanted = climateAt(hero.x, hero.y)?.cloud ?? 0;
     this.gloom = this.gloom < 0 ? wanted : this.gloom + (wanted - this.gloom) * Math.min(1, dt * 1.2);
     rimOf.value = 1;
-    if (this.gloom > 0) { this.sun.intensity *= 1 + 0.45 * this.gloom; this.sky.intensity *= 1 - 0.3 * this.gloom; }
+    if (this.gloom > 0) { this.sun.intensity *= 1 + 0.1 * this.gloom; this.sky.intensity *= 1 - 0.1 * this.gloom; }
     const texel = 34 / this.sun.shadow.mapSize.x;
     const [sx, sz] = [Math.round(cx / texel) * texel, Math.round(cz / texel) * texel];
     this.sun.position.set(sx - 13, 24, sz + 7);
@@ -206,6 +209,8 @@ export class World3 {
     }
     for (const [key, mesh] of this.blocks) if (!kept.has(key)) { this.scene.remove(mesh); this.blocks.delete(key); }
 
+    this.own.position.set(hero.x, 0.06, hero.y + 0.12);
+    this.own.renderOrder = 6;
     this.ring.visible = target !== null;
     if (target) { this.ring.position.set(target.x, 0.07, target.y + 0.12); this.ring.scale.setScalar(1 + Math.sin(now / 160) * 0.06); }
 

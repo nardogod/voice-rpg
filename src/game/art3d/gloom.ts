@@ -9,10 +9,10 @@ import { clock } from "./materials";
 /** The colours of a cheerful town after a hundred years of rain: darker, greyer, a little colder, and the reds rusty. */
 export function weather(r: number, g: number, b: number): [number, number, number] {
   const grey = r * 0.3 + g * 0.59 + b * 0.11;
-  const keep = 0.66;
+  const keep = 0.95;
   const [x, y, z] = [r, g, b].map((v) => grey + (v - grey) * keep);
   // Darks sink and lights stay, so carved stone keeps its shape.
-  return [x, y * 0.95, z * 0.93].map((v) => Math.min(1, v ** 1.1 * 0.94)) as [number, number, number];
+  return [x, y, z].map((v) => Math.min(1, v)) as [number, number, number];
 }
 
 /** The desert: the colours only lose their polish. */

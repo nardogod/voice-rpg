@@ -54,6 +54,8 @@ function readProps(gltf: GLTF): void {
     const mesh = node as THREE.Mesh;
     let g = unpack(mesh, mesh.matrixWorld);
     g = g.toNonIndexed();
+    // The cut trees came in emerald; the meadow here is warmer.
+    if (/tree[AB]$/.test(mesh.name || mesh.parent!.name)) { const c = g.attributes.color; for (let i = 0; i < c.count; i += 1) { const v = c.getY(i); if (v > c.getX(i) * 1.2) c.setXYZ(i, v * 0.5, v * 0.92, v * 0.13); } }
     g.computeVertexNormals();
     g.computeBoundingBox();
     // Everything stands with its foot on the ground and its middle over its tile.
@@ -95,11 +97,24 @@ function readNature(gltf: GLTF): void {
   }
 }
 
+/** A handful of blades: grass one can put down by the thousand. */
+{
+  const [p, c]: number[][] = [[], []];
+  for (let i = 0; i < 6; i += 1) { const a = i * 1.047 + (i % 2) * 0.3; const [x, z] = [Math.cos(a) * 0.1, Math.sin(a) * 0.1]; const [w, h] = [0.045, 0.62 + (i % 3) * 0.2]; p.push(x - Math.sin(a) * w, 0, z + Math.cos(a) * w, x + Math.sin(a) * w, 0, z - Math.cos(a) * w, x * 3, h, z * 3); c.push(0.55, 0.6, 0.5, 0.55, 0.6, 0.5, 1.15, 1.15, 1.05); }
+  // Both sides look up to the light, or half of the blades would be black.
+  for (let i = 0, n = p.length; i < n; i += 9) for (const j of [0, 2, 1]) { p.push(...p.slice(i + j * 3, i + j * 3 + 3)); c.push(...c.slice(i + j * 3, i + j * 3 + 3)); }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  shape.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  shape.setAttribute("normal", new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  nature.set("tuft", [{ shape, wear: new THREE.MeshLambertMaterial({ vertexColors: true }), leaf: true }]);
+}
+
 let all: Promise<void> | null = null;
 /** Everything the first picture needs. Beasts come later, when somebody meets them. */
 export function loadModels(): Promise<void> {
   all ??= Promise.all([
-    loader.loadAsync(at("props")).then(readProps), loader.loadAsync(at("nature")).then(readNature),
+    loader.loadAsync(at("props")).then(readProps), loader.loadAsync(at("village")).then(readProps), loader.loadAsync(at("nature")).then(readNature),
     ...PEOPLE.map((name) => loader.loadAsync(at(name)).then((gltf) => { bodies.set(name, gltf); })),
   ]).then(() => undefined).catch((error) => { all = null; throw error; });
   return all;

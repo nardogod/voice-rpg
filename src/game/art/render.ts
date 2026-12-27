@@ -502,6 +502,17 @@ function drawGuardRing(ctx: CanvasRenderingContext2D, px: number, py: number, no
   drawSprite(ctx, guardRings[Math.floor(now / 140) % GUARD_FRAMES], px - 10, py - 12);
 }
 
+/** The name of whoever is playing and how much life is left, small and over the head. */
+function drawOwnPlate(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, life: number): void {
+  ctx.font = "600 7px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 2.4; ctx.strokeStyle = "rgba(10, 8, 14, 0.85)"; ctx.fillStyle = "#fff8e8";
+  ctx.strokeText(name, x, y - 5); ctx.fillText(name, x, y - 5);
+  ctx.fillStyle = "rgba(10, 8, 14, 0.9)"; ctx.fillRect(x - 14, y - 2.5, 28, 3.6);
+  ctx.fillStyle = life > 0.5 ? "#7ed04a" : life > 0.25 ? "#f0b03c" : "#e0483a"; ctx.fillRect(x - 13.3, y - 1.8, 26.6 * Math.max(0, Math.min(1, life)), 2.2);
+  ctx.textAlign = "left";
+}
+
 function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false) {
   const px = snap(peer.x * TILE_PX);
   const py = snap(peer.y * TILE_PX);
@@ -1368,6 +1379,7 @@ export function renderDeep(
   const mine = flat(playerAt);
   if (state.hunt) { const ready = huntIsOver(state.hunt, wall); drawAfkSign(ctx, mine.x, mine.y, now, ready ? "AFK OK" : "AFK", ready); }
   if (partyIds.length >= 2) drawPartyBadge(ctx, mine.x, mine.y);
+  drawOwnPlate(ctx, mine.x * TILE_PX + 16, mine.y * TILE_PX + 24 - world.highOf("me") * TILE_PX, state.profileName, state.player.hp / Math.max(1, state.player.maxHp));
   drawShouts(ctx, now, (uid) => { const at = monstersAt.find((entry) => entry.m.uid === uid)?.at; return at ? flat(at) : null; });
   if (localSpeech) { const at = flat(localSpeech); drawSpeechBubble(ctx, at.x, at.y, localSpeech.text, localSpeech.until, wall); }
 

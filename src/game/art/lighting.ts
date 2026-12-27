@@ -42,7 +42,7 @@ function airOf(x: number, y: number, now: number): Rgb {
   const day = daylight(now);
   const sky = day > 0.5 ? blend(DUSK, NOON, day * 2 - 1) : blend(MIDNIGHT, DUSK, day * 2);
   const here = grim(x, y);
-  return here ? blend(sky, blend(MIDNIGHT, OVERCAST, day), here.cloud * 0.9) : sky;
+  return here ? blend(sky, blend(MIDNIGHT, OVERCAST, day), here.cloud * (0.9 - 0.65 * day)) : sky;
 }
 
 /** The light no lamp gives. Under the ground there is none, whatever the floor is. */

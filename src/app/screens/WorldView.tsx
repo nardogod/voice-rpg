@@ -1,5 +1,5 @@
 import { build3, view } from "../../game/art/render";
-import { lens } from "../../game/art/lens";
+import { lens, zoom } from "../../game/art/lens";
 import { ARTS } from "../../game/battle/arts";
 import { covers, spanOf } from "../../game/battle/engine";
 import { BuffStrip } from "../../game/ui/BuffStrip";
@@ -73,7 +73,7 @@ export function WorldView({ app }: { app: App }) {
       <div className="dir-label dir-n">Norte</div>
       <div className="dir-row">
         <div className="dir-label dir-w">Oeste</div>
-        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap} onContextMenu={app.onMenu}>
+        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap} onContextMenu={app.onMenu} onWheel={(event) => { if (picture === "deep") zoom(Math.sign(event.deltaY)); }}>
           {picture === "deep" ? (
             <>
               <canvas ref={deepRef} className="deep-canvas" />
