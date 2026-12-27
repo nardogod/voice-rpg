@@ -12,6 +12,7 @@ import { playArtSfx } from "../../game/audio/artSfx";
 import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
 import { isCrawlMonster } from "../../game/adventure/crawl";
 import { rally } from "../../game/combat/might";
+import { finishAfter } from "../../game/online/multiplayer";
 import { partyViewsFromWorld } from "../../game/online/party";
 import type { GameState, LogEntry, MapMonster } from "../../game/types";
 import type { State } from "./useGameState";
@@ -24,7 +25,7 @@ const TELL_MS = 400;
 
 /** The free combat on the screen: its clock, what it shows, what it sounds like and what friends hear of it. */
 export function useBattle(app: State & Feedback & MonsterLife) {
-  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId } = app;
+  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId, toldRef, contributorsRef } = app;
   const swungRef = useRef(0);
 
   /** The rules the engine asks the game about. `lines` collects what the victories have to say. */
@@ -141,16 +142,34 @@ export function useBattle(app: State & Feedback & MonsterLife) {
   // What changed among the monsters since the friends last heard of it.
   useEffect(() => {
     if (!game.started) return;
-    let told = gameRef.current.monsters;
+    toldRef.current = gameRef.current.monsters;
+    const empty = new Map<string, number>();
     const timer = window.setInterval(() => {
-      const now = gameRef.current.monsters;
-      if (now === told) return;
-      const before = told.filter((monster) => !monster.uid.includes("~"));
-      told = now;
-      publishMonsterChanges(before);
+      if (gameRef.current.monsters !== toldRef.current) publishMonsterChanges();
+      // At zero by the blows of two people at once: somebody has to be the last.
+      const now = Date.now();
+      const spent = gameRef.current.monsters.filter((monster) => monster.hp <= 0);
+      for (const uid of empty.keys()) if (!spent.some((monster) => monster.uid === uid)) empty.delete(uid);
+      if (gameRef.current.player.dead) return;
+      for (const { uid } of spent) {
+        const since = empty.get(uid) ?? now;
+        empty.set(uid, since);
+        const wait = finishAfter(contributorsRef.current[uid] ?? [], playerIdRef.current);
+        if (wait === null || now - since < wait) continue;
+        const lines: string[] = [];
+        flushSync(() => setGame((prev) => {
+          const monster = prev.monsters.find((entry) => entry.uid === uid && entry.hp <= 0);
+          if (!monster) return prev;
+          lines.length = 0;
+          const won = battleEnv(lines).fell(prev, monster);
+          gameRef.current = { ...won, activeMonsterUid: won.activeMonsterUid === uid ? null : won.activeMonsterUid };
+          return gameRef.current;
+        }));
+        if (lines.length > 0) speak(lines.join(" "));
+      }
     }, TELL_MS);
     return () => window.clearInterval(timer);
-  }, [game.started, publishMonsterChanges]);
+  }, [game.started, publishMonsterChanges, battleEnv, speak]);
 
   return { battleEnv, settleBattle, showBattle, swungRef };
 }

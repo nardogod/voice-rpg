@@ -9,12 +9,14 @@ import { bothConfirmed, executeTradeSwap, type TradeSession } from "../../game/o
 import type { CombatFxKind, FloatingFx, GameState, Lang, LogEntry, PlayerState } from "../../game/types";
 import type { State } from "./useGameState";
 
+let noticeTimer = 0;
+
 /** How the game answers: voice, effects on the map, the log and messages to other players. */
 export function useFeedback(app: State) {
   const {
     ttsEnabled, speakGenRef, langRef, ttsFallbackRef, speakingRef, fxRef, fxIdRef, flashRef, packetSeqRef, playerIdRef,
     onlineEnabledRef, transportRef, cancelTradeTimerRef, tradeRef, setTrade, gameRef, setGame, completedTradesRef,
-    combatFxRef, setLevelUpBanner, setPulsedStats,
+    combatFxRef, setLevelUpBanner, setPulsedStats, setInviteToast,
   } = app;
 
   const speak = useCallback(
@@ -230,7 +232,17 @@ export function useFeedback(app: State) {
     [pushCombatFx, pushFx],
   );
 
+  /** Says something that has to be seen: the narrator is off for most people. */
+  const notify = (text: string): string => {
+    setInviteToast(text);
+    window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => setInviteToast(""), 5000);
+    speak(text);
+    return text;
+  };
+
   return {
+    notify,
     presentLevelUp,
     pushCombatFx,
     pushFx,

@@ -173,6 +173,8 @@ export interface PartyInvitePacket {
   id: string;
   fromName: string;
   toId: string;
+  /** Who is already in the group. */
+  memberIds?: string[];
   updatedAt: number;
 }
 
@@ -649,7 +651,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const fromName = asString(row.fromName, 24);
       const toId = asString(row.toId, 64);
       if (!fromName || !toId) return null;
-      return { type: "party_invite", packetId, id, fromName, toId, updatedAt };
+      const memberIds = Array.isArray(row.memberIds) ? row.memberIds.map((entry) => asString(entry, 64)).filter((entry): entry is string => Boolean(entry)).slice(0, 4) : [];
+      return { type: "party_invite", packetId, id, fromName, toId, memberIds, updatedAt };
     }
 
     if (row.type === "party_accept") {
@@ -831,6 +834,32 @@ export function applyRemoteMonsterHit(monsters: MapMonster[], packet: MonsterHit
     // Fights freeze a monster where they happen, so everyone sees it on the same tile.
     return { ...monster, x: packet.x, y: packet.y, hp: nextHp };
   });
+}
+
+/**
+ * What this player did to the monsters since the friends last heard of it. `told` is what they know: every blow and kill
+ * that arrives from them is written there too, or it would be sent back to them as if it were this player's.
+ */
+export interface MonsterNews { before: MapMonster; after?: MapMonster; damage: number; grew: boolean }
+export function newsOf(told: MapMonster[], monsters: MapMonster[]): MonsterNews[] {
+  const now = new Map(monsters.map((monster) => [monster.uid, monster]));
+  return told.flatMap((before): MonsterNews[] => {
+    const after = now.get(before.uid);
+    if (after === before) return [];
+    if (!after) return [{ before, damage: before.hp, grew: false }];
+    const grew = (after.pack ?? 1) > (before.pack ?? 1);
+    const damage = Math.max(0, (grew ? rally(before, after.pack!).hp : before.hp) - after.hp);
+    return damage > 0 || grew ? [{ before, after, damage, grew }] : [];
+  });
+}
+
+/**
+ * Two blows that cross on the way can leave a monster at zero with neither of them the last. One of those who struck it
+ * finishes it: the first by name, and the next only if that one stays silent. Null for whoever never touched it.
+ */
+export function finishAfter(contributors: Iterable<string>, localId: string): number | null {
+  const place = [...new Set(contributors)].sort().indexOf(localId);
+  return place < 0 ? null : 500 + place * 1200;
 }
 
 export function loadOrCreatePlayerId(): string {

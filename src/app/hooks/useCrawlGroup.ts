@@ -90,6 +90,7 @@ export function useCrawlGroup(app: State & Feedback & BattleHook & Actions) {
     if (player.run?.group !== packet.runId) return;
     if (packet.kind === "move") {
       const spots = data as Record<string, [number, number, number]>;
+      app.toldRef.current = app.toldRef.current.map((monster) => (spots[monster.uid] ? { ...monster, hp: Math.min(monster.hp, spots[monster.uid][2]) } : monster));
       change((state) => ({ state: { ...state, monsters: state.monsters.map((monster) => {
         const spot = spots[monster.uid];
         return spot && state.player.run?.targets?.[monster.uid] !== "me" ? { ...monster, x: spot[0], y: spot[1], hp: Math.min(monster.hp, spot[2]) } : monster;

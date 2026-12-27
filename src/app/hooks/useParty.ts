@@ -23,7 +23,7 @@ export function useParty(app: State & Feedback & BattleHook) {
     tauntedByRef, threatRef,
     langRef, onlineEnabledRef, mmoStatus, gameRef, playerIdRef, seenPacketsRef, setChatMessages, setChatOpen,
     localSpeechRef, peersRef, partyRef, setParty, aidReadyAtRef, setGame, runActionRef, lastTauntAtRef, tauntsRef,
-    speak, nextPacketId, publishMmo, pushGameLog, pushFx, pushCombatFx,
+    speak, notify, nextPacketId, publishMmo, pushGameLog, pushFx, pushCombatFx,
   } = app;
 
   const sendWorldChat = useCallback(
@@ -67,42 +67,33 @@ export function useParty(app: State & Feedback & BattleHook) {
     [mmoStatus, nextPacketId, publishMmo, speak],
   );
 
-  const onlinePeers = useCallback(() => Object.values(peersRef.current), []);
+  /** Everybody online, the nearest first. */
+  const onlinePeers = useCallback(() => {
+    const { x, y } = gameRef.current.player;
+    return Object.values(peersRef.current).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+  }, []);
+
+  const inviteById = useCallback(
+    (id: string): string => {
+      const pt = langRef.current === "pt";
+      const peer = peersRef.current[id];
+      const known = partyRef.current.memberIds.filter((member) => member === playerIdRef.current || peersRef.current[member]);
+      const invited = inviteToParty({ ...partyRef.current, memberIds: known }, { fromId: playerIdRef.current, fromName: gameRef.current.profileName, toId: id }, Object.keys(peersRef.current));
+      if (!invited.ok || !peer) return notify(invited.reason === "full" ? (pt ? "Seu grupo já tem 4 pessoas." : "Your party already has 4 people.") : pt ? "Essa pessoa não está mais online." : "That player is no longer online.");
+      partyRef.current = invited.party;
+      setParty(invited.party);
+      publishMmo({ type: "party_invite", packetId: nextPacketId(), id: playerIdRef.current, fromName: gameRef.current.profileName, toId: id, memberIds: known, updatedAt: Date.now() });
+      return notify(pt ? `Convite enviado para ${peer.name}. Falta aceitar.` : `Invitation sent to ${peer.name}. They have to accept.`);
+    },
+    [nextPacketId, notify, publishMmo],
+  );
 
   const invitePartyByName = useCallback(
     (name: string): string => {
-      const curLang = langRef.current;
       const peer = findMemberByName(onlinePeers(), name);
-      if (!peer) {
-        const msg = curLang === "pt" ? `Nenhum jogador online chamado ${name}.` : `No online player named ${name}.`;
-        speak(msg);
-        return msg;
-      }
-      const invited = inviteToParty(
-        partyRef.current,
-        { fromId: playerIdRef.current, fromName: gameRef.current.profileName, toId: peer.id },
-        onlinePeers().map((entry) => entry.id),
-      );
-      if (!invited.ok) {
-        const msg = curLang === "pt" ? "Não foi possível convidar para o grupo." : "Could not invite that player to the party.";
-        speak(msg);
-        return msg;
-      }
-      partyRef.current = invited.party;
-      setParty(invited.party);
-      publishMmo({
-        type: "party_invite",
-        packetId: nextPacketId(),
-        id: playerIdRef.current,
-        fromName: gameRef.current.profileName,
-        toId: peer.id,
-        updatedAt: Date.now(),
-      });
-      const msg = curLang === "pt" ? `Convite de grupo enviado para ${peer.name}.` : `Party invite sent to ${peer.name}.`;
-      speak(msg);
-      return msg;
+      return peer ? inviteById(peer.id) : notify(langRef.current === "pt" ? `Ninguém online com o nome ${name}.` : `Nobody online is named ${name}.`);
     },
-    [nextPacketId, onlinePeers, publishMmo, speak],
+    [inviteById, notify, onlinePeers],
   );
 
   const acceptParty = useCallback((): string => {
@@ -112,6 +103,10 @@ export function useParty(app: State & Feedback & BattleHook) {
       const msg = curLang === "pt" ? "Nenhum convite de grupo pendente." : "No pending party invite.";
       speak(msg);
       return msg;
+    }
+    // Joining one group is leaving the other.
+    if (partyRef.current.memberIds.some((id) => id !== playerIdRef.current && !invite.memberIds?.includes(id) && id !== invite.fromId)) {
+      publishMmo({ type: "party_leave", packetId: nextPacketId(), id: playerIdRef.current, updatedAt: Date.now() });
     }
     const accepted = acceptPartyInvite(partyRef.current, playerIdRef.current);
     partyRef.current = accepted.party;
@@ -125,8 +120,7 @@ export function useParty(app: State & Feedback & BattleHook) {
       updatedAt: Date.now(),
     });
     const msg = curLang === "pt" ? `Você entrou no grupo de ${invite.fromName}.` : `You joined ${invite.fromName}'s party.`;
-    speak(msg);
-    return msg;
+    return notify(msg);
   }, [nextPacketId, publishMmo, speak]);
 
   const declineParty = useCallback((): string => {
@@ -311,6 +305,7 @@ export function useParty(app: State & Feedback & BattleHook) {
     onlinePeers,
     sendWorldChat,
     invitePartyByName,
+    inviteById,
     acceptParty,
     declineParty,
     leaveCurrentParty,

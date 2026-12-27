@@ -12,15 +12,15 @@ import type { Party } from "./useParty";
 /** Trading between two players. */
 export function useTrade(app: State & Feedback & Walking & Party) {
   const {
-    langRef, tradeRef, setTrade, playerIdRef, gameRef, incomingTrade, setIncomingTrade, cancelTradeTimerRef,
+    peersRef, langRef, tradeRef, setTrade, playerIdRef, gameRef, incomingTrade, setIncomingTrade, cancelTradeTimerRef,
     setShowAccount, setShowHunt, setJourneyTab, setSkillsTab, onlinePeers, speak, nextPacketId, publishMmo, closeTrade,
     pushGameLog, finishTradeIfReady, stopAutoWalk,
   } = app;
 
   const requestTrade = useCallback(
-    (name: string): string => {
+    (name: string, id?: string): string => {
       const curLang = langRef.current;
-      const peer = findMemberByName(onlinePeers(), name);
+      const peer = (id && peersRef.current[id]) || findMemberByName(onlinePeers(), name);
       if (!peer) {
         const msg = curLang === "pt" ? `Nenhum jogador online chamado ${name}.` : `No online player named ${name}.`;
         speak(msg);

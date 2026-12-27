@@ -56,6 +56,15 @@ export function useMouse(app: State & Walking) {
     return { x: Math.floor(x), y: Math.floor(y) };
   };
 
+  /** Another player under the hand: any part of the body will do. */
+  const peerAt = (e: MouseEvent<HTMLElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const [x, y] = [view.x + ((e.clientX - box.left) / box.width) * lens.w, view.y + ((e.clientY - box.top) / box.height) * (lens.h / lens.k)];
+    const tall = lens.deep ? 1.7 : 1.1;
+    return Object.values(app.peersRef.current).map((peer) => ({ peer, dx: Math.abs(peer.x + 0.5 - x), up: peer.y + 0.95 - y })).filter(({ dx, up }) => dx < 0.6 && up > -0.2 && up < tall).sort((a, b) => a.dx - b.dx)[0]?.peer;
+  };
+  const onMenu = (e: MouseEvent<HTMLElement>) => { e.preventDefault(); const peer = peerAt(e); if (peer) app.setPeerCard(peer.id); };
+
   /** Loot on the tile, unless a monster stands on it. */
   const lootAt = (tile: { x: number; y: number }) => {
     const { player, monsters, activeMonsterUid } = gameRef.current;
@@ -65,7 +74,9 @@ export function useMouse(app: State & Walking) {
   const onTap = (e: MouseEvent<HTMLElement>) => {
     if ((e.nativeEvent as globalThis.PointerEvent).pointerType === "mouse") return;
     const tile = tileOf(e);
-    if (tile && lootAt(tile)) runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
+    if (tile && lootAt(tile)) return runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
+    const peer = peerAt(e);
+    if (peer) app.setPeerCard(peer.id);
   };
 
   const onPoint = (e: PointerEvent<HTMLElement>) => {
@@ -77,8 +88,9 @@ export function useMouse(app: State & Walking) {
     const pt = langRef.current === "pt";
     const monster = monsters.find((m) => m.x === tile.x && m.y === tile.y);
     const npc = npcAt(tile.x, tile.y);
+    const peer = monster ? undefined : peerAt(e);
     const tpl = monster ? MONSTERS[monster.templateId] : null;
-    const label = tpl ? `${pt ? tpl.namePt : tpl.name} · ${pt ? "Nv" : "Lv"} ${tpl.level}` : npc ? (pt ? npc.namePt : npc.name) : (thingAt(tile.x, tile.y)?.name[langRef.current] ?? (stairsAt(tile.x, tile.y) ? (pt ? "Escada" : "Stairs") : ""));
+    const label = tpl ? `${pt ? tpl.namePt : tpl.name} · ${pt ? "Nv" : "Lv"} ${tpl.level}` : peer ? `${peer.name} · ${pt ? "Nv" : "Lv"} ${peer.level}` : npc ? (pt ? npc.namePt : npc.name) : (thingAt(tile.x, tile.y)?.name[langRef.current] ?? (stairsAt(tile.x, tile.y) ? (pt ? "Escada" : "Stairs") : ""));
     setPointed((old) =>
       old && old.x === tile.x && old.y === tile.y && old.label === label ? old : { ...tile, label, color: tpl ? threatColor(tpl.level, player.level) : undefined, foe: Boolean(tpl) },
     );
@@ -98,6 +110,9 @@ export function useMouse(app: State & Walking) {
     const monster = monsters.find((m) => m.x === tile.x && m.y === tile.y);
     // A click on a monster picks it; a fighter without a bow walks up to it by itself.
     if (monster) return runActionRef.current({ type: "aim", uid: monster.uid });
+    // In a fight the left button only walks; the right one always opens the card.
+    const peer = gameRef.current.activeMonsterUid ? undefined : peerAt(e);
+    if (peer) return app.setPeerCard(peer.id);
     // Only a click on the vein, log or plant itself starts the work.
     const works = GATHER_NODES.some((node) => node.x === tile.x && node.y === tile.y);
     const thing = thingAt(tile.x, tile.y);
@@ -162,5 +177,5 @@ export function useMouse(app: State & Walking) {
     return true;
   };
 
-  return { pointed, walkTo, onPoint, onStrike, onTap, clearPoint: () => { pointAt(null); setPointed(null); } };
+  return { pointed, walkTo, onPoint, onStrike, onTap, onMenu, clearPoint: () => { pointAt(null); setPointed(null); } };
 }

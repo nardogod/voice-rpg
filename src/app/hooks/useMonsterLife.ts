@@ -1,6 +1,6 @@
 import { addPiece } from "../../game/adventure/explore";
 import { useCallback } from "react";
-import { RARE, RARE_SPAWN, canBeRare, fullHealth, luckOf, payOf, rally } from "../../game/combat/might";
+import { RARE, RARE_SPAWN, canBeRare, fullHealth, luckOf, payOf } from "../../game/combat/might";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
 import { MAX_LEVEL } from "../../game/content/config";
 import { addThreat } from "../../game/adventure/groupLoot";
@@ -11,7 +11,7 @@ import { insight } from "../../game/adventure/mysteries";
 import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
 import { isWalkable, randInt, inSight } from "../../game/helpers";
-import type { RemotePeer } from "../../game/online/multiplayer";
+import { newsOf, type RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
@@ -29,7 +29,7 @@ const RESPAWN_MS = 90_000;
 export function useMonsterLife(app: State & Feedback) {
   const {
     partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, respawnTimersRef, gameRef, setGame,
-    contributorsRef, creditedKillsRef, pushFx, publishMmo, nextPacketId,
+    contributorsRef, creditedKillsRef, toldRef, felledRef, pushFx, publishMmo, nextPacketId,
   } = app;
 
   const handleVictory = (
@@ -277,63 +277,29 @@ export function useMonsterLife(app: State & Feedback) {
     respawnTimersRef.current.push(timerId);
   };
 
-  /** Tells the room about damage and kills since `monstersBefore`, whatever caused them. */
-  const publishMonsterChanges = useCallback(
-    (monstersBefore: MapMonster[]) => {
-      const afterMonsters = gameRef.current.monsters;
-      const now = new Map(afterMonsters.map((monster) => [monster.uid, monster]));
-      for (const before of monstersBefore) {
-        if (now.get(before.uid) === before) continue;
-        // A dungeon belongs to whoever is in it.
-        if (isCrawlMonster(before.uid) && !gameRef.current.player.run?.group) continue;
-        const after = now.get(before.uid);
-        if (!after && creditedKillsRef.current.delete(`pack:${before.uid}`)) continue;
-        if (!after && creditedKillsRef.current.has(`crawl:${before.uid}`)) continue;
-        if (!after) {
-          const contributors = [...(contributorsRef.current[before.uid] ?? []), playerIdRef.current];
-          contributorsRef.current[before.uid] = new Set(contributors);
-          const killId = nextPacketId();
-          creditedKillsRef.current.add(killId);
-          publishMmo({
-            type: "monster_kill",
-            packetId: killId,
-            id: killId,
-            killerId: playerIdRef.current,
-            uid: before.uid,
-            contributors,
-            xp: MONSTERS[before.templateId]?.xp ?? 0,
-            x: before.x,
-            y: before.y,
-            updatedAt: Date.now(),
-          });
-          delete contributorsRef.current[before.uid];
-          continue;
-        }
-        const grew = (after.pack ?? 1) > (before.pack ?? 1);
-        if (after.hp < before.hp || grew) {
-          const damage = Math.max(0, (grew ? rally(before, after.pack!).hp : before.hp) - after.hp);
-          if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, playerIdRef.current, damage, gameRef.current.player.branch);
-          const bucket = contributorsRef.current[before.uid] ?? new Set<string>();
-          bucket.add(playerIdRef.current);
-          contributorsRef.current[before.uid] = bucket;
-          publishMmo({
-            type: "monster_hit",
-            packetId: nextPacketId(),
-            id: nextPacketId(),
-            attackerId: playerIdRef.current,
-            uid: before.uid,
-            damage,
-            hp: after.hp,
-            pack: after.pack ?? 1,
-            x: after.x,
-            y: after.y,
-            updatedAt: Date.now(),
-          });
-        }
+  /** Tells the room what this player did to the monsters since the last time. */
+  const publishMonsterChanges = useCallback(() => {
+    const { monsters, player } = gameRef.current;
+    const told = toldRef.current.filter((monster) => !monster.uid.includes("~"));
+    toldRef.current = monsters;
+    const me = playerIdRef.current;
+    for (const { before, after, damage } of newsOf(told, monsters)) {
+      // A dungeon belongs to whoever is in it.
+      if (isCrawlMonster(before.uid) && !player.run?.group) continue;
+      const contributors = new Set([...(contributorsRef.current[before.uid] ?? []), me]);
+      if (!after) {
+        const killId = nextPacketId();
+        creditedKillsRef.current.add(killId);
+        felledRef.current.set(before.uid, Date.now());
+        delete contributorsRef.current[before.uid];
+        publishMmo({ type: "monster_kill", packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() });
+        continue;
       }
-    },
-    [nextPacketId, publishMmo],
-  );
+      if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, me, damage, player.branch);
+      contributorsRef.current[before.uid] = contributors;
+      publishMmo({ type: "monster_hit", packetId: nextPacketId(), id: nextPacketId(), attackerId: me, uid: before.uid, damage, hp: after.hp, pack: after.pack ?? 1, x: after.x, y: after.y, updatedAt: Date.now() });
+    }
+  }, [nextPacketId, publishMmo]);
 
   return {
     handleVictory,

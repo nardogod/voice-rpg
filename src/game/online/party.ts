@@ -17,6 +17,8 @@ export interface PartyMemberView {
 }
 
 export interface PartyInvite {
+  /** Who was already in the group. */
+  memberIds?: string[];
   fromId: string;
   fromName: string;
   toId: string;
@@ -39,11 +41,13 @@ export function findMemberByName<T extends { id: string; name: string }>(
   members: T[],
   rawName: string,
 ): T | null {
-  const needle = rawName.trim().toLowerCase();
+  const plain = (name: string) => name.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const needle = plain(rawName);
   if (!needle) return null;
-  const exact = members.find((member) => member.name.trim().toLowerCase() === needle);
+  // The list comes with the nearest first, so of two with one name it is the one beside the player.
+  const exact = members.find((member) => plain(member.name) === needle);
   if (exact) return exact;
-  const partial = members.filter((member) => member.name.trim().toLowerCase().includes(needle));
+  const partial = members.filter((member) => plain(member.name).includes(needle));
   return partial.length === 1 ? partial[0] : null;
 }
 
@@ -51,17 +55,18 @@ export function inviteToParty(
   party: PartyState,
   invite: PartyInvite,
   onlineIds: string[],
-): { party: PartyState; ok: boolean; reason?: "offline" | "self" | "full" | "already" } {
+): { party: PartyState; ok: boolean; reason?: "offline" | "self" | "full" } {
   if (invite.fromId === invite.toId) return { party, ok: false, reason: "self" };
   if (!onlineIds.includes(invite.toId)) return { party, ok: false, reason: "offline" };
-  if (party.memberIds.includes(invite.toId)) return { party, ok: false, reason: "already" };
-  if (party.memberIds.length >= PARTY_MAX_MEMBERS) return { party, ok: false, reason: "full" };
+  // Whoever reloads the page forgets the group while the others still count on them, so asking again is allowed.
+  if (party.memberIds.length >= PARTY_MAX_MEMBERS && !party.memberIds.includes(invite.toId)) return { party, ok: false, reason: "full" };
   return { party: { ...party, pendingInvite: invite }, ok: true };
 }
 
 export function receivePartyInvite(party: PartyState, invite: PartyInvite, localId: string): PartyState {
   if (invite.toId !== localId) return party;
-  if (party.memberIds.includes(invite.fromId)) return party;
+  // Known to each other already, unless the other one lost the group on the way.
+  if (party.memberIds.includes(invite.fromId) && invite.memberIds?.includes(localId)) return party;
   return { ...party, pendingInvite: invite };
 }
 
@@ -70,7 +75,7 @@ export function acceptPartyInvite(party: PartyState, localId: string): { party: 
   if (!invite || invite.toId !== localId) {
     return { party, memberIds: party.memberIds };
   }
-  const memberIds = [...new Set([invite.fromId, localId, ...party.memberIds])].slice(0, PARTY_MAX_MEMBERS);
+  const memberIds = [...new Set([invite.fromId, localId, ...(invite.memberIds ?? [])])].slice(0, PARTY_MAX_MEMBERS);
   return {
     party: { memberIds, pendingInvite: null },
     memberIds,

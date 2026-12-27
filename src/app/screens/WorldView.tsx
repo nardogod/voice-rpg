@@ -5,6 +5,7 @@ import { covers, spanOf } from "../../game/battle/engine";
 import { BuffStrip } from "../../game/ui/BuffStrip";
 import { useEffect, useRef } from "react";
 import { scene, setPicture, usePicture } from "../look";
+import { PeerCard } from "./PeerCard";
 import type { App } from "../useGame";
 
 /** The map. On a computer the mouse walks, talks and strikes on it. */
@@ -71,7 +72,7 @@ export function WorldView({ app }: { app: App }) {
       <div className="dir-label dir-n">Norte</div>
       <div className="dir-row">
         <div className="dir-label dir-w">Oeste</div>
-        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap}>
+        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap} onContextMenu={app.onMenu}>
           {picture === "deep" ? (
             <>
               <canvas ref={deepRef} className="deep-canvas" />
@@ -80,6 +81,7 @@ export function WorldView({ app }: { app: App }) {
           ) : null}
           <canvas ref={canvasRef} className="world-canvas" />
           {!player.dead && player.hp < player.maxHp * 0.3 ? <div className="near-death" data-testid="near-death" /> : null}
+          <PeerCard app={app} />
           <BuffStrip game={app.game} lang={app.lang} />
           <div className="tile-layer" ref={layer}>
             {reach.map(({ x, y, foe }) => (

@@ -138,6 +138,12 @@ export function useGameState() {
   const seenPacketsRef = useRef<Set<string>>(new Set());
   const contributorsRef = useRef<Record<string, Set<string>>>({});
   const creditedKillsRef = useRef<Set<string>>(new Set());
+  /** The monsters as the friends know them. */
+  const toldRef = useRef<GameState["monsters"]>([]);
+  /** What this player struck down a moment ago, by uid. */
+  const felledRef = useRef<Map<string, number>>(new Map());
+  /** The player whose card is open. */
+  const [peerCard, setPeerCard] = useState<string | null>(null);
   const pendingSpeechRef = useRef<Record<string, { text: string; until: number }>>({});
   const localSpeechRef = useRef<{ text: string; until: number; x: number; y: number } | null>(null);
   const packetSeqRef = useRef<number>(1);
@@ -219,6 +225,10 @@ export function useGameState() {
     localSpeechRef,
     contributorsRef,
     creditedKillsRef,
+    toldRef,
+    felledRef,
+    peerCard,
+    setPeerCard,
     partyRef,
     setParty,
     tauntsRef,

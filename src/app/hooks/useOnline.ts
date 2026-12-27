@@ -25,7 +25,7 @@ export function useOnline(app: State & Feedback) {
     setChatMessages, setChatOpen, localSpeechRef, combatFxRef, fxIdRef, fxRef, contributorsRef, heldMonstersRef,
     setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, tauntsRef, setIncomingTrade, tradeRef, setTrade,
     worldId, mmoStatus, peers, chatMessages, party, trade, presentLevelUp, pushCombatFx, pushFx, speak, publishMmo,
-    nextPacketId, closeTrade, finishTradeIfReady, publishPresence,
+    nextPacketId, toldRef, felledRef, notify, closeTrade, finishTradeIfReady, publishPresence,
   } = app;
 
   // Once another device has the account, the character here leaves the world: it would stand there as a double.
@@ -154,6 +154,7 @@ export function useOnline(app: State & Feedback) {
         contributorsRef.current[message.uid] = bucket;
         if (isCrawlMonster(message.uid)) threatRef.current = addThreat(threatRef.current, message.uid, message.attackerId, message.damage, peersRef.current[message.attackerId]?.branch);
         heldMonstersRef.current.set(message.uid, Date.now() + 8000);
+        toldRef.current = applyRemoteMonsterHit(toldRef.current, message);
         setGame((prev) => {
           const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, message) };
           gameRef.current = next;
@@ -167,9 +168,13 @@ export function useOnline(app: State & Feedback) {
         if (creditedKillsRef.current.has(message.packetId)) return;
         creditedKillsRef.current.add(message.packetId);
         const local = gameRef.current;
+        // Both struck the last blow before hearing of the other: each already has the prize.
+        const standing = local.monsters.some((monster) => monster.uid === message.uid);
+        const mineToo = !standing && (toldRef.current.some((monster) => monster.uid === message.uid) || (felledRef.current.get(message.uid) ?? 0) > Date.now() - 5000);
+        toldRef.current = toldRef.current.filter((monster) => monster.uid !== message.uid);
+        if (mineToo) { felledRef.current.set(message.uid, Date.now()); delete contributorsRef.current[message.uid]; return; }
         if (isCrawlMonster(message.uid)) {
           if (message.killerId !== playerIdRef.current) {
-            creditedKillsRef.current.add(`crawl:${message.uid}`);
             runActionRef.current({ type: "crawl_fallen", uid: message.uid });
           }
           return;
@@ -187,7 +192,6 @@ export function useOnline(app: State & Feedback) {
         // Hunting together: whoever strikes last, each one near gets a prize of their own.
         const together = award && !local.player.dead && partyRef.current.memberIds.includes(message.killerId);
         if (together && (local.monsters.find((monster) => monster.uid === message.uid)?.pack ?? 1) > 1) {
-          creditedKillsRef.current.add(`pack:${message.uid}`);
           runActionRef.current({ type: "pack_fallen", uid: message.uid });
           return;
         }
@@ -263,7 +267,7 @@ export function useOnline(app: State & Feedback) {
       if (message.type === "party_invite") {
         if (message.toId !== playerIdRef.current) return;
         setParty((prev) => {
-          const next = receivePartyInvite(prev, { fromId: message.id, fromName: message.fromName, toId: message.toId }, playerIdRef.current);
+          const next = receivePartyInvite(prev, { fromId: message.id, fromName: message.fromName, toId: message.toId, memberIds: message.memberIds }, playerIdRef.current);
           partyRef.current = next;
           return next;
         });
@@ -274,16 +278,24 @@ export function useOnline(app: State & Feedback) {
         if (message.id !== playerIdRef.current && message.toId !== playerIdRef.current && !message.memberIds.includes(playerIdRef.current)) {
           return;
         }
-        setParty(() => {
-          const next = applyPartyRoster(message.memberIds, playerIdRef.current);
-          partyRef.current = next;
-          return next;
-        });
+        // Two friends may accept at once, each knowing only of itself: whoever invited puts them together and tells everybody.
+        const asked = message.toId === playerIdRef.current;
+        const kept = asked ? partyRef.current.memberIds.filter((id) => id === playerIdRef.current || peersRef.current[id]) : [];
+        const next = applyPartyRoster([...kept, ...message.memberIds], playerIdRef.current);
+        partyRef.current = next;
+        setParty(next);
+        const newcomer = asked ? peersRef.current[message.id]?.name : undefined;
+        if (newcomer) notify(langRef.current === "pt" ? `${newcomer} entrou no seu grupo.` : `${newcomer} joined your party.`);
+        if (asked && next.memberIds.some((id) => !message.memberIds.includes(id))) {
+          publishMmo({ type: "party_accept", packetId: nextPacketId(), id: playerIdRef.current, toId: message.id, memberIds: next.memberIds, updatedAt: Date.now() });
+        }
         return;
       }
 
       if (message.type === "party_decline") {
         if (message.toId !== playerIdRef.current) return;
+        const who = peersRef.current[message.id]?.name;
+        if (who) notify(langRef.current === "pt" ? `${who} recusou o convite.` : `${who} declined the invitation.`);
         setParty((prev) => {
           const next = declinePartyInvite(prev);
           partyRef.current = next;

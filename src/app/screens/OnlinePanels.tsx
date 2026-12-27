@@ -8,37 +8,39 @@ import type { App } from "../useGame";
 /** Who is online, invitations and the party. */
 export function OnlinePanels({ app }: { app: App }) {
   const {
-    inviteToast, showOnlineList, game, lang, peers, party, playerIdRef, incomingTrade, voc, invitePartyByName,
-    acceptParty, declineParty, castPartySpell, leaveCurrentParty, requestTrade, acceptTrade, cancelCurrentTrade,
+    inviteToast, showOnlineList, game, lang, peers, party, playerIdRef, incomingTrade, voc,
+    inviteById, onlinePeers, setShowOnlineList, acceptParty, declineParty, castPartySpell, leaveCurrentParty, requestTrade, acceptTrade, cancelCurrentTrade,
   } = app;
 
   return (
     <>
-      {inviteToast ? <div className="mmo-toast">{inviteToast}</div> : null}
+      {inviteToast ? <div className="mmo-toast" role="status" data-testid="mmo-toast">{inviteToast}</div> : null}
       {showOnlineList ? (
         <div className="mmo-drawer" data-testid="mmo-online-list">
           <div className="mmo-peer">
-            {game.profileName} · {lang === "pt" ? voc.namePt : voc.name} · Lv.{game.player.level} · ({game.player.x}, {game.player.y})
+            {game.profileName} · {lang === "pt" ? voc.namePt : voc.name} · Lv.{game.player.level}
+            <button type="button" className="btn btn-compact" onClick={() => setShowOnlineList(false)}>{lang === "pt" ? "Fechar" : "Close"}</button>
           </div>
-          {Object.values(peers).map((peer) => (
+          {Object.keys(peers).length === 0 ? <div className="mmo-peer">{lang === "pt" ? "Ninguém mais online neste mundo." : "Nobody else online in this world."}</div> : null}
+          {onlinePeers().map((peer) => (
             <div key={peer.id} className="mmo-peer">
               <div>
-                {peer.name} · {lang === "pt" ? VOCATIONS[peer.vocation].namePt : VOCATIONS[peer.vocation].name} · Lv.{peer.level} · ({peer.x}, {peer.y})
+                {peer.name} · {lang === "pt" ? VOCATIONS[peer.vocation].namePt : VOCATIONS[peer.vocation].name} · Lv.{peer.level} · {lang === "pt" ? "a" : ""} {Math.round(Math.hypot(peer.x - game.player.x, peer.y - game.player.y))} {lang === "pt" ? "passos" : "steps away"}{party.memberIds.includes(peer.id) ? (lang === "pt" ? " · no seu grupo" : " · in your party") : ""}
               </div>
               <div className="mmo-peer-actions">
                 <button
                   type="button"
                   className="btn btn-compact"
                   data-testid={`party-invite-${peer.id}`}
-                  onClick={() => invitePartyByName(peer.name)}
+                  onClick={() => inviteById(peer.id)}
                 >
-                  {lang === "pt" ? "Grupo" : "Party"}
+                  {lang === "pt" ? "Convidar para o grupo" : "Invite to party"}
                 </button>
                 <button
                   type="button"
                   className="btn btn-compact"
                   data-testid={`trade-invite-${peer.id}`}
-                  onClick={() => requestTrade(peer.name)}
+                  onClick={() => requestTrade(peer.name, peer.id)}
                 >
                   {lang === "pt" ? "Trocar" : "Trade"}
                 </button>
