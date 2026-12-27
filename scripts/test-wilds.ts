@@ -8,7 +8,7 @@ import { applyRemoteMonsterHit, newsOf } from "../src/game/online/multiplayer.ts
 import { readShared, takeScene } from "../src/game/online/sharedWorld.ts";
 import { wayToQuest } from "../src/game/adventure/guide.ts";
 import { storyGoals } from "../src/game/adventure/story.ts";
-import { touch } from "../src/game/adventure/mysteries.ts";
+import { isSolved, leversDown, touch } from "../src/game/adventure/mysteries.ts";
 import { LEVERS } from "../src/game/content/mysteries.ts";
 import type { GameState, MapMonster, PlayerState } from "../src/game/types.ts";
 
@@ -44,7 +44,7 @@ const scene = readShared({ type: "scene", foes: [[minotaur.uid, "minotaur", mino
 check(scene?.type === "scene" && takeScene([minotaur], scene.foes, () => false)[0].grown === 8, "and so does their fight");
 
 // ---- the oath of the bull: the way leads through the oil
-const pilgrim = (story: Record<string, "active" | "done">, wax = 0): PlayerState => ({ ...base.player, level: 22, ...at("mirage", 10, 8), progress: { ...base.player.progress, follow: "bull_oath", story: { torn_page: "done", bull_oath: "active", ...story }, questItems: wax ? { scarab_wax: wax } : {}, secrets: ["seen:mirage"] } });
+const pilgrim = (story: Record<string, "active" | "done">, wax = 0): PlayerState => ({ ...base.player, level: 22, ...at("mirage", 10, 8), progress: { ...base.player.progress, follow: "bull_oath", story: { torn_page: "done", bull_oath: "active", ...story }, questItems: wax ? { scarab_wax: wax } : {}, secrets: ["seen:mirage", "read:book_bull"] } });
 const goal = (player: PlayerState) => { const target = wayToQuest(player, base.monsters)?.target; return target ? base.monsters.find((m) => m.x === target.x && m.y === target.y)?.templateId ?? getZoneAt(target.x, target.y) : null; };
 check(goal(pilgrim({})) === "mirage", "without oil: to Zara", goal(pilgrim({})));
 check(goal(pilgrim({ lamp_oil: "active" }, 2)) === "bronze_scarab", "with her errand: to the scarabs", goal(pilgrim({ lamp_oil: "active" }, 2)));
@@ -52,10 +52,13 @@ check(goal(pilgrim({ lamp_oil: "active" }, 3)) === "mirage", "with the wax: back
 check(goal(pilgrim({ lamp_oil: "done" })) === "pyramid", "with the oil: into the pyramid", goal(pilgrim({ lamp_oil: "done" })));
 const said = (player: PlayerState) => storyGoals(player, "pt").find(({ quest }) => quest === "bull_oath")!.detail;
 check(said(pilgrim({ lamp_oil: "active" })).includes("Zara") && !said(pilgrim({ lamp_oil: "done" })).includes("Zara"), "and the card says so");
-const lever = LEVERS.find(({ id }) => id === "bull")!;
-const stuck = { ...pilgrim({}), x: lever.x, y: lever.y + 1 };
-const down = touch({ ...stuck, progress: { ...stuck.progress, secrets: ["pull:bull", "pull:river", "pull:sun"] } }, "pt", { at: lever });
-check(down.ok && !down.player.progress.secrets!.some((secret) => secret.startsWith("pull:")), "a wrong order can be taken back", down.message);
+const pull = (player: PlayerState, id: string) => { const lever = LEVERS.find((entry) => entry.id === id)!; return touch({ ...player, x: lever.x, y: lever.y + (lever.y < 362 ? 1 : -1) }, "pt", { at: lever }); };
+let hand: PlayerState = { ...pilgrim({ lamp_oil: "done" }), progress: { ...pilgrim({ lamp_oil: "done" }).progress, secrets: ["read:book_bull", "pull:bull", "pull:river", "pull:sun"] } };
+check(leversDown(hand).length === 0 && !pull(hand, "moon").ok, "what was down in a wrong order counts for nothing");
+for (const [id, n] of [["sun", 1], ["sun", 1], ["moon", 1], ["river", 2], ["bull", 3], ["bull", 3]] as const) { hand = pull(hand, id).player; check(leversDown(hand).length === n, `after ${id}: ${n} down`, leversDown(hand)); }
+check(said(hand).includes("3/4") && said(hand).includes("rio encheu"), "the card counts them and gives the clue", said(hand));
+hand = pull(hand, "moon").player;
+check(isSolved(hand, "pyramid") && goal(hand) === "bull_king", "sun, river, bull, moon: the door is open");
 
 if (failed > 0) { console.error(`${failed} failed`); process.exit(1); }
 console.log("wilds: ok");

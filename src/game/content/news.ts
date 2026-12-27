@@ -5,7 +5,7 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-27-wilds",
+    id: "2026-12-27-wilds2",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "As outras ilhas reagem a você", en: "The other isles answer to you" },
     groups: [
@@ -19,8 +19,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Pirâmide do Touro", en: "The Bull Pyramid" },
         lines: {
-          pt: ["A seta e o objetivo agora explicam que uma alavanca precisa do óleo da Zara, em Miragem, antes de levar você à porta.", "Puxar uma alavanca já abaixada ergue todas, para recomeçar a ordem."],
-          en: ["The arrow and the goal now tell that one lever needs oil from Zara, in Mirage, before leading you to the door.", "Pulling a lever that is already down raises them all, to start the order over."],
+          pt: ["A seta e o objetivo agora explicam que uma alavanca precisa do óleo da Zara, em Miragem, antes de levar você à porta.", "Alavanca fora da ordem volta sozinha, e as certas ficam abaixadas. O objetivo mostra a pista do livro e quantas já estão certas."],
+          en: ["The arrow and the goal now tell that one lever needs oil from Zara, in Mirage, before leading you to the door.", "A lever out of order springs back, and the right ones stay down. The goal shows the clue of the book and how many are right."],
         },
       },
     ],

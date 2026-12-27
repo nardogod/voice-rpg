@@ -41,7 +41,7 @@ const rusted = use(start, "moon")!;
 check(!rusted.ok && /[Óó]leo/.test(rusted.message) && /Miragem/.test(rusted.message) && !hasOil(start), "the rusted lever says what it needs and where to ask");
 let hero = oiled(start);
 for (const id of ["bull", "moon", "river", "sun"]) hero = use(hero, id)!.player;
-check(!isSolved(hero, "pyramid") && (hero.progress.secrets ?? []).length === 0, "the wrong order puts every lever back");
+check(!isSolved(hero, "pyramid") && (hero.progress.secrets ?? []).join() === "pull:sun", "out of order they spring back, and the one whose turn it is stays");
 const book = of("book_bull");
 const story = book.kind === "writing" ? book.text.pt : "";
 check(/lua chegou, o touro já dormia/.test(story) && /levantado depois que o rio encheu/.test(story) && /antes de todos, derreteu/.test(story) && LEVER_ORDER.join() === "sun,river,bull,moon", "the book tells the order the levers want");

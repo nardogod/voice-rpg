@@ -1,7 +1,7 @@
 import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isRoom, stairsAt } from "../content/data";
-import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS } from "../content/mysteries";
+import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS, THINGS } from "../content/mysteries";
 import { ISLES } from "./home";
-import { hasOil, isSolved, nameRead } from "./mysteries";
+import { hasOil, isSolved, knows, nameRead } from "./mysteries";
 import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
@@ -68,6 +68,7 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
       if (questStatus(player, oil) !== "active") return person(oil.giver);
       return missing(player, oil).flatMap((item) => beasts((beast) => QUEST_ITEMS[item].from!.monsters.includes(beast)));
     }
+    if (!knows(player, "read:book_bull")) return THINGS.filter((thing) => thing.kind === "writing" && thing.id === "book_bull");
     return STONE_DOORS.filter((door) => door.mystery === "pyramid");
   }
   const found = items.flatMap((item) => [

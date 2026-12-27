@@ -3,7 +3,7 @@ import type { WeaponFamily, BranchId } from "../types";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { makesOf } from "../combat/weapons";
 import { ORIGINS } from "../content/lore";
-import { isSolved, nameRead, stoneDoorOpen } from "./mysteries";
+import { isSolved, leverClue, leversDown, nameRead, stoneDoorOpen } from "./mysteries";
 import { crawlBarrier, gateIsOpen } from "./crawl";
 import { MAX_LEVEL, xpPace } from "../content/config";
 import { addGoldValue } from "../player/coins";
@@ -781,7 +781,7 @@ export function storyGoals(player: PlayerState, lang: Lang): StoryGoal[] {
     goals.push({
       quest: quest.id,
       title: `${quest.title[lang]}: ${parts.filter((part) => part.have < part.need).map((part) => `${part.label} ${part.have}/${part.need}`).join(", ")}`,
-      detail: oilFirst(player, quest) ? (pt ? "Uma alavanca da pirâmide está enferrujada. Peça óleo a Zara, em Miragem: ela quer 3 ceras de Escaravelho de Bronze" : "One lever of the pyramid is rusted. Ask Zara, in Mirage, for oil: she wants 3 lumps of Bronze Scarab wax") : quest.hint[lang],
+      detail: oilFirst(player, quest) ? (pt ? "Uma alavanca da pirâmide está enferrujada. Peça óleo a Zara, em Miragem: ela quer 3 ceras de Escaravelho de Bronze" : "One lever of the pyramid is rusted. Ask Zara, in Mirage, for oil: she wants 3 lumps of Bronze Scarab wax") : quest.id === "bull_oath" && !isSolved(player, "pyramid") ? `${leverClue(player, lang)}. ${pt ? "Alavancas" : "Levers"}: ${leversDown(player).length}/4` : quest.hint[lang],
       value: parts.reduce((sum, part) => sum + part.have, 0),
       max: parts.reduce((sum, part) => sum + part.need, 0),
       ready: false,

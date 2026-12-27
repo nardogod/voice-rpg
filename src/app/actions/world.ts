@@ -26,6 +26,8 @@ export function useThing(ctx: ActionContext, action: ActionOf<"touch">): GameSta
     const first = thing.kind === "writing" && !knows(prev.player, `read:${thing.id}`);
     ctx.queueSfx(() => openPage({ id: thing.id, title: thing.name[curLang], text: thing.text[curLang], sense: (SENSES[thing.id] ?? (thing.kind === "slab" ? SENSES.slab : undefined))?.[curLang], foot: `${first ? `+${readingXp(prev.player)} XP · ` : ""}${thing.kind === "slab" ? (pt ? "Guardado em Jornada, Crônicas" : "Kept in Journey, Chronicles") : pt ? `Leituras ${read}/${all.length} · guardado em Jornada, Crônicas` : `Readings ${read}/${all.length} · kept in Journey, Chronicles`}` }));
   }
+  // What a lever did is said where it cannot be missed.
+  if (thing?.kind === "lever") ctx.queueSfx(() => { ctx.app.notify(result.message); });
   ctx.spoken = result.message;
   ctx.queueSfx(result.solved ? () => playVictorySfx(false) : result.ok ? playUiSfx : playBlockedSfx);
   return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "narrator" : "blocked", result.message), nextLogId: ctx.logId };

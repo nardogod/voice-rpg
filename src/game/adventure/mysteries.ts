@@ -47,7 +47,7 @@ const pulled = (player: PlayerState): string[] => (player.progress.secrets ?? []
 
 /** Whether a lever is down, an altar served or a chest open: the picture follows it. */
 export function isSpent(player: PlayerState, thing: Thing): boolean {
-  if (thing.kind === "lever") return isSolved(player, "pyramid") || pulled(player).includes(thing.id);
+  if (thing.kind === "lever") return isSolved(player, "pyramid") || leversDown(player).includes(thing.id);
   if (thing.kind === "altar") return knows(player, `gave:${thing.id}`);
   if (thing.kind === "brazier") return fires(player)[thing.n];
   if (thing.kind === "slab") return knows(player, `name:${thing.piece}`);
@@ -66,23 +66,30 @@ export function describe(player: PlayerState, thing: Thing, lang: Lang): string 
   if (thing.kind === "bell") return pt ? `${name}. Diga "tocar".` : `${name}. Say "ring".`;
   if (thing.kind === "stone") return isSpent(player, thing) ? (pt ? `${name}. Ela já conhece você: diga "Via" e o nome da ilha, de qualquer lugar.` : `${name}. It knows you already: say "Via" and the name of the isle, from anywhere.`) : pt ? `${name}. Diga "tocar pedra".` : `${name}. Say "touch the stone".`;
   if (thing.kind === "rift") return isSpent(player, thing) ? (pt ? `${name}. Diga "atravessar".` : `${name}. Say "cross over".`) : pt ? "O trono está virado para a parede. Alguém riscou o nome dele com muita força." : "The throne faces the wall. Somebody scratched out its name with great force.";
-  if (thing.kind === "lever") return isSpent(player, thing) ? (pt ? `${name}. Está abaixada. Puxe de novo para erguer todas.` : `${name}. It is down. Pull again to raise them all.`) : pt ? `${name}. Diga "puxar".` : `${name}. Say "pull".`;
+  if (thing.kind === "lever") return isSpent(player, thing) ? (pt ? `${name}. Está abaixada.` : `${name}. It is down.`) : pt ? `${name}. Diga "puxar".` : `${name}. Say "pull".`;
   if (thing.kind === "altar") return isSpent(player, thing) ? (pt ? `${name}. Uma luz calma arde sobre ele.` : `${name}. A calm light burns on it.`) : pt ? `${name}. Está vazio. Diga "oferecer" e o material.` : `${name}. It is empty. Say "offer" and the material.`;
   return isSpent(player, thing) ? (pt ? `${name}. Está vazio.` : `${name}. It is empty.`) : pt ? `${name}. Diga "abrir tesouro".` : `${name}. Say "open the hoard".`;
 }
 
+/** The levers that are down in the right order. What an older version left down in another order counts for nothing. */
+export const leversDown = (player: PlayerState): string[] => { const done = pulled(player); const wrong = LEVER_ORDER.findIndex((id, i) => done[i] !== id); return LEVER_ORDER.slice(0, wrong < 0 ? LEVER_ORDER.length : wrong); };
+/** The clue of the book in as few words as it goes, for whoever has read it. */
+export const leverClue = (player: PlayerState, lang: Lang): string => !knows(player, "read:book_bull")
+  ? (lang === "pt" ? "A ordem está no livro da estante da esquerda, atrás de Omar, em Miragem" : "The order is in the book of the left shelf, behind Omar, in Mirage")
+  : lang === "pt" ? "O livro: alguém derreteu a serra, o rio encheu, o touro se levantou, a lua chegou" : "The book: somebody melted the hills, the river filled, the bull got up, the moon arrived";
+
 function pull(player: PlayerState, id: string, lang: Lang): Touch {
   const pt = lang === "pt";
   const lever = LEVERS.find((entry) => entry.id === id)!;
-  const done = pulled(player);
-  if (isSolved(player, "pyramid")) return { ok: false, player, message: pt ? `${lever.name.pt}: já está abaixada.` : `${lever.name.en}: already down.` };
-  // Whoever has thought better of it need not go through with the wrong order.
-  if (done.includes(id)) return { ok: true, player: { ...player, progress: { ...player.progress, secrets: (player.progress.secrets ?? []).filter((secret) => !secret.startsWith("pull:")) } }, message: pt ? "Você ergue a alavanca, e as outras sobem junto. Pode recomeçar a ordem." : "You raise the lever, and the others go up with it. The order can be started over." };
+  const done = leversDown(player);
+  if (isSolved(player, "pyramid") || done.includes(id)) return { ok: false, player, message: pt ? `${lever.name.pt}: já está abaixada.` : `${lever.name.en}: already down.` };
   if (lever.rusty && !hasOil(player)) return { ok: false, player, message: pt ? "A ferrugem segura a alavanca. Com óleo de lanterna ela cederia. Em Miragem há quem cuide das lanternas." : "Rust holds the lever. Lamp oil would loosen it. Somebody in Mirage looks after the lamps." };
-  const order = [...done, id];
-  if (order.length < LEVER_ORDER.length) return { ok: true, player: learn(player, `pull:${id}`), message: pt ? `${lever.name.pt} abaixada. ${order.length} de ${LEVER_ORDER.length}.` : `${lever.name.en} is down. ${order.length} of ${LEVER_ORDER.length}.` };
   const cleared = { ...player, progress: { ...player.progress, secrets: (player.progress.secrets ?? []).filter((secret) => !secret.startsWith("pull:")) } };
-  if (order.some((entry, i) => entry !== LEVER_ORDER[i])) return { ok: false, player: cleared, message: pt ? "Um estalo, e as quatro alavancas voltam para cima. A ordem não era essa." : "A click, and the four levers go back up. That was not the order." };
+  const kept = learn(cleared, ...done.map((entry) => `pull:${entry}`));
+  // A wrong one springs back at once, and those that are right stay where they are.
+  if (LEVER_ORDER[done.length] !== id) return { ok: false, player: kept, message: `${pt ? `${lever.name.pt}: ela desce e volta sozinha. Ainda não é a vez dela.` : `${lever.name.en}: it goes down and springs back. It is not its turn yet.`} ${leverClue(player, lang)}.` };
+  const n = done.length + 1;
+  if (n < LEVER_ORDER.length) return { ok: true, player: learn(kept, `pull:${id}`), message: pt ? `${lever.name.pt} travou embaixo. ${n} de ${LEVER_ORDER.length}.` : `${lever.name.en} holds. ${n} of ${LEVER_ORDER.length}.` };
   return { ok: true, solved: true, player: learn(cleared, "open:pyramid"), message: pt ? "A pedra ronca. A porta no meio do andar desceu para dentro do chão." : "The stone rumbles. The door in the middle of the floor sank into the ground." };
 }
 
