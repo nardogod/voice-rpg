@@ -1,3 +1,4 @@
+import { openDay, wakeUp } from "../../game/player/daily";
 import { fighting } from "../../game/battle/state";
 import { useCallback, useEffect, useRef } from "react";
 import { secondsLeft } from "../../game/adventure/crawl";
@@ -159,6 +160,25 @@ export function useGameLoop(app: State) {
   useEffect(() => {
     peersRef.current = peers;
   }, [peers]);
+
+  // The day, and the rest gathered since this character was last here.
+  useEffect(() => {
+    if (!game.started) return;
+    const look = () => setGame((prev) => {
+      if (!prev.started) return prev;
+      // Hunting while away is no rest.
+      const woke = prev.hunt ? { player: { ...prev.player, progress: { ...prev.player.progress, seenAt: Date.now() } }, gained: 0 } : wakeUp(prev.player);
+      const player = openDay(woke.player);
+      const pt = langRef.current === "pt";
+      const said = woke.gained > 0 ? (pt ? `Você descansou: as próximas criaturas dão metade a mais de experiência, até ${player.progress.rested} XP.` : `You are rested: the next creatures give half as much experience again, up to ${player.progress.rested} XP.`) : "";
+      const next: GameState = { ...prev, player, ...(said ? { logs: [{ id: prev.nextLogId, kind: "narrator" as const, text: said }, ...prev.logs].slice(0, 40), nextLogId: prev.nextLogId + 1 } : {}) };
+      gameRef.current = next;
+      return next;
+    });
+    look();
+    const timer = window.setInterval(look, 60_000);
+    return () => window.clearInterval(timer);
+  }, [game.started, game.profileId]);
 
   // The dungeon door: a countdown on the screen, and then it shuts.
   const doorOpen = Boolean(game.player.run && !game.player.run.sealed);

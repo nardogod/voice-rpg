@@ -1,5 +1,8 @@
+import { celebrate } from "../battle/wonders";
 import { fighting } from "../battle/state";
 import { tryAddGold, tryAddItem } from "../player/capacity";
+import { DEPTHS, POSTS, type DepthId } from "../content/depths";
+import { REGIONS, mouthOf } from "../content/atlas";
 import { ITEMS, MONSTERS } from "../content/data";
 import { rollDrops } from "../content/drops";
 import { spawnGravestone } from "../player/gravestone";
@@ -15,7 +18,7 @@ import { TILE_GRID, VIEW_W, WORLD_H, at, spawn, type Spawn } from "../content/wo
  * chest at the end. Beating all of it turns the chest to gold. Leaving earlier means leaving with
  * nothing.
  */
-export type CrawlId = "belfry" | "maze";
+export type CrawlId = "belfry" | "maze" | DepthId;
 export interface CrawlDef {
   id: CrawlId;
   names: Record<Lang, string>;
@@ -41,12 +44,14 @@ export interface CrawlDef {
   gear: string[];
   pieces: number;
   hint: Record<Lang, string>;
+  /** Something only this dungeon hides, now and then, in a golden chest. */
+  treasure?: string;
 }
 
 /** One stands to the north of these doors. */
 const before = (door: { x: number; y: number }) => ({ x: door.x, y: door.y - 1 });
 
-export const CRAWLS: Record<CrawlId, CrawlDef> = {
+export const CRAWLS = {
   belfry: {
     id: "belfry",
     names: { pt: "Cripta do Sineiro", en: "The Ringer's Crypt" },
@@ -104,8 +109,36 @@ export const CRAWLS: Record<CrawlId, CrawlDef> = {
     pieces: 2,
     hint: { pt: "Precisa da Chave do Labirinto, que cai dos monstros deste deserto. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Maze Key, which the monsters of this desert drop. Used from the bag, it brings you straight here." },
   },
-};
-export const CRAWL_LIST = Object.values(CRAWLS);
+} as unknown as Record<CrawlId, CrawlDef>;
+/** Which of the three kinds each guard is: three, three and two of them. */
+const RANKS = [0, 1, 0, 2, 1, 0, 1, 2];
+const FITS_CHEST = new Set(["weapon", "armor", "helmet", "legs", "boots", "shield"]);
+for (const depth of DEPTHS) {
+  const door = mouthOf(depth);
+  const zone = depth.names;
+  const [low, high] = depth.chest.levels;
+  const near = REGIONS.find(({ id }) => id === depth.door.place)!;
+  let gear: string[] | null = null;
+  CRAWLS[depth.id] = {
+    id: depth.id, names: zone, level: depth.level, people: depth.people, keyId: `${depth.id}_key`, door, outside: before(door), inside: at(`${depth.id}1`, 1, 5), rooms: 3,
+    tough: depth.people > 1 ? 2.2 : 1,
+    spawns: POSTS.map(([room, x, y], i) => spawn(`crawl_${room}${"abcdefgh"[POSTS.slice(0, i).filter(([other]) => other === room).length]}`, i === POSTS.length - 1 ? depth.lord.id : depth.foes[RANKS[i]], `${depth.id}${room}`, x, y)),
+    worth: { [depth.foes[0]]: 10, [depth.foes[1]]: 12, [depth.foes[2]]: 17 },
+    opensAt: 80,
+    chest: depth.chest,
+    // Asked for later: the items may not be there yet while this file is read.
+    get gear() { return (gear ??= Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= low && (item.minLevel ?? 0) <= high).map(({ id }) => id)); },
+    pieces: depth.people > 1 ? 2 : 1,
+    hint: {
+      pt: `Precisa de: ${depth.key.names[0]}. Cai dos monstros de ${near.namePt} e arredores. Usada na bolsa, traz você direto para cá.`,
+      en: `It takes the ${depth.key.names[1]}, which the monsters of ${near.name} and nearby drop. Used from the bag, it brings you straight here.`,
+    },
+    treasure: depth.treasure.id,
+  };
+}
+export const CRAWL_LIST = Object.values(CRAWLS).sort((a, b) => a.level - b.level);
+/** How often a golden chest hides the treasure of its dungeon. */
+export const TREASURE_CHANCE = 0.3;
 export const CRAWL = CRAWLS.belfry;
 export const defOf = (player: PlayerState): CrawlDef => CRAWLS[player.run?.crawl ?? "belfry"];
 /** The dungeon whose door is beside the player. */
@@ -121,7 +154,8 @@ export const DOOR_MS = 10_000;
 export const doorMs = (def: CrawlDef): number => (def.people > 1 ? 25_000 : DOOR_MS);
 /** The dungeon a key belongs to. */
 export const dungeonOf = (itemId: string): CrawlDef | null => CRAWL_LIST.find(({ keyId }) => keyId === itemId) ?? null;
-const roomOf = (x: number) => Math.floor(x / VIEW_W);
+/** Rooms are counted from the first one of each dungeon: they lie side by side, three to each. */
+const roomOf = (x: number) => Math.floor(x / VIEW_W) % 3;
 export const isCrawlMonster = (uid: string): boolean => uid.startsWith("crawl_");
 export const secondsLeft = (player: PlayerState, now: number): number => (player.run && !player.run.sealed ? Math.max(0, Math.ceil((player.run.enteredAt + doorMs(defOf(player)) - now) / 1000)) : 0);
 export const monstersLeft = (player: PlayerState, room = roomOf(player.x)): number => (player.run?.alive ?? []).filter((uid) => uid.startsWith(`crawl_${room + 1}`)).length;
@@ -313,6 +347,7 @@ export function prizeOf(player: PlayerState, random: () => number): { golden: bo
       loot[id] = (loot[id] ?? 0) + 1;
     }
   }
+  if (golden && def.treasure && random() < TREASURE_CHANCE) loot[def.treasure] = (loot[def.treasure] ?? 0) + 1;
   return { golden, gold, materials, loot };
 }
 
@@ -327,6 +362,8 @@ export function carryOut(state: GameState, share: { golden: boolean; gold: numbe
     const item = ITEMS[id];
     const got = tryAddItem(player, item, qty, lang);
     player = got.player;
+    const worth = id === defOf(state.player).treasure ? "great" : defOf(state.player).gear.includes(id) ? "fine" : null;
+    if (worth) celebrate(id, out.player, worth === "great");
     const name = pt ? item.namePt : item.name;
     if (got.taken > 0) taken.push(got.taken > 1 ? `${name} x${got.taken}` : name);
     if (got.left > 0) left.push({ itemId: id, name: item.name, namePt: item.namePt, qty: got.left });

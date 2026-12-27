@@ -1,3 +1,5 @@
+import type { Daily } from "./player/daily";
+import type { DepthId } from "./content/depths";
 import type { Traits } from "./player/traits";
 import type { Carcass, Flay } from "./player/carcass";
 import type { Pool } from "./online/spoils";
@@ -57,7 +59,7 @@ export type SpellEffect =
   | "combust";
 export type Direction = "north" | "south" | "east" | "west";
 export type IsleId = "vale" | "mirage" | "eclipse" | "broken";
-export type ZoneId = "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel" | "farms" | "lake" | "hills" | "canyon" | "oasis" | "icelake" | "crater" | "wreck" | "sewers" | "deepmine" | "barrow" | "icecave";
+export type ZoneId = "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel" | "farms" | "lake" | "hills" | "canyon" | "oasis" | "icelake" | "crater" | "wreck" | "sewers" | "deepmine" | "barrow" | "icecave" | DepthId;
 export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -655,6 +657,12 @@ export interface ProgressState {
   /** Where the portal in the village leads, and until when. */
   portal?: { x: number; y: number; until: number };
   ground?: GroundItem[];
+  /** The three small tasks of the day, the experience gathered by resting, and when this character was last here (player/daily.ts). */
+  daily?: Daily;
+  rested?: number;
+  seenAt?: number;
+  /** The title under the name (player/titles.ts). Unset, the greatest one won. */
+  title?: string;
   /** Loot goes straight to the bag. Unset, the player chooses. */
   autoLoot?: boolean;
 }
@@ -686,7 +694,7 @@ export interface LightState {
 
 /** A dungeon somebody is walking through. It is never saved: closing the game loses it. */
 export interface DungeonRun {
-  crawl: "belfry" | "maze";
+  crawl: "belfry" | "maze" | DepthId;
   /** Where the key was used, when it was not at the door: one comes back there. */
   from?: { x: number; y: number };
   /** Name of the run, for a dungeon several people walk together. */
@@ -732,8 +740,10 @@ export interface PlayerState {
   girl?: boolean;
   /** Away in an AFK dungeon, for a friend whose hunt is not known here. */
   afk?: boolean;
-  /** Mastered crafts, for a friend whose progress is not known here. */
+  /** Mastered crafts, title and forge of the weapon, for a friend whose progress is not known here. */
   cape?: number;
+  title?: string;
+  shine?: number;
   vocation: VocationId;
   branch: BranchId;
   level: number;
@@ -932,6 +942,7 @@ export type GameAction =
   | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }
   | { type: "follow"; quest: string | null; quiet?: boolean }
+  | { type: "title"; id: string }
   | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }

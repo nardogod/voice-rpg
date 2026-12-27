@@ -1,3 +1,4 @@
+import { NO_TITLE, TITLES, titleOf } from "../player/titles";
 import { useState } from "react";
 import { NAME_PIECES } from "../content/mysteries";
 import { CHRONICLES, CHRONICLE_GROUPS, ORIGINS, TALES, type Tale } from "../content/lore";
@@ -41,6 +42,16 @@ export function ChronicleTab({ player, lang, onAction }: { player: PlayerState; 
         <div className="journey-copy">
           <strong>{origin.title[lang]}</strong>
           <p>{origin.why[lang]}</p>
+        </div>
+      </div>
+      <div className="journey-row chronicle" data-testid="titles">
+        <div className="journey-copy">
+          <strong>{pt ? "Título sob o nome" : "Title under the name"} · {TITLES.filter((title) => title.won(player)).length}/{TITLES.length}</strong>
+          <div className="title-list">
+            {TITLES.filter((title) => title.won(player)).map((title) => <button key={title.id} type="button" className={`btn btn-compact${titleOf(player)?.id === title.id ? " is-active" : ""}`} data-testid={`title-${title.id}`} title={title.how[lang]} onClick={() => onAction({ type: "title", id: title.id })}>{title.name[lang]}</button>)}
+            {TITLES.some((title) => title.won(player)) ? <button type="button" className={`btn btn-compact${titleOf(player) ? "" : " is-active"}`} onClick={() => onAction({ type: "title", id: NO_TITLE })}>{pt ? "Nenhum" : "None"}</button> : null}
+          </div>
+          <p className="faint">{pt ? "Seus amigos também veem. Faltam: " : "Your friends see it too. Still to win: "}{TITLES.filter((title) => !title.won(player)).slice(0, 4).map((title) => `${title.name[lang]} (${title.how[lang]})`).join(" · ") || "—"}</p>
         </div>
       </div>
       {searching ? (

@@ -1,8 +1,10 @@
+import { WORLD_LORDS } from "../content/depths";
+import { loadLords, waitText } from "../online/lords";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { SHOPS } from "../content/shops";
 import { signUrl } from "../art/signs";
 import { useMapZoom } from "./mapZoom";
-import { MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, isTurned, sizeOf, zoneAt } from "../content/data";
+import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, isTurned, sizeOf, zoneAt } from "../content/data";
 import { getZoneName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
@@ -67,6 +69,9 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   for (const tower of LOOKOUTS) if (here(tower) && isSeen(player, tower.x, tower.y)) marks.push({ x: tower.x, y: tower.y, kind: "place", text: "⌂", name: pt ? "Mirante" : "Lookout" });
   // Only a map drawn by one's own hand shows where things grow.
   for (const area of AREAS_OF_MAP) if (isDrawn(player, area.id)) for (const node of GATHER_NODES) if (here(node) && area.squares.includes(Math.floor(node.y / 4) * 45 + Math.floor(node.x / 4)) && tradeSkill(player, node.trade).level >= node.needs) marks.push({ x: node.x, y: node.y, kind: `node is-grade${node.grade}`, text: "", name: MATERIALS[node.material][pt ? "namePt" : "name"] });
+  // The great ones are no secret: where they live is known, and so is when they wake.
+  const asleep = loadLords();
+  const lords = WORLD_LORDS.flatMap((lord) => { const born = INITIAL_SPAWNS.find(({ uid }) => uid === lord.uid)!; const isle = REGIONS.find(({ id }) => id === lord.place)!.isle; return here(born) && knowsIsle(player, isle) ? [{ ...lord, x: born.x, y: born.y, wait: (asleep.get(lord.uid)?.at ?? 0) - Date.now() }] : []; });
   marks.push({ x: player.x, y: player.y, kind: "player", text: "" });
   const town = isCityZone(player.x, player.y);
   const gold = goldFromStacks(player.inventory);
@@ -114,6 +119,11 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
           })}
           {marks.map((mark, index) => (
             <span key={index} title={mark.name} className={`world-mark is-${mark.kind}`} style={spotOf(mark)}>{mark.text}</span>
+          ))}
+          {lords.map((lord) => (
+            <span key={lord.uid} className={`world-lord${lord.wait > 0 ? " is-asleep" : ""}`} data-testid={`map-${lord.uid}`} style={spotOf(lord)} title={`${lord.names[pt ? 0 : 1]} · ${pt ? "nível" : "level"} ${lord.level}`}>
+              <b>♛</b> {lord.names[pt ? 0 : 1]} {lord.level}<i>{lord.wait > 0 ? (pt ? `volta em ${waitText(lord.wait)}` : `back in ${waitText(lord.wait)}`) : pt ? "acordado" : "awake"}</i>
+            </span>
           ))}
           {/* From far away ten signs would be one blot: the name of the city is enough there. */}
           {cell < 4.5 ? null : shops.map((npc) => {
@@ -171,6 +181,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
           <span><i className="world-mark is-monster" /> {pt ? "Monstro" : "Monster"}</span>
           <span><i className="world-mark is-goal" /> {pt ? "Seu objetivo" : "Your goal"}</span>
           <span><b className="world-quest">!</b> {pt ? "Missão" : "Quest"} <b className="world-quest">?</b> {pt ? "Entregar" : "Deliver"}</span>
+          <span><b className="world-quest">♛</b> {pt ? "Chefe de mundo, para um grupo" : "World boss, for a party"}</span>
           <span>⛵ {pt ? "Barco" : "Boat"} · ◆ {pt ? "Pedra do Via" : "Via stone"} · ▼ {pt ? "Escada" : "Stairs"} · D {pt ? "Masmorra" : "Dungeon"} · F {pt ? "Fonte" : "Fountain"} · M {pt ? "Mercador" : "Merchant"} · Q {pt ? "Contratos" : "Contracts"} · † {pt ? "Lápide" : "Gravestone"}</span>
         </div>
       </div>

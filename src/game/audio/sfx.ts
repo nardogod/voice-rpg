@@ -284,6 +284,15 @@ export function playLevelUpSfx() {
   });
 }
 
+/** A rare find: a drop of glass that opens into a chord, longer and higher for the rarest. */
+export function playWonderSfx(great: boolean) {
+  withAudio((ctx, dest, now) => {
+    const notes = great ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568] : [659.25, 880, 1108.7];
+    notes.forEach((note, i) => { tone(ctx, dest, "triangle", note, now + i * 0.075, 0.34, 0.2); tone(ctx, dest, "sine", note * 2, now + i * 0.075, 0.5, 0.07); });
+    if (great) for (const note of [523.25, 783.99, 1046.5]) tone(ctx, dest, "sine", note, now + 0.5, 1.3, 0.12);
+  });
+}
+
 export function playDeathSfx() {
   withAudio((ctx, dest, now) => {
     tone(ctx, dest, "square", 392, now, 0.14, 0.22, 330);

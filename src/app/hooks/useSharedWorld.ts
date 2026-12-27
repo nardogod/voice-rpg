@@ -6,8 +6,10 @@ import { battleOf } from "../../game/battle/state";
 import type { Happening } from "../../game/battle/engine";
 import { show3d } from "../../game/battle/stage";
 import { RARE_SPAWN, canBeRare, fullHealth } from "../../game/combat/might";
-import { INITIAL_SPAWNS } from "../../game/content/data";
-import { CLAIM_MS, NEAR, SCENE_MS, goneList, learnGone, setScene, setWorldClock, toShow, isGhost, takeScene, yieldsTo, type SharedPacket } from "../../game/online/sharedWorld";
+import { INITIAL_SPAWNS, MONSTERS } from "../../game/content/data";
+import { getZoneAt, getZoneName } from "../../game/helpers";
+import { keepLords, loadLords } from "../../game/online/lords";
+import { isLord, CLAIM_MS, NEAR, SCENE_MS, goneList, learnGone, setScene, setWorldClock, toShow, isGhost, takeScene, yieldsTo, type SharedPacket } from "../../game/online/sharedWorld";
 import type { GameState, MapMonster } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
@@ -16,7 +18,7 @@ const SPAWNS = new Map(INITIAL_SPAWNS.map((spawn) => [spawn.uid, spawn]));
 
 /** Keeps the monsters, the dead and the fights the same for everybody in the room. */
 export function useSharedWorld(app: State & Feedback) {
-  const { game, gameRef, setGame, peersRef, playerIdRef, publishMmo, nextPacketId, mmoStatus, claimsRef, goneRef, killsRef, blowsRef, sharedInboxRef, heldMonstersRef, toldRef, pushFx } = app;
+  const { game, gameRef, setGame, peersRef, playerIdRef, publishMmo, nextPacketId, mmoStatus, claimsRef, goneRef, killsRef, blowsRef, sharedInboxRef, heldMonstersRef, toldRef, pushFx, pushGameLog, langRef } = app;
   const showsRef = useRef<Happening[]>([]);
   const toldSceneRef = useRef(false);
   const remindedRef = useRef(new Map<string, number>());
@@ -43,8 +45,14 @@ export function useSharedWorld(app: State & Feedback) {
   // The dead get up by the list, on every screen by itself: nobody has to be here to bring them back.
   useEffect(() => {
     if (!game.started) return;
+    // The great ones that sleep are known from before, and by every character of this device.
+    for (const [uid, rest] of loadLords()) if (!goneRef.current.has(uid)) goneRef.current.set(uid, rest);
+    const asleep = (monster: MapMonster) => isLord(monster.uid) && (goneRef.current.get(monster.uid)?.at ?? 0) > Date.now();
+    toldRef.current = toldRef.current.filter((monster) => !asleep(monster));
+    setGame((prev) => (prev.monsters.some(asleep) ? (gameRef.current = { ...prev, monsters: prev.monsters.filter((monster) => !asleep(monster)) }) : prev));
     const timer = window.setInterval(() => {
       const now = Date.now();
+      keepLords(goneRef.current);
       const { player, monsters } = gameRef.current;
       const back: MapMonster[] = [];
       for (const [uid, { at, rare }] of goneRef.current) {
@@ -61,10 +69,14 @@ export function useSharedWorld(app: State & Feedback) {
       }
       if (back.length === 0) return;
       toldRef.current = [...toldRef.current, ...back];
+      for (const { uid, templateId, x, y } of back) if (isLord(uid)) {
+        const pt = langRef.current === "pt";
+        pushGameLog("narrator", pt ? `${MONSTERS[templateId].namePt} acordou em ${getZoneName(getZoneAt(x, y), "pt")}. É luta para um grupo.` : `${MONSTERS[templateId].name} has woken in ${getZoneName(getZoneAt(x, y), "en")}. It is a fight for a party.`);
+      }
       setGame((prev) => (gameRef.current = { ...prev, monsters: [...prev.monsters, ...back.filter((monster) => !prev.monsters.some((entry) => entry.uid === monster.uid))] }));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [game.started, gameRef, goneRef, peersRef, setGame, toldRef]);
+  }, [game.started, game.profileId, gameRef, goneRef, langRef, peersRef, pushGameLog, setGame, toldRef]);
 
   useEffect(() => { void setWorldClock(window.location.href.split("#")[0]); }, []);
 

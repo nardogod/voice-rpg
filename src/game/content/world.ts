@@ -1,3 +1,4 @@
+import { WORLD_LORDS } from "./depths";
 import type { TileType, ZoneId } from "../types";
 import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, zoneAt, type PlaceId } from "./atlas";
 
@@ -391,7 +392,9 @@ const SETTLED: Spawn[] = [
   spawn("l6", "elder_lantern", "icecave", 24, 3),
   spawn("l7", "mute_wraith", "icecave", 21, 16),
 ];
-export const INITIAL_SPAWNS: Spawn[] = [...SETTLED, ...wildlife(SETTLED)];
+/** The great ones of the open world: nobody else lives where they stand. */
+const GREAT: Spawn[] = WORLD_LORDS.map(({ uid, id, place, at: [x, y] }) => { const corner = at(place as PlaceId, 0, 0); return { uid, templateId: id, x: corner.x + x, y: corner.y + y }; });
+export const INITIAL_SPAWNS: Spawn[] = [...SETTLED, ...GREAT, ...wildlife([...SETTLED, ...GREAT])];
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */
 export interface GatherSpot { id: string; itemId: string; x: number; y: number }

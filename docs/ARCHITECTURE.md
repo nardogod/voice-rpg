@@ -622,3 +622,13 @@ From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `
 - `battle/ways.ts`: the rule of each trail of the Hunter and the Assassin (`WAYS`), and the hand of each kind of weapon (`GRIPS`). The rules live in `Round` in `battle/engine.ts` (`wayGives`, `ambush`, `dose`, `wayKill`) and in `plainBlow`; `wayMarks` in `battle/state.ts` says how many marks are lit.
 - `player/traits.ts`: one point for each level, summed into `perkSum` like the masteries.
 - `player/carcass.ts`: bodies of beasts and the knife. `content/places.ts`: what each place is, and why each writing matters.
+
+## Dungeons, great ones and reasons to come back
+
+- `content/depths.ts` holds everything about the eight dungeons after the first two (door, foes, lord, key, treasure) and the four world bosses. The rooms are cut from numbers, the same for everybody; `crawl.ts` turns each entry into a `CrawlDef`. A new dungeon is one more entry: zone name, place text, key, drops, lord and bestiary page come from it. It still needs a song in `audio/music.ts` and a rock theme in `figures/scene.ts`.
+- Rooms lie three by three in the two dungeon rows of the map. `roomOf` counts from the first room of each dungeon.
+- Lords borrow the body of another creature (`KIN_OF`), larger and in their own colours.
+- World bosses have uids that begin with `lord_`. They go on the shared list of the dead for hours, and `online/lords.ts` keeps the hour on the device, not on the character.
+- `battle/wonders.ts`: rare finds (light, sound, card, a chat packet with `find`), the surprise of any creature and the champion after many kills. `art/wonders.ts` paints the light in both pictures.
+- `player/daily.ts`: tasks of the day and rest. Nothing is lost by missing a day: two are kept.
+- `player/ledger.ts`: the pace of the hunt, never saved. `player/titles.ts`: titles. Title and forge of the weapon travel in the presence packet.

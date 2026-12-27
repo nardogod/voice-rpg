@@ -1,5 +1,6 @@
+import { DEPTHS, TREASURES } from "./depths";
 import { ring, wear, weapon } from "./craftItems";
-import type { DamageElement, ItemDef, ItemPalette, WeaponFamily } from "../types";
+import type { DamageElement, ItemDef, ItemPalette, PerkKind, WeaponFamily } from "../types";
 
 /**
  * The big wardrobe: sets, weapons, shields, rings and amulets for every stretch of the road. All
@@ -164,6 +165,10 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   amulet("ember_promise", ["Ember's Promise", "Promessa de Brasa"], 30, 35, { fire: 22, death: 14, energy: 10 }, p("#ff8a3a", "#6a2a8a", "#ffe08a")),
   amulet("noon_amulet", ["Noon", "Meio-Dia"], 30, 35, { death: 22, ice: 14, earth: 10 }, p("#ffd070", "#b8782a", "#ffffff")),
   amulet("nameless_seal", ["Nameless Seal", "Selo Sem Nome"], 30, 34, everything(12), p("#3a2a52", "#e0a83a", "#ffd84a")),
+
+  // The keys of the dungeons, and what each of them hides (depths.ts).
+  ...DEPTHS.map(({ id, key }): [string, ItemDef] => [`${id}_key`, { id: `${id}_key`, name: key.names[1], namePt: key.names[0], kind: "consumable", weight: 1, visual: { shape: "key", palette: p(...key.palette), finish: "metal" }, value: key.value, aliases: [key.names[1].toLowerCase(), key.names[0].toLowerCase()] }]),
+  ...TREASURES.map(({ level, ...treasure }): [string, ItemDef] => { const [id, item] = amulet(treasure.id, [treasure.names[1], treasure.names[0]], level, treasure.power, treasure.resist, p(...treasure.palette)); return [id, { ...item, gifts: treasure.gifts.map(([kind, value]) => ({ kind: kind as PerkKind, value })) }]; }),
 
   // What only one creature carries.
   weapon("thistle_sling", ["Thistle Bow", "Arco de Cardo"], 3, "bow", "archer", [8, 13, 14], p("#8a5a9a", "#5e4028", "#ffe27a"), { range: 5, element: "earth" }),

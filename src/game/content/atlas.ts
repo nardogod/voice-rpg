@@ -1,4 +1,5 @@
 import type { IsleId, TileType, ZoneId } from "../types";
+import { DEPTHS, depthById, type Depth } from "./depths";
 import { MAPS, STRETCHED, charToTile } from "./maps";
 
 /**
@@ -68,9 +69,11 @@ type RegionId = (typeof REGIONS)[number]["id"];
 const SPOTS: (Place & { zone: ZoneId })[] = [{ id: "burrow", x: 292, y: 110, zone: "desert" }];
 
 /** Rooms of the dungeons people enter with a key. Each fills one screen and the camera stands still there. */
-export const ROOMS: (Place & { zone: ZoneId })[] = (["belfry", "maze"] as const).flatMap((zone, row) =>
-  ([1, 2, 3] as const).map((n, col) => ({ id: `${zone}${n}` as PlaceId, x: col * VIEW_W, y: WORLD_H + row * VIEW_H, zone })),
+export const ROOMS: (Place & { zone: ZoneId })[] = (["belfry", "maze", ...DEPTHS.map(({ id }) => id)] as const).flatMap((zone, i) =>
+  ([1, 2, 3] as const).map((n, col) => ({ id: `${zone}${n}` as PlaceId, x: (Math.floor(i / 2) * 3 + col) * VIEW_W, y: WORLD_H + (i % 2) * VIEW_H, zone })),
 );
+/** The way into a dungeon, in the open world. */
+export const mouthOf = ({ door }: Depth): { x: number; y: number } => { const place = REGIONS.find(({ id }) => id === door.place)!; return { x: place.x + door.x, y: place.y + door.y }; };
 
 /** Floors under the ground, far enough apart that none can be seen from another. */
 export const FLOORS: (Place & { zone: ZoneId })[] = [
@@ -311,6 +314,14 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     }));
   }
 
+  // The mouths of the dungeons, with free ground around them.
+  for (const depth of DEPTHS) {
+    const { x, y } = mouthOf(depth);
+    const floor = biomeOf(depth.door.place as RegionId).ground;
+    ground[y][x] = "crawl_door";
+    for (const [i, j] of [[-1, -1], [0, -1], [1, -1], [0, -2]]) if (SOLID.has(ground[y + j][x + i])) ground[y + j][x + i] = depth.door.place === "citadel" ? "crypt_floor" : floor;
+  }
+
   // Every pier has open water before it.
   for (const place of PLACES) {
     if (!["dock_vale", "dock_mirage", "greyport", "lastport"].includes(place.id)) continue;
@@ -406,9 +417,11 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) objects[y][x] = ground[y][x];
   // Under a torch lies whatever the floor of its place is.
   for (const place of PLACES) MAPS[place.id].forEach((line, j) => [...line].forEach((ch, i) => {
-    if (ch !== "T") return;
+    const depth = place.zone && depthById(place.zone);
+    // Neither does what stands about in a dungeon have ground of its own.
+    if (ch !== "T" && !(depth && ch === depth.decor && ch !== "L")) return;
     const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", lastport: "cobble", pyramid: "sand" };
-    ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : "cave_floor");
+    ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : depth ? charToTile(depth.floor) : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
   return { ground, objects, zones, drawn };

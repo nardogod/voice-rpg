@@ -1,3 +1,4 @@
+import { CRAWL_LIST } from "../../game/adventure/crawl";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { fighting } from "../../game/battle/state";
@@ -11,7 +12,9 @@ import type { App } from "../useGame";
 
 const SHOWN_MS = 9000;
 const levelsOf = (zone: ZoneId): string => {
-  const levels = Object.values(MONSTERS).filter((tpl) => tpl.zone === zone).map((tpl) => tpl.level);
+  const def = CRAWL_LIST.find(({ id }) => id === zone);
+  // In a dungeon it is about whoever stands in it, wherever else they live.
+  const levels = def ? def.spawns.map(({ templateId }) => MONSTERS[templateId].level) : Object.values(MONSTERS).filter((tpl) => tpl.zone === zone).map((tpl) => tpl.level);
   if (levels.length === 0) return "";
   const [low, high] = [Math.min(...levels), Math.max(...levels)];
   return low === high ? String(low) : `${low}–${high}`;

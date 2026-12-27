@@ -12,8 +12,8 @@ export function ChatPanel({ app }: { app: App }) {
           <div className="faint">{lang === "pt" ? "Nenhuma mensagem ainda." : "No messages yet."}</div>
         ) : (
           chatMessages.map((entry) => (
-            <div key={entry.id} className="mmo-chat-line">
-              <strong>{entry.name}:</strong> {entry.text}
+            <div key={entry.id} className={`mmo-chat-line${entry.find ? " is-find" : ""}`}>
+              <strong>{entry.find ? `★ ${entry.name}` : `${entry.name}:`}</strong> {entry.text}
             </div>
           ))
         )}

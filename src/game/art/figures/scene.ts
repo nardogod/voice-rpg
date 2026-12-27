@@ -25,7 +25,7 @@ export function soilAt(tx: number, ty: number): Soil | null {
   // Trees keep their grass, unless they stand among something else altogether.
   return best && (best[1] >= 3 || tile !== "tree") ? best[0] : SOILS[tile];
 }
-const ROCK_OF: Partial<Record<ZoneId, Theme>> = { desert: "desert", pyramid: "desert", ruins: "desert", burrows: "desert", canyon: "desert", icecave: "ice", icelake: "ice", crater: "ember", wreck: "reef", mirage: "desert", maze: "desert", glacier: "ice", greyport: "ice", sanctum: "eclipse", citadel: "eclipse", ashlands: "ember", lair: "ember", reef: "reef", lastport: "reef", garden: "glass" };
+const ROCK_OF: Partial<Record<ZoneId, Theme>> = { desert: "desert", pyramid: "desert", ruins: "desert", burrows: "desert", canyon: "desert", icecave: "ice", icelake: "ice", crater: "ember", wreck: "reef", mirage: "desert", maze: "desert", glacier: "ice", greyport: "ice", sanctum: "eclipse", citadel: "eclipse", ashlands: "ember", lair: "ember", reef: "reef", lastport: "reef", garden: "glass", foundry: "ember", chapel: "ice", hold: "reef", hothouse: "glass", clocks: "glass", observatory: "eclipse", belly: "eclipse" };
 export const screenFloor = (col: number, row: number): Figure => paintFloor(soilAt, col, row, VIEW_W, VIEW_H, (x, y) => ROCK_OF[zoneAt(x, y)] ?? "plain", isTurned(row * VIEW_H));
 
 const HARD = new Set<Soil>(["rock", "wall", "palisade", "water", "mirror"]);

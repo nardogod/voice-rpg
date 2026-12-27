@@ -1,3 +1,4 @@
+import { useWonders } from "./hooks/useWonders";
 import { useActions } from "./hooks/useActions";
 import { useCommands } from "./hooks/useCommands";
 import { useControls } from "./hooks/useControls";
@@ -26,6 +27,7 @@ export function useGame() {
   useOnline(feedback);
   useGathering(feedback);
   const shared = { ...feedback, ...useSharedWorld(feedback) };
+  useWonders(shared);
   const life = { ...shared, ...useMonsterLife(shared) };
   const monster = { ...life, ...useBattle(life) };
   const actions = { ...monster, ...useActions(monster) };

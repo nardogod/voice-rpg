@@ -2773,3 +2773,39 @@ input {
 .trait strong b { color: var(--gold); }
 .trait small { color: var(--text-secondary); }
 .trait > .btn { flex: none; min-width: 38px; min-height: 38px; font-size: 18px; }
+
+/* ---- a rare find, what is almost done, the pace of the hunt, titles and the great ones */
+.wonder-card { --tint: #7ab8ff; position: fixed; z-index: 36; top: 128px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(420px, 92vw); padding: 10px 16px; font: inherit; color: var(--text); text-align: left; background: #14181f; border: 1px solid var(--tint); border-radius: 10px; box-shadow: 0 0 26px color-mix(in srgb, var(--tint) 45%, transparent); cursor: pointer; animation: wonder-in 380ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+.wonder-card.is-great { padding: 14px 22px; border-width: 2px; box-shadow: 0 0 60px color-mix(in srgb, var(--tint) 60%, transparent), inset 0 0 30px color-mix(in srgb, var(--tint) 18%, transparent); }
+.wonder-icon { display: grid; filter: drop-shadow(0 0 8px var(--tint)); }
+.wonder-copy { display: grid; gap: 1px; min-width: 0; }
+.wonder-copy small { font-size: 12px; color: var(--text-secondary); }
+.wonder-copy strong { font-size: 17px; line-height: 1.2; color: var(--tint); }
+.wonder-card.is-great strong { font-size: 22px; }
+.wonder-copy em { font-size: 13px; font-style: normal; }
+@keyframes wonder-in { from { opacity: 0; transform: translate(-50%, -10px) scale(0.8); } }
+.goal-card { flex-wrap: wrap; }
+.goal-near { order: 3; flex: 1 0 100%; display: flex; gap: 6px; align-items: baseline; padding: 5px 10px; font: inherit; font-size: 12px; color: var(--text); text-align: left; background: rgba(240, 196, 90, 0.14); border: 0; border-top: 1px solid var(--border); cursor: pointer; animation: near-pulse 1.4s ease-in-out infinite; }
+.goal-near b { color: var(--gold); white-space: nowrap; }
+.goal-near span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-near i { font-style: normal; font-weight: 700; }
+.goal-card.is-near { animation: near-glow 1.4s ease-in-out infinite; }
+@keyframes near-pulse { 50% { background: rgba(240, 196, 90, 0.34); } }
+@keyframes near-glow { 50% { box-shadow: inset 0 0 0 2px var(--gold), 0 0 18px rgba(240, 196, 90, 0.55); } }
+.hunt-panel { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 6px 10px; font-size: 12px; color: var(--text-secondary); background: #181d26; border: 1px solid #090c10; border-radius: 8px; }
+.hunt-panel b { color: var(--text); font-variant-numeric: tabular-nums; }
+.hunt-panel .is-rested, .hunt-panel .is-rested b { color: #8fdcff; }
+.title-list { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.journey-row.is-done { opacity: 0.6; }
+.mmo-chat-line.is-find, .mmo-chat-line.is-find strong { color: #ffb45a; }
+.world-lord { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 6px; font-size: 11px; line-height: 1.25; text-align: center; white-space: nowrap; color: #ffe0b0; background: rgba(60, 14, 14, 0.86); border: 1px solid #d8803a; border-radius: 6px; pointer-events: none; }
+.world-lord i { display: block; font-style: normal; font-weight: 700; color: #ffb45a; }
+.world-lord.is-asleep { color: #b8bcc8; background: rgba(18, 20, 28, 0.86); border-color: #55607a; }
+.world-lord.is-asleep i { color: #b8bcc8; }
+@media (prefers-reduced-motion: reduce) { .wonder-card, .goal-near, .goal-card.is-near { animation: none; } }
+.wonder-card { width: max-content; }
+@media (max-width: 900px) {
+  .wonder-card, .wonder-card.is-great { top: 60px; gap: 9px; padding: 8px 14px; }
+  .wonder-card.is-great strong { font-size: 17px; }
+  .wonder-copy em { display: none; }
+}

@@ -1,3 +1,4 @@
+import { DEPTHS, WORLD_LORDS } from "./depths";
 import type { DropDef } from "../types";
 
 /**
@@ -110,6 +111,15 @@ const TABLE: Record<string, Row[]> = {
   eclipse_lord: [["black_candle", 1, 5], ["great_health_potion", 0.5], ["strong_mana_potion", 1, 4], ["steel_armor", 0.4], ["eclipse_spear", 0.3], ["warlord_ring", 0.25], ["eclipse_eye", 0.15]],
   nameless_king: [["star_splinter", 1, 5], ["great_health_potion", 1, 3], ["great_mana_potion", 1, 2], ["warlord_ring", 0.4], ["nameless_crown", 0.25]],
 };
+
+// Keys of the dungeons, and what their lords and the great ones of the open world leave.
+/** A lord leaves what its kind leaves, more often, but never the piece that is the reason to hunt that kind. */
+const inherited = (of: string, times: number): Row[] => TABLE[of].filter(([item, chance]) => chance !== OWN && chance !== RELIC && !/_key$|_potion$/.test(item)).map(([item, chance, most]): Row => [item, Math.min(1, chance * times), most]);
+for (const { id, key, lord, treasure } of DEPTHS) {
+  for (const from of key.from) TABLE[from] = [...TABLE[from], [`${id}_key`, 0.07]];
+  TABLE[lord.id] = [...inherited(lord.of, 3), [lord.level < 12 ? "strong_health_potion" : "great_health_potion", 1, lord.level < 12 ? 1 : 2], [treasure.id, 0.08]];
+}
+for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
 
 export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
   Object.entries(TABLE).map(([id, rows]) => [id, rows.map(([itemId, chance, most]) => ({ itemId, chance, ...(most ? { most } : {}) }))]),

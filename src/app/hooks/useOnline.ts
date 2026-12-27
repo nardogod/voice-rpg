@@ -1,3 +1,4 @@
+import { celebrate } from "../../game/battle/wonders";
 import { agree } from "../../game/online/spoils";
 import { lengthText } from "../../game/battle/arts";
 import { flushSync } from "react-dom";
@@ -97,6 +98,13 @@ export function useOnline(app: State & Feedback) {
           peersRef.current = next;
           return next;
         });
+        return;
+      }
+
+      if (message.type === "chat" && message.find) {
+        if (message.id === playerIdRef.current) return;
+        setChatMessages((prev) => [...prev.slice(-39), message]);
+        celebrate(message.find, message, true, message.name);
         return;
       }
 

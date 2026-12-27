@@ -1,3 +1,4 @@
+import { lordById } from "../content/depths";
 import type { WeaponFamily, BranchId } from "../types";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { makesOf } from "../combat/weapons";
@@ -596,8 +597,8 @@ export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang)
   return null;
 }
 
-/** Bosses behind the gate or a dungeon key are no use as contracts for somebody who cannot get in. */
-export const canMeet = (player: PlayerState, templateId: string): boolean => !["bell_ringer", "architect"].includes(templateId) && (templateId !== "bull_king" || isSolved(player, "pyramid")) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
+/** The other side is only for whoever has been there. Bosses behind the gate or a dungeon key are no use as contracts for somebody who cannot get in. */
+export const canMeet = (player: PlayerState, templateId: string): boolean => (!templateId.startsWith("echo_") || Object.keys(player.progress.kills).some((id) => id.startsWith("echo_"))) && !["bell_ringer", "architect"].includes(templateId) && !lordById(templateId) && (templateId !== "bull_king" || isSolved(player, "pyramid")) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
 
 // ---------------------------------------------------------------- talking
 

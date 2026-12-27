@@ -1,7 +1,11 @@
+import { WORLD_LORDS } from "../../game/content/depths";
+import { celebrate, champions, surpriseOf, worthOf } from "../../game/battle/wonders";
+import { spendRest } from "../../game/player/daily";
+import { noteKill } from "../../game/player/ledger";
 import { leaveCarcass, underSkin } from "../../game/player/carcass";
 import { addPiece } from "../../game/adventure/explore";
 import { useCallback } from "react";
-import { RARE, luckOf, payOf } from "../../game/combat/might";
+import { RARE, canBeRare, luckOf, payOf } from "../../game/combat/might";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
 import { MAX_LEVEL } from "../../game/content/config";
 import { addThreat } from "../../game/adventure/groupLoot";
@@ -91,10 +95,17 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
         split = sharers.map((peer) => `${peer.name}: ${[`${shares[peer.id].gold} ${curLang === "pt" ? "de ouro" : "gold"}`, ...shares[peer.id].items.map(({ itemId, qty }) => `${qty > 1 ? `${qty} ` : ""}${name(itemId)}`)].join(", ")}`).join(" · ");
       }
     }
+    if (!byFriend && !player.run) {
+      const surprise = surpriseOf(player, tpl.id, Math.random);
+      if (surprise) mine = { ...mine, items: [...mine.items, surprise] };
+    }
     const goldGain = mine.gold;
     const journey = recordKill(player, tpl.id, curLang, false, monster.rare ? RARE.kills : 1);
     player = journey.player;
-    let nextXp = player.xp + xpGain + journey.xp;
+    const rest = spendRest(player, xpGain);
+    player = rest.player;
+    let nextXp = player.xp + xpGain + rest.bonus + journey.xp;
+    noteKill(xpGain + rest.bonus + journey.xp, goldGain + journey.gold);
     let nextLevel = player.level;
     let nextXpCap = player.nextXp;
     let nextMaxHp = player.maxHp;
@@ -115,6 +126,8 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
         : `${mName} defeated! +${xpGain} XP${inRun ? `, +${goldGain} gold` : ""}.`,
     );
 
+    if (rest.bonus > 0) lootLines.push(curLang === "pt" ? `Descansado: +${rest.bonus} XP.` : `Rested: +${rest.bonus} XP.`);
+
     const taught = lessonText(player, tpl.xp, curLang);
     if (taught) lootLines.push(`${curLang === "pt" ? "Maestria" : "Mastery"}: ${taught}.`);
 
@@ -125,6 +138,8 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
         for (let i = 0; i < qty; i += 1) forChest.push(item);
         continue;
       }
+      const worth = worthOf(itemId, chance, tpl.boss);
+      if (worth) celebrate(itemId, inSight(monster.x, monster.y, player.x, player.y) ? monster : player, worth === "great");
       const loot = player.progress.autoLoot ? tryAddItem({ ...player, inventory: nextInv }, item, qty, curLang) : { player: { inventory: nextInv }, taken: 0 };
       nextInv = loot.player.inventory;
       if (loot.taken > 0) haul.push({ itemId, qty: loot.taken, chance, inBag: true });
@@ -207,7 +222,14 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       "#fbbf24",
     );
     if (origSpawn && !byFriend) {
-      bury(origSpawn.uid, tpl.boss ? 300_000 : RESPAWN_MS + Math.random() * 45_000);
+      const lord = WORLD_LORDS.find(({ uid }) => uid === origSpawn.uid);
+      if (lord) {
+        bury(origSpawn.uid, lord.hours * 3_600_000);
+        lootLines.push(curLang === "pt" ? `${mName} dorme de novo. O mapa mostra quando volta: daqui a ${lord.hours} horas.` : `${mName} sleeps again. The map shows when it comes back: in ${lord.hours} hours.`);
+      } else if (!tpl.boss && !monster.rare && canBeRare(tpl.id) && champions(tpl.id)) {
+        bury(origSpawn.uid, 25_000, true);
+        lootLines.push(curLang === "pt" ? `Você matou ${mName} demais. Um campeão dourado vem cobrar, aqui mesmo, em instantes.` : `You have killed too many of ${mName}. A golden champion is coming to collect, right here, in a moment.`);
+      } else bury(origSpawn.uid, tpl.boss ? 300_000 : RESPAWN_MS + Math.random() * 45_000);
     }
 
     const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);

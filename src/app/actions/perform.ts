@@ -13,7 +13,7 @@ import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
 import { move } from "./move";
-import { answerCase, answerQuest, buy, rest, useDepot, follow, workInTown } from "./town";
+import { answerCase, answerQuest, buy, rest, useDepot, follow, wearTitle, workInTown } from "./town";
 import { crawl, friendStruck, packFell, recall, roll } from "./travel";
 
 /** Says no, with the reason, and leaves everything else as it was. */
@@ -160,6 +160,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return putTraits(ctx, action);
     case "choose_perk":
       return pickPerk(ctx, action);
+    case "title":
+      return wearTitle(ctx, action);
     case "follow":
       return follow(ctx, action);
     case "gather":

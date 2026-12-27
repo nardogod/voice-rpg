@@ -1,3 +1,4 @@
+import { DEPTHS, type DepthId } from "./depths";
 import type { Lang, ZoneId } from "../types";
 
 /**
@@ -44,6 +45,7 @@ export const PLACES: Record<ZoneId, Record<Lang, string>> = {
   wreck: t("Os navios ficaram onde estavam quando a água foi embora. Os marinheiros também.", "The ships stayed where they were when the water left. So did the sailors."),
   garden: t("O tempo parou neste jardim. As árvores de vidro guardam o rosto de quem passou.", "Time stopped in this garden. The glass trees keep the face of whoever walked by."),
   citadel: t("O trono do rei que ninguém sabe chamar. Trinta e sete pessoas vieram antes de você.", "The throne of the king nobody knows how to call. Thirty-seven people came before you."),
+  ...(Object.fromEntries(DEPTHS.map(({ id, tells }) => [id, tells])) as Record<DepthId, Record<Lang, string>>),
   turned_vale: t("O mesmo Vale, de cabeça para baixo. Aqui cai tudo o que foi esquecido.", "The same Vale, upside down. All that is forgotten falls here."),
   turned_mirage: t("Aqui a chuva nunca parou, e a biblioteca não queimou.", "Here the rain never stopped, and the library never burned."),
   turned_eclipse: t("O sol que falta do outro lado está aqui, e não sabe para onde ir.", "The sun missing from the other side is here, and does not know where to go."),

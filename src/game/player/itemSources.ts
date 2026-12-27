@@ -1,3 +1,4 @@
+import { TREASURES } from "../content/depths";
 import { CRAWL_LIST } from "../adventure/crawl";
 import { REWARDS, type MysteryId } from "../content/mysteries";
 import { QUESTS } from "../adventure/story";
@@ -32,7 +33,7 @@ function trace(): Map<string, ItemSource[]> {
       add(itemId, { kind: "drop", pt: `${tpl.namePt} (nível ${tpl.level}, ${zoneOf(tpl.id, "pt")}): ${percent}%`, en: `${tpl.name} (level ${tpl.level}, ${zoneOf(tpl.id, "en")}): ${percent}%` });
     }
   }
-  for (const crawl of CRAWL_LIST) for (const id of [...crawl.gear, ...Object.keys(crawl.chest.loot)]) add(id, { kind: "dungeon", pt: `Baú: ${crawl.names.pt}`, en: `Chest: ${crawl.names.en}` });
+  for (const crawl of CRAWL_LIST) for (const id of [...crawl.gear, ...(crawl.treasure ? [crawl.treasure] : []), ...Object.keys(crawl.chest.loot)]) add(id, { kind: "dungeon", pt: `Baú: ${crawl.names.pt}`, en: `Chest: ${crawl.names.en}` });
   for (const [id, { items }] of Object.entries(REWARDS)) for (const item of Object.keys(items)) add(item, { kind: "quest", pt: `Mistério: ${getZoneName(id as MysteryId, "pt")}`, en: `Mystery: ${getZoneName(id as MysteryId, "en")}` });
   const begin = Object.values(BRANCHES).map((branch) => branch.starterWeapon);
   for (const id of new Set(begin.map((item) => item.id))) add(id, { kind: "start", pt: "Arma inicial", en: "First weapon" });
@@ -49,7 +50,7 @@ export function rarityOf(itemId: string): Rarity {
   const list = sourcesOf(itemId);
   const level = item.minLevel ?? 1;
   if (list.some((entry) => entry.kind === "shop" || entry.kind === "start")) return "common";
-  if (level >= 27) return "legendary";
+  if (level >= 27 || TREASURES.some(({ id }) => id === itemId)) return "legendary";
   const chance = Math.max(0, ...Object.values(MONSTERS).flatMap((tpl) => tpl.drops.filter((drop) => drop.itemId === itemId).map((drop) => drop.chance)));
   if (list.some((entry) => entry.kind === "craft") || chance >= 0.15) return level >= 18 ? "rare" : "uncommon";
   return chance > 0 || level >= 18 ? "rare" : "uncommon";

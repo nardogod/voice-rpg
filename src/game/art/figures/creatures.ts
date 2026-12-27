@@ -1,3 +1,4 @@
+import { KIN_OF, lordById } from "../../content/depths";
 import { dwarf, orc, rat, rotworm, viper, wolf } from "./beasts";
 import { ECHO_OF } from "../../content/creatures4";
 import { turned } from "./floor";
@@ -554,13 +555,25 @@ export function turnFigure(figure: Figure): Figure {
   return figure;
 }
 
+/** A lord: the body of its kind, larger and washed in a colour of its own. The eyes keep their fire. */
+function lordly(from: Figure, color: number, size: number): Figure {
+  const to = new Figure(Math.round(from.w * size), Math.round(from.h * size));
+  const blend = (own: number, shift: number) => { const [a, b] = [(own >> shift) & 255, (color >> shift) & 255]; return Math.min(255, Math.round(a * 0.5 + ((a + 40) / 255) * b * 0.62)) << shift; };
+  for (let y = 0; y < to.h; y += 1) for (let x = 0; x < to.w; x += 1) {
+    const own = from.c[Math.floor(y / size) * from.w + Math.floor(x / size)];
+    if (own !== undefined && own !== EMPTY) to.c[y * to.w + x] = blend(own, 16) | blend(own, 8) | blend(own, 0);
+  }
+  for (const { x, y, color: fire } of from.eyes) { const at = { x: Math.round(x * size), y: Math.round(y * size), color: fire }; to.dot(at.x, at.y, fire); to.eyes.push(at); }
+  return to;
+}
+
 const made = new Map<string, Figure>();
 /** `frame` 0-1 stands and breathes, 2-3 walks. Looks east unless told otherwise. */
 export function creature(id: string, frame: number, west: boolean): Figure {
   const key = `${id}|${frame}|${west}`;
   let figure = made.get(key);
   if (!figure) {
-    const art = CREATURES[ECHO_OF[id] ?? id] ?? CREATURES.rat;
+    const art = CREATURES[ECHO_OF[id] ?? KIN_OF[id] ?? id] ?? CREATURES.rat;
     let plain = art.draw(frame < 2 ? 0 : frame === 2 ? 1 : 3, frame === 1 ? 1 : 0).fit(art.cx, art.foot);
     if (frame === 3) {
       // Some have a single step: they go back to standing between one and the next.
@@ -569,6 +582,8 @@ export function creature(id: string, frame: number, west: boolean): Figure {
     }
     figure = (art.west ? !west : west) ? plain.mirror() : plain;
     if (ECHO_OF[id]) figure = turnFigure(figure.mirror());
+    const lord = lordById(id);
+    if (lord) figure = lordly(figure, parseInt(lord.colors[0].slice(1), 16), Math.min(1.7, lord.size));
     made.set(key, figure);
   }
   return figure;

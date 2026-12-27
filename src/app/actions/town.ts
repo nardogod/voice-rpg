@@ -1,3 +1,4 @@
+import { NO_TITLE, titleById } from "../../game/player/titles";
 import { npcNear } from "../../game/adventure/story";
 import { SHOPS } from "../../game/content/shops";
 import { MAP_GIFTS } from "../../game/adventure/explore";
@@ -208,6 +209,14 @@ export function useDepot(ctx: ActionContext, action: ActionOf<"depot_deposit" | 
     logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
     nextLogId: ctx.logId,
   };
+}
+
+/** The words under the name. */
+export function wearTitle(ctx: ActionContext, action: ActionOf<"title">): GameState {
+  const { player } = ctx.prev;
+  if (action.id !== NO_TITLE && !titleById(action.id)?.won(player)) return ctx.prev;
+  ctx.queueSfx(playUiSfx);
+  return { ...ctx.prev, player: { ...player, progress: { ...player.progress, title: action.id } } };
 }
 
 /** Picks what the quest arrow follows. It works anywhere. */

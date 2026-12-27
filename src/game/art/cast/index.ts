@@ -1,3 +1,4 @@
+import { KIN_OF } from "../../content/depths";
 import { ECHO_OF } from "../../content/creatures4";
 import type { Direction, EquipmentState } from "../../types";
 import { CREATURES } from "../figures/creatures";
@@ -34,7 +35,7 @@ const ORCS: Record<string, Orcish> = {
 };
 /** Frames 0 and 1 stand, 2 and 3 walk. */
 export function beastSitting(id: string, frame: number, west: boolean, eyes = false): Sitting {
-  const own = ECHO_OF[id] ?? id;
+  const own = ECHO_OF[id] ?? KIN_OF[id] ?? id;
   const wash = ECHO_OF[id] ? ("beyond" as const) : undefined;
   const [step, breath] = [[0, 0, 1, 3][frame % 4], frame === 1 ? 1 : 0];
   const order = (): Order => {

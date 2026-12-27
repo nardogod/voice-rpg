@@ -4,7 +4,7 @@ import type { BranchId, EquipmentState, ItemDef } from "../../types";
 
 export type Pose = "idle" | "breathe" | "stepA" | "stepB" | "swing0" | "swing1" | "swing2" | "swing3";
 /** Who is under the gear. Nothing here touches the rules. */
-export interface Body { branch?: BranchId; girl?: boolean; skin?: Ramp; hair?: Ramp; beard?: boolean }
+export interface Body { branch?: BranchId; girl?: boolean; skin?: Ramp; hair?: Ramp; beard?: boolean; /** How far the weapon is forged: only the light on it. */ shine?: number }
 
 export const MIDDLE = 32;
 export const FLOOR = 56;

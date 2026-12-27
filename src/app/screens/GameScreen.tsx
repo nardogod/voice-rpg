@@ -1,3 +1,5 @@
+import { HuntPanel } from "../../game/ui/HuntPanel";
+import { WonderCard } from "../../game/ui/WonderCard";
 import { WorldTales } from "./WorldTales";
 import { RiddleBar, ToilBar } from "../../game/ui/WanderBar";
 import { GatherBar } from "../../game/ui/GatherBar";
@@ -81,6 +83,7 @@ export function GameScreen({ app }: { app: App }) {
             <div className="corner-map">
               <MiniMap game={game} peers={Object.values(peers)} lang={lang} onOpen={() => setShowMap(true)} />
               <GoalCard player={game.player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />
+              <HuntPanel player={game.player} lang={lang} />
             </div>
           ) : null}
           <div className="corner-talk">
@@ -97,6 +100,7 @@ export function GameScreen({ app }: { app: App }) {
         </div>
       </div>
       <Windows app={app} />
+      <WonderCard player={game.player} lang={lang} />
       <GrowthToast player={game.player} who={game.profileId} lang={lang} onOpen={(id) => { app.setSkillsFocus(id); app.openSkills(id ? "mastery" : "skills"); }} />
       {wide ? <ItemCard app={app} /> : null}
       {cloud.phase === "elsewhere" ? (

@@ -222,7 +222,7 @@ function wake(): void {
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", wake);
 
 /** Newer lands borrow the song of the one they are most like. */
-const BORROWED = { farms: "meadows", lake: "meadows", hills: "forest", canyon: "desert", oasis: "mirage", icelake: "glacier", crater: "ashlands", wreck: "reef", sewers: "caves", deepmine: "mine", barrow: "crypt", icecave: "glacier" } as const satisfies Partial<Record<ZoneId, TrackId>>;
+const BORROWED = { farms: "meadows", lake: "meadows", hills: "forest", canyon: "desert", oasis: "mirage", icelake: "glacier", crater: "ashlands", wreck: "reef", sewers: "caves", deepmine: "mine", barrow: "crypt", icecave: "glacier", den: "forest", foundry: "ashlands", chapel: "glacier", hold: "reef", hothouse: "garden", clocks: "belfry", observatory: "citadel", belly: "sanctum" } as const satisfies Partial<Record<ZoneId, TrackId>>;
 export const trackFor = (zone: ZoneId, boss: boolean): TrackId => (boss ? "boss" : zone in BORROWED ? BORROWED[zone as keyof typeof BORROWED] : (zone as Exclude<ZoneId, keyof typeof BORROWED>));
 
 export function playMusic(id: TrackId | null): void {

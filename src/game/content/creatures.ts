@@ -1,13 +1,23 @@
 import { WILD_LORE, WILD_MONSTERS } from "./creatures2";
 import { FAR_LORE, FAR_MONSTERS } from "./creatures3";
 import { ECHO_LORE, ECHO_MONSTERS } from "./creatures4";
-import type { Lang, MonsterDraft } from "../types";
+import { DEPTHS, LORDS, WORLD_LORDS } from "./depths";
+import type { Lang, MonsterDraft, ZoneId } from "../types";
+
+const LORD_KIND: Record<string, CreatureClass> = { wolf: "beast", slag_giant: "giant", thorn_gardener: "humanoid", hourglass: "vermin", last_confessor: "humanoid", star_eater: "beast", cyclops: "giant", bronze_scarab: "vermin", frost_hydra: "reptile", tide_serpent: "reptile" };
+const lordHome = (id: string): ZoneId => (DEPTHS.find((depth) => depth.lord.id === id)?.id ?? WORLD_LORDS.find((lord) => lord.id === id)!.place) as ZoneId;
+/** The lords of the dungeons and of the open world (depths.ts). */
+const LORD_MONSTERS: Record<string, MonsterDraft> = Object.fromEntries(LORDS.map((lord) => [lord.id, {
+  id: lord.id, name: lord.names[1], namePt: lord.names[0], boss: true, level: lord.level, zone: lordHome(lord.id), wits: lord.wits, weak: lord.weak, resist: lord.resist,
+  magic: { pt: lord.magic[0], en: lord.magic[1], element: lord.magic[2] }, maxHp: lord.hp, minAtk: lord.atk[0], maxAtk: lord.atk[1], xp: lord.xp, minGold: lord.gold[0], maxGold: lord.gold[1], bodyColor: lord.colors[0], eyeColor: lord.colors[1],
+}]));
 
 /** Creatures added with the Orc Fortress. The first seven live in data.ts. */
 export const NEW_MONSTERS: Record<string, MonsterDraft> = {
   ...WILD_MONSTERS,
   ...FAR_MONSTERS,
   ...ECHO_MONSTERS,
+  ...LORD_MONSTERS,
   snake: {
     id: "snake", name: "Snake", namePt: "Cobra", level: 1, zone: "meadows",
     maxHp: 16, minAtk: 4, maxAtk: 6, xp: 16, minGold: 3, maxGold: 8,
@@ -128,6 +138,7 @@ export const LORE: Record<string, { type: CreatureClass; pt: string; en: string 
   ...WILD_LORE,
   ...FAR_LORE,
   ...ECHO_LORE,
+  ...Object.fromEntries(LORDS.map(({ id, of, lore: [pt, en] }) => [id, { type: LORD_KIND[of] ?? "undead", pt, en }])),
   rat: { type: "beast", pt: "Vive do trigo da vila e foge da luz. Quase sempre anda com outro por perto.", en: "Lives on the village wheat and shuns the light. There is almost always another nearby." },
   snake: { type: "reptile", pt: "Dorme na beira da água. Só ataca quem chega perto demais.", en: "Sleeps at the water's edge. It only strikes whoever comes too close." },
   wolf: { type: "beast", pt: "Caça em matilha: ao lado de outro lobo, morde mais forte.", en: "Hunts in packs: next to another wolf, it bites harder." },

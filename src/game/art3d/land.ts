@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
+import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
 import { rockTheme } from "../art/figures/scene";
 import { hash } from "../art/pixelArt";
 import { isCrystal } from "../art/props";
@@ -227,6 +227,8 @@ export function parcel(col: number, row: number): Parcel {
     else if (t === "statue") built.push({ shape: grim ? old.mourner() : build.statue(), x, y: 0, z: y });
     else if (t === "lamp") { built.push({ shape: grim ? old.ironLamp() : build.lampPost(), x, y: 0, z: y }); glows.push({ shape: grim ? old.LAMP_FIRE : build.LIGHTS.lamp, x, y: 0, z: y }); if (grim) shine.push({ x, y: old.LAMP_HIGH, z: y + 0.2, size: 2.1, power: 0.8 }); }
     else if (t === "crates") {
+      // Aboard a ship they stand on the deck.
+      if (GROUND_GRID[y]?.[x] === "planks") built.push({ shape: build.planks(), x, y: 0.02, z: y, turn: Math.PI / 2 });
       const kind = Math.floor(s * 5);
       if (kind === 4) puts.push({ name: "k_lumber", x, z: y, size: 1.7, turn: (r - 0.5) * 1.2 });
       else if (kind === 3) puts.push({ name: "hay", x, z: y, size: 4, turn: r * 3 });

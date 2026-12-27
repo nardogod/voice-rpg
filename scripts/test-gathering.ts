@@ -1,3 +1,4 @@
+import { lordById } from "../src/game/content/depths.ts";
 import { findTrainerSpell } from "../src/game/player/spells.ts";
 import { POWER_WORDS } from "../src/game/voice/powerWords.ts";
 import { spellElement } from "../src/game/combat/elements.ts";
@@ -109,7 +110,7 @@ check(BUNDLED.every((id) => ITEMS[bundleId(id)]?.kind === "consumable"), "materi
 
 // Trophies
 const families = Object.values(TROPHIES).flat() as string[];
-check(Object.keys(MONSTERS).every((id) => trophyOf(id) !== null) && Object.keys(MONSTERS).filter((id) => !id.startsWith("echo_")).every((id) => families.filter((entry) => entry === id).length === 1) && families.every((id) => MONSTERS[id]), "every monster belongs to one family", Object.keys(MONSTERS).filter((id) => !families.includes(id)));
+check(Object.keys(MONSTERS).every((id) => trophyOf(id) !== null) && Object.keys(MONSTERS).filter((id) => !id.startsWith("echo_") && !lordById(id)).every((id) => families.filter((entry) => entry === id).length === 1) && families.every((id) => MONSTERS[id]), "every monster belongs to one family", Object.keys(MONSTERS).filter((id) => !families.includes(id)));
 check(trophyFrom("orc", false, () => 0)[0]?.[0] === "horn" && trophyFrom("orc", false, () => 0.9).length === 0 && trophyFrom("dragon", true)[0][1] === 2, "one in four leaves it, a boss always does");
 check((Object.keys(TROPHIES) as MaterialId[]).every((id) => RECIPES.some((row) => row.materials[id])), "the workshop has a use for each trophy");
 const own = Object.values(MONSTERS).filter((tpl) => !tpl.drops.some((drop) => ITEMS[drop.itemId].kind !== "consumable" && Object.values(MONSTERS).filter((other) => other.drops.some((entry) => entry.itemId === drop.itemId)).length === 1));

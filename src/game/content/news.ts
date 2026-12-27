@@ -5,6 +5,48 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-horizon",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Dez masmorras e motivos para voltar", en: "Ten dungeons, and reasons to come back" },
+    groups: [
+      {
+        title: { pt: "Masmorras novas", en: "New dungeons" },
+        lines: {
+          pt: ["Oito masmorras novas, somando dez, espalhadas pelas quatro ilhas. Sozinho: níveis 6, 17, 23 e 28. Em grupo: níveis 15, 20, 26 e 30.", "Cada uma tem chave, monstros, chefe e um tesouro que só existe nela. A chave leva direto para lá.", "O tesouro sai às vezes do baú dourado, que você ganha vencendo 100% da masmorra."],
+          en: ["Eight new dungeons, ten in all, spread over the four isles. Alone: levels 6, 17, 23 and 28. In a party: levels 15, 20, 26 and 30.", "Each has its key, its monsters, its lord and a treasure found nowhere else. The key takes you straight there.", "The treasure is sometimes in the golden chest, which you earn by beating 100% of the dungeon."],
+        },
+      },
+      {
+        title: { pt: "Chefes de mundo e campeões", en: "World bosses and champions" },
+        lines: {
+          pt: ["Quatro chefes enormes, um em cada ilha. Quando um cai, dorme de 2 a 5 horas, e o mapa mostra quanto falta.", "Mate 12 criaturas do mesmo tipo em pouco tempo e um campeão dourado aparece no lugar."],
+          en: ["Four huge bosses, one on each isle. When one falls it sleeps for 2 to 5 hours, and the map shows how long is left.", "Kill 12 creatures of one kind in a short while and a golden champion comes in their place."],
+        },
+      },
+      {
+        title: { pt: "Achados raros", en: "Rare finds" },
+        lines: {
+          pt: ["Item raro agora cai com um pilar de luz, som e um cartão na tela. Os mais raros são contados aos seus amigos.", "Qualquer criatura, de vez em quando, carrega uma chave ou o anel da sua trilha."],
+          en: ["A rare item now falls with a pillar of light, a sound and a card on the screen. Your friends hear of the rarest.", "Any creature may, once in a while, carry a key or the ring of your trail."],
+        },
+      },
+      {
+        title: { pt: "Todo dia", en: "Every day" },
+        lines: {
+          pt: ["Três tarefas por dia, na Jornada (J), aba Caça. As três dão uma chave de masmorra. Se você faltar, até dois dias ficam guardados.", "Tempo longe do jogo vira descanso: as próximas criaturas dão metade a mais de experiência.", "Sob o objetivo aparece o ritmo da caçada: experiência e ouro por hora, e quanto falta para o próximo nível. O que está quase pronto pulsa."],
+          en: ["Three tasks a day, in the Journey (J), Hunt tab. All three bring a dungeon key. If you miss a day, up to two are kept.", "Time away from the game becomes rest: the next creatures give half as much experience again.", "Under the goal you see the pace of the hunt: experience and gold by the hour, and how long to the next level. What is almost done pulses."],
+        },
+      },
+      {
+        title: { pt: "O que os outros veem", en: "What others see" },
+        lines: {
+          pt: ["A arma forjada ganha runas acesas, uma para cada nível da forja, e muda de cor até o +8.", "Feitos dão títulos sob o seu nome. Escolha o seu na Jornada, aba Crônicas."],
+          en: ["A forged weapon gets glowing runes, one for each step of the forge, and changes colour up to +8.", "Deeds bring titles under your name. Choose yours in the Journey, Chronicles tab."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-ways",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Cada um joga do seu jeito", en: "Everybody plays their own way" },

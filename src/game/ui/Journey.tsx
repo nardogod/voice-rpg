@@ -1,3 +1,4 @@
+import { dailyKey, dailyPay, dailyText } from "../player/daily";
 import { SellSpoils } from "./SellSpoils";
 import { GRADES, gradeOf } from "../content/drops";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
@@ -42,6 +43,7 @@ import {
   threatColor,
   sellPrice,
   sellableQty,
+  almostDone,
   goalsOf,
 } from "../player/progress";
 import { QUEST_ITEMS } from "../adventure/story";
@@ -103,6 +105,7 @@ export function GoalCard({ player, quests, lang, onOpen, onFollow, onUse }: { on
   const [picked, setPicked] = useState<string | null>(player.progress.follow ?? null);
   const seat = Math.max(0, goals.findIndex((goal) => goal.id === picked || goal.follow === picked));
   const goal = goals[seat];
+  const near = almostDone(goals);
   const turn = (by: number) => {
     const next = goals[(seat + by + goals.length) % goals.length];
     setPicked(next.id);
@@ -110,7 +113,7 @@ export function GoalCard({ player, quests, lang, onOpen, onFollow, onUse }: { on
     if (next.follow && player.progress.follow !== FOLLOW_OFF) onFollow(next.follow);
   };
   return (
-    <div className={`goal-card${goal.ready ? " is-ready" : ""}`}>
+    <div className={`goal-card${goal.ready ? " is-ready" : ""}${near?.id === goal.id ? " is-near" : ""}`}>
       <button type="button" className="goal-main" data-testid="goal-card" onClick={() => (goal.use ? onUse(goal.use) : onOpen(goal.tab))}>
         <span className="goal-kicker">{pt ? "Objetivo" : "Goal"}</span>
         <span className="goal-text">
@@ -119,6 +122,11 @@ export function GoalCard({ player, quests, lang, onOpen, onFollow, onUse }: { on
         </span>
         {goal.max > 0 ? <Meter value={goal.value} max={goal.max} /> : null}
       </button>
+      {near && near.id !== goal.id ? (
+        <button type="button" className="goal-near" data-testid="goal-near" onClick={() => setPicked(near.id)}>
+          <b>{pt ? "Quase lá" : "Almost there"}</b> <span>{near.title}</span> <i>{Math.floor((near.value / near.max) * 100)}%</i>
+        </button>
+      ) : null}
       {goals.length > 1 ? (
         <div className="goal-turn">
           <button type="button" data-testid="goal-back" aria-label={pt ? "Objetivo anterior" : "Previous goal"} onClick={() => turn(-1)}>▲</button>
@@ -241,8 +249,26 @@ export function JourneyModal({
       );
     };
     const hunting = tradeSkill(player, "hunting");
+    const today = progress.daily;
+    const pay = dailyPay(player);
     return (
       <>
+        {today ? (
+          <>
+            <div className="log-title">{pt ? "HOJE" : "TODAY"}{today.more > 0 ? (pt ? ` · mais ${today.more} ${today.more === 1 ? "dia guardado" : "dias guardados"}` : ` · ${today.more} more ${today.more === 1 ? "day" : "days"} kept`) : ""}</div>
+            {today.tasks.map((task, i) => (
+              <div key={i} className={`journey-row is-slim${task.progress >= task.required ? " is-done" : ""}`} data-testid={`daily-${i}`}>
+                {task.templateId ? <MonsterPortrait id={task.templateId} size={34} /> : null}
+                <div className="journey-copy">
+                  <strong>{task.progress >= task.required ? "✓ " : ""}{dailyText(task, lang)}</strong>
+                  <Meter value={task.progress} max={task.required} />
+                  <span className="journey-reward">{task.progress}/{task.required} · {pay.gold}g · {pay.xp} XP</span>
+                </div>
+              </div>
+            ))}
+            <p className="faint">{today.tasks.every((task) => task.progress >= task.required) ? (pt ? "Tudo feito. Amanhã tem mais três." : "All done. Three more tomorrow.") : `${pt ? "As três feitas dão:" : "All three bring:"} ${ITEMS[dailyKey(player)][pt ? "namePt" : "name"]}. ${pt ? "Se faltar um dia, ele fica guardado (até dois)." : "A missed day is kept for you (up to two)."}`}</p>
+          </>
+        ) : null}
         <div className="journey-row is-slim">
           <div className="journey-copy">
             <strong>{pt ? "Mestre de Caça" : "Hunt Master"} · {TRADES.hunting[lang]} {hunting.level}</strong>

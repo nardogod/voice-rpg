@@ -1,3 +1,5 @@
+import { SHINE } from "../art/wonders";
+import { lordById } from "../content/depths";
 import * as THREE from "three";
 import type { Body } from "../art/figures/dress";
 import type { BranchId, EquipmentState, ItemDef, ItemPalette } from "../types";
@@ -70,6 +72,18 @@ function weaponOf(item: ItemDef): Piece[] {
     default: return [arm("w_club", primary, secondary)];
   }
 }
+/** What the forge writes on a weapon: a rune for each step, all along it, in the colour of how far it has come. */
+function runesOf(item: ItemDef, level: number): Piece[] {
+  if (level <= 0) return [];
+  const color = SHINE[Math.min(8, level)];
+  const long = item.weaponFamily === "rod" || item.weaponFamily === "spear";
+  const [from, step] = item.weaponFamily === "bow" ? [-0.55, 0.16] : item.weaponFamily === "dagger" || item.weaponFamily === "wand" ? [0.25, 0.09] : [0.38, 0.13];
+  const turn: [number, number, number] = long ? [-1.25, 0, 0] : [0, 0, 0];
+  const big = 0.05 + level * 0.006;
+  const shape = lump(`runes${item.weaponFamily}${level}`, () => Array.from({ length: Math.min(8, level) }, (_, i) => [ball(big, 0), color, 0, 0, from + i * step, 0, 0, 0.6 * i, 0, 1.5, 0.8, 1.5] as Lumps[number]));
+  const bone = item.weaponFamily === "bow" ? "handslot.l" : "handslot.r";
+  return [{ bone, shape, turn, glow: true }, ...(item.weaponFamily === "dagger" ? [{ bone: "handslot.l" as const, shape, turn, glow: true }] : [])];
+}
 const TWO: Partial<Record<string, true>> = { w_big: true };
 const shieldOf = (item: ItemDef): Piece => { const { primary, secondary } = item.visual.palette; const round = item.visual.shape !== "shield"; return { bone: "handslot.l", shape: painted(round ? "s_round" : "s_heater", primary, secondary), size: round ? 0.26 : 0.3, at: [0, 0, 0.12], turn: [0, 0, 0] }; };
 /** The move each weapon makes. */
@@ -109,7 +123,7 @@ const heroes = new Map<string, Plan>();
 /** Anybody in clothes. The armour says which body, the items lend their colours. */
 export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?: string): Plan {
   const branch = body.branch ?? "guardian";
-  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.girl ? "g" : ""}${body.beard ? "b" : ""}${cape}${ghost ?? ""}`;
+  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${cape}${ghost ?? ""}`;
   const known = heroes.get(key);
   if (known) return known;
   const make = gear.armor?.make ?? (gear.armor?.visual.shape === "robe" ? "cloth" : gear.armor?.visual.shape === "armor" && gear.armor.visual.finish ? "plate" : gear.armor ? "leather" : branch === "guardian" ? "leather" : ["elemental", "curse", "classic", "naturalist"].includes(branch) ? "cloth" : "leather");
@@ -128,7 +142,7 @@ export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?
   if (model === "rogue" || model === "hooded") Object.assign(dye, { "0,1": a.primary, "1,1": gear.head ? h.primary : cloak ?? a.secondary, "5,2": dim(a.primary, 0.85), "5,0": a.accent, "6,0": a.secondary, "3,0": mix(a.accent, "#8a8a92", 0.6) });
   if (body.skin) dye["0,0"] = `#${(body.skin[1] ?? 0xe0a880).toString(16).padStart(6, "0")}`;
   const pieces: Piece[] = [];
-  if (gear.weapon) pieces.push(...weaponOf(gear.weapon));
+  if (gear.weapon) pieces.push(...weaponOf(gear.weapon), ...runesOf(gear.weapon, body.shine ?? 0));
   if (gear.shield && gear.weapon?.weaponFamily !== "bow" && gear.weapon?.weaponFamily !== "dagger") pieces.push(shieldOf(gear.shield));
   if (body.girl && model !== "hooded") pieces.push(long(hair));
   if (body.beard || (model === "mage" && !body.girl && (branch === "elemental" || branch === "naturalist"))) pieces.push(beard(hair));
@@ -251,13 +265,19 @@ const scarab = (shell: string, dark: string, light: string): Lumps => [
 /** Those from the other side: the same bodies in violet light. */
 const ECHO: Record<string, string> = { echo_bronze_scarab: "bronze_scarab" };
 const plans = new Map<string, Plan | null>();
+const HEADED = new Set(["knight", "barbarian", "mage", "rogue", "hooded", "boneguard", "bonemage", "bonethief"]);
 export function monsterPlan(id: string): Plan | null {
   const known = plans.get(id);
   if (known !== undefined) return known;
-  const base = id.startsWith("echo_") ? (ECHO[id] ?? id.slice(5)) : id;
+  const lord = lordById(id);
+  const base = lord ? lord.of : id.startsWith("echo_") ? (ECHO[id] ?? id.slice(5)) : id;
   const maker = PLANS[base];
   let plan = maker ? maker() : null;
-  if (plan && base !== id) plan = { ...plan, key: id, ghost: "#b088ff" };
+  if (plan && lord) {
+    // The same body, larger, in the colours of the lord, and a crown where there is a head for it.
+    const { dye } = plan;
+    plan = { ...plan, key: id, tall: plan.tall * lord.size, dye: dye && Object.fromEntries(Object.entries(dye).map(([part, color]) => [part, mix(color, lord.colors[0], 0.55)])), pieces: [...(plan.pieces ?? []), ...(plan.model && HEADED.has(plan.model) ? [crown(lord.colors[1], 1.06)] : [])] };
+  } else if (plan && base !== id) plan = { ...plan, key: id, ghost: "#b088ff" };
   plans.set(id, plan);
   return plan;
 }

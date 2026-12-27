@@ -1,3 +1,6 @@
+import { titleById, titleOf, type Title } from "../player/titles";
+import { forgeLevel } from "../player/progress";
+import { SHINE, drawWonders } from "./wonders";
 import { ITEMS } from "../content/items";
 import type { GroundItem, ItemDef } from "../types";
 import { portalOpen } from "../adventure/portal";
@@ -285,7 +288,7 @@ function playerPose(moving: boolean, now: number): Pose {
   return Math.floor(now / 560) % 2 === 0 ? "idle" : "breathe";
 }
 
-const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl });
+const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl, shine: player.shine ?? forgeLevel(player, player.equipment.weapon) });
 const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
@@ -468,6 +471,9 @@ function drawPlayer(
   const px = snap(at.x * TILE_PX + shift.x + (hurt > 0 ? Math.sin(now / 14) * 4 * hurt : 0));
   const py = snap(at.y * TILE_PX + shift.y);
   drawShadow(ctx, px, py, 22);
+  // The forge shows on the weapon: a light of its own by the hand that holds it.
+  const shine = bodyOf(player).shine ?? 0;
+  if (shine >= 3 && !player.dead) glow(ctx, px + (player.facing === "west" ? 6 : 26), py + 12, 7 + shine + Math.sin(now / 240) * 1.5, SHINE[Math.min(8, shine)], 0.16 + shine * 0.05);
   const sprite = playerSprite(player, at.moving, now, blow);
   // Whoever is away in an AFK dungeon leaves only a faint figure behind.
   if (player.afk) ctx.globalAlpha = 0.65;
@@ -566,11 +572,20 @@ function drawGuardRing(ctx: CanvasRenderingContext2D, px: number, py: number, no
 }
 
 /** The name of whoever is playing and how much life is left, small and over the head. */
-function drawOwnPlate(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, life: number): void {
+/** The title of somebody, small and golden. */
+function drawTitle(ctx: CanvasRenderingContext2D, x: number, y: number, title: Title | undefined, lang: Lang): void {
+  if (!title) return;
+  ctx.font = "600 6.5px Inter, system-ui, sans-serif";
+  ctx.textAlign = "center"; ctx.lineWidth = 2.4; ctx.strokeStyle = "rgba(10, 8, 14, 0.85)"; ctx.fillStyle = "#f0c45a";
+  ctx.strokeText(title.name[lang], x, y); ctx.fillText(title.name[lang], x, y);
+}
+function drawOwnPlate(ctx: CanvasRenderingContext2D, x: number, y: number, name: string, life: number, title: Title | undefined, lang: Lang): void {
+  drawTitle(ctx, x, y - 5, title, lang);
+  const lift = title ? 7.5 : 0;
   ctx.font = "600 7px Inter, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.lineWidth = 2.4; ctx.strokeStyle = "rgba(10, 8, 14, 0.85)"; ctx.fillStyle = "#fff8e8";
-  ctx.strokeText(name, x, y - 5); ctx.fillText(name, x, y - 5);
+  ctx.strokeText(name, x, y - 5 - lift); ctx.fillText(name, x, y - 5 - lift);
   ctx.fillStyle = "rgba(10, 8, 14, 0.9)"; ctx.fillRect(x - 14, y - 2.5, 28, 3.6);
   ctx.fillStyle = life > 0.5 ? "#7ed04a" : life > 0.25 ? "#f0b03c" : "#e0483a"; ctx.fillRect(x - 13.3, y - 1.8, 26.6 * Math.max(0, Math.min(1, life)), 2.2);
   ctx.textAlign = "left";
@@ -591,7 +606,7 @@ function drawWay(ctx: CanvasRenderingContext2D, x: number, y: number, state: Gam
   }
 }
 
-function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false) {
+function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowMs: number, inParty = false, lang: Lang = "pt") {
   const px = snap(peer.x * TILE_PX);
   const py = snap(peer.y * TILE_PX);
   const ratio = Math.max(0, peer.hp / Math.max(1, peer.maxHp));
@@ -603,8 +618,11 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
   ctx.lineWidth = 3;
   ctx.strokeStyle = "#042f2e";
   ctx.fillStyle = "#5eead4";
-  ctx.strokeText(label, px + 16, py - 17);
-  ctx.fillText(label, px + 16, py - 17);
+  const title = titleById(peer.title);
+  const lift = title ? 8 : 0;
+  ctx.strokeText(label, px + 16, py - 17 - lift);
+  ctx.fillText(label, px + 16, py - 17 - lift);
+  drawTitle(ctx, px + 16, py - 17, title, lang);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
@@ -1166,6 +1184,7 @@ export function renderWorld(
   drawAmbience(ctx, left, top, now, wall, true);
   drawChips(ctx, now);
 
+  drawWonders(ctx, (at) => at, lang, wall);
   drawWork(ctx, state, nodes, wall, now, (at) => at);
   for (const npc of people) {
     const mark = npcMark(state.player, npc.id);
@@ -1209,7 +1228,7 @@ export function renderWorld(
   if (quest) drawQuestWay(ctx, playerAt, quest, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   const overlayNow = Date.now();
   for (const { peer, at } of peersAt) {
-    drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id));
+    drawFriendOverlay(ctx, { ...peer, x: at.x, y: at.y }, overlayNow, partyIds.includes(peer.id), lang);
     if (peer.afk) drawAfkSign(ctx, at.x, at.y - 0.45, now, "AFK", false);
   }
   for (const [uid, id] of Object.entries(state.player.run?.targets ?? {})) {
@@ -1412,7 +1431,7 @@ export function renderDeep(
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
-  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall) }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [] }))];
+  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, state.player.equipment.weapon) }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0 }))];
   world.mateAt = peersAt.find(({ peer }) => peer.id === chosen().friend)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));
@@ -1469,7 +1488,7 @@ export function renderDeep(
   if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   for (const { peer, at } of peersAt) {
     const spot = flat(at);
-    drawFriendOverlay(ctx, { ...peer, x: spot.x, y: spot.y }, wall, partyIds.includes(peer.id));
+    drawFriendOverlay(ctx, { ...peer, x: spot.x, y: spot.y }, wall, partyIds.includes(peer.id), lang);
     if (peer.afk) drawAfkSign(ctx, spot.x, spot.y - 0.45, now, "AFK", false);
   }
   for (const [uid, id] of Object.entries(state.player.run?.targets ?? {})) {
@@ -1480,7 +1499,7 @@ export function renderDeep(
   const mine = flat(playerAt);
   if (state.hunt) { const ready = huntIsOver(state.hunt, wall); drawAfkSign(ctx, mine.x, mine.y, now, ready ? "AFK OK" : "AFK", ready); }
   if (partyIds.length >= 2) drawPartyBadge(ctx, mine.x, mine.y);
-  drawOwnPlate(ctx, mine.x * TILE_PX + 16, mine.y * TILE_PX + 24 - world.highOf("me") * TILE_PX, state.profileName, state.player.hp / Math.max(1, state.player.maxHp));
+  drawOwnPlate(ctx, mine.x * TILE_PX + 16, mine.y * TILE_PX + 24 - world.highOf("me") * TILE_PX, state.profileName, state.player.hp / Math.max(1, state.player.maxHp), titleOf(state.player), lang);
   drawWay(ctx, mine.x * TILE_PX + 16, mine.y * TILE_PX + 24 - world.highOf("me") * TILE_PX + 6, state, now, wall);
   drawShouts(ctx, now, (uid) => { const at = monstersAt.find((entry) => entry.m.uid === uid)?.at; return at ? flat(at) : null; });
   if (localSpeech) { const at = flat(localSpeech); drawSpeechBubble(ctx, at.x, at.y, localSpeech.text, localSpeech.until, wall); }
@@ -1492,6 +1511,7 @@ export function renderDeep(
     drawPixelText(ctx, "LEVEL UP!", mine.x * TILE_PX + 16, snap(mine.y * TILE_PX - 20 - p * 16), "#ffd84a", 3);
   }
   const nextFx = fxList.filter((fx) => wall - fx.bornAt < fx.durationMs);
+  drawWonders(ctx, flat, lang, wall);
   for (const fx of nextFx) drawNumber(ctx, flat(fx), Math.max(0, Math.min(1, (wall - fx.bornAt) / fx.durationMs)));
   ctx.restore();
   ctx.globalAlpha = 1;

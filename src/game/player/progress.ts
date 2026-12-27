@@ -1,3 +1,6 @@
+import { MAX_LEVEL } from "../content/config";
+import { advanceDaily, dailyText, sanitizeDaily } from "./daily";
+import { LORDS } from "../content/depths";
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
 import { sanitizeTraits } from "./traits";
 import { sanitizeGround } from "./ground";
@@ -125,6 +128,7 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   star_eater: ["voidfiber", 4],
   last_confessor: ["glasswood", 4],
   nameless_king: ["crest", 6],
+  ...Object.fromEntries(LORDS.map(({ id, level }): [string, [MaterialId, number]] => [id, level < 12 ? ["hide", 8] : ["crest", level < 20 ? 2 : 4]])),
   // Echoes leave the last step of each line.
   ...Object.fromEntries(ECHO_ENTRIES.map(({ id, type, boss }): [string, [MaterialId, number]] => [id, boss ? ["crest", 6] : type === "beast" || type === "dragon" || type === "reptile" ? ["voidhide", 5] : type === "giant" || type === "undead" ? ["voidore", 5] : type === "vermin" ? ["voidfiber", 5] : ["glasswood", 5]])),
 };
@@ -302,6 +306,10 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
     ...sanitizeMastery(source),
+    ...sanitizeDaily(source.daily),
+    ...(source.rested ? { rested: count(source.rested, 1_000_000) } : {}),
+    ...(source.seenAt ? { seenAt: count(source.seenAt, Date.now()) } : {}),
+    ...(typeof source.title === "string" && source.title.length < 30 ? { title: source.title } : {}),
   };
 }
 
@@ -440,10 +448,12 @@ export function recordKill(
   if (trained.line) lines.push(trained.line);
   const learned = trainMastery(trained.player, MONSTERS[templateId].xp, lang);
   lines.push(...learned.lines);
+  const day = advanceDaily(learned.player, { kind: "kill", templateId, mighty: worth > 1 || MONSTERS[templateId].boss === true }, lang);
+  lines.push(...day.lines);
   return {
-    player: learned.player,
+    player: day.player,
     gold,
-    xp,
+    xp: xp + day.xp,
     lines,
   };
 }
@@ -643,6 +653,8 @@ export function goalsOf(player: PlayerState, quests: QuestState[], lang: Lang): 
   if (upgrade) goals.push({ id: "craft", title: `${pt ? "Crie" : "Craft"}: ${nameOf(upgrade)}`, detail: pt ? "É melhor do que o que você usa. Volte à vila." : "It beats what you are wearing. Head back to the village.", value: 0, max: 0, tab: "craft", ready: true });
   const forgeable = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item)).find((item) => canAffordForge(player, item));
   if (forgeable) goals.push({ id: "forge", title: `${pt ? "Forje" : "Forge"} ${nameOf(forgeable)} +${forgeLevel(player, forgeable) + 1}`, detail: pt ? "Você já tem o material. Volte à vila." : "You have the materials. Head back to the village.", value: 0, max: 0, tab: "forge", ready: true });
+  const today = player.progress.daily;
+  const days = (today?.tasks ?? []).flatMap((task, i): Goal[] => (task.progress >= task.required ? [] : [{ id: `daily:${i}`, title: `${pt ? "Hoje" : "Today"}: ${dailyText(task, lang)}${task.required > 1 ? ` ${task.progress}/${task.required}` : ""}`, detail: pt ? "Paga sozinha ao completar. As três dão uma chave de masmorra." : "Pays by itself when done. All three bring a dungeon key.", value: task.progress, max: task.required > 1 ? task.required : 0, tab: "contracts", ready: false }]));
   const story = storyGoals(player, lang).map(({ quest, later, ...goal }): Goal => ({ ...goal, id: quest, tab: "story", ...(later ? {} : { follow: quest }) }));
   const hunt: Goal[] = [];
   if (contract) {
@@ -655,7 +667,15 @@ export function goalsOf(player: PlayerState, quests: QuestState[], lang: Lang): 
   for (const { item } of player.inventory.filter((entry) => entry.item.visual.shape === "key")) goals.splice(1, 0, { id: item.id, title: `${pt ? "Use a" : "Use the"} ${nameOf(item)}`, detail: pt ? "Clique aqui e vá direto para a masmorra." : "Click here and go straight to the dungeon.", value: 0, max: 0, tab: "items", ready: true, use: item.name });
   for (const quest of quests.filter((entry) => !entry.completed).slice(0, 2)) goals.push({ id: `village:${quest.id}`, title: `${pt ? quest.titlePt : quest.title} ${quest.progress}/${quest.required}`, detail: pt ? "Pegue também um contrato e ganhe em dobro." : "Take a contract too and get paid twice.", value: quest.progress, max: quest.required, tab: "contracts", ready: false });
   if (!contract) goals.push({ id: "pick", title: pt ? "Escolha um contrato na vila" : "Pick a contract in the village", detail: pt ? "Sempre há uma criatura dando trabalho." : "There is always a creature causing trouble.", value: 0, max: 0, tab: "contracts", ready: true });
+  goals.splice(Math.min(2, goals.length), 0, ...days);
+  if (player.level < MAX_LEVEL) goals.push({ id: "level", title: `${pt ? "Nível" : "Level"} ${player.level + 1}`, detail: pt ? `Faltam ${player.nextXp - player.xp} XP.` : `${player.nextXp - player.xp} XP to go.`, value: player.xp, max: player.nextXp, tab: "contracts", ready: false });
   return goals;
 }
+/** How close to done something has to be to call for attention. */
+const ALMOST = 0.8;
+/** The goal that is nearest to closing, when one is really near: the last blow of a list, the last stretch of a level. */
+/** What only waits for a level is not a list to finish. */
+export const almostDone = (goals: readonly Goal[]): Goal | null =>
+  goals.filter(({ value, max, tab, follow }) => (tab !== "story" || follow !== undefined) && max > 0 && value < max && value > 0 && (value / max >= ALMOST || (max >= 3 && max <= 10 && max - value === 1))).sort((a, b) => b.value / b.max - a.value / a.max)[0] ?? null;
 /** The single most useful thing to do now. */
 export const nextGoal = (player: PlayerState, quests: QuestState[], lang: Lang): Goal => goalsOf(player, quests, lang)[0];

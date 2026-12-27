@@ -12,6 +12,9 @@ import type { DamageElement, MapMonster } from "../types";
  */
 export interface GonePacket { type: "gone"; packetId: string; id: string; /** Just arrived, and wants to hear the list of the others. */ ask?: boolean; list: Gone[]; updatedAt: number }
 /** Who is dead, how long until it is back, and whether a rare one comes. */
+/** The great ones of the open world sleep for hours, everybody else for minutes. */
+export const LONGEST_REST = 6 * 3_600_000;
+export const isLord = (uid: string): boolean => uid.startsWith("lord_");
 export type Gone = [uid: string, left: number, rare: 0 | 1];
 export type Foe = [uid: string, templateId: string, x: number, y: number, hp: number, maxHp: number, rare: 0 | 1, pack: number];
 export interface ScenePacket { type: "scene"; packetId: string; id: string; /** The dungeon it happens in. */ run?: string; foes: Foe[]; pets: [id: string, look: string, x: number, y: number, west: 0 | 1, life?: number][]; zones: [id: number, art: string, x: number, y: number, left: number][]; updatedAt: number }
@@ -59,7 +62,7 @@ function readEvent(raw: unknown, by: string): Happening | null {
 export function readShared(row: Row, packetId: string, id: string, updatedAt: number): SharedPacket | null {
   const run = text(row.run, 64);
   const list = <T>(v: unknown, most: number, read: (entry: unknown[]) => T | null): T[] => (Array.isArray(v) ? v.slice(0, most).flatMap((entry) => { const got = Array.isArray(entry) ? read(entry) : null; return got ? [got] : []; }) : []);
-  if (row.type === "gone") return { type: "gone", packetId, id, updatedAt, ...(row.ask === true ? { ask: true } : {}), list: list(row.list, 300, ([uid, left, rare]) => { const [u, l] = [text(uid, 40), num(left, 0, 900_000)]; return u && l !== null ? [u, l, rare === 1 ? 1 : 0] as Gone : null; }) };
+  if (row.type === "gone") return { type: "gone", packetId, id, updatedAt, ...(row.ask === true ? { ask: true } : {}), list: list(row.list, 300, ([uid, left, rare]) => { const [u, l] = [text(uid, 40), num(left, 0, LONGEST_REST)]; return u && l !== null && (l <= 900_000 || isLord(u)) ? [u, l, rare === 1 ? 1 : 0] as Gone : null; }) };
   if (row.type === "scene") return {
     type: "scene", packetId, id, updatedAt, ...(run ? { run } : {}),
     foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare, pack]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0, Math.floor(num(pack, 1, 4) ?? 1)] as Foe : null; }),

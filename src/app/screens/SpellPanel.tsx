@@ -1,3 +1,4 @@
+import { HuntPanel } from "../../game/ui/HuntPanel";
 import { canCastExetaRes, canCastExuraSio, TAUNT_MANA_COST } from "../../game/combat/coop";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { GoalCard } from "../../game/ui/Journey";
@@ -48,6 +49,7 @@ export function SpellPanel({ app }: { app: App }) {
         }}
       />
       {wide ? null : <GoalCard player={game.player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />}
+      {wide ? null : <HuntPanel player={game.player} lang={lang} />}
     </>
   );
 }

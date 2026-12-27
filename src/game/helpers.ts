@@ -1,3 +1,4 @@
+import { DEPTHS, type DepthId } from "./content/depths";
 import { spellByPower } from "./voice/powerWords";
 import { createProgress } from "./player/progress";
 import {
@@ -205,6 +206,7 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   deepmine: ["Mina Funda", "The Deep Mine"],
   barrow: ["Túmulo do Gigante", "The Giant's Barrow"],
   icecave: ["Gruta de Gelo", "The Ice Cave"],
+  ...(Object.fromEntries(DEPTHS.map(({ id, names }) => [id, [names.pt, names.en]])) as Record<DepthId, [string, string]>),
 };
 
 export function getZoneName(zone: ZoneId, lang: Lang): string {

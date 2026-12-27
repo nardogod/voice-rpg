@@ -1,3 +1,4 @@
+import { KIN_OF } from "./depths";
 import type { MaterialId } from "../types";
 
 /**
@@ -17,7 +18,7 @@ export const TROPHY_CHANCE = 0.25;
 
 export function trophyOf(templateId: string): TrophyId | null {
   // An echo leaves what the creature would.
-  const kind = templateId.replace(/^echo_/, "");
+  const kind = KIN_OF[templateId] ?? templateId.replace(/^echo_/, "");
   return (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(kind)) ?? null;
 }
 

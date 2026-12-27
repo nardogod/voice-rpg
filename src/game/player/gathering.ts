@@ -1,3 +1,4 @@
+import { advanceDaily } from "./daily";
 import { MONSTERS } from "../content/data";
 import type { Lang, MaterialId, PlayerState, TradeId, ZoneId } from "../types";
 import { GROUND_GRID, INITIAL_SPAWNS, MAP_W, NPCS, TILE_GRID, WORLD_H, at, dice, isWild, stairsAt, zoneAt } from "../content/world";
@@ -162,8 +163,12 @@ function take(player: PlayerState, node: GatherNode, amount: number, lang: Lang,
   const got = Math.min(dig.left, amount);
   const trained = trainTrade(player, node.trade, UNIT_XP[TIER_NEEDS.indexOf(node.needs)] * got * (1 + node.grade * 0.2), lang);
   const materials = { ...player.progress.materials, [node.material]: (player.progress.materials[node.material] ?? 0) + got };
-  const next: PlayerState = { ...trained.player, progress: { ...trained.player.progress, materials }, dig: { ...dig, left: dig.left - got } };
+  let next: PlayerState = { ...trained.player, progress: { ...trained.player.progress, materials }, dig: { ...dig, left: dig.left - got } };
   const lines = trained.line ? [trained.line] : [];
+  // Work of the hands pays its share of the day as rest: experience for the next fights.
+  const day = advanceDaily(next, { kind: "gather", much: got }, lang);
+  next = day.xp > 0 ? { ...day.player, progress: { ...day.player.progress, rested: (day.player.progress.rested ?? 0) + day.xp * 2 } } : day.player;
+  lines.push(...day.lines);
   if (dig.left - got > 0) return { player: next, got, lines, done: null };
   const { dig: _over, ...resting } = next;
   const taken = `${MATERIALS[node.material][pt ? "namePt" : "name"]}: ${materials[node.material]}`;
