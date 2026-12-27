@@ -1,4 +1,6 @@
 import { rally } from "../combat/might";
+import type { Buff } from "../battle/state";
+import { readShares, readTurns, type Shares, type Turns } from "./spoils";
 import { readShared, type SharedPacket } from "./sharedWorld";
 import { isCrawlMonster } from "../adventure/crawl";
 import { MAX_LEVEL } from "../content/config";
@@ -23,6 +25,7 @@ import type { LightState,
 
 /** Raised whenever the map or the monsters move, so an old open tab never shares a room with a new one. */
 export const MULTIPLAYER_PREFIX = "nardogod-voice-rpg/v5";
+const AURAS: Buff[] = ["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow"];
 export const DEFAULT_WORLD_ID = "mundo-1";
 export const PRESENCE_HEARTBEAT_MS = 4000;
 export const STALE_PEER_MS = 15000;
@@ -73,6 +76,8 @@ export interface PresencePacket {
   cape?: number;
   /** The beast this character has turned into. */
   form?: FormId;
+  /** The blessings at work on them, for the light around their body. */
+  auras?: Buff[];
   /** Looks only. Older versions do not send it. */
   girl?: boolean;
   /** Away in an AFK dungeon. Older versions do not send it. */
@@ -154,6 +159,9 @@ export interface MonsterKillPacket {
   /** How long until it is back, and whether a rare one comes. Older versions do not send them. */
   back?: number;
   rare?: boolean;
+  /** What each of the party gets of it, and how the turns stand after that. */
+  shares?: Shares;
+  turns?: Turns;
   updatedAt: number;
 }
 
@@ -451,7 +459,7 @@ export function newPacketId(prefix = "m"): string {
 
 export function presenceFromPlayer(
   player: PlayerState,
-  identity: { id: string; name: string; afk?: boolean; form?: FormId },
+  identity: { id: string; name: string; afk?: boolean; form?: FormId; auras?: Buff[] },
   now = Date.now(),
 ): PresencePacket {
   return {
@@ -473,6 +481,7 @@ export function presenceFromPlayer(
     ...(player.girl ? { girl: true } : {}),
     ...(identity.afk ? { afk: true } : {}),
     ...(identity.form ? { form: identity.form } : {}),
+    ...(identity.auras?.length ? { auras: identity.auras } : {}),
     ...(player.run?.group ? { run: player.run.group } : {}),
     updatedAt: now,
   };
@@ -595,7 +604,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
     }
 
     if (row.type === "chat") {
@@ -643,7 +652,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
         : [];
       if (!killerId || !uid || xp == null || x == null || y == null) return null;
       const back = asInt(row.back, 0, 900_000);
-      return { type: "monster_kill", packetId, id, killerId, uid, contributors, xp, x, y, ...(back !== null ? { back } : {}), ...(row.rare === true ? { rare: true } : {}), updatedAt };
+      return { type: "monster_kill", packetId, id, killerId, uid, contributors, xp, x, y, ...(back !== null ? { back } : {}), ...(row.rare === true ? { rare: true } : {}), ...(row.shares ? { shares: readShares(row.shares) ?? {}, turns: readTurns(row.turns) } : {}), updatedAt };
     }
 
     if (row.type === "monster_respawn") {
@@ -700,9 +709,9 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const amount = asInt(row.amount, 0, 9999);
       const x = asInt(row.x, 0, MAP_W - 1);
       const y = asInt(row.y, 0, MAP_H - 1);
-      const aid = (["ward", "bless", "cleanse", "regen", "revive", "prism"] as const).find((kind) => kind === row.aid);
+      const aid = (["ward", "bless", "cleanse", "regen", "revive", "prism", "might", "aegis", "flow"] as const).find((kind) => kind === row.aid);
       if (!healerName || !targetId || !aid || amount == null || x == null || y == null) return null;
-      return { type: "party_aid", packetId, id, healerName, targetId, aid, amount, x, y, ...(typeof row.seconds === "number" && row.seconds > 0 && row.seconds <= 15 ? { seconds: row.seconds } : {}), updatedAt };
+      return { type: "party_aid", packetId, id, healerName, targetId, aid, amount, x, y, ...(typeof row.seconds === "number" && row.seconds > 0 && row.seconds <= 600 ? { seconds: row.seconds } : {}), updatedAt };
     }
 
     if (row.type === "taunt") {

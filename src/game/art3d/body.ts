@@ -33,6 +33,8 @@ export interface Plan {
   /** Bones made larger or smaller than they came: a smaller head makes a grown man. */
   bones?: Record<string, number>;
   /** A part of another model on the same bones, with its own paint: a helmet from the knight. */
+  /** The head of its own stays off: the borrowed piece brings one. */
+  headless?: boolean;
   borrow?: { model: string; part: string; dye: Record<string, string> };
   /** Leaning of the whole model, for those that were carved standing up. */
   pitch?: number;
@@ -96,7 +98,7 @@ const bonesKey = (mesh: THREE.SkinnedMesh) => mesh.skeleton.bones.map((bone) => 
 function sew(plan: Plan): Sewn | null {
   const gltf = bodyOf(plan.model!);
   if (!gltf) return null;
-  const key = `${plan.model}|${plan.shows?.source ?? ""}|${PEOPLE.includes(plan.model!) ? "" : JSON.stringify(plan.dye ?? {})}`;
+  const key = `${plan.model}|${plan.shows?.source ?? ""}${plan.headless ? "-" : ""}|${PEOPLE.includes(plan.model!) ? "" : JSON.stringify(plan.dye ?? {})}`;
   const known = sewn.get(key);
   if (known) return known;
   gltf.scene.updateMatrixWorld(true);
@@ -126,7 +128,7 @@ function sew(plan: Plan): Sewn | null {
     }
     if (mesh.isSkinnedMesh) {
       const list = groups.get(bonesKey(mesh)) ?? [];
-      list.push(shape.index ? shape : shape); groups.set(bonesKey(mesh), list);
+      if (!(plan.headless && /_Head$/.test(name))) { list.push(shape); groups.set(bonesKey(mesh), list); }
       mesh.computeBoundingBox(); box.union(mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld));
     } else rigid.push({ bone: mesh.parent!.name, shape, matrix: /Hat/.test(name) ? mesh.matrix.clone().premultiply(new THREE.Matrix4().makeScale(0.8, 0.9, 0.8)) : mesh.matrix.clone() });
   });
@@ -246,6 +248,7 @@ export class Body3 {
     const { borrow } = plan;
     if (borrow) {
       const giver = bodyOf(borrow.model);
+      giver?.scene.updateMatrixWorld(true);
       giver?.scene.traverse((node) => {
         const from = node as THREE.Mesh;
         if (!from.isMesh || (from.name !== borrow.part && from.parent!.name !== borrow.part)) return;
@@ -253,7 +256,19 @@ export class Body3 {
         if (!paint) return;
         const wearing = alive(plan.ghost, false, sheet(borrow.model, paint, borrow.dye));
         this.wears.push(wearing);
-        const mesh = new THREE.Mesh(unpack(from, from.matrix), wearing);
+        // A hood is sewn to its body: it is taken to where the head of that body stands.
+        const neck = giver.scene.getObjectByName("head");
+        const sewn = from as THREE.SkinnedMesh;
+        const shape = unpack(from, sewn.isSkinnedMesh ? null : from.matrix);
+        if (sewn.isSkinnedMesh && neck) {
+          // Packed numbers only mean something once the bones have placed them.
+          sewn.skeleton.update();
+          const [spot, back] = [new THREE.Vector3(), neck.matrixWorld.clone().invert().multiply(sewn.matrixWorld)];
+          const position = shape.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < position.count; i += 1) { sewn.getVertexPosition(i, spot); spot.applyMatrix4(back); position.setXYZ(i, spot.x, spot.y, spot.z); }
+          shape.computeVertexNormals();
+        }
+        const mesh = new THREE.Mesh(shape, wearing);
         mesh.castShadow = true;
         names.get("head")?.add(mesh);
       });

@@ -1,3 +1,4 @@
+import type { AidKind } from "../content/partySpells";
 import { ARTS, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, type Art, type Form, type FormId } from "./arts";
 import type { GameState, PlayerState } from "../types";
 
@@ -18,7 +19,9 @@ export interface Mind extends Partial<Record<Ail, number>> {
   /** An ally that holds its attention. */
   bait?: { id: string; until: number };
 }
-export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next";
+export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next" | "might" | "aegis" | "flow";
+/** The long ones: they outlive a fight, a door and a journey, but not a death. */
+export const LASTING: Buff[] = ["might", "aegis", "flow"];
 export type Curse = "root" | "mute" | "sap" | "slow";
 export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number; /** Laid by a friend: only to be looked at. */ far?: boolean }
 export interface Pet { id: string; art: string; look: string; x: number; y: number; until: number; step: number; blow: number; west?: boolean }
@@ -105,13 +108,14 @@ export const guarding = (player: PlayerState): boolean => player.progress?.guard
 /** In a fight: something is after the player, or was a moment ago. */
 export const fighting = (state: Pick<GameState, "battle" | "activeMonsterUid">): boolean => Object.keys(battleOf(state).foes).length > 0;
 
-/** The help of a friend, in the terms of the free combat. */
-export function withAid(battle: Battle, aid: "heal" | "ward" | "bless" | "cleanse" | "regen" | "revive" | "prism" | null, now: number, seconds = 6): Battle {
-  if (aid === "ward" || aid === "prism") return { ...battle, buffs: { ...battle.buffs, shield: Math.max(battle.buffs.shield ?? 0, now + seconds * 1000) } };
-  if (aid === "bless") return { ...battle, buffs: { ...battle.buffs, rage: Math.max(battle.buffs.rage ?? 0, now + seconds * 1000) } };
-  if (aid === "regen") return { ...battle, buffs: { ...battle.buffs, regen: Math.max(battle.buffs.regen ?? 0, now + seconds * 1000) } };
+/** The help of a friend, in the terms of the free combat. Without a length it is one of the old party spells, and those bless for long. */
+export function withAid(battle: Battle, aid: AidKind | null, now: number, seconds?: number): Battle {
+  if (!aid || aid === "heal" || aid === "revive") return battle;
   if (aid === "cleanse") return { ...battle, curses: {}, dot: undefined };
-  return battle;
+  const [buff, long]: [Buff, number] = aid === "ward" ? (seconds ? ["shield", seconds] : ["aegis", 90]) : aid === "bless" ? (seconds ? ["rage", seconds] : ["might", 90]) : aid === "regen" ? (seconds ? ["regen", seconds] : ["flow", 45]) : aid === "prism" ? ["shield", 8] : [aid, seconds ?? 60];
+  return { ...battle, buffs: { ...battle.buffs, [buff]: Math.max(battle.buffs[buff] ?? 0, now + long * 1000) } };
 }
+/** What shows around the body: the names of everything at work on it. */
+export const blessingsOf = (battle: Battle, now: number): Buff[] => (["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow"] as const).filter((buff) => lasts(battle.buffs[buff], now));
 /** A monster that has just noticed the player. */
 export const fresh = (now: number): Mind => ({ mad: now + 9000, step: now + 250, blow: now + 900, trick: now + 3500 });

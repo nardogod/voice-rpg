@@ -93,6 +93,18 @@ const beard = (hair: string): Piece => ({ bone: "head", shape: lump(`beard${hair
 const dull: ItemPalette = { primary: "#7a6a58", secondary: "#4e4034", accent: "#a89878" };
 
 const helm = (metal: string, dark: string): Plan["borrow"] => ({ model: "knight", part: "Knight_Helmet", dye: { "3,0": mix(metal, "#9a9ca4", 0.35), "7,0": dark } });
+const pointed = (h: ItemPalette): Plan["borrow"] => ({ model: "mage", part: "Mage_Hat", dye: { "1,1": h.primary, "2,1": h.secondary, "3,0": h.accent, "0,1": h.primary, "5,0": h.accent } });
+/** A cap of leather with a seam, a band and flaps over the ears. */
+const cap = ({ primary, secondary, accent }: ItemPalette): Piece => ({ bone: "head", shape: lump(`cap${primary}${secondary}${accent}`, () => [
+  [new THREE.SphereGeometry(0.55, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), primary, 0, 0, 0.58, -0.02, 0, 0, 0, 1.08, 1.12, 1.1],
+  [new THREE.CylinderGeometry(0.62, 0.63, 0.13, 14), secondary, 0, 0, 0.58, -0.02],
+  [new THREE.TorusGeometry(0.57, 0.035, 5, 14, Math.PI), accent, 0, 0, 0.58, -0.02, 0, Math.PI / 2, 0, 1.08, 1, 1.1],
+  [new THREE.BoxGeometry(0.1, 0.36, 0.34), primary, 0, 0.6, 0.38, -0.04, 0, 0, 0.08],
+  [new THREE.BoxGeometry(0.1, 0.36, 0.34), primary, 0, -0.6, 0.38, -0.04, 0, 0, -0.08],
+]) });
+/** What sort of thing is on the head: the picture has to be the item, whoever wears it. */
+type Headwear = "hat" | "helmet" | "hood" | "cap";
+export const headwearOf = (item: ItemDef | null | undefined): Headwear | null => !item ? null : item.visual.shape === "hat" || item.make === "cloth" ? "hat" : item.make === "plate" || (!item.make && item.visual.finish === "metal") ? "helmet" : /hood/.test(item.id) ? "hood" : "cap";
 const heroes = new Map<string, Plan>();
 /** Anybody in clothes. The armour says which body, the items lend their colours. */
 export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?: string): Plan {
@@ -101,7 +113,8 @@ export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?
   const known = heroes.get(key);
   if (known) return known;
   const make = gear.armor?.make ?? (gear.armor?.visual.shape === "robe" ? "cloth" : gear.armor?.visual.shape === "armor" && gear.armor.visual.finish ? "plate" : gear.armor ? "leather" : branch === "guardian" ? "leather" : ["elemental", "curse", "classic", "naturalist"].includes(branch) ? "cloth" : "leather");
-  const model = branch === "berserker" && make !== "cloth" ? "barbarian" : make === "cloth" ? "mage" : make === "plate" ? "knight" : gear.head ? "hooded" : "rogue";
+  const model = branch === "berserker" && make !== "cloth" ? "barbarian" : make === "cloth" ? "mage" : make === "plate" ? "knight" : headwearOf(gear.head) === "hood" ? "hooded" : "rogue";
+  const headwear = headwearOf(gear.head);
   const a = gear.armor?.visual.palette ?? dull;
   const h = gear.head?.visual.palette ?? a;
   const l = gear.legs?.visual.palette ?? (make === "cloth" ? { ...a, primary: a.secondary } : dull);
@@ -119,8 +132,11 @@ export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?
   if (gear.shield && gear.weapon?.weaponFamily !== "bow" && gear.weapon?.weaponFamily !== "dagger") pieces.push(shieldOf(gear.shield));
   if (body.girl && model !== "hooded") pieces.push(long(hair));
   if (body.beard || (model === "mage" && !body.girl && (branch === "elemental" || branch === "naturalist"))) pieces.push(beard(hair));
-  const shows = [gear.head && model !== "barbarian" ? "Helmet|Hat" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
-  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: swingOf(gear.weapon), ghost, borrow: gear.head && model === "barbarian" ? helm(h.primary, h.secondary) : undefined, broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
+  if (headwear === "cap") pieces.push(cap(h));
+  // Its own hat or helmet when the body has one, or else the one of a body that does.
+  const borrow = headwear === "hat" && model !== "mage" ? pointed(h) : headwear === "helmet" && model !== "knight" ? helm(h.primary, h.secondary) : headwear === "hood" && model !== "hooded" ? { model: "hooded", part: "Rogue_Head_Hooded", dye: { "1,1": h.primary, "1,0": hair, ...(dye["0,0"] ? { "0,0": dye["0,0"] } : {}) } } : undefined;
+  const shows = [headwear === "hat" && model === "mage" ? "Hat" : headwear === "helmet" && model === "knight" ? "Helmet" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
+  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
   heroes.set(key, plan);
   return plan;
 }

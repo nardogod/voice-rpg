@@ -28,7 +28,9 @@ export interface ArtEffects {
   dot?: number; drain?: number; slow?: number; weak?: number; mark?: number; stun?: number; root?: number; blind?: number; fear?: number; push?: number; pull?: number;
   /** Double on who is badly hurt; all the poison at once; twice the next blow. */
   exec?: number; burst?: number; next?: number;
-  shield?: number; reflect?: number; rage?: number; haste?: number; undying?: number; regen?: number; hide?: number; heal?: number; pay?: number;
+  shield?: number; reflect?: number; rage?: number; haste?: number;
+  /** The long blessings, in seconds: a fifth more damage, a fifth less taken, and health that keeps coming back. */ might?: number; aegis?: number; flow?: number;
+  undying?: number; regen?: number; hide?: number; heal?: number; pay?: number;
   /** A blow that heals the most wounded friend, by this share of the friend's health. */ mend?: number;
   /** For chains and allies: how many. */ n?: number;
   /** For ground: seconds on it, falling on the target, following the character, healing or guarding who stands inside. */
@@ -83,7 +85,7 @@ const LIST: Art[] = [
   art("guardian", 1, 0, "Tremor", "around", 2.4, 1, 7, { slow: 1 }, "#c98a4a", "physical", "Bate no chão. Todos em volta ficam lentos.", "Strikes the ground. Everybody around is slowed."),
   art("guardian", 1, 1, "Aurora", "cone", 4, 1.3, 7, {}, "#ffe08a", "holy", "Onda de luz para a frente.", "A wave of light straight ahead."),
   art("guardian", 1, 2, "Chamado", "around", 5, 0.4, 8, { pull: 1, weak: 1 }, "#ff9a5a", "physical", "Puxa os monstros para perto de você.", "Pulls the monsters close to you."),
-  art("guardian", 2, 0, "Égide", "self", 0, 0, 10, { shield: 4 }, "#8fb4ff", "holy", "O grupo todo sofre metade do dano por 4 segundos.", "The whole party takes half damage for 4 seconds."),
+  art("guardian", 2, 0, "Égide", "self", 0, 0, 10, { shield: 4 }, "#8fb4ff", "holy", "Metade do dano por 4 segundos.", "Half damage for 4 seconds."),
   art("guardian", 2, 1, "Investida", "rush", 6, 0.8, 9, { stun: 1.2 }, "#ffd45a", "physical", "Avança no alvo e atordoa.", "Rushes the target and stuns it."),
   art("guardian", 2, 2, "Reflexo", "self", 0, 0, 11, { reflect: 5 }, "#c39bff", "physical", "Quem bater em você se machuca.", "Whoever hits you gets hurt."),
   art("guardian", 3, 0, "Baluarte", "self", 0, 0, 40, { heal: 0.45, shield: 6 }, "#bfe0ff", "holy", "Cura quase metade e protege por 6 segundos.", "Heals almost half and protects for 6 seconds."),
@@ -131,9 +133,9 @@ const LIST: Art[] = [
   art("classic", 1, 0, "Aurora", "around", 3.2, 0.8, 7, { heal: 0.12 }, "#ffeaa0", "holy", "Luz em volta: fere eles e cura o grupo todo.", "Light around: hurts them and heals the whole party."),
   art("classic", 1, 1, "Círculo", "zone", 2.4, 0.25, 10, { hold: 6, bless: 1 }, "#ffe08a", "holy", "Chão sagrado: cura quem do grupo fica nele, fere monstro.", "Holy ground: heals the party on it, hurts monsters."),
   art("classic", 1, 2, "Clarão", "rain", 2.6, 1.3, 7, {}, "#fff6d8", "holy", "Luz que cai sobre o grupo.", "Light falling on the group."),
-  art("classic", 2, 0, "Fênix", "self", 0, 0, 12, { regen: 6 }, "#ffb87a", "holy", "A vida do grupo todo volta aos poucos por 6 segundos.", "The health of the whole party comes back over 6 seconds."),
-  art("classic", 2, 1, "Égide", "self", 0, 0, 10, { shield: 4 }, "#ffe08a", "holy", "Metade do dano por 4 segundos.", "Half damage for 4 seconds."),
-  art("classic", 2, 2, "Pureza", "self", 0, 0, 10, { haste: 4, heal: 0.1 }, "#7ff0c0", "holy", "Limpa e cura o grupo todo, e acelera você.", "Cleans and heals the whole party, and speeds you up."),
+  art("classic", 2, 0, "Fênix", "self", 0, 0, 14, { flow: 30 }, "#ffb87a", "holy", "Chama da fênix no grupo todo: a vida volta sem parar por {flow}.", "A phoenix flame on the whole party: health keeps coming back for {flow}."),
+  art("classic", 2, 1, "Égide", "self", 0, 0, 8, { aegis: 60 }, "#8fc4ff", "holy", "Bênção de defesa no grupo todo: 20% menos dano por {aegis}.", "A blessing of defence on the whole party: 20% less damage for {aegis}."),
+  art("classic", 2, 2, "Pureza", "self", 0, 0, 12, { haste: 8, heal: 0.1 }, "#7ff0c0", "holy", "Limpa e cura o grupo todo, e acelera você por {haste}.", "Cleans and heals the whole party, and speeds you up for {haste}."),
   art("classic", 3, 0, "Milagre", "self", 0, 0, 40, { heal: 0.7 }, "#ffffff", "holy", "Cura quase toda a vida do grupo na hora.", "Heals almost all the health of the party at once."),
   art("classic", 3, 1, "Santuário", "zone", 3.2, 0.2, 35, { hold: 7, bless: 1, guard: 1 }, "#ffd98a", "holy", "Dentro dele o grupo se cura e sofre metade do dano.", "Inside it the party heals and suffers half."),
   art("classic", 3, 2, "Zênite", "around", 4.2, 2.4, 28, {}, "#ffb03a", "holy", "O sol do meio-dia sobre todos em volta.", "The noon sun on everybody around."),
@@ -181,7 +183,7 @@ const LIST: Art[] = [
   art("guardian", 5, 1, "Martírio", "around", 3, 1.1, 9, { drain: 1 }, "#ffc84a", "holy", "Fere todos em volta e devolve vida.", "Wounds everybody around and gives health back."),
   art("guardian", 5, 2, "Estandarte", "zone", 3, 0.35, 11, { hold: 6, slow: 1, weak: 1 }, "#ff9a5a", "physical", "Finca a bandeira: eles ficam lentos e fracos.", "Plants the banner: they are slow and weak."),
   art("guardian", 6, 0, "Vigília", "self", 0, 0, 16, { regen: 6, reflect: 4 }, "#cfe0ff", "holy", "Vida volta aos poucos e quem bate se fere.", "Health comes back and whoever hits you is hurt."),
-  art("guardian", 6, 1, "Fervor", "self", 0, 0, 15, { rage: 6 }, "#ffb83a", "holy", "O grupo todo bate 50% mais forte por 6 segundos.", "The whole party hits 50% harder for 6 seconds."),
+  art("guardian", 6, 1, "Fervor", "self", 0, 0, 15, { rage: 6 }, "#ffb83a", "holy", "Bate 50% mais forte por 6 segundos.", "Hits 50% harder for 6 seconds."),
   art("guardian", 6, 2, "Marcha", "self", 0, 0, 15, { haste: 5, regen: 4 }, "#ffd48a", "physical", "Acelera e recupera vida.", "Speeds up and recovers health."),
   art("guardian", 7, 0, "Colosso", "self", 0, 0, 55, { undying: 5, shield: 8, rage: 5 }, "#dfe8ff", "holy", "Vira pedra viva: não cai, sofre metade e bate mais.", "Living stone: cannot fall, suffers half, hits harder."),
   art("guardian", 7, 1, "Apocalipse", "rain", 4.2, 4.2, 48, { late: 0.9, dot: 1 }, "#fff0a8", "holy", "O céu se abre sobre todo o grupo.", "The sky opens over the whole group."),
@@ -223,14 +225,14 @@ const LIST: Art[] = [
   art("curse", 7, 1, "Abismo", "rain", 4, 3.8, 48, { late: 0.8, drain: 1, pull: 1 }, "#7a1f5a", "death", "Um buraco negro engole o grupo.", "A black hole swallows the group."),
   art("curse", 7, 2, "Necrópole", "zone", 4, 0.75, 48, { hold: 6, aim: 1, mark: 1, slow: 1 }, "#9ab0ff", "death", "Um cemitério inteiro se levanta.", "A whole graveyard rises."),
   art("classic", 4, 0, "Radiante", "one", 6.5, 1.1, 5, { blind: 1, mend: 0.14 }, "#fff6c8", "holy", "O alvo erra por um instante, e o amigo mais ferido se cura.", "The target misses for a moment, and the most wounded friend is healed."),
-  art("classic", 4, 1, "Selo", "self", 0, 0, 18, { rage: 5 }, "#ffd98a", "holy", "O selo da força: o grupo todo bate 50% mais forte por 5 segundos.", "The seal of strength: the whole party hits 50% harder for 5 seconds."),
+  art("classic", 4, 1, "Selo", "self", 0, 0, 8, { might: 60 }, "#ffb84a", "holy", "Bênção de força no grupo todo: 20% mais dano por {might}.", "A blessing of strength on the whole party: 20% more damage for {might}."),
   art("classic", 4, 2, "Flagelo", "chain", 7, 0.8, 5, { n: 3 }, "#ffb84a", "holy", "Corrente de luz entre três monstros.", "A chain of light between three monsters."),
   art("classic", 5, 0, "Alvorada", "cone", 5, 1.1, 9, { heal: 0.1 }, "#ffd8a0", "holy", "O sol nasce à sua frente e cura o grupo todo.", "The sun rises ahead of you and heals the whole party."),
-  art("classic", 5, 1, "Barreira", "around", 3.4, 0.4, 10, { push: 1, shield: 2 }, "#ffe8b0", "holy", "Empurra os monstros, e o grupo todo sofre metade do dano por 2 segundos.", "Pushes the monsters away, and the whole party takes half damage for 2 seconds."),
+  art("classic", 5, 1, "Barreira", "around", 3.4, 0.4, 14, { push: 1, shield: 4 }, "#ffe8b0", "holy", "Empurra os monstros, e o grupo todo sofre metade do dano por {shield}.", "Pushes the monsters away, and the whole party takes half damage for {shield}."),
   art("classic", 5, 2, "Penitência", "rain", 2.6, 1.1, 9, { stun: 1 }, "#ffc03a", "holy", "O grupo cai de joelhos.", "The group falls to its knees."),
-  art("classic", 6, 0, "Bálsamo", "self", 0, 0, 15, { heal: 0.2, regen: 5 }, "#ffe0b0", "holy", "Cura o grupo na hora e continua curando.", "Heals the party at once and keeps healing."),
-  art("classic", 6, 1, "Amparo", "self", 0, 0, 15, { heal: 0.1, regen: 5, haste: 3 }, "#fff0c0", "holy", "Limpa e cura o grupo todo, continua curando por 5 segundos, e acelera você.", "Cleans and heals the whole party, keeps healing for 5 seconds, and speeds you up."),
-  art("classic", 6, 2, "Convicção", "self", 0, 0, 15, { rage: 7 }, "#ffa82a", "holy", "O grupo todo bate 50% mais forte por 7 segundos.", "The whole party hits 50% harder for 7 seconds."),
+  art("classic", 6, 0, "Bálsamo", "self", 0, 0, 16, { heal: 0.2, regen: 8 }, "#ffe0b0", "holy", "Cura o grupo na hora e continua curando forte por {regen}.", "Heals the party at once and keeps healing strongly for {regen}."),
+  art("classic", 6, 1, "Amparo", "self", 0, 0, 15, { heal: 0.1, flow: 30, haste: 6 }, "#fff0c0", "holy", "Limpa e cura o grupo todo; a vida continua voltando por {flow}, e você acelera por {haste}.", "Cleans and heals the whole party; health keeps coming back for {flow}, and you are faster for {haste}."),
+  art("classic", 6, 2, "Convicção", "self", 0, 0, 24, { rage: 10 }, "#ffa82a", "holy", "Fúria sagrada: o grupo todo bate 50% mais forte por {rage}.", "Holy fury: the whole party hits 50% harder for {rage}."),
   art("classic", 7, 0, "Ascensão", "around", 4.5, 2.8, 48, { heal: 0.5 }, "#fffbe8", "holy", "Você sobe em luz: fere todos e cura metade da vida do grupo.", "You rise in light: hurt them all and heal half the health of the party."),
   art("classic", 7, 1, "Templo", "zone", 4, 0.25, 50, { hold: 8, bless: 1, guard: 1, glory: 1 }, "#ffe0a0", "holy", "Por 8 segundos, dentro dele o grupo se cura, sofre metade e bate 50% mais forte.", "For 8 seconds, inside it the party heals, takes half damage and hits 50% harder."),
   art("classic", 7, 2, "Redenção", "rain", 4.2, 4.2, 48, { late: 0.9 }, "#ffb02a", "holy", "Espadas de luz caem do céu.", "Swords of light fall from the sky."),
@@ -315,6 +317,15 @@ export const trailArts = (branch: BranchId, trail: number): Art[] => PLACES.map(
 /** What each step of a spell costs in points: the last ones are dear, so nobody has everything. */
 export const RANK_COST = [0, 1, 1, 2, 2] as const;
 export const MAX_RANK = RANK_COST.length;
+export const LONG = ["might", "aegis", "flow"] as const;
+/** Seconds as people say them. */
+export function lengthText(seconds: number, lang: Lang): string {
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${seconds.toLocaleString(lang === "pt" ? "pt-BR" : "en", { maximumFractionDigits: 1 })} s`;
+  return `${Math.floor(whole / 60)} min${whole % 60 ? ` ${whole % 60} s` : ""}`;
+}
+/** What a spell does, with the times it has now. */
+export const textOf = (art: Art, lang: Lang): string => art.text[lang].replace(/\{(\w+)\}/g, (_, k: string) => lengthText((art.fx as Record<string, number>)[k] ?? 0, lang));
 const ranked = new Map<string, Art>();
 /** The same spell grown by its points: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
 export function grown(art: Art, rank: number): Art {
@@ -325,6 +336,9 @@ export function grown(art: Art, rank: number): Art {
     const up = rank - 1;
     const fx: ArtEffects = { ...art.fx };
     for (const k of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "hold", "root", "stun", "blind", "heal", "dot", "lasts", "stay", "bond"] as const) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.07 * up) * 1000) / 1000;
+    // Blessings live by their length: each point put into them is half as long again.
+    for (const k of LONG) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.5 * up));
+    if (art.branch === "classic") for (const k of ["shield", "rage", "haste", "regen"] as const) if (fx[k]) fx[k] = Math.round(art.fx[k]! * (1 + 0.2 * up) * 10) / 10;
     const wide = ["cone", "around", "rain", "zone"].includes(art.shape) ? (rank >= 5 ? 0.8 : rank >= 3 ? 0.4 : 0) : 0;
     if (fx.n) fx.n += art.shape === "ally" ? (rank >= 5 ? 1 : 0) : rank >= 5 ? 2 : rank >= 3 ? 1 : 0;
     out = { ...art, power: art.power * (1 + 0.12 * up), wait: Math.round(art.wait * (1 - 0.04 * up) * 10) / 10, reach: art.reach + wide, fx };
@@ -336,22 +350,25 @@ export function grown(art: Art, rank: number): Art {
 // ---------------------------------------------------------------- on a friend
 
 /** What a spell does when it is cast on a friend instead: a share of the friend's health, and seconds of each blessing. */
-export interface Gift { heal?: number; ward?: number; bless?: number; regen?: number; cleanse?: number }
+export interface Gift { heal?: number; ward?: number; bless?: number; regen?: number; cleanse?: number; might?: number; aegis?: number; flow?: number }
+export type GiftKind = Exclude<keyof Gift, "heal">;
+export const GIFTS: GiftKind[] = ["ward", "bless", "regen", "cleanse", "might", "aegis", "flow"];
 export const FRIENDLY: Record<string, Gift> = {
   classic_00: { heal: 0.1 },
   classic_40: { heal: 0.18 },
-  classic_01: { heal: 0.04, ward: 2 },
-  classic_02: { bless: 3 },
-  classic_42: { bless: 4, heal: 0.05 },
+  classic_01: { heal: 0.05, aegis: 45 },
+  classic_02: { might: 45 },
+  classic_42: { bless: 6, heal: 0.05 },
   vita: { heal: 0.24 },
-  naturalist_00: { heal: 0.05, regen: 3 },
+  naturalist_00: { heal: 0.05, flow: 20 },
   naturalist_60: { heal: 0.08, regen: 6 },
-  naturalist_20: { ward: 3 },
+  naturalist_20: { aegis: 45 },
 };
 /** The spell as a help for a friend, for whoever is a healer; null for what only strikes. */
 export function giftOf(art: Art, branch: BranchId, rank = 1): Gift | null {
   const gift = branch === "classic" || branch === "naturalist" ? FRIENDLY[art.id] : undefined;
-  return gift ? (Object.fromEntries(Object.entries(gift).map(([what, much]) => [what, Math.round(much * (1 + 0.07 * (rank - 1)) * 1000) / 1000])) as Gift) : null;
+  if (!gift) return null;
+  return Object.fromEntries(Object.entries(gift).map(([what, much]) => [what, Math.round(much * (1 + (what === "heal" ? 0.07 : (LONG as readonly string[]).includes(what) ? 0.5 : 0.2) * (rank - 1)) * 1000) / 1000])) as Gift;
 }
 /** Told in one line, for the window of spells. */
 export function giftText(gift: Gift, lang: Lang): string {
@@ -361,6 +378,9 @@ export function giftText(gift: Gift, lang: Lang): string {
     gift.heal ? (pt ? `cura ${n(gift.heal * 100)}% da vida dele` : `heals ${n(gift.heal * 100)}% of their health`) : "",
     gift.ward ? (pt ? `metade do dano por ${n(gift.ward)} s` : `half damage for ${n(gift.ward)} s`) : "",
     gift.bless ? (pt ? `bate 50% mais forte por ${n(gift.bless)} s` : `hits 50% harder for ${n(gift.bless)} s`) : "",
+    gift.might ? (pt ? `20% mais dano por ${lengthText(gift.might, lang)}` : `20% more damage for ${lengthText(gift.might, lang)}`) : "",
+    gift.aegis ? (pt ? `20% menos dano por ${lengthText(gift.aegis, lang)}` : `20% less damage for ${lengthText(gift.aegis, lang)}`) : "",
+    gift.flow ? (pt ? `a vida volta por ${lengthText(gift.flow, lang)}` : `health comes back for ${lengthText(gift.flow, lang)}`) : "",
     gift.regen ? (pt ? `continua curando por ${n(gift.regen)} s` : `keeps healing for ${n(gift.regen)} s`) : "",
   ].filter(Boolean);
   return `${pt ? "No aliado escolhido: " : "On the chosen friend: "}${parts.join(", ")}.`;

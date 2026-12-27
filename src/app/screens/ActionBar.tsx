@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArtIcon, SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import { ItemIcon } from "../../game/art/icons";
 import { unlockAudio } from "../../game/audio/sfx";
-import { HEAL_SLOT, OPENS, PLACES, PRICE, giftOf, giftText, type Art } from "../../game/battle/arts";
+import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE, giftOf, giftText, type Art } from "../../game/battle/arts";
 import { BREATH } from "../../game/battle/engine";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
@@ -22,7 +22,7 @@ import type { App } from "../useGame";
 
 const POTION_WAIT = 2000;
 const KINDS = { strike: { pt: "Ataque", en: "Attack" }, heal: { pt: "Cura", en: "Heal" }, guard: { pt: "Defesa", en: "Defence" }, boost: { pt: "Reforço", en: "Boost" } } as const;
-const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
+const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.aegis || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || fx.flow || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
 interface Face {
   name: string; icon: ReactNode; note?: string; hint: string[];
   /** How much of the wait is left, from 0 to 1, and in seconds. */
@@ -68,7 +68,7 @@ export function ActionBar({ app }: { app: App }) {
         name: art.name, icon: <ArtIcon id={art.id} size={40} />, note: `${cost} MP`, art: art.id, rare: kind === "rare", dim: player.mana < cost, wanted: wanted === art.id,
         share: Math.max(wait / (art.wait * 1000), pause > wait ? pause / BREATH : 0), rest: wait,
         kind: sortOf(art), about: `${KINDS[sortOf(art)][lang]} · ${shapeName(art, lang)}`,
-        hint: [art.text[lang], ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
+        hint: [textOf(art, lang), ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
         use: (byKey) => { unlockAudio(); runAction({ type: "art", id: art.id, ...(byKey ? { at: mouseSpot() } : {}) }); },
       };
     }

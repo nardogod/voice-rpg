@@ -194,7 +194,7 @@ export function useParty(app: State & Feedback & BattleHook) {
       let { player } = trained;
       pushFx(player.x, player.y - 1, POWER_WORDS[spellId], "#ffb03a");
       const fxKind = def.aid === "ward" ? "shield_wave" : def.aid === "bless" ? "blessing" : def.aid === "regen" ? "regen_sparkles" : "heal_sparkles";
-      const label = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!", prism: `PRISMA ${plan.amount}%` }[def.aid];
+      const label: string = { heal: `+${plan.amount}`, cleanse: `+${plan.amount}`, regen: `+${plan.amount}`, ward: pt ? "PROTEGIDO" : "PROTECTED", bless: pt ? "ABENÇOADO" : "BLESSED", revive: pt ? "DE PÉ!" : "RISE!", prism: `PRISMA ${plan.amount}%` }[def.aid as "heal"] ?? "";
       if (def.aid === "heal" || def.aid === "regen") threatRef.current = healThreat(threatRef.current, playerIdRef.current, plan.amount * plan.targets.length);
       for (const target of plan.targets) {
         pushCombatFx(fxKind, player.x, player.y, target.x, target.y, spellPower(def.spell));

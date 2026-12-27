@@ -1,8 +1,10 @@
+import { agree } from "../../game/online/spoils";
+import { lengthText } from "../../game/battle/arts";
 import { flushSync } from "react-dom";
 import { stage } from "../../game/battle/stage";
 import { choose, chosen } from "../../game/online/chosen";
 import { dropScene } from "../../game/online/sharedWorld";
-import { battleOf, withAid } from "../../game/battle/state";
+import { blessingsOf, battleOf, withAid } from "../../game/battle/state";
 import { isCrawlMonster } from "../../game/adventure/crawl";
 import { useCloud } from "./useCloud";
 import { fxDuration } from "../../game/art/fx";
@@ -24,7 +26,7 @@ import type { Feedback } from "./useFeedback";
 /** The connection to the room: what arrives from other players and what is announced to them. */
 export function useOnline(app: State & Feedback) {
   const {
-    crawlInboxRef, sharedInboxRef, claimsRef, goneRef, threatRef, tauntedByRef, runActionRef,
+    crawlInboxRef, sharedInboxRef, claimsRef, goneRef, turnsRef, threatRef, tauntedByRef, runActionRef,
     game, onlineEnabled, transportRef, setMmoStatus, setPeers, peersRef, playerIdRef, seenPacketsRef, pendingSpeechRef,
     setChatMessages, setChatOpen, localSpeechRef, combatFxRef, fxIdRef, fxRef, contributorsRef, heldMonstersRef,
     setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, tauntsRef, setIncomingTrade, tradeRef, setTrade,
@@ -206,9 +208,11 @@ export function useOnline(app: State & Feedback) {
         });
         delete contributorsRef.current[message.uid];
         // Hunting together: whoever strikes last, each one near gets a prize of their own.
-        const together = award && !local.player.dead && partyRef.current.memberIds.includes(message.killerId);
-        if (together && standing) {
-          runActionRef.current({ type: "pack_fallen", uid: message.uid });
+        const part = message.shares?.[playerIdRef.current];
+        if (message.turns && partyRef.current.memberIds.includes(message.killerId)) turnsRef.current = agree(turnsRef.current, message.turns);
+        const together = (award || part) && !local.player.dead && partyRef.current.memberIds.includes(message.killerId);
+        if (together && (standing || part)) {
+          runActionRef.current({ type: "pack_fallen", uid: message.uid, share: part ?? { gold: 0, items: [], materials: [] }, rare: message.rare });
           return;
         }
         setNow((prev) => {
@@ -363,16 +367,20 @@ export function useOnline(app: State & Feedback) {
       if (message.type === "party_aid") {
         pushCombatFx(message.aid === "ward" ? "shield_wave" : message.aid === "bless" ? "blessing" : "heal_sparkles", message.x, message.y, message.x, message.y);
         if (message.targetId !== playerIdRef.current || !partyRef.current.memberIds.includes(message.id)) return;
-        const seconds = message.seconds ?? 6;
+        const { seconds } = message;
+        const time = lengthText(seconds ?? { ward: 90, bless: 90, regen: 45, prism: 8 }[message.aid as string] ?? 60, langRef.current);
         // Standing on holy ground is felt all the time and told once in a while.
-        if (seconds < 2) { setGame((prev) => (gameRef.current = { ...prev, battle: withAid(battleOf(prev), message.aid, Date.now(), seconds) })); return; }
+        if (seconds && seconds < 2) { setGame((prev) => (gameRef.current = { ...prev, battle: withAid(battleOf(prev), message.aid, Date.now(), seconds) })); return; }
         const pt = langRef.current === "pt";
         const said = {
-          ward: pt ? `protegeu você: metade do dano por ${seconds} segundos.` : `shields you: half damage for ${seconds} seconds.`,
-          bless: pt ? `abençoou você: +50% de dano por ${seconds} segundos.` : `blesses you: +50% damage for ${seconds} seconds.`,
+          ward: seconds ? (pt ? `protegeu você: metade do dano por ${time}.` : `shields you: half damage for ${time}.`) : pt ? `protegeu você: 20% menos dano por ${time}.` : `shields you: 20% less damage for ${time}.`,
+          might: pt ? `deu força a você: 20% mais dano por ${time}.` : `gives you strength: 20% more damage for ${time}.`,
+          aegis: pt ? `deu defesa a você: 20% menos dano por ${time}.` : `gives you defence: 20% less damage for ${time}.`,
+          flow: pt ? `deixou a sua vida voltando por ${time}.` : `keeps your health coming back for ${time}.`,
+          bless: seconds ? (pt ? `abençoou você: +50% de dano por ${time}.` : `blesses you: +50% damage for ${time}.`) : pt ? `abençoou você: 20% mais dano por ${time}.` : `blesses you: 20% more damage for ${time}.`,
           cleanse: pt ? "tirou o veneno e a teia de você." : "clears poison and web from you.",
-          regen: pt ? `deixou você se curando por ${seconds} segundos.` : `leaves you healing for ${seconds} seconds.`,
-          prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 6 segundos.` : `covered you with a Prism: ${message.amount}% less magic for 6 seconds.`,
+          regen: pt ? `deixou você se curando por ${time}.` : `leaves you healing for ${time}.`,
+          prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 8 segundos.` : `covered you with a Prism: ${message.amount}% less magic for 8 seconds.`,
           revive: pt ? "levantou você! O XP perdido voltou, e seus itens estão na lápide." : "raised you! Your lost XP is back, and your items are in the gravestone.",
         }[message.aid];
         const state = gameRef.current;
@@ -525,6 +533,7 @@ export function useOnline(app: State & Feedback) {
     game.player.equipment,
     game.player.light,
     game.hunt === null,
+    blessingsOf(battleOf(game), Date.now()).join(),
     game.profileName,
     publishPresence,
   ]);

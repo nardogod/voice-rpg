@@ -104,6 +104,9 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
         for (const { friend, amount, gifts } of shareAid(event, playerIdRef.current, player, mates)) {
           const packet = { packetId: nextPacketId(), id: playerIdRef.current, healerName: state.profileName, targetId: friend.id, x: friend.x, y: friend.y, updatedAt: Date.now() };
           if (amount > 0) { publishMmo({ type: "party_heal", ...packet, amount }); pushFx(friend.x, friend.y, String(amount), "#16a34a", "heal"); }
+          const boon: Happening = { kind: "boon", to: friend.id, x: friend.x, y: friend.y, gifts: gifts.map(([aid]) => aid), heal: amount > 0 };
+          // What a holy ground gives twice a second is not shown each time.
+          if (!gifts.some(([, seconds]) => seconds < 2)) { show3d([boon]); tellShow([boon]); }
           for (const [aid, seconds] of gifts) publishMmo({ type: "party_aid", ...packet, packetId: nextPacketId(), aid, amount: 0, seconds });
         }
       } else if (event.kind === "start") ring("start", playBattleStartSfx);
@@ -190,7 +193,7 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
 /** Whether the engine has anything to do: a fight, something in the air, or a monster close enough to see the player. */
 function stirs(state: GameState): boolean {
   const b = battleOf(state);
-  if (Object.keys(b.foes).length > 0 || b.zones.length > 0 || b.coming.length > 0 || b.pets.length > 0 || b.wanted || b.chase || b.dot || (b.buffs.regen ?? 0) > Date.now()) return true;
+  if (Object.keys(b.foes).length > 0 || b.zones.length > 0 || b.coming.length > 0 || b.pets.length > 0 || b.wanted || b.chase || b.dot || (b.buffs.regen ?? 0) > Date.now() || ((b.buffs.flow ?? 0) > Date.now() && state.player.hp < state.player.maxHp)) return true;
   const { x, y } = state.player;
   return state.monsters.some((m) => Math.abs(m.x - x) <= 7 && Math.abs(m.y - y) <= 7 && m.hp > 0 && state.player.level < MONSTERS[m.templateId].level + 7);
 }

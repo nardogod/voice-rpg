@@ -3,12 +3,12 @@ import { fighting } from "../../game/battle/state";
 import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
 import { applySharedXp } from "../../game/online/multiplayer";
 import { enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
-import { MONSTERS } from "../../game/content/data";
+import { INITIAL_SPAWNS, MONSTERS } from "../../game/content/data";
 import { openPortal } from "../../game/adventure/portal";
 import { castRecall } from "../../game/combat/escape";
 import { POWER_WORDS } from "../../game/voice/powerWords";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
-import type { GameState } from "../../game/types";
+import type { GameState, MapMonster } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
 
 /** Dungeons and the spell home. */
@@ -74,9 +74,11 @@ export function friendStruck(ctx: ActionContext, action: ActionOf<"crawl_fallen"
 /** A friend of the party struck the last blow outside a dungeon: the kill, the loot and the experience are this player's too. */
 export function packFell(ctx: ActionContext, action: ActionOf<"pack_fallen">): GameState {
   const { prev, curLang } = ctx;
-  const monster = prev.monsters.find((entry) => entry.uid === action.uid);
+  // Already gone from this screen, its part is still owed: it is known by the place it was born in.
+  const born = INITIAL_SPAWNS.find((spawn) => spawn.uid === action.uid);
+  const monster: MapMonster | undefined = prev.monsters.find((entry) => entry.uid === action.uid) ?? (born && { uid: born.uid, templateId: born.templateId, x: born.x, y: born.y, hp: 0, maxHp: 1, ...(action.rare ? { rare: true } : {}) });
   if (!monster || prev.player.dead) return prev;
-  const victory = ctx.app.handleVictory(prev.player, monster, prev.monsters, prev.quests, curLang, true);
+  const victory = ctx.app.handleVictory(prev.player, monster, prev.monsters, prev.quests, curLang, action.share);
   if (victory.leveledUp) ctx.app.presentLevelUp(victory.player, victory.fromLevel, victory.toLevel, curLang);
   ctx.spoken = victory.lootLines.join(" ");
   const mine = prev.activeMonsterUid === monster.uid;

@@ -1,4 +1,4 @@
-import { MAX_RANK, PLACES, PRICE, RANK_COST, STYLES, VITA, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
+import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, STYLES, VITA, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
 import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { shapeName } from "../battle/look";
 import { artPoints, rankOf, trailOf } from "../battle/state";
@@ -16,7 +16,9 @@ function nextStep(art: Art, rank: number, lang: Lang): string {
   parts.push(`${seconds(now.wait, pt)} → ${seconds(then.wait, pt)}`);
   if (then.reach > now.reach) parts.push(pt ? "área maior" : "larger area");
   if ((then.fx.n ?? 0) > (now.fx.n ?? 0)) parts.push(pt ? "+1 alvo ou aliado" : "+1 target or ally");
-  if (art.power === 0) parts.push(pt ? "dura ou cura mais" : "lasts or heals more");
+  const long = LONG.find((kind) => now.fx[kind]);
+  if (long) parts.push(`${pt ? "dura" : "lasts"} ${lengthText(now.fx[long]!, lang)} → ${lengthText(then.fx[long]!, lang)}`);
+  else if (art.power === 0) parts.push(pt ? "dura ou cura mais" : "lasts or heals more");
   return parts.join(", ");
 }
 
@@ -55,7 +57,7 @@ export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { p
               <span>
                 <strong><kbd>{i + 1}</kbd> {art.name}{base.slot === 3 || base.slot === 7 ? <b className="art-grand">{pt ? "suprema" : "ultimate"}</b> : null}</strong>
                 <em>{shut ? `${pt ? "Abre no nível" : "Opens at level"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
-                <span>{art.text[lang]}</span>
+                <span>{textOf(art, lang)}</span>
                 {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
                 <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
                   <i>{Array.from({ length: MAX_RANK }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>

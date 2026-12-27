@@ -29,7 +29,7 @@
   .corner-talk > * { pointer-events: auto; }
   .corner-target { position: fixed; top: 48px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 500px)); display: grid; gap: 6px; justify-items: center; pointer-events: none; }
   .corner-target > * { pointer-events: auto; }
-  .game-side-left { position: absolute; z-index: 7; right: 12px; bottom: 8px; width: 262px; max-height: calc(100dvh - 300px); display: flex; flex-direction: column; gap: 5px; animation: rise-in 0.14s ease-out; }
+  .game-side-left { position: absolute; z-index: 7; right: 12px; bottom: 8px; width: 292px; max-height: calc(100dvh - 296px); display: flex; flex-direction: column; gap: 5px; animation: rise-in 0.14s ease-out; }
   .game-side-left.is-shut { display: none; }
 
   /* ---- top */
@@ -149,7 +149,12 @@
   .tibia-equip { flex: none; }
   .tibia-equip-grid { grid-template-columns: repeat(3, 40px); justify-content: center; }
   .game-side .tibia-pack { flex: 0 1 auto; min-height: 0; }
-  .tibia-pack-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); overflow-y: auto; min-height: 0; }
+  .tibia-pack-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-y: auto; min-height: 104px; scrollbar-width: thin; }
+  .game-side .tibia-pack { min-height: 150px; }
+  /* What one knows of an item takes the whole width, and what can be done with it stands under it. */
+  .game-side .tibia-action-bar { flex: none; flex-direction: column; align-items: stretch; gap: 6px; max-height: 190px; overflow-y: auto; scrollbar-width: thin; }
+  .game-side .tibia-action-bar > * { min-width: 0; width: auto; }
+  .game-side .tibia-action-bar .btn { flex: 1 1 auto; }
   .game-side .stat-pills { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
   .game-side .stat-pill { padding: 3px 1px; gap: 2px; }
   .game-side .stat-pill .skill-icon { display: none; }
@@ -247,9 +252,11 @@
 }
 
 /* Laptops are short: the corners give the room to the world. */
-@media (min-width: 1000px) and (max-height: 760px) {
+@media (min-width: 1000px) and (max-height: 860px) {
   .log-panel { height: 92px; }
+  .tibia-equip-grid { grid-template-columns: repeat(6, 38px); }
   .mini-map canvas { max-height: 118px; }
+  .game-side-left { max-height: calc(100dvh - 272px); }
 }
 
 /* A tablet lying down is as wide as a computer but has no keys: the arrows come back over the world. */

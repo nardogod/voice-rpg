@@ -80,7 +80,7 @@ check(later.out.some((event) => event.kind === "aid" && event.to === "kina"), "a
 check(giftOf(ARTS.guardian_00, "guardian") === null && giftOf(ARTS.vita, "guardian") === null && giftOf(ARTS.vita, "classic")?.heal === 0.24, "only healers can do it");
 check(shareAid({ kind: "aid", art, share: 0.2, reach: 8, focus: "kina" }, "me", healer, mates)[0].amount === 30, "the chosen friend gets half as much again of what heals all");
 const guard = trailArts("classic", 1);
-check(guard.filter(({ power }) => power <= 0.5).length === 8 && guard.filter(({ fx }) => fx.shield || fx.guard).length >= 4, "the trail of Protection is about defence", guard.map(({ name, power }) => `${name} ${power}`));
+check(guard.filter(({ power }) => power <= 0.5).length === 8 && guard.filter(({ fx }) => fx.shield || fx.guard || fx.aegis).length >= 4, "the trail of Protection is about defence", guard.map(({ name, power }) => `${name} ${power}`));
 check(nextFriend(["a", "b"], null) === "a" && nextFriend(["a", "b"], "a") === "b" && nextFriend(["a", "b"], "b") === null, "one key goes through the friends");
 
 // One monster, one owner

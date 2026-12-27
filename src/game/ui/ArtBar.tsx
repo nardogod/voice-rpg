@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
+import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { blockChance } from "../battle/might";
@@ -40,7 +40,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
         const share = Math.max(rest / (art.wait * 1000), pause > rest ? pause / BREATH : 0);
         return (
           <button key={slot} type="button" className={`art-slot${art.slot > HEAL_SLOT ? " is-rare" : ""}${rest > 0 ? " is-waiting" : ""}${game.player.mana < cost ? " is-dry" : ""}${wanted === art.id ? " is-wanted" : ""}`} data-testid={`art-${slot + 1}`}
-            title={`${art.name}: ${art.text[lang]} (${shapeName(art, lang)}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
+            title={`${art.name}: ${textOf(art, lang)} (${shapeName(art, lang)}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
             <kbd>{key}</kbd>
             <span className="art-face">
               <ArtIcon id={art.id} size={40} />

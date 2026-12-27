@@ -1,3 +1,4 @@
+import { boon, worn, type Folk } from "./auras";
 import * as THREE from "three";
 import { ARTS, isGrand, type Art } from "../battle/arts";
 import { battleOf, type Battle } from "../battle/state";
@@ -31,6 +32,9 @@ export class Magic {
   /** Flashes of light for the map of light: they also brighten the night. */
   lights: { x: number; y: number; radius: number; color: string; until: number; from: number; power: number }[] = [];
   hero = { x: 0, z: 0 };
+  /** Everybody in the picture and what is at work on them: "me", and the friends as `p` and their name in the room. */
+  readonly folk = new Map<string, Folk>();
+  readonly domes = new Set<string>();
   /** Where somebody is drawn right now, while walking between two tiles. */
   spotOf: (uid: string) => Vec | null = () => null;
   private now = 0;
@@ -43,7 +47,7 @@ export class Magic {
   light(x: number, y: number, radius: number, color: string, ms = 350, power = 1): void { this.lights.push({ x, y, radius, color, from: this.now, until: this.now + ms, power }); }
   quake(much: number): void { this.shake = Math.min(0.5, Math.max(this.shake, much)); }
   /** True every so many seconds, for whatever keeps going. */
-  private every(key: string, seconds: number, now: number): boolean { if ((this.beats.get(key) ?? 0) > now) return false; this.beats.set(key, now + seconds * 1000); return true; }
+  every(key: string, seconds: number, now: number): boolean { if ((this.beats.get(key) ?? 0) > now) return false; this.beats.set(key, now + seconds * 1000); return true; }
 
   // ---------------------------------------------------------------- blows
 
@@ -379,11 +383,8 @@ export class Magic {
     const on = (at: number | undefined) => at !== undefined && at > now;
     const [x, z] = [this.hero.x, this.hero.z];
     const at: [number, number, number] = [x, 0.05, z];
-    for (const [buff, color] of [["shield", "#8fb4ff"], ["reflect", "#c39bff"]] as const) if (on(buffs[buff]) && this.every(`dome${buffs[buff]}`, 60, now)) { const until = buffs[buff]!; this.shapes.dome(this.hero, 0.95, color, (until - now) / 1000, () => until > Date.now() && this.lastBattle?.buffs[buff] === until); }
-    if (on(buffs.rage)) { some(34, { look: "flame", at, wide: 0.5, rim: true, up: 1.9, life: 0.5, size: 0.42, color: "#ffb05a", color2: "#d01c1c" }); this.light(x, z, 2.4, "#ff5a3c", 90, 0.5); }
-    if (on(buffs.haste)) some(26, { look: "streak", at: [x, 0.2, z], wide: 0.55, tall: 0.9, up: 1.4, swirl: 9, life: 0.35, size: 0.4, aim: true, color: "#fff6c0", color2: "#ffd84a" });
-    if (on(buffs.undying)) { some(30, { look: "flame", at, wide: 0.7, rim: true, up: 2.6, swirl: 3, life: 0.6, size: 0.6, color: "#ffd24a", color2: "#ff5a1c" }); this.light(x, z, 3, "#ff8a3c", 90, 0.7); }
-    if (on(buffs.regen)) some(12, { look: "cross", at, wide: 0.5, up: 1.6, life: 0.8, size: 0.2, color: "#d8ffd8", color2: "#4ad070" });
+    for (const [key, who] of this.folk) worn(this, key, who, now, dt);
+    for (const id of this.domes) { const buff = id.endsWith("shield") ? "shield" : "reflect"; if (!this.folk.get(id.slice(0, -buff.length))?.auras.has(buff)) this.domes.delete(id); }
     if (on(buffs.next)) some(18, { look: "star", at: [x, HAND, z], wide: 0.3, life: 0.35, size: 0.3, spin: 3, color: "#ffffff", color2: "#ffd45a" });
     if (on(buffs.hide)) some(16, { look: "smoke", at, wide: 0.5, up: 0.8, life: 0.8, size: 0.7, color: "#2a1c40", solid: true });
     if (on(battle.curses.root)) some(16, { look: "leaf", at, wide: 0.5, rim: true, up: 0.4, life: 0.5, size: 0.24, color: "#5a8a3c", solid: true });
@@ -430,6 +431,7 @@ export class Magic {
       }
       else if (e.kind === "bolt") { if (e.ms > 0) this.shot(e.from, e.to, e.ms, e.element, e.color || PALE[e.element][0], e.art ? ARTS[e.art] : undefined); else if (e.color === "") { const a = Math.atan2(e.to.x - e.from.x, e.to.y - e.from.y); this.shapes.after(0.08, () => this.shapes.cut(e.to.x - Math.sin(a) * 0.35, 0.8, e.to.y - Math.cos(a) * 0.35, a, 0.8, 2.2, "#ffd8c8", 0.2, 1.3, 0.5)); } }
       else if (e.kind === "work") this.work(e);
+      else if (e.kind === "boon") boon(this, this.folk.get(!e.to || e.to === "me" ? "me" : `p${e.to}`) ?? { x: e.x, z: e.y }, e.gifts, Boolean(e.heal));
       else if (e.kind === "swing") { const { x, z } = e.from ? { x: e.from.x, z: e.from.y } : this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
       else if (e.kind === "ground") {
         if (e.foe && e.ms > 300) this.shapes.warn(e.shape, e.x, e.y, e.angle, e.reach, e.ms, e.color);

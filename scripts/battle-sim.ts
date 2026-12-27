@@ -84,6 +84,8 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
       if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);
       if (a.shape === "back") return near > 0 && p.hp < p.maxHp * 0.6;
       if (e.undying) return p.hp < p.maxHp * 0.3;
+      if (e.might || e.aegis) return !lasts(b.buffs[e.might ? "might" : "aegis"], now + 2000) && near > 0;
+      if (e.flow) return !lasts(b.buffs.flow, now) && p.hp < p.maxHp * 0.85;
       if (e.shield || e.reflect || e.regen) return p.hp < p.maxHp * 0.8 && near > 0;
       if (e.hide) return p.hp < p.maxHp * 0.3;
       if (e.pay) return p.hp > p.maxHp * 0.6;

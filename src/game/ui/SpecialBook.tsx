@@ -1,4 +1,4 @@
-import { LEGEND_SLOT, PRICE, SOLD_SLOT, SPECIALS } from "../battle/arts";
+import { textOf, LEGEND_SLOT, PRICE, SOLD_SLOT, SPECIALS } from "../battle/arts";
 import { shapeName } from "../battle/look";
 import { npcName, questById, questStatus } from "../adventure/story";
 import { ArtIcon } from "../art/spellIcons";
@@ -21,7 +21,7 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { 
         <span>
           <strong>{art.name}</strong>
           <em>{pt ? "Nível" : "Level"} {level} · {shapeName(art, lang)} · {Math.round(player.maxMana * PRICE[art.slot])} MP · {art.wait} s</em>
-          <span>{art.text[lang]}</span>
+          <span>{textOf(art, lang)}</span>
           {mine ? (
             <span className="art-rank">
               {worn.includes(art.id) ? <b className="art-grand">{pt ? "em uso" : "in use"}</b> : <button type="button" className="btn btn-compact" data-testid={`wear-${art.id}`} disabled={fighting} onClick={() => onSpecial(art.id, false)}>{pt ? "Usar esta" : "Use this one"}</button>}

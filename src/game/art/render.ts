@@ -27,7 +27,7 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { battleOf, formOf, type Zone } from "../battle/state";
+import { blessingsOf, battleOf, formOf, type Zone } from "../battle/state";
 import { ARTS, FORMS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
 import type { Block, Look, Plant } from "../art3d/figure";
@@ -1326,6 +1326,7 @@ export function renderDeep(
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
+  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall) }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [] }))];
   world.mateAt = peersAt.find(({ peer }) => peer.id === chosen().friend)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));

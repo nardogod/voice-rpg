@@ -2,7 +2,7 @@ import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, MAX_RANK, RANK_COST, STYLES, specialOf, trailArts } from "../../game/battle/arts";
 import { aimAt, cast, nextTarget, type Happening } from "../../game/battle/engine";
-import { artPoints, battleOf, CALM, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
+import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
 import { MONSTERS, STARTER_SPELL } from "../../game/content/data";
@@ -191,4 +191,4 @@ export function castOther(ctx: ActionContext, action: ActionOf<"spell">): GameSt
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
 /** Nothing of a fight goes along to the next life or the next place. */
-export const atPeace = (state: GameState): GameState => ({ ...state, activeMonsterUid: null, battle: { ...CALM, ready: battleOf(state).ready } });
+export const atPeace = (state: GameState): GameState => ({ ...state, activeMonsterUid: null, battle: { ...CALM, ready: battleOf(state).ready, buffs: state.player.dead ? {} : Object.fromEntries(LASTING.flatMap((buff) => (battleOf(state).buffs[buff] ? [[buff, battleOf(state).buffs[buff]]] : []))) } });

@@ -1,4 +1,4 @@
-import { battleOf, formOf } from "../../game/battle/state";
+import { blessingsOf, battleOf, formOf } from "../../game/battle/state";
 import { useCallback } from "react";
 import { outsideOf } from "../../game/adventure/crawl";
 import { fxDuration } from "../../game/art/fx";
@@ -116,6 +116,7 @@ export function useFeedback(app: State) {
         name: state.profileName,
         afk: state.hunt !== null,
         form: formOf(battleOf(state), Date.now()) ? battleOf(state).form?.id : undefined,
+        auras: blessingsOf(battleOf(state), Date.now()),
       }),
     );
   }, [publishMmo]);

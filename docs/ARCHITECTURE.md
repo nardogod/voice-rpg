@@ -608,3 +608,5 @@ Phones use the classic picture and never download the models.
 ## The computer screen
 
 From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `WIDEST` keeps a very wide screen from seeing farther) and the panels lie over it: `corner-map`, `corner-talk`, `corner-target`, the bar at the bottom and the pack (`packOpen`). The friend one has chosen lives in `src/game/online/chosen.ts`; what a healer's spell does on a friend is `FRIENDLY` in `battle/arts.ts`.
+
+`src/game/online/spoils.ts` divides what a monster leaves among the party: the killer rolls once, the parts travel in `monster_kill`, and `turnsRef` counts whose turn it is. The long blessings are the buffs `might`, `aegis` and `flow` (`LASTING` in `battle/state.ts`); `presence.auras` tells friends which ones somebody wears, and `art3d/auras.ts` draws them.

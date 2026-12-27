@@ -1,3 +1,4 @@
+import type { Shares, Turns } from "../../game/online/spoils";
 import type { MonsterKillPacket } from "../../game/online/multiplayer";
 import type { Claim, Rest, SharedPacket } from "../../game/online/sharedWorld";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
@@ -117,6 +118,9 @@ export function useGameState() {
   const claimsRef = useRef(new Map<string, Claim>());
   /** What this player told of each death, to say it again to whoever missed it, and when each monster was last struck here. */
   const killsRef = useRef(new Map<string, MonsterKillPacket>());
+  /** What is to be told of the parts of each monster, and how many turns everybody of the party has had. */
+  const spoilsRef = useRef(new Map<string, { shares: Shares; turns: Turns }>());
+  const turnsRef = useRef<Turns>({});
   const blowsRef = useRef(new Map<string, number>());
   const sharedInboxRef = useRef<(packet: SharedPacket) => void>(() => undefined);
   const exploreStepsRef = useRef(0);
@@ -192,6 +196,8 @@ export function useGameState() {
     goneRef,
     killsRef,
     blowsRef,
+    spoilsRef,
+    turnsRef,
     claimsRef,
     sharedInboxRef,
     ttsFallbackRef,

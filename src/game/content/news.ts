@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-blessings",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Bênçãos longas e loot dividido", en: "Long blessings and shared loot" },
+    groups: [
+      {
+        title: { pt: "Curandeiro", en: "Healer" },
+        lines: {
+          pt: ["Bênçãos de verdade: Selo dá 20% mais dano e Égide 20% menos dano ao grupo todo por 1 minuto. Fênix faz a vida voltar por 30 segundos.", "Cada ponto na magia deixa a bênção mais longa: no grau 5, Selo e Égide duram 3 minutos.", "As curtas e fortes também duram mais, e crescem com os pontos: Barreira, Convicção, Bálsamo, Pureza e Amparo.", "As bênçãos atravessam portas, viagens e o fim da luta. Só a morte tira.", "Cada bênção tem a sua luz em volta de quem está com ela, e todos veem: laranja é força, azul é defesa, verde é vida."],
+          en: ["True blessings: Seal gives the whole party 20% more damage and Aegis 20% less damage taken for 1 minute. Phoenix brings health back for 30 seconds.", "Each point in the spell makes the blessing longer: at rank 5, Seal and Aegis last 3 minutes.", "The short, strong ones last longer too, and grow with the points: Barrier, Conviction, Balm, Purity and Shelter.", "Blessings live through doors, journeys and the end of a fight. Only death takes them.", "Every blessing has its own light around whoever wears it, and everybody sees it: orange is strength, blue defence, green life."],
+        },
+      },
+      {
+        title: { pt: "Loot em grupo", en: "Loot in a party" },
+        lines: {
+          pt: ["O loot de cada monstro é um só, dividido entre quem do grupo está a até 10 passos. Ouro e poções vão metade para cada um.", "De um item único, um pega este, o outro pega o próximo. Equipamento, poções e materiais têm vez separada.", "O narrador mostra o que cada um recebeu."],
+          en: ["What a monster leaves is there once, shared among the party within 10 steps. Gold and potions are split evenly.", "Of a single item, one takes this and the other takes the next. Gear, potions and materials each have their own turns.", "The narrator tells what each one got."],
+        },
+      },
+      {
+        title: { pt: "Consertos", en: "Fixes" },
+        lines: {
+          pt: ["O personagem mostra o capacete que você está usando, em qualquer classe: elmo, capuz, chapéu ou gorro de couro.", "Na Bolsa, a descrição do item não fica mais espremida nem esconde os outros itens."],
+          en: ["The character shows the headgear you wear, in any calling: helmet, hood, hat or leather cap.", "In the Bag, what is told of an item is no longer squeezed and no longer hides the others."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-whole-page",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "O mundo na tela inteira", en: "The world on the whole page" },

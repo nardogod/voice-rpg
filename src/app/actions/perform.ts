@@ -54,7 +54,7 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     const bar = sanitizeBar(action.bar);
     return { ...ctx.prev, player: { ...ctx.prev.player, progress: bar ? { ...rest, bar } : rest } };
   }
-  if (action.type === "respawn") return atPeace(respawn(ctx));
+  if (action.type === "respawn") return { ...atPeace(respawn(ctx)), battle: { ...atPeace(ctx.prev).battle!, buffs: {} } };
   if (action.type === "crawl_fallen") return friendStruck(ctx, action);
   if (action.type === "pack_fallen") return packFell(ctx, action);
   if (action.type === "crawl_seal") return crawl(ctx, action);

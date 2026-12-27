@@ -119,7 +119,8 @@ export function useSharedWorld(app: State & Feedback) {
     }
     if ((packet.run ?? "") !== placeOf(state)) return;
     if (packet.type === "show") {
-      show3d(packet.events);
+      // A blessing names who it is for; without a name it is for whoever sent it.
+      show3d(packet.events.map((event) => (event.kind === "boon" ? { ...event, to: event.to === me ? "me" : event.to ?? packet.id } : event)));
       for (const event of packet.events) if (event.kind === "number") pushFx(event.x, event.y, event.text, event.color, event.splat);
       return;
     }

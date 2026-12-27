@@ -1,3 +1,4 @@
+import type { Pool } from "./online/spoils";
 import type { Battle } from "./battle/state";
 export type Lang = "pt" | "en";
 export type VocationId = "knight" | "mage" | "healer" | "archer";
@@ -910,7 +911,7 @@ export type GameAction =
   | { type: "crawl_seal" }
   /** A monster of the group fell to somebody else. */
   | { type: "crawl_fallen"; uid: string }
-  | { type: "pack_fallen"; uid: string }
+  | { type: "pack_fallen"; uid: string; share: Pool; rare?: boolean }
   | { type: "crawl_quit" }
   | { type: "kaitar" }
   | { type: "auto_attack" }

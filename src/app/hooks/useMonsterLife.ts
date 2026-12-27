@@ -12,12 +12,14 @@ import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
 import { randInt, inSight } from "../../game/helpers";
 import { newsOf, type MonsterKillPacket, type RemotePeer } from "../../game/online/multiplayer";
+import { chebyshev } from "../../game/combat/combat";
+import { SPOILS_RADIUS, divide, honest, type Pool } from "../../game/online/spoils";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
 import { lessonText } from "../../game/player/mastery";
-import { MATERIALS, recordKill, studiedLuck } from "../../game/player/progress";
+import { MATERIALS, MATERIAL_DROPS, recordKill, studiedLuck } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
 import type { ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState, Haul } from "../../game/types";
 import type { State } from "./useGameState";
@@ -29,7 +31,7 @@ const RESPAWN_MS = 90_000;
 /** What happens when a monster falls, and how it comes back. */
 export function useMonsterLife(app: State & Feedback & SharedWorld) {
   const {
-    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, gameRef, goneRef, killsRef, blowsRef, bury,
+    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, gameRef, goneRef, spoilsRef, turnsRef, killsRef, blowsRef, bury,
     contributorsRef, creditedKillsRef, toldRef, felledRef, pushFx, publishMmo, nextPacketId,
   } = app;
 
@@ -39,8 +41,8 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     monsters: MapMonster[],
     quests: QuestState[],
     curLang: Lang,
-    /** Struck down by a friend of the party: the same prize, and the friend brings it back. */
-    byFriend = false,
+    /** Struck down by a friend of the party: the experience is the same, and of what it left this is the part of this player. */
+    byFriend?: Pool,
   ): {
     player: PlayerState;
     monsters: MapMonster[];
@@ -53,7 +55,6 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     const tpl = MONSTERS[monster.templateId];
     // In a group everybody works out the same loot, whoever strikes last.
     const shared = player.run?.group ? groupDrops(monster) : null;
-    const goldGain = shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster);
     const startLevel = player.level;
     const partyMembers = partyRef.current.memberIds
       .filter((id) => id !== playerIdRef.current)
@@ -66,7 +67,32 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     );
     const xpGain = partyXpWithBonus(tpl.xp * payOf(monster), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
     const before = player.progress.materials;
-    const journey = recordKill(player, tpl.id, curLang, !player.run, monster.rare ? RARE.kills : 1);
+    const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
+    // A rare one always leaves the best it has.
+    const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
+    // Whoever takes hides learns from every one, but there is only one hide to take.
+    const skinned = skin(player, tpl.id, curLang);
+    player = skinned.player;
+    let mine: Pool;
+    let split = "";
+    if (byFriend) mine = honest(byFriend, tpl.id, payOf(monster));
+    else {
+      const stuff = MATERIAL_DROPS[tpl.id];
+      const materials = [...(player.run || !stuff ? [] : [stuff]), ...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)] as [MaterialId, number][];
+      mine = { gold: shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster), items: shared ? [] : rollDrops(tpl.id, luck, Math.random, best), materials };
+      // Everybody of the party who stood by or struck it has a part. Nothing is there twice.
+      const sharers = player.run ? [] : partyMembers.filter((peer) => peer.hp > 0 && !peer.afk && (chebyshev(peer.x, peer.y, monster.x, monster.y) <= SPOILS_RADIUS || contributorsRef.current[monster.uid]?.has(peer.id)));
+      if (sharers.length > 0) {
+        const { shares, turns } = divide(mine, [playerIdRef.current, ...sharers.map((peer) => peer.id)], turnsRef.current);
+        turnsRef.current = turns;
+        spoilsRef.current.set(monster.uid, { shares, turns });
+        mine = shares[playerIdRef.current];
+        const name = (id: string) => ITEMS[id][curLang === "pt" ? "namePt" : "name"];
+        split = sharers.map((peer) => `${peer.name}: ${[`${shares[peer.id].gold} ${curLang === "pt" ? "de ouro" : "gold"}`, ...shares[peer.id].items.map(({ itemId, qty }) => `${qty > 1 ? `${qty} ` : ""}${name(itemId)}`)].join(", ")}`).join(" · ");
+      }
+    }
+    const goldGain = mine.gold;
+    const journey = recordKill(player, tpl.id, curLang, false, monster.rare ? RARE.kills : 1);
     player = journey.player;
     let nextXp = player.xp + xpGain + journey.xp;
     let nextLevel = player.level;
@@ -92,11 +118,8 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     const taught = lessonText(player, tpl.xp, curLang);
     if (taught) lootLines.push(`${curLang === "pt" ? "Maestria" : "Mastery"}: ${taught}.`);
 
-    // A rare one always leaves the best it has.
-    const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
-    const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
     const haul: Haul["items"] = [];
-    for (const { itemId, qty, chance } of shared ? [] : rollDrops(tpl.id, luck, Math.random, best)) {
+    for (const { itemId, qty, chance } of mine.items) {
       const item = ITEMS[itemId];
       if (inRun) {
         for (let i = 0; i < qty; i += 1) forChest.push(item);
@@ -112,9 +135,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     }
     // Materials are told together with the rest of the loot, below.
     lootLines.push(...journey.lines.filter((line) => !line.startsWith("+")));
-    const skinned = skin(player, tpl.id, curLang);
-    player = skinned.player;
-    const extras: [MaterialId, number][] = [...(skinned.got ? [skinned.got] : []), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)];
+    const extras = mine.materials;
     lootLines.push(...skinned.lines);
     if (extras.length > 0) {
       const materials = { ...player.progress.materials };
@@ -124,7 +145,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       player = { ...player, progress: { ...player.progress, materials } };
     }
     // Now and then somebody carried a piece of an old map.
-    if (!inRun && Math.random() < (tpl.boss || monster.rare ? 0.5 : 0.03)) {
+    if (!inRun && Math.random() < (tpl.boss || monster.rare ? 0.5 : 0.03) / (byFriend || split ? 2 : 1)) {
       const piece = addPiece(player, Math.random, curLang);
       player = piece.player;
       lootLines.push(piece.line);
@@ -136,6 +157,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       ...haul.map(({ itemId, qty, inBag }) => `${qty > 1 ? `${qty} ` : ""}${curLang === "pt" ? ITEMS[itemId].namePt : ITEMS[itemId].name}${inBag ? "" : curLang === "pt" ? " (no chão)" : " (on the ground)"}`),
     ];
     if (got.length > 0) lootLines.push(curLang === "pt" ? `Loot de ${mName}: ${got.join(", ")}.` : `Loot of ${mName}: ${got.join(", ")}.`);
+    if (split) lootLines.push(`${curLang === "pt" ? "Dividido" : "Shared"} · ${split}.`);
     if (!inRun) player = { ...player, haul: { templateId: tpl.id, rare: monster.rare === true, gold: goldGain, materials: gained, items: haul, x: player.x, y: player.y } };
     if (inRun) {
       const counted = recordCrawlKill(player, monster, goldGain, forChest, curLang);
@@ -239,7 +261,9 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
         felledRef.current.set(before.uid, Date.now());
         delete contributorsRef.current[before.uid];
         const rest = goneRef.current.get(before.uid);
-        const kill: MonsterKillPacket = { type: "monster_kill", ...(rest ? { back: Math.max(0, Math.round(rest.at - Date.now())), rare: rest.rare } : {}), packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() };
+        const spoils = spoilsRef.current.get(before.uid);
+        spoilsRef.current.delete(before.uid);
+        const kill: MonsterKillPacket = { type: "monster_kill", ...spoils, ...(rest ? { back: Math.max(0, Math.round(rest.at - Date.now())), rare: rest.rare } : {}), packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() };
         killsRef.current.set(before.uid, kill);
         publishMmo(kill);
         continue;

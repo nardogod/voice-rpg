@@ -6,7 +6,7 @@ import type { GameState, Lang } from "../types";
 
 export interface Buff { id: string; icon: string; pt: string; en: string; left: string; bad?: boolean }
 
-const seconds = (until: number, now: number) => `${Math.ceil((until - now) / 1000)}`;
+const seconds = (until: number, now: number) => { const left = Math.ceil((until - now) / 1000); return left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : String(left); };
 type Row = [id: string, until: number | undefined, icon: string, pt: string, en: string, bad?: boolean];
 const rows = (list: Row[], now: number): Buff[] => list.flatMap(([id, until, icon, pt, en, bad]) => (until && until > now ? [{ id, icon, pt, en, left: seconds(until, now), bad }] : []));
 
@@ -17,6 +17,7 @@ export function buffsOf(game: GameState, now = Date.now()): Buff[] {
   return [
     ...rows([
       ["form", form?.until, "grove_beast", form ? `Forma: ${FORMS[form.id].names.pt}` : "", form ? `Form: ${FORMS[form.id].names.en}` : ""],
+      ["might", b.might, "glory", "Força: 20% mais dano", "Strength: 20% more damage"], ["aegis", b.aegis, "bastion", "Defesa: 20% menos dano", "Defence: 20% less damage"], ["flow", b.flow, "renew", "A vida volta aos poucos", "Health keeps coming back"],
       ["shield", b.shield, "guard", "Proteção", "Guard"], ["reflect", b.reflect, "mirror_wall", "Devolve dano", "Reflects damage"], ["rage", b.rage, "battle_cry", "Dano maior", "More damage"],
       ["haste", b.haste, "quick_hands", "Mais rápido", "Faster"], ["undying", b.undying, "last_breath", "Não morre", "Cannot die"], ["regen", b.regen, "renew", "Regeneração", "Regeneration"],
       ["hide", b.hide, "vanish", "Escondido", "Hidden"], ["next", b.next, "steady_aim", "Próximo golpe forte", "Next blow is heavy"],
