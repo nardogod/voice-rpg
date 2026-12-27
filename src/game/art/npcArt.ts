@@ -54,6 +54,13 @@ export function npcSitting(id: NpcId, frame: number): Sitting {
   return heroSitting(gear, "south", frame % 2 ? "breathe" : "idle", 0, BODIES[id], id === "aldemar" ? "ghost" : undefined);
 }
 
+/** The same people for the scene, where they have a body. */
+export function npcWho(id: NpcId): { gear: EquipmentState; body: Body; cape: number; ghost?: string } {
+  let gear = worn.get(id);
+  if (!gear) worn.set(id, (gear = OUTFITS[id]()));
+  return { gear, body: BODIES[id], cape: 0, ...(id === "aldemar" ? { ghost: "#8ac8ff" } : {}) };
+}
+
 const canvases = new Map<string, HTMLCanvasElement>();
 export function npcSprite(id: NpcId, frame: number): HTMLCanvasElement {
   if (cast.on) return sit(npcSitting(id, frame));

@@ -4,6 +4,9 @@ import { LEAN } from "../art/lens";
 import { isWhole, tallOf, wideOf } from "../art/sprite";
 import { UNSEEN, inked, shadeOf } from "./materials";
 import { QUAD, SUNWARD } from "./land";
+import type { Body } from "../art/figures/dress";
+import type { EquipmentState } from "../types";
+import type { Thing } from "./things";
 
 /** Carved pictures carry their own shade: they take more of the light of the scene. */
 export const CARVED = 1.7;
@@ -26,9 +29,25 @@ export function textureOf(sprite: HTMLCanvasElement, plain = false): THREE.Textu
   return texture;
 }
 
+/** Somebody with a body: a person by what they wear, or a creature by its name. */
+export type Who = { gear: EquipmentState; body: Body; cape: number; ghost?: string } | { beast: string };
+/** Something that grows, by the name of its model. */
+export interface Plant { name: string; size: number; turn: number; tint?: string; bark?: string }
+
 export interface Look {
   key: string;
-  sprite: HTMLCanvasElement;
+  /** A drawing on a standing sheet, for what has no body: signs, mostly. */
+  sprite?: HTMLCanvasElement;
+  who?: Who;
+  plant?: Plant;
+  thing?: Thing;
+  /** Where it looks, in radians from the south; nothing if it does not matter. */
+  face?: number | null;
+  /** 0 to 1 while a blow comes down, below 0 otherwise. */
+  strike?: number;
+  cast?: boolean;
+  /** Struck down, and lying there. */
+  down?: boolean;
   /** The tile it stands on, with parts of a tile while it walks. */
   x: number;
   y: number;
@@ -66,7 +85,7 @@ export class Figure3 {
     this.foot.renderOrder = 4;
     this.group.add(this.seen, this.shade, this.foot);
   }
-  wear({ sprite, x, y, size = 1, flash = 0, gold, alpha = 1, lift = 0, tilt = 0, flat }: Look): void {
+  wear({ sprite, x, y, size = 1, flash = 0, gold, alpha = 1, lift = 0, tilt = 0, flat }: Look & { sprite: HTMLCanvasElement }): void {
     const map = textureOf(sprite);
     if (map !== this.map) { this.map = map; this.seen.material.map = map; this.shade.customDepthMaterial = shadeOf(map); }
     // A finished picture brings its own shadows and its own outline, so it only needs the light.

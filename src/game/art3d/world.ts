@@ -1,12 +1,16 @@
 import * as THREE from "three";
 import { MAP_H, MAP_W, VIEW_H, VIEW_W, hasSky, isRoom, isTurned } from "../content/data";
 import { daylight } from "../player/light";
-import { objectSprite } from "../art/props";
+import { isOpenNow } from "../art/props";
 import { lens, rowsSeen, TILT } from "../art/lens";
 import { view } from "../art/render";
 import type { Happening } from "../battle/engine";
 import type { GameState } from "../types";
+import { Body3, isReady, type Plan } from "./body";
 import { Figure3, type Block, type Look } from "./figure";
+import { dressPlan, monsterPlan } from "./plans";
+import { Stand3 } from "./stand";
+import { thingOf } from "./things";
 import { BEYOND, SEA, parcel, type Parcel } from "./land";
 import { Magic } from "./magic";
 import { climateAt } from "../art/grim";
@@ -21,13 +25,16 @@ export class World3 {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 1, 160);
-  private readonly sky = new THREE.HemisphereLight(0xffffff, 0x6a6078, 2);
+  private readonly sky = new THREE.HemisphereLight(0xf4f8ff, 0x7c6c58, 2);
   private readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
   private readonly flares = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 9, 1.4));
   private readonly sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), SEA);
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly parcels = new Map<string, Parcel & { used: number }>();
   private readonly figures = new Map<string, Figure3>();
+  private readonly bodies = new Map<string, Body3>();
+  private readonly fallen: Body3[] = [];
+  private readonly stands = new Map<string, Stand3>();
   private readonly blocks = new Map<string, THREE.Mesh>();
   private last = 0;
   /** How grim the place is, 0 to 1; it turns slowly as one walks out of it. */
@@ -104,7 +111,7 @@ export class World3 {
       }
       piece.used = now;
       piece.group.visible = true;
-      if (this.frame % 12 === 0 || this.frame < 30) piece.settle();
+      for (const tuft of piece.lawn) tuft.visible = this.grade < 2;
       seen.push(piece);
     }
     for (const [key, piece] of this.parcels) {
@@ -114,6 +121,21 @@ export class World3 {
     }
     return seen;
   }
+
+  /** What somebody looks like. */
+  private planOf(who: NonNullable<Look["who"]>): Plan | null { return "beast" in who ? monsterPlan(who.beast) : dressPlan(who.gear, who.body, who.cape, who.ghost); }
+  private move(look: Look, dt: number): void {
+    const plan = this.planOf(look.who!);
+    if (!plan || !isReady(plan)) return;
+    let body = this.bodies.get(look.key);
+    if (body && (body.key !== plan.key || (body.fallen >= 0 && !look.down))) { this.scene.remove(body.group); body.drop(); body = undefined; }
+    if (!body) { body = new Body3(plan); this.bodies.set(look.key, body); this.scene.add(body.group); }
+    body.stamp = this.frame;
+    if (look.down) { body.fall(Math.min(dt, Math.max(0, 1.7 - body.fallen))); return; }
+    body.step({ x: look.x, y: look.y, face: look.face ?? null, strike: look.strike ?? -1, cast: look.cast, flash: look.flash ?? 0, gold: Boolean(look.gold), alpha: look.alpha ?? 1, lift: look.lift }, dt);
+  }
+  /** How high somebody stands in the picture, in tiles, for what is written over their heads. */
+  highOf(key: string): number { return this.bodies.get(key)?.high ?? 1.4; }
 
   draw(state: GameState, looks: Look[], blocks: Block[], hero: { x: number; y: number }, target: { x: number; y: number } | null, now: number, fresh: readonly Happening[]): void {
     const dt = Math.min(0.06, Math.max(0.001, (now - this.last) / 1000));
@@ -147,17 +169,31 @@ export class World3 {
     for (const piece of pieces) for (const pane of piece.panes) pane.visible = piece.grim || night || day < 0.95;
 
     const all = [...looks];
-    for (const piece of pieces) for (const { tile, x, y } of piece.live) {
-      const sprite = objectSprite(tile, x, y, now);
-      if (sprite) all.push({ key: `t${x},${y}`, sprite, x, y: y + (tile === "cave_wall" ? 0.42 : 0.1), flat: tile === "stairs_up" || tile === "stairs_down" || tile === "slab" });
-    }
+    for (const piece of pieces) for (const { tile, x, y } of piece.live) { const thing = thingOf(tile, x, y, isOpenNow(tile, x, y)); if (thing) all.push({ key: `t${x},${y}`, thing, x, y: y + (tile === "cave_wall" ? 0.5 : 0) }); }
     for (const look of all) {
-      let figure = this.figures.get(look.key);
-      if (!figure) { figure = new Figure3(look.sprite); this.figures.set(look.key, figure); this.scene.add(figure.group); }
-      figure.stamp = this.frame;
-      figure.wear(look);
+      if (look.who) this.move(look, dt);
+      else if (look.thing || look.plant) {
+        let stand = this.stands.get(look.key);
+        if (!stand) { stand = new Stand3(); this.stands.set(look.key, stand); this.scene.add(stand.group); }
+        stand.stamp = this.frame;
+        stand.wear(look, now);
+      } else if (look.sprite) {
+        let figure = this.figures.get(look.key);
+        if (!figure) { figure = new Figure3(look.sprite); this.figures.set(look.key, figure); this.scene.add(figure.group); }
+        figure.stamp = this.frame;
+        figure.wear({ ...look, sprite: look.sprite });
+      }
     }
     for (const [key, figure] of this.figures) if (figure.stamp !== this.frame) { this.scene.remove(figure.group); figure.drop(); this.figures.delete(key); }
+    for (const [key, stand] of this.stands) if (stand.stamp !== this.frame) { this.scene.remove(stand.group); stand.drop(); this.stands.delete(key); }
+    for (const [key, body] of this.bodies) {
+      if (body.stamp === this.frame) continue;
+      this.bodies.delete(key);
+      // Whoever is gone from the world fell; whoever only left the picture did not.
+      const dead = key.startsWith("m") && !state.monsters.some((m) => `m${m.uid}` === key && m.hp > 0);
+      if (dead) this.fallen.push(body); else { this.scene.remove(body.group); body.drop(); }
+    }
+    for (let i = this.fallen.length - 1; i >= 0; i -= 1) { const body = this.fallen[i]; if (!body.fall(dt)) { this.scene.remove(body.group); body.drop(); this.fallen.splice(i, 1); } }
 
     const kept = new Set(blocks.map((block) => block.key));
     for (const { key, shape, x, y, turn = 0, size = 1, shake = 0 } of blocks) {
@@ -200,11 +236,13 @@ export class World3 {
     this.camera.lookAt(cx + qx, 0, cz + qy);
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
+    if (this.frame % 5 === 0) (window as unknown as { __gl: unknown }).__gl = { calls: this.renderer.info.render.calls, tris: this.renderer.info.render.triangles, pieces: pieces.length };
   }
 
   drop(): void {
     for (const piece of this.parcels.values()) piece.drop();
     for (const figure of this.figures.values()) figure.drop();
+    for (const body of [...this.bodies.values(), ...this.fallen]) body.drop();
     this.renderer.dispose();
   }
 }

@@ -1,5 +1,4 @@
 import { ITEMS, NPCS, REGIONS, TILE_GRID, sizeOf, stairsAt } from "../content/data";
-import { characterSprite } from "./sprites";
 import { hash } from "./pixelArt";
 import type { Body } from "./figures/dress";
 import type { BranchId, Direction, EquipmentState, ItemDef } from "../types";
@@ -56,7 +55,7 @@ function settle(): Walker[] {
   return out;
 }
 
-export interface Passer { id: string; x: number; y: number; sprite: HTMLCanvasElement }
+export interface Passer { id: string; x: number; y: number; gear: EquipmentState; body: Body; facing: Direction; walks: boolean }
 /** Who is on the street within a part of the land. */
 export function passersBy(near: (spot: { x: number; y: number }) => boolean, wall: number): Passer[] {
   walkers ??= settle();
@@ -70,7 +69,7 @@ export function passersBy(near: (spot: { x: number; y: number }) => boolean, wal
     if (!near(spot)) continue;
     const walks = from.x !== to.x || from.y !== to.y;
     const facing: Direction = walks ? WAYS.find(([, dx, dy]) => dx === to.x - from.x && dy === to.y - from.y)![0] : "south";
-    out.push({ id, ...spot, sprite: characterSprite(gear, facing, walks ? (["stepA", "idle", "stepB", "idle"] as const)[Math.floor((wall + late) / 115) % 4] : Math.floor(wall / 900) % 2 ? "breathe" : "idle", 0, body) });
+    out.push({ id, ...spot, gear, body, facing, walks });
   }
   return out;
 }

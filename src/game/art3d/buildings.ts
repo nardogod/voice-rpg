@@ -1,4 +1,5 @@
 import * as THREE from "three";
+export * as things from "./things";
 import { BRICK, EARTH, PLANK, PLASTER, ROCK, TILE, join } from "./materials";
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);

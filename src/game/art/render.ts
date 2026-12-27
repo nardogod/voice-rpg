@@ -10,8 +10,8 @@ import { drawShadows, type Standing } from "./shadows";
 import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, hasSky, type NpcDef } from "../content/data";
 import { buildItemIcon } from "./itemIcons";
 import { isCityZone } from "../helpers";
-import { npcSprite } from "./npcArt";
-import { passersBy } from "./crowd";
+import { npcSprite, npcWho } from "./npcArt";
+import { passersBy, type Passer } from "./crowd";
 import { SHOPS } from "../content/shops";
 import { chairSprite, signSpot, signSprite } from "./signs";
 import { QUEST_ITEMS, hasGateKey, isGone, npcMark, visibleSpots } from "../adventure/story";
@@ -27,9 +27,8 @@ import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
 import { battleOf, formOf, type Zone } from "../battle/state";
 import { ARTS, FORMS } from "../battle/arts";
-import type { PresencePacket } from "../online/multiplayer";
 import type { World3 } from "../art3d/world";
-import type { Block, Look } from "../art3d/figure";
+import type { Block, Look, Plant } from "../art3d/figure";
 import { LOOKOUTS, LOST_PAGES, hasFound, riddleOf } from "../adventure/explore";
 import { LINES, LINE_IDS } from "../content/tiers";
 import { WALK_STEP_MS } from "../ui/heldWalk";
@@ -39,7 +38,7 @@ import { drawPixelText } from "./pixelFont";
 import { characterSprite, monsterEyes, monsterSprite, type Body, type Pose } from "./sprites";
 import { GATHER_NODES, NODE_REST_MS, NODE_UNITS, capeTier, nodeReady, tradeSkill, MARK_MS, type GatherNode } from "../player/gathering";
 import { groundCanvas } from "./pixelTiles";
-import { gravestoneSprite, nodeSprite, woodSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
+import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
 import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
 import { getZoneAt, getZoneName } from "../helpers";
@@ -273,11 +272,7 @@ function heroSprite(state: GameState, player: PlayerState, moving: boolean, now:
   if (!form) return { sprite: playerSprite(player, moving, now, blow), size: 1 };
   return { sprite: monsterSprite(form.look, blow >= 0 && blow < 1 ? 2 : frameOf(0, moving, now), lastWest), size: form.size };
 }
-/** A friend may be a beast for a while as well. */
-const peerLook = (peer: PresencePacket, moving: boolean, now: number): { sprite: HTMLCanvasElement; size: number } => {
-  const form = peer.form ? FORMS[peer.form] : null;
-  return form ? { sprite: monsterSprite(form.look, frameOf(1, moving, now), peer.facing === "west"), size: form.size } : { sprite: playerSprite(peerToPlayerState(peer), moving, now), size: 1 };
-};
+const strollerSprite = ({ x, gear, body, facing, walks }: Passer, wall: number) => characterSprite(gear, facing, walks ? (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(wall / 115 + x) % 4] : Math.floor(wall / 900) % 2 ? "breathe" : "idle", 0, body);
 const petSprite = (state: GameState, pet: { look: string; west?: boolean; id: string }, moving: boolean, now: number) =>
   pet.look === "me" ? playerSprite({ ...state.player, facing: pet.west ? "west" : "east" }, moving, now) : monsterSprite(pet.look, frameOf(pet.id.length, moving, now), Boolean(pet.west));
 
@@ -664,6 +659,9 @@ const struck = new Map<string, number>();
 /** What the hand holds while working. */
 const toolItem = (id: string, primary: string, accent: string): ItemDef => ({ id, name: "", namePt: "", kind: "weapon", weight: 0, value: 0, weaponFamily: "axe", visual: { shape: "axe", palette: { primary, secondary: "#7a4f33", accent } }, aliases: [] });
 const TOOLS: Record<string, ItemDef> = { woodcutting: toolItem("hand_hatchet", "#c8d2dc", "#ffffff"), mining: toolItem("hand_pick", "#8d95a3", "#d8dee8"), harvesting: toolItem("hand_sickle", "#e0c070", "#fff0b0"), skinning: toolItem("hand_knife", "#c8d2dc", "#ffffff") };
+/** The trees one can fell, and the plants one can cut, each in the colour of what it gives. */
+const FELLED: Record<string, Plant> = { wood: { name: "oak1", size: 0.46, turn: 0, tint: "#f4ffd8" }, oak: { name: "oak3", size: 0.5, turn: 0, tint: "#e89a4c", bark: "#c88a5a" }, ironwood: { name: "pine2", size: 0.5, turn: 0, tint: "#9ab0e8", bark: "#8a7c94" }, amberwood: { name: "birch2", size: 0.32, turn: 0, tint: "#ffc04a", bark: "#d8904c" }, glasswood: { name: "birch1", size: 0.28, turn: 0, tint: "#9cf4f4", bark: "#a0d8d8" } };
+const REAPED: Record<string, Plant> = { fiber: { name: "flower1", size: 0.4, turn: 0, tint: "#c8dcff" }, cotton: { name: "flower2", size: 0.36, turn: 0, tint: "#fffff0" }, sunfiber: { name: "wheatgrass", size: 0.5, turn: 0, tint: "#ffe07a" }, moonfiber: { name: "flower1", size: 0.42, turn: 0, tint: "#a8d0ff" }, voidfiber: { name: "flower2", size: 0.38, turn: 0, tint: "#e08aff" } };
 function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number, looks: Look[], blocks: Block[]): void {
   const ready = nodeReady(state.player, node, wall);
   const dig = state.player.dig?.node === node.id ? state.player.dig : null;
@@ -677,11 +675,11 @@ function nodeLooks(state: GameState, node: GatherNode, wall: number, now: number
     const since = NODE_REST_MS - ((state.player.spent?.[node.id] ?? 0) - wall);
     if (!ready) blocks.push({ key: `s${node.id}`, shape: build3.current?.stump(palette.primary, palette.accent) as Block["shape"], x: node.x, y: node.y, size });
     // It goes over away from whoever cut it, and lies there for a breath.
-    if (ready || since < FALL_MS + 500) looks.push({ key: `d${node.id}`, sprite: woodSprite(node.material, seed), x: node.x + shake * 0.05, y: node.y, size: size * 1.05, tilt: ready ? shake * 0.055 : -(state.player.x <= node.x ? 1 : -1) * Math.min(1, (since / FALL_MS) ** 2) * 1.45, alpha: ready ? 1 : Math.min(1, Math.max(0.02, (FALL_MS + 500 - since) / 400)) });
+    if (ready || since < FALL_MS + 500) looks.push({ key: `d${node.id}`, plant: { ...FELLED[node.material] ?? FELLED.wood, turn: seed * 1.3 }, x: node.x + shake * 0.05, y: node.y, size: 0.72 + size * 0.28, tilt: ready ? shake * 0.055 : -(state.player.x <= node.x ? 1 : -1) * Math.min(1, (since / FALL_MS) ** 2) * 1.45 });
   } else if (node.trade === "mining") {
     const left = !ready ? 0 : dig ? Math.max(1, Math.ceil((dig.left / NODE_UNITS[node.grade]) * 3)) : 3;
     blocks.push({ key: `s${node.id}`, shape: build3.current?.vein(palette.primary, palette.secondary, seed, left) as Block["shape"], x: node.x, y: node.y, size: size * 1.5, turn: seed, shake });
-  } else for (let i = 0; i < 2 + node.grade; i += 1) looks.push({ key: `d${node.id}${i}`, sprite: nodeSprite(node.material), x: node.x + [0, 0.42, -0.4, 0.1][i] + shake * 0.04, y: node.y + [0, 0.2, 0.12, -0.25][i], size: (ready ? 1.1 : 0.4) * (i ? 0.85 : 1) });
+  } else for (let i = 0; i < 2 + node.grade; i += 1) looks.push({ key: `d${node.id}${i}`, plant: { ...REAPED[node.material] ?? REAPED.fiber, turn: seed + i * 2 }, x: node.x + [0, 0.42, -0.4, 0.1][i] + shake * 0.04, y: node.y + [0, 0.2, 0.12, -0.25][i], size: (ready ? 1.1 : 0.4) * (i ? 0.85 : 1) });
 }
 /** The builders of the scene come with it, and it only loads when it is wanted. */
 export const build3: { current: typeof import("../art3d/buildings") | null } = { current: null };
@@ -1029,7 +1027,7 @@ export function renderWorld(
     if (portal && portalAt.y === y) drawPortal(ctx, portalAt, now);
     for (const spot of spots) if (spot.y === y) drawSpot(ctx, spot.itemId, spot.x, spot.y, now);
     for (const npc of people) if (npc.y === y) drawNpc(ctx, npc, now);
-    for (const passer of passers) if (Math.ceil(passer.y) === y) drawStanding(ctx, passer.sprite, passer.x * TILE_PX, passer.y * TILE_PX);
+    for (const passer of passers) if (Math.ceil(passer.y) === y) drawStanding(ctx, strollerSprite(passer, wall), passer.x * TILE_PX, passer.y * TILE_PX);
     for (const stone of state.gravestones ?? []) {
       if (stone.y === y && onScreen(stone) && stone.items.length > 0) drawStanding(ctx, gravestoneSprite(), stone.x * TILE_PX, y * TILE_PX);
     }
@@ -1202,6 +1200,7 @@ const [mx, my] = [x, y - (node.trade === "woodcutting" ? 58 : 18) + Math.sin(now
 }
 
 let drawnUpTo = -1;
+const WAYS_TO: Record<PlayerState["facing"], number> = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 };
 /**
  * The same world in 2.5D. The scene draws the land, the bodies and the magic; this canvas lies over it
  * and carries what has to stay sharp and flat: bars, numbers, marks, bubbles and names.
@@ -1257,13 +1256,15 @@ export function renderDeep(
   const fresh = news.filter((entry) => entry.at > drawnUpTo);
   drawnUpTo = news.length > 0 ? Math.max(drawnUpTo, ...news.map((entry) => entry.at)) : drawnUpTo;
   let [swing, toward] = [-1, STILL];
+  let [conjures, aimed]: [boolean, Shift | null] = [false, null];
+  const striking = new Map<string, { part: number; at: Shift }>();
   const leaning = new Map<string, Shift>();
   for (const { event: e, at } of news) {
     const age = now - at;
     // An axe at a tree comes down like an axe at an orc, and the tree feels it.
-    if (e.kind === "work") { struck.set(`${e.x},${e.y}`, at); if (age < SWING_MS) { swing = age / SWING_MS; toward = lunge(playerAt, e, Math.min(age, LUNGE_MS)); } }
-    if ((e.kind === "swing" || e.kind === "cast") && age < SWING_MS) { swing = age / SWING_MS; const to = e.to; if (to) toward = lunge(playerAt, to, age); }
-    if (e.kind === "bolt" && e.color === "" && age < LUNGE_MS) { const who = monstersAt.find(({ m }) => Math.abs(m.x - e.from.x) + Math.abs(m.y - e.from.y) < 1.2); if (who) leaning.set(who.m.uid, lunge(e.from, e.to, age)); }
+    if (e.kind === "work") { struck.set(`${e.x},${e.y}`, at); if (age < SWING_MS) { swing = age / SWING_MS; aimed = e; conjures = false; toward = lunge(playerAt, e, Math.min(age, LUNGE_MS)); } }
+    if ((e.kind === "swing" || e.kind === "cast") && age < SWING_MS) { swing = age / SWING_MS; conjures = e.kind === "cast"; const to = e.to; aimed = to ?? null; if (to) toward = lunge(playerAt, to, age); }
+    if (e.kind === "bolt" && e.color === "" && age < LUNGE_MS) { const who = monstersAt.find(({ m }) => Math.abs(m.x - e.from.x) + Math.abs(m.y - e.from.y) < 1.2); if (who) { leaning.set(who.m.uid, lunge(e.from, e.to, age)); striking.set(who.m.uid, { part: age / LUNGE_MS, at: e.to }); } }
   }
   const looks: Look[] = [];
   const pain = sting(`me:${state.profileId}`, state.player.hp, now);
@@ -1271,25 +1272,32 @@ export function renderDeep(
   const digging = state.player.dig ? GATHER_NODES.find((node) => node.id === state.player.dig!.node) : undefined;
   const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player;
   const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
-  looks.push({ key: "me", ...heroSprite(state, me, playerAt.moving, now, swing), lift: bob(0, playerAt.moving, now) * (formNow(state, wall) ? 1 : 0), x: playerAt.x + toward.x / TILE_PX + shake(pain), y: playerAt.y + toward.y / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
-  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, ...peerLook(peer, at.moving, now), x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
-  for (const { pet, at } of petsAt) looks.push({ key: pet.id, sprite: petSprite(state, pet, at.moving, now), x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99, lift: (pet.look === "vault_bat" ? 0.5 : 0) + bob(pet.id.length, at.moving, now) });
+  const form = formNow(state, wall);
+  const wearing = (player: PlayerState): Look["who"] => ({ gear: player.equipment, body: bodyOf(player), cape: player.cape ?? capeTier(player) });
+  /** From one spot to another, as an angle from the south. */
+  const angle = (from: Shift, to: Shift) => Math.atan2(to.x - from.x, to.y - from.y);
+  looks.push({ key: "me", who: form ? { beast: form.look } : wearing(me), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], strike: swing, cast: conjures, down: Boolean(state.player.dead), x: playerAt.x + (toward.x * 0.6) / TILE_PX + shake(pain), y: playerAt.y + (toward.y * 0.6) / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
+  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, who: peer.form ? { beast: FORMS[peer.form].look } : wearing(peerToPlayerState(peer)), face: WAYS_TO[peer.facing], x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
+  for (const { pet, at } of petsAt) looks.push({ key: pet.id, who: pet.look === "me" ? wearing(state.player) : { beast: pet.look }, face: pet.west ? -1.2 : 1.2, x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99 });
   for (const { m, at } of monstersAt) {
     const hurt = sting(`m:${m.uid}`, m.hp, now);
     const lean = leaning.get(m.uid) ?? STILL;
-    looks.push({ key: `m${m.uid}`, sprite: monsterSprite(m.templateId, monsterFrame(m, at.moving, now), state.player.x < m.x), x: at.x + lean.x / TILE_PX + shake(hurt), y: at.y + lean.y / TILE_PX, lift: bob(m.uid.length, at.moving, now), flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
+    const blow = striking.get(m.uid);
+    const near = Math.hypot(playerAt.x - at.x, playerAt.y - at.y) < 6;
+    looks.push({ key: `m${m.uid}`, who: { beast: m.templateId }, face: blow ? angle(at, blow.at) : near ? angle(at, playerAt) : null, strike: blow?.part ?? -1, x: at.x + (lean.x * 0.7) / TILE_PX + shake(hurt) * 0.5, y: at.y + (lean.y * 0.7) / TILE_PX, flash: hurt > 0 ? hurt * 0.55 : m.rare ? 0.16 + Math.sin(now / 260) * 0.08 : 0, gold: Boolean(m.rare) && hurt <= 0 });
   }
-  for (const npc of chairs) looks.push({ key: `c${npc.id}`, sprite: chairSprite(), x: npc.x, y: npc.y });
+  const { things } = build3.current!;
+  for (const npc of chairs) looks.push({ key: `c${npc.id}`, thing: things.bench(), x: npc.x, y: npc.y });
   for (const npc of people) { const shop = SHOPS[npc.id]; if (shop) looks.push({ key: `sign${npc.id}`, sprite: signSprite(shop.service), ...signSpot(npc), size: 0.8 }); }
-  for (const npc of people) looks.push({ key: `n${npc.id}`, sprite: npcSprite(npc.id, Math.floor(now / 900 + npc.x) % 2), x: npc.x, y: npc.y, alpha: npc.id === "aldemar" ? 0.72 : 1 });
-  if (isCityZone(state.player.x, state.player.y)) for (const { id, x, y, sprite } of passersBy(onScreen, wall)) looks.push({ key: id, sprite, x, y });
+  for (const npc of people) { const close = Math.hypot(npc.x - playerAt.x, npc.y - playerAt.y) < 4; looks.push({ key: `n${npc.id}`, who: npcWho(npc.id), face: close ? angle(npc, playerAt) : Math.sin(npc.x * 3) * 0.5, x: npc.x, y: npc.y }); }
+  if (isCityZone(state.player.x, state.player.y)) for (const { id, x, y, gear, body, facing } of passersBy(onScreen, wall)) looks.push({ key: id, who: { gear, body, cape: 0 }, face: WAYS_TO[facing], x, y });
   const blocks: Block[] = [];
   for (const node of nodes) nodeLooks(state, node, wall, now, looks, blocks);
   for (const tower of LOOKOUTS) if (onScreen(tower)) blocks.push({ key: tower.id, shape: build3.current?.lookout(hasFound(state.player, tower.id)) as Block["shape"], x: tower.x, y: tower.y });
   for (const page of LOST_PAGES) if (onScreen(page) && !hasFound(state.player, page.id)) { const breath = Math.sin(now / 420 + page.x); if (Math.random() < 0.16) world.magic.sparks.add({ look: "star", n: 1, at: [page.x, 0.3, page.y], wide: 0.4, up: 0.9, life: 1, size: 0.3 + breath * 0.05, spin: 1, color: "#fffbe0", color2: "#ffd45a" }); }
   const riddle = riddleOf(state.player);
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
-  for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, sprite: gravestoneSprite(), x: stone.x, y: stone.y });
+  for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));
@@ -1323,7 +1331,7 @@ export function renderDeep(
   for (const npc of people) {
     const at = flat(npc);
     const mark = npcMark(state.player, npc.id);
-    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, Math.min(at.y * TILE_PX - 24, at.y * TILE_PX + 6 - tallOf(npcSprite(npc.id, 0)) * 1.1) + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
+    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, at.y * TILE_PX + 14 - world.highOf(`n${npc.id}`) * TILE_PX + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
   }
   for (const { door, level } of CRAWL_LIST) if (onScreen(door)) { const at = flat(door); drawPixelText(ctx, String(level), at.x * TILE_PX + 16, at.y * TILE_PX - 30, threatColor(level, state.player.level), 3); }
   for (const page of LOST_PAGES) if (onScreen(page) && !hasFound(state.player, page.id)) { const at = lying(page); drawPage(ctx, at.x * TILE_PX + 16, at.y * TILE_PX + 12 + Math.sin(now / 420) * 2); }
@@ -1340,7 +1348,7 @@ export function renderDeep(
       if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, py + 4, now, false, markOf(m));
       continue;
     }
-    const high = Math.min(py, py + 34 - tallOf(monsterSprite(m.templateId, 0, state.player.x < m.x)));
+    const high = Math.min(py, py + 26 - world.highOf(`m${m.uid}`) * TILE_PX);
     if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
     drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));

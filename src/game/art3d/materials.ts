@@ -10,25 +10,37 @@ export const PEEK_DECL = "varying vec3 vP;uniform vec2 heroAt;";
 export const PEEK = "float ahead=vP.z-heroAt.y;if(ahead>.35&&ahead<6.&&vP.y>.25&&length(vec2(vP.x-heroAt.x,(vP.y-ahead*1.15-.9)*.72))<1.35&&mod(floor(gl_FragCoord.x*.5)+floor(gl_FragCoord.y*.5),2.)<1.)discard;";
 export const WORLD = "\n#ifdef USE_INSTANCING\nvP=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;\n#else\nvP=(modelMatrix*vec4(position,1.)).xyz;\n#endif\n";
 
-/** Bricks, planks and tiles, in pixels as large as those of the characters. The kind of each face comes with the shape. */
-export const PAINT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-PAINT.onBeforeCompile = (s) => {
-  s.uniforms.heroAt = heroAt;
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float kind;varying float vK;varying vec3 vO,vF;varying vec3 vP;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvK=kind;vO=position;vF=normal;${WORLD}`);
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying float vK;varying vec3 vO,vF;${PEEK_DECL}
-float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float speck(vec2 q){return h2(floor(q))*.5+h2(floor(q/2.)+9.)*.3+h2(floor(q/5.)+4.)*.2;}
-float pattern(float k,vec2 p){vec2 q=floor(p*26.);
- if(k<.5)return .95+.1*h2(q);
- if(k<1.5){float r=floor(q.y/6.);float x=q.x+mod(r,2.)*6.+floor(h2(vec2(r,3.))*4.);vec2 e=vec2(mod(x,12.),mod(q.y,6.));if(e.x<1.||e.y<1.)return .62;float t=.86+.22*h2(vec2(floor(x/12.),r))+.12*speck(q);return e.y>4.?t*1.12:e.y<2.?t*.88:t;}
- if(k<2.5){float r=floor(q.x/5.);if(mod(q.x,5.)<1.)return .62;return .84+.18*h2(vec2(r,2.))+.2*(h2(vec2(q.x,floor(q.y/7.+r)))-.3);}
- if(k<3.5)return .9+.16*speck(q);
- if(k<4.5){float r=floor(q.y/5.);float x=q.x+mod(r,2.)*3.;vec2 e=vec2(mod(x,6.),mod(q.y,5.));float t=.82+.26*h2(vec2(floor(x/6.),r));if(e.y<1.)return t*.58;if(e.x<1.)return t*.74;return e.y>3.?t*1.14:t;}
- if(k<5.5)return .82+.34*speck(q);
- float o=floor(h2(vec2(floor(q.x/11.),1.))*5.);float r=floor((q.y+o)/9.);vec2 e=vec2(mod(q.x+r*5.,11.),mod(q.y+o,9.));float t=.8+.3*h2(vec2(floor((q.x+r*5.)/11.),r))+.2*(speck(q)-.4);return e.x<1.||e.y<1.?t*.62:e.y>7.?t*1.2:t;}`)
-    .replace("#include <color_fragment>", `#include <color_fragment>\n${PEEK}vec3 an=abs(vF);diffuseColor.rgb*=pattern(floor(vK+.5),an.y>.85?vO.xz:an.x>an.z?vec2(vO.z,vO.y*(an.y>.2?1.35:1.)):vec2(vO.x,vO.y*(an.y>.2?1.35:1.)));`);
-};
+const PAINTED = `
+float p1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float pn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(p1(i),p1(i+vec2(1,0)),f.x),mix(p1(i+vec2(0,1)),p1(i+vec2(1,1)),f.x),f.y);}
+float pf(vec2 p){return pn(p)*.5+pn(p*2.1+7.)*.3+pn(p*4.3+3.)*.2;}
+`;
+/** Whoever walks behind a wall is seen through it. */
+const THROUGH = "{float ahead=vP.z-heroAt.y;if(ahead>.3&&ahead<6.&&vP.y>.25){float near=length(vec2(vP.x-heroAt.x,(vP.y-ahead*1.15-.9)*.72));float thin=smoothstep(1.6,.95,near)*.72;vec2 g=mod(floor(gl_FragCoord.xy),4.);float order=mod(g.x*2.+g.y*3.+floor(g.y*.5),4.)*.25+.12*mod(g.x+g.y,2.);if(thin>order+.05)discard;}}";
+/** Walls, roofs and wood in broad strokes. With `kinds`, each face says what it is made of; without, it is a model that brings its own colours. */
+function stuff(kinds: boolean): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: kinds });
+  material.customProgramCacheKey = () => `stuff${kinds}`;
+  material.onBeforeCompile = (s) => {
+    s.uniforms.heroAt = heroAt;
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${kinds ? "attribute float kind;" : ""}varying float vK;varying vec3 vO,vF;varying vec3 vP;`).replace("#include <begin_vertex>", `#include <begin_vertex>\nvK=${kinds ? "kind" : "0."};vO=position;vF=normal;${WORLD}`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying float vK;varying vec3 vO,vF;${PEEK_DECL}${PAINTED}
+float pattern(float k,vec2 p){float dust=pf(p*3.2),fine=pf(p*11.);
+ if(k<.5)return .88+.22*dust;
+ if(k<1.5){float r=floor(p.y/.2);float x=p.x+mod(r,2.)*.21+p1(vec2(r,3.))*.1;vec2 id=vec2(floor(x/.42),r),e=vec2(fract(x/.42)*.42,fract(p.y/.2)*.2);float d=min(min(e.x,.42-e.x),min(e.y,.2-e.y))+(fine-.5)*.018;float t=.78+.34*p1(id)+.18*(fine-.5);t*=1.+(1.-smoothstep(.015,.05,d))*(e.y>.1?.2:-.16);return mix(.44,t,smoothstep(.004,.02,d));}
+ if(k<2.5){float r=floor(p.x/.17);float e=fract(p.x/.17)*.17;float vein=pn(vec2(p.x*26.+r*9.,p.y*2.6));float t=.74+.26*p1(vec2(r,2.))+.26*(vein-.5);return mix(.42,t,smoothstep(.0,.016,min(e,.17-e)));}
+ if(k<3.5)return .9+.2*dust-.16*smoothstep(.5,.75,pf(p*1.4+3.));
+ if(k<4.5){float r=floor(p.y/.2);float x=p.x+mod(r,2.)*.12+p1(vec2(r,8.))*.05;float id=floor(x/.24);float h=p1(vec2(id,r));float ey=fract(p.y/.2),ex=fract(x/.24);float t=.66+.42*h+.14*(fine-.5);t*=.72+.42*ey;float rim=smoothstep(.0,.1,ey-.06*abs(ex-.5)*2.);return mix(.36,t,rim)*mix(.7,1.,smoothstep(.0,.08,min(ex,1.-ex)));}
+ if(k<5.5)return .78+.42*dust;
+ float bands=pf(vec2(p.x*.8,p.y*2.4));float t=.80+.46*floor(bands*5.+fine*.8)/5.+.16*(dust-.5);float crack=1.-smoothstep(.0,.03,abs(pn(p*1.6+20.)-.5));return t*(1.-.35*crack);}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\n${THROUGH}{vec3 an=abs(vF);float k=floor(vK+.5);diffuseColor.rgb*=pattern(k,an.y>.85?vO.xz:an.x>an.z?vec2(vO.z,vO.y*(an.y>.2?1.35:1.)):vec2(vO.x,vO.y*(an.y>.2?1.35:1.)));vec3 c=diffuseColor.rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l)*vec3(1.05,1.,.9),c,${kinds ? ".9" : ".68"});c*=${kinds ? "1." : "(.80+.34*pf(vP.xz*1.4+vP.y*1.9))"};c*=mix(.56,1.04,smoothstep(-.05,.9,vP.y));diffuseColor.rgb=c;}`);
+  };
+  return material;
+}
+export const PAINT = stuff(true);
+/** For the models of houses, barrels and stones. */
+export const MODEL = stuff(false);
 /** Numbers of the patterns above. */
 export const BRICK = 1, PLANK = 2, PLASTER = 3, TILE = 4, EARTH = 5, ROCK = 6;
 export const GLOW = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -64,14 +76,14 @@ export function shadeOf(map: THREE.Texture): THREE.MeshDepthMaterial {
 export function liquid(kind: "sea" | "pond" | "beyond" | "lava"): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({ transparent: kind !== "lava", depthWrite: kind === "lava" });
   material.customProgramCacheKey = () => `liquid${kind}`;
-  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.30,.46,.52)", "vec3(.075,.22,.32)", "vec3(.042,.15,.235)", "vec3(.024,.10,.17)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
+  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.42,.62,.64)", "vec3(.085,.30,.36)", "vec3(.05,.21,.28)", "vec3(.03,.14,.21)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
   material.onBeforeCompile = (s) => {
     s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec2 vW;uniform float clock;float w1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float w2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(w1(i),w1(i+vec2(1,0)),f.x),mix(w1(i+vec2(0,1)),w1(i+vec2(1,1)),f.x),f.y);}`)
-      .replace("#include <map_fragment>", `vec2 q=floor(vW*vec2(24.,16.))/vec2(24.,16.);float t=clock*${kind === "lava" ? "0.4" : "1."};float a=w2(q*vec2(1.5,${kind === "lava" ? "1.6" : "4.2"})+vec2(t*.35,t*.12))*.6+w2(q*vec2(3.1,${kind === "lava" ? "3.4" : "8."})-vec2(t*.3,0.))*.4;diffuseColor.rgb=a>.74?${shades[0]}:a>.6?${shades[1]}:a>.4?${shades[2]}:${shades[3]};${kind === "lava" ? "" : "diffuseColor.a=a>.74?.96:.86;"}`);
+      .replace("#include <map_fragment>", `vec2 q=vW;float t=clock*${kind === "lava" ? "0.4" : "1."};float a=w2(q*vec2(1.5,${kind === "lava" ? "1.6" : "4.2"})+vec2(t*.35,t*.12))*.6+w2(q*vec2(3.1,${kind === "lava" ? "3.4" : "8."})-vec2(t*.3,0.))*.4;diffuseColor.rgb=mix(mix(mix(${shades[3]},${shades[2]},smoothstep(.30,.46,a)),${shades[1]},smoothstep(.54,.66,a)),${shades[0]},smoothstep(.74,.80,a)*.5);${kind === "lava" ? "" : "diffuseColor.a=.88+.08*smoothstep(.73,.77,a);"}`);
   };
   return material;
 }

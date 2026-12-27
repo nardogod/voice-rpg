@@ -1,4 +1,4 @@
-import { GROUND_GRID, TILE_GRID, TILE_PX, VIEW_H, VIEW_W, isDeep, isTurned } from "../content/data";
+import { hasSky, GROUND_GRID, TILE_GRID, TILE_PX, VIEW_H, VIEW_W, isDeep, isTurned } from "../content/data";
 import { DARK_BELOW, ambientLight, daylight, isUnderground } from "../player/light";
 import { hash } from "./pixelArt";
 import { isCrystal } from "./props";
@@ -36,7 +36,9 @@ const blend = (a: Rgb, b: Rgb, t: number) => a.map((value, i) => Math.round(valu
 
 function airOf(x: number, y: number, now: number): Rgb {
   if (isTurned(y)) return BEYOND;
-  if (isDeep(y) || isUnderground(GROUND_GRID[y]?.[x] ?? "cave_wall")) return CAVERN;
+  const soil = GROUND_GRID[y]?.[x] ?? "cave_wall";
+  // A cliff under the open sky has the day on it, unlike the walls of a cave.
+  if (isDeep(y) || (isUnderground(soil) && !(soil === "cave_wall" && grim(x, y) && hasSky(x, y)))) return CAVERN;
   const day = daylight(now);
   const sky = day > 0.5 ? blend(DUSK, NOON, day * 2 - 1) : blend(MIDNIGHT, DUSK, day * 2);
   const here = grim(x, y);

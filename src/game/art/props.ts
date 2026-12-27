@@ -93,6 +93,8 @@ export function showOpenDoors(isOpen: (x: number, y: number) => boolean): void {
 /** Whether a lever is down, an altar lit or a hoard emptied, for whoever is playing. */
 let spent: (x: number, y: number) => boolean = () => false;
 export function showSpent(isIt: (x: number, y: number) => boolean): void { spent = isIt; }
+/** How a thing stands right now: a door open or shut, a brazier lit or cold. */
+export const isOpenNow = (tile: TileType, x: number, y: number): boolean => (tile === "gate" ? gateOpen : tile === "rift" ? isTurned(y) || spent(x, y) : tile === "crawl_gate" || tile === "stone_door" || tile === "chest" ? openDoor(x, y) : spent(x, y));
 let gateOpen = false;
 /** The gate opens for each character on their own, so the drawing follows whoever is playing. */
 export function showGateOpen(open: boolean): void { gateOpen = open; }

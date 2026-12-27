@@ -21,7 +21,8 @@ export function WorldView({ app }: { app: App }) {
     let gone = false;
     const lost = (event: Event) => { event.preventDefault(); setPicture("classic", false); };
     canvas.addEventListener("webglcontextlost", lost);
-    void Promise.all([import("../../game/art3d/world"), import("../../game/art3d/buildings")]).then(([{ World3 }, builders]) => {
+    void Promise.all([import("../../game/art3d/world"), import("../../game/art3d/buildings"), import("../../game/art3d/models")]).then(async ([{ World3 }, builders, { loadModels }]) => {
+      await loadModels();
       if (gone) return;
       build3.current = builders;
       scene.world = new World3(canvas);
