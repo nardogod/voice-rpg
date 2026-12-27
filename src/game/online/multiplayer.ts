@@ -758,6 +758,11 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
   }
 }
 
+/** The same message, dated by when it arrived here instead of by the sender's clock. */
+export function heardNow<T extends { updatedAt: number }>(message: T, now = Date.now()): T {
+  return { ...message, updatedAt: now };
+}
+
 export function pruneStalePeers<T extends { updatedAt: number }>(
   peers: Record<string, T>,
   now = Date.now(),

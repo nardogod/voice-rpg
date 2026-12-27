@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-hunt-together",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Caçar em grupo, agora direito", en: "Hunting together, done right" },
+    groups: [
+      {
+        title: { pt: "Corrigido", en: "Fixed" },
+        lines: {
+          pt: ["Monstro atacado por dois não fica mais vivo com zero de vida: ele cai para os dois, com XP e loot para cada um.", "Dá para convidar uma pessoa específica: abra Jogadores, no alto da tela, ou clique com o botão direito nela.", "O convite avisa na tela se foi enviado, aceito ou por que não deu certo.", "Ninguém mais some e volta na lista por causa do relógio do computador."],
+          en: ["A monster two people strike no longer stays alive at zero health: it falls for both, with XP and loot for each.", "You can invite one person in particular: open Players, at the top, or right-click them.", "The invitation tells you on screen whether it was sent, accepted, or why it failed.", "Nobody blinks in and out of the list any more because of a computer's clock."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-26-your-bar",
     date: { pt: "26 de dezembro de 2026", en: "December 26, 2026" },
     title: { pt: "A barra é sua", en: "The bar is yours" },

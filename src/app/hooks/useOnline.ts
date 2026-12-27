@@ -7,7 +7,7 @@ import { TAUNT_HOLD_MS } from "../../game/combat/coop";
 import { useEffect } from "react";
 import { applyHealToPlayer, applyTaunt, receiveAid } from "../../game/combat/coop";
 import {
-  applyRemoteMonsterHit, applySharedXp, createMqttTransport, PRESENCE_HEARTBEAT_MS, pruneStalePeers, type RemotePeer,
+  applyRemoteMonsterHit, applySharedXp, createMqttTransport, heardNow, PRESENCE_HEARTBEAT_MS, pruneStalePeers, type RemotePeer,
   shouldAwardSharedXp, SPEECH_BUBBLE_MS,
 } from "../../game/online/multiplayer";
 import { applyPartyRoster, declinePartyInvite, leaveParty, nearbyPartyCount, partyXpWithBonus, receivePartyInvite } from "../../game/online/party";
@@ -60,7 +60,8 @@ export function useOnline(app: State & Feedback) {
             ...prev,
             [message.id]: {
               ...current,
-              ...message,
+              // Timed by this computer's clock: the other one may be minutes off, and would keep vanishing from the list.
+              ...heardNow(message),
               speech: pending && pending.until > Date.now() ? pending.text : current?.speech,
               speechUntil: pending && pending.until > Date.now() ? pending.until : current?.speechUntil,
             },

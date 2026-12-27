@@ -1,4 +1,4 @@
-import { applyRemoteMonsterHit, finishAfter, newsOf, parseMessage, serializeMessage, type MonsterHitPacket } from "../src/game/online/multiplayer.ts";
+import { applyRemoteMonsterHit, finishAfter, heardNow, newsOf, parseMessage, pruneStalePeers, serializeMessage, type MonsterHitPacket } from "../src/game/online/multiplayer.ts";
 import { acceptPartyInvite, applyPartyRoster, emptyPartyState, findMemberByName, inviteToParty, receivePartyInvite } from "../src/game/online/party.ts";
 import type { MapMonster } from "../src/game/types.ts";
 
@@ -66,6 +66,11 @@ check(receivePartyInvite({ memberIds: ["a", "b"], pendingInvite: null }, ask("a"
 check(!inviteToParty({ memberIds: ["a", "b", "c", "d"], pendingInvite: null }, ask("a", "e", []), online).ok, "four is still the limit");
 const back = parseMessage(serializeMessage({ type: "party_invite", packetId: "p", id: "a", fromName: "Lia", toId: "b", memberIds: ["a", "c"], updatedAt: 1 }));
 check(back?.type === "party_invite" && back.memberIds?.join() === "a,c", "the invitation carries the group", back);
+
+// A computer whose clock is wrong
+const hour = 3_600_000;
+check(Object.keys(pruneStalePeers({ a: heardNow({ updatedAt: 0 }, 5 * hour), b: heardNow({ updatedAt: 9 * hour }, 5 * hour) }, 5 * hour + 4000)).length === 2, "a friend whose clock is hours off stays on the list");
+check(Object.keys(pruneStalePeers({ a: heardNow({ updatedAt: 9 * hour }, 5 * hour) }, 5 * hour + 16_000)).length === 0, "and leaves it once nothing more is heard");
 
 if (failed > 0) { console.error(`${failed} coop hunt test(s) failed`); process.exit(1); }
 console.log("All coop hunt tests passed");
