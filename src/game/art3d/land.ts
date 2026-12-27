@@ -206,8 +206,8 @@ export function parcel(col: number, row: number): Parcel {
         const big = s > 0.62;
         const turn = [0.6, 0.35, -0.35, -0.6][Math.floor(r * 4)];
         const kind = hash(x, y, 8) < 0.55 ? "k_homeA" : "k_homeB";
-        puts.push({ name: kind, x, z: y - 0.1, size: kind === "k_homeA" ? 2.75 : 2.35, turn });
-        smokes.push({ x: x + 0.3, y: 2.7, z: y - 0.4 });
+        puts.push({ name: kind, x, z: y - 0.1, size: kind === "k_homeA" ? [2.75, 3.2, 2.75] : [2.35, 2.75, 2.35], turn });
+        smokes.push({ x: x + 0.3, y: 3.1, z: y - 0.4 });
         for (const k of [-0.5, 0.5]) shine.push({ x: x + k * Math.cos(turn) + 0.95 * Math.sin(turn), y: 0.8, z: y - k * Math.sin(turn) + 0.95 * Math.cos(turn), size: 1, power: big ? 0.42 : 0.5 });
         feet.push({ x, z: y - 0.1, w: 2.7, d: 2.7, turn });
       }
@@ -216,8 +216,8 @@ export function parcel(col: number, row: number): Parcel {
       const kind = WALL_OF(x, y);
       const ends = [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([i, j]) => same(i, j)).length;
       if ((side && along) || (ends === 1 && zone === "village")) puts.push({ name: "k_tower", x, z: y, size: 1.75, tint: kind === "sand" ? dye("#ffd090", 1.2) : kind === "dark" ? dye("#a088c8") : kind === "ice" ? dye("#c0dcf0", 1.2) : undefined });
-      else built.push({ shape: build.wall(kind, tile(x, y - 1) === "wall" || tile(x, y - 1) === "cave_wall" ? 1.56 : 1.17), x, y: -0.4, z: y, turn: along && !side ? Math.PI / 2 : 0 });
-    } else if (t === "palisade") built.push({ shape: build.palisade(), x, y: 0, z: y, turn: (same(0, -1) || same(0, 1)) && !(same(-1, 0) || same(1, 0)) ? Math.PI / 2 : 0 });
+      else built.push({ shape: build.wall(kind, tile(x, y - 1) === "wall" || tile(x, y - 1) === "cave_wall" ? 2.34 : 1.95), x, y: -0.2, z: y, turn: along && !side ? Math.PI / 2 : 0 });
+    } else if (t === "palisade") built.push({ shape: build.palisade(), x, y: -0.05, z: y, tall: 1.75, turn: (same(0, -1) || same(0, 1)) && !(same(-1, 0) || same(1, 0)) ? Math.PI / 2 : 0 });
     else if (t === "temple") puts.push({ name: "k_church", x: x + 0.2, z: y - 1.4, size: 3.6 });
     else if (t === "keep") { built.push({ shape: build[t](), x, y: 0, z: y }); glows.push({ shape: build.LIGHTS[t], x, y: 0, z: y }); }
     else if (t === "inn") { puts.push({ name: "k_tavern", x, z: y - 1.5, size: 3.7, turn: 0.35 }, { name: "k_barrel", x: x + 2.3, z: y - 0.5, size: 0.36 }, { name: "k_barrel", x: x + 2.85, z: y - 0.75, size: 0.36, turn: 1 }, { name: "k_barrow", x: x + 2.7, z: y + 0.25, size: 3.2, turn: 1.1 }); smokes.push({ x: x + 1.2, y: 4.4, z: y - 1.4 }); for (const i of [-1.4, -0.4, 0.6, 1.5]) shine.push({ x: x + i, y: 1.1, z: y + 0.9, size: 1.2, power: 0.45 }); }
@@ -234,10 +234,10 @@ export function parcel(col: number, row: number): Parcel {
       else puts.push({ name: "k_cratebig", x: x - 0.2, z: y, size: 2.7, turn: r }, { name: kind ? "k_crateopen" : "k_sack", x: x + 0.36, z: y + 0.18, size: kind ? 1.9 : 3, turn: s * 3 }, { name: "k_cratebig", x: x - 0.16, z: y, y: 0.57, size: 1.8, turn: s * 2 });
     }
     else if (t === "crops") for (let i = 0; i < 5; i += 1) grass.push({ name: "grass3", x: x + ((i % 2) - 0.5) * 0.5 + (hash(x, y, 90 + i) - 0.5) * 0.2, z: y + (i > 1 ? 0.25 : -0.25) + (hash(x, y, 100 + i) - 0.5) * 0.14, size: 0.44 + hash(x, y, 110 + i) * 0.12, turn: hash(x, y, 80 + i) * 6, tint: dye("#ffd860", 2) });
-    else if (t === "tent") puts.push({ name: "k_tent", x, z: y - 0.1, size: 3, turn: (r - 0.5) * 0.9 });
+    else if (t === "tent") { if (zone === "village" || zone === "oasis" || zone === "mirage") puts.push({ name: "k_tent", x, z: y - 0.1, size: [4.2, 5.2, 4.2], turn: (r - 0.5) * 0.9 }); else built.push({ shape: build.hut(Math.floor(s * 9)), x, y: 0, z: y - 0.25, turn: (r - 0.5) * 0.9 }); }
     else if (t === "planks") built.push({ shape: build.planks(), x, y: 0.02, z: y, turn: same(-1, 0) || same(1, 0) ? Math.PI / 2 : 0 });
     else if (t === "fountain") { built.push({ shape: grim ? old.basin() : build.fountain(), x, y: 0, z: y }); wells.push({ x, y }); }
-    else if (t === "merchant") puts.push({ name: "k_market", x, z: y - 0.1, size: 0.98, turn: (r - 0.5) * 0.24 });
+    else if (t === "merchant") puts.push({ name: "k_market", x, z: y - 0.1, size: 1.16, turn: (r - 0.5) * 0.24 });
     else if (t === "board") built.push({ shape: build.board(), x, y: 0, z: y, turn: -0.25 });
     else if (t === "ship") built.push({ shape: build.ship(), x, y: -0.45, z: y, turn: 0.35, size: 1.1 });
     else if (t === "grass" || t === "dark_grass" || t === "sand" || t === "mud" || t === "snow") {

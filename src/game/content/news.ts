@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-turns",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Ritmo novo: turnos, passos e fôlego", en: "A new rhythm: turns, steps and breath" },
+    groups: [
+      {
+        title: { pt: "Luta e movimento", en: "Fighting and moving" },
+        lines: {
+          pt: ["A luta corre em turnos de 2 segundos: um golpe da arma e uma magia de ataque por turno. As curas não esperam o turno.", "Um anel dourado no seu pé enche até o próximo golpe. Aperte a magia antes e ela sai no próximo turno.", "Cada magia de ataque bate mais forte, porque agora sai uma por turno.", "Cada nível deixa você mais rápido: no nível 30 você anda ao dobro da velocidade do nível 1. Monstros de nível alto também correm mais.", "A vida e a mana voltam bem mais devagar sozinhas. Na cidade voltam mais rápido, e poções, magias e a fonte valem mais."],
+          en: ["Fights run in turns of 2 seconds: one blow of the weapon and one attack spell each. Heals do not wait for the turn.", "A golden ring at your feet fills until the next blow. Press a spell early and it comes out on the next turn.", "Each attack spell strikes harder, as one comes out per turn now.", "Every level makes you faster: at level 30 you walk at twice the pace of level 1. Monsters of high levels run faster too.", "Health and mana come back by themselves much more slowly. They come back sooner in a city, and potions, spells and the fountain matter more."],
+        },
+      },
+      {
+        title: { pt: "Tamanhos", en: "Sizes" },
+        lines: {
+          pt: ["Orcs, trolls, gigantes e chefes têm altura que combina com a sua.", "Paliçadas, muralhas e casas ficaram mais altas, e os orcs ganharam cabanas de couro onde cabem."],
+          en: ["Orcs, trolls, giants and bosses are now of a height that suits yours.", "Palisades, walls and houses are taller, and orcs have hide huts they fit into."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-new-look",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "O mundo inteiro de cara nova", en: "The whole world, looking new" },

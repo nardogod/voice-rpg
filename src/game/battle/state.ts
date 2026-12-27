@@ -35,6 +35,8 @@ export interface Battle {
   ready: Record<string, number>;
   /** Between two attack spells. */
   breath: number;
+  /** Seconds counted towards the next cure of a mastery. */
+  mend?: number;
   swing: number;
   step: number;
   sip: number;

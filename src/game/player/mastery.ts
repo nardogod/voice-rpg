@@ -37,7 +37,7 @@ const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   leech: (n) => ({ pt: `${n}% do dano vira vida`, en: `${n}% of damage returns as health` }),
   mana: (n) => ({ pt: `+${n} de mana a cada 2 segundos`, en: `+${n} mana every 2 seconds` }),
   guard: (n) => ({ pt: `Recebe ${n}% menos dano`, en: `Takes ${n}% less damage` }),
-  regen: (n) => ({ pt: `Cura ${n}% da vida a cada 2 segundos`, en: `Heals ${n}% of health every 2 seconds` }),
+  regen: (n) => ({ pt: `Cura ${n}% da vida a cada 10 segundos de luta`, en: `Heals ${n}% of health every 10 seconds of a fight` }),
   heal: (n) => ({ pt: `Curas +${n}`, en: `Heals +${n}` }),
   stun: (n) => ({ pt: `Atordoar +${n}%`, en: `Stun +${n}%` }),
   thorns: (n) => ({ pt: `Espinhos +${n}`, en: `Thorns +${n}` }),

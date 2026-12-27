@@ -64,6 +64,13 @@ export const ship = () => once("ship", () => {
   const hull = new THREE.Shape([[-1.7, 0.9], [-1.2, 0], [1.1, 0], [1.9, 1.1], [1.2, 0.8], [-1, 0.75]].map(([x, y]) => new THREE.Vector2(x, y)));
   return [[new THREE.ExtrudeGeometry(hull, { depth: 0.9, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.24, bevelSegments: 1 }).translate(0, 0, -0.45), "#7a4c2a", PLANK], [box(0.7, 0.5, 1), "#94623a", PLANK, -1.05, 1, 0], [rod(0.06, 0.08, 3.4, 6), "#5a3a24", 0, 0.15, 2.2, 0], [box(0.06, 0.06, 1.9), "#5a3a24", 0, 0.15, 3.3, 0], [box(0.1, 1.5, 1.7), "#f4e8cc", PLASTER, 0.24, 2.5, 0], [box(0.12, 0.3, 1.7), "#c8452f", 0, 0.25, 2.5, 0], [box(0.5, 0.24, 0.03), "#c8452f", 0, -0.12, 3.95, 0]];
 });
+/** Where the orcs live: hides over crossed poles, tall enough for the largest of them to walk in. */
+export const hut = (kind: number) => once(`hut${kind % 3}`, () => {
+  const [hide, patch] = [["#8a6844", "#6b4a30"], ["#7a5a40", "#94744c"], ["#6e5640", "#8a3a28"]][kind % 3];
+  const poles = Array.from({ length: 7 }, (_, i) => { const a = i * 0.898 + 0.45; return [rod(0.04, 0.06, 3.5, 5), "#5a3a24", 0, Math.sin(a) * 0.52, 1.62, Math.cos(a) * 0.52, Math.cos(a) * -0.33, 0, Math.sin(a) * 0.33] as Pieces[number]; });
+  return [[rod(0.14, 1.24, 2.75, 7), hide, PLASTER, 0, 1.37, 0], [rod(1.26, 1.32, 0.16, 7), "#4a3424", PLANK, 0, 0.08, 0], [rod(0.62, 0.83, 0.5, 7), patch, PLASTER, 0, 1.55, 0, 0, 0.02], ...poles,
+    [box(0.72, 1.5, 0.1), "#120c0a", 0, 0, 0.74, 0.98, -0.36], [box(0.1, 1.7, 0.14), "#c8b088", 0, -0.4, 0.82, 1.0, -0.36, 0, -0.16], [box(0.1, 1.7, 0.14), "#c8b088", 0, 0.4, 0.82, 1.0, -0.36, 0, 0.16], [ball(0.15), "#e8dcc0", 0, 0, 1.72, 0.72], [box(0.05, 0.05, 0.06), "#120c0a", 0, -0.06, 1.74, 0.86], [box(0.05, 0.05, 0.06), "#120c0a", 0, 0.06, 1.74, 0.86]];
+});
 /** What makes a town look lived in. They stand on tiles nobody can walk on, or are flat enough to walk over. */
 export const crates = () => once("crates", () => [[box(0.44, 0.44, 0.44), "#9a6c40", PLANK, -0.2, 0.22, 0.05, 0, 0.2], [box(0.36, 0.36, 0.36), "#8a5e36", PLANK, 0.25, 0.18, 0.12, 0, -0.3], [box(0.34, 0.34, 0.34), "#a87848", PLANK, -0.1, 0.6, 0.02, 0, 0.6], [rod(0.2, 0.18, 0.5, 9), "#7a4c2a", PLANK, 0.28, 0.25, -0.3]]);
 export const lampPost = () => once("lamp", () => [[rod(0.05, 0.08, 1.7, 6), "#3c3844", 0, 0, 0.85, 0], [rod(0.16, 0.16, 0.08, 6), "#3c3844", 0, 0, 0.04, 0], [box(0.24, 0.3, 0.24), "#ffd890", 0, 0, 1.82, 0], [cone(0.24, 0.2, 4), "#3c3844", 0, 0, 2.08, 0, 0, 0.785]]);

@@ -111,13 +111,13 @@ export function finish(pos: number[], col: number[], kin: number[]): THREE.Buffe
   return out;
 }
 /** Several finished shapes, each moved to its place, as one. */
-export function plant(list: { shape: THREE.BufferGeometry; x: number; y: number; z: number; turn?: number; size?: number }[], tint?: (r: number, g: number, b: number) => [number, number, number]): THREE.BufferGeometry | null {
+export function plant(list: { shape: THREE.BufferGeometry; x: number; y: number; z: number; turn?: number; size?: number; /** Taller than it was made. */ tall?: number }[], tint?: (r: number, g: number, b: number) => [number, number, number]): THREE.BufferGeometry | null {
   if (list.length === 0) return null;
   const [pos, col, kin]: number[][] = [[], [], []];
   const m = new THREE.Matrix4();
   const v = new THREE.Vector3();
-  for (const { shape, x, y, z, turn = 0, size = 1 } of list) {
-    m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(size, size, size));
+  for (const { shape, x, y, z, turn = 0, size = 1, tall = 1 } of list) {
+    m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(size, size * tall, size));
     const { position, color, kind } = shape.attributes;
     for (let i = 0; i < position.count; i += 1) { v.fromBufferAttribute(position, i).applyMatrix4(m); pos.push(v.x, v.y, v.z); col.push(...(tint ? tint(color.getX(i), color.getY(i), color.getZ(i)) : [color.getX(i), color.getY(i), color.getZ(i)])); kin.push(kind.getX(i)); }
   }

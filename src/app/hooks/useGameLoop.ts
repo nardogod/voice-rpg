@@ -10,7 +10,9 @@ import { setSfxEnabled, unlockAudio } from "../../game/audio/sfx";
 import { saveGameProgress, saveHudMinimized, saveVoiceMinimized } from "../../game/player/storage";
 import type { GameState } from "../../game/types";
 import { restMonsters, WANDER_TICK_MS, wanderMonsters } from "../../game/combat/wander";
+import { isCityZone } from "../../game/helpers";
 import { REST_TICKS } from "../shared";
+import { REST_EVERY, REST_EVERY_TOWN, restPlayer } from "../../game/player/rest";
 import type { State } from "./useGameState";
 
 /** What runs by itself: saving, music, resting, wandering monsters and clocks. */
@@ -120,32 +122,27 @@ export function useGameLoop(app: State) {
   useEffect(() => {
     if (!game.started) return;
     let ticks = 0;
+    let rested = Date.now();
     const timer = window.setInterval(() => {
       if (document.hidden) return;
       ticks += 1;
       const now = Date.now();
       for (const [uid, until] of heldMonstersRef.current) if (until < now) heldMonstersRef.current.delete(uid);
+      // A fight starts the wait again: nobody gets up healed from it.
+      const { player: who } = gameRef.current;
+      if (fighting(gameRef.current) || who.dead) rested = now;
+      const resting = now - rested >= (isCityZone(who.x, who.y) ? REST_EVERY_TOWN : REST_EVERY);
+      if (resting) rested = now;
       setGame((prev) => {
         // The ones an area spell brought into the fight neither rest nor stroll.
         const held = new Set([...heldMonstersRef.current.keys(), ...Object.keys(prev.battle?.foes ?? {})]);
         if (prev.activeMonsterUid) held.add(prev.activeMonsterUid);
         const others = Object.values(peersRef.current);
-        const rested = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;
-        const monsters = wanderMonsters(rested, { now, player: prev.player, others, held });
-        const { player } = prev;
-        const resting = ticks % REST_TICKS === 0 && !fighting(prev) && !player.dead && (player.hp < player.maxHp || player.mana < player.maxMana);
-        if (monsters === prev.monsters && !resting) return prev;
-        const next: GameState = {
-          ...prev,
-          monsters,
-          player: resting
-            ? {
-                ...player,
-                hp: Math.min(player.maxHp, player.hp + 1 + Math.floor(player.level / 4)),
-                mana: Math.min(player.maxMana, player.mana + 1 + Math.floor(player.level / 4)),
-              }
-            : player,
-        };
+        const calm = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;
+        const monsters = wanderMonsters(calm, { now, player: prev.player, others, held });
+        const player = resting && !fighting(prev) ? restPlayer(prev.player) : prev.player;
+        if (monsters === prev.monsters && player === prev.player) return prev;
+        const next: GameState = { ...prev, monsters, player };
         gameRef.current = next;
         return next;
       });

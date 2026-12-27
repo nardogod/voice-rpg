@@ -7,15 +7,16 @@ import type { GameState, TileType } from "../types";
  * every floor has a weight. Roads are quick, sand and snow hold the feet, mud holds them most.
  */
 const WEIGHT: Partial<Record<TileType, number>> = { cobble: 100, planks: 100, dirt: 115, crypt_floor: 125, cave_floor: 140, grass: 145, dark_grass: 145, basalt: 145, sand: 165, snow: 175, mud: 195 };
-/** The same curve, at twice the pace: this land is larger than its towns. */
-const SCALE = 0.5;
+/** The same curve, closer together: this land is larger than its towns, and its thirty levels stand for some three hundred there. */
+const SCALE = 0.6;
+const PER_LEVEL = 13;
 export const FLOOR_NAMES: Partial<Record<TileType, { pt: string; en: string }>> = { cobble: { pt: "estrada", en: "road" }, sand: { pt: "areia", en: "sand" }, snow: { pt: "neve", en: "snow" }, mud: { pt: "lama", en: "mud" } };
 
-export const speedOf = (level: number, share = 1): number => (220 + 2 * (level - 1)) * share;
+export const speedOf = (level: number, share = 1): number => (220 + PER_LEVEL * (level - 1)) * share;
 export function stepOn(tile: TileType | undefined, speed: number): number {
   const weight = WEIGHT[tile ?? "grass"] ?? 150;
   const stride = Math.max(1, Math.floor(857.36 * Math.log(speed / 2 + 261.29) - 4795.01));
-  return Math.ceil((1000 * weight) / stride / 50) * 50 * SCALE;
+  return Math.round(((1000 * weight) / stride) * SCALE);
 }
 /** Milliseconds for the next step of the player, from the tile he stands on. */
 export function stepMs(state: Pick<GameState, "player" | "battle">, now = Date.now()): number {

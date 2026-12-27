@@ -1,5 +1,5 @@
 import { ARTS, FORMS, MAX_RANK, SPECIALS, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
-import { aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
+import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { QUESTS } from "../src/game/adventure/story.ts";
 import { artPoints, battleOf, fighting, formOf, kit, lasts, specials, withSpecial } from "../src/game/battle/state.ts";
@@ -13,6 +13,7 @@ import { isWalkable } from "../src/game/helpers.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { GATHER_NODES, MARK_MS, TOIL_MAX_MS, canToil, endToil, gatherOnce, startGathering, startToil, strikeWell, toilRate, toilUnits, unitMs } from "../src/game/player/gathering.ts";
 import { speedOf, stepMs, stepOn } from "../src/game/player/pace.ts";
+import { REST_EVERY, REST_EVERY_TOWN, restPlayer } from "../src/game/player/rest.ts";
 import { applyJourneyAction, sanitizeProgress, spoilsOf } from "../src/game/player/progress.ts";
 import { createHeldWalk } from "../src/game/ui/heldWalk.ts";
 import { FIELD, duel, usual } from "./battle-sim.ts";
@@ -162,6 +163,22 @@ for (const branch of CLASSES) {
 }
 // Walking
 check(stepOn("cobble", speedOf(1)) < stepOn("grass", speedOf(1)) && stepOn("grass", speedOf(1)) < stepOn("mud", speedOf(1)) && stepOn("grass", speedOf(30)) < stepOn("grass", speedOf(1)), "roads are quick, mud is slow, and levels make one faster");
+check(speedOf(30) > speedOf(1) && stepOn("cobble", speedOf(30)) < stepOn("cobble", speedOf(1)) * 0.5 && Array.from({ length: 29 }, (_, i) => stepOn("grass", speedOf(i + 2)) < stepOn("grass", speedOf(i + 1))).every(Boolean), "every single level makes one faster, and the last walks at twice the pace of the first");
+{
+  const worn = { ...calm.player, hp: 1, mana: 0, maxHp: 200, maxMana: 100 };
+  let [p, seconds] = [worn, 0];
+  while (p.hp < p.maxHp && seconds < 999) { p = restPlayer(p); seconds += REST_EVERY / 1000; }
+  check(seconds >= 180 && seconds <= 300 && REST_EVERY_TOWN * 3 < REST_EVERY, "health comes back by itself in some four minutes, and sooner in town", seconds);
+  check(restPlayer({ ...worn, dead: true }).hp === 1, "and the dead do not rest");
+}
+{
+  const s0 = scene("guardian", [["orc", 1, 0]], 12);
+  const strong = { ...s0, player: { ...s0.player, hp: 9999, maxHp: 9999 } };
+  const blows: number[] = [];
+  let s = aimAt(strong, "f0", 1000, env).state;
+  for (let now = 1000; now < 13000; now += 100) { const step = pulse({ ...s, monsters: s.monsters.map((m) => ({ ...m, hp: m.maxHp })) }, now, env); s = step.state; if (step.out.some((e) => e.kind === "swing")) blows.push(now); }
+  check(blows.length >= 5 && blows.slice(1).every((at, i) => at - blows[i] === TURN), "one blow each turn of two seconds", blows);
+}
 const walker = { ...calm.player, level: 10 };
 check(stepMs({ player: walker, battle: { ...battleOf(calm), buffs: { haste: 9e15 } } }, 1) < stepMs({ player: walker }, 1) && stepMs({ player: walker, battle: { ...battleOf(calm), curses: { slow: 9e15 } } }, 1) > stepMs({ player: walker }, 1), "haste and slowness change the pace");
 {

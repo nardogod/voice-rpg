@@ -4,7 +4,7 @@ import { daylight } from "../player/light";
 import { isOpenNow } from "../art/props";
 import { lens, rowsSeen, TILT } from "../art/lens";
 import { view } from "../art/render";
-import type { Happening } from "../battle/engine";
+import { TURN, type Happening } from "../battle/engine";
 import type { GameState } from "../types";
 import { Body3, isReady, type Plan } from "./body";
 import { Figure3, type Block, type Look } from "./figure";
@@ -31,6 +31,8 @@ export class World3 {
   private readonly sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), SEA);
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly own = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a8dcff", transparent: true, opacity: 0.85, depthWrite: false }));
+  /** The turn: it fills while the arm gets ready for the next blow. */
+  private readonly turn = new THREE.Mesh(new THREE.RingGeometry(0.57, 0.67, 48, 1, Math.PI / 2, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd060", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly parcels = new Map<string, Parcel & { used: number }>();
   private readonly figures = new Map<string, Figure3>();
   private readonly bodies = new Map<string, Body3>();
@@ -63,7 +65,7 @@ export class World3 {
     this.sea.position.y = -0.28;
     this.ring.position.y = 0.07;
     this.ring.renderOrder = 7;
-    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.own, this.magic.group);
+    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.own, this.turn, this.magic.group);
   }
 
   private fit(): void {
@@ -211,6 +213,12 @@ export class World3 {
 
     this.own.position.set(hero.x, 0.06, hero.y + 0.12);
     this.own.renderOrder = 6;
+    const { swing = 0, foes = {} } = state.battle ?? {};
+    const ready = 1 - Math.min(1, Math.max(0, (swing - Date.now()) / TURN));
+    this.turn.visible = Object.keys(foes).length > 0;
+    this.turn.position.copy(this.own.position);
+    this.turn.renderOrder = 7;
+    this.turn.geometry.setDrawRange(0, Math.round(ready * 48) * 6);
     this.ring.visible = target !== null;
     if (target) { this.ring.position.set(target.x, 0.07, target.y + 0.12); this.ring.scale.setScalar(1 + Math.sin(now / 160) * 0.06); }
 
