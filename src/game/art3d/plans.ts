@@ -120,7 +120,7 @@ export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?
   if (body.girl && model !== "hooded") pieces.push(long(hair));
   if (body.beard || (model === "mage" && !body.girl && (branch === "elemental" || branch === "naturalist"))) pieces.push(beard(hair));
   const shows = [gear.head && model !== "barbarian" ? "Helmet|Hat" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
-  const plan: Plan = { key, model, tall: body.girl ? 1.68 : 1.76, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: swingOf(gear.weapon), ghost, borrow: gear.head && model === "barbarian" ? helm(h.primary, h.secondary) : undefined, broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
+  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: swingOf(gear.weapon), ghost, borrow: gear.head && model === "barbarian" ? helm(h.primary, h.secondary) : undefined, broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
   heroes.set(key, plan);
   return plan;
 }
