@@ -26,8 +26,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Consertos", en: "Fixes" },
         lines: {
-          pt: ["O personagem mostra o capacete que você está usando, em qualquer classe: elmo, capuz, chapéu ou gorro de couro.", "Na Bolsa, a descrição do item não fica mais espremida nem esconde os outros itens."],
-          en: ["The character shows the headgear you wear, in any calling: helmet, hood, hat or leather cap.", "In the Bag, what is told of an item is no longer squeezed and no longer hides the others."],
+          pt: ["O personagem mostra o capacete que você está usando, em qualquer classe: elmo, capuz, chapéu ou gorro de couro.", "No escuro das cavernas os monstros não têm mais olhos soltos flutuando, e o nível deles aparece.", "Na Bolsa, a descrição do item não fica mais espremida nem esconde os outros itens."],
+          en: ["The character shows the headgear you wear, in any calling: helmet, hood, hat or leather cap.", "In the dark of the caves monsters no longer have loose eyes floating about, and their level shows.", "In the Bag, what is told of an item is no longer squeezed and no longer hides the others."],
         },
       },
     ],

@@ -1348,7 +1348,6 @@ export function renderDeep(
     const paint = light.getContext("2d");
     if (paint) { paint.globalCompositeOperation = "copy"; paint.drawImage(lights, 0, 0); }
   }
-  const lit = (at: Shift) => !isDark(visibility(at.x, at.y, lamps, wall));
 
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * lens.k * TILE_PX);
@@ -1371,12 +1370,7 @@ export function renderDeep(
     const at = flat(spot);
     const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)];
     const active = m.uid === state.activeMonsterUid;
-    if (!active && !lit(spot)) {
-      const eyes = monsterEyes(m.templateId, Math.floor(now / 420 + m.x) % 2, state.player.x < m.x);
-      if (Math.floor(now / 180 + m.x * 7) % 19 !== 0) drawStanding(ctx, eyes, px, py);
-      if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, py + 4, now, false, markOf(m));
-      continue;
-    }
+    // The body itself shows in the dark here, so it says what it is as well: the pair of eyes is of the classic picture only.
     const high = Math.min(py, py + 26 - world.highOf(`m${m.uid}`) * TILE_PX);
     if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
     drawPixelText(ctx, String(MONSTER_LEVEL[m.templateId]), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(MONSTER_LEVEL[m.templateId], state.player.level));
