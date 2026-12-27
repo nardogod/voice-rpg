@@ -17,6 +17,7 @@ import { climateAt } from "../art/grim";
 import { PAINT, clock, heroAt, rimOf } from "./materials";
 
 /** From the best picture down to the one an old machine can still draw. */
+const MOST_POINTS = 2_600_000;
 const GRADES = [{ sharp: 1.5, shadow: 2048, rich: 1 }, { sharp: 1, shadow: 1024, rich: 0.6 }, { sharp: 0.75, shadow: 0, rich: 0.35 }];
 
 /** The 2.5D picture: a real scene seen by a camera that never turns, with the drawings of the game standing in it. */
@@ -31,6 +32,9 @@ export class World3 {
   private readonly sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), SEA);
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly own = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a8dcff", transparent: true, opacity: 0.85, depthWrite: false }));
+  /** Under the friend the player has chosen. */
+  private readonly mate = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.57, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#5af0a0", transparent: true, opacity: 0.95, depthWrite: false }));
+  mateAt: { x: number; y: number } | null = null;
   /** The turn: it fills while the arm gets ready for the next blow. */
   private readonly turn = new THREE.Mesh(new THREE.RingGeometry(0.57, 0.67, 48, 1, Math.PI / 2, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd060", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly parcels = new Map<string, Parcel & { used: number }>();
@@ -47,6 +51,7 @@ export class World3 {
   private grade = 0;
   private since = 0;
   private width = 0;
+  private height = 0;
   /** `localStorage["voice-rpg-quality"] = "high"` keeps the best picture whatever it costs. */
   private readonly fixed = (() => { try { return localStorage.getItem("voice-rpg-quality") === "high"; } catch { return false; } })();
 
@@ -61,21 +66,25 @@ export class World3 {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.05;
-    Object.assign(this.sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 70 });
+    Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 18, bottom: -18, near: 1, far: 70 });
     this.sea.position.y = -0.28;
     this.ring.position.y = 0.07;
     this.ring.renderOrder = 7;
-    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.own, this.turn, this.magic.group);
+    this.scene.add(this.sky, this.sun, this.sun.target, ...this.flares, this.sea, this.ring, this.own, this.turn, this.mate, this.magic.group);
   }
 
   private fit(): void {
     const canvas = this.renderer.domElement;
-    const width = canvas.clientWidth || 960;
+    const [width, height] = [canvas.clientWidth || 960, canvas.clientHeight || 640];
+    lens.shape = width / height;
     const sharp = Math.min(window.devicePixelRatio || 1, 2) * GRADES[this.grade].sharp / 1.5 * (window.devicePixelRatio < 1.3 ? 1.25 : 1);
-    const wide = Math.round(Math.min(2200, width * sharp));
-    if (wide === this.width) return;
+    // A picture over the whole page has many more points to paint: past this many the eye does not see the difference.
+    const wide = Math.round(Math.min(width * sharp, Math.sqrt(MOST_POINTS * lens.shape)));
+    const high = Math.round(wide / lens.shape);
+    if (wide === this.width && high === this.height) return;
     this.width = wide;
-    this.renderer.setSize(wide, Math.round((wide * VIEW_H) / VIEW_W), false);
+    this.height = high;
+    this.renderer.setSize(wide, high, false);
   }
   /** Steps down when frames take too long, and stays there. */
   private pace(now: number, took: number): void {
@@ -103,7 +112,7 @@ export class World3 {
     let made = 0;
     for (let row = north; row <= south; row += 1) for (let col = west; col <= east; col += 1) {
       const top = row * VIEW_H;
-      if (isRoom(middle) ? !isRoom(top) || col !== Math.floor((view.x + 1) / VIEW_W) || row !== Math.floor(middle / VIEW_H) : isRoom(top) || isTurned(top) !== isTurned(middle)) continue;
+      if (isRoom(middle) ? !isRoom(top) || col !== Math.floor((view.x + lens.w / 2) / VIEW_W) || row !== Math.floor(middle / VIEW_H) : isRoom(top) || isTurned(top) !== isTurned(middle)) continue;
       const key = `${col},${row}`;
       let piece = this.parcels.get(key);
       if (!piece) {
@@ -166,7 +175,7 @@ export class World3 {
     this.gloom = this.gloom < 0 ? wanted : this.gloom + (wanted - this.gloom) * Math.min(1, dt * 1.2);
     rimOf.value = 1;
     if (this.gloom > 0) { this.sun.intensity *= 1 + 0.1 * this.gloom; this.sky.intensity *= 1 - 0.1 * this.gloom; }
-    const texel = 34 / this.sun.shadow.mapSize.x;
+    const texel = 40 / this.sun.shadow.mapSize.x;
     const [sx, sz] = [Math.round(cx / texel) * texel, Math.round(cz / texel) * texel];
     this.sun.position.set(sx - 13, 24, sz + 7);
     this.sun.target.position.set(sx, 0, sz);
@@ -219,6 +228,8 @@ export class World3 {
     this.turn.position.copy(this.own.position);
     this.turn.renderOrder = 7;
     this.turn.geometry.setDrawRange(0, Math.round(ready * 48) * 6);
+    this.mate.visible = this.mateAt !== null;
+    if (this.mateAt) { this.mate.position.set(this.mateAt.x, 0.07, this.mateAt.y + 0.12); this.mate.renderOrder = 7; this.mate.scale.setScalar(1.05 + Math.sin(now / 200) * 0.05); }
     this.ring.visible = target !== null;
     if (target) { this.ring.position.set(target.x, 0.07, target.y + 0.12); this.ring.scale.setScalar(1 + Math.sin(now / 160) * 0.06); }
 

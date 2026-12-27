@@ -1,12 +1,18 @@
+import { useState } from "react";
+import { useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** What the village offers. */
 export function VillageActions({ app }: { app: App }) {
   const { inVillage, openJourney, openSkills, lang, levelUpBanner, runAction } = app;
 
+  const wide = useWide();
+  const [open, setOpen] = useState(false);
+
   return (
     <>
-      {inVillage ? (
+      {inVillage && wide ? <button type="button" className={`btn btn-compact town-toggle${open ? " is-active" : ""}`} data-testid="town-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{lang === "pt" ? "Serviços da cidade" : "City services"} {open ? "▾" : "▸"}</button> : null}
+      {inVillage && (open || !wide) ? (
         <div className="village-actions">
           {(
             [

@@ -130,8 +130,9 @@ export function shareAid(
   members: PartyMemberView[],
 ): { friend: PartyMemberView; amount: number; gifts: NonNullable<typeof event.gifts> }[] {
   let near = members.filter((friend) => friend.id !== casterId && friend.hp > 0 && Math.hypot(friend.x - at.x, friend.y - at.y) <= event.reach + 0.5);
+  if (event.to) near = near.filter((friend) => friend.id === event.to);
   if (event.worst) near = near.filter((friend) => friend.hp < friend.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 1);
-  return near.map((friend) => ({ friend, amount: event.share > 0 && friend.hp < friend.maxHp ? Math.max(1, Math.round(friend.maxHp * event.share)) : 0, gifts: event.gifts ?? [] })).filter(({ amount, gifts }) => amount > 0 || gifts.length > 0);
+  return near.map((friend) => ({ friend, amount: event.share > 0 && friend.hp < friend.maxHp ? Math.max(1, Math.round(friend.maxHp * event.share * (friend.id === event.focus ? 1.5 : 1))) : 0, gifts: event.gifts ?? [] })).filter(({ amount, gifts }) => amount > 0 || gifts.length > 0);
 }
 
 /** Healing that comes from a friend. A Berserker in madness only takes half of it. */

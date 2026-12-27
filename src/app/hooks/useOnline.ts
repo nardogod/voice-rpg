@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import { stage } from "../../game/battle/stage";
+import { choose, chosen } from "../../game/online/chosen";
 import { dropScene } from "../../game/online/sharedWorld";
 import { battleOf, withAid } from "../../game/battle/state";
 import { isCrawlMonster } from "../../game/adventure/crawl";
@@ -89,6 +90,7 @@ export function useOnline(app: State & Feedback) {
         setPeers((prev) => {
           const next = { ...prev };
           delete next[message.id];
+          if (chosen().friend === message.id) choose({ friend: null });
           dropScene(message.id);
           peersRef.current = next;
           return next;

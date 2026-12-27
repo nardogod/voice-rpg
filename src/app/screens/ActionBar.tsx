@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArtIcon, SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import { ItemIcon } from "../../game/art/icons";
 import { unlockAudio } from "../../game/audio/sfx";
-import { HEAL_SLOT, OPENS, PLACES, PRICE } from "../../game/battle/arts";
+import { HEAL_SLOT, OPENS, PLACES, PRICE, giftOf, giftText, type Art } from "../../game/battle/arts";
 import { BREATH } from "../../game/battle/engine";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
@@ -21,11 +21,14 @@ import { mouseSpot } from "../pointer";
 import type { App } from "../useGame";
 
 const POTION_WAIT = 2000;
+const KINDS = { strike: { pt: "Ataque", en: "Attack" }, heal: { pt: "Cura", en: "Heal" }, guard: { pt: "Defesa", en: "Defence" }, boost: { pt: "Reforço", en: "Boost" } } as const;
+const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
 interface Face {
   name: string; icon: ReactNode; note?: string; hint: string[];
   /** How much of the wait is left, from 0 to 1, and in seconds. */
   share?: number; rest?: number;
   dim?: boolean; on?: boolean; wanted?: boolean; rare?: boolean; shut?: boolean; art?: string;
+  /** What sort of help or harm it is: the colour of its edge. */ kind?: "strike" | "heal" | "guard" | "boost"; about?: string; count?: boolean;
   use: (byKey: boolean) => void;
 }
 
@@ -59,11 +62,13 @@ export function ActionBar({ app }: { app: App }) {
       if (!art) return { name: `${pt ? "Nível" : "Level"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
       const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
       const wait = Math.max(0, (ready[art.id] ?? 0) - now);
+      const gift = giftOf(art, player.branch, rankOf(player, art.id));
       const pause = art.slot !== HEAL_SLOT && art.shape !== "self" ? Math.max(0, breath - now) : 0;
       return {
         name: art.name, icon: <ArtIcon id={art.id} size={40} />, note: `${cost} MP`, art: art.id, rare: kind === "rare", dim: player.mana < cost, wanted: wanted === art.id,
         share: Math.max(wait / (art.wait * 1000), pause > wait ? pause / BREATH : 0), rest: wait,
-        hint: [art.text[lang], `${shapeName(art, lang)} · ${cost} MP · ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
+        kind: sortOf(art), about: `${KINDS[sortOf(art)][lang]} · ${shapeName(art, lang)}`,
+        hint: [art.text[lang], ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
         use: (byKey) => { unlockAudio(); runAction({ type: "art", id: art.id, ...(byKey ? { at: mouseSpot() } : {}) }); },
       };
     }
@@ -72,13 +77,13 @@ export function ActionBar({ app }: { app: App }) {
       if (potion) {
         const { item, qty } = quickPotion(player, potion);
         const left = Math.max(0, sip - now);
-        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: `x${qty}`, dim: qty === 0, share: left / POTION_WAIT, hint: [pt ? item.namePt : item.name, `${pt ? "Você tem" : "You have"} ${qty}`], use: () => drink(potion) };
+        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / POTION_WAIT, hint: [pt ? item.namePt : item.name, `${pt ? "Você tem" : "You have"} ${qty}`], use: () => drink(potion) };
       }
       if (id === "torch") {
         const light = activeLight(player, now);
         const qty = inventoryQty(player.inventory, "torch");
         const lit = light?.kind === "torch";
-        return { name: pt ? "Tocha" : "Torch", icon: <ItemIcon item={ITEMS.torch} size={36} />, note: lit ? `${minutesLeft(light, now)} min` : `x${qty}`, on: lit, dim: !lit && qty === 0, hint: [pt ? "Ilumina cavernas e a noite." : "Lights caves and the night."], use: () => runAction({ type: "use_item", itemQuery: "torch" }) };
+        return { name: pt ? "Tocha" : "Torch", icon: <ItemIcon item={ITEMS.torch} size={36} />, note: lit ? `${minutesLeft(light, now)}m` : String(qty), count: true, on: lit, dim: !lit && qty === 0, hint: [pt ? "Ilumina cavernas e a noite." : "Lights caves and the night."], use: () => runAction({ type: "use_item", itemQuery: "torch" }) };
       }
       if (id === "chase") return { name: pt ? "Seguir" : "Follow", icon: <ItemIcon item={ITEMS.leather_boots} size={36} />, on: !player.progress.stand, note: player.progress.stand ? (pt ? "parado" : "standing") : pt ? "ligado" : "on", hint: [pt ? "Anda atrás do alvo, ou luta parado." : "Walks after the target, or stands and fights."], use: () => runAction({ type: "chase_mode" }) };
       if (id === "guard") {
@@ -102,6 +107,11 @@ export function ActionBar({ app }: { app: App }) {
     return { name: wordsFor(lamp, pt), icon: <SpellIcon spellId={id} size={36} />, note: left ? `${left} min` : `${lamp.manaCost} MP`, on: left > 0, dim: player.mana < lamp.manaCost, hint: [pt ? "Ilumina em volta de você." : "Lights the ground around you."], use: () => { unlockAudio(); runAction({ type: "spell", spell: lamp }); } };
   };
 
+  /** The page of one spell, in the window of all of them. */
+  const openArt = (id: string) => {
+    app.openSkills("spells");
+    window.setTimeout(() => { const card = document.querySelector(`[data-testid="spell-${id}"]`); card?.scrollIntoView({ block: "center" }); card?.classList.add("is-shown"); }, 90);
+  };
   const save = (bar: BarPlan | null) => { runAction({ type: "set_bar", bar }); setNote(""); };
   const stop = () => { setEditing(false); setHeld(null); setBinding(false); setNote(""); };
   const drop = (to: number) => {
@@ -152,10 +162,10 @@ export function ActionBar({ app }: { app: App }) {
     const share = Math.min(1, face?.share ?? 0);
     return (
       <button key={slot} type="button" data-testid={`slot-${slot}`} {...(entry ? draggable(slot) : {})}
-        className={`bar-slot${!face ? " is-empty" : ""}${face?.shut ? " is-shut" : ""}${face?.dim ? " is-dry" : ""}${face?.on ? " is-on" : ""}${face?.wanted ? " is-wanted" : ""}${face?.rare ? " is-rare" : ""}${picked === slot ? " is-held" : ""}`}
+        className={`bar-slot${!face ? " is-empty" : ""}${face?.shut ? " is-shut" : ""}${face?.dim ? " is-dry" : ""}${face?.on ? " is-on" : ""}${face?.wanted ? " is-wanted" : ""}${face?.rare ? " is-rare" : ""}${face?.kind ? ` is-${face.kind}` : ""}${face?.count ? " has-count" : ""}${picked === slot ? " is-held" : ""}`}
         aria-label={`${keyLabel(keys[slot])}: ${face?.name ?? (pt ? "vazio" : "empty")}`}
         onClick={() => (editing ? drop(slot) : face?.use(false))}
-        onContextMenu={(event) => { event.preventDefault(); setEditing(true); setHeld(slot); setBinding(false); }}
+        onContextMenu={(event) => { event.preventDefault(); if (face?.art && !editing) return openArt(face.art); setEditing(true); setHeld(slot); setBinding(false); }}
         onDragOver={(event) => { if (editing) event.preventDefault(); }}
         onDrop={(event) => { event.preventDefault(); if (editing) drop(slot); }}
         onPointerEnter={() => { setOver(slot); if (face?.art) app.setAimed(face.art); }}
@@ -192,14 +202,15 @@ export function ActionBar({ app }: { app: App }) {
       ) : null}
       {shown && over !== null ? (
         <div className="bar-tip" role="tooltip" style={{ left: `${(((over % ROW) + 0.5) / ROW) * 100}%` }}>
-          <strong>{shown.name} <kbd>{keyLabel(keys[over])}</kbd></strong>
+          <div className="tip-head">{shown.icon ? <span className="art-face">{shown.icon}</span> : null}<span><strong>{shown.name} <kbd>{keyLabel(keys[over])}</kbd></strong>{shown.about ? <em>{shown.about}</em> : null}</span></div>
           {shown.hint.map((line) => <span key={line}>{line}</span>)}
+          {shown.art ? <small>{pt ? "Botão direito: ver no menu de magias" : "Right click: see it in the window of spells"}</small> : null}
         </div>
       ) : null}
       <div className="bar-rows">{slots.map(slotButton)}</div>
       <div className="bar-end">
         <button type="button" className="btn btn-compact" data-testid="art-book" title={pt ? "Trilha de magias (K)" : "Trail of spells (K)"} onClick={() => app.openSkills("spells")}>
-          <SpellIcon spellId="inner_well" size={22} /><span>{pt ? "Trilha" : "Trail"}</span>{points > 0 ? <b>{points}</b> : null}
+          <SpellIcon spellId="inner_well" size={22} /><span>{pt ? "Magias" : "Spells"}</span>{points > 0 ? <b>{points}</b> : null}
         </button>
         <button type="button" className={`btn btn-compact${editing ? " is-active" : ""}`} data-testid="bar-edit" title={pt ? "Mudar a ordem e as teclas" : "Change the order and the keys"} onClick={() => (editing ? stop() : setEditing(true))}>
           <span>{editing ? (pt ? "Pronto" : "Done") : pt ? "Organizar" : "Arrange"}</span>{!editing && out.length > 0 ? <b title={pt ? "Fora da barra" : "Off the bar"}>+{out.length}</b> : null}

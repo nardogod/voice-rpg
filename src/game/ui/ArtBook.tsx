@@ -1,4 +1,4 @@
-import { MAX_RANK, PLACES, PRICE, RANK_COST, STYLES, VITA, grown, opensAt, trailArts, type Art } from "../battle/arts";
+import { MAX_RANK, PLACES, PRICE, RANK_COST, STYLES, VITA, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
 import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { shapeName } from "../battle/look";
 import { artPoints, rankOf, trailOf } from "../battle/state";
@@ -56,6 +56,7 @@ export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { p
                 <strong><kbd>{i + 1}</kbd> {art.name}{base.slot === 3 || base.slot === 7 ? <b className="art-grand">{pt ? "suprema" : "ultimate"}</b> : null}</strong>
                 <em>{shut ? `${pt ? "Abre no nível" : "Opens at level"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
                 <span>{art.text[lang]}</span>
+                {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
                 <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
                   <i>{Array.from({ length: MAX_RANK }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
                   {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost} title={nextStep(base, rank, lang)} onClick={() => onRank(art.id)}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}

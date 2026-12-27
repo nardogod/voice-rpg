@@ -50,6 +50,9 @@ export function Header({ app }: { app: App }) {
         <div className="header-actions">
           {wide ? (
             <>
+              <button type="button" className={`btn btn-compact${app.packOpen ? " is-active" : ""}`} data-testid="pack-toggle" onClick={() => app.setPackOpen((open) => !open)}>
+                {lang === "pt" ? "Bolsa" : "Bag"} <kbd>V</kbd>
+              </button>
               <button type="button" className="btn btn-compact" onClick={() => openJourney("story")}>
                 {lang === "pt" ? "Jornada" : "Journey"} <kbd>J</kbd>
               </button>

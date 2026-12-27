@@ -9,9 +9,9 @@ import { perkSum } from "../player/mastery";
 import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
-import { ARTS, HEAL_SLOT, PRICE, isGrand, type Art } from "./arts";
+import { ARTS, HEAL_SLOT, PRICE, isGrand, type Art, giftOf } from "./arts";
 import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, healForce, spellForce, swingForce, unitOf } from "./might";
-import { artFor, battleOf, canCast, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
+import { artFor, battleOf, canCast, rankOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { lineOf, natureOf } from "./temper";
 import type { DamageElement, Direction, GameState, Lang, MapMonster, PlayerState } from "../types";
 
@@ -29,7 +29,7 @@ export type Happening =
   | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" | "block" }
   | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
   /** What a spell gives to the friends within reach: a share of their own health, and what else of it falls on them. `worst`: only to the most wounded. */
-  | { kind: "aid"; art: Art; share: number; reach: number; worst?: boolean; gifts?: [aid: "ward" | "bless" | "regen" | "cleanse", seconds: number][] }
+  | { kind: "aid"; art: Art; share: number; reach: number; worst?: boolean; /** Only for this one. */ to?: string; /** Half as much again for this one. */ focus?: string; gifts?: [aid: "ward" | "bless" | "regen" | "cleanse", seconds: number][] }
   /** Not of a fight: a blow at a tree, a vein or a plant. `last` fells it. */
   | { kind: "work"; x: number; y: number; trade: string; color: string; strike?: boolean; last?: boolean }
   | { kind: "start"; uid: string }
@@ -42,6 +42,8 @@ export interface Env {
   fell: (state: GameState, monster: MapMonster) => GameState;
   /** Whom a monster of a shared dungeon is after, when it is not this player. */
   others?: (uid: string) => boolean;
+  /** The character is walking after a friend, and does not run after the target. */
+  tied?: () => boolean;
 }
 
 /** One turn, as in Tibia: a blow of the weapon and a spell of attack each. Heals do not wait for it. */
@@ -273,7 +275,7 @@ export function aimAt(prev: GameState, uid: string, now: number, env: Env): { st
   r.s.activeMonsterUid = uid;
   r.b.byHand = 0;
   r.b.prey = uid;
-  if (!r.p.progress.stand) r.b.chase = uid;
+  if (!r.p.progress.stand && !env.tied?.()) r.b.chase = uid;
   // Standing still, a click on somebody in reach is still a blow.
   else r.rouse(monster);
   return done(r);
@@ -299,7 +301,7 @@ function within(r: Round, point: Spot, most: number): Spot {
 }
 
 /** With a `point`, the spell goes there: that is where the mouse is. Casts a spell of the bar. Too far away, it is kept in mind and cast on arrival: nobody loses a spell for one step. */
-export function cast(prev: GameState, artId: string, now: number, env: Env, point?: Spot): Cast {
+export function cast(prev: GameState, artId: string, now: number, env: Env, point?: Spot, friend?: Friend): Cast {
   const { player } = prev;
   const art = ARTS[artId] && artFor(player, artId);
   const pt = env.lang === "pt";
@@ -310,10 +312,12 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   // Voice takes a moment: a spell asked for a little too early still comes out.
   // Between two turns the next spell can be chosen already; it comes out when the turn does.
   if (wait > 700 && (b.ready[artId] ?? 0) - now > 700) return refuse(prev, `${art.name}: espere ${Math.ceil(wait / 1000)} s.`, `${art.name}: wait ${Math.ceil(wait / 1000)} s.`, env.lang);
-  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point } }, out: [] };
+  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point, wantedFor: friend } }, out: [] };
   if (lasts(b.curses.mute, now) && art.slot !== HEAL_SLOT) return refuse(prev, "Você está em silêncio por um instante.", "You are silenced for a moment.", env.lang);
   const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
   if (player.mana < cost) return refuse(prev, `Falta mana para ${art.name}: ${cost} MP.`, `Not enough mana for ${art.name}: ${cost} MP.`, env.lang);
+  const gift = friend ? giftOf(ARTS[artId], player.branch, rankOf(player, artId)) : null;
+  if (gift && friend && far(friend, player) > TEAM_REACH + 0.5) return refuse(prev, `${friend.name} está longe demais.`, `${friend.name} is too far away.`, env.lang);
   const r = new Round(prev, now, env);
   const { fx } = art;
   let foe = r.get(prev.activeMonsterUid);
@@ -323,7 +327,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   if (under) foe = under;
   /** Lands on a place, whoever stands there. */
   const placed = aimed && (art.shape === "cone" || art.shape === "line" || art.shape === "rain" || art.shape === "zone") ? aimed : undefined;
-  if (needsFoe(art) && !placed) {
+  if (needsFoe(art) && !placed && !gift) {
     if (!foe || far(foe, player) > 12) foe = r.around(player, 9).find((m) => sees(player.x, player.y, m.x, m.y));
     if (!foe) return refuse(prev, "Nenhum monstro por perto.", "No monster nearby.", env.lang);
     r.s.activeMonsterUid = foe.uid;
@@ -335,7 +339,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     }
   }
   if (placed && under) r.s.activeMonsterUid = under.uid;
-  r.b.wanted = r.b.wantedAt = undefined;
+  r.b.wanted = r.b.wantedAt = r.b.wantedFor = undefined;
   r.b.ready[artId] = now + art.wait * 1000;
   if (art.slot !== HEAL_SLOT && art.shape !== "self") r.b.breath = now + BREATH;
   r.b.buffs.hide = 0;
@@ -344,9 +348,16 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
   if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
   const drop = placed && (art.shape === "rain" || art.shape === "zone") && !fx.follow ? within(r, placed, art.shape === "rain" || fx.aim ? 7.5 : 4.5) : undefined;
-  const look: Spot | undefined = drop ?? placed ?? foe;
+  const look: Spot | undefined = gift ? friend : drop ?? placed ?? foe;
   if (look) r.hero({ facing: turnOf(player, look) });
   r.tell({ kind: "cast", art, x: player.x, y: player.y, to: look ? { x: look.x, y: look.y } : null, angle: look ? angleOf(player, look) : { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 }[player.facing] });
+  if (gift && friend) {
+    r.tell({ kind: "log", tone: "combat", text: pt ? `Você lançou ${art.name} em ${friend.name}.` : `You cast ${art.name} on ${friend.name}.` });
+    r.tell({ kind: "bolt", from: { x: player.x, y: player.y }, to: { x: friend.x, y: friend.y }, element: art.branch === "naturalist" ? "earth" : "holy", color: art.color, ms: 160 });
+    const gifts = (["ward", "bless", "regen", "cleanse"] as const).flatMap((aid) => (gift[aid] ? [[aid, gift[aid]!] as [typeof aid, number]] : []));
+    r.tell({ kind: "aid", art, share: (gift.heal ?? 0) * healForce(r.p), reach: TEAM_REACH, to: friend.id, gifts });
+    return { ...done(r), ok: true };
+  }
   r.tell({ kind: "log", tone: "combat", text: pt ? `Você lançou ${art.name}.` : `You cast ${art.name}.` });
   const at = { x: player.x, y: player.y };
   const angle = look ? angleOf(player, look) : 0;
@@ -385,7 +396,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     r.b.chase = undefined;
     r.b.byHand = now + 2500;
   } else if (art.shape === "zone") {
-    const center = drop ?? (fx.aim ? foe! : player);
+    const center = drop ?? (fx.aim ? foe! : friend && fx.bless && far(friend, player) <= TEAM_REACH ? { x: friend.x, y: friend.y } : player);
     r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000, next: now + 150, ...(fx.roam ? { moved: now } : {}) });
   } else if (art.shape === "ally") {
     for (let i = 0; i < (fx.n ?? 1); i += 1) {
@@ -395,21 +406,21 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     // A crowd of one's own has a limit: the oldest go home.
     r.b.pets = r.b.pets.slice(-MOST_PETS);
   }
-  own(r, art);
+  own(r, art, friend?.id);
   return { ...done(r), ok: true };
 }
 
 /** How far the light of a healer reaches the party. */
 const TEAM_REACH = 8;
 /** The part of a spell that falls on the character. */
-function own(r: Round, art: Art): void {
+function own(r: Round, art: Art, focus?: string): void {
   const { fx } = art;
   if (art.shape !== "zone" && fx.heal) r.heal(fx.heal);
   // The light of a healer falls on the whole party, whatever its shape.
   const reach = art.branch === "classic" ? TEAM_REACH : art.shape === "around" ? art.reach : 0;
   if (reach > 0 && art.shape !== "zone") {
     const gifts = art.branch !== "classic" ? [] : ([["ward", fx.shield], ["bless", fx.rage], ["regen", fx.regen], ["cleanse", fx.haste]] as const).flatMap(([aid, seconds]) => (seconds ? [[aid, seconds] as [typeof aid, number]] : []));
-    if (fx.heal || gifts.length > 0) r.tell({ kind: "aid", art, share: (fx.heal ?? 0) * healForce(r.p), reach, gifts });
+    if (fx.heal || gifts.length > 0) r.tell({ kind: "aid", art, share: (fx.heal ?? 0) * healForce(r.p), reach, gifts, focus });
   }
   if (fx.pay) { const much = Math.round(r.p.maxHp * fx.pay); r.hero({ hp: Math.max(1, r.p.hp - much) }); r.number(r.p, much, "#ff6a5a", "mine"); }
   for (const buff of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide"] as const) if (fx[buff]) r.b.buffs[buff] = r.now + fx[buff]! * 1000;
@@ -517,7 +528,9 @@ function runZone(r: Round, zone: Zone): void {
   if (zone.next <= now) {
     zone.next = now + 500;
     for (const m of r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
-    if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.018 * art.fx.bless, true); r.tell({ kind: "aid", art, share: 0.018 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: art.fx.guard ? [["ward", 1.2]] : [] }); }
+    if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.018 * art.fx.bless, true); r.tell({ kind: "aid", art, share: 0.018 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: [...(art.fx.guard ? [["ward", 1.2] as ["ward", number]] : []), ...(art.fx.glory ? [["bless", 1.2] as ["bless", number]] : [])] });
+      if (art.fx.glory) r.b.buffs.rage = Math.max(r.b.buffs.rage ?? 0, now + 1200);
+    }
   }
   if (zone.until <= now) r.b.zones = r.b.zones.filter((z) => z.id !== zone.id);
 }
@@ -531,23 +544,25 @@ function hands(r: Round): void {
   const foe = r.get(r.s.activeMonsterUid);
   if (wanted) {
     const wait = Math.max(b.ready[wanted.id] ?? 0, wanted.slot === HEAL_SLOT || wanted.shape === "self" ? 0 : b.breath) - now;
-    const close = b.wantedAt || !needsFoe(wanted) || (foe && far(foe, r.p) <= spanOf(wanted) + 0.3 && sees(r.p.x, r.p.y, foe.x, foe.y));
+    const close = b.wantedAt || b.wantedFor || !needsFoe(wanted) || (foe && far(foe, r.p) <= spanOf(wanted) + 0.3 && sees(r.p.x, r.p.y, foe.x, foe.y));
     if (close && wait <= 0) {
-      const { state, out, ok } = cast({ ...r.s, battle: { ...b, wanted: undefined } }, wanted.id, now, r.env, b.wantedAt);
+      const { state, out, ok } = cast({ ...r.s, battle: { ...b, wanted: undefined } }, wanted.id, now, r.env, b.wantedAt, b.wantedFor);
       r.s = { ...state };
       r.b = structuredClone(battleOf(state));
       r.out.push(...out);
-      if (!ok) r.b.wanted = r.b.wantedAt = undefined;
+      if (!ok) r.b.wanted = r.b.wantedAt = r.b.wantedFor = undefined;
       return;
     }
-    if (!foe && needsFoe(wanted)) b.wanted = undefined;
+    if (!foe && needsFoe(wanted) && !b.wantedFor) b.wanted = undefined;
   }
+  // Whoever walks after a friend is not dragged off by the target.
+  if (r.env.tied?.()) b.chase = b.prey = undefined;
   if (!foe) { b.chase = undefined; return; }
   const apart = far(foe, r.p);
   if (apart > 13) { r.s.activeMonsterUid = null; b.chase = undefined; b.wanted = undefined; return; }
   // Following is on: after a moment without a key of its own the character goes after the target again.
   if (!r.p.progress.stand && !b.chase && b.prey === foe.uid && (b.byHand ?? 0) <= now) b.chase = foe.uid;
-  const goal = wanted && needsFoe(wanted) ? spanOf(wanted) : reach;
+  const goal = wanted && needsFoe(wanted) && !b.wantedFor ? spanOf(wanted) : reach;
   const seen = sees(r.p.x, r.p.y, foe.x, foe.y);
   if (b.chase === foe.uid && (apart > goal + 0.2 || !seen) && b.step <= now && !r.under("root")) {
     const next = stepMonsterToward({ ...foe, uid: "me", x: r.p.x, y: r.p.y }, foe, r.s.monsters);

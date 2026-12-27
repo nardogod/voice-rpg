@@ -1,3 +1,4 @@
+import { chosen } from "../../game/online/chosen";
 import { shareAid } from "../../game/combat/coop";
 import { lookAround } from "../../game/adventure/explore";
 import { useCallback, useEffect, useRef } from "react";
@@ -35,6 +36,7 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
     lang: langRef.current,
     random: Math.random,
     others: (uid) => { const { run } = gameRef.current.player; const target = run?.group ? run.targets?.[uid] : undefined; return Boolean(run?.group && target && target !== "me") || (!run && isTheirs(uid)); },
+    tied: () => chosen().follow !== null,
     fell: (state, monster) => {
       const won = handleVictory(state.player, monster, state.monsters, state.quests, langRef.current);
       let { logs, nextLogId } = state;

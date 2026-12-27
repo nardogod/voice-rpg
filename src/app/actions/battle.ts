@@ -1,3 +1,5 @@
+import { choose, chosen } from "../../game/online/chosen";
+import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, MAX_RANK, RANK_COST, STYLES, specialOf, trailArts } from "../../game/battle/arts";
 import { aimAt, cast, nextTarget, type Happening } from "../../game/battle/engine";
 import { artPoints, battleOf, CALM, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
@@ -34,10 +36,20 @@ export function aim(ctx: ActionContext, uid?: string, next = false): GameState {
   const { prev } = ctx;
   const chosen = uid ?? (!next && prev.activeMonsterUid ? prev.activeMonsterUid : nextTarget(prev));
   if (!chosen || !prev.monsters.some((monster) => monster.uid === chosen)) return no(ctx, "Nenhum monstro por perto.", "No monster nearby.");
+  // The last one picked counts: a monster lets go of the friend.
+  if (uid || next) queueMicrotask(() => choose({ friend: null }));
   const lines: string[] = [];
   const { state, out } = aimAt(prev, chosen, Date.now(), ctx.app.battleEnv(lines));
   if (chosen !== prev.activeMonsterUid) { const tpl = MONSTERS[prev.monsters.find((monster) => monster.uid === chosen)!.templateId]; ctx.spoken = ctx.curLang === "pt" ? tpl.namePt : tpl.name; }
   return finish(ctx, state, out, lines);
+}
+
+/** Whom a helping spell is for: the friend of the party under the mouse, or else the one chosen. */
+function friendFor({ app, prev }: ActionContext, point?: { x: number; y: number }) {
+  const mates = partyViewsFromWorld(app.playerIdRef.current, prev.player, prev.profileName, app.partyRef.current, app.peersRef.current).filter((mate) => mate.id !== app.playerIdRef.current && mate.hp > 0);
+  const under = point && mates.map((mate) => ({ mate, off: Math.max(Math.abs(mate.x - point.x), Math.abs(mate.y - 0.5 - point.y)) })).filter(({ off }) => off < 0.95).sort((a, b) => a.off - b.off)[0]?.mate;
+  const mate = under ?? mates.find(({ id }) => id === chosen().friend);
+  return mate && { id: mate.id, name: mate.name, x: mate.x, y: mate.y };
 }
 
 /** Casts a spell of the bar. */
@@ -49,7 +61,7 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   if (prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
   if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(id) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(id) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
   const lines: string[] = [];
-  const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point);
+  const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point));
   if (why) return no(ctx, why, why);
   return finish(ctx, state, out, lines);
 }

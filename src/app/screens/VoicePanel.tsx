@@ -22,7 +22,7 @@ export function VoicePanel({ app }: { app: App }) {
   const voiceMinimized = folded && !wide;
 
   return (
-    <div className={`panel voice-panel${voiceMinimized ? " voice-panel-min" : ""}`}>
+    <div className={`panel voice-panel${voiceMinimized ? " voice-panel-min" : ""}${wide && !app.voiceOpen ? " is-slim" : ""}`}>
       {voiceMinimized ? (
         <div className="voice-min-bar">
           <span className="voice-min-title">{lang === "pt" ? "Voz & Opções" : "Voice & Options"}</span>
@@ -125,6 +125,7 @@ export function VoicePanel({ app }: { app: App }) {
         >
           {lang === "pt" ? "Enviar" : "Run"}
         </button>
+        {wide ? <button type="button" className={`btn${listening || handsFree ? " is-listening" : ""}${app.voiceOpen ? " is-active" : ""}`} data-testid="voice-toggle" onClick={() => app.setVoiceOpen((open) => !open)}>{lang === "pt" ? "Voz" : "Voice"}</button> : null}
       </div>
 
       {listening && (

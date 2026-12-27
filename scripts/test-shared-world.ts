@@ -1,4 +1,7 @@
-import { ARTS } from "../src/game/battle/arts.ts";
+import { ARTS, giftOf, trailArts } from "../src/game/battle/arts.ts";
+import { BREATH, cast, pulse } from "../src/game/battle/engine.ts";
+import { nextFriend } from "../src/game/online/chosen.ts";
+import { createInitialState } from "../src/game/helpers.ts";
 import { shareAid } from "../src/game/combat/coop.ts";
 import type { PartyMemberView } from "../src/game/online/party.ts";
 import type { Happening } from "../src/game/battle/engine.ts";
@@ -21,9 +24,9 @@ const out: Happening[] = [
 const packet: ShowPacket = { type: "show", packetId: "p", id: "friend", events: toShow(out, { x: 50, y: 40 }), updatedAt: 1 };
 const heard = parseMessage(serializeMessage(packet)) as ShowPacket;
 check(heard?.events.map((e) => e.kind).join() === "cast,swing,bolt,burst,number", "spells, blows, shots, hits and numbers reach the friend, the private log does not", heard);
-const cast = heard.events[0] as Extract<Happening, { kind: "cast" }>;
+const shown = heard.events[0] as Extract<Happening, { kind: "cast" }>;
 const swing = heard.events[1] as Extract<Happening, { kind: "swing" }>;
-check(cast.art === art && cast.by === "friend" && swing.from?.x === 50 && swing.by === "friend", "each knows whose it is and where it starts", swing);
+check(shown.art === art && shown.by === "friend" && swing.from?.x === 50 && swing.by === "friend", "each knows whose it is and where it starts", swing);
 check(JSON.stringify(packet).length < 1200, "and the post stays small", JSON.stringify(packet).length);
 const bad = parseMessage(JSON.stringify({ ...packet, events: [{ kind: "cast", art: "__proto__", x: 1, y: 1, angle: 0 }, { kind: "burst", x: 1e9, y: 1, size: 1 }, { kind: "ground", x: 1, y: 1, reach: 900, angle: 0, ms: 1 }, null, 7] })) as ShowPacket;
 check(bad.events.length === 0, "nonsense from the public room is left out", bad.events);
@@ -60,6 +63,25 @@ const all = shareAid({ kind: "aid", art, share: 0.2, reach: 8 }, "me", healer, m
 check(all.map(({ friend, amount }) => `${friend.id}${amount}`).join() === "kina20", "a heal of the light reaches the wounded near, by their own health", all);
 check(shareAid({ kind: "aid", art, share: 0, reach: 8, gifts: [["ward", 4]] }, "me", healer, mates).map(({ friend }) => friend.id).join() === "kina,whole", "a shield covers everybody near who stands");
 check(shareAid({ kind: "aid", art, share: 0.1, reach: 8, worst: true }, "me", healer, [mate("a", 80), mate("b", 30)]).map(({ friend }) => friend.id).join() === "b", "Lumen finds the most wounded friend");
+
+// A spell on the friend one has chosen
+const priest = { ...createInitialState("healer", true, "pt", "classic") };
+priest.player = { ...priest.player, level: 20, mana: 900, maxMana: 900, x: 108, y: 66 };
+const env = { lang: "pt" as const, random: () => 0.5, fell: (state: typeof priest) => state };
+const kina = { id: "kina", name: "kina", x: 110, y: 66 };
+const helped = cast(priest, "classic_00", 1000, env, undefined, kina);
+const aid = helped.out.find((event) => event.kind === "aid") as Extract<Happening, { kind: "aid" }>;
+check(helped.ok && aid?.to === "kina" && aid.share >= 0.1, "Lumen on a friend heals the friend and needs no monster", helped);
+check(!cast(priest, "classic_00", 1000, env, undefined, { ...kina, x: 125 }).ok, "not from too far away");
+const early = cast(helped.state, "classic_40", 1100, env, undefined, kina);
+check(!early.ok && early.state.battle?.wantedFor?.id === "kina", "asked for between two turns it waits, and still goes to the friend", early.state.battle?.wantedFor);
+const later = pulse(early.state, 1000 + BREATH + 50, env);
+check(later.out.some((event) => event.kind === "aid" && event.to === "kina"), "and comes out with the turn");
+check(giftOf(ARTS.guardian_00, "guardian") === null && giftOf(ARTS.vita, "guardian") === null && giftOf(ARTS.vita, "classic")?.heal === 0.24, "only healers can do it");
+check(shareAid({ kind: "aid", art, share: 0.2, reach: 8, focus: "kina" }, "me", healer, mates)[0].amount === 30, "the chosen friend gets half as much again of what heals all");
+const guard = trailArts("classic", 1);
+check(guard.filter(({ power }) => power <= 0.5).length === 8 && guard.filter(({ fx }) => fx.shield || fx.guard).length >= 4, "the trail of Protection is about defence", guard.map(({ name, power }) => `${name} ${power}`));
+check(nextFriend(["a", "b"], null) === "a" && nextFriend(["a", "b"], "a") === "b" && nextFriend(["a", "b"], "b") === null, "one key goes through the friends");
 
 // One monster, one owner
 check(yieldsTo("b", "a") && !yieldsTo("a", "b"), "two who woke the same monster agree on who keeps it");

@@ -1,6 +1,6 @@
 import type { MonsterKillPacket } from "../../game/online/multiplayer";
 import type { Claim, Rest, SharedPacket } from "../../game/online/sharedWorld";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { ActiveTaunt } from "../../game/combat/coop";
 import type { NpcId } from "../../game/content/data";
 import { createInitialState } from "../../game/helpers";
@@ -19,6 +19,13 @@ import type {
   BranchId, CombatFx, Direction, FloatingFx, GameAction, GameState, JourneyTab, Lang, SpellFlash, VocationId,
 } from "../../game/types";
 import { createContinuousSpeechCursor, type SpeechRecognitionLike } from "../../game/voice/speech";
+
+/** A choice about the screen that this browser remembers. */
+function useKept(key: string, usual: boolean): [boolean, Dispatch<SetStateAction<boolean>>] {
+  const [on, set] = useState<boolean>(() => { try { const kept = localStorage.getItem(key); return kept === null ? usual : kept === "1"; } catch { return usual; } });
+  useEffect(() => { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private window */ } }, [key, on]);
+  return [on, set];
+}
 
 /** Everything the game screen remembers: the state React draws from and the refs that timers and network callbacks read. */
 export function useGameState() {
@@ -153,6 +160,9 @@ export function useGameState() {
   const felledRef = useRef<Map<string, number>>(new Map());
   /** The player whose card is open. */
   const [peerCard, setPeerCard] = useState<string | null>(null);
+  /** On a computer: the bag with what is worn, and the panel of the voice. */
+  const [packOpen, setPackOpen] = useKept("voice-rpg-pack-open", false);
+  const [voiceOpen, setVoiceOpen] = useKept("voice-rpg-voice-open", false);
   const pendingSpeechRef = useRef<Record<string, { text: string; until: number }>>({});
   const localSpeechRef = useRef<{ text: string; until: number; x: number; y: number } | null>(null);
   const packetSeqRef = useRef<number>(1);
@@ -241,6 +251,10 @@ export function useGameState() {
     toldRef,
     felledRef,
     peerCard,
+    packOpen,
+    setPackOpen,
+    voiceOpen,
+    setVoiceOpen,
     setPeerCard,
     partyRef,
     setParty,

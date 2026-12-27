@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-whole-page",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "O mundo na tela inteira", en: "The world on the whole page" },
+    groups: [
+      {
+        title: { pt: "Tela do computador", en: "The computer screen" },
+        lines: {
+          pt: ["O mapa ocupa a tela toda, e os painéis ficam nos cantos, com cores novas.", "A Bolsa e o equipamento abrem e fecham com V. A voz fica no botão Voz, embaixo à esquerda.", "As magias são quadradinhos. Passe o mouse para ver o que cada uma faz; o botão direito abre a página dela.", "A cor da borda diz o tipo: vermelho ataca, verde cura, azul defende, dourado reforça."],
+          en: ["The map fills the whole page, and the panels stand in the corners, in new colours.", "The Bag and what you wear open and close with V. The voice is on the Voice button, at the bottom left.", "Spells are small squares. Rest the mouse on one to see what it does; the right button opens its page.", "The colour of the edge tells the kind: red strikes, green heals, blue defends, gold boosts."],
+        },
+      },
+      {
+        title: { pt: "Aliados", en: "Friends" },
+        lines: {
+          pt: ["Clique em um amigo do grupo, no mapa ou na lista, para escolher ele. A tecla C passa de um para o outro, e Esc solta.", "R, ou o botão Seguir, faz você andar atrás dele.", "O Curandeiro lança magias no amigo escolhido: Lumen e Radiante curam, Centelha protege, Sentença deixa ele mais forte.", "A trilha Proteção agora é de defesa e reforço: Selo e Templo fazem o grupo bater mais forte, Barreira protege todos, Amparo limpa e cura."],
+          en: ["Click a friend of the party, on the map or in the list, to choose them. C goes from one to the next, and Esc lets go.", "R, or the Follow button, makes you walk after them.", "A Healer casts on the chosen friend: Lumen and Radiant heal, Spark protects, Sentence makes them stronger.", "The trail of Protection is now about defence and boosts: Seal and Temple make the party hit harder, Barrier covers everybody, Shelter cleans and heals."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-together-2",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Ritmo novo: turnos, passos e fôlego", en: "A new rhythm: turns, steps and breath" },

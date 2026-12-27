@@ -15,6 +15,7 @@ import { TradePanel } from "./TradePanel";
 import { ChatPanel } from "./ChatPanel";
 import { WorldView } from "./WorldView";
 import { Bars } from "./Bars";
+import { AllyCard } from "./AllyCard";
 import { SituationBar } from "./SituationBar";
 import { ActionBar } from "./ActionBar";
 import { Controls } from "./Controls";
@@ -63,7 +64,10 @@ export function GameScreen({ app }: { app: App }) {
             <RiddleBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
             <GatherBar player={game.player} fighting={app.inFight} lang={lang} onStrike={() => runAction({ type: "strike" })} onStart={() => runAction({ type: "gather" })} onStop={() => runAction({ type: "stop_auto" })} />
           </div>
-          <SituationBar app={app} />
+          <div className="corner-target">
+            <SituationBar app={app} />
+            <AllyCard app={app} />
+          </div>
           <div className="hotbar">
             {wide ? <ActionBar app={app} /> : null}
             <Controls app={app} />
@@ -73,20 +77,22 @@ export function GameScreen({ app }: { app: App }) {
         </div>
         <div className="game-side game-side-right">
           {wide ? (
-            <>
+            <div className="corner-map">
               <MiniMap game={game} peers={Object.values(peers)} lang={lang} onOpen={() => setShowMap(true)} />
               <GoalCard goal={nextGoal(game.player, game.quests, lang)} lang={lang} onOpen={openJourney} />
-            </>
+            </div>
           ) : null}
-          <VoicePanel app={app} />
-          <LogPanel app={app} />
-          {wide ? <ChatPanel app={app} /> : null}
+          <div className="corner-talk">
+            {wide ? <VillageActions app={app} /> : null}
+            <VoicePanel app={app} />
+            <LogPanel app={app} />
+            {wide ? <ChatPanel app={app} /> : null}
+          </div>
         </div>
-        <div className="game-side game-side-left">
+        <div className={`game-side game-side-left${wide && !app.packOpen ? " is-shut" : ""}`} data-testid="pack">
           <GearPanel app={app} />
           <StatsPanel app={app} />
           <BagPanel app={app} />
-          {wide ? <VillageActions app={app} /> : null}
         </div>
       </div>
       <Windows app={app} />

@@ -29,6 +29,9 @@ export type Coming =
   | { id: number; at: number; kind: "trick"; uid: string; trick: Trick; x: number; y: number; angle: number };
 export interface Trick { shape: "around" | "line" | "cone" | "rain"; reach: number; power: number; does?: "burn" | "root" | "poison" | "mute" | "sap" | "drain" | "dispel"; dash?: boolean; boom?: boolean; magic?: boolean }
 
+/** A friend a spell is meant for: who, and where they stood. */
+export interface Friend { id: string; name: string; x: number; y: number }
+
 export interface Battle {
   foes: Record<string, Mind>;
   /** Art id: when it is ready again. */
@@ -52,6 +55,8 @@ export interface Battle {
   wanted?: string;
   /** Where the mouse was when it was asked for. */
   wantedAt?: { x: number; y: number };
+  /** The friend it was asked for. */
+  wantedFor?: Friend;
   /** Until then the character is being walked by hand, and does not run after the target. */
   byHand?: number;
   /** The monster the player picked: only that one is followed. */

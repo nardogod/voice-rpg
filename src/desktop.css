@@ -10,43 +10,34 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
+  /* The world is the whole page. Everything else lies over it, in the corners. */
   .game-shell {
-    /* What the world leaves free: the bar on top and the bars and buttons under it. */
-    --around: 214px;
-    --side: clamp(250px, calc((100vw - (100dvh - var(--around)) * 1.5) / 2 - 18px), 400px);
+    --side: 340px;
     position: relative;
     max-width: none;
     height: 100dvh;
-    min-height: 600px;
-    padding: 6px 8px 8px;
-    gap: 6px;
+    min-height: 560px;
+    padding: 0;
     overflow: hidden;
   }
-
-  .game-columns {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: var(--side) minmax(0, 1fr) var(--side);
-    gap: 8px;
-  }
-
-  .game-main,
-  .game-side {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    min-height: 0;
-  }
-
-  .game-main { grid-area: 1 / 2; position: relative; }
-  .game-side-left { grid-area: 1 / 1; }
-  .game-side-right { grid-area: 1 / 3; }
+  .game-columns, .game-side-right { display: contents; }
+  .game-main { position: absolute; bottom: 8px; left: calc(50% - var(--bar) / 2); width: var(--bar); --bar: 572px; display: flex; flex-direction: column; gap: 5px; }
+  .game-main > * { z-index: 6; }
+  .action-bar { justify-content: space-between; }
+  .corner-map { position: absolute; z-index: 6; top: 48px; right: 12px; width: 216px; display: grid; gap: 6px; }
+  .corner-talk { position: absolute; z-index: 6; left: 12px; bottom: 8px; width: min(340px, calc(50vw - 302px)); display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+  .corner-talk > * { pointer-events: auto; }
+  .corner-target { position: fixed; top: 48px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 500px)); display: grid; gap: 6px; justify-items: center; pointer-events: none; }
+  .corner-target > * { pointer-events: auto; }
+  .game-side-left { position: absolute; z-index: 7; right: 12px; bottom: 8px; width: 262px; max-height: calc(100dvh - 300px); display: flex; flex-direction: column; gap: 5px; animation: rise-in 0.14s ease-out; }
+  .game-side-left.is-shut { display: none; }
 
   /* ---- top */
-  .header-bar { flex-wrap: nowrap; min-height: 30px; }
-  .header-info { display: flex; align-items: baseline; gap: 12px; }
+  .header-bar { position: absolute; z-index: 20; inset: 0 0 auto; flex-wrap: nowrap; min-height: 42px; padding: 5px 12px; background: linear-gradient(rgba(6, 9, 14, 0.86), rgba(6, 9, 14, 0.5) 60%, transparent); pointer-events: none; }
+  .header-bar > * > * { pointer-events: auto; }
+  .header-info { display: flex; align-items: baseline; gap: 12px; min-width: 0; overflow: hidden; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+  .header-actions { flex: none; flex-wrap: nowrap; gap: 4px; }
+  .header-actions .btn { padding: 5px 8px; font-size: 12px; }
   .header-actions kbd { color: var(--gold); font: 700 10px var(--font); margin-left: 3px; }
   .game-menu {
     position: absolute;
@@ -63,15 +54,18 @@
   }
   .game-menu .btn { min-height: 32px; }
 
-  /* ---- the world, as large as the window lets it be */
-  .game-stage {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    place-items: center;
-    container-type: size;
-  }
-  .canvas-wrap { width: min(100cqw, calc((100cqh - 10px) * 1.5 + 10px)); padding: 3px; }
+  /* ---- the world */
+  .game-stage { position: fixed; inset: 0; z-index: 0 !important; display: grid; place-items: center; background: #06080c; }
+  .canvas-wrap { position: absolute; inset: 0; width: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: block; }
+  .dir-row { position: absolute; inset: 0; display: block; }
+  .world-stage { position: absolute; inset: 0; border-radius: 0; }
+  .world-stage.is-deep .world-canvas { display: block; width: 100%; height: 100%; aspect-ratio: auto; border: 0; }
+  .deep-canvas, .deep-light { inset: 0; width: 100%; height: 100%; }
+  /* The classic picture has one shape: it stands in the middle. */
+  .world-stage:not(.is-deep) { inset: 0; margin: auto; width: min(100vw, 150dvh); height: min(100dvh, 66.67vw); }
+  .buff-strip { inset: 50px 244px auto 12px; }
+  .party-frames { top: 88px; left: 12px; }
+  .peer-card { top: 110px; }
   .dir-label { display: none; }
   .world-stage { cursor: pointer; }
   .world-stage.is-foe { cursor: crosshair; }
@@ -99,11 +93,10 @@
   /* Notices sit over the world, so it never changes size under the player. */
   .game-notes {
     position: absolute;
-    z-index: 5;
-    top: 14px;
+    bottom: calc(100% + 8px);
     left: 50%;
     transform: translateX(-50%);
-    width: min(560px, 90%);
+    width: min(560px, 90vw);
     display: grid;
     gap: 6px;
   }
@@ -111,7 +104,7 @@
     position: absolute;
     z-index: 20;
     top: 52px;
-    left: calc(var(--side) + 30px);
+    left: 360px;
     max-width: 420px;
     display: grid;
     gap: 6px;
@@ -135,8 +128,9 @@
     pointer-events: none;
   }
   .bar-track { height: 22px; }
-  .situation-bar { height: 34px; min-height: 34px; justify-content: center; }
-  .situation-bar > .btn { flex: 0 1 420px; }
+  .situation-bar { min-height: 0; padding: 5px 12px; justify-content: center; background: rgba(8, 12, 19, 0.74); border: 1px solid rgba(122, 158, 206, 0.4); border-radius: 8px; }
+  .situation-bar:has(> .btn:only-child) { padding: 0; background: none; border: 0; }
+  .situation-bar > .btn { flex: 0 1 auto; padding: 8px 26px; }
   .combat-bar { flex-wrap: nowrap; justify-content: flex-start; gap: 10px; padding: 0 8px; }
   .combat-bar > * { white-space: nowrap; }
   .combat-bar > .muted { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
@@ -148,12 +142,12 @@
   .dpad { display: none; }
 
   /* ---- left: what is worn, the bag, the village */
-  .game-side .gear-panel { flex: 0 1 auto; min-height: 220px; padding: 6px; display: flex; }
+  .game-side .gear-panel { flex: 0 1 auto; min-height: 0; padding: 6px; display: flex; }
   .game-side .tibia-hud { flex: 1; min-height: 0; }
   .tibia-hud-toolbar { display: none; }
   .game-side .tibia-hud-grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .tibia-equip { flex: none; }
-  .tibia-equip-grid { grid-template-columns: repeat(3, clamp(38px, 5.6dvh, 58px)); justify-content: center; }
+  .tibia-equip-grid { grid-template-columns: repeat(3, 40px); justify-content: center; }
   .game-side .tibia-pack { flex: 0 1 auto; min-height: 0; }
   .tibia-pack-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); overflow-y: auto; min-height: 0; }
   .game-side .stat-pills { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
@@ -161,6 +155,7 @@
   .game-side .stat-pill .skill-icon { display: none; }
   .skills-panel,
   .bag-panel { display: none; }
+  .town-toggle { align-self: start; }
   .village-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .village-actions .btn { padding: 5px 3px; font-size: 11px; line-height: 1.1; min-height: 32px; }
 
@@ -169,15 +164,15 @@
     flex: none;
     padding: 3px;
     border: 2px solid var(--border);
-    background: linear-gradient(#80522f, #5a3822);
-    box-shadow: inset 2px 2px 0 #b98552, inset -2px -2px 0 #3d2416, 0 0 0 1px var(--bronze);
+    background: linear-gradient(#80522f, #283951);
+    box-shadow: inset 2px 2px 0 #b98552, inset -2px -2px 0 #1a2637, 0 0 0 1px var(--bronze);
     position: relative;
   }
   .mini-map-open { display: block; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; }
   .mini-map-zoom { position: absolute; right: 8px; bottom: 8px; display: grid; gap: 3px; }
   .mini-map-zoom button { width: 24px; height: 24px; padding: 0; font-size: 17px; font-weight: 700; line-height: 1; color: #ffe9b0; background: rgba(20, 16, 29, 0.82); border: 1px solid var(--bronze); cursor: pointer; }
   .mini-map-zoom button:disabled { opacity: 0.4; cursor: default; }
-  .mini-map canvas { display: block; width: 100%; max-height: 24dvh; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--border); }
+  .mini-map canvas { display: block; width: 100%; max-height: 150px; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--border); }
   .goal-card { flex: none; }
   .voice-panel { flex: none; padding: 6px; }
   .voice-panel-toolbar,
@@ -188,7 +183,13 @@
   .voice-option-grid { gap: 3px; }
   .voice-option { min-height: 28px; padding: 2px 5px; font-size: 12px; line-height: 1.05; gap: 5px; }
   .voice-option-n { width: 18px; height: 18px; font-size: 11px; }
-  .log-panel { flex: 1 1 0; min-height: 90px; overflow-y: auto; gap: 3px; padding: 8px; }
+  .log-panel { height: 132px; min-height: 0; overflow-y: auto; gap: 3px; padding: 7px 10px; background: rgba(8, 12, 19, 0.58); border-color: transparent; box-shadow: none; scrollbar-width: thin; }
+  .log-panel .log-title { display: none; }
+  .log-panel .log-line { text-shadow: 0 1px 2px #000; }
+  .voice-panel { order: 3; }
+  .voice-panel.is-slim { padding: 0; background: none; border: 0; box-shadow: none; }
+  .voice-panel.is-slim .voice-panel-body > *:not(.cmd-row) { display: none; }
+  .mmo-chat { padding: 6px; background: rgba(8, 12, 19, 0.74); border-radius: 8px; }
   .log-panel .log-line { font-size: 12px; line-height: 16px; }
   .mmo-chat { flex: none; }
   .mmo-chat-log { height: 96px; max-height: none; }
@@ -197,9 +198,9 @@
 
   /* Windows open over the left side, and the world stays in sight and in play. Only the map takes the centre. */
   .game-shell .map-overlay:not(.is-center) {
-    inset: 42px auto 8px 8px;
+    inset: 46px auto 8px 8px;
     z-index: 35;
-    width: max(var(--side), 340px);
+    width: min(400px, calc(50vw - 298px));
     padding: 0;
     align-items: stretch;
     background: none;
@@ -245,12 +246,10 @@
   .world-modal { max-width: min(96vw, calc((100dvh - 190px) * 1.45 + 310px)); }
 }
 
-/* Laptops are short: smaller buttons leave the room to the world. */
-@media (min-width: 1000px) and (max-height: 820px) {
-  .action-bar { --slot: 44px; }
-  .situation-bar { height: 28px; min-height: 28px; }
-  .situation-bar > .btn { padding: 2px 10px; }
-  .bar-track { height: 18px; }
+/* Laptops are short: the corners give the room to the world. */
+@media (min-width: 1000px) and (max-height: 760px) {
+  .log-panel { height: 92px; }
+  .mini-map canvas { max-height: 118px; }
 }
 
 /* A tablet lying down is as wide as a computer but has no keys: the arrows come back over the world. */
@@ -266,6 +265,9 @@
   .hotbar .dpad .btn { width: auto; min-height: 0; padding: 0; justify-content: center; }
 }
 
+@keyframes rise-in {
+  from { transform: translateY(12px); opacity: 0; }
+}
 @keyframes side-in {
   from { transform: translateX(-16px); opacity: 0; }
 }

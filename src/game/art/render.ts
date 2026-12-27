@@ -18,6 +18,7 @@ import { QUEST_ITEMS, hasGateKey, isGone, npcMark, visibleSpots } from "../adven
 import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
 import { stage } from "../battle/stage";
+import { chosen } from "../online/chosen";
 import { friendsScene } from "../online/sharedWorld";
 import { floorOf, solid } from "./solid";
 import { tallOf, unitOf, wideOf } from "./sprite";
@@ -531,6 +532,7 @@ function drawFriendOverlay(ctx: CanvasRenderingContext2D, peer: RemotePeer, nowM
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
 
+  if (chosen().friend === peer.id) { ctx.strokeStyle = "#5af0a0"; ctx.lineWidth = 2; ctx.strokeRect(px - 1, py - 16, 34, 8); }
   if (inParty) drawPartyBadge(ctx, peer.x, peer.y);
   if (peer.speech && peer.speechUntil) {
     drawSpeechBubble(ctx, peer.x, peer.y, peer.speech, peer.speechUntil, nowMs);
@@ -1324,6 +1326,7 @@ export function renderDeep(
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
+  world.mateAt = peersAt.find(({ peer }) => peer.id === chosen().friend)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));
 

@@ -4,6 +4,7 @@ import { mouseSpot } from "../pointer";
 import { renderDeep, renderWorld } from "../../game/art/render";
 import { specials } from "../../game/battle/state";
 import { barHand, barOf, keyName, spokenKit } from "../../game/player/hotbar";
+import { choose, chosen, nextFriend } from "../../game/online/chosen";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
 import { isWide, windowInTheWay } from "./useWide";
@@ -56,6 +57,11 @@ export function useControls(app: State & Actions & Walking & Windows) {
           g: () => runAction({ type: "guard_mode" }),
           t: () => runAction({ type: "use_item", itemQuery: "torch" }),
           // The same key closes the window it opened.
+          // Friends: C goes from one to the next, R walks after the one chosen, Esc lets go.
+          c: () => choose({ friend: nextFriend(partyRef.current.memberIds.filter((id) => id !== app.playerIdRef.current && peersRef.current[id]), chosen().friend) }),
+          r: () => { const { friend, follow } = chosen(); choose({ follow: follow ? null : friend }); },
+          escape: () => choose({ friend: null, follow: null }),
+          v: () => app.setPackOpen((open) => !open),
           j: () => (journeyTab === "story" ? closeJourney() : openJourney("story")),
           l: () => {
             const npc = npcNear(player.x, player.y);

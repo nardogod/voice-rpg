@@ -604,3 +604,7 @@ Phones use the classic picture and never download the models.
 ## The shared world
 
 `src/game/online/sharedWorld.ts` and `src/app/hooks/useSharedWorld.ts` keep the open world the same on every screen: `gone` packets carry the list of the dead with the time left (asked for on arrival), `scene` packets carry the monsters, allies and zones of whoever is in a fight four times a second (the player a monster is after is the one who moves it), and `show` packets carry what a fight draws. Idle monsters stroll by `worldNow()`, the clock of the server.
+
+## The computer screen
+
+From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `WIDEST` keeps a very wide screen from seeing farther) and the panels lie over it: `corner-map`, `corner-talk`, `corner-target`, the bar at the bottom and the pack (`packOpen`). The friend one has chosen lives in `src/game/online/chosen.ts`; what a healer's spell does on a friend is `FRIENDLY` in `battle/arts.ts`.

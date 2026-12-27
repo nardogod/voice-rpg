@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { choose, chosen } from "../../game/online/chosen";
+import { WALK_KEYS } from "../shared";
 import { inSight, stairsAt } from "../../game/content/data";
 import { routeTo } from "../../game/adventure/guide";
 import { thingAt } from "../../game/adventure/mysteries";
@@ -63,7 +65,7 @@ export function useMouse(app: State & Walking) {
     const tall = lens.deep ? 1.7 : 1.1;
     return Object.values(app.peersRef.current).map((peer) => ({ peer, dx: Math.abs(peer.x + 0.5 - x), up: peer.y + 0.95 - y })).filter(({ dx, up }) => dx < 0.6 && up > -0.2 && up < tall).sort((a, b) => a.dx - b.dx)[0]?.peer;
   };
-  const onMenu = (e: MouseEvent<HTMLElement>) => { e.preventDefault(); const peer = peerAt(e); if (peer) app.setPeerCard(peer.id); };
+  const onMenu = (e: MouseEvent<HTMLElement>) => { e.preventDefault(); const peer = peerAt(e); if (!peer) return; if (app.partyRef.current.memberIds.includes(peer.id)) choose({ friend: peer.id }); else app.setPeerCard(peer.id); };
 
   /** Loot on the tile, unless a monster stands on it. */
   const lootAt = (tile: { x: number; y: number }) => {
@@ -76,7 +78,8 @@ export function useMouse(app: State & Walking) {
     const tile = tileOf(e);
     if (tile && lootAt(tile)) return runActionRef.current({ type: "loot_take", at: { x: tile.x, y: tile.y } });
     const peer = peerAt(e);
-    if (peer) app.setPeerCard(peer.id);
+    if (peer && app.partyRef.current.memberIds.includes(peer.id)) choose({ friend: peer.id });
+    else if (peer) app.setPeerCard(peer.id);
   };
 
   const onPoint = (e: PointerEvent<HTMLElement>) => {
@@ -102,6 +105,10 @@ export function useMouse(app: State & Walking) {
     if (!tile) return;
     unlockAudio();
     stopPath();
+    // A friend of the party is chosen by a click, also in the middle of a fight.
+    const mate = gameRef.current.monsters.some((m) => m.x === tile.x && m.y === tile.y) ? undefined : peerAt(e);
+    if (mate && app.partyRef.current.memberIds.includes(mate.id)) return choose({ friend: mate.id });
+    choose({ follow: null });
     stopAutoWalk();
     heldWalk.stop();
     const { player, monsters } = gameRef.current;
@@ -176,6 +183,33 @@ export function useMouse(app: State & Walking) {
     timer.current = window.setTimeout(next, 60);
     return true;
   };
+
+  // Walking after a friend: one step at a time, always towards where they are now.
+  useEffect(() => {
+    let due = 0;
+    const timer = window.setInterval(() => {
+      const { follow: id } = chosen();
+      if (!id) return;
+      const state = gameRef.current;
+      const { player } = state;
+      const peer = app.peersRef.current[id];
+      if (!peer || player.dead || state.hunt) return choose({ follow: null });
+      const apart = Math.max(Math.abs(peer.x - player.x), Math.abs(peer.y - player.y));
+      if (apart <= 2 || Date.now() < due || windowInTheWay()) return;
+      let dir = pathTo(player, state.monsters, peer.x, peer.y)?.[0];
+      if (!dir) {
+        const step = routeTo(player, [{ x: peer.x, y: peer.y }])?.[0];
+        if (step) dir = step.x > player.x ? "east" : step.x < player.x ? "west" : step.y > player.y ? "south" : "north";
+      }
+      if (!dir) { due = Date.now() + 800; return; }
+      due = Date.now() + stepMs(state);
+      runActionRef.current({ type: "move", dir, steps: 1, quiet: true });
+    }, 60);
+    // Walking by hand ends it.
+    const stop = (event: KeyboardEvent) => { const tag = (event.target as HTMLElement | null)?.tagName; if (tag !== "INPUT" && tag !== "TEXTAREA" && WALK_KEYS[event.key.toLowerCase()]) choose({ follow: null }); };
+    window.addEventListener("keydown", stop);
+    return () => { window.clearInterval(timer); window.removeEventListener("keydown", stop); choose({ friend: null, follow: null }); };
+  }, []);
 
   return { pointed, walkTo, onPoint, onStrike, onTap, onMenu, clearPoint: () => { pointAt(null); setPointed(null); } };
 }
