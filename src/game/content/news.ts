@@ -5,15 +5,22 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-27-together",
+    id: "2026-12-27-together-2",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Ritmo novo: turnos, passos e fôlego", en: "A new rhythm: turns, steps and breath" },
     groups: [
       {
         title: { pt: "Jogar junto", en: "Playing together" },
         lines: {
-          pt: ["Todos veem os mesmos monstros nos mesmos lugares, e quem chega depois já sabe quais estão mortos.", "Um monstro morto volta para todo mundo ao mesmo tempo, mesmo que quem o matou tenha saído.", "As magias, os golpes, os números de dano e os aliados dos amigos aparecem na sua tela.", "Fora das masmorras, cada monstro ataca um jogador só: quem ele viu primeiro. Se esse fugir ou cair, ele vira para o outro."],
-          en: ["Everybody sees the same monsters in the same places, and whoever arrives later knows which ones are dead.", "A dead monster comes back for everybody at the same time, even if whoever killed it has left.", "The spells, blows, damage numbers and allies of your friends show on your screen.", "Outside the dungeons each monster attacks one player only: the first it saw. If that one runs or falls, it turns to the other."],
+          pt: ["Corrigido: um monstro morto por um continuava vivo para o outro, e às vezes levantava de novo. Agora cai uma vez só, para todos.", "No grupo, quem está perto ganha o seu próprio prêmio, não importa quem deu o último golpe.", "O grupo fica pequeno no canto esquerdo do mapa. O Curandeiro clica no amigo para curar.", "Todos veem os mesmos monstros nos mesmos lugares, e quem chega depois já sabe quais estão mortos.", "Um monstro morto volta para todo mundo ao mesmo tempo, mesmo que quem o matou tenha saído.", "As magias, os golpes, os números de dano e os aliados dos amigos aparecem na sua tela.", "Fora das masmorras, cada monstro ataca um jogador só: quem ele viu primeiro. Se esse fugir ou cair, ele vira para o outro."],
+          en: ["Fixed: a monster killed by one player stayed alive for the other, and sometimes got up again. Now it falls once, for everybody.", "In a party, whoever is near gets a prize of their own, no matter who struck last.", "The party sits small at the left edge of the map. A Healer clicks a friend to heal them.", "Everybody sees the same monsters in the same places, and whoever arrives later knows which ones are dead.", "A dead monster comes back for everybody at the same time, even if whoever killed it has left.", "The spells, blows, damage numbers and allies of your friends show on your screen.", "Outside the dungeons each monster attacks one player only: the first it saw. If that one runs or falls, it turns to the other."],
+        },
+      },
+      {
+        title: { pt: "Curandeiro da Luz", en: "The Healer of Light" },
+        lines: {
+          pt: ["As curas da Luz e da Proteção alcançam o grupo todo, até 8 passos: Aurora, Fênix, Milagre, Alvorada, Bálsamo, Ascensão, Égide, Pureza e Amparo.", "Lumen e Radiante ferem o monstro e curam o amigo mais ferido.", "Santuário e Templo dão metade do dano a todos do grupo que estiverem dentro.", "No Julgamento, Convicção faz o grupo todo bater 50% mais forte."],
+          en: ["The heals of Light and Protection reach the whole party, up to 8 steps away: Aurora, Phoenix, Miracle, Daybreak, Balm, Ascension, Aegis, Purity and Shelter.", "Lumen and Radiant wound the monster and heal the most wounded friend.", "Inside Sanctuary and Temple everybody in the party takes half damage.", "In Judgement, Conviction makes the whole party hit 50% harder."],
         },
       },
       {

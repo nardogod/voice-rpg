@@ -11,7 +11,7 @@ import { insight } from "../../game/adventure/mysteries";
 import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
 import { randInt, inSight } from "../../game/helpers";
-import { newsOf, type RemotePeer } from "../../game/online/multiplayer";
+import { newsOf, type MonsterKillPacket, type RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
@@ -29,7 +29,7 @@ const RESPAWN_MS = 90_000;
 /** What happens when a monster falls, and how it comes back. */
 export function useMonsterLife(app: State & Feedback & SharedWorld) {
   const {
-    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, gameRef, goneRef, bury,
+    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, gameRef, goneRef, killsRef, blowsRef, bury,
     contributorsRef, creditedKillsRef, toldRef, felledRef, pushFx, publishMmo, nextPacketId,
   } = app;
 
@@ -239,11 +239,14 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
         felledRef.current.set(before.uid, Date.now());
         delete contributorsRef.current[before.uid];
         const rest = goneRef.current.get(before.uid);
-        publishMmo({ type: "monster_kill", ...(rest ? { back: Math.max(0, Math.round(rest.at - Date.now())), rare: rest.rare } : {}), packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() });
+        const kill: MonsterKillPacket = { type: "monster_kill", ...(rest ? { back: Math.max(0, Math.round(rest.at - Date.now())), rare: rest.rare } : {}), packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() };
+        killsRef.current.set(before.uid, kill);
+        publishMmo(kill);
         continue;
       }
       if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, me, damage, player.branch);
       contributorsRef.current[before.uid] = contributors;
+      blowsRef.current.set(before.uid, Date.now());
       publishMmo({ type: "monster_hit", packetId: nextPacketId(), id: nextPacketId(), attackerId: me, uid: before.uid, damage, hp: after.hp, pack: after.pack ?? 1, x: after.x, y: after.y, updatedAt: Date.now() });
     }
   }, [nextPacketId, publishMmo]);

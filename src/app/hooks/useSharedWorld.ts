@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useCallback, useEffect, useRef } from "react";
 import { isCrawlMonster } from "../../game/adventure/crawl";
 import { battleOf } from "../../game/battle/state";
@@ -5,7 +6,7 @@ import type { Happening } from "../../game/battle/engine";
 import { show3d } from "../../game/battle/stage";
 import { RARE_SPAWN, canBeRare, fullHealth } from "../../game/combat/might";
 import { INITIAL_SPAWNS } from "../../game/content/data";
-import { CLAIM_MS, NEAR, SCENE_MS, goneList, learnGone, setScene, setWorldClock, toShow, yieldsTo, type SharedPacket } from "../../game/online/sharedWorld";
+import { CLAIM_MS, NEAR, SCENE_MS, goneList, learnGone, setScene, setWorldClock, toShow, isGhost, takeScene, yieldsTo, type SharedPacket } from "../../game/online/sharedWorld";
 import type { GameState, MapMonster } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
@@ -14,9 +15,10 @@ const SPAWNS = new Map(INITIAL_SPAWNS.map((spawn) => [spawn.uid, spawn]));
 
 /** Keeps the monsters, the dead and the fights the same for everybody in the room. */
 export function useSharedWorld(app: State & Feedback) {
-  const { game, gameRef, setGame, peersRef, playerIdRef, publishMmo, nextPacketId, mmoStatus, claimsRef, goneRef, sharedInboxRef, heldMonstersRef, toldRef, felledRef, contributorsRef, pushFx } = app;
+  const { game, gameRef, setGame, peersRef, playerIdRef, publishMmo, nextPacketId, mmoStatus, claimsRef, goneRef, killsRef, blowsRef, sharedInboxRef, heldMonstersRef, toldRef, pushFx } = app;
   const showsRef = useRef<Happening[]>([]);
   const toldSceneRef = useRef(false);
+  const remindedRef = useRef(new Map<string, number>());
 
   /** Whether a friend is the one moving this monster. */
   const isTheirs = useCallback((uid: string): boolean => (claimsRef.current.get(uid)?.until ?? 0) > Date.now(), [claimsRef]);
@@ -51,6 +53,8 @@ export function useSharedWorld(app: State & Feedback) {
         if (monsters.some((monster) => monster.uid === uid)) { goneRef.current.delete(uid); continue; }
         if ([player, ...Object.values(peersRef.current)].some((who) => Math.abs(who.x - spawn.x) + Math.abs(who.y - spawn.y) < 3) || monsters.some((monster) => monster.x === spawn.x && monster.y === spawn.y)) continue;
         goneRef.current.delete(uid);
+        killsRef.current.delete(uid);
+        remindedRef.current.delete(uid);
         const maxHp = fullHealth({ templateId: spawn.templateId, rare });
         back.push({ uid, templateId: spawn.templateId, x: spawn.x, y: spawn.y, hp: maxHp, maxHp, ...(rare ? { rare } : {}) });
       }
@@ -91,7 +95,7 @@ export function useSharedWorld(app: State & Feedback) {
       toldSceneRef.current = busy;
       publishMmo({
         type: "scene", packetId: nextPacketId(), id, ...run, updatedAt: now,
-        foes: foes.map((m) => [m.uid, m.templateId, m.x, m.y, m.hp, m.maxHp, m.rare ? 1 : 0]),
+        foes: foes.map((m) => [m.uid, m.templateId, m.x, m.y, m.hp, m.maxHp, m.rare ? 1 : 0, m.pack ?? 1]),
         pets: b.pets.map((pet) => [pet.id, pet.look, pet.x, pet.y, pet.west ? 1 : 0]),
         zones: b.zones.map((zone) => [zone.id, zone.art, zone.x, zone.y, Math.max(0, zone.until - now)]),
       });
@@ -105,12 +109,12 @@ export function useSharedWorld(app: State & Feedback) {
     if (packet.id === me) return;
     if (packet.type === "gone") {
       const mine = goneList(goneRef.current, now);
-      const off = new Set(learnGone(goneRef.current, packet.list, now, (uid) => Boolean(battleOf(state).foes[uid]) || isTheirs(uid)));
+      const off = new Set(learnGone(goneRef.current, packet.list, now));
       // Not all at once, when several are here.
       if (packet.ask && mine.length > 0) window.setTimeout(() => publishMmo({ type: "gone", packetId: nextPacketId(), id: me, list: goneList(goneRef.current, Date.now()), updatedAt: Date.now() }), 100 + Math.random() * 700);
       if (off.size === 0) return;
       toldRef.current = toldRef.current.filter((monster) => !off.has(monster.uid));
-      setGame((prev) => (gameRef.current = { ...prev, monsters: prev.monsters.filter((monster) => !off.has(monster.uid)), activeMonsterUid: prev.activeMonsterUid && off.has(prev.activeMonsterUid) ? null : prev.activeMonsterUid }));
+      flushSync(() => setGame((prev) => (gameRef.current = { ...prev, monsters: prev.monsters.filter((monster) => !off.has(monster.uid)), activeMonsterUid: prev.activeMonsterUid && off.has(prev.activeMonsterUid) ? null : prev.activeMonsterUid })));
       return;
     }
     if ((packet.run ?? "") !== placeOf(state)) return;
@@ -121,37 +125,35 @@ export function useSharedWorld(app: State & Feedback) {
     }
     setScene(packet, now);
     const { foes: mine } = battleOf(state);
+    const lost: string[] = [];
     const news = packet.foes.filter(([uid]) => {
       if (uid.includes("~") || isCrawlMonster(uid)) return false;
+      // Dead here and still standing over there: the friend has not heard. It never gets up again for that.
+      if (isGhost(goneRef.current, uid, now)) { lost.push(uid); return false; }
+      if (!SPAWNS.has(uid)) return false;
       if (mine[uid] && !isTheirs(uid) && !yieldsTo(me, packet.id)) return false;
       claimsRef.current.set(uid, { by: packet.id, until: now + CLAIM_MS });
       heldMonstersRef.current.set(uid, now + 2500);
+      goneRef.current.delete(uid);
       return true;
     });
+    // Told again, until the friend knows.
+    for (const uid of lost) {
+      const last = remindedRef.current.get(uid) ?? 0;
+      // The first news is still on its way.
+      if (last === 0) { remindedRef.current.set(uid, now); continue; }
+      if (now - last < 1200) continue;
+      remindedRef.current.set(uid, now);
+      const rest = goneRef.current.get(uid)!;
+      const kill = killsRef.current.get(uid);
+      publishMmo(kill ? { ...kill, back: Math.round(rest.at - now) } : { type: "gone", packetId: nextPacketId(), id: me, list: [[uid, Math.round(rest.at - now), rest.rare ? 1 : 0]], updatedAt: now });
+    }
     for (const [uid, claim] of claimsRef.current) if (claim.until < now || (claim.by === packet.id && !packet.foes.some(([foe]) => foe === uid))) claimsRef.current.delete(uid);
-    /** Puts what the friend sees into a list of monsters. */
-    const apply = (monsters: MapMonster[]): MapMonster[] => {
-      let next = monsters;
-      for (const [uid, templateId, x, y, hp, maxHp, rare] of news) {
-        const i = next.findIndex((monster) => monster.uid === uid);
-        if (i < 0) {
-          // Alive over there and missing here. Unless it fell a moment ago, it belongs on this map as well.
-          if ((felledRef.current.get(uid) ?? 0) > now - 4000 || !SPAWNS.has(uid)) continue;
-          goneRef.current.delete(uid);
-          next = [...next, { uid, templateId, x, y, hp, maxHp, ...(rare ? { rare: true } : {}) }];
-          continue;
-        }
-        const known = next[i];
-        // Blows arrive by themselves; only for whoever has no part in the fight the health is simply theirs.
-        const health = mine[uid] || contributorsRef.current[uid]?.has(me) ? known.hp : hp;
-        if (known.x === x && known.y === y && known.hp === health && known.maxHp === maxHp) continue;
-        if (next === monsters) next = [...monsters];
-        next[i] = { ...known, x, y, hp: health, maxHp };
-      }
-      return next;
-    };
+    const told = new Map(toldRef.current.map((monster) => [monster.uid, monster.hp]));
+    const ownBlow = (uid: string) => (blowsRef.current.get(uid) ?? 0) > now - 1500 || state.monsters.some((monster) => monster.uid === uid && monster.hp !== told.get(uid));
+    const apply = (monsters: MapMonster[]): MapMonster[] => takeScene(monsters, news, ownBlow);
     toldRef.current = apply(toldRef.current);
-    if (apply(state.monsters) !== state.monsters) setGame((prev) => (gameRef.current = { ...prev, monsters: apply(prev.monsters) }));
+    if (apply(state.monsters) !== state.monsters) flushSync(() => setGame((prev) => (gameRef.current = { ...prev, monsters: apply(prev.monsters) })));
   };
 
   return { bury, tellShow, isTheirs };

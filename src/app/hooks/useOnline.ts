@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { stage } from "../../game/battle/stage";
 import { dropScene } from "../../game/online/sharedWorld";
 import { battleOf, withAid } from "../../game/battle/state";
@@ -46,6 +47,8 @@ export function useOnline(app: State & Feedback) {
     const transport = createMqttTransport(playerIdRef.current);
     transportRef.current = transport;
     transport.onStatus((status) => setMmoStatus(status));
+    // What friends do counts at once: left for later, the fight on this screen goes on without it and it comes seconds late.
+    const setNow: typeof setGame = (change) => flushSync(() => setGame(change));
     transport.onMessage((message) => {
       if (seenPacketsRef.current.has(message.packetId)) return;
       seenPacketsRef.current.add(message.packetId);
@@ -163,7 +166,7 @@ export function useOnline(app: State & Feedback) {
         // The one it is after knows best where it stands.
         const mine = Boolean(battleOf(gameRef.current).foes[message.uid]) && (claimsRef.current.get(message.uid)?.until ?? 0) < Date.now();
         toldRef.current = applyRemoteMonsterHit(toldRef.current, message);
-        setGame((prev) => {
+        setNow((prev) => {
           const here = mine ? prev.monsters.find((monster) => monster.uid === message.uid) : undefined;
           const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, here ? { ...message, x: here.x, y: here.y } : message) };
           gameRef.current = next;
@@ -202,11 +205,11 @@ export function useOnline(app: State & Feedback) {
         delete contributorsRef.current[message.uid];
         // Hunting together: whoever strikes last, each one near gets a prize of their own.
         const together = award && !local.player.dead && partyRef.current.memberIds.includes(message.killerId);
-        if (together && (local.monsters.find((monster) => monster.uid === message.uid)?.pack ?? 1) > 1) {
+        if (together && standing) {
           runActionRef.current({ type: "pack_fallen", uid: message.uid });
           return;
         }
-        setGame((prev) => {
+        setNow((prev) => {
           let player = prev.player;
           let logs = prev.logs;
           let nextLogId = prev.nextLogId;
@@ -329,9 +332,10 @@ export function useOnline(app: State & Feedback) {
         pushCombatFx("heal_sparkles", message.x, message.y, message.x, message.y);
         threatRef.current = healThreat(threatRef.current, message.id, message.amount);
         if (message.targetId === playerIdRef.current) {
-          setGame((prev) => {
+          setNow((prev) => {
             if (prev.player.dead) return prev;
             const applied = applyHealToPlayer(prev.player, message.amount);
+            if (applied.healed <= 0) return prev;
             const text =
               langRef.current === "pt"
                 ? `${message.healerName} curou você: +${applied.healed} HP (${applied.player.hp}/${applied.player.maxHp}).`
@@ -357,12 +361,15 @@ export function useOnline(app: State & Feedback) {
       if (message.type === "party_aid") {
         pushCombatFx(message.aid === "ward" ? "shield_wave" : message.aid === "bless" ? "blessing" : "heal_sparkles", message.x, message.y, message.x, message.y);
         if (message.targetId !== playerIdRef.current || !partyRef.current.memberIds.includes(message.id)) return;
+        const seconds = message.seconds ?? 6;
+        // Standing on holy ground is felt all the time and told once in a while.
+        if (seconds < 2) { setGame((prev) => (gameRef.current = { ...prev, battle: withAid(battleOf(prev), message.aid, Date.now(), seconds) })); return; }
         const pt = langRef.current === "pt";
         const said = {
-          ward: pt ? "protegeu você: metade do dano por 6 segundos." : "shields you: half damage for 6 seconds.",
-          bless: pt ? "abençoou você: +50% de dano por 6 segundos." : "blesses you: +50% damage for 6 seconds.",
+          ward: pt ? `protegeu você: metade do dano por ${seconds} segundos.` : `shields you: half damage for ${seconds} seconds.`,
+          bless: pt ? `abençoou você: +50% de dano por ${seconds} segundos.` : `blesses you: +50% damage for ${seconds} seconds.`,
           cleanse: pt ? "tirou o veneno e a teia de você." : "clears poison and web from you.",
-          regen: pt ? "deixou você se curando por 6 segundos." : "leaves you healing for 6 seconds.",
+          regen: pt ? `deixou você se curando por ${seconds} segundos.` : `leaves you healing for ${seconds} seconds.`,
           prism: pt ? `cobriu você com o Prisma: ${message.amount}% a menos de magia por 6 segundos.` : `covered you with a Prism: ${message.amount}% less magic for 6 seconds.`,
           revive: pt ? "levantou você! O XP perdido voltou, e seus itens estão na lápide." : "raised you! Your lost XP is back, and your items are in the gravestone.",
         }[message.aid];
@@ -372,7 +379,7 @@ export function useOnline(app: State & Feedback) {
         const next: GameState = {
           ...state,
           player: got.player,
-          battle: withAid(battleOf(state), message.aid, Date.now()),
+          battle: withAid(battleOf(state), message.aid, Date.now(), seconds),
           deathReport: message.aid === "revive" ? null : state.deathReport,
           logs: [{ id: state.nextLogId, kind: "loot" as const, text: `${message.healerName} ${said}` }, ...state.logs].slice(0, 40),
           nextLogId: state.nextLogId + 1,

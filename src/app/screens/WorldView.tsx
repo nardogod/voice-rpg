@@ -6,6 +6,7 @@ import { BuffStrip } from "../../game/ui/BuffStrip";
 import { useEffect, useRef } from "react";
 import { scene, setPicture, usePicture } from "../look";
 import { PeerCard } from "./PeerCard";
+import { PartyFrames } from "./PartyFrames";
 import type { App } from "../useGame";
 
 /** The map. On a computer the mouse walks, talks and strikes on it. */
@@ -83,6 +84,7 @@ export function WorldView({ app }: { app: App }) {
           <canvas ref={canvasRef} className="world-canvas" />
           {!player.dead && player.hp < player.maxHp * 0.3 ? <div className="near-death" data-testid="near-death" /> : null}
           <PeerCard app={app} />
+          <PartyFrames app={app} />
           <BuffStrip game={app.game} lang={app.lang} />
           <div className="tile-layer" ref={layer}>
             {reach.map(({ x, y, foe }) => (

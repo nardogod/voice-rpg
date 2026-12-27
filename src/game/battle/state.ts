@@ -101,10 +101,10 @@ export const guarding = (player: PlayerState): boolean => player.progress?.guard
 export const fighting = (state: Pick<GameState, "battle" | "activeMonsterUid">): boolean => Object.keys(battleOf(state).foes).length > 0;
 
 /** The help of a friend, in the terms of the free combat. */
-export function withAid(battle: Battle, aid: "heal" | "ward" | "bless" | "cleanse" | "regen" | "revive" | "prism" | null, now: number): Battle {
-  if (aid === "ward" || aid === "prism") return { ...battle, buffs: { ...battle.buffs, shield: now + 6000 } };
-  if (aid === "bless") return { ...battle, buffs: { ...battle.buffs, rage: now + 6000 } };
-  if (aid === "regen") return { ...battle, buffs: { ...battle.buffs, regen: now + 6000 } };
+export function withAid(battle: Battle, aid: "heal" | "ward" | "bless" | "cleanse" | "regen" | "revive" | "prism" | null, now: number, seconds = 6): Battle {
+  if (aid === "ward" || aid === "prism") return { ...battle, buffs: { ...battle.buffs, shield: Math.max(battle.buffs.shield ?? 0, now + seconds * 1000) } };
+  if (aid === "bless") return { ...battle, buffs: { ...battle.buffs, rage: Math.max(battle.buffs.rage ?? 0, now + seconds * 1000) } };
+  if (aid === "regen") return { ...battle, buffs: { ...battle.buffs, regen: Math.max(battle.buffs.regen ?? 0, now + seconds * 1000) } };
   if (aid === "cleanse") return { ...battle, curses: {}, dot: undefined };
   return battle;
 }

@@ -1,7 +1,9 @@
 import { ARTS } from "../src/game/battle/arts.ts";
+import { shareAid } from "../src/game/combat/coop.ts";
+import type { PartyMemberView } from "../src/game/online/party.ts";
 import type { Happening } from "../src/game/battle/engine.ts";
 import { parseMessage, serializeMessage } from "../src/game/online/multiplayer.ts";
-import { friendsScene, goneList, learnGone, setScene, setWorldClock, toShow, worldNow, yieldsTo, type Rest, type ScenePacket, type ShowPacket } from "../src/game/online/sharedWorld.ts";
+import { friendsScene, goneList, learnGone, isGhost, setScene, setWorldClock, takeScene, toShow, worldNow, yieldsTo, type Rest, type ScenePacket, type ShowPacket } from "../src/game/online/sharedWorld.ts";
 
 let failed = 0;
 const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`); };
@@ -31,10 +33,33 @@ const now = 1_000_000;
 const mine = new Map<string, Rest>([["a", { at: now + 60_000, rare: false }], ["old", { at: now - 5, rare: false }]]);
 const late = new Map<string, Rest>();
 const skew = 7 * 60_000;
-const off = learnGone(late, goneList(mine, now), now + skew, () => false);
+const off = learnGone(late, goneList(mine, now), now + skew);
 check(off.join() === "a" && late.get("a")!.at - (now + skew) === 60_000, "who arrives learns who is dead and how long is left, even with a wrong clock", [...late]);
-check(learnGone(late, [["a", 60_000, 0]], now + skew, () => false).length === 0, "hearing it twice changes nothing");
-check(learnGone(new Map(), [["b", 60_000, 0]], now, () => true).length === 0, "a monster in a fight here is not taken away");
+check(learnGone(late, [["a", 60_000, 0]], now + skew).length === 0, "hearing it twice changes nothing");
+
+// Killed here while the friend still says it stands: it stays dead, and only a true return brings it back
+const dead = new Map<string, Rest>([["rat", { at: now + 90_000, rare: false }]]);
+check(isGhost(dead, "rat", now + 200) && isGhost(dead, "rat", now + 60_000), "a late word from the friend does not raise the dead");
+check(!isGhost(dead, "rat", now + 89_000) && !isGhost(dead, "other", now), "one that came back over there a moment earlier is alive here too");
+
+// A monster in the hands of a friend
+const rat = { uid: "rat", templateId: "rat", x: 5, y: 5, hp: 18, maxHp: 18 };
+const grown = takeScene([rat], [["rat", "rat", 6, 5, 20, 32, 0, 2]], () => false)[0];
+check(grown.x === 6 && grown.hp === 20 && grown.maxHp === 32 && grown.pack === 2, "it stands, bleeds and is as strong as over there", grown);
+const mineFirst = takeScene([{ ...rat, hp: 9, maxHp: 32, pack: 2 }], [["rat", "rat", 6, 5, 20, 32, 0, 2]], () => true)[0];
+check(mineFirst.hp === 9 && mineFirst.x === 6, "my own fresh blow is not undone by older news", mineFirst);
+const same = [rat];
+check(takeScene(same, [["rat", "rat", 5, 5, 18, 18, 0, 1]], () => false) === same, "nothing new, nothing drawn again");
+check(takeScene([], [["rat", "rat", 5, 5, 18, 18, 0, 1]], () => false).length === 1, "one that is missing here is put on the map");
+
+// The light of a healer
+const healer = { x: 0, y: 0 };
+const mate = (id: string, hp: number, x = 2) => ({ id, name: id, vocation: "knight", branch: "guardian", hp, maxHp: 100, x, y: 0 }) as PartyMemberView;
+const mates = [mate("me", 10, 0), mate("kina", 40), mate("whole", 100), mate("far", 5, 30), mate("dead", 0)];
+const all = shareAid({ kind: "aid", art, share: 0.2, reach: 8 }, "me", healer, mates);
+check(all.map(({ friend, amount }) => `${friend.id}${amount}`).join() === "kina20", "a heal of the light reaches the wounded near, by their own health", all);
+check(shareAid({ kind: "aid", art, share: 0, reach: 8, gifts: [["ward", 4]] }, "me", healer, mates).map(({ friend }) => friend.id).join() === "kina,whole", "a shield covers everybody near who stands");
+check(shareAid({ kind: "aid", art, share: 0.1, reach: 8, worst: true }, "me", healer, [mate("a", 80), mate("b", 30)]).map(({ friend }) => friend.id).join() === "b", "Lumen finds the most wounded friend");
 
 // One monster, one owner
 check(yieldsTo("b", "a") && !yieldsTo("a", "b"), "two who woke the same monster agree on who keeps it");

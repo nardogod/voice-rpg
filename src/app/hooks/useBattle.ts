@@ -1,3 +1,4 @@
+import { shareAid } from "../../game/combat/coop";
 import { lookAround } from "../../game/adventure/explore";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
@@ -96,20 +97,27 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
         else if (event.what === "block") ring("block", playShieldSfx);
         else if (event.what === "step") ring("step", playStepSfx);
       } else if (event.kind === "aid" && event.reach > 0) {
-        // What heals around the healer also heals the friends who stand there.
         const state = gameRef.current;
-        for (const friend of partyViewsFromWorld(playerIdRef.current, state.player, state.profileName, partyRef.current, peersRef.current)) {
-          if (friend.id === playerIdRef.current || Math.hypot(friend.x - player.x, friend.y - player.y) > event.reach + 0.5 || friend.hp >= friend.maxHp) continue;
-          publishMmo({ type: "party_heal", packetId: nextPacketId(), id: playerIdRef.current, healerName: state.profileName, targetId: friend.id, x: friend.x, y: friend.y, updatedAt: Date.now(), amount: Math.max(1, event.amount) });
+        const mates = partyViewsFromWorld(playerIdRef.current, state.player, state.profileName, partyRef.current, peersRef.current);
+        for (const { friend, amount, gifts } of shareAid(event, playerIdRef.current, player, mates)) {
+          const packet = { packetId: nextPacketId(), id: playerIdRef.current, healerName: state.profileName, targetId: friend.id, x: friend.x, y: friend.y, updatedAt: Date.now() };
+          if (amount > 0) { publishMmo({ type: "party_heal", ...packet, amount }); pushFx(friend.x, friend.y, String(amount), "#16a34a", "heal"); }
+          for (const [aid, seconds] of gifts) publishMmo({ type: "party_aid", ...packet, packetId: nextPacketId(), aid, amount: 0, seconds });
         }
       } else if (event.kind === "start") ring("start", playBattleStartSfx);
       else if (event.kind === "dead") ring("dead", playDeathSfx);
     }
   }, [pushFx, pushFlash, pushCombatFx, publishMmo, nextPacketId, tellShow]);
 
+  // The clocks below must never start again with a new drawing: in a fight the screen is drawn all the time, and one that
+  // counts to 400 would never get there. So they read what they need from here.
+  const latest = useRef({ battleEnv, settleBattle, showBattle, speak, publishMonsterChanges });
+  latest.current = { battleEnv, settleBattle, showBattle, speak, publishMonsterChanges };
+
   useEffect(() => {
     if (!game.started) return;
     const timer = window.setInterval(() => {
+      const { battleEnv, settleBattle, showBattle, speak } = latest.current;
       const before = gameRef.current;
       if (before.player.dead) return;
       // A character who has never looked around opens the map where he stands.
@@ -139,7 +147,7 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
       if (lines.length > 0) speak(lines.join(" "));
     }, PULSE_MS);
     return () => window.clearInterval(timer);
-  }, [game.started, battleEnv, settleBattle, showBattle, speak]);
+  }, [game.started]);
 
   // What changed among the monsters since the friends last heard of it.
   useEffect(() => {
@@ -147,6 +155,7 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
     toldRef.current = gameRef.current.monsters;
     const empty = new Map<string, number>();
     const timer = window.setInterval(() => {
+      const { battleEnv, speak, publishMonsterChanges } = latest.current;
       if (gameRef.current.monsters !== toldRef.current) publishMonsterChanges();
       // At zero by the blows of two people at once: somebody has to be the last.
       const now = Date.now();
@@ -171,7 +180,7 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
       }
     }, TELL_MS);
     return () => window.clearInterval(timer);
-  }, [game.started, publishMonsterChanges, battleEnv, speak]);
+  }, [game.started]);
 
   return { battleEnv, settleBattle, showBattle, swungRef };
 }

@@ -1,15 +1,11 @@
-import { canCastExuraSio } from "../../game/combat/coop";
 import { VOCATIONS } from "../../game/content/data";
-import { partyViewsFromWorld } from "../../game/online/party";
-import { POWER_WORDS } from "../../game/voice/powerWords";
-import { SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import type { App } from "../useGame";
 
 /** Who is online, invitations and the party. */
 export function OnlinePanels({ app }: { app: App }) {
   const {
     inviteToast, showOnlineList, game, lang, peers, party, playerIdRef, incomingTrade, voc,
-    inviteById, onlinePeers, setShowOnlineList, acceptParty, declineParty, castPartySpell, leaveCurrentParty, requestTrade, acceptTrade, cancelCurrentTrade,
+    inviteById, onlinePeers, setShowOnlineList, acceptParty, declineParty, requestTrade, acceptTrade, cancelCurrentTrade,
   } = app;
 
   return (
@@ -74,34 +70,6 @@ export function OnlinePanels({ app }: { app: App }) {
           </button>
           <button type="button" className="btn btn-compact" data-testid="trade-decline" onClick={() => cancelCurrentTrade()}>
             {lang === "pt" ? "Recusar" : "Decline"}
-          </button>
-        </div>
-      ) : null}
-      {party.memberIds.length >= 2 ? (
-        <div className="party-hud" data-testid="party-hud">
-          {partyViewsFromWorld(playerIdRef.current, game.player, game.profileName, party, peers).map((member) => (
-            <div key={member.id} className="party-member" data-testid={`party-member-${member.id}`}>
-              <span>
-                <SkillIcon skillId={member.vocation === "knight" ? "shielding" : member.vocation === "archer" ? "distance" : "magic"} />{" "}
-                {member.name}
-              </span>
-              <div className="party-hp">
-                <div className="party-hp-fill" style={{ width: `${Math.max(0, Math.min(100, (member.hp / Math.max(1, member.maxHp)) * 100))}%` }} />
-              </div>
-              {canCastExuraSio(game.player) && member.id !== playerIdRef.current ? (
-                <button
-                  type="button"
-                  className="btn btn-compact"
-                  data-testid={`party-sio-${member.id}`}
-                  onClick={() => castPartySpell("exura_sio", member.name)}
-                >
-                  <SpellIcon spellId="exura_sio" size={16} /> {POWER_WORDS.exura_sio}
-                </button>
-              ) : null}
-            </div>
-          ))}
-          <button type="button" className="btn btn-compact" data-testid="party-leave" onClick={() => leaveCurrentParty()}>
-            {lang === "pt" ? "Sair do Grupo" : "Leave Party"}
           </button>
         </div>
       ) : null}

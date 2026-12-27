@@ -1,3 +1,4 @@
+import type { MonsterKillPacket } from "../../game/online/multiplayer";
 import type { Claim, Rest, SharedPacket } from "../../game/online/sharedWorld";
 import { useRef, useState } from "react";
 import type { ActiveTaunt } from "../../game/combat/coop";
@@ -107,6 +108,9 @@ export function useGameState() {
   const goneRef = useRef(new Map<string, Rest>());
   /** Monsters a friend is moving. */
   const claimsRef = useRef(new Map<string, Claim>());
+  /** What this player told of each death, to say it again to whoever missed it, and when each monster was last struck here. */
+  const killsRef = useRef(new Map<string, MonsterKillPacket>());
+  const blowsRef = useRef(new Map<string, number>());
   const sharedInboxRef = useRef<(packet: SharedPacket) => void>(() => undefined);
   const exploreStepsRef = useRef(0);
   const gameRef = useRef<GameState>(game);
@@ -176,6 +180,8 @@ export function useGameState() {
     autoWalkTimerRef,
     autoAttackTimerRef,
     goneRef,
+    killsRef,
+    blowsRef,
     claimsRef,
     sharedInboxRef,
     ttsFallbackRef,

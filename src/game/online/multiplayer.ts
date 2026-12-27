@@ -227,6 +227,8 @@ export interface PartyAidPacket {
   targetId: string;
   aid: Exclude<AidKind, "heal">;
   amount: number;
+  /** How long it lasts: six when it is not said. */
+  seconds?: number;
   x: number;
   y: number;
   updatedAt: number;
@@ -700,7 +702,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const y = asInt(row.y, 0, MAP_H - 1);
       const aid = (["ward", "bless", "cleanse", "regen", "revive", "prism"] as const).find((kind) => kind === row.aid);
       if (!healerName || !targetId || !aid || amount == null || x == null || y == null) return null;
-      return { type: "party_aid", packetId, id, healerName, targetId, aid, amount, x, y, updatedAt };
+      return { type: "party_aid", packetId, id, healerName, targetId, aid, amount, x, y, ...(typeof row.seconds === "number" && row.seconds > 0 && row.seconds <= 15 ? { seconds: row.seconds } : {}), updatedAt };
     }
 
     if (row.type === "taunt") {
@@ -1056,8 +1058,8 @@ export function createMqttTransport(
     },
     publish(message: MultiplayerMessage) {
       if (!client || !client.connected) return false;
-      // Losing a trade message can leave the two inventories out of step.
-      client.publish(topic, serializeMessage(message), { qos: message.type.startsWith("trade_") ? 1 : 0 });
+      // Losing a trade message can leave the two inventories out of step, and losing a blow the two monsters.
+      client.publish(topic, serializeMessage(message), { qos: message.type.startsWith("trade_") || message.type === "monster_hit" || message.type === "monster_kill" || message.type === "party_heal" || message.type === "party_aid" ? 1 : 0 });
       return true;
     },
     onMessage(handler) {

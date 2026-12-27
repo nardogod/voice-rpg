@@ -1,3 +1,4 @@
+import type { Happening } from "../battle/engine";
 import { chebyshev } from "./combat";
 import { findMemberByName, PARTY_NEAR_RADIUS, type PartyMemberView } from "../online/party";
 import { healOver } from "./overheal";
@@ -119,6 +120,18 @@ export function receiveAid(
 export function lightTarget(player: PlayerState, casterId: string, members: PartyMemberView[]): PartyMemberView | null {
   const friend = selectSioTarget({ id: casterId, x: player.x, y: player.y }, members);
   return friend && friend.hp / Math.max(1, friend.maxHp) < player.hp / Math.max(1, player.maxHp) ? friend : null;
+}
+
+/** What a spell of the free combat gives to each friend: whoever is within reach, or only the most wounded of them. */
+export function shareAid(
+  event: Extract<Happening, { kind: "aid" }>,
+  casterId: string,
+  at: { x: number; y: number },
+  members: PartyMemberView[],
+): { friend: PartyMemberView; amount: number; gifts: NonNullable<typeof event.gifts> }[] {
+  let near = members.filter((friend) => friend.id !== casterId && friend.hp > 0 && Math.hypot(friend.x - at.x, friend.y - at.y) <= event.reach + 0.5);
+  if (event.worst) near = near.filter((friend) => friend.hp < friend.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 1);
+  return near.map((friend) => ({ friend, amount: event.share > 0 && friend.hp < friend.maxHp ? Math.max(1, Math.round(friend.maxHp * event.share)) : 0, gifts: event.gifts ?? [] })).filter(({ amount, gifts }) => amount > 0 || gifts.length > 0);
 }
 
 /** Healing that comes from a friend. A Berserker in madness only takes half of it. */

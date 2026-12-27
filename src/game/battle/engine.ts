@@ -28,7 +28,8 @@ export type Happening =
   | { kind: "swing"; to: { x: number; y: number }; from?: { x: number; y: number }; by?: string }
   | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" | "block" }
   | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
-  | { kind: "aid"; art: Art; amount: number; reach: number }
+  /** What a spell gives to the friends within reach: a share of their own health, and what else of it falls on them. `worst`: only to the most wounded. */
+  | { kind: "aid"; art: Art; share: number; reach: number; worst?: boolean; gifts?: [aid: "ward" | "bless" | "regen" | "cleanse", seconds: number][] }
   /** Not of a fight: a blow at a tree, a vein or a plant. `last` fells it. */
   | { kind: "work"; x: number; y: number; trade: string; color: string; strike?: boolean; last?: boolean }
   | { kind: "start"; uid: string }
@@ -177,6 +178,7 @@ class Round {
     const done = raw > 0 ? this.harm(uid, raw, art.element) : 0;
     const sips = (fx.drain ? 0.22 : 0) + perkSum(this.p, "leech") / 100;
     if (sips > 0 && done > 0) this.gulp(done * sips);
+    if (fx.mend && done > 0) this.tell({ kind: "aid", art, share: fx.mend * healForce(this.p), reach: TEAM_REACH, worst: true });
     this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: isGrand(art) && art.shape !== "zone" ? 2 : 1, uid, art: art.id });
     if (!this.get(uid)) return;
     const { now } = this;
@@ -397,10 +399,18 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   return { ...done(r), ok: true };
 }
 
+/** How far the light of a healer reaches the party. */
+const TEAM_REACH = 8;
 /** The part of a spell that falls on the character. */
 function own(r: Round, art: Art): void {
   const { fx } = art;
-  if (art.shape !== "zone" && fx.heal) { const amount = r.heal(fx.heal); r.tell({ kind: "aid", art, amount, reach: art.shape === "around" ? art.reach : 0 }); }
+  if (art.shape !== "zone" && fx.heal) r.heal(fx.heal);
+  // The light of a healer falls on the whole party, whatever its shape.
+  const reach = art.branch === "classic" ? TEAM_REACH : art.shape === "around" ? art.reach : 0;
+  if (reach > 0 && art.shape !== "zone") {
+    const gifts = art.branch !== "classic" ? [] : ([["ward", fx.shield], ["bless", fx.rage], ["regen", fx.regen], ["cleanse", fx.haste]] as const).flatMap(([aid, seconds]) => (seconds ? [[aid, seconds] as [typeof aid, number]] : []));
+    if (fx.heal || gifts.length > 0) r.tell({ kind: "aid", art, share: (fx.heal ?? 0) * healForce(r.p), reach, gifts });
+  }
   if (fx.pay) { const much = Math.round(r.p.maxHp * fx.pay); r.hero({ hp: Math.max(1, r.p.hp - much) }); r.number(r.p, much, "#ff6a5a", "mine"); }
   for (const buff of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide"] as const) if (fx[buff]) r.b.buffs[buff] = r.now + fx[buff]! * 1000;
   if (fx.next) r.b.buffs.next = r.now + 6000;
@@ -507,7 +517,7 @@ function runZone(r: Round, zone: Zone): void {
   if (zone.next <= now) {
     zone.next = now + 500;
     for (const m of r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
-    if (art.fx.bless && far(zone, r.p) <= art.reach) { const amount = r.heal(0.018 * art.fx.bless, true); r.tell({ kind: "aid", art, amount, reach: art.reach }); }
+    if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.018 * art.fx.bless, true); r.tell({ kind: "aid", art, share: 0.018 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: art.fx.guard ? [["ward", 1.2]] : [] }); }
   }
   if (zone.until <= now) r.b.zones = r.b.zones.filter((z) => z.id !== zone.id);
 }

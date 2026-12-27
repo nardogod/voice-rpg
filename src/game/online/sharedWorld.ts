@@ -2,6 +2,7 @@ import { ARTS } from "../battle/arts";
 import type { Happening } from "../battle/engine";
 import type { Pet, Zone } from "../battle/state";
 import { MAP_H, MAP_W, MONSTERS } from "../content/data";
+import { rally } from "../combat/might";
 import type { DamageElement, MapMonster } from "../types";
 
 /**
@@ -12,7 +13,7 @@ import type { DamageElement, MapMonster } from "../types";
 export interface GonePacket { type: "gone"; packetId: string; id: string; /** Just arrived, and wants to hear the list of the others. */ ask?: boolean; list: Gone[]; updatedAt: number }
 /** Who is dead, how long until it is back, and whether a rare one comes. */
 export type Gone = [uid: string, left: number, rare: 0 | 1];
-export type Foe = [uid: string, templateId: string, x: number, y: number, hp: number, maxHp: number, rare: 0 | 1];
+export type Foe = [uid: string, templateId: string, x: number, y: number, hp: number, maxHp: number, rare: 0 | 1, pack: number];
 export interface ScenePacket { type: "scene"; packetId: string; id: string; /** The dungeon it happens in. */ run?: string; foes: Foe[]; pets: [id: string, look: string, x: number, y: number, west: 0 | 1][]; zones: [id: number, art: string, x: number, y: number, left: number][]; updatedAt: number }
 export interface ShowPacket { type: "show"; packetId: string; id: string; run?: string; events: Happening[]; updatedAt: number }
 export type SharedPacket = GonePacket | ScenePacket | ShowPacket;
@@ -59,7 +60,7 @@ export function readShared(row: Row, packetId: string, id: string, updatedAt: nu
   if (row.type === "gone") return { type: "gone", packetId, id, updatedAt, ...(row.ask === true ? { ask: true } : {}), list: list(row.list, 300, ([uid, left, rare]) => { const [u, l] = [text(uid, 40), num(left, 0, 900_000)]; return u && l !== null ? [u, l, rare === 1 ? 1 : 0] as Gone : null; }) };
   if (row.type === "scene") return {
     type: "scene", packetId, id, updatedAt, ...(run ? { run } : {}),
-    foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0] as Foe : null; }),
+    foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare, pack]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0, Math.floor(num(pack, 1, 4) ?? 1)] as Foe : null; }),
     pets: list(row.pets, 8, ([pet, look, x, y, west]) => { const [p, l, a, b] = [text(pet, 30), text(look, 40), X(x), Y(y)]; return p && l && (l === "me" || Object.hasOwn(MONSTERS, l)) && a !== null && b !== null ? [p, l, a, b, west === 1 ? 1 : 0] as ScenePacket["pets"][number] : null; }),
     zones: list(row.zones, 8, ([zone, name, x, y, left]) => { const [z, n, a, b, l] = [num(zone, 0, 1e9), text(name, 40), X(x), Y(y), num(left, 0, 60_000)]; return z !== null && n && Object.hasOwn(ARTS, n) && a !== null && b !== null && l !== null ? [z, n, a, b, l] as ScenePacket["zones"][number] : null; }),
   };
@@ -81,14 +82,18 @@ export function toShow(out: readonly Happening[], from: { x: number; y: number }
 
 // ---------------------------------------------------------------- the dead
 
+/** A friend still fighting something that is dead here has not heard yet, unless it was about to come back anyway. */
+const REVIVES_MS = 5000;
+export const isGhost = (gone: ReadonlyMap<string, Rest>, uid: string, now: number): boolean => (gone.get(uid)?.at ?? 0) - now > REVIVES_MS;
+
 export interface Rest { at: number; rare: boolean }
 export const goneList = (gone: ReadonlyMap<string, Rest>, now: number): Gone[] => [...gone].flatMap(([uid, { at, rare }]): Gone[] => (at > now ? [[uid, at - now, rare ? 1 : 0]] : [])).slice(0, 300);
 /** Takes over what a friend knows of the dead. Two who disagree by a few seconds settle on the later time. Says whom to take off the map. */
-export function learnGone(gone: Map<string, Rest>, list: readonly Gone[], now: number, busy: (uid: string) => boolean): string[] {
+export function learnGone(gone: Map<string, Rest>, list: readonly Gone[], now: number): string[] {
   const off: string[] = [];
   for (const [uid, left, rare] of list) {
-    // About to stand up anyway, or right here in a fight: what the eyes see counts more.
-    if (left < 3000 || busy(uid)) continue;
+    // About to stand up anyway: what the eyes see counts more.
+    if (left < REVIVES_MS) continue;
     const known = gone.get(uid);
     if (known && known.at >= now + left) continue;
     gone.set(uid, { at: now + left, rare: rare === 1 });
@@ -102,6 +107,25 @@ export function learnGone(gone: Map<string, Rest>, list: readonly Gone[], now: n
 export interface Claim { by: string; until: number }
 /** Two who woke the same monster at once: the one with the lower name keeps it, and both work that out alone. */
 export const yieldsTo = (me: string, other: string): boolean => other < me;
+
+/**
+ * Puts the monsters a friend is moving into a list of monsters. `ownBlow` are those this player struck a moment ago: their
+ * health here is ahead of what the friend knows. For the others the friend's number counts, or a lost blow would never heal.
+ */
+export function takeScene(monsters: MapMonster[], foes: readonly Foe[], ownBlow: (uid: string) => boolean): MapMonster[] {
+  let next = monsters;
+  for (const [uid, templateId, x, y, hp, maxHp, rare, pack] of foes) {
+    const i = next.findIndex((monster) => monster.uid === uid);
+    if (i < 0) { next = [...next, { uid, templateId, x, y, hp, maxHp, ...(rare ? { rare: true } : {}), ...(pack > 1 ? { pack } : {}) }]; continue; }
+    const known = rally(next[i], pack);
+    const ours = ownBlow(uid) || (known.pack ?? 1) > pack;
+    const now = { ...known, x, y, ...(ours ? {} : { hp, maxHp }) };
+    if (now.x === next[i].x && now.y === next[i].y && now.hp === next[i].hp && now.maxHp === next[i].maxHp && now.pack === next[i].pack) continue;
+    if (next === monsters) next = [...monsters];
+    next[i] = now;
+  }
+  return next;
+}
 
 // ---------------------------------------------------------------- the allies and grounds of friends, for the painter
 
