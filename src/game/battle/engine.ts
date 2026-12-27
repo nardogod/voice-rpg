@@ -24,8 +24,8 @@ export type Happening =
   | { kind: "bolt"; art?: string; from: { x: number; y: number }; to: { x: number; y: number }; element: DamageElement; color: string; ms: number }
   | { kind: "burst"; x: number; y: number; element: DamageElement; color: string; size: number; uid?: string; art?: string }
   | { kind: "say"; uid: string; x: number; y: number; text: string }
-  | { kind: "cast"; art: Art; x: number; y: number; to: { x: number; y: number } | null; angle: number }
-  | { kind: "swing"; to: { x: number; y: number } }
+  | { kind: "cast"; art: Art; x: number; y: number; to: { x: number; y: number } | null; angle: number; /** A friend, when it is not this player. */ by?: string }
+  | { kind: "swing"; to: { x: number; y: number }; from?: { x: number; y: number }; by?: string }
   | { kind: "sound"; what: "hit" | "cast" | "hurt" | "heal" | "blocked" | "skill" | "step" | "block" }
   | { kind: "log"; tone: "combat" | "loot" | "system" | "blocked"; text: string }
   | { kind: "aid"; art: Art; amount: number; reach: number }

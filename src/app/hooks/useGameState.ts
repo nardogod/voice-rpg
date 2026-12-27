@@ -1,3 +1,4 @@
+import type { Claim, Rest, SharedPacket } from "../../game/online/sharedWorld";
 import { useRef, useState } from "react";
 import type { ActiveTaunt } from "../../game/combat/coop";
 import type { NpcId } from "../../game/content/data";
@@ -102,7 +103,11 @@ export function useGameState() {
   const lastSavedRef = useRef<GameState | null>(null);
   /** Monsters another player is fighting, and until when they stay put. */
   const heldMonstersRef = useRef(new Map<string, number>());
-  const respawnTimersRef = useRef<number[]>([]);
+  /** The dead of the open world, and when each is back. */
+  const goneRef = useRef(new Map<string, Rest>());
+  /** Monsters a friend is moving. */
+  const claimsRef = useRef(new Map<string, Claim>());
+  const sharedInboxRef = useRef<(packet: SharedPacket) => void>(() => undefined);
   const exploreStepsRef = useRef(0);
   const gameRef = useRef<GameState>(game);
   const langRef = useRef<Lang>(lang);
@@ -170,7 +175,9 @@ export function useGameState() {
     monsterActionTimerRef,
     autoWalkTimerRef,
     autoAttackTimerRef,
-    respawnTimersRef,
+    goneRef,
+    claimsRef,
+    sharedInboxRef,
     ttsFallbackRef,
     recognitionRef,
     gameRef,

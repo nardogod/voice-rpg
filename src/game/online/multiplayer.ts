@@ -1,4 +1,5 @@
 import { rally } from "../combat/might";
+import { readShared, type SharedPacket } from "./sharedWorld";
 import { isCrawlMonster } from "../adventure/crawl";
 import { MAX_LEVEL } from "../content/config";
 import { activeLight, sanitizeLight } from "../player/light";
@@ -150,6 +151,9 @@ export interface MonsterKillPacket {
   xp: number;
   x: number;
   y: number;
+  /** How long until it is back, and whether a rare one comes. Older versions do not send them. */
+  back?: number;
+  rare?: boolean;
   updatedAt: number;
 }
 
@@ -323,7 +327,8 @@ export type MultiplayerMessage =
   | TradeDeclinePacket
   | TradeOfferPacket
   | TradeConfirmPacket
-  | TradeCancelPacket;
+  | TradeCancelPacket
+  | SharedPacket;
 
 export interface MultiplayerTransport {
   connect(worldId: string): Promise<void>;
@@ -600,6 +605,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       return { type: "chat", packetId, id, name, text, x, y, updatedAt };
     }
 
+    if (row.type === "gone" || row.type === "scene" || row.type === "show") return readShared(row, packetId, id, updatedAt);
+
     if (row.type === "fx") {
       const attackerId = asString(row.attackerId, 64);
       const fromX = asInt(row.fromX, 0, MAP_W - 1);
@@ -633,7 +640,8 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
         ? row.contributors.map((entry) => asString(entry, 64)).filter((entry): entry is string => Boolean(entry))
         : [];
       if (!killerId || !uid || xp == null || x == null || y == null) return null;
-      return { type: "monster_kill", packetId, id, killerId, uid, contributors, xp, x, y, updatedAt };
+      const back = asInt(row.back, 0, 900_000);
+      return { type: "monster_kill", packetId, id, killerId, uid, contributors, xp, x, y, ...(back !== null ? { back } : {}), ...(row.rare === true ? { rare: true } : {}), updatedAt };
     }
 
     if (row.type === "monster_respawn") {

@@ -61,7 +61,8 @@ export function wanderMonsters(
 ): MapMonster[] {
   let next = monsters;
   monsters.forEach((monster, index) => {
-    if (held.has(monster.uid) || chebyshev(monster.x, monster.y, player.x, player.y) <= 2) return;
+    // It stops for anybody who comes close, so that everybody sees it stop.
+    if (held.has(monster.uid) || [player, ...others].some((who) => chebyshev(monster.x, monster.y, who.x, who.y) <= 2)) return;
     // Far away nobody sees them: they are put where they belong just before one gets there.
     const away = chebyshev(monster.x, monster.y, player.x, player.y);
     if (away > 44) return;

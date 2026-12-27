@@ -18,21 +18,22 @@ import type { GameState, LogEntry, MapMonster } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
 import type { MonsterLife } from "./useMonsterLife";
+import type { SharedWorld } from "./useSharedWorld";
 
 const PULSE_MS = 100;
 /** Blows go to the friends in handfuls, not one by one. */
 const TELL_MS = 400;
 
 /** The free combat on the screen: its clock, what it shows, what it sounds like and what friends hear of it. */
-export function useBattle(app: State & Feedback & MonsterLife) {
-  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId, toldRef, contributorsRef } = app;
+export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
+  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId, toldRef, contributorsRef, tellShow, isTheirs } = app;
   const swungRef = useRef(0);
 
   /** The rules the engine asks the game about. `lines` collects what the victories have to say. */
   const battleEnv = useCallback((lines: string[]): Env => ({
     lang: langRef.current,
     random: Math.random,
-    others: (uid) => { const { run } = gameRef.current.player; const target = run?.group ? run.targets?.[uid] : undefined; return Boolean(run?.group && target && target !== "me"); },
+    others: (uid) => { const { run } = gameRef.current.player; const target = run?.group ? run.targets?.[uid] : undefined; return Boolean(run?.group && target && target !== "me") || (!run && isTheirs(uid)); },
     fell: (state, monster) => {
       const won = handleVictory(state.player, monster, state.monsters, state.quests, langRef.current);
       let { logs, nextLogId } = state;
@@ -72,6 +73,7 @@ export function useBattle(app: State & Feedback & MonsterLife) {
   /** Pictures and sounds. */
   const showBattle = useCallback((out: Happening[], player: GameState["player"]) => {
     show3d(out);
+    tellShow(out);
     let rang = "";
     const ring = (what: string, play: () => void) => { if (rang.includes(what)) return; rang += what; play(); };
     for (const event of out) {
@@ -103,7 +105,7 @@ export function useBattle(app: State & Feedback & MonsterLife) {
       } else if (event.kind === "start") ring("start", playBattleStartSfx);
       else if (event.kind === "dead") ring("dead", playDeathSfx);
     }
-  }, [pushFx, pushFlash, pushCombatFx, publishMmo, nextPacketId]);
+  }, [pushFx, pushFlash, pushCombatFx, publishMmo, nextPacketId, tellShow]);
 
   useEffect(() => {
     if (!game.started) return;

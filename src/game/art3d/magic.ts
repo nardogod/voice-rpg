@@ -347,7 +347,7 @@ export class Magic {
       // What walks by itself slides between the places the engine gives it.
       let walker = this.walkers.get(zone.id);
       if (art.fx.roam) { if (!walker) this.walkers.set(zone.id, (walker = { x: zone.x, z: zone.y })); const k = Math.min(1, dt * 9); walker.x += (zone.x - walker.x) * k; walker.z += (zone.y - walker.z) * k; }
-      const [x, z] = art.fx.follow ? [this.hero.x, this.hero.z] : walker ? [walker.x, walker.z] : [zone.x, zone.y];
+      const [x, z] = art.fx.follow && !zone.far ? [this.hero.x, this.hero.z] : walker ? [walker.x, walker.z] : [zone.x, zone.y];
       const at: [number, number, number] = [x, 0.05, z];
       const { reach, color } = art;
       const key = `z${zone.id}`;
@@ -421,10 +421,16 @@ export class Magic {
   /** Takes what the engine told and turns it into pictures. `fresh` holds only what is new. */
   show(fresh: readonly Happening[]): void {
     for (const e of fresh) {
-      if (e.kind === "cast") this.cast(e.art, e.x, e.y, e.to, e.angle);
+      if (e.kind === "cast") {
+        // The spell of a friend rises from the friend.
+        const mine = this.hero;
+        if (e.by) this.hero = { x: e.x, z: e.y };
+        this.cast(e.art, e.x, e.y, e.to, e.angle);
+        this.hero = mine;
+      }
       else if (e.kind === "bolt") { if (e.ms > 0) this.shot(e.from, e.to, e.ms, e.element, e.color || PALE[e.element][0], e.art ? ARTS[e.art] : undefined); else if (e.color === "") { const a = Math.atan2(e.to.x - e.from.x, e.to.y - e.from.y); this.shapes.after(0.08, () => this.shapes.cut(e.to.x - Math.sin(a) * 0.35, 0.8, e.to.y - Math.cos(a) * 0.35, a, 0.8, 2.2, "#ffd8c8", 0.2, 1.3, 0.5)); } }
       else if (e.kind === "work") this.work(e);
-      else if (e.kind === "swing") { const { x, z } = this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
+      else if (e.kind === "swing") { const { x, z } = e.from ? { x: e.from.x, z: e.from.y } : this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
       else if (e.kind === "ground") {
         if (e.foe && e.ms > 300) this.shapes.warn(e.shape, e.x, e.y, e.angle, e.reach, e.ms, e.color);
         else if (e.foe) { this.shapes.ring(e.x, e.y, e.reach, e.color, 0.35, 1.2); this.dust(e.x, e.y, 8, e.reach * 0.5); }

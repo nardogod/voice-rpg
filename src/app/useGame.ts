@@ -12,6 +12,7 @@ import { useBattle } from "./hooks/useBattle";
 import { useMouse } from "./hooks/useMouse";
 import { useOnline } from "./hooks/useOnline";
 import { useParty } from "./hooks/useParty";
+import { useSharedWorld } from "./hooks/useSharedWorld";
 import { useScene } from "./hooks/useScene";
 import { useTrade } from "./hooks/useTrade";
 import { useWalking } from "./hooks/useWalking";
@@ -24,7 +25,8 @@ export function useGame() {
   const feedback = { ...state, ...loop, ...useFeedback(state) };
   useOnline(feedback);
   useGathering(feedback);
-  const life = { ...feedback, ...useMonsterLife(feedback) };
+  const shared = { ...feedback, ...useSharedWorld(feedback) };
+  const life = { ...shared, ...useMonsterLife(shared) };
   const monster = { ...life, ...useBattle(life) };
   const actions = { ...monster, ...useActions(monster) };
   useCrawlGroup(actions);

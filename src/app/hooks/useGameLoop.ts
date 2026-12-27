@@ -11,6 +11,7 @@ import { saveGameProgress, saveHudMinimized, saveVoiceMinimized } from "../../ga
 import type { GameState } from "../../game/types";
 import { restMonsters, WANDER_TICK_MS, wanderMonsters } from "../../game/combat/wander";
 import { isCityZone } from "../../game/helpers";
+import { worldNow } from "../../game/online/sharedWorld";
 import { REST_TICKS } from "../shared";
 import { REST_EVERY, REST_EVERY_TOWN, restPlayer } from "../../game/player/rest";
 import type { State } from "./useGameState";
@@ -19,7 +20,7 @@ import type { State } from "./useGameState";
 export function useGameLoop(app: State) {
   const {
     silenceTimerRef, userStoppedMicRef, restartTimerRef, counterTimerRef, monsterActionTimerRef, autoWalkTimerRef, autoAttackTimerRef,
-    respawnTimersRef, ttsFallbackRef, recognitionRef, gameRef, game, langRef, lang, setMicNote, showMapRef, showMap,
+    ttsFallbackRef, recognitionRef, gameRef, game, langRef, lang, setMicNote, showMapRef, showMap,
     bagOpenRef, bagOpen, hudMinimizedRef, hudMinimized, voiceMinimizedRef, voiceMinimized, lastSavedRef,
     heldMonstersRef, setGame, peersRef, worldIdRef, worldId, onlineEnabledRef, onlineEnabled, peers, setNowMs,
     runActionRef, sfxEnabled, musicEnabled, listening,
@@ -53,10 +54,6 @@ export function useGameLoop(app: State) {
       if (autoAttackTimerRef.current !== null) {
         window.clearTimeout(autoAttackTimerRef.current);
       }
-      for (const timerId of respawnTimersRef.current) {
-        window.clearTimeout(timerId);
-      }
-      respawnTimersRef.current = [];
       if (silenceTimerRef.current !== null) {
         window.clearTimeout(silenceTimerRef.current);
       }
@@ -139,7 +136,7 @@ export function useGameLoop(app: State) {
         if (prev.activeMonsterUid) held.add(prev.activeMonsterUid);
         const others = Object.values(peersRef.current);
         const calm = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;
-        const monsters = wanderMonsters(calm, { now, player: prev.player, others, held });
+        const monsters = wanderMonsters(calm, { now: worldNow(), player: prev.player, others, held });
         const player = resting && !fighting(prev) ? restPlayer(prev.player) : prev.player;
         if (monsters === prev.monsters && player === prev.player) return prev;
         const next: GameState = { ...prev, monsters, player };

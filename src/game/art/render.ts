@@ -18,6 +18,7 @@ import { QUEST_ITEMS, hasGateKey, isGone, npcMark, visibleSpots } from "../adven
 import { dimming, drawCombatFx, drawFloorFx, tremor } from "./fx";
 import { glow, star } from "./glow";
 import { stage } from "../battle/stage";
+import { friendsScene } from "../online/sharedWorld";
 import { floorOf, solid } from "./solid";
 import { tallOf, unitOf, wideOf } from "./sprite";
 import { peerToPlayerState, type RemotePeer } from "../online/multiplayer";
@@ -921,6 +922,14 @@ function drawShouts(ctx: CanvasRenderingContext2D, now: number, spotOf: (uid: st
   }
 }
 
+/** The world with what friends brought into it: their allies, their burning ground and what their foes called up. */
+function withFriends(state: GameState, wall: number): GameState {
+  const far = friendsScene(wall);
+  if (!far || far.pets.length + far.zones.length + far.guests.length === 0) return state;
+  const battle = battleOf(state);
+  return { ...state, monsters: far.guests.length > 0 ? [...state.monsters, ...far.guests] : state.monsters, battle: { ...battle, pets: [...battle.pets, ...far.pets], zones: [...battle.zones, ...far.zones] } };
+}
+
 export function renderWorld(
   ctx: CanvasRenderingContext2D,
   state: GameState,
@@ -933,6 +942,7 @@ export function renderWorld(
   localSpeech?: { text: string; until: number; x: number; y: number } | null,
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
+  state = withFriends(state, Date.now());
   useLens(false, state.player.y);
   showGrim(() => null);
   if (ctx.canvas.width !== VIEW_W * TILE_PX * SHARP) { ctx.canvas.width = VIEW_W * TILE_PX * SHARP; ctx.canvas.height = VIEW_H * TILE_PX * SHARP; }
@@ -1230,6 +1240,7 @@ export function renderDeep(
   partyIds: string[] = [],
 ): { fxList: FloatingFx[]; combatFx: CombatFx[] } {
   const wall = Date.now();
+  state = withFriends(state, wall);
   useLens(true, state.player.y);
   showGrim(climateAt);
   const [width, height] = [lens.w * TILE_PX, lens.h * TILE_PX];
@@ -1269,11 +1280,14 @@ export function renderDeep(
   let [swing, toward] = [-1, STILL];
   let [conjures, aimed]: [boolean, Shift | null] = [false, null];
   const striking = new Map<string, { part: number; at: Shift }>();
+  /** The blows of friends. */
+  const theirs = new Map<string, { part: number; at: Shift | null; cast: boolean }>();
   const leaning = new Map<string, Shift>();
   for (const { event: e, at } of news) {
     const age = now - at;
     // An axe at a tree comes down like an axe at an orc, and the tree feels it.
     if (e.kind === "work") { struck.set(`${e.x},${e.y}`, at); if (age < SWING_MS) { swing = age / SWING_MS; aimed = e; conjures = false; toward = lunge(playerAt, e, Math.min(age, LUNGE_MS)); } }
+    if ((e.kind === "swing" || e.kind === "cast") && e.by) { if (age < SWING_MS) theirs.set(e.by, { part: age / SWING_MS, at: e.to, cast: e.kind === "cast" }); continue; }
     if ((e.kind === "swing" || e.kind === "cast") && age < SWING_MS) { swing = age / SWING_MS; conjures = e.kind === "cast"; const to = e.to; aimed = to ?? null; if (to) toward = lunge(playerAt, to, age); }
     if (e.kind === "bolt" && e.color === "" && age < LUNGE_MS) { const who = monstersAt.find(({ m }) => Math.abs(m.x - e.from.x) + Math.abs(m.y - e.from.y) < 1.2); if (who) { leaning.set(who.m.uid, lunge(e.from, e.to, age)); striking.set(who.m.uid, { part: age / LUNGE_MS, at: e.to }); } }
   }
@@ -1288,7 +1302,7 @@ export function renderDeep(
   /** From one spot to another, as an angle from the south. */
   const angle = (from: Shift, to: Shift) => Math.atan2(to.x - from.x, to.y - from.y);
   looks.push({ key: "me", who: form ? { beast: form.look } : wearing(me), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], strike: swing, cast: conjures, down: Boolean(state.player.dead), x: playerAt.x + (toward.x * 0.6) / TILE_PX + shake(pain), y: playerAt.y + (toward.y * 0.6) / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
-  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, who: peer.form ? { beast: FORMS[peer.form].look } : wearing(peerToPlayerState(peer)), face: WAYS_TO[peer.facing], x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
+  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, who: peer.form ? { beast: FORMS[peer.form].look } : wearing(peerToPlayerState(peer)), face: theirs.get(peer.id)?.at ? angle(at, theirs.get(peer.id)!.at!) : WAYS_TO[peer.facing], strike: theirs.get(peer.id)?.part ?? -1, cast: theirs.get(peer.id)?.cast, down: peer.hp <= 0, x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
   for (const { pet, at } of petsAt) looks.push({ key: pet.id, who: pet.look === "me" ? wearing(state.player) : { beast: pet.look }, face: pet.west ? -1.2 : 1.2, x: at.x, y: at.y, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99 });
   for (const { m, at } of monstersAt) {
     const hurt = sting(`m:${m.uid}`, m.hp, now);

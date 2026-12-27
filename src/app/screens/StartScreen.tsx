@@ -18,7 +18,7 @@ import type { App } from "../useGame";
 /** Choosing or creating a character. */
 export function StartScreen({ app }: { app: App }) {
   const {
-    clearCombatTimers, respawnTimersRef, exploreStepsRef, gameRef, setGame, setBagOpen, bagOpenRef, setHudContainer,
+    clearCombatTimers, goneRef, exploreStepsRef, gameRef, setGame, setBagOpen, bagOpenRef, setHudContainer,
     setHudSelection, starterName, lang, setStarterError, setShowCreateForm, showCreateForm, setLang, setStarterName,
     starterError, starterBranch, setStarterBranch, speak, pauseGameMicForDiagnostic, resumeMicFromDiagnostic,
   } = app;
@@ -33,10 +33,7 @@ export function StartScreen({ app }: { app: App }) {
   const enterGame = (fresh: GameState) => {
     unlockAudio();
     clearCombatTimers();
-    for (const timerId of respawnTimersRef.current) {
-      window.clearTimeout(timerId);
-    }
-    respawnTimersRef.current = [];
+    goneRef.current.clear();
     exploreStepsRef.current = 0;
     gameRef.current = fresh;
     setGame(fresh);

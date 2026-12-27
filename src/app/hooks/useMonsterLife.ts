@@ -1,16 +1,16 @@
 import { addPiece } from "../../game/adventure/explore";
 import { useCallback } from "react";
-import { RARE, RARE_SPAWN, canBeRare, fullHealth, luckOf, payOf } from "../../game/combat/might";
+import { RARE, luckOf, payOf } from "../../game/combat/might";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
 import { MAX_LEVEL } from "../../game/content/config";
 import { addThreat } from "../../game/adventure/groupLoot";
 import { groupDrops, isCrawlMonster, recordCrawlKill } from "../../game/adventure/crawl";
-import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../../game/content/data";
+import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../../game/content/data";
 import { statsForLevel } from "../../game/player/death";
 import { insight } from "../../game/adventure/mysteries";
 import { rollDrops } from "../../game/content/drops";
 import { putOnGround } from "../../game/player/ground";
-import { isWalkable, randInt, inSight } from "../../game/helpers";
+import { randInt, inSight } from "../../game/helpers";
 import { newsOf, type RemotePeer } from "../../game/online/multiplayer";
 import { nearbyPartyCount, partyXpWithBonus } from "../../game/online/party";
 import { skin } from "../../game/player/gathering";
@@ -19,16 +19,17 @@ import { dustFrom } from "../../game/combat/paths";
 import { lessonText } from "../../game/player/mastery";
 import { MATERIALS, recordKill, studiedLuck } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
-import type { GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState, Haul } from "../../game/types";
+import type { ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState, Haul } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
+import type { SharedWorld } from "./useSharedWorld";
 
 /** A cleared place stays quiet for a while. */
 const RESPAWN_MS = 90_000;
 /** What happens when a monster falls, and how it comes back. */
-export function useMonsterLife(app: State & Feedback) {
+export function useMonsterLife(app: State & Feedback & SharedWorld) {
   const {
-    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, respawnTimersRef, gameRef, setGame,
+    partyRef, playerIdRef, threatRef, peersRef, counterTimerRef, monsterActionTimerRef, gameRef, goneRef, bury,
     contributorsRef, creditedKillsRef, toldRef, felledRef, pushFx, publishMmo, nextPacketId,
   } = app;
 
@@ -184,7 +185,7 @@ export function useMonsterLife(app: State & Feedback) {
       "#fbbf24",
     );
     if (origSpawn && !byFriend) {
-      scheduleMonsterRespawn(origSpawn, tpl.boss ? 300_000 : RESPAWN_MS + Math.random() * 45_000);
+      bury(origSpawn.uid, tpl.boss ? 300_000 : RESPAWN_MS + Math.random() * 45_000);
     }
 
     const goldLoot = tryAddGold({ ...player, inventory: nextInv, level: nextLevel }, nextGoldGain, curLang);
@@ -222,61 +223,6 @@ export function useMonsterLife(app: State & Feedback) {
     }
   };
 
-  const scheduleMonsterRespawn = (
-    spawn: { uid: string; templateId: string; x: number; y: number },
-    delayMs = RESPAWN_MS,
-  ) => {
-    const timerId = window.setTimeout(() => {
-      respawnTimersRef.current = respawnTimersRef.current.filter((id) => id !== timerId);
-      const state = gameRef.current;
-      const dist = Math.abs(state.player.x - spawn.x) + Math.abs(state.player.y - spawn.y);
-      const occupied = state.monsters.some((monster) => monster.x === spawn.x && monster.y === spawn.y);
-      if (dist < 3 || occupied || !isWalkable(TILE_GRID[spawn.y][spawn.x])) {
-        scheduleMonsterRespawn(spawn, 4000);
-        return;
-      }
-      const rare = canBeRare(spawn.templateId) && Math.random() < RARE_SPAWN;
-      const maxHp = fullHealth({ templateId: spawn.templateId, rare });
-      setGame((prev: GameState) => {
-        if (prev.monsters.some((monster) => monster.uid === spawn.uid || (monster.x === spawn.x && monster.y === spawn.y))) {
-          gameRef.current = prev;
-          return prev;
-        }
-        const next: GameState = {
-          ...prev,
-          monsters: [
-            ...prev.monsters,
-            {
-              uid: spawn.uid,
-              templateId: spawn.templateId,
-              x: spawn.x,
-              y: spawn.y,
-              hp: maxHp,
-              maxHp,
-              ...(rare ? { rare } : {}),
-            },
-          ],
-        };
-        gameRef.current = next;
-        publishMmo({
-          type: "monster_respawn",
-          packetId: nextPacketId(),
-          id: nextPacketId(),
-          uid: spawn.uid,
-          templateId: spawn.templateId,
-          x: spawn.x,
-          y: spawn.y,
-          hp: maxHp,
-          maxHp,
-          ...(rare ? { rare } : {}),
-          updatedAt: Date.now(),
-        });
-        return next;
-      });
-    }, delayMs);
-    respawnTimersRef.current.push(timerId);
-  };
-
   /** Tells the room what this player did to the monsters since the last time. */
   const publishMonsterChanges = useCallback(() => {
     const { monsters, player } = gameRef.current;
@@ -292,7 +238,8 @@ export function useMonsterLife(app: State & Feedback) {
         creditedKillsRef.current.add(killId);
         felledRef.current.set(before.uid, Date.now());
         delete contributorsRef.current[before.uid];
-        publishMmo({ type: "monster_kill", packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() });
+        const rest = goneRef.current.get(before.uid);
+        publishMmo({ type: "monster_kill", ...(rest ? { back: Math.max(0, Math.round(rest.at - Date.now())), rare: rest.rare } : {}), packetId: killId, id: killId, killerId: me, uid: before.uid, contributors: [...contributors], xp: MONSTERS[before.templateId]?.xp ?? 0, x: before.x, y: before.y, updatedAt: Date.now() });
         continue;
       }
       if (isCrawlMonster(before.uid)) threatRef.current = addThreat(threatRef.current, before.uid, me, damage, player.branch);

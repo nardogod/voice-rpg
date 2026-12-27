@@ -5,10 +5,17 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-27-turns",
+    id: "2026-12-27-together",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Ritmo novo: turnos, passos e fôlego", en: "A new rhythm: turns, steps and breath" },
     groups: [
+      {
+        title: { pt: "Jogar junto", en: "Playing together" },
+        lines: {
+          pt: ["Todos veem os mesmos monstros nos mesmos lugares, e quem chega depois já sabe quais estão mortos.", "Um monstro morto volta para todo mundo ao mesmo tempo, mesmo que quem o matou tenha saído.", "As magias, os golpes, os números de dano e os aliados dos amigos aparecem na sua tela.", "Fora das masmorras, cada monstro ataca um jogador só: quem ele viu primeiro. Se esse fugir ou cair, ele vira para o outro."],
+          en: ["Everybody sees the same monsters in the same places, and whoever arrives later knows which ones are dead.", "A dead monster comes back for everybody at the same time, even if whoever killed it has left.", "The spells, blows, damage numbers and allies of your friends show on your screen.", "Outside the dungeons each monster attacks one player only: the first it saw. If that one runs or falls, it turns to the other."],
+        },
+      },
       {
         title: { pt: "Luta e movimento", en: "Fighting and moving" },
         lines: {

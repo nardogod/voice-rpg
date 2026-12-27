@@ -1,3 +1,5 @@
+import { stage } from "../../game/battle/stage";
+import { dropScene } from "../../game/online/sharedWorld";
 import { battleOf, withAid } from "../../game/battle/state";
 import { isCrawlMonster } from "../../game/adventure/crawl";
 import { useCloud } from "./useCloud";
@@ -20,7 +22,7 @@ import type { Feedback } from "./useFeedback";
 /** The connection to the room: what arrives from other players and what is announced to them. */
 export function useOnline(app: State & Feedback) {
   const {
-    crawlInboxRef, threatRef, tauntedByRef, runActionRef,
+    crawlInboxRef, sharedInboxRef, claimsRef, goneRef, threatRef, tauntedByRef, runActionRef,
     game, onlineEnabled, transportRef, setMmoStatus, setPeers, peersRef, playerIdRef, seenPacketsRef, pendingSpeechRef,
     setChatMessages, setChatOpen, localSpeechRef, combatFxRef, fxIdRef, fxRef, contributorsRef, heldMonstersRef,
     setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, tauntsRef, setIncomingTrade, tradeRef, setTrade,
@@ -72,6 +74,8 @@ export function useOnline(app: State & Feedback) {
         return;
       }
 
+      if (message.type === "gone" || message.type === "scene" || message.type === "show") { sharedInboxRef.current(message); return; }
+
       if (message.type === "crawl") {
         if (message.id !== playerIdRef.current) crawlInboxRef.current(message);
         return;
@@ -82,6 +86,7 @@ export function useOnline(app: State & Feedback) {
         setPeers((prev) => {
           const next = { ...prev };
           delete next[message.id];
+          dropScene(message.id);
           peersRef.current = next;
           return next;
         });
@@ -155,9 +160,12 @@ export function useOnline(app: State & Feedback) {
         contributorsRef.current[message.uid] = bucket;
         if (isCrawlMonster(message.uid)) threatRef.current = addThreat(threatRef.current, message.uid, message.attackerId, message.damage, peersRef.current[message.attackerId]?.branch);
         heldMonstersRef.current.set(message.uid, Date.now() + 8000);
+        // The one it is after knows best where it stands.
+        const mine = Boolean(battleOf(gameRef.current).foes[message.uid]) && (claimsRef.current.get(message.uid)?.until ?? 0) < Date.now();
         toldRef.current = applyRemoteMonsterHit(toldRef.current, message);
         setGame((prev) => {
-          const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, message) };
+          const here = mine ? prev.monsters.find((monster) => monster.uid === message.uid) : undefined;
+          const next = { ...prev, monsters: applyRemoteMonsterHit(prev.monsters, here ? { ...message, x: here.x, y: here.y } : message) };
           gameRef.current = next;
           return next;
         });
@@ -168,6 +176,8 @@ export function useOnline(app: State & Feedback) {
         // Respawned monsters reuse their uid, so only the packet id identifies a kill.
         if (creditedKillsRef.current.has(message.packetId)) return;
         creditedKillsRef.current.add(message.packetId);
+        // On the list of the dead for everybody, whether or not whoever struck it down stays. Of two times, the later.
+        if (!isCrawlMonster(message.uid)) { const at = Date.now() + (message.back ?? 110_000); const known = goneRef.current.get(message.uid); if (!known || known.at < at) goneRef.current.set(message.uid, { at, rare: message.rare === true }); }
         const local = gameRef.current;
         // Both struck the last blow before hearing of the other: each already has the prize.
         const standing = local.monsters.some((monster) => monster.uid === message.uid);
@@ -538,6 +548,8 @@ export function useOnline(app: State & Feedback) {
             theirOffer: trade.theirOffer.stacks,
           }
         : null,
+      monsters: () => gameRef.current.monsters.map(({ uid, x, y, hp }) => ({ uid, x, y, hp })),
+      shown: () => stage().map(({ event }) => event),
       wound: (amount: number) => {
         setGame((prev) => {
           const next = { ...prev, player: { ...prev.player, hp: Math.max(1, prev.player.hp - Math.max(1, amount)) } };

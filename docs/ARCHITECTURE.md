@@ -600,3 +600,7 @@ Only the 2.5D picture (computers) has it; phones keep the classic drawings. `cas
 - `body.ts` is one body with its moves; `stand.ts` and `things.ts` are doors, fires, chests and trees being felled.
 - `land.ts`, `floor.ts` and `wild.ts` are the ground, rocks, houses and plants of one screen of land; `photo.ts` takes the portraits of the windows.
 Phones use the classic picture and never download the models.
+
+## The shared world
+
+`src/game/online/sharedWorld.ts` and `src/app/hooks/useSharedWorld.ts` keep the open world the same on every screen: `gone` packets carry the list of the dead with the time left (asked for on arrival), `scene` packets carry the monsters, allies and zones of whoever is in a fight four times a second (the player a monster is after is the one who moves it), and `show` packets carry what a fight draws. Idle monsters stroll by `worldNow()`, the clock of the server.
