@@ -5,7 +5,7 @@ import { ItemIcon, MaterialIcon } from "../art/icons";
 import { ITEMS } from "../content/data";
 import { CRAFTS, CRAFT_IDS, craftSkill } from "../player/crafting";
 import { MAX_TRADE_SKILL, TRADES, TRADE_IDS, tradeSkill } from "../player/gathering";
-import { MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteriesFor, masteryById, masteryOf, perksOf, trailIndex, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
+import { BOTH, LEGEND, MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteriesFor, masteryById, masteryOf, perksOf, trailIndex, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
 import { STYLES } from "../battle/arts";
 import type { BranchId, CraftId, Lang, MasteryId, MaterialId, PlayerState, TradeId } from "../types";
 
@@ -46,7 +46,7 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
     const [now, max] = isMastery(id) ? [masteryOf(player, id), MAX_MASTERY] : isCraft(id) ? [craftSkill(player, id), MAX_TRADE_SKILL] : [tradeSkill(player, id as TradeId), MAX_TRADE_SKILL];
     return { ...now, max, share: now.next ? now.xp / now.next : 1 };
   };
-  const waiting = (id: NodeId) => isMastery(id) && MILESTONES.some((needs, tier) => masteryOf(player, id).level >= needs && chosenPerk(player, id, tier) === null);
+  const waiting = (id: NodeId) => isMastery(id) && MILESTONES.some((needs, tier) => masteryOf(player, id).level >= needs && masteryOf(player, id).level < (BOTH[tier] ?? Infinity) && chosenPerk(player, id, tier) === null);
   const nameOf = (id: NodeId) => (isMastery(id) ? masteryById(id)[lang] : isCraft(id) ? CRAFTS[id][lang] : TRADES[id as TradeId][lang]);
   const hint = (id: NodeId, level: number) => { const next = nextStep(roadOf(player, id, lang)); return `${nameOf(id)} ${level}${next ? `. ${pt ? "Próximo no nível" : "Next at level"} ${next.level}: ${next.opens[0].text}` : ""}`; };
   const icon = (id: NodeId, size: number) =>
@@ -102,21 +102,34 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
       </div>
       {isMastery(picked) && picked !== "shield" ? <div className="mastery-trail" data-testid="mastery-trail">{pt ? "Bônus da trilha" : "Gifts of the trail"} <b>{trail}</b></div> : null}
       {isMastery(picked)
-        ? perksOf(player, picked).map((pair, tier) => {
-            const open = now.level >= MILESTONES[tier];
-            const pick = chosenPerk(player, picked, tier);
-            return (
-              <div key={tier} className={`mastery-tier${open ? "" : " is-locked"}`}>
-                <strong>{pt ? "Nível" : "Level"} {MILESTONES[tier]}</strong>
-                {pair.map((entry, i) => (
-                  <button key={i} type="button" className={`btn btn-compact${pick === i ? " btn-primary" : ""}`} data-testid={`perk-${picked}-${tier}-${i}`} aria-pressed={pick === i} disabled={!open} onClick={() => onPick(picked, tier, i as 0 | 1)}>
-                    {entry.name ? <b>{entry.name[lang]}</b> : null}
-                    <span>{perkText(entry, lang)}</span>
-                  </button>
-                ))}
-              </div>
-            );
-          })
+        ? <>
+            <div className="mastery-line" aria-hidden="true">
+              <i style={{ width: `${now.level}%` }} />
+              {[...MILESTONES, ...BOTH, MAX_MASTERY].map((level) => <b key={level} className={now.level >= level ? "is-on" : undefined} style={{ left: `${level}%` }}>{level}</b>)}
+            </div>
+            {perksOf(player, picked).map((pair, tier) => {
+              const open = now.level >= MILESTONES[tier];
+              const pick = chosenPerk(player, picked, tier);
+              const both = now.level >= (BOTH[tier] ?? Infinity);
+              const legend = tier === BOTH.length && now.level >= MAX_MASTERY;
+              return (
+                <div key={tier} className={`mastery-tier${open ? "" : " is-locked"}`}>
+                  <strong>{pt ? "Nível" : "Level"} {MILESTONES[tier]}</strong>
+                  {pair.map((entry, i) => (
+                    <button key={i} type="button" className={`btn btn-compact${both || pick === i ? " btn-primary" : ""}`} data-testid={`perk-${picked}-${tier}-${i}`} aria-pressed={both || pick === i} disabled={!open || both} onClick={() => onPick(picked, tier, i as 0 | 1)}>
+                      {entry.name ? <b>{entry.name[lang]}</b> : null}
+                      <span>{perkText(legend ? { ...entry, value: entry.value * LEGEND } : entry, lang)}</span>
+                    </button>
+                  ))}
+                  <small className="mastery-later">
+                    {tier < BOTH.length
+                      ? both ? (pt ? "✓ Os dois valem juntos" : "✓ Both work together") : pt ? `No nível ${BOTH[tier]}, os dois valem juntos` : `At level ${BOTH[tier]}, both work together`
+                      : legend ? (pt ? "✓ Lenda: vale metade a mais" : "✓ Legend: worth half as much again") : pt ? `No nível ${MAX_MASTERY}, vale metade a mais e dá o título de Lenda` : `At level ${MAX_MASTERY}, worth half as much again, with the title of Legend`}
+                  </small>
+                </div>
+              );
+            })}
+          </>
         : <GrowthRoad key={picked} steps={road.steps} level={now.level} lang={lang} />}
       {isMastery(picked) ? <div className="faint">{worn.includes(picked) ? (pt ? "Em uso: os níveis e os bônus escolhidos estão valendo." : "In use: the levels and the gifts you picked are working.") : ["plate", "leather", "cloth"].includes(picked) ? (pt ? `Os níveis e os bônus passam a valer com ${STYLE_PIECES} peças desse tipo vestidas.` : `Levels and gifts start working with ${STYLE_PIECES} pieces of this kind on.`) : pt ? "Níveis e bônus só valem enquanto você usa esse equipamento." : "Levels and gifts only work while you wear this gear."}</div> : null}
     </div>

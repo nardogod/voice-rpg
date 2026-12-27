@@ -7,7 +7,7 @@ import { LINES, LINE_IDS, TIER_NEEDS, TOOL_HIDE, TOOL_SPEED } from "../content/t
 import type { CraftId, Lang, MasteryId, MaterialId, PlayerState, SkillId, TradeId } from "../types";
 import { CRAFTS, CRAFT_IDS, craftSkill, recipesFor, toolName } from "./crafting";
 import { MAX_TRADE_SKILL, TRADES, TRADE_IDS, tradeSkill } from "./gathering";
-import { MASTERIES, MAX_MASTERY, MILESTONES, edgeOf, masteryById, masteryOf, perkText, perksOf } from "./mastery";
+import { MASTERIES, MAX_MASTERY, BOTH, FULL_EDGE, MILESTONES, edgeOf, edgeSum, masteryById, masteryOf, perkText, perksOf } from "./mastery";
 import { ELITE_HUNTING } from "./progress";
 import { SKILL_IDS, SKILL_LABELS } from "./skills";
 
@@ -39,8 +39,10 @@ function masteryRoad(player: PlayerState, id: MasteryId, lang: Lang): Road {
   const edge = edgeOf(id);
   const say = (value: number) => edge.kind === "guard" ? (pt ? `recebe ${pct(value, lang)} menos dano` : `takes ${pct(value, lang)} less damage`) : pt ? `ataques e magias +${pct(value, lang)}` : `attacks and spells +${pct(value, lang)}`;
   return {
-    ...state, name: def[lang], max: MAX_MASTERY, now: say((state.level - 1) * edge.each), each: say(edge.each),
-    steps: gather(MILESTONES.map((level, tier) => [level, { icon: { item: def.item }, text: `${pt ? "Escolha" : "Choose"}: ${perksOf(player, id)[tier].map((entry) => perkText(entry, lang)).join(pt ? " ou " : " or ")}` }])),
+    ...state, name: def[lang], max: MAX_MASTERY, now: say(edgeSum(id, state.level)), each: say(state.level < FULL_EDGE ? edge.each : edge.each / 2),
+    steps: gather([...MILESTONES.map((level, tier) => [level, { icon: { item: def.item }, text: `${pt ? "Escolha" : "Choose"}: ${perksOf(player, id)[tier].map((entry) => perkText(entry, lang)).join(pt ? " ou " : " or ")}` }] as [number, Opening]),
+      ...BOTH.map((level, tier): [number, Opening] => [level, { icon: { item: def.item }, text: pt ? `Os dois bônus do nível ${MILESTONES[tier]} valem juntos` : `Both gifts of level ${MILESTONES[tier]} work together` }]),
+      [MAX_MASTERY, { icon: { item: def.item }, text: pt ? "Lenda: o bônus do nível 50 vale metade a mais" : "Legend: the gift of level 50 is worth half as much again" }]]),
   };
 }
 

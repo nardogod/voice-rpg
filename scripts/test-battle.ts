@@ -109,6 +109,13 @@ for (const branch of CLASSES) {
   check(battleOf(away.s).pets.every((pet) => Math.abs(pet.x - town.x) <= 3 && Math.abs(pet.y - town.y) <= 3), "they are never left behind, not even in a city");
   const war = run(aimAt({ ...cast(wild(2), "naturalist_22", 1000, env).state, monsters: pack.monsters.map((m) => ({ ...m, hp: 999_999, maxHp: 999_999 })) }, "f0", 3000, env).state, 3100, 240_000);
   check(war.out.some((e) => e.kind === "number" && e.text === "caiu") && battleOf(war.s).pets.length === 0, "blows bring them down", battleOf(war.s).pets.length);
+  // What a master of level 50 has: a spell that comes back at once, and a breath for the worst moment.
+  const master = (who: GameState, perks: Record<string, 0 | 1>): GameState => ({ ...who, player: { ...who.player, level: 30, progress: { ...who.player.progress, arts: [0], mastery: { wand: 5_000_000, cloth: 5_000_000 }, perks } } });
+  const mage = scene("elemental", [["orc", 2, 0]], 20);
+  const sure: Env = { ...env, random: () => 0.01 };
+  const plain = cast(aimAt(master(mage, { "0w:3": 1 }), "f0", 1000, sure).state, "elemental_00", 1000, sure).state;
+  const echoed = cast(aimAt(master(mage, { "0w:3": 0 }), "f0", 1000, sure).state, "elemental_00", 1000, sure).state;
+  check((battleOf(plain).ready.elemental_00 ?? 0) > 1000 && battleOf(echoed).ready.elemental_00 === 1000 && echoed.player.mana > plain.player.mana, "an echo gives back the wait and the mana", [battleOf(plain).ready, battleOf(echoed).ready]);
   // The reflection of Gêmeo is the exception: three minutes, in a fight or at rest.
   const mirror = alone(wild(2));
   const twin = cast({ ...mirror, player: { ...mirror.player, progress: { ...mirror.player.progress, owned: ["sold_twin"], worn: ["sold_twin"] } } }, "sold_twin", 1000, env).state;

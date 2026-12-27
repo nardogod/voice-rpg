@@ -50,6 +50,8 @@ export interface Battle {
   buffs: Partial<Record<Buff, number>>;
   curses: Partial<Record<Curse, number>>;
   dot?: Wound;
+  /** When the armour can save its bearer again. */
+  ward?: number;
   zones: Zone[];
   coming: Coming[];
   pets: Pet[];

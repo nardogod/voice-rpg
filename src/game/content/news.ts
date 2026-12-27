@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-27-hundred",
+    date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
+    title: { pt: "Maestria até o nível 100", en: "Mastery up to level 100" },
+    groups: [
+      {
+        title: { pt: "Um caminho longo, com prêmio no meio", en: "A long road, with prizes on the way" },
+        lines: {
+          pt: ["Armas e armaduras agora vão até o nível 100. O que você já treinou continua valendo.", "Níveis 40, 60 e 80: os dois bônus que antes você tinha de escolher passam a valer juntos.", "Nível 50: um bônus novo. Na arma, Eco: a magia às vezes sai sem espera e sem mana. Na armadura, Fôlego: abaixo de 30% da vida, ela cura você na hora, uma vez por minuto. Ou siga mais fundo na sua trilha.", "Nível 100: o bônus do nível 50 vale metade a mais.", "Níveis 50 e 100 da arma dão os títulos de Mestre e Lenda.", "Quem domina uma arma ou armadura aprende as outras até duas vezes mais rápido."],
+          en: ["Weapons and armour now go up to level 100. What you have trained still counts.", "Levels 40, 60 and 80: the two gifts you used to choose between now work together.", "Level 50: a new gift. On the weapon, Echo: now and then a spell costs no wait and no mana. On the armour, Breath: below 30% health it heals you at once, once a minute. Or go further down your own trail.", "Level 100: the gift of level 50 is worth half as much again.", "Levels 50 and 100 of a weapon bring the titles of Master and Legend.", "Whoever masters one weapon or armour learns the others up to twice as fast."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-wilds2",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "As outras ilhas reagem a você", en: "The other isles answer to you" },

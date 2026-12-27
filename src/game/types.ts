@@ -81,7 +81,7 @@ export type TradeId = "mining" | "woodcutting" | "harvesting" | "skinning" | "hu
 /** What can be mastered by fighting with it on. */
 export type MasteryId = WeaponFamily | "plate" | "leather" | "cloth" | "shield";
 export type PerkKind =
-  | "basic" | "spell" | "leech" | "mana" | "guard" | "regen" | "heal" | "stun" | "thorns"
+  | "echo" | "ward" | "basic" | "spell" | "leech" | "mana" | "guard" | "regen" | "heal" | "stun" | "thorns"
   /** Poison, blood and fire; many at once; one at a time; allies and their health; blessings and forms; help for friends. */
   | "dot" | "area" | "single" | "pet" | "stay" | "bless" | "aid"
   /** What holds a monster; shorter waits; badly hurt oneself; a foe badly hurt; the legs; the shield; the bite of a beast. */

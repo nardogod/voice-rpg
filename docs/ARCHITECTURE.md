@@ -636,3 +636,7 @@ From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `
 ## Lands that grow
 
 Outside the first isle a monster wakes at a level near the player's (`growthOf` in `combat/might.ts`): four short of it, at most 8 levels above its own (5 for a boss). `grown` on the monster travels in the scene and hit packets, so friends see the same one, and `disband` takes it off after the fight. In a party the weakest nearby decides (`Env.mates`). Dungeons and world bosses do not grow.
+
+## Masteries up to 100
+
+`player/mastery.ts`: gifts at 5, 15, 25 and 50 (`MILESTONES`), both gifts of the first three at 40, 60 and 80 (`BOTH`), and at 100 the gift of 50 counts one and a half times. Levels past 30 are worth half an edge each. The gifts of 50 are in `MASTERS` (`talents.ts`): `echo` is read when a spell is cast, `ward` when health is lost, both in `battle/engine.ts`. A mastery behind the best one learns up to twice as fast.

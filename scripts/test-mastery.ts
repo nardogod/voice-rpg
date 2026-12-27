@@ -1,10 +1,12 @@
+import { MASTERS } from "../src/game/player/talents.ts";
+import { titleOf } from "../src/game/player/titles.ts";
 import { fromOldMap as old } from "./old-map.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { slotForItem } from "../src/game/helpers.ts";
 import { rarityOf, sourcesOf } from "../src/game/player/itemSources.ts";
 import { DROPS } from "../src/game/content/drops.ts";
 import { SIGNATURES } from "../src/game/content/signatures.ts";
-import { EDGE, MASTERIES, giftsOf, masteriesFor, perksOf, MILESTONES, choosePerk, chosenPerk, masteryOf, openPerks, perkSum, trainMastery, wornMasteries } from "../src/game/player/mastery.ts";
+import { EDGE, MASTERIES, giftsOf, masteriesFor, perksOf, MILESTONES, MAX_MASTERY, choosePerk, chosenPerk, lessons, masteryOf, masteryXpFor, openPerks, perkSum, trainMastery, wornMasteries } from "../src/game/player/mastery.ts";
 import { recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import { gearResist, MAX_RESIST } from "../src/game/combat/stats.ts";
 import { simulateMonsterTurn } from "../src/game/combat/monsterTurn.ts";
@@ -101,6 +103,20 @@ check(perkSum(chose, "pet") > perkSum({ ...chose, progress: { ...chose.progress,
 check(perkSum(on("naturalist", 2, "whistle_ring"), "pet") > perkSum(caller, "pet") && perkSum(caller, "pet") > 0 && giftsOf(on("naturalist", 0), ITEMS.ancient_rod)[0].kind === "dot", "rings and great weapons speak to the trail");
 check(Object.values(SIGNATURES).flat().every(({ ring, from }) => ITEMS[ring] && DROPS[from].some((drop) => drop.itemId === ring)), "every trail has its ring somewhere");
 
+// The long road past level 30
+const upTo = (level: number) => { let sum = 0; for (let i = 1; i < level; i += 1) sum += masteryXpFor(i); return sum; };
+const mage = (level: number, perks: Record<string, 0 | 1> = {}): PlayerState => { const who = on("elemental", 2); return { ...who, progress: { ...who.progress, mastery: { wand: upTo(level) }, perks } }; };
+check([1, 29, 30, 31, 50, 99, 100].every((level) => masteryOf(mage(level), "wand").level === level) && MAX_MASTERY === 100 && masteryOf(mage(100), "wand").next === 0, "a hundred levels");
+const pair = perksOf(mage(1), "wand");
+const worth = (level: number, tier: number, side: 0 | 1, perks: Record<string, 0 | 1>) => perkSum(mage(level, perks), pair[tier][side].kind) - perkSum(mage(level), pair[tier][side].kind);
+check(worth(39, 0, 1, { "2w:0": 0 }) === 0 && perkSum(mage(40), pair[0][0].kind) >= pair[0][0].value && perkSum(mage(40), pair[0][1].kind) >= pair[0][1].value, "at level 40 both gifts of level 5 work", pair[0]);
+check(!choosePerk(mage(40), "wand", 0, 1, false, "pt").ok && openPerks(mage(40)) === 2, "and there is nothing left to choose there", openPerks(mage(40)));
+check(perkSum(mage(50, { "2w:3": 0 }), "echo") === 12 && perkSum(mage(100, { "2w:3": 0 }), "echo") === 18 && perkSum(mage(49, { "2w:3": 0 }), "echo") === 0, "the echo comes at 50, and grows at 100");
+check((Object.keys(BRANCHES) as BranchId[]).every((branch) => { const side = (id: "wand" | "cloth") => MASTERS[branch](0)[id === "wand" ? "weapon" : "body"].map(({ kind }) => kind); return side("wand").includes("echo") && side("cloth").includes("ward"); }), "every calling has its echo and its breath");
+const second = { ...mage(60), equipment: { ...mage(60).equipment } };
+check(lessons(second, 600).find(({ id }) => id === "cloth")!.gained === 600 && lessons(mage(1), 600).find(({ id }) => id === "cloth")!.gained === 300, "a master learns the next one twice as fast", lessons(second, 600));
+check(titleOf(mage(100))?.id === "wand100" && titleOf(mage(50))?.id === "wand50", "and carries the title", titleOf(mage(50)));
+
 // Balance: everything mastered is felt, and does not turn the game over.
 for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const plain = hero(branch, 19, 5, ANCIENT[branch]);
@@ -110,7 +126,7 @@ for (const branch of Object.keys(BRANCHES) as BranchId[]) {
     const perks = Object.fromEntries(["0w", "0b", "shield"].flatMap((side) => MILESTONES.map((_, tier) => [`${side}:${tier}`, pick])));
     return Math.round((reach({ ...plain, progress: { ...plain.progress, mastery, perks } }) / reach(plain) - 1) * 100);
   });
-  check(Math.max(...gains) >= 3 && Math.max(...gains) <= 40 && Math.min(...gains) >= 0, `${branch}: full masteries beat a monster ${gains.join("% or ")}% stronger`, gains);
+  check(Math.max(...gains) >= 3 && Math.max(...gains) <= 60 && Math.min(...gains) >= 0, `${branch}: full masteries beat a monster ${gains.join("% or ")}% stronger`, gains);
 }
 
 const say = (text: string) => parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [], inCombat: false });

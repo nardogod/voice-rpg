@@ -145,3 +145,18 @@ export const TALENTS: Record<BranchId, [Talents, Talents, Talents]> = {
     },
   ],
 };
+
+/**
+ * The gift of level 50, for the calling and its trail. One side is new to the game: a spell that comes for free now
+ * and then (`echo`), and a breath that saves once a minute (`ward`). The other goes further on the road already taken.
+ */
+export const MASTERS: Record<BranchId, (trail: 0 | 1 | 2) => { weapon: Pair; body: Pair }> = {
+  guardian: () => ({ weapon: [gift("echo", 10, "Martelo que Ressoa", "Ringing Hammer"), gift("block", 5, "Baluarte Eterno", "Eternal Bulwark")], body: [gift("ward", 25, "Último Bastião", "The Last Bastion"), gift("thorns", 8, "Armadura Viva", "Living Armour")] }),
+  berserker: () => ({ weapon: [gift("echo", 10, "Golpe Repetido", "The Blow Again"), gift("fury", 15, "Fúria sem Fundo", "Bottomless Fury")], body: [gift("ward", 20, "Hoje Não", "Not Today"), gift("leech", 3, "Sangue por Sangue", "Blood for Blood")] }),
+  elemental: () => ({ weapon: [gift("echo", 12, "Eco Arcano", "Arcane Echo"), gift("spell", 8, "Foco Absoluto", "Absolute Focus")], body: [gift("ward", 25, "Casulo", "Cocoon"), gift("mana", 3, "Poço sem Fundo", "Bottomless Well")] }),
+  curse: (trail) => ({ weapon: [gift("echo", 12, "Maldição Repetida", "The Curse Again"), trail === 2 ? gift("pet", 20, "Corte dos Mortos", "Court of the Dead") : gift("dot", 22, "Praga Antiga", "Old Plague")], body: [gift("ward", 20, "Pacto de Reserva", "The Spare Pact"), gift("leech", 3, "Fome", "Hunger")] }),
+  classic: (trail) => ({ weapon: [gift("echo", 12, "Prece Ouvida", "A Prayer Heard"), trail === 2 ? gift("spell", 8, "Sentença", "Sentence") : gift("aid", 20, "Mãos Abertas", "Open Hands")], body: [gift("ward", 25, "Graça", "Grace"), gift("bless", 25, "Bênção sem Fim", "Endless Blessing")] }),
+  naturalist: (trail) => ({ weapon: [gift("echo", 12, "Estação que Volta", "The Season Returns"), trail === 2 ? gift("pet", 20, "Voz da Matilha", "Voice of the Pack") : trail === 1 ? gift("form", 12, "Fera Inteira", "The Whole Beast") : gift("dot", 22, "Raiz Funda", "Deep Root")], body: [gift("ward", 25, "Casca Grossa", "Thick Bark"), trail === 2 ? gift("stay", 30, "Sangue da Terra", "Blood of the Land") : gift("thorns", 8, "Roseira Brava", "Wild Briar")] }),
+  assassin: () => ({ weapon: [gift("echo", 10, "Duas Vezes", "Twice"), gift("crit", 8, "Ponto Vital", "Vital Point")], body: [gift("ward", 20, "Dobra da Sombra", "Fold of Shadow"), gift("pace", 8, "Passo sem Som", "Soundless Step")] }),
+  hunter: () => ({ weapon: [gift("echo", 10, "Flecha Gêmea", "Twin Arrow"), gift("crit", 8, "Olho de Falcão", "Eye of the Hawk")], body: [gift("ward", 20, "Fôlego de Caçada", "Hunter's Breath"), gift("speed", 8, "Mão Leve", "Light Hand")] }),
+};

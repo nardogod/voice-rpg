@@ -1,3 +1,4 @@
+import { MASTERIES, masteryOf } from "./mastery";
 import { DEPTHS, WORLD_LORDS } from "../content/depths";
 import { MONSTERS } from "../content/monsters";
 import type { Lang, PlayerState } from "../types";
@@ -14,6 +15,8 @@ const NAMES: Record<string, Record<Lang, string>> = {
   hothouse: t("Flor de Vidro", "Glass Flower"), clocks: t("Fora de Hora", "Out of Time"), observatory: t("Conta-Estrelas", "Star Counter"), belly: t("Engasgo do Silêncio", "Choker of Silence"),
   lord_vale: t("Derruba-Serras", "Hill Feller"), lord_mirage: t("Guarda do Sol", "Keeper of the Sun"), lord_eclipse: t("Último Convidado", "The Last Guest"), lord_broken: t("Dono da Maré", "Master of the Tide"),
 };
+const ARMS = MASTERIES.filter(({ id }) => !["plate", "leather", "cloth"].includes(id));
+const master = (level: number, pt: string, en: string): Title[] => ARMS.map((arm) => ({ id: `${arm.id}${level}`, name: t(`${pt} em ${arm.pt}`, `${en} of ${arm.en}`), how: t(`${arm.pt} no nível ${level}`, `${arm.en} at level ${level}`), won: (p) => masteryOf(p, arm.id).level >= level }));
 /** From the smallest deed to the greatest. */
 export const TITLES: Title[] = [
   { id: "hunter100", name: t("Caçador", "Hunter"), how: t("Derrote 100 criaturas", "Defeat 100 creatures"), won: (p) => slain(p) >= 100 },
@@ -24,6 +27,7 @@ export const TITLES: Title[] = [
   beat("architect", t("Achou a Saída", "Found the Way Out")),
   beat("dragon", t("Matador de Dragão", "Dragon Slayer")),
   { id: "hunter1000", name: t("Terror das Ilhas", "Terror of the Isles"), how: t("Derrote 1000 criaturas", "Defeat 1000 creatures"), won: (p) => slain(p) >= 1000 },
+  ...master(50, "Mestre", "Master"),
   beat("scarab_queen", NAMES.lord_mirage),
   beat("smelter", NAMES.foundry),
   beat("ice_bride", NAMES.chapel),
@@ -38,6 +42,7 @@ export const TITLES: Title[] = [
   { id: "all_depths", name: t("Senhor das Masmorras", "Lord of the Dungeons"), how: t("Vença o chefe de todas as masmorras", "Beat the boss of every dungeon"), won: (p) => ["bell_ringer", "architect", ...DEPTHS.map(({ lord }) => lord.id)].every((id) => killed(id)(p)) },
   { id: "all_lords", name: t("Quebra-Mundos", "World Breaker"), how: t("Vença os quatro chefes de mundo", "Beat the four world bosses"), won: (p) => WORLD_LORDS.every(({ id }) => killed(id)(p)) },
   beat("hunger", NAMES.belly),
+  ...master(100, "Lenda", "Legend"),
   beat("nameless_king", t("Quem Lembrou o Rei", "Who Remembered the King")),
 ];
 export const NO_TITLE = "none";

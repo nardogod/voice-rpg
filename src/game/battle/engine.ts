@@ -332,6 +332,14 @@ class Round {
     this.number(p, much, "#ff6a5a", uid === null ? "venom" : "mine");
     this.tell({ kind: "sound", what: "hurt" });
     this.hero({ hp: Math.max(0, hp), ...(p.overheal ? { overheal: p.overheal - grey } : {}) });
+    // The breath that a master of armour keeps for the worst moment.
+    const ward = hp > 0 && hp < p.maxHp * 0.3 && (this.b.ward ?? 0) <= this.now ? perkSum(p, "ward") : 0;
+    if (ward > 0) {
+      this.b.ward = this.now + 60_000;
+      this.heal(ward / 100);
+      this.tell({ kind: "burst", x: p.x, y: p.y, element: "holy", color: "#ffe08a", size: 2 });
+      this.tell({ kind: "log", tone: "combat", text: this.env.lang === "pt" ? "A sua armadura segura você de pé." : "Your armour keeps you on your feet." });
+    }
     if (hp <= 0) { this.b = { ...structuredClone(battleOf({})), ready: this.b.ready, nextId: this.b.nextId }; this.s.activeMonsterUid = null; this.tell({ kind: "dead", uid }); this.hero({ dead: true }); }
   }
   leap(to: Spot): void { this.tell({ kind: "burst", x: this.p.x, y: this.p.y, element: "energy", color: "#dfe8ff", size: 1 }); this.hero({ x: to.x, y: to.y }); this.tell({ kind: "burst", x: to.x, y: to.y, element: "energy", color: "#dfe8ff", size: 1 }); }
@@ -425,9 +433,16 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   // Out of nowhere, or from behind: the ambush is ready at once.
   if (way === "shade" && (fx.hide || fx.behind || fx.next)) r.b.way = undefined;
   r.b.ready[artId] = now + art.wait * 1000 * (full && way === "rhythm" ? 0.5 : 1) * (1 - Math.min(20, perkSum(player, "quick")) / 100);
+  // An echo: the spell comes back at once, and its mana with it. The great ones of forty seconds and more only save the mana.
+  const echo = perkSum(player, "echo");
+  const echoes = echo > 0 && env.random() * 100 < echo;
+  if (echoes) {
+    if (art.wait < 40) r.b.ready[artId] = now;
+    r.number(player, env.lang === "pt" ? "Eco!" : "Echo!", "#ffe08a");
+  }
   if (art.slot !== HEAL_SLOT && art.shape !== "self") r.b.breath = now + BREATH;
   r.b.buffs.hide = 0;
-  const trained = trainMagic({ ...player, mana: player.mana - cost }, cost, env.lang);
+  const trained = trainMagic({ ...player, mana: player.mana - (echoes ? 0 : cost) }, cost, env.lang);
   r.s.player = trained.player;
   for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
   if (trained.advanced) r.tell({ kind: "sound", what: "skill" });

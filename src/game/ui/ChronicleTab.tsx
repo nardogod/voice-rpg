@@ -1,4 +1,5 @@
-import { NO_TITLE, TITLES, titleOf } from "../player/titles";
+import { NO_TITLE, TITLES, titleOf, type Title } from "../player/titles";
+import { MASTERIES, masteriesFor } from "../player/mastery";
 import { useState } from "react";
 import { NAME_PIECES } from "../content/mysteries";
 import { CHRONICLES, CHRONICLE_GROUPS, ORIGINS, TALES, type Tale } from "../content/lore";
@@ -17,6 +18,8 @@ import type { GameAction, Lang, PlayerState } from "../types";
 /** Who everybody is and what they want, as far as this character has found out. */
 export function ChronicleTab({ player, lang, onAction }: { player: PlayerState; lang: Lang; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
+  /** Nobody is told of the title of a weapon they cannot lift. */
+  const within = (title: Title) => !MASTERIES.some(({ id }) => /^\D+(?:50|100)$/.test(title.id) && title.id.replace(/\d+$/, "") === id && !masteriesFor(player.branch).includes(id));
   const [open, setOpen] = useState<string | null>(null);
   const origin = ORIGINS[player.branch];
   const read = nameRead(player);
@@ -46,12 +49,12 @@ export function ChronicleTab({ player, lang, onAction }: { player: PlayerState; 
       </div>
       <div className="journey-row chronicle" data-testid="titles">
         <div className="journey-copy">
-          <strong>{pt ? "Título sob o nome" : "Title under the name"} · {TITLES.filter((title) => title.won(player)).length}/{TITLES.length}</strong>
+          <strong>{pt ? "Título sob o nome" : "Title under the name"} · {TITLES.filter((title) => title.won(player)).length}/{TITLES.filter(within).length}</strong>
           <div className="title-list">
             {TITLES.filter((title) => title.won(player)).map((title) => <button key={title.id} type="button" className={`btn btn-compact${titleOf(player)?.id === title.id ? " is-active" : ""}`} data-testid={`title-${title.id}`} title={title.how[lang]} onClick={() => onAction({ type: "title", id: title.id })}>{title.name[lang]}</button>)}
             {TITLES.some((title) => title.won(player)) ? <button type="button" className={`btn btn-compact${titleOf(player) ? "" : " is-active"}`} onClick={() => onAction({ type: "title", id: NO_TITLE })}>{pt ? "Nenhum" : "None"}</button> : null}
           </div>
-          <p className="faint">{pt ? "Seus amigos também veem. Faltam: " : "Your friends see it too. Still to win: "}{TITLES.filter((title) => !title.won(player)).slice(0, 4).map((title) => `${title.name[lang]} (${title.how[lang]})`).join(" · ") || "—"}</p>
+          <p className="faint">{pt ? "Seus amigos também veem. Faltam: " : "Your friends see it too. Still to win: "}{TITLES.filter((title) => !title.won(player) && within(title)).slice(0, 4).map((title) => `${title.name[lang]} (${title.how[lang]})`).join(" · ") || "—"}</p>
         </div>
       </div>
       {searching ? (
