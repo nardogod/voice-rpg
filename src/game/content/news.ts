@@ -31,6 +31,13 @@ export const NEWS: NewsEntry[] = [
         },
       },
       {
+        title: { pt: "Gêmeo", en: "Gêmeo" },
+        lines: {
+          pt: ["O reflexo da magia Gêmeo fica 3 minutos, ou até cair. A linha azul sob a vida dele mostra o tempo."],
+          en: ["The reflection of the spell Gêmeo stays 3 minutes, or until it falls. The blue line under its health shows the time."],
+        },
+      },
+      {
         title: { pt: "Todo dia", en: "Every day" },
         lines: {
           pt: ["Três tarefas por dia, na Jornada (J), aba Caça. As três dão uma chave de masmorra. Se você faltar, até dois dias ficam guardados.", "Tempo longe do jogo vira descanso: as próximas criaturas dão metade a mais de experiência.", "Sob o objetivo aparece o ritmo da caçada: experiência e ouro por hora, e quanto falta para o próximo nível. O que está quase pronto pulsa."],

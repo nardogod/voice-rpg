@@ -457,6 +457,10 @@ function drawPetBar(ctx: CanvasRenderingContext2D, px: number, py: number, pet: 
   ctx.fillStyle = "#0c1420"; ctx.fillRect(x - 1, py - 1, wide + 2, 6);
   ctx.fillStyle = "#16363a"; ctx.fillRect(x, py, wide, 4);
   ctx.fillStyle = life > 0.5 ? "#4ad8c0" : life > 0.25 ? "#f5a623" : "#ff4a3a"; ctx.fillRect(x, py, Math.max(1, wide * life), 4);
+  if (pet.until === undefined || !pet.span) return;
+  // How long it still stays.
+  ctx.fillStyle = "#0c1420"; ctx.fillRect(x - 1, py + 5, wide + 2, 3);
+  ctx.fillStyle = "#a8e0ff"; ctx.fillRect(x, py + 5, wide * Math.max(0, Math.min(1, (pet.until - Date.now()) / pet.span)), 2);
 }
 
 function drawPlayer(

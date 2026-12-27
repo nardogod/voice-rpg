@@ -484,7 +484,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     for (let i = 0; i < (fx.n ?? 1); i += 1) {
       const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: player.x + dx, y: player.y + dy })).find((t) => r.free(t.x, t.y) && !r.b.pets.some((pet) => pet.x === t.x && pet.y === t.y)) ?? at;
       const maxHp = petHealth(player, fx.pet ?? "wolf");
-      r.b.pets.push({ id: `pet${r.b.nextId++}`, art: art.id, look: fx.pet ?? "wolf", ...spot, hp: maxHp, maxHp, step: now + 300, blow: now + 500 + i * 250 });
+      r.b.pets.push({ id: `pet${r.b.nextId++}`, art: art.id, look: fx.pet ?? "wolf", ...spot, hp: maxHp, maxHp, step: now + 300, blow: now + 500 + i * 250, ...(fx.last ? { until: now + fx.last * 1000, span: fx.last * 1000 } : {}) });
     }
     // A crowd of one's own has a limit: the oldest go home.
     r.b.pets = r.b.pets.slice(-MOST_PETS);
@@ -537,7 +537,7 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
   const hidden = lasts(b0.buffs.hide, now);
   // Who sees the player? Nobody bothers with somebody far above them.
   const seers = safe || hidden ? [] : prev.monsters.filter((m) => m.hp > 0 && !b0.foes[m.uid] && Math.abs(m.x - player.x) <= 7 && Math.abs(m.y - player.y) <= 7 && !env.others?.(m.uid) && player.level < MONSTERS[m.templateId].level + 7 && far(m, player) <= natureOf(m.templateId).sight && inSight(m.x, m.y, player.x, player.y) && sees(m.x, m.y, player.x, player.y));
-  if (seers.length === 0 && quiet(b0, now) && b0.pets.every((pet) => pet.hp >= pet.maxHp && far(pet, player) <= 2.5)) return { state: prev, out: [] };
+  if (seers.length === 0 && quiet(b0, now) && b0.pets.every((pet) => pet.hp >= pet.maxHp && far(pet, player) <= 2.5 && (pet.until === undefined || pet.until > now))) return { state: prev, out: [] };
 
   const r = new Round(prev, now, env);
   const { b } = r;
@@ -752,6 +752,12 @@ function runPet(r: Round, pet: Pet): void {
   // It follows one trail of spells, like whoever called it.
   const own = ARTS[pet.art];
   if (own.branch && (own.branch !== r.p.branch || own.pick !== trailOf(r.p))) { r.b.pets = r.b.pets.filter((entry) => entry.id !== pet.id); return; }
+  if (pet.until !== undefined && pet.until <= now) {
+    r.b.pets = r.b.pets.filter((entry) => entry.id !== pet.id);
+    r.tell({ kind: "burst", x: pet.x, y: pet.y, element: "ice", color: "#a8e0ff", size: 2 });
+    r.tell({ kind: "log", tone: "system", text: r.env.lang === "pt" ? "Seu reflexo voltou para o espelho." : "Your reflection has gone back to the mirror." });
+    return;
+  }
   // Left behind by stairs, doors or a long run: it is at the side of its master again.
   if (!inSight(pet.x, pet.y, r.p.x, r.p.y) || far(pet, r.p) > 9) {
     const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => ({ x: r.p.x + dx, y: r.p.y + dy })).find((t) => r.free(t.x, t.y) && !r.b.pets.some((other) => other.x === t.x && other.y === t.y));

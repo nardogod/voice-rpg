@@ -25,7 +25,7 @@ export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen"
 export const LASTING: Buff[] = ["might", "aegis", "flow"];
 export type Curse = "root" | "mute" | "sap" | "slow";
 export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number; /** Laid by a friend: only to be looked at. */ far?: boolean }
-export interface Pet { id: string; art: string; look: string; x: number; y: number; step: number; blow: number; west?: boolean; /** It stays until this is gone. */ hp: number; maxHp: number; /** Still growing: it bites softer. */ young?: boolean; /** Its last bite: when and where. */ bit?: { at: number; x: number; y: number }; /** Until then its next bite is a leap, and twice as strong. */ leap?: number }
+export interface Pet { id: string; art: string; look: string; x: number; y: number; step: number; blow: number; west?: boolean; /** It stays until this is gone. */ hp: number; maxHp: number; /** Still growing: it bites softer. */ young?: boolean; /** Its last bite: when and where. */ bit?: { at: number; x: number; y: number }; /** Until then its next bite is a leap, and twice as strong. */ leap?: number; /** A reflection goes back to its mirror at this time, and stayed this long in all. Beasts and ghosts have none. */ until?: number; span?: number }
 /** Something already on its way: a spell that falls, a jump of a chain, or the trick of a monster. */
 export type Coming =
   | { id: number; at: number; kind: "land"; art: string; x: number; y: number }

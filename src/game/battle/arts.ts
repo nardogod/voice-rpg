@@ -37,6 +37,8 @@ export interface ArtEffects {
   hold?: number; aim?: number; follow?: number; bless?: number; guard?: number; /** Whoever of the party stands inside hits harder. */ glory?: number;
   /** Seconds before it lands. */ late?: number;
   /** For ground: tiles a second it walks by itself, after the nearest monster. */ roam?: number;
+  /** Seconds an ally stays. Unset, it stays until it falls. */
+  last?: number;
   splash?: number; behind?: number; visit?: number; pet?: string;
   /** Allies: the share of health they get back, and a leap at the target at once. */
   bond?: number; sic?: number;
@@ -288,7 +290,7 @@ export interface Special { art: Art; level: number; /** Price, or the quest that
 const special = (id: string, slot: number, pick: number, level: number, from: { gold: number } | { quest: string }, name: string, shape: Shape, reach: number, power: number, wait: number, fx: ArtEffects, color: string, element: DamageElement, pt: string, en: string): Special =>
   ({ level, ...from, art: { id, branch: null, slot, pick, name, shape, reach, power, wait, fx, color, element, text: { pt, en } } });
 export const SPECIALS: Special[] = [
-  special("sold_twin", SOLD_SLOT, 0, 10, { gold: 8000 }, "Gêmeo", "ally", 0, 0.32, 45, { pet: "me", n: 1 }, "#a8e0ff", "energy", "Um reflexo seu sai do espelho e luta com você até cair.", "A reflection of yours leaves the mirror and fights with you until it falls."),
+  special("sold_twin", SOLD_SLOT, 0, 10, { gold: 8000 }, "Gêmeo", "ally", 0, 0.32, 45, { pet: "me", n: 1, last: 180 }, "#a8e0ff", "energy", "Um reflexo seu sai do espelho e luta com você por 3 minutos, ou até cair.", "A reflection of yours leaves the mirror and fights with you for 3 minutes, or until it falls."),
   special("sold_oasis", SOLD_SLOT, 1, 14, { gold: 15000 }, "Oásis", "zone", 3, 0, 60, { hold: 9, bless: 2.4, guard: 1 }, "#5fe0c8", "holy", "Água limpa por 9 segundos: cura muito, protege pela metade, e serve para o grupo.", "Clean water for 9 seconds: heals a lot, halves the damage, and serves the party."),
   special("sold_cronos", SOLD_SLOT, 2, 18, { gold: 30000 }, "Cronos", "self", 0, 0, 90, { renew: 1, haste: 5 }, "#ffe08a", "energy", "O relógio volta: todas as magias da sua trilha ficam prontas de novo.", "The clock turns back: every spell of your trail is ready again."),
   special("sold_nova", SOLD_SLOT, 3, 22, { gold: 50000 }, "Supernova", "around", 5.5, 5.2, 70, { stun: 1.2, dot: 1 }, "#ffb04a", "fire", "Você vira uma estrela por um instante. Nada fica de pé em volta.", "You are a star for a moment. Nothing around is left standing."),

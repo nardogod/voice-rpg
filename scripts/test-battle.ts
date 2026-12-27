@@ -109,6 +109,10 @@ for (const branch of CLASSES) {
   check(battleOf(away.s).pets.every((pet) => Math.abs(pet.x - town.x) <= 3 && Math.abs(pet.y - town.y) <= 3), "they are never left behind, not even in a city");
   const war = run(aimAt({ ...cast(wild(2), "naturalist_22", 1000, env).state, monsters: pack.monsters.map((m) => ({ ...m, hp: 999_999, maxHp: 999_999 })) }, "f0", 3000, env).state, 3100, 240_000);
   check(war.out.some((e) => e.kind === "number" && e.text === "caiu") && battleOf(war.s).pets.length === 0, "blows bring them down", battleOf(war.s).pets.length);
+  // The reflection of Gêmeo is the exception: three minutes, in a fight or at rest.
+  const mirror = alone(wild(2));
+  const twin = cast({ ...mirror, player: { ...mirror.player, progress: { ...mirror.player.progress, owned: ["sold_twin"], worn: ["sold_twin"] } } }, "sold_twin", 1000, env).state;
+  check(battleOf(twin).pets.length === 1 && battleOf(run(twin, 1100, 178_000).s).pets.length === 1 && battleOf(run(twin, 1100, 182_000).s).pets.length === 0, "a reflection stays three minutes", battleOf(twin).pets);
   const pup = run(cast(aimAt(wild(2), "f0", 1000, env).state, "naturalist_02", 1000, env).state, 1100, 1500);
   check(battleOf(pup.s).pets.length === 1 && battleOf(pup.s).pets[0].young === true, "Presa calls a young wolf for whoever has no beast");
 }

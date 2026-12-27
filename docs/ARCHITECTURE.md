@@ -615,7 +615,7 @@ From 1000 px on, the world is the whole page (`lens.shape` follows the canvas, `
 
 - `player/talents.ts` holds what the masteries give, by trail of spells; `player/mastery.ts` reads it (`perksOf`) and adds what the gear gives (`perkSum`). Choices are kept per trail: `2w:0` is trail 2, weapon side, first milestone.
 - `content/signatures.ts` has one ring for each trail and the gifts that the great weapons (`attuned`) echo at half strength.
-- An ally (`Pet` in `battle/state.ts`) stays until its health is gone, wherever its master goes. At most four at once; calling a spell again brings the same ones back whole.
+- An ally (`Pet` in `battle/state.ts`) stays until its health is gone, wherever its master goes. At most four at once; calling a spell again brings the same ones back whole. The reflection of Gêmeo alone has an hour (`until`): three minutes.
 
 ## How a character plays
 
