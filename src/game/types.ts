@@ -1,3 +1,4 @@
+import type { RuleId } from "./adventure/grades";
 import type { Daily } from "./player/daily";
 import type { DepthId } from "./content/depths";
 import type { Traits } from "./player/traits";
@@ -617,6 +618,8 @@ export interface ProgressState {
   gathered: string[];
   /** AFK dungeons cleared, by dungeon, and shards of each rare piece. */
   dungeons: Partial<Record<DungeonId, number>>;
+  /** The best grade won in each dungeon with a key. */
+  grades?: Partial<Record<DungeonRun["crawl"], number>>;
   shards: Partial<Record<MaterialId, number>>;
   /** Experience in each craft. */
   trades?: Partial<Record<TradeId, number>>;
@@ -697,6 +700,11 @@ export interface LightState {
 /** A dungeon somebody is walking through. It is never saved: closing the game loses it. */
 export interface DungeonRun {
   crawl: "belfry" | "maze" | DepthId;
+  /** How much harder than usual, and the rules that change it (adventure/grades.ts). */
+  grade?: number;
+  rules?: RuleId[];
+  /** When its lord fell. */
+  wonAt?: number;
   /** Where the key was used, when it was not at the door: one comes back there. */
   from?: { x: number; y: number };
   /** Name of the run, for a dungeon several people walk together. */
@@ -746,6 +754,10 @@ export interface PlayerState {
   cape?: number;
   title?: string;
   shine?: number;
+  /** What the grades of the dungeons come to, for a friend. */
+  glory?: number;
+  /** The key in the hand, while its bearer picks a grade. Not saved. */
+  picking?: string;
   vocation: VocationId;
   branch: BranchId;
   level: number;
@@ -889,7 +901,7 @@ export type GameAction =
   | { type: "attack"; namedItem?: string }
   | { type: "spell"; spell: SpellDef }
   /** A spell of the bar, by its id. */
-  | { type: "art"; id: string; at?: { x: number; y: number } }
+  | { type: "art"; id: string; at?: { x: number; y: number }; /** Said out loud. */ spoken?: boolean }
   | { type: "art_rank"; id: string }
   | { type: "special_buy"; id: string }
   | { type: "special_wear"; id: string }
@@ -939,7 +951,8 @@ export type GameAction =
   | { type: "loot_auto"; on: boolean }
   /** Without a number, the whole stack. */
   | { type: "drop_item"; itemQuery: string; qty?: number }
-  | { type: "crawl_enter"; keyId?: string }
+  | { type: "crawl_enter"; keyId?: string; grade?: number }
+  | { type: "crawl_put_away" }
   /** Without an index, the answer is for the first item still undecided. */
   | { type: "roll"; want: boolean; index?: number; all?: boolean }
   | { type: "gather" }

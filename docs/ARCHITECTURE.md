@@ -640,3 +640,10 @@ Outside the first isle a monster wakes at a level near the player's (`growthOf` 
 ## Masteries up to 100
 
 `player/mastery.ts`: gifts at 5, 15, 25 and 50 (`MILESTONES`), both gifts of the first three at 40, 60 and 80 (`BOTH`), and at 100 the gift of 50 counts one and a half times. Levels past 30 are worth half an edge each. The gifts of 50 are in `MASTERS` (`talents.ts`): `echo` is read when a spell is cast, `ward` when health is lost, both in `battle/engine.ts`. A mastery behind the best one learns up to twice as fast.
+
+## Grades, moments and the beat
+
+- `adventure/grades.ts`: the grade of a run (`run.grade`, two levels each through `grown` in `combat/might.ts`, which goes on past level 30), the rules of the day (`run.rules`), what opens, how much richer the chest is, the growth of each dungeon's treasure and the light (`gloryOf`) drawn by `art/glory.ts` and `art3d/auras.ts`. The host's grade and rules travel with the `open` packet of the group. Records live in `progress.grades`.
+- `battle/acts.ts`: the moments of the bosses and which boss has which. `perform` in `battle/engine.ts` runs them, for each player on their own screen. `ui/FightSigns.tsx` shows them.
+- `battle/tempo.ts`: the chain of spells on the beat. `cast(..., spoken)` is true for spells that were said.
+- `scripts/test-grades.ts` covers all three.

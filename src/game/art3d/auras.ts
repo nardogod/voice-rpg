@@ -1,3 +1,4 @@
+import { GLORY, WINGS_FROM, gloryTier } from "../adventure/grades";
 import { SHINE } from "../art/wonders";
 import type { GiftKind } from "../battle/arts";
 import type { Buff } from "../battle/state";
@@ -7,7 +8,7 @@ import type { Magic } from "./magic";
  * The light a blessing leaves on whoever wears it, and the moment it comes over them. Every blessing has its own colour,
  * its own sign on the ground and its own movement, so that one look at a friend tells what is on them.
  */
-export interface Folk { x: number; z: number; auras: ReadonlySet<Buff>; /** How far the weapon in hand is forged. */ shine?: number }
+export interface Folk { x: number; z: number; auras: ReadonlySet<Buff>; /** How far the weapon in hand is forged. */ shine?: number; /** What the grades of the dungeons come to, and where it looks. */ glory?: number; face?: number }
 const FORCE = "#ff8a3c", GUARD = "#6ab4ff", LIFE = "#5ae08a", GOLD = "#ffd45a";
 const TAU = Math.PI * 2;
 type Dot = readonly [x: number, y: number];
@@ -45,7 +46,8 @@ export function boon(m: Magic, who: { x: number; z: number }, gifts: readonly Gi
 /** What goes on around somebody for as long as it lasts. `key` tells people apart. */
 export function worn(m: Magic, key: string, who: Folk, now: number, dt: number): void {
   const { auras, shine = 0 } = who;
-  if (auras.size === 0 && shine < 4) return;
+  const tier = gloryTier(who.glory ?? 0);
+  if (auras.size === 0 && shine < 4 && tier === 0) return;
   const { shapes } = m;
   const some = (n: number, s: Omit<Parameters<Magic["spray"]>[0], "n">) => { const owed = n * dt; const many = Math.floor(owed) + (Math.random() < owed % 1 ? 1 : 0); if (many > 0) m.spray({ ...s, n: many }); };
   const at: [number, number, number] = [who.x, 0.05, who.z];
@@ -53,6 +55,14 @@ export function worn(m: Magic, key: string, who: Folk, now: number, dt: number):
   const ground = (id: string, mark: "sun" | "runes" | "circle" | "flowers", r: number, tint: string, spin: number) => { if (m.every(`${key}${id}`, 2.1, now)) shapes.mark(mark, who.x, who.z, r, tint, 3, { spin, follow: who, power: 0.62, from: 0.9 }); };
   if (shine >= 4) some((shine - 3) * 2.4, { look: "star", at: [who.x + 0.35, 0.55, who.z + 0.2], wide: 0.3, up: 0.7, life: 0.8, size: 0.1 + shine * 0.012, spin: 2, color: "#ffffff", color2: SHINE[Math.min(8, shine)] });
   if (shine >= 7) m.light(who.x, who.z, 2, SHINE[Math.min(8, shine)], 90, 0.35);
+  if (tier > 0) {
+    const { color } = GLORY[tier - 1];
+    ground("glory", "circle", 0.62 + tier * 0.05, color, 0.4);
+    some(3 + tier * 2, { look: "glow", at, wide: 0.45, rim: true, up: 0.8, life: 1.1, size: 0.13, color: "#ffffff", color2: color });
+    if (tier >= 2) m.light(who.x, who.z, 1.8 + tier * 0.2, color, 90, 0.3);
+    const id = `${key}wings${tier}`;
+    if (tier >= WINGS_FROM && !m.domes.has(id)) { m.domes.add(id); shapes.wings(who, color, 1.35 + tier * 0.1, () => m.domes.has(id)); }
+  }
   /** Lights that go round the body. */
   const round = (n: number, r: number, y: number, speed: number, tint: string, size: number) => { for (let i = 0; i < n; i += 1) { const a = (now / 1000) * speed + (i / n) * TAU; m.spray({ look: "glow", n: 1, at: [who.x + Math.sin(a) * r, y + Math.sin(a * 2) * 0.12, who.z + Math.cos(a) * r], life: 0.26, size, to: 0.2, color: "#ffffff", color2: tint }); } };
   if (auras.has("might")) { ground("might", "sun", 0.98, FORCE, 0.9); some(9, { look: "ember", at, wide: 0.5, rim: true, up: 1.5, swirl: 1.6, life: 1, size: 0.1, color: "#ffe0a0", color2: FORCE }); round(1, 0.52, 1.05, 3.4, FORCE, 0.34); }

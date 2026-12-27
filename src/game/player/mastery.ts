@@ -1,3 +1,4 @@
+import { treasureWorth } from "../adventure/grades";
 import { traitSum } from "./traits";
 import { MASTERS, TALENTS, type Pair } from "./talents";
 import { STYLES } from "../battle/arts";
@@ -154,7 +155,8 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
   return Math.round(sum * 100) / 100;
 }
 /** What a piece of gear gives this character besides its numbers. */
-export const giftsOf = (player: PlayerState, item: ItemDef): Perk[] => item.attuned ? SIGNATURES[player.branch][trailIndex(player)].echo : item.gifts ?? [];
+export const giftsOf = (player: PlayerState, item: ItemDef): Perk[] => item.attuned ? SIGNATURES[player.branch][trailIndex(player)].echo : grownGifts(item.gifts, treasureWorth(player, item.id));
+const grownGifts = (gifts: Perk[] = [], by: number): Perk[] => (by === 1 ? gifts : gifts.map((gift) => ({ ...gift, value: Math.round(gift.value * by * 10) / 10 })));
 /** The same in words, and for a ring of a trail whom it was made for. */
 export function giftLines(player: PlayerState, item: ItemDef, lang: Lang): string[] {
   const made = RING_OF[item.id];

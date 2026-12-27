@@ -1,3 +1,5 @@
+import type { Act } from "./acts";
+import type { Tempo } from "./tempo";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
 import { ARTS, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, type Art, type Form, type FormId } from "./arts";
@@ -17,6 +19,11 @@ export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison o
   fled?: boolean;
   fuse?: boolean;
   called?: number;
+  /** The moment of a boss that is going on, and how many it has had (acts.ts). */
+  act?: Act;
+  acts?: number;
+  /** Deaths of its own it has seen, under the rule of the grudge. */
+  grudge?: number;
   /** An ally that holds its attention. */
   bait?: { id: string; until: number };
 }
@@ -30,8 +37,10 @@ export interface Pet { id: string; art: string; look: string; x: number; y: numb
 export type Coming =
   | { id: number; at: number; kind: "land"; art: string; x: number; y: number }
   | { id: number; at: number; kind: "hit"; art: string; uid: string; from: { x: number; y: number }; plain?: boolean; /** A shot without mana. */ dry?: boolean; visit?: boolean }
-  | { id: number; at: number; kind: "trick"; uid: string; trick: Trick; x: number; y: number; angle: number };
-export interface Trick { shape: "around" | "line" | "cone" | "rain"; reach: number; power: number; does?: "burn" | "root" | "poison" | "mute" | "sap" | "drain" | "dispel"; dash?: boolean; boom?: boolean; magic?: boolean }
+  | { id: number; at: number; kind: "trick"; uid: string; trick: Trick; x: number; y: number; angle: number }
+  /** Of nobody: an ember that bursts, a star that falls. It takes a share of the health. */
+  | { id: number; at: number; kind: "ember"; x: number; y: number; reach: number; share: number };
+export interface Trick { shape: "around" | "line" | "cone" | "rain"; reach: number; power: number; does?: "burn" | "root" | "poison" | "mute" | "sap" | "drain" | "dispel"; dash?: boolean; boom?: boolean; magic?: boolean; /** Spots where it does not reach. */ safe?: { x: number; y: number; reach: number }[] }
 
 /** A friend a spell is meant for: who, and where they stood. */
 export interface Friend { id: string; name: string; x: number; y: number }
@@ -44,6 +53,12 @@ export interface Battle {
   breath: number;
   /** Seconds counted towards the next cure of a mastery. */
   mend?: number;
+  /** The chain of spells on the beat (tempo.ts), and whether the one asked for ahead of time was on it. */
+  tempo?: Tempo;
+  onBeat?: boolean;
+  spoken?: boolean;
+  /** The next star of a broken sky. */
+  sky?: number;
   swing: number;
   step: number;
   sip: number;

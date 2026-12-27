@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { paintWing } from "../art/glory";
 import { LIGHT, tone } from "./sparks";
 
 /** Flat things on the ground, arcs in the air, bolts and beams: whatever of a spell is not a speck. */
@@ -36,6 +37,23 @@ function markOf(kind: Mark): THREE.Texture {
   sheets.set(kind, texture);
   return texture;
 }
+
+const wingSheets = new Map<string, THREE.Texture>();
+function wingOf(color: string): THREE.Texture {
+  const known = wingSheets.get(color);
+  if (known) return known;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  const c = canvas.getContext("2d")!;
+  c.translate(6, 140);
+  paintWing(c, 200, color);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  wingSheets.set(color, texture);
+  return texture;
+}
+/** Its root is where the wing meets the back. */
+const WING = new THREE.PlaneGeometry(1, 1).translate(0.477, 0.047, 0);
 
 interface Piece { mesh: THREE.Object3D; age: number; life: number; step: (t: number, dt: number, age: number) => void; end?: () => void }
 const FLAT = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
@@ -126,6 +144,26 @@ export class Shapes {
   dome(at: { x: number; z: number }, radius: number, color: string, life: number, alive: () => boolean, power = radius > 2 ? 0.34 : 0.8): void {
     this.glow(domeOf, DOME, color, life, power, (m) => m.scale.set(radius, radius * 1.7, radius), (m, _t, age) => { m.position.set(at.x, 0, at.z); if (age > 0.4 && !alive()) (m.material as THREE.ShaderMaterial).uniforms.power.value *= 0.8; });
   }
+
+  /** Two wings on the back of somebody, for as long as they are earned. */
+  wings(who: { x: number; z: number; face?: number }, color: string, size: number, alive: () => boolean): void {
+    const pair = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial({ map: wingOf(color), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    const sides = [-1, 1].map((side) => { const hinge = new THREE.Group(); const mesh = new THREE.Mesh(WING, material); mesh.scale.set(side * size, size, 1); mesh.renderOrder = 16; hinge.add(mesh); pair.add(hinge); return { side, hinge }; });
+    let turn = who.face ?? 0;
+    const life = 1e6;
+    this.put(pair, life, (_t, dt, age) => {
+      if (age > 0.1 && !alive()) { this.drop(pair); return; }
+      const to = who.face ?? 0;
+      turn += Math.atan2(Math.sin(to - turn), Math.cos(to - turn)) * Math.min(1, dt * 10);
+      pair.position.set(who.x - Math.sin(turn) * 0.16, 0.95, who.z - Math.cos(turn) * 0.16);
+      pair.rotation.y = turn;
+      const flap = 0.3 + Math.sin(age * 2.4) * 0.16;
+      for (const { side, hinge } of sides) hinge.rotation.y = side * flap;
+    }, () => material.dispose());
+  }
+  /** Ends a piece before its time. */
+  private drop(mesh: THREE.Object3D): void { for (const piece of this.pieces) if (piece.mesh === mesh) piece.life = 0; }
 
   /** Lightning between two points: a broken ribbon that finds a new way many times a second. */
   bolt(from: THREE.Vector3, to: THREE.Vector3, color: string, life = 0.3, wide = 0.32, rough = 0.5, power = 1.6): void {

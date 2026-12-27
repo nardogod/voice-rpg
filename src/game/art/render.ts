@@ -1,3 +1,5 @@
+import { drawGlory } from "./glory";
+import { gloryOf } from "../adventure/grades";
 import { levelFor } from "../combat/might";
 import { titleById, titleOf, type Title } from "../player/titles";
 import { forgeLevel } from "../player/progress";
@@ -480,6 +482,7 @@ function drawPlayer(
   const shine = bodyOf(player).shine ?? 0;
   if (shine >= 3 && !player.dead) glow(ctx, px + (player.facing === "west" ? 6 : 26), py + 12, 7 + shine + Math.sin(now / 240) * 1.5, SHINE[Math.min(8, shine)], 0.16 + shine * 0.05);
   const sprite = playerSprite(player, at.moving, now, blow);
+  if (!player.dead) drawGlory(ctx, px, py, gloryOf(player), now);
   // Whoever is away in an AFK dungeon leaves only a faint figure behind.
   if (player.afk) ctx.globalAlpha = 0.65;
   drawStanding(ctx, sprite, px, py);
@@ -978,17 +981,19 @@ function drawDefeat(ctx: CanvasRenderingContext2D, lang: Lang, width: number, he
   ctx.textAlign = "left";
 }
 
+/** Red where a blow comes, green where nothing does. */
+const GROUNDS: Record<string, string> = { "#3ae07a": "58, 224, 122", "#c08aff": "192, 138, 255" };
 /** Where a monster is about to strike, and the short words they shout. */
 function drawWarnings(ctx: CanvasRenderingContext2D, now: number): void {
   for (const { event: e, at } of stage(now)) {
     if (e.kind !== "ground" || !e.foe || now - at > e.ms) continue;
-    const t = (now - at) / e.ms;
+    const t = Math.max(0, (now - at) / e.ms);
     const [x, y, r] = [e.x * TILE_PX + 16, e.y * TILE_PX + 16, (e.reach + 0.4) * TILE_PX];
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(-e.angle);
     for (const [k, alpha] of [[1, 0.2], [t, 0.3]] as const) {
-      ctx.fillStyle = `rgba(255, 58, 36, ${alpha})`;
+      ctx.fillStyle = `rgba(${GROUNDS[e.color] ?? "255, 58, 36"}, ${GROUNDS[e.color] ? alpha + 0.25 : alpha})`;
       ctx.beginPath();
       if (e.shape === "around") ctx.arc(0, 0, r * k, 0, Math.PI * 2);
       else if (e.shape === "cone") { ctx.moveTo(0, 0); ctx.arc(0, 0, r * k, Math.PI / 2 - 0.75, Math.PI / 2 + 0.75); }
@@ -1436,7 +1441,7 @@ export function renderDeep(
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
-  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, state.player.equipment.weapon) }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0 }))];
+  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, state.player.equipment.weapon), glory: form || state.player.dead ? 0 : gloryOf(state.player), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing] }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0, glory: peer.form || peer.hp <= 0 ? 0 : peer.glory ?? 0, face: WAYS_TO[peer.facing] }))];
   world.mateAt = peersAt.find(({ peer }) => peer.id === chosen().friend)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));

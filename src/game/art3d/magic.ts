@@ -1,3 +1,4 @@
+import { gloryTier } from "../adventure/grades";
 import { boon, worn, type Folk } from "./auras";
 import * as THREE from "three";
 import { ARTS, isGrand, type Art } from "../battle/arts";
@@ -384,7 +385,7 @@ export class Magic {
     const [x, z] = [this.hero.x, this.hero.z];
     const at: [number, number, number] = [x, 0.05, z];
     for (const [key, who] of this.folk) worn(this, key, who, now, dt);
-    for (const id of this.domes) { const buff = id.endsWith("shield") ? "shield" : "reflect"; if (!this.folk.get(id.slice(0, -buff.length))?.auras.has(buff)) this.domes.delete(id); }
+    for (const id of this.domes) { if (id.includes("wings")) { const [who, tier] = id.split("wings"); if (gloryTier(this.folk.get(who)?.glory ?? 0) !== Number(tier)) this.domes.delete(id); continue; } const buff = id.endsWith("shield") ? "shield" : "reflect"; if (!this.folk.get(id.slice(0, -buff.length))?.auras.has(buff)) this.domes.delete(id); }
     if (on(buffs.next)) some(18, { look: "star", at: [x, HAND, z], wide: 0.3, life: 0.35, size: 0.3, spin: 3, color: "#ffffff", color2: "#ffd45a" });
     if (on(buffs.hide)) some(16, { look: "smoke", at, wide: 0.5, up: 0.8, life: 0.8, size: 0.7, color: "#2a1c40", solid: true });
     if (on(battle.curses.root)) some(16, { look: "leaf", at, wide: 0.5, rim: true, up: 0.4, life: 0.5, size: 0.24, color: "#5a8a3c", solid: true });

@@ -4,6 +4,7 @@ import { grow, rally } from "../combat/might";
 import type { Buff } from "../battle/state";
 import { readShares, readTurns, type Shares, type Turns } from "./spoils";
 import { LONGEST_REST, isLord, readShared, type SharedPacket } from "./sharedWorld";
+import { gloryOf } from "../adventure/grades";
 import { isCrawlMonster } from "../adventure/crawl";
 import { MAX_LEVEL } from "../content/config";
 import { activeLight, sanitizeLight } from "../player/light";
@@ -79,6 +80,7 @@ export interface PresencePacket {
   /** The title under the name, and how far the weapon in hand is forged. Older versions do not send them. */
   title?: string;
   shine?: number;
+  glory?: number;
   /** The beast this character has turned into. */
   form?: FormId;
   /** The blessings at work on them, for the light around their body. */
@@ -489,6 +491,7 @@ export function presenceFromPlayer(
     cape: capeTier(player),
     ...(titleOf(player) ? { title: titleOf(player)!.id } : {}),
     ...(forgeLevel(player, player.equipment.weapon) > 0 ? { shine: forgeLevel(player, player.equipment.weapon) } : {}),
+    ...(gloryOf(player) > 0 ? { glory: gloryOf(player) } : {}),
     ...(player.girl ? { girl: true } : {}),
     ...(identity.afk ? { afk: true } : {}),
     ...(identity.form ? { form: identity.form } : {}),
@@ -504,6 +507,7 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
     cape: peer.cape ?? 0,
     ...(peer.title ? { title: peer.title } : {}),
     shine: peer.shine ?? 0,
+    glory: peer.glory ?? 0,
     girl: peer.girl === true,
     ...(peer.afk ? { afk: true } : {}),
     vocation: peer.vocation,
@@ -617,7 +621,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(titleById(asString(row.title, 30) ?? undefined) ? { title: asString(row.title, 30)! } : {}), ...(asInt(row.shine, 1, 8) ? { shine: asInt(row.shine, 1, 8)! } : {}), ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(titleById(asString(row.title, 30) ?? undefined) ? { title: asString(row.title, 30)! } : {}), ...(asInt(row.shine, 1, 8) ? { shine: asInt(row.shine, 1, 8)! } : {}), ...(asInt(row.glory, 1, 9999) ? { glory: asInt(row.glory, 1, 9999)! } : {}), ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
     }
 
     if (row.type === "chat") {

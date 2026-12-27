@@ -2,7 +2,9 @@ import { atPeace } from "./battle";
 import { fighting } from "../../game/battle/state";
 import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
 import { applySharedXp } from "../../game/online/multiplayer";
-import { enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
+import { gradeFor, openGrade } from "../../game/adventure/grades";
+import { payOf } from "../../game/combat/might";
+import { doorBeside, dungeonOf, enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
 import { INITIAL_SPAWNS, MONSTERS } from "../../game/content/data";
 import { openPortal } from "../../game/adventure/portal";
 import { castRecall } from "../../game/combat/escape";
@@ -15,7 +17,17 @@ import type { ActionContext, ActionOf } from "./context";
 export function crawl(ctx: ActionContext, action: ActionOf<"crawl_enter" | "crawl_seal" | "crawl_quit">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
-  const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang, Date.now(), Math.random().toString(36).slice(2, 8), ctx.app.openDoorRef.current, action.keyId) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
+  const { picking } = prev.player;
+  const keyId = action.type === "crawl_enter" ? action.keyId ?? (doorBeside(prev.player) ? undefined : picking) : undefined;
+  const def = keyId ? dungeonOf(keyId) : doorBeside(prev.player);
+  // A key used from the bag asks first how hard it should be, once there is a choice.
+  if (action.type === "crawl_enter" && action.keyId && action.grade === undefined && picking !== action.keyId && def && !prev.player.run && !fighting(prev) && openGrade(prev.player, def.id, def.level) > 0) {
+    ctx.spoken = curLang === "pt" ? `${def.names.pt}: escolha o grau e entre.` : `${def.names.en}: pick a grade and go in.`;
+    queueSfx(playUiSfx);
+    return { ...prev, player: { ...prev.player, picking: action.keyId }, logs: addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+  }
+  const grade = action.type === "crawl_enter" ? action.grade ?? (def ? gradeFor(prev.player, def.id, def.level) : 0) : 0;
+  const result = action.type === "crawl_enter" ? enterCrawl(prev, curLang, Date.now(), Math.random().toString(36).slice(2, 8), ctx.app.openDoorRef.current, keyId, grade) : action.type === "crawl_seal" ? sealCrawl(prev, curLang) : quitCrawl(prev, curLang);
   if (!result.message) return prev;
   ctx.spoken = result.message;
   queueSfx(result.ok ? playUiSfx : playBlockedSfx);
@@ -55,10 +67,11 @@ export function friendStruck(ctx: ActionContext, action: ActionOf<"crawl_fallen"
   const monster = prev.monsters.find((entry) => entry.uid === action.uid);
   if (!monster || !prev.player.run?.group) return prev;
   const tpl = MONSTERS[monster.templateId];
-  const shared = applySharedXp(prev.player, tpl.xp);
+  const xp = Math.round(tpl.xp * payOf(monster));
+  const shared = applySharedXp(prev.player, xp);
   const fallen = fallenFor(shared.player, monster, curLang);
   if (shared.leveledUp) ctx.app.presentLevelUp(fallen.player, shared.fromLevel, shared.toLevel, curLang);
-  const text = [curLang === "pt" ? `${tpl.namePt} caiu! +${tpl.xp} XP.` : `${tpl.name} is down! +${tpl.xp} XP.`, ...fallen.lines].join(" ");
+  const text = [curLang === "pt" ? `${tpl.namePt} caiu! +${xp} XP.` : `${tpl.name} is down! +${xp} XP.`, ...fallen.lines].join(" ");
   ctx.spoken = text;
   const mine = prev.activeMonsterUid === monster.uid;
   return {

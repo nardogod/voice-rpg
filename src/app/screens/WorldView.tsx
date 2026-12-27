@@ -2,6 +2,7 @@ import { build3, view } from "../../game/art/render";
 import { lens, zoom } from "../../game/art/lens";
 import { ARTS } from "../../game/battle/arts";
 import { covers, spanOf } from "../../game/battle/engine";
+import { FightSigns } from "../../game/ui/FightSigns";
 import { BuffStrip } from "../../game/ui/BuffStrip";
 import { useEffect, useRef } from "react";
 import { scene, setPicture, usePicture } from "../look";
@@ -86,6 +87,7 @@ export function WorldView({ app }: { app: App }) {
           <PeerCard app={app} />
           <PartyFrames app={app} />
           <BuffStrip game={app.game} lang={app.lang} />
+          <FightSigns game={app.game} lang={app.lang} />
           <div className="tile-layer" ref={layer}>
             {reach.map(({ x, y, foe }) => (
               <i key={`${x},${y}`} className={`reach${foe ? " is-hit" : ""}`} style={place(x, y)} />

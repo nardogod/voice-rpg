@@ -322,7 +322,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         }
         return outcome;
       }
-      const outcome = runAction(parsed);
+      const outcome = runAction(parsed.type === "art" ? { ...parsed, spoken: true } : parsed);
       if (outcome) return outcome;
       if (parsed.type === "blocked") return parsed.reason;
       // Some orders are done without a word: the picture answers.

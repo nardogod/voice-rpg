@@ -100,7 +100,7 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "dig_chest":
       return digChest(ctx);
     case "art":
-      return castArt(ctx, action.id, action.at);
+      return castArt(ctx, action.id, action.at, action.spoken);
     case "art_rank":
       return rankArt(ctx, action.id);
     case "special_buy":
@@ -170,6 +170,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return bundle(ctx, action);
     case "use_item":
       return useItem(ctx, action);
+    case "crawl_put_away":
+      return { ...ctx.prev, player: { ...ctx.prev.player, picking: undefined } };
     case "crawl_enter":
     case "crawl_quit":
       return crawl(ctx, action);

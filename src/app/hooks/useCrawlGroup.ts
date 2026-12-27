@@ -2,6 +2,7 @@ import type { BattleHook } from "./useBattle";
 import { battleOf, fresh } from "../../game/battle/state";
 import { useCallback, useEffect, useRef } from "react";
 import { CRAWLS, doorMs, isCrawlMonster, type CrawlId } from "../../game/adventure/crawl";
+import { MOST_GRADE, isRule } from "../../game/adventure/grades";
 import { settleRolls, showPrize } from "../../game/adventure/groupChest";
 import { pickTarget, winnersOf, type GroupMember, type GroupPrize, type Wants } from "../../game/adventure/groupLoot";
 import { playUiSfx, playVictorySfx } from "../../game/audio/sfx";
@@ -79,9 +80,9 @@ export function useCrawlGroup(app: State & Feedback & BattleHook & Actions) {
     const pt = langRef.current === "pt";
     const { player } = gameRef.current;
     if (packet.kind === "open") {
-      const { crawl, name } = data as { crawl: CrawlId; name: string };
+      const { crawl, name, grade, rules } = data as { crawl: CrawlId; name: string; grade?: unknown; rules?: unknown };
       if (player.run || !Object.hasOwn(CRAWLS, crawl) || !partyRef.current.memberIds.includes(packet.id)) return;
-      setOpenDoor({ crawl, runId: packet.runId, openedAt: Date.now(), hostName: String(name).slice(0, 24) });
+      setOpenDoor({ crawl, runId: packet.runId, openedAt: Date.now(), hostName: String(name).slice(0, 24), grade: Math.max(0, Math.min(MOST_GRADE, Math.floor(Number(grade)) || 0)), rules: Array.isArray(rules) ? rules.filter(isRule).slice(0, 3) : [] });
       const text = pt ? `${name} abriu uma masmorra. Clique em Entrar ou diga "entrar", de onde estiver, em até ${doorMs(CRAWLS[crawl]) / 1000} segundos.` : `${name} opened a dungeon. Click Follow or say "enter", from anywhere, within ${doorMs(CRAWLS[crawl]) / 1000} seconds.`;
       change((state) => ({ state, text }));
       playUiSfx();
@@ -121,7 +122,7 @@ export function useCrawlGroup(app: State & Feedback & BattleHook & Actions) {
     wantsRef.current = {};
     spotsRef.current = {};
     const { run } = gameRef.current.player;
-    if (run && !run.guest) send("open", { crawl: run.crawl, name: gameRef.current.profileName }, runId);
+    if (run && !run.guest) send("open", { crawl: run.crawl, name: gameRef.current.profileName, grade: run.grade ?? 0, rules: run.rules ?? [] }, runId);
   }, [runId, enteredAt]);
   useEffect(() => {
     if (!openDoor) return;

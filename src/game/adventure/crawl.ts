@@ -1,5 +1,7 @@
 import { celebrate } from "../battle/wonders";
 import { fighting } from "../battle/state";
+import { fullHealth, payOf } from "../combat/might";
+import { GRADE_LEVELS, bestGrade, openGrade, parMs, richer, rulesOf, SWIFT, type RuleId } from "./grades";
 import { tryAddGold, tryAddItem } from "../player/capacity";
 import { DEPTHS, POSTS, type DepthId } from "../content/depths";
 import { REGIONS, mouthOf } from "../content/atlas";
@@ -218,9 +220,9 @@ export const dropRun = (state: GameState): GameState => (state.player.run ? outs
 export const outsideOf = (player: PlayerState): { x: number; y: number } => player.run?.from ?? defOf(player).outside;
 
 /** What a friend's open door looks like from outside: whoever stands near may follow for free. */
-export interface OpenDoor { crawl: CrawlId; runId: string; openedAt: number; hostName: string }
+export interface OpenDoor { crawl: CrawlId; runId: string; openedAt: number; hostName: string; grade?: number; rules?: RuleId[] }
 
-export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId?: string, open?: OpenDoor | null, keyId?: string): Result {
+export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId?: string, open?: OpenDoor | null, keyId?: string, asked?: number): Result {
   const pt = lang === "pt";
   const { player } = state;
   const no = (ptText: string, enText: string): Result => ({ ok: false, state, message: pt ? `REGRA BLOQUEADA: ${ptText}` : `RULE BLOCKED: ${enText}` });
@@ -233,12 +235,17 @@ export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId
   if (!def) return no("Não há entrada de masmorra ao seu lado.", "There is no dungeon door next to you.");
   const follows = open && open.crawl === def.id && now < open.openedAt + doorMs(def) ? open : null;
   if (!follows && keysOf(player, def) === 0) return { ok: false, state, message: crawlBarrier(player, def.door.x, def.door.y, lang)! };
+  const most = openGrade(player, def.id, def.level);
+  if (!follows && (asked ?? 0) > most) return no(`O grau ${asked} ainda está fechado aqui. O maior aberto é o ${most}.`, `Grade ${asked} is still shut here. The highest open is ${most}.`);
+  const grade = follows ? follows.grade ?? 0 : Math.max(0, Math.floor(asked ?? 0));
+  const rules = follows ? follows.rules ?? [] : rulesOf(def.id, grade, now);
   const group = def.people > 1 ? (follows?.runId ?? runId) : undefined;
   const mark = group ? `#${group}` : "";
   const boss = bossOf(def);
   const monsters: MapMonster[] = def.spawns.map((entry) => {
-    const maxHp = Math.round(MONSTERS[entry.templateId].maxHp * (entry.uid === boss ? 1 : def.tough));
-    return { ...entry, uid: entry.uid + mark, hp: maxHp, maxHp };
+    const more = { ...(grade > 0 ? { grown: grade * GRADE_LEVELS } : {}), ...(rules.includes("crown") && entry.uid !== boss && entry.uid.endsWith("c") ? { rare: true } : {}) };
+    const maxHp = Math.round(fullHealth({ templateId: entry.templateId, ...more }) * (entry.uid === boss ? 1 : def.tough));
+    return { ...entry, ...more, uid: entry.uid + mark, hp: maxHp, maxHp };
   });
   const seconds = Math.ceil(((follows?.openedAt ?? now) + doorMs(def) - now) / 1000);
   return {
@@ -250,13 +257,14 @@ export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId
         ...def.inside,
         facing: "east",
         inventory: follows ? player.inventory : removeInventoryItem(player.inventory, def.keyId, 1),
-        run: { crawl: def.id, ...(group ? { group } : {}), ...(follows ? { guest: true } : {}), ...(def === beside ? {} : { from: { x: player.x, y: player.y } }), enteredAt: follows?.openedAt ?? now, sealed: false, alive: monsters.map((monster) => monster.uid), gold: 0, loot: {}, materials: {} },
+        picking: undefined,
+        run: { crawl: def.id, ...(grade > 0 ? { grade, rules } : {}), ...(group ? { group } : {}), ...(follows ? { guest: true } : {}), ...(def === beside ? {} : { from: { x: player.x, y: player.y } }), enteredAt: follows?.openedAt ?? now, sealed: false, alive: monsters.map((monster) => monster.uid), gold: 0, loot: {}, materials: {} },
       },
       monsters: [...state.monsters.filter((monster) => !isCrawlMonster(monster.uid)), ...monsters],
     },
     message: pt
-      ? `${def.names.pt}, nível recomendado ${def.level}. A porta fecha em ${seconds} segundos${def.people > 1 && !follows ? ": o seu grupo pode entrar de onde estiver" : ""}. Para desistir agora, volte pela entrada, a oeste.`
-      : `${def.names.en}, recommended level ${def.level}. The door shuts in ${seconds} seconds${def.people > 1 && !follows ? ": your party may follow from anywhere" : ""}. To change your mind, go back west.`,
+      ? `${def.names.pt}${grade > 0 ? `, grau ${grade}` : ""}, nível recomendado ${def.level + grade * GRADE_LEVELS}. A porta fecha em ${seconds} segundos${def.people > 1 && !follows ? ": o seu grupo pode entrar de onde estiver" : ""}. Para desistir agora, volte pela entrada, a oeste.`
+      : `${def.names.en}${grade > 0 ? `, grade ${grade}` : ""}, recommended level ${def.level + grade * GRADE_LEVELS}. The door shuts in ${seconds} seconds${def.people > 1 && !follows ? ": your party may follow from anywhere" : ""}. To change your mind, go back west.`,
   };
 }
 
@@ -295,7 +303,7 @@ export function quitCrawl(state: GameState, lang: Lang): Result {
 export function groupDrops(monster: MapMonster): { gold: number; items: ItemDef[] } {
   const tpl = MONSTERS[monster.templateId];
   const random = seededFor(monster.uid);
-  return { gold: tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1)), items: rollDrops(monster.templateId, 1, random).flatMap(({ itemId, qty }) => Array.from({ length: qty }, () => ITEMS[itemId])) };
+  return { gold: Math.round((tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1))) * payOf(monster)), items: rollDrops(monster.templateId, 1, random).flatMap(({ itemId, qty }) => Array.from({ length: qty }, () => ITEMS[itemId])) };
 }
 
 export function seededFor(text: string): () => number {
@@ -307,7 +315,7 @@ export function seededFor(text: string): () => number {
   };
 }
 
-export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: number, items: ItemDef[], lang: Lang): { player: PlayerState; lines: string[] } {
+export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: number, items: ItemDef[], lang: Lang, at = Date.now()): { player: PlayerState; lines: string[] } {
   const run = player.run!;
   const pt = lang === "pt";
   const loot = { ...run.loot };
@@ -315,7 +323,7 @@ export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: 
   const [material, qty] = MATERIAL_DROPS[monster.templateId];
   const next: PlayerState = {
     ...player,
-    run: { ...run, gold: run.gold + gold, loot, materials: { ...run.materials, [material]: (run.materials[material] ?? 0) + qty }, alive: run.alive.filter((uid) => uid !== monster.uid) },
+    run: { ...run, gold: run.gold + gold, loot, materials: { ...run.materials, [material]: (run.materials[material] ?? 0) + qty }, alive: run.alive.filter((uid) => uid !== monster.uid), ...(baseUid(monster.uid) === bossOf(defOf(player)) ? { wonAt: at } : {}) },
   };
   const lines = items.map((item) => (pt ? `${item.namePt} foi para o baú.` : `${item.name} went to the chest.`));
   const [before, now] = [beaten(player), beaten(next)];
@@ -329,25 +337,37 @@ export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: 
   return { player: next, lines };
 }
 
+/** Won before the time ran out. */
+export const inTime = ({ run }: PlayerState, part = 1): boolean => run?.wonAt !== undefined && run.wonAt - run.enteredAt - doorMs(CRAWLS[run.crawl]) <= parMs(CRAWLS[run.crawl].people) * part;
+/** Past the usual grade, the pieces are for the level its monsters have there. */
+export function gearAt(def: CrawlDef, grade = 0): string[] {
+  if (grade <= 0) return def.gear;
+  const top = Math.min(30, def.level + grade * GRADE_LEVELS);
+  const found = Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= top - 4 && (item.minLevel ?? 0) <= top).map(({ id }) => id);
+  return found.length > 0 ? found : def.gear;
+}
 /** What the chest holds besides what was found: gold, materials and, when golden, gear. */
 export function prizeOf(player: PlayerState, random: () => number): { golden: boolean; gold: number; materials: Partial<Record<MaterialId, number>>; loot: Record<string, number> } {
   const run = player.run!;
   const def = defOf(player);
   const golden = beaten(player) >= 100;
+  const more = richer(run.grade);
   const [low, high] = def.chest.gold;
-  const gold = run.gold + Math.round((low + Math.floor(random() * (high - low + 1))) * (golden ? GOLDEN.gold : 1));
+  const gold = run.gold + Math.round((low + Math.floor(random() * (high - low + 1))) * (golden ? GOLDEN.gold : 1) * more.gold);
   const materials = { ...run.materials };
-  for (const [id, qty] of Object.entries(def.chest.materials) as [MaterialId, number][]) materials[id] = (materials[id] ?? 0) + qty * (golden ? GOLDEN.materials : 1);
+  for (const [id, qty] of Object.entries(def.chest.materials) as [MaterialId, number][]) materials[id] = (materials[id] ?? 0) + Math.floor(qty * (golden ? GOLDEN.materials : 1) * more.materials);
   const loot = { ...run.loot };
   for (const [id, qty] of Object.entries(def.chest.loot)) loot[id] = (loot[id] ?? 0) + qty;
   if (golden) {
-    const pool = run.group ? def.gear : def.gear.filter((id) => gearFits(player, ITEMS[id]));
-    for (let i = 0; i < def.pieces; i += 1) {
+    const all = gearAt(def, run.grade);
+    const fit = run.group ? all : all.filter((id) => gearFits(player, ITEMS[id]));
+    const pool = fit.length > 0 ? fit : def.gear;
+    for (let i = 0; i < def.pieces + more.pieces + (run.grade && inTime(player) ? 1 : 0); i += 1) {
       const id = pool[Math.floor(random() * pool.length)];
       loot[id] = (loot[id] ?? 0) + 1;
     }
   }
-  if (golden && def.treasure && random() < TREASURE_CHANCE) loot[def.treasure] = (loot[def.treasure] ?? 0) + 1;
+  if (golden && def.treasure && random() < TREASURE_CHANCE + more.treasure) loot[def.treasure] = (loot[def.treasure] ?? 0) + 1;
   return { golden, gold, materials, loot };
 }
 
@@ -362,7 +382,7 @@ export function carryOut(state: GameState, share: { golden: boolean; gold: numbe
     const item = ITEMS[id];
     const got = tryAddItem(player, item, qty, lang);
     player = got.player;
-    const worth = id === defOf(state.player).treasure ? "great" : defOf(state.player).gear.includes(id) ? "fine" : null;
+    const worth = id === defOf(state.player).treasure ? "great" : gearAt(defOf(state.player), state.player.run?.grade).includes(id) ? "fine" : null;
     if (worth) celebrate(id, out.player, worth === "great");
     const name = pt ? item.namePt : item.name;
     if (got.taken > 0) taken.push(got.taken > 1 ? `${name} x${got.taken}` : name);
@@ -373,9 +393,15 @@ export function carryOut(state: GameState, share: { golden: boolean; gold: numbe
     materials[id] = (materials[id] ?? 0) + qty;
     taken.push(`${pt ? MATERIALS[id].namePt : MATERIALS[id].name} x${qty}`);
   }
-  const next = { ...out, player: { ...player, progress: { ...player.progress, materials } } };
+  // The grade counts when all of the dungeon was beaten.
+  const { crawl, grade: tried = 0 } = state.player.run!;
+  const grade = tried + (share.golden && inTime(state.player, 0.5) ? SWIFT - (tried === 0 ? 0 : 1) : 0);
+  const record = share.golden && grade > bestGrade(player, crawl);
+  const grades = record ? { grades: { ...player.progress.grades, [crawl]: grade } } : {};
+  const next = { ...out, player: { ...player, progress: { ...player.progress, materials, ...grades } } };
+  const news = record ? (pt ? ` ${grade > tried ? "Rápido demais! Conta como grau" : "Grau"} ${grade} vencido: o ${grade + 1} está aberto.` : ` ${grade > tried ? "Too fast! It counts as grade" : "Grade"} ${grade} won: ${grade + 1} is open.`) : tried > 0 && !share.golden ? (pt ? " Sem os 100%, o grau não conta." : " Short of 100%, the grade does not count.") : "";
   const note = left.length === 0 ? "" : pt ? " O que não coube na mochila ficou no chão, ao seu lado." : " What did not fit in the bag is on the ground beside you.";
-  return { ok: true, state: spawnGravestone(next, left), message: (pt ? `Masmorra vencida! No baú${share.golden ? " dourado" : ""}: ${taken.join(", ")}.` : `Dungeon cleared! In the ${share.golden ? "golden " : ""}chest: ${taken.join(", ")}.`) + note };
+  return { ok: true, state: spawnGravestone(next, left), message: (pt ? `Masmorra vencida! No baú${share.golden ? " dourado" : ""}: ${taken.join(", ")}.` : `Dungeon cleared! In the ${share.golden ? "golden " : ""}chest: ${taken.join(", ")}.`) + news + note };
 }
 
 /** Alone, the chest is simply yours. */

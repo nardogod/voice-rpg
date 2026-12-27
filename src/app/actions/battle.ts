@@ -53,7 +53,7 @@ function friendFor({ app, prev }: ActionContext, point?: { x: number; y: number 
 }
 
 /** Casts a spell of the bar. */
-export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: number }): GameState {
+export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: number }, spoken = false): GameState {
   const { prev } = ctx;
   const art = ARTS[id];
   if (!art) return prev;
@@ -61,7 +61,7 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   if (prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
   if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(id) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(id) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
   const lines: string[] = [];
-  const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point));
+  const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point), spoken);
   if (why) return no(ctx, why, why);
   return finish(ctx, state, out, lines);
 }

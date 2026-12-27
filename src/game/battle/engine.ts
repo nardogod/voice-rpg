@@ -1,3 +1,6 @@
+import { ACT_AT, ACT_MS, ACT_WORDS, CHANT_SHARE, LAST_ACT_FROM, SHELL_BLOWS, actAt } from "./acts";
+import { BEAT_EARLY, BEAT_LATE, nextTempo } from "./tempo";
+import { hasRule } from "../adventure/grades";
 import { grow, growthOf, levelFor, levelOf, strengthOf } from "../combat/might";
 import { MONSTERS, TILE_GRID } from "../content/data";
 import { inSight, stairsAt } from "../content/world";
@@ -97,6 +100,9 @@ export function covers(shape: "around" | "line" | "cone" | "rain", at: Spot, rea
   return d <= reach + 0.25;
 }
 
+/** In one of the spots that a great storm leaves alone. */
+export const sheltered = (trick: Trick, spot: Spot): boolean => trick.safe?.some((at) => far(at, spot) <= at.reach + 0.25) === true;
+
 /** One stretch of the fight being worked out: everything is copied first, and `done` hands back the new state. */
 class Round {
   s: GameState;
@@ -167,7 +173,10 @@ class Round {
     const mind = this.rouse(asleep);
     const monster = this.get(uid) ?? asleep;
     const guard = this.ails(uid, "guard") && element !== "energy" ? 0.5 : 1;
-    const much = Math.max(1, Math.round(withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(MONSTERS[monster.templateId].level) : foeHide(MONSTERS[monster.templateId].level)) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
+    const act = mind.act;
+    const crust = act?.kind === "shell" ? 0.2 : act?.kind === "brood" && this.brood(uid) > 0 ? 0.25 : act?.kind === "open" ? 1.4 : 1;
+    if (act?.kind === "shell" && !venom) act.left -= 1;
+    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(MONSTERS[monster.templateId].level) : foeHide(MONSTERS[monster.templateId].level)) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
     const hp = Math.max(0, monster.hp - much);
     this.number(monster, crit ? `${much}!` : much, plain ? "#ffd9a0" : COLORS[element], crit ? "crit" : ally ? "pet" : venom ? "venom" : guard < 1 ? "miss" : "hit");
     this.set(uid, { hp });
@@ -178,12 +187,26 @@ class Round {
     this.tell({ kind: "burst", x: monster.x, y: monster.y, element, color: "#d8c8b0", size: 1 });
     this.wayKill(monster, mind);
     this.buried(uid, mind);
+    this.fallen(monster);
     if (uid.includes("~")) this.s = { ...this.s, monsters: this.s.monsters.filter((m) => m.uid !== uid) };
     else this.s = { ...this.env.fell(this.s, { ...monster, hp: 0 }) };
     this.copied = false;
     if (this.s.activeMonsterUid === uid || !this.get(this.s.activeMonsterUid)) this.s.activeMonsterUid = null;
     return much;
   }
+  /** What the rules of the grade make of a death. */
+  private fallen(monster: MapMonster): void {
+    if (monster.uid.includes("~")) return;
+    if (hasRule(this.p, "grudge")) for (const [uid, mind] of Object.entries(this.b.foes)) if (!uid.includes("~")) mind.grudge = Math.min(5, (mind.grudge ?? 0) + 1);
+    if (hasRule(this.p, "embers") && !MONSTERS[monster.templateId].boss) this.ember(monster, 2.2, 0.2, 1500);
+  }
+  /** Something about to burst on the ground, of nobody in particular. */
+  ember(at: Spot, reach: number, share: number, ms: number): void {
+    this.tell({ kind: "ground", shape: "around", x: at.x, y: at.y, reach, angle: 0, color: "#ff3a24", ms, foe: true });
+    this.after(ms, { kind: "ember", x: at.x, y: at.y, reach, share });
+  }
+  /** Servants of this one still standing. */
+  brood(uid: string): number { return this.s.monsters.filter((m) => m.hp > 0 && m.uid.startsWith(`${uid}~`)).length; }
   private buried(uid: string, mind: Mind): void {
     delete this.b.foes[uid];
     if (this.b.chase === uid) this.b.chase = undefined;
@@ -245,6 +268,7 @@ class Round {
     // A spell may find the weak spot as well, though less often than the hand.
     const crit = own && raw > 0 && this.env.random() * 100 < gift("crit") * 0.6;
     raw *= (1 + extra / 100) * (fx.kin ? 1 + KIN * b.pets.length : 1) * (own ? this.wayGives(monster, true) : 1) * (crit ? CRIT : 1);
+    if (own) raw *= b.tempo && b.tempo.until > this.now ? b.tempo.gives : 1;
     const held = 1 + gift("hold") / 100;
     const ill = 1 + gift("dot") / 100;
     if (fx.exec && monster.hp < monster.maxHp * 0.35) raw *= 2;
@@ -295,6 +319,8 @@ class Round {
     let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(monster ? levelOf(monster) : tpl.level) : foeArm(monster ? levelOf(monster) : tpl?.level ?? 1)) * (monster ? strengthOf(monster) : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
     if (uid && this.ails(uid, "weak")) much *= 0.65;
     if (monster && natureOf(monster.templateId).has("rage") && monster.hp < monster.maxHp * 0.4) much *= 1.3;
+    if (monster && !tpl?.boss && hasRule(p, "fury") && monster.hp < monster.maxHp * 0.4) much *= 1.4;
+    if (uid) much *= 1 + (b.foes[uid]?.grudge ?? 0) * 0.15;
     if (this.on("shield")) much *= 0.5;
     if (this.on("aegis")) much *= 0.8;
     if (guard) much *= GUARD_TAKES;
@@ -386,7 +412,7 @@ function within(r: Round, point: Spot, most: number): Spot {
 }
 
 /** With a `point`, the spell goes there: that is where the mouse is. Casts a spell of the bar. Too far away, it is kept in mind and cast on arrival: nobody loses a spell for one step. */
-export function cast(prev: GameState, artId: string, now: number, env: Env, point?: Spot, friend?: Friend): Cast {
+export function cast(prev: GameState, artId: string, now: number, env: Env, point?: Spot, friend?: Friend, spoken = false): Cast {
   const { player } = prev;
   const art = ARTS[artId] && artFor(player, artId);
   const pt = env.lang === "pt";
@@ -397,7 +423,9 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   // Voice takes a moment: a spell asked for a little too early still comes out.
   // Between two turns the next spell can be chosen already; it comes out when the turn does.
   if (wait > 700 && (b.ready[artId] ?? 0) - now > 700) return refuse(prev, `${art.name}: espere ${Math.ceil(wait / 1000)} s.`, `${art.name}: wait ${Math.ceil(wait / 1000)} s.`, env.lang);
-  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point, wantedFor: friend } }, out: [] };
+  const strikes = art.slot !== HEAL_SLOT && art.shape !== "self";
+  // Asked for ahead of time: on the beat only when it is nearly due, and hammering the keys does not help.
+  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point, wantedFor: friend, onBeat: strikes && wait <= BEAT_EARLY && (b.wanted === undefined || b.onBeat === true), spoken } }, out: [] };
   if (lasts(b.curses.mute, now) && art.slot !== HEAL_SLOT) return refuse(prev, "Você está em silêncio por um instante.", "You are silenced for a moment.", env.lang);
   const gift = friend ? giftOf(ARTS[artId], player.branch, rankOf(player, artId)) : null;
   if (gift && friend && far(friend, player) > TEAM_REACH + 0.5) return refuse(prev, `${friend.name} está longe demais.`, `${friend.name} is too far away.`, env.lang);
@@ -422,6 +450,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     if (far(foe, player) > spanOf(art) + 0.3 || !sees(player.x, player.y, foe.x, foe.y)) {
       r.b.wanted = artId;
       r.b.wantedAt = undefined;
+      r.b.spoken = spoken;
       r.b.chase = foe.uid;
       return { ...done(r), ok: false };
     }
@@ -440,7 +469,15 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     if (art.wait < 40) r.b.ready[artId] = now;
     r.number(player, env.lang === "pt" ? "Eco!" : "Echo!", "#ffe08a");
   }
-  if (art.slot !== HEAL_SLOT && art.shape !== "self") r.b.breath = now + BREATH;
+  if (strikes) {
+    if (art.power > 0) {
+      const late = now - b.breath;
+      r.b.tempo = nextTempo(b.tempo, now, b.onBeat === true || (b.breath > 0 && late >= 0 && late <= BEAT_LATE), spoken || b.spoken === true);
+      if (r.b.tempo.peak) { r.tell({ kind: "burst", x: player.x, y: player.y, element: "holy", color: "#ffd45a", size: 2 }); r.number(player, pt ? "Clímax!" : "Climax!", "#ffd45a"); }
+    }
+    r.b.breath = now + BREATH;
+  }
+  r.b.onBeat = r.b.spoken = undefined;
   r.b.buffs.hide = 0;
   const trained = trainMagic({ ...player, mana: player.mana - (echoes ? 0 : cost) }, cost, env.lang);
   r.s.player = trained.player;
@@ -582,6 +619,10 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
     b.mend = ((b.mend ?? 0) + 1) % MEND_EVERY;
     if (calmly > 0 && b.mend === 0 && r.p.hp < r.p.maxHp) r.hero({ hp: Math.min(r.p.maxHp, r.p.hp + Math.max(1, Math.round((r.p.maxHp * calmly) / 100))) });
   }
+  if (hasRule(r.p, "stars") && Object.keys(b.foes).length > 0 && (b.sky ?? 0) <= now) {
+    if (b.sky) r.ember(r.p, 1.4, 0.16, 1100);
+    b.sky = now + 6500;
+  }
   if (b.dot) { if (b.dot.next <= now) { const { each } = b.dot; b.dot.next += 1000; r.lose(Math.max(1, Math.round(each)), null); } if (b.dot && b.dot.until <= now) b.dot = undefined; }
   if (r.p.dead) return done(r);
 
@@ -649,6 +690,10 @@ function arrive(r: Round, c: Coming): void {
     const art = artFor(r.p, c.art);
     r.tell({ kind: "burst", x: c.x, y: c.y, element: art.element, color: art.color, size: 3, art: art.id });
     for (const m of r.around(c, art.reach + 0.25)) r.strike(m.uid, art);
+  } else if (c.kind === "ember") {
+    r.tell({ kind: "burst", x: c.x, y: c.y, element: "fire", color: "#ff8a3c", size: 2 });
+    if (!r.p.dead && far(c, r.p) <= c.reach + 0.25) r.lose(Math.max(1, Math.round(r.p.maxHp * c.share * (r.on("shield") ? 0.5 : 1))), null);
+    for (const pet of [...r.b.pets]) if (far(c, pet) <= c.reach + 0.25) hurtPet(r, pet, c.share * 0.4);
   } else {
     const m = r.get(c.uid);
     const mind = r.b.foes[c.uid];
@@ -658,9 +703,9 @@ function arrive(r: Round, c: Coming): void {
     r.tell({ kind: "ground", shape, x: c.x, y: c.y, reach: trick.reach, angle: c.angle, color: "#ffb03a", ms: 260, foe: true });
     r.tell({ kind: "burst", x: c.x, y: c.y, element: trick.magic ? (MONSTERS[m.templateId].magic?.element ?? "fire") : "physical", color: "#ffb03a", size: 2 });
     if (trick.dash) { let at: Spot = m; for (let i = 0; i < trick.reach; i += 1) { const t = { x: Math.round(m.x + Math.sin(c.angle) * (i + 1)), y: Math.round(m.y + Math.cos(c.angle) * (i + 1)) }; if (!r.free(t.x, t.y, m.uid)) break; at = t; } r.set(m.uid, { x: at.x, y: at.y }); }
-    if (covers(shape, c, trick.reach, c.angle, r.p) && sees(c.x, c.y, r.p.x, r.p.y)) r.wound(c.uid, trick.power, trick);
+    if (covers(shape, c, trick.reach, c.angle, r.p) && !sheltered(trick, r.p) && (trick.safe || sees(c.x, c.y, r.p.x, r.p.y))) r.wound(c.uid, trick.power, trick);
     // What falls on the ground falls on everybody.
-    for (const pet of [...r.b.pets]) if (covers(shape, c, trick.reach, c.angle, pet)) hurtPet(r, pet, BITE * 0.5 * trick.power);
+    for (const pet of [...r.b.pets]) if (covers(shape, c, trick.reach, c.angle, pet) && !trick.safe) hurtPet(r, pet, BITE * 0.5 * trick.power);
     if (trick.boom) { const left = r.get(c.uid); if (left) r.harm(c.uid, left.hp + 1, "fire"); }
     mind.blow = Math.max(mind.blow, r.now + 700);
   }
@@ -702,7 +747,7 @@ function hands(r: Round): void {
     const wait = Math.max(b.ready[wanted.id] ?? 0, wanted.slot === HEAL_SLOT || wanted.shape === "self" ? 0 : b.breath) - now;
     const close = b.wantedAt || b.wantedFor || !needsFoe(wanted) || (foe && far(foe, r.p) <= spanOf(wanted) + 0.3 && sees(r.p.x, r.p.y, foe.x, foe.y));
     if (close && wait <= 0) {
-      const { state, out, ok } = cast({ ...r.s, battle: { ...b, wanted: undefined } }, wanted.id, now, r.env, b.wantedAt, b.wantedFor);
+      const { state, out, ok } = cast({ ...r.s, battle: { ...b, wanted: undefined } }, wanted.id, now, r.env, b.wantedAt, b.wantedFor, b.spoken === true);
       r.s = { ...state };
       r.b = structuredClone(battleOf(state));
       r.out.push(...out);
@@ -815,6 +860,113 @@ function runPet(r: Round, pet: Pet): void {
   }
 }
 
+/** A blow over the whole room of a boss. */
+const ROOM = 9;
+/** The moments of a boss (acts.ts): starts them, runs them and ends them. True while it does nothing else. */
+function perform(r: Round, uid: string, m: MapMonster, mind: Mind): boolean {
+  const { now, env } = r;
+  const pt = env.lang === "pt";
+  const shout = (text: string) => r.tell({ kind: "say", uid, x: m.x, y: m.y, text });
+  const quake = (power: number, ms: number, safe?: Trick["safe"]) => {
+    const trick: Trick = { shape: "around", reach: ROOM, power, magic: true, ...(safe ? { safe } : {}) };
+    r.tell({ kind: "ground", shape: "around", x: m.x, y: m.y, reach: ROOM, angle: 0, color: "#ff3a24", ms, foe: true });
+    for (const at of safe ?? []) r.tell({ kind: "ground", shape: "around", x: at.x, y: at.y, reach: at.reach, angle: 0, color: "#3ae07a", ms, foe: true });
+    r.after(ms, { kind: "trick", uid, trick, x: m.x, y: m.y, angle: 0 });
+  };
+  const over = (rest = 1500) => { mind.act = undefined; mind.trick = now + rest; mind.blow = Math.max(mind.blow, now + 600); };
+  /** It gives way: for four seconds it stands there, and every blow is worth more. */
+  const yields = (ms: number, text: string) => {
+    mind.act = { kind: "open", from: now, until: now + ms, next: 0, beats: 0, left: 0 };
+    mind.stun = now + ms;
+    r.b.coming = r.b.coming.filter((c) => c.kind !== "trick" || c.uid !== uid);
+    r.tell({ kind: "burst", x: m.x, y: m.y, element: "holy", color: "#ffe08a", size: 2 });
+    r.number(m, text, "#ffe08a");
+  };
+  const { act } = mind;
+  if (!act) {
+    const n = mind.acts ?? 0;
+    const most = (r.p.run?.grade ?? 0) >= LAST_ACT_FROM ? 3 : 2;
+    if (n >= most || m.hp > m.maxHp * ACT_AT[n] || r.ails(uid, "stun")) return false;
+    const kind = actAt(m.templateId, n);
+    mind.acts = n + 1;
+    mind.act = { kind, from: now, until: now + ACT_MS[kind], next: now + 700, beats: kind === "stars" ? 6 : kind === "cross" ? 3 : kind === "refuge" ? 2 : 0, left: kind === "shell" ? SHELL_BLOWS : m.hp };
+    r.b.coming = r.b.coming.filter((c) => c.kind !== "trick" || c.uid !== uid);
+    const [name, how] = ACT_WORDS[kind][env.lang];
+    shout(`${name}!`);
+    r.tell({ kind: "log", tone: "combat", text: `${pt ? MONSTERS[m.templateId].namePt : MONSTERS[m.templateId].name}: ${name}. ${how}.` });
+    r.tell({ kind: "burst", x: m.x, y: m.y, element: "energy", color: "#ffb03a", size: 2 });
+    if (kind === "brood") for (let i = 0; i < 3; i += 1) {
+      const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).find((t) => r.free(t.x, t.y));
+      if (!spot) break;
+      const maxHp = Math.max(8, Math.round(m.maxHp * 0.045));
+      const templateId = SERVANTS.find(([level]) => MONSTERS[m.templateId].level >= level)![1];
+      r.s.monsters = [...r.s.monsters, { uid: `${uid}~${r.b.nextId++}`, templateId, ...spot, hp: maxHp, maxHp }];
+      r.tell({ kind: "burst", ...spot, element: "death", color: "#b070ff", size: 2 });
+      r.rouse(r.s.monsters[r.s.monsters.length - 1], true);
+    }
+    return true;
+  }
+  switch (act.kind) {
+    case "open":
+      if (act.until <= now) over(800);
+      return true;
+    case "shell":
+      if (act.left <= 0) { yields(4000, pt ? "Quebrou!" : "Broken!"); return true; }
+      if (act.until <= now) { quake(1.7, 900); over(2500); return true; }
+      // It goes on fighting inside its crust, only without its tricks.
+      mind.trick = now + 1500;
+      return false;
+    case "chant":
+      if (r.ails(uid, "stun") || r.ails(uid, "blind") || m.hp <= act.left - m.maxHp * CHANT_SHARE) { yields(3000, pt ? "Interrompido!" : "Interrupted!"); return true; }
+      if (act.next <= now) { act.next = now + 700; r.tell({ kind: "ground", shape: "around", x: m.x, y: m.y, reach: 1.2, angle: 0, color: "#c08aff", ms: 650, foe: true }); }
+      if (act.until <= now) { quake(2.2, 700); over(2500); }
+      return true;
+    case "brood":
+      if (r.brood(uid) === 0) { yields(3000, pt ? "Sozinho!" : "Alone!"); return true; }
+      if (act.until <= now) { over(); return true; }
+      return true;
+    case "refuge":
+      if (act.beats > 0 && act.next <= now) {
+        const spots = Array.from({ length: 11 * 9 }, (_, i) => ({ x: r.p.x - 5 + (i % 11), y: r.p.y - 4 + Math.floor(i / 11) }))
+          .filter((t) => { const d = far(t, r.p); return d >= 2 && d <= 5 && far(t, m) > 1.6 && isWalkable(TILE_GRID[t.y]?.[t.x]) && !stairsAt(t.x, t.y) && inSight(t.x, t.y, r.p.x, r.p.y) && sees(r.p.x, r.p.y, t.x, t.y); });
+        const one = spots[Math.floor(env.random() * spots.length)];
+        // Nowhere to run to: it does not come.
+        if (!one) { over(); return true; }
+        const others = spots.filter((t) => far(t, one) >= 4);
+        const two = others[Math.floor(env.random() * others.length)];
+        quake(2.4, 2500, [one, ...(two ? [two] : [])].map((t) => ({ ...t, reach: 1.2 })));
+        act.beats -= 1;
+        act.next = now + 2750;
+      }
+      if (act.until <= now) over(1000);
+      return true;
+    case "cross":
+      if (act.beats > 0 && act.next <= now) {
+        const turn = act.beats % 2 ? 0 : Math.PI / 4;
+        for (let i = 0; i < 4; i += 1) {
+          const angle = turn + (i * Math.PI) / 2;
+          const trick: Trick = { shape: "line", reach: 8, power: 1.5, magic: true };
+          r.tell({ kind: "ground", shape: "line", x: m.x, y: m.y, reach: 8, angle, color: "#ff3a24", ms: 1100, foe: true });
+          r.after(1100, { kind: "trick", uid, trick, x: m.x, y: m.y, angle });
+        }
+        act.beats -= 1;
+        act.next = now + 1250;
+      }
+      if (act.until <= now) over(1000);
+      return true;
+    case "stars":
+      if (act.beats > 0 && act.next <= now) {
+        const trick: Trick = { shape: "rain", reach: 1.3, power: 1.2, magic: true };
+        r.tell({ kind: "ground", shape: "around", x: r.p.x, y: r.p.y, reach: 1.3, angle: 0, color: "#ff3a24", ms: 850, foe: true });
+        r.after(850, { kind: "trick", uid, trick, x: r.p.x, y: r.p.y, angle: 0 });
+        act.beats -= 1;
+        act.next = now + 720;
+      }
+      if (act.until <= now) over(1000);
+      return true;
+  }
+}
+
 /** Monsters of high levels are quick as well, or nobody of that level would ever be caught. */
 const hurry = (level: number): number => 1 - Math.min(0.42, (level - 1) * 0.0145);
 const SERVANTS: [number, string][] = [[24, "ash_hound"], [17, "cinder_bones"], [11, "skeleton"], [6, "goblin"], [0, "rat"]];
@@ -840,8 +992,9 @@ function live(r: Round, uid: string): void {
   // Around one person there is no room for everybody to swing at once.
   const crowd = 1 + 0.3 * Math.min(5, Object.keys(b.foes).length - 1);
   if (apart < 7) mind.mad = Math.max(mind.mad, now + 3000);
+  if (boss && !uid.includes("~") && perform(r, uid, m, mind)) return;
   if (env.others?.(uid) || r.ails(uid, "stun")) return;
-  const pace = nature.pace * hurry(levelOf(m)) * (r.ails(uid, "slow") ? 1.8 : 1) * (nature.has("rage") && m.hp < m.maxHp * 0.4 ? 0.8 : 1);
+  const pace = nature.pace * hurry(levelOf(m)) * (r.ails(uid, "slow") ? 1.8 : 1) * (nature.has("rage") && m.hp < m.maxHp * 0.4 ? 0.8 : 1) * (hasRule(r.p, "haste") ? 0.75 : 1);
   const step = (to: { x: number; y: number }): boolean => {
     if (r.ails(uid, "root") || mind.step > now || (to.x === m.x && to.y === m.y) || !r.free(to.x, to.y, uid) || isCityZone(to.x, to.y)) return false;
     mind.step = now + pace;
@@ -904,7 +1057,7 @@ function live(r: Round, uid: string): void {
   const next = chebyshev(m.x, m.y, goal.x, goal.y) <= 1;
   const strike = (): boolean => {
     if (mind.blow > now) return false;
-    mind.blow = now + TURN * crowd * (r.ails(uid, "slow") ? 1.4 : 1);
+    mind.blow = now + TURN * crowd * (r.ails(uid, "slow") ? 1.4 : 1) * (hasRule(r.p, "haste") ? 0.8 : 1);
     r.tell({ kind: "bolt", from: { x: m.x, y: m.y }, to: { x: goal.x, y: goal.y }, element: "physical", color: "", ms: 0 });
     if (bait) hurtPet(r, bait, BITE); else r.wound(uid, TURN / nature.every);
     return true;

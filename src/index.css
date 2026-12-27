@@ -2817,3 +2817,47 @@ input {
 .mastery-line b.is-on { color: var(--gold); }
 .mastery-line b.is-on::before { background: var(--gold); }
 .mastery-later { grid-column: 2 / -1; font-size: 11px; color: var(--text-secondary); margin: -1px 0 5px; }
+
+/* ---- the moment of a boss, and the chain of spells on the beat */
+.act-sign { position: absolute; z-index: 4; top: 52px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; min-width: 210px; max-width: 92%; padding: 6px 14px 7px; color: #fff; background: rgba(28, 10, 12, 0.86); border: 1px solid #ff5a3c; border-radius: 8px; pointer-events: none; text-align: center; animation: act-in 0.22s ease-out; }
+@media (min-width: 1000px) { .act-sign { top: 88px; } }
+.act-sign strong { font-size: 17px; line-height: 1.1; color: #ffb08a; }
+.act-sign span { font-size: 14px; }
+.act-sign small { font-size: 12px; color: #e0ccc8; }
+.act-track { width: 100%; height: 6px; background: #1a0d10; border-radius: 3px; overflow: hidden; }
+.act-track i { display: block; height: 100%; background: #ff6a3c; transition: width 0.15s; }
+.act-sign.is-open { background: rgba(38, 30, 8, 0.88); border-color: var(--gold); }
+.act-sign.is-open strong { color: #ffe08a; }
+.act-sign.is-open .act-track i { background: var(--gold); }
+.act-sign.is-refuge { border-color: #3ae07a; }
+.act-sign.is-refuge span { color: #8affb0; }
+@keyframes act-in { from { transform: translateX(-50%) scale(1.25); opacity: 0; } }
+.beat { position: absolute; z-index: 3; top: 63%; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; width: 132px; pointer-events: none; color: #fff; text-shadow: 0 0 3px #000, 0 1px 0 #000; }
+.beat b { font-size: 16px; line-height: 1; color: #ffe08a; }
+.beat.is-peak b { font-size: 21px; color: #ffd45a; animation: act-in-place 0.3s ease-out; }
+.beat-track { position: relative; width: 100%; height: 7px; background: rgba(10, 12, 18, 0.82); border: 1px solid #05070a; border-radius: 4px; overflow: hidden; }
+.beat-track u { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(255, 200, 70, 0.75); }
+.beat-track i { position: absolute; top: 0; bottom: 0; left: 0; width: 4px; background: #fff; box-shadow: 0 0 6px #fff; animation: beat-run linear forwards; }
+.beat-pips { display: flex; gap: 3px; }
+.beat-pips em { width: 8px; height: 4px; background: rgba(10, 12, 18, 0.8); border-radius: 2px; }
+.beat-pips em.is-lit { background: #ffd45a; }
+@keyframes beat-run { from { left: 0; } to { left: calc(100% - 4px); } }
+@keyframes act-in-place { from { transform: scale(1.7); } }
+
+/* ---- the grade of a dungeon */
+.grade-pick { flex: 1 0 100%; display: grid; gap: 6px; }
+.grade-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.grade-row output { min-width: 88px; text-align: center; font-weight: 700; color: var(--gold); }
+.grade-row .btn { min-width: 40px; }
+.grade-rules { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.grade-rules b { color: #ffb08a; }
+/* On a phone the picture is small: one line each, out of the middle. */
+@media (max-width: 999px) {
+  .act-sign { top: 24px; padding: 3px 9px 4px; gap: 1px; min-width: 170px; }
+  .act-sign strong { font-size: 14px; }
+  .act-sign span { font-size: 12px; }
+  .act-sign small { display: none; }
+  .beat { top: auto; bottom: 5px; width: 104px; gap: 2px; }
+  .beat b { font-size: 13px; }
+  .beat.is-peak b { font-size: 16px; }
+}

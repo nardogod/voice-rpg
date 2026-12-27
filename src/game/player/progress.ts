@@ -1,6 +1,7 @@
+import { sanitizeGrades, treasureWorth } from "../adventure/grades";
 import { MAX_LEVEL } from "../content/config";
 import { advanceDaily, dailyText, sanitizeDaily } from "./daily";
-import { LORDS } from "../content/depths";
+import { DEPTHS, LORDS } from "../content/depths";
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
 import { sanitizeTraits } from "./traits";
 import { sanitizeGround } from "./ground";
@@ -303,6 +304,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(typeof source.follow === "string" && source.follow.length < 40 ? { follow: source.follow } : {}),
     ...filled("crafts", pick(source.crafts, (id) => (CRAFT_IDS as string[]).includes(id), 10_000_000)),
     ...filled("tools", pick(source.tools, (id) => ["mining", "woodcutting", "harvesting", "skinning"].includes(id), TIERS)),
+    ...sanitizeGrades(source.grades, (id) => ["belfry", "maze"].includes(id) || DEPTHS.some((depth) => depth.id === id)),
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
     ...sanitizeMastery(source),
@@ -477,7 +479,7 @@ export function gearBonus(player: PlayerState, item: ItemDef | null | undefined)
 /** Strength, aim or magic a piece of armour gives: its own, plus what the forge and quality add. */
 export function gearPower(player: PlayerState, item: ItemDef | null | undefined): number {
   if (!item || item.kind === "weapon") return 0;
-  return (item.power ?? 0) + forgeWorth(forgeLevel(player, item), FORGE_POWER) + (player.progress?.quality[item.id] ?? 0) * QUALITY_POWER;
+  return Math.round((item.power ?? 0) * treasureWorth(player, item.id)) + forgeWorth(forgeLevel(player, item), FORGE_POWER) + (player.progress?.quality[item.id] ?? 0) * QUALITY_POWER;
 }
 
 /** Name of the attribute that gear power feeds. */

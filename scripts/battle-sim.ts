@@ -3,7 +3,7 @@ import { at } from "../src/game/content/atlas.ts";
 import { MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
-import { aimAt, cast, covers, farBetween, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
+import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
 import { RANK_COST } from "../src/game/battle/arts.ts";
 import type { BranchId, Direction, GameState, MapMonster } from "../src/game/types.ts";
@@ -26,7 +26,7 @@ export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, rhythm = false, grade = 0 } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
@@ -43,7 +43,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const monsters: MapMonster[] = [];
   foes.forEach((templateId, i) => {
     const a = random() * 0.5 + (i / foes.length) * Math.PI * 2;
-    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; const far = { uid: `t${i}`, templateId, ...PAST, hp: maxHp, maxHp }; monsters.push({ ...(wild ? grow(far, growthOf(level, far)) : far), x, y }); break; } }
+    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; const far = { uid: `t${i}`, templateId, ...PAST, hp: maxHp, maxHp }; monsters.push({ ...(grade > 0 ? grow(far, grade * 2) : wild ? grow(far, growthOf(level, far)) : far), x, y }); break; } }
   });
   let felled = 0;
   const env: Env = { lang: "pt", random, fell: (s, m) => { felled += 1; return { ...s, monsters: s.monsters.filter((o) => o.uid !== m.uid) }; } };
@@ -61,15 +61,20 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const p = s.player;
     const near = alive.filter((m) => farBetween(m, p) < 3).length;
     if (!s.monsters.some((m) => m.uid === s.activeMonsterUid)) s = aimAt(s, [...alive].sort((m, n) => farBetween(m, p) - farBetween(n, p))[0].uid, now, env).state;
+    // The servants first, when the boss hides behind them.
+    const lords = Object.entries(battleOf(s).foes).filter(([, mind]) => mind.act?.kind === "brood").map(([uid]) => uid);
+    const servant = lords.length > 0 && !s.activeMonsterUid?.includes("~") ? s.monsters.find((m) => m.hp > 0 && m.uid.includes("~")) : undefined;
+    if (servant) s = aimAt(s, servant.uid, now, env).state;
     const target = s.monsters.find((m) => m.uid === s.activeMonsterUid);
     if (sips > 0 && p.hp < p.maxHp * 0.4 && now > sipAt) { sips -= 1; sipAt = now + 4000; s = { ...s, player: { ...p, hp: Math.min(p.maxHp, p.hp + p.maxHp * 0.3) } }; }
     // Steps out of the red ground.
     const b = battleOf(s);
     if (moves && now > walkAt && !lasts(b.curses.root, now)) {
-      const danger = b.coming.filter((c) => c.kind === "trick" && c.at - now < 800);
-      const inside = (x: number, y: number) => danger.some((c) => c.kind === "trick" && covers(c.trick.shape, c, c.trick.reach, c.angle, { x, y }));
+      const danger = b.coming.filter((c) => c.kind === "trick" && c.at - now < (c.trick.safe ? 2200 : 800));
+      const inside = (x: number, y: number) => danger.some((c) => c.kind === "trick" && covers(c.trick.shape, c, c.trick.reach, c.angle, { x, y }) && !sheltered(c.trick, { x, y }));
+      const shelter = danger.flatMap((c) => (c.kind === "trick" ? c.trick.safe ?? [] : [])).sort((u, v) => farBetween(u, p) - farBetween(v, p))[0];
       if (inside(p.x, p.y) && random() < 0.75) {
-        const way = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy })).filter((t) => open(t.x, t.y) && !s.monsters.some((m) => m.x === t.x && m.y === t.y)).sort((u, v) => Number(inside(u.x, u.y)) - Number(inside(v.x, v.y)) || random() - 0.5)[0];
+        const way = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy })).filter((t) => open(t.x, t.y) && !s.monsters.some((m) => m.x === t.x && m.y === t.y)).sort((u, v) => Number(inside(u.x, u.y)) - Number(inside(v.x, v.y)) || (shelter ? farBetween(u, shelter) - farBetween(v, shelter) : random() - 0.5))[0];
         if (way) { s = { ...s, player: { ...s.player, x: way.x, y: way.y, facing: way.dir } }; walkAt = now + 210; continue; }
       }
     }
@@ -101,7 +106,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
       if (["around", "zone"].includes(a.shape) && !e.aim) return near >= 1;
       return !needsFoe(a) || !target || farBetween(target, p) <= spanOf(a) + 1.5;
     });
-    if (choose && b.breath <= now) s = cast(s, choose.id, now, env).state;
+    if (choose && b.breath <= now) { s = cast(s, choose.id, now, env).state; if (!rhythm && s.battle) s = { ...s, battle: { ...s.battle, tempo: undefined } }; }
   }
   return { won: false, seconds: limit, left: s.player.hp / s.player.maxHp, felled };
 }

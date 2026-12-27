@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-grades",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Masmorras sem limite", en: "Dungeons without a limit" },
+    groups: [
+      {
+        title: { pt: "Graus", en: "Grades" },
+        lines: {
+          pt: ["Depois de vencer uma masmorra, escolha o grau antes de entrar. Cada grau põe os monstros 2 níveis acima, e não há último.", "Do grau 2 em diante, uma regra do dia muda a luta. No 5 são duas, no 9 são três.", "O baú cresce com o grau, e as peças acompanham o nível dos monstros. Vencer dentro do tempo dá uma peça a mais.", "O grau conta com 100% da masmorra vencida. Na metade do tempo, conta como o grau seguinte.", "O tesouro de cada masmorra fica 5% mais forte a cada grau que você venceu nela, até dobrar."],
+          en: ["Once a dungeon is beaten, pick the grade before you go in. Each grade puts its monsters 2 levels up, and there is no last one.", "From grade 2 on, a rule of the day changes the fight. At 5 there are two, at 9 three.", "The chest grows with the grade, and its pieces follow the level of the monsters. Winning in time gives one piece more.", "The grade counts with 100% of the dungeon beaten. In half the time, it counts as the next one.", "The treasure of each dungeon grows 5% stronger with every grade you have won there, until it doubles."],
+        },
+      },
+      {
+        title: { pt: "Chefes", en: "Bosses" },
+        lines: {
+          pt: ["Todo chefe agora tem momentos próprios, com 70% e com 35% da vida. Um aviso na tela diz o que fazer.", "Quebre a carapaça, interrompa o canto, derrube os servos: quem acerta deixa o chefe exposto, sofrendo 40% mais.", "Na tempestade, corra para a luz verde."],
+          en: ["Every boss now has moments of its own, at 70% and at 35% of its health. A sign on the screen says what to do.", "Break the crust, interrupt the chant, bring the servants down: get it right and the boss stands exposed, taking 40% more.", "In the storm, run to the green light."],
+        },
+      },
+      {
+        title: { pt: "Combo no ritmo", en: "The chain on the beat" },
+        lines: {
+          pt: ["Lance a próxima magia quando a luz chegar na parte dourada: o combo sobe, e o dano também.", "Na décima vem o Clímax: 60% mais dano.", "Falar o nome da magia sempre acerta o ritmo, vale dois passos e dá mais 10% de dano. Apertar a tecla sem parar não funciona."],
+          en: ["Cast the next spell when the light reaches the golden part: the chain grows, and so does the damage.", "The tenth is the Climax: 60% more damage.", "Saying the name of a spell is always on the beat, counts for two and gives 10% more damage. Hammering the key does not work."],
+        },
+      },
+      {
+        title: { pt: "Aura e asas", en: "Aura and wings" },
+        lines: {
+          pt: ["Some os seus recordes de grau: com 10 nasce uma aura, com 45 nascem asas, e elas mudam até 130. Seus amigos veem."],
+          en: ["Add up your best grades: at 10 an aura appears, at 45 wings do, and they change up to 130. Your friends see them."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-27-hundred",
     date: { pt: "27 de dezembro de 2026", en: "December 27, 2026" },
     title: { pt: "Maestria até o nível 100", en: "Mastery up to level 100" },

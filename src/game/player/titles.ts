@@ -9,6 +9,7 @@ export interface Title { id: string; name: Record<Lang, string>; how: Record<Lan
 const t = (pt: string, en: string): Record<Lang, string> => ({ pt, en });
 const killed = (id: string) => (player: PlayerState) => (player.progress.kills[id] ?? 0) > 0;
 const slain = (player: PlayerState) => Object.values(player.progress.kills).reduce((sum, n) => sum + n, 0);
+const topGrade = (player: PlayerState) => Math.max(0, ...Object.values(player.progress.grades ?? {}).map((grade) => grade ?? 0));
 const beat = (id: string, name: Record<Lang, string>): Title => ({ id, name, how: t(`Vença ${MONSTERS[id].namePt}`, `Beat ${MONSTERS[id].name}`), won: killed(id) });
 const NAMES: Record<string, Record<Lang, string>> = {
   den: t("Filho da Matilha", "Child of the Pack"), foundry: t("Apaga-Fornos", "Furnace Queller"), chapel: t("Padrinho do Gelo", "Guest of the Ice"), hold: t("Capitão de Areia", "Captain of Sand"),
@@ -38,11 +39,13 @@ export const TITLES: Title[] = [
   beat("bone_leviathan", NAMES.lord_broken),
   beat("clockmaker", NAMES.clocks),
   beat("blind_astronomer", NAMES.observatory),
+  { id: "grade5", name: t("Desafiante", "Challenger"), how: t("Vença o grau 5 de uma masmorra", "Win grade 5 of a dungeon"), won: (p) => topGrade(p) >= 5 },
   { id: "forged8", name: t("Lâmina Viva", "Living Blade"), how: t("Use uma arma forjada em +8", "Wield a weapon forged to +8"), won: (p) => forgeLevel(p, p.equipment.weapon) >= 8 },
   { id: "all_depths", name: t("Senhor das Masmorras", "Lord of the Dungeons"), how: t("Vença o chefe de todas as masmorras", "Beat the boss of every dungeon"), won: (p) => ["bell_ringer", "architect", ...DEPTHS.map(({ lord }) => lord.id)].every((id) => killed(id)(p)) },
   { id: "all_lords", name: t("Quebra-Mundos", "World Breaker"), how: t("Vença os quatro chefes de mundo", "Beat the four world bosses"), won: (p) => WORLD_LORDS.every(({ id }) => killed(id)(p)) },
   beat("hunger", NAMES.belly),
   ...master(100, "Lenda", "Legend"),
+  { id: "grade15", name: t("Sem Limite", "Beyond Limits"), how: t("Vença o grau 15 de uma masmorra", "Win grade 15 of a dungeon"), won: (p) => topGrade(p) >= 15 },
   beat("nameless_king", t("Quem Lembrou o Rei", "Who Remembered the King")),
 ];
 export const NO_TITLE = "none";

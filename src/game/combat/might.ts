@@ -22,7 +22,9 @@ const row = (monster: Pick<MapMonster, "pack">) => PACK[Math.max(1, Math.min(4, 
 /** Health and strength a common monster has at each level, read off the whole bestiary. */
 const LIFE = [17, 40, 61, 86, 105, 150, 188, 225, 265, 330, 440, 540, 610, 670, 760, 850, 940, 1050, 1130, 1210, 1310, 1370, 1445, 1520, 1630, 1700, 1780, 1880, 1990, 2090];
 const FORCE = [5, 10, 12, 16, 19, 24, 27, 31, 34, 36, 38, 41, 43, 45, 48, 50, 53, 55, 57, 60, 62, 64, 65, 66, 67, 68, 69, 71, 72, 73];
-const rise = (curve: number[], from: number, by: number): number => curve[Math.min(29, from - 1 + by)] / curve[Math.min(29, from - 1)];
+/** Past the last level, where only the grades of the dungeons go, each one adds as much again. */
+const BEYOND = { life: 1.07, force: 1.045 };
+const rise = (curve: number[], from: number, by: number): number => (curve[Math.min(29, from - 1 + by)] / curve[Math.min(29, from - 1)]) * (curve === LIFE ? BEYOND.life ** (1 / 0.85) : BEYOND.force) ** Math.max(0, from - 1 + by - 29);
 /**
  * Past the first isle the land knows how far one has come: whatever wakes there grows towards the level of the player,
  * and stops four short of it. It has a limit, so that an old land does get easier in the end.
@@ -56,9 +58,9 @@ export function rally(monster: MapMonster, people: number): MapMonster {
 }
 /** Awake for somebody of a higher level. It never shrinks in a fight. */
 export const grow = (monster: MapMonster, by: number): MapMonster => (by > (monster.grown ?? 0) ? resize({ ...monster, grown: by }, monster.pack) : monster);
-/** Left alone again: back to what it was. */
+/** Left alone again: back to what it was. In a dungeon with a key the grade holds until the end. */
 export const disband = (monster: MapMonster): MapMonster => {
-  if ((monster.pack ?? 1) <= 1 && !monster.grown) return monster;
+  if (monster.uid.startsWith("crawl_") || ((monster.pack ?? 1) <= 1 && !monster.grown)) return monster;
   const { grown: _grown, ...rest } = monster;
   return resize(rest, undefined);
 };
