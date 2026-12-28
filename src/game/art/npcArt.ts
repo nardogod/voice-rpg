@@ -22,6 +22,7 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   brisa: () => outfit({ head: dyed(ITEMS.leather_helmet, "#2a4a7a", "#d8e8f0", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#3a6a9a", "#1a2a4a", "#ffffff"), legs: ITEMS.leather_legs }),
   olavo: () => outfit({ head: dyed(ITEMS.leather_helmet, "#5a5a6a", "#3a3a4a", "#ffb04a"), armor: dyed(ITEMS.mage_robe, "#4a4a5e", "#ffb04a", "#fff0c0"), weapon: ITEMS.training_spear }),
   iris: () => outfit({ armor: dyed(ITEMS.mage_robe, "#5ab0b8", "#f0d8c0", "#ffffff") }),
+  varga: () => outfit({ head: dyed(ITEMS.leather_helmet, "#7a3a2a", "#4a241c", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#8a5a3a", "#3a2a22", "#c83a3a"), legs: ITEMS.leather_legs, weapon: ITEMS.training_spear }),
   menina: () => outfit({ armor: dyed(ITEMS.mage_robe, "#f0e0a0", "#c88a4a", "#ffffff") }),
   zara: () => outfit({ armor: dyed(ITEMS.mage_robe, "#c8482e", "#ffb03a", "#fff0a8"), weapon: ITEMS.snakebite_rod }),
   omar: () => outfit({ head: dyed(ITEMS.mage_hat, "#2f6f6a", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#e8dcc0", "#2f6f6a", "#ffd84a") }),
@@ -43,7 +44,7 @@ const BODIES: Record<NpcId, Body> = {
   duarte: { branch: "guardian", beard: true }, livia: { girl: true, branch: "naturalist" }, caio: { branch: "hunter" }, dalva: { girl: true, branch: "berserker" }, tomas: { branch: "elemental", beard: true },
   greta: { girl: true, branch: "guardian" }, joana: { girl: true, branch: "elemental" }, elias: { branch: "classic", beard: true }, otto: { branch: "berserker", beard: true }, aurora: { girl: true, branch: "classic" },
   maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },
-  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, brisa: { girl: true, branch: "hunter" }, olavo: { branch: "guardian", beard: true }, iris: { girl: true, branch: "classic" }, menina: { girl: true, branch: "elemental" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
+  rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, brisa: { girl: true, branch: "hunter" }, olavo: { branch: "guardian", beard: true }, iris: { girl: true, branch: "classic" }, varga: { girl: true, branch: "berserker" }, menina: { girl: true, branch: "elemental" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
 };
 
 const worn = new Map<NpcId, EquipmentState>();

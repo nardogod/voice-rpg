@@ -1,6 +1,7 @@
 import { WORLD_LORDS } from "./depths";
 import type { TileType, ZoneId } from "../types";
-import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, zoneAt, type PlaceId } from "./atlas";
+import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
+import { MAPS } from "./maps";
 
 /**
  * Who lives in the world and what lies on its ground. The land itself is in atlas.ts and the places
@@ -9,7 +10,7 @@ import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, t
 export * from "./atlas";
 
 export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina"
-  | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
+  | "varga" | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 
 export interface NpcDef {
   id: NpcId;
@@ -34,6 +35,7 @@ export const NPCS: NpcDef[] = [
   { id: "brisa", name: "Captain Brisa", namePt: "Capitã Brisa", aliases: ["brisa", "capita", "capita brisa", "captain"], ...at("dock_vale", 3, 3) },
   { id: "olavo", name: "Olavo of the Lighthouse", namePt: "Olavo do Farol", aliases: ["olavo", "faroleiro"], ...at("greyport", 3, 4) },
   { id: "iris", name: "Iris of Last Port", namePt: "Íris do Último Porto", aliases: ["iris"], ...at("lastport", 3, 4) },
+  { id: "varga", name: "Varga, Who Came Back", namePt: "Varga, a que Voltou", aliases: ["varga", "vargas"], ...at("homeport", 3, 4) },
   { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 32, 27).x, at("vale", 32, 27).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
@@ -57,6 +59,11 @@ for (const npc of NPCS) TILE_GRID[npc.y][npc.x] = "npc";
 export interface Spawn { uid: string; templateId: string; x: number; y: number }
 export const spawn = (uid: string, templateId: string, place: PlaceId, x: number, y: number): Spawn => ({ uid, templateId, ...at(place, x, y) });
 
+/** Where the grown lands may hold somebody, and the foot of each stair. */
+const FREE_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "dirt", "crypt_floor", "cave_floor"]);
+const STAIR_FEET = (["hive", "cistern", "veins", "trench"] as const).map((id) => { const corner = at(id, 0, 0); const row = MAPS[id].findIndex((line) => line.includes("<")); return { x: corner.x + MAPS[id][row].indexOf("<"), y: corner.y + row }; });
+/** Where whoever takes a stair comes out. */
+const LANDINGS = TILE_GRID.flatMap((row, y) => row.flatMap((tile, x) => { const end = tile.startsWith("stairs") ? stairsAt(x, y) : null; return end ? [end] : []; }));
 const WILD_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "crops"]);
 /**
  * Who lives on the open land of each place, the weakest first. The land is shared out in territories:
@@ -85,6 +92,11 @@ const ROAMERS: Partial<Record<ZoneId, string[]>> = {
   reef: ["coral_knight", "tide_serpent", "drowned_bell", "pearl_widow"],
   wreck: ["drowned_bell", "tide_serpent", "pearl_widow"],
   garden: ["glass_stag", "mirror_twin", "sun_moth", "thorn_gardener"],
+  thunder: ["storm_ram", "bolt_raptor"],
+  amber: ["bolt_raptor", "amber_bear", "sap_golem"],
+  homestead: ["empty_villager", "hungry_house"],
+  ribs: ["marrow_hound", "rib_colossus"],
+  brink: ["eraser", "unfinished_dragon"],
   turned_vale: ["echo_wolf", "echo_rat", "echo_goblin", "echo_troll", "echo_bear", "echo_orc", "echo_skeleton", "echo_giant_spider"],
   turned_mirage: ["echo_minotaur", "echo_bronze_scarab", "echo_dune_harpy", "echo_cyclops"],
   turned_eclipse: ["echo_ash_hound", "echo_rime_weaver", "echo_slag_giant"],
@@ -94,9 +106,9 @@ const ROAMERS: Partial<Record<ZoneId, string[]>> = {
 const APART = 15;
 const KIN = 4;
 /** These keep to themselves; the rest live by twos and threes, beasts of a pack by fours. */
-const LONERS = new Set(["bear", "troll", "cyclops", "slag_giant", "frost_hydra", "bridge_ogre", "tide_serpent", "thorn_gardener", "bandaged_king", "echo_bear", "echo_troll", "echo_cyclops", "echo_slag_giant"]);
-const PACKS = new Set(["wolf", "goblin", "rat", "ash_hound", "echo_wolf", "echo_ash_hound", "echo_rat", "echo_goblin"]);
-const CITY_OF = { vale: at("vale", 32, 23), mirage: at("mirage", 10, 8), eclipse: at("greyport", 10, 5), broken: at("lastport", 10, 5) };
+const LONERS = new Set(["bear", "troll", "cyclops", "slag_giant", "frost_hydra", "bridge_ogre", "tide_serpent", "thorn_gardener", "bandaged_king", "echo_bear", "echo_troll", "echo_cyclops", "echo_slag_giant", "storm_ram", "amber_bear", "sap_golem", "hungry_house", "rib_colossus", "unfinished_dragon"]);
+const PACKS = new Set(["wolf", "goblin", "rat", "ash_hound", "echo_wolf", "echo_ash_hound", "echo_rat", "echo_goblin", "bolt_raptor", "marrow_hound"]);
+const CITY_OF = { vale: at("vale", 32, 23), mirage: at("mirage", 10, 8), eclipse: at("greyport", 10, 5), broken: at("lastport", 10, 5), fifth: at("homeport", 10, 5) };
 const chess = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 function wildlife(settled: Spawn[]): Spawn[] {
@@ -392,9 +404,37 @@ const SETTLED: Spawn[] = [
   spawn("l6", "elder_lantern", "icecave", 24, 3),
   spawn("l7", "mute_wraith", "icecave", 21, 16),
 ];
+/** Who lives where the land is grown: a few of each, apart from one another and far from the stairs. The last one of a hall is its lord. */
+const GROWN_LIFE: [place: PlaceId, many: number, kinds: string[], lord?: [uid: string, id: string]][] = [
+  ["hive", 22, ["honey_drone", "wax_soldier", "royal_larva"], ["boss10", "hive_queen"]],
+  ["cistern", 22, ["jade_frog", "mirror_eel", "well_drowned"], ["boss11", "cistern_keeper"]],
+  ["veins", 20, ["magma_crab", "lava_wisp", "cinder_smith"], ["boss12", "core_worm"]],
+  ["trench", 20, ["angler", "abyss_ray", "pressure_diver"], ["boss13", "the_bottom"]],
+  ["thunder", 7, ["storm_ram", "bolt_raptor"]], ["amber", 6, ["amber_bear", "sap_golem"]], ["homestead", 8, ["empty_villager", "hungry_house"]], ["ribs", 7, ["marrow_hound", "rib_colossus"]], ["brink", 6, ["eraser", "unfinished_dragon"]],
+];
+function peopled(): Spawn[] {
+  return GROWN_LIFE.flatMap(([place, many, kinds, lord]) => {
+    const [corner, { w, h }] = [at(place, 0, 0), sizeOf(place)];
+    const spots: { x: number; y: number }[] = [];
+    for (let y = corner.y + 1; y < corner.y + h - 1; y += 1) for (let x = corner.x + 1; x < corner.x + w - 1; x += 1) if ([-1, 0, 1].every((j) => [-1, 0, 1].every((i) => FREE_GROUND.has(TILE_GRID[y + j]?.[x + i])))) spots.push({ x, y });
+    const way = STAIR_FEET.find((foot) => foot.x >= corner.x && foot.x < corner.x + w && foot.y >= corner.y && foot.y < corner.y + h);
+    const far = (spot: { x: number; y: number }) => (way ? Math.hypot(spot.x - way.x, spot.y - way.y) : 99);
+    const home = lord ? [...spots].sort((a, b) => far(b) - far(a))[Math.floor(spots.length * 0.02)] : null;
+    const taken: { x: number; y: number }[] = home ? [home] : [];
+    const great = WORLD_LORDS.find((entry) => entry.place === place);
+    for (const spot of spots.sort((a, b) => dice(a.x, a.y, 47) - dice(b.x, b.y, 47))) {
+      if (taken.length >= many + (home ? 1 : 0)) break;
+      if (far(spot) < 7 || taken.some((other) => chess(other, spot) < (lord ? 4 : 5)) || (great && chess(spot, { x: corner.x + great.at[0], y: corner.y + great.at[1] }) < 7)) continue;
+      taken.push(spot);
+    }
+    // The weaker ones nearer to the way in.
+    const crowd = taken.slice(home ? 1 : 0).sort((a, b) => far(a) - far(b));
+    return [...crowd.map((spot, i): Spawn => ({ uid: `${place}_${i + 1}`, templateId: way ? kinds[Math.max(0, Math.min(kinds.length - 1, Math.floor((i / crowd.length) * kinds.length + dice(spot.x, spot.y, 48) - 0.5)))] : kinds[i % kinds.length], ...spot })), ...(home ? [{ uid: lord![0], templateId: lord![1], ...home }] : [])];
+  });
+}
 /** The great ones of the open world: nobody else lives where they stand. */
 const GREAT: Spawn[] = WORLD_LORDS.map(({ uid, id, place, at: [x, y] }) => { const corner = at(place as PlaceId, 0, 0); return { uid, templateId: id, x: corner.x + x, y: corner.y + y }; });
-export const INITIAL_SPAWNS: Spawn[] = [...SETTLED, ...GREAT, ...wildlife([...SETTLED, ...GREAT])];
+export const INITIAL_SPAWNS: Spawn[] = (() => { const settled = [...SETTLED, ...GREAT, ...peopled()]; return [...settled, ...wildlife(settled).filter((beast) => !LANDINGS.some((foot) => chess(foot, beast) < 3))]; })();
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */
 export interface GatherSpot { id: string; itemId: string; x: number; y: number }

@@ -64,7 +64,7 @@ export function isWalkable(tile: TileType): boolean {
 export const getZoneAt = zoneAt;
 export { inSight };
 
-const CITIES = new Set<ZoneId>(["village", "mirage", "greyport", "lastport"]);
+const CITIES = new Set<ZoneId>(["village", "mirage", "greyport", "lastport", "homeport"]);
 /** Inside the walls of a city: no monsters, and the Depot, the market and the workshop at hand. */
 export function isCityZone(x: number, y: number): boolean {
   return CITIES.has(getZoneAt(x, y));
@@ -206,6 +206,16 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   deepmine: ["Mina Funda", "The Deep Mine"],
   barrow: ["Túmulo do Gigante", "The Giant's Barrow"],
   icecave: ["Gruta de Gelo", "The Ice Cave"],
+  hive: ["Colmeia Dourada", "The Golden Hive"],
+  cistern: ["Cisterna dos Espelhos", "The Cistern of Mirrors"],
+  veins: ["Veias de Magma", "The Veins of Magma"],
+  trench: ["Fossa sem Fundo", "The Bottomless Trench"],
+  homeport: ["Porto Lembrado", "Remembered Port"],
+  thunder: ["Planalto do Trovão", "Thunder Tableland"],
+  amber: ["Bosque de Âmbar", "The Amber Wood"],
+  homestead: ["Vila dos 412", "Village of the 412"],
+  ribs: ["Costelas da Ilha", "The Isle's Ribs"],
+  brink: ["Beira do Mundo", "The Brink"],
   ...(Object.fromEntries(DEPTHS.map(({ id, names }) => [id, [names.pt, names.en]])) as Record<DepthId, [string, string]>),
 };
 

@@ -7,7 +7,7 @@ import type { BranchId, Direction, EquipmentState, ItemDef } from "../types";
  * The people who live in the cities. They only walk about: nobody can talk to them, and nobody is
  * stopped by them. Where each one is depends on the clock alone, so everybody sees the same street.
  */
-const CITIES = [["vale", 30], ["mirage", 7], ["greyport", 4], ["lastport", 4]] as const;
+const CITIES = [["vale", 30], ["mirage", 7], ["greyport", 4], ["lastport", 4], ["homeport", 5]] as const;
 const STREET = new Set(["cobble", "planks", "dirt"]);
 const DYES = ["#a8482f", "#3f6ea5", "#4f7a3c", "#b8842c", "#6a4a8a", "#3c7480", "#8a5a3c", "#c8b48c", "#5a5a6a", "#9a3c5c"];
 const BRANCHES: BranchId[] = ["guardian", "berserker", "elemental", "curse", "classic", "naturalist", "assassin", "hunter"];

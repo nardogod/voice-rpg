@@ -112,7 +112,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
             const size = sizeOf(region.id);
             if (!isSeen(player, region.x + Math.floor(size.w / 2), region.y + Math.floor(size.h / 2))) return null;
             return (
-              <span key={region.id} className={`world-name${["vale", "mirage", "greyport", "lastport"].includes(region.id) ? " is-city" : ""}`} data-testid={`world-${region.id}`} style={spotOf({ x: region.x + size.w / 2, y: region.y - 1.2 })}>
+              <span key={region.id} className={`world-name${["vale", "mirage", "greyport", "lastport", "homeport"].includes(region.id) ? " is-city" : ""}`} data-testid={`world-${region.id}`} style={spotOf({ x: region.x + size.w / 2, y: region.y - 1.2 })}>
                 <strong>{region.id === "vale" ? getZoneName("village", lang) : pt ? region.namePt : region.name}</strong> {region.level}
               </span>
             );

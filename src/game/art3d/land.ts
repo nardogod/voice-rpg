@@ -10,13 +10,14 @@ import { climateAt, isOpenLand } from "../art/grim";
 import { footings, halos, sunbaked, weather } from "./gloom";
 import * as old from "./oldTown";
 import { floorOf3 } from "./floor";
+import { relicOf } from "./relics";
 import { grave, shelf, tomb } from "./things";
 import { sow, put, type Put, type Seed } from "./wild";
 import { tone } from "./sparks";
 
 const N = 4;
 const ROCKS: Record<ReturnType<typeof rockTheme>, [face: string, top: string]> = {
-  plain: ["#6c655e", "#565a44"], desert: ["#a87848", "#c49a62"], ice: ["#6f9cbc", "#dcecf6"], ember: ["#5a403c", "#3c302e"], eclipse: ["#4c4270", "#3a3458"], glass: ["#5c98a4", "#a4dcdc"], reef: ["#8c705c", "#a88c70"],
+  plain: ["#6c655e", "#565a44"], desert: ["#a87848", "#c49a62"], ice: ["#6f9cbc", "#dcecf6"], ember: ["#5a403c", "#3c302e"], eclipse: ["#4c4270", "#3a3458"], glass: ["#5c98a4", "#a4dcdc"], reef: ["#8c705c", "#a88c70"], honey: ["#c8862a", "#e8b04a"], amber: ["#8a6a3a", "#a8843c"], abyss: ["#2c4478", "#3a5a8a"],
 };
 /** Rock of the open Vale, without the violet of its caves. */
 const BARE = ["#716a5e", "#5a5f48"] as const;
@@ -46,6 +47,9 @@ const LEAVES: Record<ReturnType<typeof rockTheme>, [kinds: [name: string, size: 
   eclipse: [[["twist1", 0.2], ["twist2", 0.2], ["pine3", 0.42]], ["#b090ff", "#8a70e0"]],
   glass: [[["oak2", 0.42], ["oak3", 0.5], ["pine2", 0.5]], ["#90f0ff", "#b8ffff", "#c8d8ff"]],
   reef: [[["oak2", 0.4], ["birch2", 0.3]], ["#d0f0b0", "#fff0c0"]],
+  honey: [[["oak3", 0.42]], ["#ffd060"]],
+  amber: [[["oak1", 0.47], ["oak2", 0.4], ["birch1", 0.28], ["birch2", 0.3]], ["#ffc040", "#ff9a30", "#ffd870", "#e87a28"]],
+  abyss: [[["twist1", 0.19]], ["#6ab0ff"]],
 };
 const DEAD: [name: string, size: number][] = [["dead1", 0.36], ["dead2", 0.26], ["dead3", 0.21]];
 const dyes = new Map<string, THREE.Color>();
@@ -68,6 +72,7 @@ export interface Live { tile: TileType; x: number; y: number }
 export interface Parcel { group: THREE.Group; /** Grass, which an old machine does without. */ lawn: THREE.Object3D[]; live: Live[]; fires: Live[]; wells: { x: number; y: number }[]; panes: THREE.Mesh[]; smokes: { x: number; y: number; z: number }[]; grim: boolean; drop: () => void }
 
 const lava = liquid("lava");
+const honey = liquid("honey");
 /** One piece of the land, as wide as the classic screen: ground, cliffs, buildings and what grows on it. */
 export function parcel(col: number, row: number): Parcel {
   const group = new THREE.Group();
@@ -162,7 +167,7 @@ export function parcel(col: number, row: number): Parcel {
   // Molten rock
   const hot: number[] = [];
   for (let y = top; y < top + VIEW_H; y += 1) for (let x = left; x < left + VIEW_W; x += 1) if (tile(x, y) === "lava") { const [a, b, c, d] = [x - 0.7, x + 0.7, y - 0.7, y + 0.7]; hot.push(a, -0.13, c, a, -0.13, d, b, -0.13, c, b, -0.13, c, a, -0.13, d, b, -0.13, d); }
-  if (hot.length > 0) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(hot, 3)); owned.push(g); group.add(new THREE.Mesh(g, lava)); }
+  if (hot.length > 0) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(hot, 3)); owned.push(g); group.add(new THREE.Mesh(g, theme === "honey" ? honey : lava)); }
 
   // What stands on it
   const [live, fires, wells]: [Live[], Live[], { x: number; y: number }[]] = [[], [], []];
@@ -195,7 +200,8 @@ export function parcel(col: number, row: number): Parcel {
       const kind = Math.floor(r * (palm ? 2 : 3)) + 1;
       const name = palm ? `palm${kind}` : `cactus${kind}`;
       puts.push({ name, x: x + (r - 0.5) * 0.3, z: y, size: palm ? 0.72 + s * 0.2 : [1.25, 1, 0.8][kind - 1] * (0.85 + s * 0.35), turn: s * 6.283 });
-    } else if (t === "tomb") built.push({ shape: tomb().shape, x, y: 0, z: y, turn: (r - 0.5) * 0.14 });
+    } else if ((t === "tomb" || (t === "crates" && zone === "homestead")) && relicOf(zone, 0)) { const { shape, glow } = relicOf(zone, Math.floor(r * 6))!; const at = { x: x + (s - 0.5) * 0.2, y: 0, z: y, turn: (s - 0.5) * 0.5 }; built.push({ shape, ...at }); if (glow) glows.push({ shape: glow, ...at }); }
+    else if (t === "tomb") built.push({ shape: tomb().shape, x, y: 0, z: y, turn: (r - 0.5) * 0.14 });
     else if (t === "epitaph") built.push({ shape: grave(Math.floor(r * 6)).shape, x, y: 0, z: y, turn: (s - 0.5) * 0.4 });
     else if (t === "bookshelf") { built.push({ shape: shelf().shape, x, y: 0, z: y });
     } else if (LIVE.has(t) || (t === "cave_wall" && isCrystal(x, y))) { live.push({ tile: t, x, y }); if (t === "torch" || t === "brazier") fires.push({ tile: t, x, y }); }

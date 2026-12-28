@@ -43,8 +43,8 @@ const PAIRS: Record<BranchId, [ReagentId, ReagentId][]> = {
   hunter: [["storm_plume", "living_wax"], ["face_glass", "bottled_light"], ["caught_thunder", "named_amber"]],
   elemental: [["storm_plume", "jade_tear"], ["ever_ember", "unmelting_ice"], ["caught_thunder", "liquid_silence"]],
   curse: [["shadow_thread", "oath_iron"], ["deep_scale", "unmelting_ice"], ["liquid_silence", "giant_marrow"]],
-  classic: [["jade_tear", "shadow_thread"], ["bottled_light", "face_glass"], ["named_amber", "turned_ink"]],
-  naturalist: [["living_wax", "jade_tear"], ["deep_scale", "face_glass"], ["named_amber", "caught_thunder"]],
+  classic: [["jade_tear", "oath_iron"], ["bottled_light", "deep_scale"], ["named_amber", "turned_ink"]],
+  naturalist: [["living_wax", "jade_tear"], ["deep_scale", "face_glass"], ["named_amber", "liquid_silence"]],
 };
 export interface Recipe { id: string; branch: BranchId; level: number; gold: number; reagents: Partial<Record<ReagentId, number>>; materials: Partial<Record<MaterialId, number>> }
 const HEARTS: ReagentId[] = ["old_voice", "dead_star", "struck_letter"];

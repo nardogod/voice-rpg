@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { VIEW_H, VIEW_W, isDeep, isRoom, isTurned } from "../content/data";
+import { GROUND_OF } from "./relics";
+import { VIEW_H, VIEW_W, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
 import { openSoil, rockTheme } from "../art/figures/scene";
 import type { Climate } from "../art/grim";
 import { hash } from "../art/pixelArt";
@@ -56,7 +57,7 @@ export function floorOf3(left: number, top: number, climate: Climate | null): Fl
   const under = isRoom(top) || isDeep(top);
   // How grim the air is only cools the ground a little: whoever plays has to see where to step.
   const cloud = climate?.cloud ?? 0;
-  const wash = under ? [0.98, 0.96, 1] : [1 - cloud * 0.04, 1 - cloud * 0.03, 1 - cloud * 0.02];
+  const wash = !beyond && GROUND_OF[zoneAt(left + 9, top + 6)] ? GROUND_OF[zoneAt(left + 9, top + 6)]! : under ? [0.98, 0.96, 1] : [1 - cloud * 0.04, 1 - cloud * 0.03, 1 - cloud * 0.02];
   material.customProgramCacheKey = () => `floor3${beyond}`;
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { colors: { value: colors }, lays: { value: lays }, soilAt: { value: new THREE.Vector4(left - 2.5, top - 2.5, VIEW_W + 4, VIEW_H + 4) }, wash: { value: new THREE.Vector3(...wash) } });

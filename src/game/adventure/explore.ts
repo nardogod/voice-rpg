@@ -181,7 +181,7 @@ const taken: Find[] = [];
 /** From up there one sees far. */
 export const LOOKOUTS: Find[] = OPEN_LANDS.flatMap((area) => hide("tower", area, 1, 51, taken));
 /** A page torn from a diary, in the grass. */
-export const LOST_PAGES: (Find & { page: number })[] = OPEN_LANDS.filter((area) => area.id !== "greyport" && area.id !== "lastport").flatMap((area) => hide("page", area, 1, 53, taken)).slice(0, PAGES.length).map((find, page) => ({ ...find, page }));
+export const LOST_PAGES: (Find & { page: number })[] = OPEN_LANDS.filter((area) => area.id !== "greyport" && area.id !== "lastport" && area.id !== "homeport").flatMap((area) => hide("page", area, 1, 53, taken)).slice(0, PAGES.length).map((find, page) => ({ ...find, page }));
 /** Where chests lie buried. Nothing shows until one holds the riddle. */
 export const BURIED: Find[] = OPEN_LANDS.flatMap((area) => hide("chest", area, 3, 57, taken));
 

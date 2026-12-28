@@ -14,7 +14,7 @@ const beat = (id: string, name: Record<Lang, string>): Title => ({ id, name, how
 const NAMES: Record<string, Record<Lang, string>> = {
   den: t("Filho da Matilha", "Child of the Pack"), foundry: t("Apaga-Fornos", "Furnace Queller"), chapel: t("Padrinho do Gelo", "Guest of the Ice"), hold: t("Capitão de Areia", "Captain of Sand"),
   hothouse: t("Flor de Vidro", "Glass Flower"), clocks: t("Fora de Hora", "Out of Time"), observatory: t("Conta-Estrelas", "Star Counter"), belly: t("Engasgo do Silêncio", "Choker of Silence"),
-  lord_vale: t("Derruba-Serras", "Hill Feller"), lord_mirage: t("Guarda do Sol", "Keeper of the Sun"), lord_eclipse: t("Último Convidado", "The Last Guest"), lord_broken: t("Dono da Maré", "Master of the Tide"),
+  lord_vale: t("Derruba-Serras", "Hill Feller"), lord_mirage: t("Guarda do Sol", "Keeper of the Sun"), lord_eclipse: t("Último Convidado", "The Last Guest"), lord_broken: t("Dono da Maré", "Master of the Tide"), lord_fifth: t("Quatrocentos e Treze", "Four Hundred and Thirteen"),
 };
 const ARMS = MASTERIES.filter(({ id }) => !["plate", "leather", "cloth"].includes(id));
 const master = (level: number, pt: string, en: string): Title[] => ARMS.map((arm) => ({ id: `${arm.id}${level}`, name: t(`${pt} em ${arm.pt}`, `${en} of ${arm.en}`), how: t(`${arm.pt} no nível ${level}`, `${arm.en} at level ${level}`), won: (p) => masteryOf(p, arm.id).level >= level }));
@@ -42,9 +42,10 @@ export const TITLES: Title[] = [
   { id: "grade5", name: t("Desafiante", "Challenger"), how: t("Vença o grau 5 de uma masmorra", "Win grade 5 of a dungeon"), won: (p) => topGrade(p) >= 5 },
   { id: "forged8", name: t("Lâmina Viva", "Living Blade"), how: t("Use uma arma forjada em +8", "Wield a weapon forged to +8"), won: (p) => forgeLevel(p, p.equipment.weapon) >= 8 },
   { id: "all_depths", name: t("Senhor das Masmorras", "Lord of the Dungeons"), how: t("Vença o chefe de todas as masmorras", "Beat the boss of every dungeon"), won: (p) => ["bell_ringer", "architect", ...DEPTHS.map(({ lord }) => lord.id)].every((id) => killed(id)(p)) },
-  { id: "all_lords", name: t("Quebra-Mundos", "World Breaker"), how: t("Vença os quatro chefes de mundo", "Beat the four world bosses"), won: (p) => WORLD_LORDS.every(({ id }) => killed(id)(p)) },
+  { id: "all_lords", name: t("Quebra-Mundos", "World Breaker"), how: t("Vença os cinco chefes de mundo", "Beat the five world bosses"), won: (p) => WORLD_LORDS.every(({ id }) => killed(id)(p)) },
   beat("hunger", NAMES.belly),
   ...master(100, "Lenda", "Legend"),
+  beat("missing_name", NAMES.lord_fifth),
   { id: "grade15", name: t("Sem Limite", "Beyond Limits"), how: t("Vença o grau 15 de uma masmorra", "Win grade 15 of a dungeon"), won: (p) => topGrade(p) >= 15 },
   beat("nameless_king", t("Quem Lembrou o Rei", "Who Remembered the King")),
 ];

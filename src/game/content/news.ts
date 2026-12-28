@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-fifth",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "A Quinta Ilha", en: "The Fifth Isle" },
+    groups: [
+      {
+        title: { pt: "Uma ilha que voltou", en: "An isle that came back" },
+        lines: {
+          pt: ["Do nível 25 ao 30: fale com o capitão em qualquer cais e navegue para a Quinta Ilha. São uma cidade e cinco terras.", "Na Beira do Mundo mora o quinto chefe de mundo. Ele volta a cada 6 horas.", "Varga, a primeira que voltou, tem três missões."],
+          en: ["From level 25 to 30: talk to the captain at any pier and sail to the Fifth Isle. It has one city and five lands.", "The fifth world boss lives at the Brink. He comes back every 6 hours.", "Varga, the first who came back, has three quests."],
+        },
+      },
+      {
+        title: { pt: "Quatro mundos embaixo da terra", en: "Four worlds under the ground" },
+        lines: {
+          pt: ["Colmeia Dourada, nível 7 a 10: a escada fica na Floresta dos Lobos.", "Cisterna dos Espelhos, nível 10 a 13: a escada fica no Oásis Verde.", "Veias de Magma, nível 16 a 19: a escada fica na Cratera.", "Fossa sem Fundo, nível 22 a 26: a escada fica no Cemitério de Navios.", "Cada uma tem três criaturas novas, um chefe no fim e uma missão."],
+          en: ["The Golden Hive, level 7 to 10: the stairs are in the Wolf Forest.", "The Cistern of Mirrors, level 10 to 13: the stairs are in the Green Oasis.", "The Veins of Magma, level 16 to 19: the stairs are in the Crater.", "The Bottomless Trench, level 22 to 26: the stairs are in the Graveyard of Ships.", "Each has three new creatures, a boss at the end and a quest."],
+        },
+      },
+      {
+        title: { pt: "Magias que você escreve", en: "Spells that you write" },
+        lines: {
+          pt: ["Cada classe tem três magias só dela, nos níveis 12, 20 e 28. Ninguém vende: junte os ingredientes e escreva na cidade.", "Os ingredientes só caem para quem ainda precisa deles. O livro diz quem carrega cada um. Tecla F10 ou N.", "As quatro magias caras do Elias agora têm uma versão diferente em cada classe. Quem já comprou recebe a sua.", "O livro também mostra onde começam as três magias de missão."],
+          en: ["Each calling has three spells of its own, at levels 12, 20 and 28. Nobody sells them: gather the ingredients and write them in the city.", "The ingredients only fall for whoever still needs them. The book tells who carries each. Key F10 or N.", "The four dear spells of Elias now have a different version for each calling. Whoever bought one already gets theirs.", "The book also shows where the three spells of quests begin."],
+        },
+      },
+      {
+        title: { pt: "Itens", en: "Items" },
+        lines: {
+          pt: ["Revisão de todos os itens, nível por nível. Faltava arma entre o 14 e o 20, e armadura entre o 12 e o 20 e depois do 27.", "Entraram as armas da Veia (nível 17), três conjuntos no 16 e três no 30.", "Cada criatura nova deixa uma peça que só ela tem."],
+          en: ["All items were gone over, level by level. Weapons were missing between 14 and 20, and armour between 12 and 20 and past 27.", "New: the weapons of the Vein (level 17), three sets at 16 and three at 30.", "Each new creature leaves a piece that only it has."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-grades",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Masmorras sem limite", en: "Dungeons without a limit" },

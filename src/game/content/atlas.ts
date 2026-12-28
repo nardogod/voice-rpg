@@ -62,6 +62,12 @@ export const REGIONS = [
   { id: "icelake", isle: "eclipse", x: 102, y: 214, name: "The Broken Ice", namePt: "Gelo Partido", level: "15–17", sky: true },
   { id: "crater", isle: "eclipse", x: 244, y: 218, name: "The Crater", namePt: "A Cratera", level: "14–17", sky: true },
   { id: "wreck", isle: "broken", x: 126, y: 262, name: "Graveyard of Ships", namePt: "Cemitério de Navios", level: "20–23", sky: true },
+  { id: "homeport", isle: "fifth", x: 290, y: 172, name: "Remembered Port", namePt: "Porto Lembrado", level: "25+", sky: true },
+  { id: "thunder", isle: "fifth", x: 322, y: 166, name: "Thunder Tableland", namePt: "Planalto do Trovão", level: "25–26", sky: true },
+  { id: "amber", isle: "fifth", x: 326, y: 200, name: "The Amber Wood", namePt: "Bosque de Âmbar", level: "26–27", sky: true },
+  { id: "homestead", isle: "fifth", x: 286, y: 212, name: "Village of the 412", namePt: "Vila dos 412", level: "27–28", sky: true },
+  { id: "ribs", isle: "fifth", x: 292, y: 248, name: "The Isle's Ribs", namePt: "Costelas da Ilha", level: "28–29", sky: true },
+  { id: "brink", isle: "fifth", x: 316, y: 284, name: "The Brink", namePt: "Beira do Mundo", level: "30", sky: true },
 ] as const satisfies readonly Region[];
 type RegionId = (typeof REGIONS)[number]["id"];
 
@@ -87,6 +93,10 @@ export const FLOORS: (Place & { zone: ZoneId })[] = [
   { id: "deepmine", x: 180, y: DEEP_Y + 5, zone: "deepmine" },
   { id: "barrow", x: 122, y: DEEP_Y + 32, zone: "barrow" },
   { id: "icecave", x: 180, y: DEEP_Y + 32, zone: "icecave" },
+  { id: "hive", x: 234, y: DEEP_Y + 4, zone: "hive" },
+  { id: "cistern", x: 302, y: DEEP_Y + 4, zone: "cistern" },
+  { id: "veins", x: 234, y: DEEP_Y + 36, zone: "veins" },
+  { id: "trench", x: 302, y: DEEP_Y + 36, zone: "trench" },
 ];
 
 const PLACES: readonly (Place & { zone?: ZoneId })[] = [...REGIONS, ...SPOTS, ...ROOMS, ...FLOORS];
@@ -176,6 +186,12 @@ const BIOMES: Partial<Record<RegionId, Biome>> = {
   icelake: { ground: "snow", block: "dead_tree", thick: 0.22, pool: "water" },
   crater: { ground: "basalt", block: "dead_tree", thick: 0.18, pool: "lava" },
   wreck: { ground: "sand", patch: "mud", block: "cactus", thick: 0.18, pool: "water" },
+  homeport: { ground: "grass", patch: "dark_grass", block: "tree", thick: 0.2 },
+  thunder: { ground: "dark_grass", patch: "basalt", block: "dead_tree", thick: 0.24, pool: "water" },
+  amber: { ground: "grass", patch: "dirt", block: "tree", thick: 0.44, pool: "water" },
+  homestead: { ground: "grass", patch: "dark_grass", block: "tree", thick: 0.2 },
+  ribs: { ground: "sand", patch: "mud", block: "dead_tree", thick: 0.18 },
+  brink: { ground: "snow", block: "dead_tree", thick: 0.12 },
   garden: { ground: "dark_grass", patch: "snow", block: "tree", thick: 0.34, pool: "water" },
 };
 
@@ -206,6 +222,11 @@ const ROADS: { from: [PlaceId, number, number]; to: [PlaceId, number, number]; w
   { from: ["reef", 18, 5], to: ["wreck", -1, 10] },
   { from: ["wreck", 28, 10], to: ["garden", -1, 5] },
   { from: ["garden", 18, 5], to: ["citadel", -1, 5] },
+  { from: ["homeport", 20, 3], to: ["thunder", -1, 9] },
+  { from: ["thunder", 14, 20], to: ["amber", 13, -1] },
+  { from: ["amber", -1, 9], to: ["homestead", 30, 9] },
+  { from: ["homestead", 14, 20], to: ["ribs", 14, -1] },
+  { from: ["ribs", 14, 20], to: ["brink", 14, -1] },
   { from: ["desert", 18, 6], to: ["mirage", -1, 7] },
   { from: ["desert", 8, -1], to: ["canyon", 14, 20] },
   { from: ["canyon", 30, 9], to: ["pyramid", 3, 9] },
@@ -267,7 +288,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     return other - own < 7;
   };
   // A city ends at its walls.
-  const zoneOf = (id: RegionId): ZoneId => (id === "vale" || id === "dock_vale" ? "meadows" : id === "mirage" || id === "dock_mirage" ? "desert" : id === "greyport" ? "glacier" : id === "lastport" ? "reef" : id);
+  const zoneOf = (id: RegionId): ZoneId => (id === "vale" || id === "dock_vale" ? "meadows" : id === "mirage" || id === "dock_mirage" ? "desert" : id === "greyport" ? "glacier" : id === "lastport" ? "reef" : id === "homeport" ? "thunder" : id);
 
   /** What a biome grows on a tile. */
   const grows = (biome: Biome, x: number, y: number): TileType => {
@@ -304,7 +325,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
       const [x, y] = [place.x + i, place.y + j];
       drawn[y][x] = true;
       let tile = charToTile(ch);
-      zones[y][x] = ["mirage", "greyport", "lastport"].includes(place.id) ? (place.id as ZoneId) : region ? zoneOf(region.id) : place.zone!;
+      zones[y][x] = ["mirage", "greyport", "lastport", "homeport"].includes(place.id) ? (place.id as ZoneId) : region ? zoneOf(region.id) : place.zone!;
       if (place.id === "vale") zones[y][x] = "village";
       // Open places have no fence: what stood at the edge of their screen thins out into the land.
       const rows = STRETCHED.has(place.id) ? 2 : 1;
@@ -324,7 +345,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
 
   // Every pier has open water before it.
   for (const place of PLACES) {
-    if (!["dock_vale", "dock_mirage", "greyport", "lastport"].includes(place.id)) continue;
+    if (!["dock_vale", "dock_mirage", "greyport", "lastport", "homeport"].includes(place.id)) continue;
     for (let y = place.y - 1; y <= place.y + tall(place); y += 1) for (let x = Math.max(0, place.x - 14); x < place.x + 4; x += 1) if (!drawn[y][x]) ground[y][x] = "water";
   }
 
@@ -396,7 +417,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   // Ground nobody could ever reach is grown over.
   const seen = grow(false);
   const queue: number[][] = [];
-  for (const { x, y } of [at("vale", 32, 27), at("dock_mirage", 8, 3), at("greyport", 8, 4), at("lastport", 8, 4)]) {
+  for (const { x, y } of [at("vale", 32, 27), at("dock_mirage", 8, 3), at("greyport", 8, 4), at("lastport", 8, 4), at("homeport", 8, 4)]) {
     queue.push([x, y]);
     seen[y][x] = true;
   }
@@ -420,7 +441,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     const depth = place.zone && depthById(place.zone);
     // Neither does what stands about in a dungeon have ground of its own.
     if (ch !== "T" && !(depth && ch === depth.decor && ch !== "L")) return;
-    const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", lastport: "cobble", pyramid: "sand" };
+    const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", homeport: "cobble", hive: "sand", cistern: "crypt_floor", veins: "basalt", trench: "mud", lastport: "cobble", pyramid: "sand" };
     ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : depth ? charToTile(depth.floor) : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
@@ -431,7 +452,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
 const OTHER: Partial<Record<TileType, TileType>> = {
   water: "mirror", bog: "mirror", ship: "mirror", gate: "dirt", merchant: "cobble", board: "cobble", waystone: "cobble", statue: "cobble", crops: "dark_grass", crawl_door: "tomb", stairs_up: "tomb", stairs_down: "tomb", bell: "tomb", brazier: "torch", slab: "tomb", lever: "tomb", altar: "tomb",
 };
-const TURNED_ZONE: Record<IsleId, ZoneId> = { vale: "turned_vale", mirage: "turned_mirage", eclipse: "turned_eclipse", broken: "turned_broken" };
+const TURNED_ZONE: Record<IsleId, ZoneId> = { vale: "turned_vale", mirage: "turned_mirage", eclipse: "turned_eclipse", broken: "turned_broken", fifth: "turned_vale" };
 /** Lays the turned world: the isles once more, back to front, on a sea one can walk on. */
 const nearestIsle = (x: number, y: number): IsleId => {
   let nearest: (typeof REGIONS)[number] = REGIONS[0];
@@ -511,6 +532,10 @@ const STAIRS: [[PlaceId, number, number], [PlaceId, number, number]][] = [
   [["hills", 12, 17], ["deepmine", 27, 14]],
   [["hills", 15, 5], ["barrow", 2, 2]],
   [["icelake", 20, 4], ["icecave", 4, 6]],
+  [["forest", 3, 1], ["hive", 5, 11]],
+  [["oasis", 22, 15], ["cistern", 5, 12]],
+  [["crater", 4, 15], ["veins", 5, 10]],
+  [["wreck", 14, 13], ["trench", 5, 11]],
 ];
 const links = new Map<number, { x: number; y: number }>();
 for (const [a, b] of STAIRS) {

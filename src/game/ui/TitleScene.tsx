@@ -40,7 +40,7 @@ export function TitleScene({ lang }: { lang: Lang }) {
       </div>
       <span className="title-place" aria-hidden="true">{VIEWS[at].name[lang]}</span>
       <ul className="title-facts">
-        <li><b>4</b> {pt ? "ilhas" : "isles"}</li>
+        <li><b>5</b> {pt ? "ilhas" : "isles"}</li>
         <li><b>{FACTS.lands}</b> {pt ? "regiões" : "lands"}</li>
         <li><b>8</b> {pt ? "classes" : "callings"}</li>
         <li><b>{FACTS.spells}</b> {pt ? "magias" : "spells"}</li>

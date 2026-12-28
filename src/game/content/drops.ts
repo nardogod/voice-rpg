@@ -106,6 +106,33 @@ const TABLE: Record<string, Row[]> = {
   echo_orc_warlord: [["echo_shard", 1, 3], ["great_health_potion", 0.8, 2], ["fifth_isle_band", 0.3], ["turned_axe", 0.15], ["turned_mace", 0.15]],
   echo_bull_king: [["echo_shard", 1, 3], ["great_health_potion", 0.8, 2], ["oathless_nose_ring", 0.3], ["turned_spear", 0.15], ["turned_dagger", 0.15]],
   echo_eclipse_lord: [["echo_shard", 1, 4], ["great_mana_potion", 1, 3], ["noon_amulet", 0.3], ["turned_rod", 0.15], ["turned_wand", 0.15]],
+  // The four halls below, and the fifth isle.
+  honey_drone: [["wild_honey", COMMON], ["sting_dagger", OWN]],
+  wax_soldier: [["wild_honey", COMMON], ["cold_wax", UNCOMMON], ["wax_shield", OWN], ["brass_shield", RARE]],
+  royal_larva: [["wild_honey", 0.45, 2], ["royal_silk", OWN]],
+  hive_queen: [["wild_honey", 1, 6], ["strong_health_potion", 1, 2], ["queen_drop", 0.25], ["basalt_armor", 0.12], ["talon_coat", 0.12], ["vesper_robe", 0.12]],
+  jade_frog: [["wish_coin", COMMON], ["jade_leap", OWN]],
+  mirror_eel: [["wish_coin", 0.25], ["raw_meat", COMMON, 2], ["eel_wand", OWN]],
+  well_drowned: [["wish_coin", COMMON, 2], ["strong_health_potion", 0.08], ["bucket_mace", OWN], ["maze_key", 0.08]],
+  cistern_keeper: [["wish_coin", 1, 8], ["strong_health_potion", 1, 3], ["sluice_charm", 0.25], ["ancient_armor", 0.12], ["ancient_robe", 0.12], ["ancient_helmet", 0.12]],
+  magma_crab: [["ember_heart", 0.25], ["pincer_shield", OWN], ["vein_boots", 0.03], ["vein_greaves", 0.03], ["vein_mace", 0.02], ["vein_axe", 0.02]],
+  lava_wisp: [["ember_heart", 0.25], ["sunrise_ring", OWN], ["kiln_hat", 0.03], ["kiln_robe", 0.03], ["kiln_slippers", 0.03], ["vein_wand", 0.02], ["vein_rod", 0.02]],
+  cinder_smith: [["ember_heart", COMMON], ["strong_health_potion", 0.1], ["quench_hammer", OWN], ["vein_plate", 0.03], ["vein_helm", 0.03], ["soot_coat", 0.03], ["soot_legs", 0.03], ["vein_sword", 0.02], ["vein_spear", 0.02]],
+  core_worm: [["ember_heart", 1, 5], ["great_health_potion", 0.6], ["core_ember", 0.25], ["vein_plate", 0.15], ["soot_coat", 0.15], ["kiln_robe", 0.15], ["vein_bow", 0.12], ["vein_dagger", 0.12], ["vein_sword", 0.12]],
+  angler: [["lit_lure", 0.25], ["lure_rod", OWN], ["tidal_rod", 0.02], ["tidal_axe", 0.02]],
+  abyss_ray: [["lit_lure", 0.2], ["black_pearl", 0.2], ["ray_cloak", OWN], ["tidal_dagger", 0.02], ["tidal_bow", 0.02]],
+  pressure_diver: [["lit_lure", 0.2], ["worn_gear", 0.4, 3], ["strong_health_potion", 0.12], ["diver_harpoon", OWN], ["tidal_mace", 0.02], ["tidal_blade", 0.02]],
+  the_bottom: [["lit_lure", 1, 5], ["great_health_potion", 1, 2], ["great_mana_potion", 0.8, 2], ["bottom_eye", 0.25], ["meteor_armor", 0.1], ["nightfall_coat", 0.1], ["starwoven_robe", 0.1]],
+  storm_ram: [["raw_meat", 0.4, 3], ["star_splinter", 0.18], ["ram_helm", OWN], ["rib_boots", 0.02]],
+  bolt_raptor: [["raw_meat", COMMON, 2], ["star_splinter", 0.18], ["flash_bow", OWN], ["amber_boots", 0.02]],
+  amber_bear: [["amber_chip", COMMON], ["bear_axe", OWN], ["amber_legs", 0.025], ["amber_hood", 0.025]],
+  sap_golem: [["amber_chip", COMMON, 2], ["sap_legs", OWN], ["amber_coat", 0.025]],
+  empty_villager: [["table_silver", 0.25], ["great_mana_potion", 0.06], ["empty_gloves", OWN], ["named_slippers", 0.025], ["named_skirt", 0.025]],
+  hungry_house: [["table_silver", COMMON, 2], ["great_health_potion", 0.06], ["front_door", OWN], ["named_hat", 0.025], ["named_robe", 0.025]],
+  marrow_hound: [["star_splinter", 0.22], ["marrow_fang", OWN], ["rib_greaves", 0.025]],
+  rib_colossus: [["star_splinter", COMMON, 2], ["fallen_rib", OWN], ["rib_plate", 0.03], ["rib_helm", 0.03]],
+  eraser: [["star_splinter", COMMON, 2], ["great_mana_potion", 0.08], ["red_ruler", OWN], ["named_robe", 0.03], ["amber_coat", 0.03]],
+  unfinished_dragon: [["star_splinter", 0.35, 2], ["ember_heart", 0.5, 3], ["great_health_potion", 0.08], ["draft_rod", OWN], ["rib_plate", 0.03], ["rib_helm", 0.03]],
   architect: [["heavy_buckle", 1, 4], ["strong_health_potion", 1, 3], ["steel_armor", 0.3], ["arcane_robe", 0.3], ["tanned_coat", 0.3], ["warlord_ring", 0.12]],
   dragon: [["raw_meat", 1, 6], ["ember_heart", 1, 3], ["strong_health_potion", 0.8, 3], ["steel_armor", 0.35], ["elven_bow", 0.25], ["dragon_tear", 0.12], ["warlord_ring", 0.12]],
   eclipse_lord: [["black_candle", 1, 5], ["great_health_potion", 0.5], ["strong_mana_potion", 1, 4], ["steel_armor", 0.4], ["eclipse_spear", 0.3], ["warlord_ring", 0.25], ["eclipse_eye", 0.15]],
@@ -119,7 +146,9 @@ for (const { id, key, lord, treasure } of DEPTHS) {
   for (const from of key.from) TABLE[from] = [...TABLE[from], [`${id}_key`, 0.07]];
   TABLE[lord.id] = [...inherited(lord.of, 3), [lord.level < 12 ? "strong_health_potion" : "great_health_potion", 1, lord.level < 12 ? 1 : 2], [treasure.id, 0.08]];
 }
-for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
+/** Six sets of the end of the road wait with the lord of the fifth isle, besides what its kind leaves. */
+const HOARD: Partial<Record<string, Row[]>> = { missing_name: [["rib_plate", 0.1], ["amber_coat", 0.1], ["named_robe", 0.1], ["turned_sword", 0.06], ["turned_wand", 0.06], ["turned_bow", 0.06]] };
+for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
 
 export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
   Object.entries(TABLE).map(([id, rows]) => [id, rows.map(([itemId, chance, most]) => ({ itemId, chance, ...(most ? { most } : {}) }))]),

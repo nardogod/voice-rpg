@@ -647,3 +647,10 @@ Outside the first isle a monster wakes at a level near the player's (`growthOf` 
 - `battle/acts.ts`: the moments of the bosses and which boss has which. `perform` in `battle/engine.ts` runs them, for each player on their own screen. `ui/FightSigns.tsx` shows them.
 - `battle/tempo.ts`: the chain of spells on the beat. `cast(..., spoken)` is true for spells that were said.
 - `scripts/test-grades.ts` covers all three.
+
+## Grown places, the fifth isle and written spells
+
+- `content/grown.ts`: maps made by code from fixed numbers. `cave` makes a hall under the ground in one piece, with its way up; `field` makes an open land. `GROWN_LIFE` in `content/world.ts` says who lives in each and where the lord of a hall stands (far from the stairs).
+- `content/creatures5.ts`: who lives there. Health, strength and pay follow from the level. `of`, `size` and `colors` are the body each wears in the drawn picture (`lookById` in `depths.ts`); the carved ones are in `art3d/plans.ts`.
+- `battle/forged.ts` and `player/scribe.ts`: the versions each calling has of the bought spells, and the three spells it writes. `REAGENTS` says who carries each ingredient. Ingredients live in `progress.reagents` and only fall for whoever still needs them.
+- `scripts/test-lands.ts` covers the lands, the gaps between pieces of gear, the ingredients, all 24 written spells and the ten quests around them, the three with a spell included.

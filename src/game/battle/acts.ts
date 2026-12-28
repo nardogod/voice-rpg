@@ -26,6 +26,7 @@ const ACTS: Record<string, [ActKind, ActKind]> = {
   architect: ["shell", "refuge"], dragon: ["refuge", "stars"], bull_king: ["shell", "cross"], scarab_queen: ["shell", "brood"], smelter: ["stars", "refuge"],
   ice_bride: ["chant", "refuge"], dead_sun: ["cross", "refuge"], eclipse_lord: ["refuge", "chant"], dry_captain: ["brood", "shell"], head_gardener: ["brood", "stars"],
   bone_leviathan: ["cross", "shell"], clockmaker: ["cross", "chant"], blind_astronomer: ["stars", "refuge"], hunger: ["chant", "brood"], nameless_king: ["shell", "refuge"],
+  hive_queen: ["brood", "stars"], cistern_keeper: ["shell", "cross"], core_worm: ["cross", "stars"], the_bottom: ["chant", "refuge"], missing_name: ["refuge", "chant"],
   echo_dragon: ["stars", "refuge"], echo_orc_warlord: ["brood", "cross"], echo_bull_king: ["cross", "shell"], echo_eclipse_lord: ["chant", "refuge"],
 };
 export const actsOf = (templateId: string): [ActKind, ActKind] => ACTS[templateId] ?? ["shell", "stars"];

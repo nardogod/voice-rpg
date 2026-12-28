@@ -1,6 +1,7 @@
 import { WILD_LORE, WILD_MONSTERS } from "./creatures2";
 import { FAR_LORE, FAR_MONSTERS } from "./creatures3";
 import { ECHO_LORE, ECHO_MONSTERS } from "./creatures4";
+import { NEW_LANDS_LORE, NEW_LANDS_MONSTERS } from "./creatures5";
 import { DEPTHS, LORDS, WORLD_LORDS } from "./depths";
 import type { Lang, MonsterDraft, ZoneId } from "../types";
 
@@ -17,6 +18,7 @@ export const NEW_MONSTERS: Record<string, MonsterDraft> = {
   ...WILD_MONSTERS,
   ...FAR_MONSTERS,
   ...ECHO_MONSTERS,
+  ...NEW_LANDS_MONSTERS,
   ...LORD_MONSTERS,
   snake: {
     id: "snake", name: "Snake", namePt: "Cobra", level: 1, zone: "meadows",
@@ -138,6 +140,7 @@ export const LORE: Record<string, { type: CreatureClass; pt: string; en: string 
   ...WILD_LORE,
   ...FAR_LORE,
   ...ECHO_LORE,
+  ...NEW_LANDS_LORE,
   ...Object.fromEntries(LORDS.map(({ id, of, lore: [pt, en] }) => [id, { type: LORD_KIND[of] ?? "undead", pt, en }])),
   rat: { type: "beast", pt: "Vive do trigo da vila e foge da luz. Quase sempre anda com outro por perto.", en: "Lives on the village wheat and shuns the light. There is almost always another nearby." },
   snake: { type: "reptile", pt: "Dorme na beira da água. Só ataca quem chega perto demais.", en: "Sleeps at the water's edge. It only strikes whoever comes too close." },

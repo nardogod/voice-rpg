@@ -75,7 +75,7 @@ const FORGED_ROWS: Record<BranchId, [Row, Row, Row]> = {
     ["Constelação", "rain", 5, 6.6, 85, { late: 1, stun: 1.5, mark: 1 }, "#fff6c0", "holy", "Você aponta para o céu e doze estrelas descem juntas.", "You point at the sky and twelve stars come down together."],
   ],
   elemental: [
-    ["Prisma", "line", 9, 2.4, 24, { dot: 1, slow: 1, stun: 0.6 }, "#ffc8f0", "energy", "Fogo, gelo e raio no mesmo feixe: queima, atrasa e atordoa.", "Fire, ice and lightning in one beam: it burns, slows and stuns."],
+    ["Trindade", "line", 9, 2.4, 24, { dot: 1, slow: 1, stun: 0.6 }, "#ffc8f0", "energy", "Fogo, gelo e raio no mesmo feixe: queima, atrasa e atordoa.", "Fire, ice and lightning in one beam: it burns, slows and stuns."],
     ["Singular", "zone", 4.4, 0.75, 60, { hold: 5, aim: 1, pull: 1, slow: 1 }, "#6a4aff", "energy", "Um buraco no ar engole a luz e arrasta todos para o centro por 5 segundos.", "A hole in the air swallows the light and drags everybody to its middle for 5 seconds."],
     ["Armagedom", "zone", 5.6, 1.15, 95, { hold: 7, aim: 1, dot: 1, stun: 0.25 }, "#ff6a1c", "fire", "Sete segundos de pedras em chamas. É melhor não estar lá.", "Seven seconds of burning rocks. It is better not to be there."],
   ],

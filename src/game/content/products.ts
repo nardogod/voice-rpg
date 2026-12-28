@@ -27,5 +27,10 @@ export const PRODUCTS: Record<string, ItemDef> = Object.fromEntries([
   product("ice_fang", "Ice Fang", "Presa de Gelo", 340, 3, "tusk", "#bfeaff", "#4a8ab8", "#ffffff"),
   product("black_pearl", "Black Pearl", "Pérola Negra", 420, 1, "eye", "#3a3454", "#8a84c0", "#ffffff"),
   product("mirror_shard", "Mirror Shard", "Caco de Espelho", 520, 2, "gem", "#c8f0ff", "#6aa8c8", "#ffffff"),
+  product("wild_honey", "Remembering Honey", "Mel que Lembra", 66, 2, "potion", "#ffb82a", "#8a4a10", "#fff0a8"),
+  product("wish_coin", "Wishing Coin", "Moeda de Desejo", 130, 1, "seal", "#7ad8c0", "#2a6a6a", "#fff0a0"),
+  product("lit_lure", "Lit Lure", "Isca Acesa", 560, 2, "eye", "#8affd0", "#1c3a5a", "#ffffff"),
+  product("amber_chip", "Amber Chip", "Lasca de Âmbar", 640, 2, "gem", "#ffa02a", "#8a4a10", "#fff0b0"),
+  product("table_silver", "Silver of the 412", "Prataria dos 412", 820, 2, "crest", "#d8dce8", "#6a7088", "#ffffff"),
   product("star_splinter", "Star Splinter", "Lasca de Estrela", 760, 1, "gem", "#ffd86a", "#a86ad8", "#fffbe0"),
 ]);

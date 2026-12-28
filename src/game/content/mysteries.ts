@@ -138,6 +138,7 @@ export const WAYSTONES: Waystone[] = [
   { kind: "stone", id: "way_mirage", isle: "mirage", ...at("mirage", 9, 5), name: text("Pedra de Miragem", "Stone of Mirage") },
   { kind: "stone", id: "way_eclipse", isle: "eclipse", ...at("greyport", 9, 7), name: text("Pedra do Eclipse", "Stone of the Eclipse") },
   { kind: "stone", id: "way_broken", isle: "broken", ...at("lastport", 9, 7), name: text("Pedra da Ilha Partida", "Stone of the Broken Isle") },
+  { kind: "stone", id: "way_fifth", isle: "fifth", ...at("homeport", 9, 7), name: text("Pedra da Quinta Ilha", "Stone of the Fifth Isle") },
 ];
 /** The throne, on both sides of the world. */
 const throne = at("citadel", 16, 5);

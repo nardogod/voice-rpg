@@ -15,8 +15,11 @@ const ICE: Climate = { cloud: 0.5, lamps: false, tone: [0.74, 0.77, 0.82], stone
 const EMBER: Climate = { cloud: 0.8, lamps: false, tone: [0.74, 0.68, 0.66] };
 const REEF: Climate = { cloud: 0.4, lamps: false, tone: [0.72, 0.72, 0.72] };
 const NIGHTLY: Climate = { cloud: 0.7, lamps: true, tone: [0.7, 0.68, 0.76] };
-const OWN: Partial<Record<ZoneId, Climate>> = { village: TOWN, greyport: { ...ICE, cloud: 0.8, lamps: true }, lastport: { ...REEF, cloud: 0.7, lamps: true }, mirage: { ...DESERT, lamps: false } };
-const THEMES = { plain: VALE, desert: DESERT, ice: ICE, ember: EMBER, eclipse: NIGHTLY, glass: REEF, reef: REEF } as const;
+const OWN: Partial<Record<ZoneId, Climate>> = { village: TOWN, greyport: { ...ICE, cloud: 0.8, lamps: true }, lastport: { ...REEF, cloud: 0.7, lamps: true }, mirage: { ...DESERT, lamps: false },
+  homeport: { ...VALE, cloud: 0.4, lamps: true }, thunder: { cloud: 1, lamps: true, tone: [0.56, 0.58, 0.7] }, amber: { cloud: 0.1, lamps: false, tone: [0.98, 0.8, 0.5] }, homestead: { cloud: 0.75, lamps: true, tone: [0.7, 0.72, 0.74] },
+  ribs: { cloud: 0.35, lamps: false, tone: [0.86, 0.8, 0.72] }, brink: { cloud: 0.2, lamps: false, tone: [0.92, 0.9, 0.98] },
+};
+const THEMES = { plain: VALE, desert: DESERT, ice: ICE, ember: EMBER, eclipse: NIGHTLY, glass: REEF, reef: REEF, honey: DESERT, amber: DESERT, abyss: NIGHTLY } as const;
 
 /** Whether the ground here belongs to the open land, which wears the grim look. */
 export const isOpenLand = (x: number, y: number): boolean => !isTurned(y) && !isRoom(y) && !isDeep(y) && x >= 0 && y >= 0;

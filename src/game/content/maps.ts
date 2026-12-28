@@ -1,5 +1,6 @@
 import type { TileType } from "../types";
 import { DEPTH_ROOMS, type DepthRoom } from "./depths";
+import { GROWN, type GrownId } from "./grown";
 
 /**
  * The hand-drawn places, one character for each tile. Where they lie and what grows between them is
@@ -231,7 +232,7 @@ export const DRAWN = {
     "scsssggtgggWWWWWgggtggsscs",
     "ssssssggggggggggggggqsssss",
     "sssssssggggtggggEgsEssssss",
-    "ssssscssssggggggssTsssssss",
+    "ssssscssssggggggssTsss>sss",
     "ssssssssssssssssssssssssss",
     "ssssssssssssssssssssssssss",
   ],
@@ -273,7 +274,7 @@ export const DRAWN = {
     "aaaaaaCCaaaaaaaaaaaaaCCaaaaa",
     "aaaaaaCCCCaaaaaaaaaCCCaaaaaa",
     "aaaaaaaCCCCCCaaaCCCCCCaXaaaa",
-    "aaaaaaaaaCCCCaaaCCCCCaaaaaaa",
+    "aaaa>aaaaCCCCaaaCCCCCaaaaaaa",
     "aaaaaaaXaaaaaaaaaaaaaaaaaaaa",
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   ],
@@ -292,7 +293,7 @@ export const DRAWN = {
     "ssssssssssmmmmmmmmssssssssss",
     "sssssssssssssqssssssssssssss",
     "ssWWWWsssssppssssssssssscsss",
-    "sWWWWWWWsssssssssssssYssssss",
+    "sWWWWWWWssssss>ssssssYssssss",
     "sWWWWWWWsssssssssssssssqssss",
     "sWWWWWWsssssWWWWWssspspsssss",
     "ssWWWWsssssWWWWWWWssssssssss",
@@ -420,7 +421,7 @@ export const DRAWN = {
   ],
   forest: [
     "ttttttttttddtttttt",
-    "tggggtgggggdggtggt",
+    "tgg>gtgggggdggtggt",
     "tgggggtgggddgggggt",
     "tggWWWggggdgggtggt",
     "tgWWWWWgggddggggtt",
@@ -876,6 +877,20 @@ export const DRAWN = {
     "WWWWWPT.........TPss",
     "WWWWWPPPPPPPPPPPPPss",
   ],
+  /** Built from what people still remember of it: the tents came first, then the fountain, then the names. */
+  homeport: [
+    "WWWWWPPPPPPPPPPPPPgg",
+    "WWWWWPT.........TPgg",
+    "WWWWWP..E..E..E..Pgg",
+    "WWWWWW............gg",
+    "WWYpppp....F......gg",
+    "WWWWWW............gg",
+    "WWWWWP..M......S.Pgg",
+    "WWWWWP...Z..B....Pgg",
+    "WWWWWP..E..E..E..Pgg",
+    "WWWWWPT.........TPgg",
+    "WWWWWPPPPPPPPPPPPPgg",
+  ],
 };
 
 /**
@@ -920,4 +935,4 @@ function stretch(map: readonly string[]): string[] {
   }
   return out.map((row) => row.join(""));
 }
-export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...DEPTH_ROOMS } as Record<keyof typeof DRAWN | DepthRoom, string[]>;
+export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...DEPTH_ROOMS, ...GROWN } as Record<keyof typeof DRAWN | DepthRoom | GrownId, string[]>;

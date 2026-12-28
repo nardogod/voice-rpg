@@ -1,4 +1,4 @@
-import { KIN_OF, lordById } from "../../content/depths";
+import { KIN_OF, lookById } from "../../content/depths";
 import { dwarf, orc, rat, rotworm, viper, wolf } from "./beasts";
 import { ECHO_OF } from "../../content/creatures4";
 import { turned } from "./floor";
@@ -582,7 +582,7 @@ export function creature(id: string, frame: number, west: boolean): Figure {
     }
     figure = (art.west ? !west : west) ? plain.mirror() : plain;
     if (ECHO_OF[id]) figure = turnFigure(figure.mirror());
-    const lord = lordById(id);
+    const lord = lookById(id);
     if (lord) figure = lordly(figure, parseInt(lord.colors[0].slice(1), 16), Math.min(1.7, lord.size));
     made.set(key, figure);
   }

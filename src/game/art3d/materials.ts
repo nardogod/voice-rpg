@@ -73,17 +73,18 @@ export function shadeOf(map: THREE.Texture): THREE.MeshDepthMaterial {
 }
 
 /** Water of the sea, with the light sliding over it; `beyond` for the other side of the world, and lava. */
-export function liquid(kind: "sea" | "pond" | "beyond" | "lava"): THREE.MeshBasicMaterial {
-  const material = new THREE.MeshBasicMaterial({ transparent: kind !== "lava", depthWrite: kind === "lava" });
+export function liquid(kind: "sea" | "pond" | "beyond" | "lava" | "honey"): THREE.MeshBasicMaterial {
+  const thick = kind === "lava" || kind === "honey";
+  const material = new THREE.MeshBasicMaterial({ transparent: !thick, depthWrite: thick });
   material.customProgramCacheKey = () => `liquid${kind}`;
-  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.42,.62,.64)", "vec3(.085,.30,.36)", "vec3(.05,.21,.28)", "vec3(.03,.14,.21)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"] }[kind];
+  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.42,.62,.64)", "vec3(.085,.30,.36)", "vec3(.05,.21,.28)", "vec3(.03,.14,.21)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"], honey: ["vec3(1.,.90,.52)", "vec3(1.,.66,.14)", "vec3(.86,.46,.05)", "vec3(.52,.24,.02)"] }[kind];
   material.onBeforeCompile = (s) => {
     s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec2 vW;uniform float clock;float w1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float w2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(w1(i),w1(i+vec2(1,0)),f.x),mix(w1(i+vec2(0,1)),w1(i+vec2(1,1)),f.x),f.y);}`)
-      .replace("#include <map_fragment>", `vec2 q=vW;float t=clock*${kind === "lava" ? "0.4" : "1."};float a=w2(q*vec2(1.5,${kind === "lava" ? "1.6" : "4.2"})+vec2(t*.35,t*.12))*.6+w2(q*vec2(3.1,${kind === "lava" ? "3.4" : "8."})-vec2(t*.3,0.))*.4;diffuseColor.rgb=mix(mix(mix(${shades[3]},${shades[2]},smoothstep(.30,.46,a)),${shades[1]},smoothstep(.54,.66,a)),${shades[0]},smoothstep(.74,.80,a)*.5);${kind === "lava" ? "" : "diffuseColor.a=.88+.08*smoothstep(.73,.77,a);"}`);
+      .replace("#include <map_fragment>", `vec2 q=vW;float t=clock*${thick ? "0.4" : "1."};float a=w2(q*vec2(1.5,${thick ? "1.6" : "4.2"})+vec2(t*.35,t*.12))*.6+w2(q*vec2(3.1,${thick ? "3.4" : "8."})-vec2(t*.3,0.))*.4;diffuseColor.rgb=mix(mix(mix(${shades[3]},${shades[2]},smoothstep(.30,.46,a)),${shades[1]},smoothstep(.54,.66,a)),${shades[0]},smoothstep(.74,.80,a)*.5);${thick ? "" : "diffuseColor.a=.88+.08*smoothstep(.73,.77,a);"}`);
   };
   return material;
 }

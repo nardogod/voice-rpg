@@ -6,11 +6,11 @@ import type { MaterialId } from "../types";
  * steps of the forge, so every monster is worth hunting at some point.
  */
 export const TROPHIES = {
-  claw: ["rat", "wolf", "bear", "vault_bat", "reed_stalker", "dune_harpy", "ember_newt", "ash_hound", "frost_hydra", "dragon", "gravel_mole", "sand_ray", "tide_serpent", "glass_stag", "void_hound"],
-  venom: ["snake", "rotworm", "mire_toad", "walking_cap", "giant_spider", "rime_weaver", "ditch_crab", "rust_moth", "pearl_widow", "thorn_gardener", "sun_moth"],
-  horn: ["goblin", "troll", "orc_spearman", "orc", "orc_shaman", "orc_berserker", "orc_warlord", "minotaur", "cyclops", "architect", "bull_king", "thistle_imp", "war_drummer", "powder_keg", "bridge_ogre"],
-  gem: ["dwarf", "dwarf_soldier", "living_lantern", "bronze_scarab", "quarry_golem", "slag_giant", "elder_lantern", "bog_candle", "coral_knight", "mirror_twin", "hourglass", "broken_sentinel"],
-  bone: ["skeleton", "ghoul", "bandaged_king", "bell_ringer", "necromancer", "velvet_vampire", "cinder_bones", "mute_wraith", "hollow_priest", "eclipse_lord", "choir_of_teeth", "drowned_bell", "star_eater", "last_confessor", "nameless_king"],
+  claw: ["rat", "wolf", "bear", "vault_bat", "reed_stalker", "dune_harpy", "ember_newt", "ash_hound", "frost_hydra", "dragon", "gravel_mole", "sand_ray", "tide_serpent", "glass_stag", "void_hound", "jade_frog", "mirror_eel", "abyss_ray", "storm_ram", "bolt_raptor", "amber_bear", "marrow_hound", "unfinished_dragon"],
+  venom: ["snake", "rotworm", "mire_toad", "walking_cap", "giant_spider", "rime_weaver", "ditch_crab", "rust_moth", "pearl_widow", "thorn_gardener", "sun_moth", "honey_drone", "royal_larva", "hive_queen", "angler"],
+  horn: ["goblin", "troll", "orc_spearman", "orc", "orc_shaman", "orc_berserker", "orc_warlord", "minotaur", "cyclops", "architect", "bull_king", "thistle_imp", "war_drummer", "powder_keg", "bridge_ogre", "cinder_smith", "hungry_house", "core_worm", "magma_crab"],
+  gem: ["dwarf", "dwarf_soldier", "living_lantern", "bronze_scarab", "quarry_golem", "slag_giant", "elder_lantern", "bog_candle", "coral_knight", "mirror_twin", "hourglass", "broken_sentinel", "wax_soldier", "cistern_keeper", "lava_wisp", "sap_golem", "pressure_diver"],
+  bone: ["skeleton", "ghoul", "bandaged_king", "bell_ringer", "necromancer", "velvet_vampire", "cinder_bones", "mute_wraith", "hollow_priest", "eclipse_lord", "choir_of_teeth", "drowned_bell", "star_eater", "last_confessor", "nameless_king", "well_drowned", "the_bottom", "empty_villager", "rib_colossus", "eraser"],
 } as const satisfies Partial<Record<MaterialId, readonly string[]>>;
 
 export type TrophyId = keyof typeof TROPHIES;
@@ -18,6 +18,8 @@ export const TROPHY_CHANCE = 0.25;
 
 export function trophyOf(templateId: string): TrophyId | null {
   // An echo leaves what the creature would.
+  const own = (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(templateId));
+  if (own) return own;
   const kind = KIN_OF[templateId] ?? templateId.replace(/^echo_/, "");
   return (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(kind)) ?? null;
 }

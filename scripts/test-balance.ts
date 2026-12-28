@@ -8,6 +8,8 @@ import type { BranchId, MapMonster } from "../src/game/types.ts";
 import { EMPTY_EFFECTS } from "../src/game/combat/vocations.ts";
 import { ANCIENT, FAR, ZENITH, type Gear, hero, outcome } from "./balance-sim.ts";
 
+/** The lords of the grown halls are fought in real time, in test-lands. */
+const HALL_LORDS = new Set(["hive_queen", "cistern_keeper", "core_worm", "the_bottom"]);
 const LADDER: [name: string, monsterId: string, level: number, forge: number, geared: Gear][] = [
   ["rat1", "rat", 1, 0, false],
   ["wolf2", "wolf", 2, 0, false],
@@ -46,7 +48,7 @@ for (const { branch, win } of trained) {
 const stage = (level: number): [number, Gear] => [level < 6 ? 0 : level < 9 ? 1 : level < 11 ? 2 : level < 13 ? 3 : 4, level < 7 ? false : level < 10 ? true : "crafted"];
 for (const { id, level } of Object.values(MONSTERS)) {
   // Dungeon bosses have tests of their own: test-crawl, test-group and test-horizon.
-  if (id === "bell_ringer" || id === "architect" || lordById(id) || LADDER.some(([, monsterId]) => monsterId === id)) continue;
+  if (id === "bell_ringer" || id === "architect" || HALL_LORDS.has(id) || lordById(id) || LADDER.some(([, monsterId]) => monsterId === id)) continue;
   const wins = branches.map((branch) => (level > 21 ? outcome(branch, id, level, 5, FAR[branch]) : level > 14 ? outcome(branch, id, level, 5, ANCIENT[branch]) : outcome(branch, id, level, ...stage(level))).win);
   if (id === "eclipse_lord" || id === "nameless_king") {
     assert(wins.reduce((sum, win) => sum + win, 0) / wins.length < 85, `the last boss is a fight, even for the best equipped (${wins.join(" ")})`);

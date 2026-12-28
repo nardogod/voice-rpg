@@ -46,7 +46,7 @@ const GROWS: Partial<Record<ZoneId, [count: number, ...kinds: [LineId, number][]
   havoc: [10, ["metal", 0], ["wood", 1]], swamp: [28, ["cloth", 0], ["cloth", 1], ["wood", 1]], warroad: [22, ["metal", 0], ["wood", 1], ["metal", 1]], fortress: [18, ["metal", 1], ["wood", 1]],
   desert: [28, ["metal", 1], ["cloth", 1]], oasis: [16, ["cloth", 1], ["wood", 1]], canyon: [20, ["metal", 1], ["metal", 2]], pyramid: [16, ["metal", 1], ["metal", 2]], ruins: [18, ["cloth", 1], ["metal", 2]],
   glacier: [24, ["wood", 2], ["cloth", 2], ["metal", 2]], icelake: [16, ["cloth", 2], ["wood", 2]], ashlands: [24, ["metal", 2], ["wood", 2]], crater: [16, ["metal", 2]],
-  reef: [24, ["wood", 3], ["cloth", 3], ["metal", 3]], wreck: [16, ["wood", 3], ["metal", 3]], garden: [26, ["cloth", 3], ["wood", 4], ["cloth", 4], ["metal", 4]],
+  reef: [24, ["wood", 3], ["cloth", 3], ["metal", 3]], wreck: [16, ["wood", 3], ["metal", 3]], thunder: [16, ["metal", 4], ["wood", 4]], amber: [16, ["wood", 4], ["wood", 3]], homestead: [16, ["cloth", 4]], ribs: [14, ["metal", 4]], brink: [10, ["cloth", 4], ["metal", 4]], garden: [26, ["cloth", 3], ["wood", 4], ["cloth", 4], ["metal", 4]],
 };
 function wildNodes(): GatherNode[] {
   const spots = new Map<ZoneId, { x: number; y: number }[]>();
@@ -244,7 +244,7 @@ export function endToil(player: PlayerState, lang: Lang, now = Date.now()): Resu
 
 // ---------------------------------------------------------------- skinning
 
-const HIDES = new Set(["wolf", "bear", "snake", "rat", "gravel_mole", "mire_toad", "reed_stalker", "vault_bat", "dune_harpy", "sand_ray", "ember_newt", "ash_hound", "frost_hydra", "minotaur", "dragon", "tide_serpent", "glass_stag", "void_hound"]);
+const HIDES = new Set(["wolf", "bear", "snake", "rat", "gravel_mole", "mire_toad", "reed_stalker", "vault_bat", "dune_harpy", "sand_ray", "ember_newt", "ash_hound", "frost_hydra", "minotaur", "dragon", "tide_serpent", "jade_frog", "mirror_eel", "angler", "abyss_ray", "storm_ram", "bolt_raptor", "amber_bear", "marrow_hound", "unfinished_dragon", "glass_stag", "void_hound"]);
 
 export const hasHide = (templateId: string): boolean => HIDES.has(templateId);
 /** Every beast that is skinned teaches a little. The stronger it was, the better the hide, for a hand that knows how to take it. */

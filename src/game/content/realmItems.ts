@@ -20,6 +20,8 @@ const TIERS = {
   tenth: { level: 10, guard: { plate: [8, 15, 10, 7], leather: [7, 13, 9, 6], cloth: [4, 7, 5, 3] }, power: [24, 31, 24, 21], magic: [3, 4, 3, 2], mana: [1, 1, 0, 1] },
   reef: { level: 20, guard: { plate: [12, 21, 14, 9], leather: [11, 18, 12, 8], cloth: [6, 10, 7, 4] }, power: [33, 42, 32, 28], magic: [4, 5, 3, 2], mana: [2, 2, 0, 1] },
   zenith: { level: 27, guard: { plate: [16, 26, 17, 12], leather: [14, 23, 15, 11], cloth: [8, 13, 9, 6] }, power: [42, 54, 40, 35], magic: [5, 7, 4, 3], mana: [2, 3, 1, 1] },
+  sunken: { level: 16, guard: { plate: [10, 18, 12, 8], leather: [9, 15, 11, 7], cloth: [5, 9, 6, 4] }, power: [29, 37, 28, 25], magic: [4, 5, 3, 2], mana: [1, 2, 0, 1] },
+  recalled: { level: 30, guard: { plate: [18, 28, 19, 13], leather: [15, 25, 17, 12], cloth: [9, 14, 10, 7] }, power: [46, 59, 44, 38], magic: [5, 8, 5, 3], mana: [2, 3, 1, 1] },
 } satisfies Record<string, Tier>;
 const SLOTS: Slot[] = ["helmet", "armor", "legs", "boots"];
 const WEIGHTS: Record<Make, [number, number, number, number]> = { plate: [28, 105, 55, 24], leather: [9, 40, 20, 10], cloth: [9, 22, 14, 8] };
@@ -60,6 +62,8 @@ function arsenal(prefix: string, level: number, names: Record<WeaponFamily, Name
 function amulet(id: string, [name, namePt]: Names, minLevel: number, power: number, resist: Resist, palette: ItemPalette): [string, ItemDef] {
   return [id, { id, name, namePt, kind: "amulet", weight: 1, power, resist, minLevel, visual: { shape: "amulet", palette }, value: 60 + minLevel * 22, aliases: [name.toLowerCase(), namePt.toLowerCase()] }];
 }
+/** An amulet that also gives something of its own. */
+const gifted = ([id, item]: [string, ItemDef], ...gifts: [PerkKind, number][]): [string, ItemDef] => [id, { ...item, gifts: gifts.map(([kind, value]) => ({ kind, value })) }];
 const everything = (share: number): Resist => ({ fire: share, ice: share, energy: share, earth: share, death: share });
 
 const WAY = p("#8a7a5a", "#4a3c2c", "#e8d8a8");
@@ -73,6 +77,11 @@ const METEOR = p("#4a4458", "#221e2e", "#ff6a3c");
 const NIGHT = p("#2e3a5a", "#161c30", "#7fd8ff");
 const STAR = p("#3a2f7a", "#1a1444", "#fff0a8");
 const TURNED = p("#7a4ab8", "#2a1450", "#ffe0ff");
+const VEIN = p("#6a3428", "#2a1614", "#ffa03a");
+const CINDER_CLOTH = p("#a8482c", "#3a1c1c", "#ffd87a");
+const RIB = p("#e0d4b4", "#7a6a4a", "#5affd0");
+const AMBER = p("#c87a24", "#4a2a14", "#ffe9a0");
+const LINEN = p("#e8e8f4", "#6a6a94", "#ff5a7a");
 const DAWN = p("#2a1e34", "#120c1a", "#ff4d8a");
 
 export const WAYFARER_ARMS = arsenal("wayfarer", 5, {
@@ -87,6 +96,12 @@ export const DAWN_ARMS = arsenal("dawn", 28, {
   sword: ["Black Dawn Sword", "Espada da Aurora Negra"], axe: ["Black Dawn Axe", "Machado da Aurora Negra"], club: ["Black Dawn Mace", "Maça da Aurora Negra"], bow: ["Black Dawn Bow", "Arco da Aurora Negra"],
   spear: ["Black Dawn Spear", "Lança da Aurora Negra"], dagger: ["Black Dawn Dagger", "Adaga da Aurora Negra"], wand: ["Black Dawn Wand", "Varinha da Aurora Negra"], rod: ["Black Dawn Rod", "Cajado da Aurora Negra"],
 }, [43, 57, 70], [39, 63, 50], [25, 30], { hit: [19, 27, 30], stun: 38 }, 18, DAWN);
+
+/** Struck on the fallen sun: the step between the ancient weapons and those of the dry sea. */
+export const VEIN_ARMS = arsenal("vein", 17, {
+  sword: ["Vein Sword", "Espada da Veia"], axe: ["Vein Axe", "Machado da Veia"], club: ["Vein Mace", "Maça da Veia"], bow: ["Vein Bow", "Arco da Veia"],
+  spear: ["Vein Spear", "Lança da Veia"], dagger: ["Vein Dagger", "Adaga da Veia"], wand: ["Vein Wand", "Varinha da Veia"], rod: ["Vein Rod", "Cajado da Veia"],
+}, [33, 44, 55], [30, 49, 38], [18, 22], { hit: [14, 20, 23], stun: 34 }, 14, VEIN, { sword: "fire", axe: "fire", club: "fire", bow: "fire", spear: "fire", dagger: "fire", wand: "fire", rod: "fire" });
 
 /** What the turned world makes of a weapon: the best there is, and only echoes carry it. */
 export const TURNED_ARMS = arsenal("turned", 30, {
@@ -194,6 +209,43 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   wear("sentinel_shield", ["Half Sentinel", "Meia Sentinela"], "shield", 18, 84, p("#7a7488", "#3a3648", "#ff8a3c"), 35, { minLevel: 27, thorns: 14 }),
   weapon("starless_wand", ["Starless Wand", "Varinha Sem Estrelas"], 28, "wand", "mage", [39, 62, 50], p("#24204a", "#6a5aa8", "#fff0a8"), { range: 3, element: "death", spellBonus: 26 }),
   wear("confessor_legs", ["Confessor Trousers", "Calça do Confessor"], "legs", 9, 14, p("#5a2a3a", "#2a121c", "#eaffd0"), 41, { minLevel: 28, magicLevel: 5, manaRegen: 1, make: "cloth", resist: { death: 6 } }),
+  // Three sets for the long stretch between ten and twenty, from the veins under the Crater.
+  ...set(["vein_helm", "vein_plate", "vein_greaves", "vein_boots"], [["Vein Helm", "Elmo da Veia"], ["Vein Plate", "Peitoral da Veia"], ["Vein Greaves", "Grevas da Veia"], ["Vein Boots", "Botas da Veia"]], TIERS.sunken, "plate", VEIN, { fire: 4 }),
+  ...set(["soot_hood", "soot_coat", "soot_legs", "soot_shoes"], [["Soot Hood", "Capuz de Fuligem"], ["Soot Coat", "Casaco de Fuligem"], ["Soot Trousers", "Calça de Fuligem"], ["Soot Shoes", "Sapatos de Fuligem"]], TIERS.sunken, "leather", p("#4a3a38", "#1e1616", "#ff8a3a"), { fire: 4 }),
+  ...set(["kiln_hat", "kiln_robe", "kiln_skirt", "kiln_slippers"], [["Kiln Hat", "Chapéu da Fornalha"], ["Kiln Robe", "Manto da Fornalha"], ["Kiln Skirt", "Saiote da Fornalha"], ["Kiln Slippers", "Sandálias da Fornalha"]], TIERS.sunken, "cloth", CINDER_CLOTH, { fire: 4 }),
+  ...Object.values(VEIN_ARMS),
+  // And the last three, from the isle that came back.
+  ...set(["rib_helm", "rib_plate", "rib_greaves", "rib_boots"], [["Giant's Brow", "Fronte do Gigante"], ["Giant's Ribs", "Costelas do Gigante"], ["Giant's Shins", "Canelas do Gigante"], ["Giant's Heels", "Calcanhares do Gigante"]], TIERS.recalled, "plate", RIB, { death: 5, earth: 5 }),
+  ...set(["amber_hood", "amber_coat", "amber_legs", "amber_boots"], [["Amber Hood", "Capuz de Âmbar"], ["Amber Coat", "Casaco de Âmbar"], ["Amber Trousers", "Calça de Âmbar"], ["Amber Boots", "Botas de Âmbar"]], TIERS.recalled, "leather", AMBER, { earth: 5, energy: 5 }),
+  ...set(["named_hat", "named_robe", "named_skirt", "named_slippers"], [["Hat of the 412", "Chapéu dos 412"], ["Robe of the 412", "Manto dos 412"], ["Skirt of the 412", "Saiote dos 412"], ["Slippers of the 412", "Sandálias dos 412"]], TIERS.recalled, "cloth", LINEN, { death: 5, energy: 5 }),
+  // What each creature of the halls below and of the fifth isle carries, and nobody else.
+  weapon("sting_dagger", ["Drone Sting", "Ferrão do Zangão"], 7, "dagger", "archer", [20, 29, 35], p("#ffb82a", "#3a2408", "#fff0a8"), { element: "earth", weight: 9 }),
+  wear("wax_shield", ["Wax Shield", "Escudo de Cera"], "shield", 9, 40, p("#f0c860", "#8a5210", "#fff6d0"), 13, { minLevel: 8 }),
+  wear("royal_silk", ["Royal Silk", "Seda Real"], "armor", 7, 18, p("#fff0c8", "#c8862a", "#ff8a5a"), 25, { minLevel: 9, magicLevel: 3, manaRegen: 1 }, "robe"),
+  wear("jade_leap", ["Jade Leapers", "Botas do Salto de Jade"], "boots", 7, 12, p("#4ac890", "#1c5a40", "#fff0a0"), 21, { minLevel: 10, make: "leather", resist: { ice: 4 } }),
+  weapon("eel_wand", ["Mirror Eel Wand", "Varinha da Enguia"], 11, "wand", "mage", [23, 38, 29], p("#c8dce8", "#3a5a7a", "#5ad0ff"), { range: 3, element: "energy", spellBonus: 14 }),
+  weapon("bucket_mace", ["Somebody's Bucket", "Balde de Alguém"], 12, "club", "knight", [12, 17, 19], p("#6a90a0", "#4a3a2c", "#c8f0ff"), { defense: 14, element: "ice", stun: 33, weight: 42 }),
+  wear("pincer_shield", ["Glowing Pincer", "Pinça em Brasa"], "shield", 14, 78, p("#5a2e28", "#ff7a2c", "#ffe08a"), 23, { minLevel: 16, thorns: 10, resist: { fire: 5 } }),
+  ring("sunrise_ring", ["Drop of Sun", "Gota de Sol"], 17, 10, 30, p("#ff7a1c", "#5a2010", "#fff0a0")),
+  weapon("quench_hammer", ["Hammer of the Quench", "Martelo da Têmpera"], 18, "club", "knight", [15, 21, 24], p("#3a2a2c", "#1a1214", "#ffb04a"), { defense: 16, element: "fire", stun: 35, weight: 50 }),
+  weapon("lure_rod", ["Friendly Light", "Luz Amiga"], 22, "rod", "healer", [34, 55, 44], p("#2a3a5a", "#16203a", "#8affd0"), { range: 3, element: "ice", spellBonus: 26 }),
+  wear("ray_cloak", ["Cold Mantle", "Manto Frio"], "armor", 19, 34, p("#24305a", "#101830", "#6ab0ff"), 47, { minLevel: 23, make: "leather", resist: { ice: 8 } }),
+  weapon("diver_harpoon", ["Forgotten Harpoon", "Arpão Esquecido"], 24, "spear", "archer", [42, 57, 68], p("#b8863a", "#4a3a2a", "#a8e8ff"), { range: 5, weight: 24 }),
+  wear("ram_helm", ["Thunder Horns", "Chifres do Trovão"], "helmet", 15, 28, p("#6a7090", "#2a2e48", "#fff05a"), 39, { minLevel: 25, make: "plate", resist: { energy: 8 } }),
+  weapon("flash_bow", ["Before the Flash", "Antes do Clarão"], 26, "bow", "archer", [42, 57, 68], p("#3a4a9a", "#1a2250", "#ffe03a"), { range: 6, element: "energy" }),
+  weapon("bear_axe", ["Golden Embrace", "Abraço Dourado"], 26, "axe", "knight", [36, 60, 67], p("#d8841c", "#5a3010", "#fff0b0"), { defense: 14, element: "earth", weight: 46 }),
+  wear("sap_legs", ["Slow Greaves", "Grevas Lentas"], "legs", 17, 58, p("#c8701c", "#4a2a10", "#ffe08a"), 41, { minLevel: 27, make: "plate", resist: { earth: 8 } }),
+  wear("empty_gloves", ["Slippers of Nobody", "Sapatos de Ninguém"], "boots", 7, 8, p("#b8c0d0", "#5a6078", "#ffffff"), 37, { minLevel: 27, magicLevel: 4, manaRegen: 1, make: "cloth", resist: { death: 6 } }),
+  wear("front_door", ["The Front Door", "A Porta da Frente"], "shield", 20, 90, p("#8a5a3a", "#3a2414", "#ffb03a"), 38, { minLevel: 28, thorns: 16 }),
+  weapon("marrow_fang", ["Marrow Fang", "Presa de Medula"], 28, "dagger", "archer", [44, 59, 71], p("#e8dcc0", "#7a5a3a", "#ff5a3a"), { weight: 11 }),
+  weapon("fallen_rib", ["Fallen Rib", "Costela Caída"], 29, "sword", "knight", [44, 59, 72], p("#d8c8a0", "#6a5a3a", "#8affe0"), { defense: 18, weight: 52 }),
+  weapon("red_ruler", ["The Ruler", "A Régua"], 30, "wand", "mage", [42, 66, 53], p("#f0ecf8", "#c82a4a", "#ffffff"), { range: 3, element: "death", spellBonus: 27 }),
+  weapon("draft_rod", ["Draft of Fire", "Rascunho de Fogo"], 30, "rod", "healer", [42, 66, 53], p("#e8e0f0", "#5a4a6a", "#ffb03a"), { range: 3, element: "fire", spellBonus: 32 }),
+  // The charms of the four lords below.
+  gifted(amulet("queen_drop", ["Queen's Drop", "Gota da Rainha"], 10, 13, { earth: 12 }, p("#ffd24a", "#a85a10", "#ff8a3a")), ["heal", 4]),
+  gifted(amulet("sluice_charm", ["Sluice Charm", "Amuleto da Comporta"], 13, 16, { ice: 14 }, p("#2a9a9a", "#1c4a4a", "#ffe08a")), ["guard", 3]),
+  gifted(amulet("core_ember", ["Ember of the Core", "Brasa do Núcleo"], 19, 21, { fire: 18 }, p("#ff6a1c", "#5a1a10", "#ffe27a")), ["crit", 4]),
+  gifted(amulet("bottom_eye", ["Eye of the Bottom", "Olho do Fundo"], 26, 29, { ice: 14, death: 14 }, p("#101a3a", "#2a4a7a", "#5affe0")), ["spell", 5]),
   // The only headgear that every class can wear.
   ["nameless_crown", (() => { const [, item] = wear("nameless_crown", ["Nameless Crown", "Coroa Sem Nome"], "helmet", 15, 12, p("#e0a83a", "#3a2a52", "#ffd84a"), 48, { minLevel: 30, resist: everything(5), value: 4000 }); const { make: _make, ...open } = item; return open; })()],
 ]);

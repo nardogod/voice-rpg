@@ -130,6 +130,9 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   last_confessor: ["glasswood", 4],
   nameless_king: ["crest", 6],
   ...Object.fromEntries(LORDS.map(({ id, level }): [string, [MaterialId, number]] => [id, level < 12 ? ["hide", 8] : ["crest", level < 20 ? 2 : 4]])),
+  honey_drone: ["silk", 2], wax_soldier: ["ore", 5], royal_larva: ["silk", 2], hive_queen: ["silk", 8], jade_frog: ["furhide", 3], mirror_eel: ["furhide", 3], well_drowned: ["cotton", 4], cistern_keeper: ["crest", 2],
+  magma_crab: ["blackore", 3], lava_wisp: ["blackore", 3], cinder_smith: ["blackore", 4], core_worm: ["crest", 3], angler: ["scalehide", 3], abyss_ray: ["scalehide", 3], pressure_diver: ["starore", 3], the_bottom: ["crest", 4],
+  storm_ram: ["voidhide", 3], bolt_raptor: ["voidhide", 3], amber_bear: ["voidhide", 4], sap_golem: ["amberwood", 5], empty_villager: ["voidfiber", 4], hungry_house: ["glasswood", 4], marrow_hound: ["voidhide", 4], rib_colossus: ["voidore", 5], eraser: ["voidfiber", 5], unfinished_dragon: ["voidhide", 5],
   // Echoes leave the last step of each line.
   ...Object.fromEntries(ECHO_ENTRIES.map(({ id, type, boss }): [string, [MaterialId, number]] => [id, boss ? ["crest", 6] : type === "beast" || type === "dragon" || type === "reptile" ? ["voidhide", 5] : type === "giant" || type === "undead" ? ["voidore", 5] : type === "vermin" ? ["voidfiber", 5] : ["glasswood", 5]])),
 };
@@ -280,7 +283,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
     ...(sanitizeTraits(source.traits) ? { traits: sanitizeTraits(source.traits) } : {}),
     ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
-    ...(["mirage", "greyport", "lastport"].includes(source.home ?? "") ? { home: source.home } : {}),
+    ...(["mirage", "greyport", "lastport", "homeport"].includes(source.home ?? "") ? { home: source.home } : {}),
     ...(source.viaAt ? { viaAt: count(source.viaAt, Date.now()) } : {}),
     ...(Array.isArray(source.tales) ? { tales: sanitizeTales(source.tales) } : {}),
     ...(sanitizeSecrets(source.secrets).length > 0 ? { secrets: sanitizeSecrets(source.secrets) } : {}),

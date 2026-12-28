@@ -1,3 +1,4 @@
+import { KIN_LOOK } from "./creatures5";
 import type { DamageElement, Lang, MaterialId, MonsterWit } from "../types";
 
 /**
@@ -115,12 +116,16 @@ export const WORLD_LORDS: WorldLord[] = [
     id: "dead_sun", of: "frost_hydra", names: ["A Hidra da Festa", "The Feast Hydra"], level: 19, hp: 4200, atk: [45, 55], xp: 7600, gold: [1300, 1900], wits: ["breath", "freeze", "summon"], weak: ["fire"], resist: ["ice"], magic: ["Brinde Gelado", "Frozen Toast", "ice"], colors: ["#6ac4f0", "#ffb0d0"], lore: ["Quando o lago congelou, comeu a festa inteira. Cada cabeça ainda cantarola uma música diferente.", "When the lake froze, it ate the whole feast. Each head still hums a different song."], size: 1.5 },
   { uid: "lord_broken", place: "reef", at: [30, 15], hours: 5, treasure: { id: "last_water", names: ["Última Água", "The Last Water"], power: 28, resist: { ice: 14, death: 12 }, gifts: [["crit", 6], ["heal", 6]], palette: ["#6affe0", "#4a5a60", "#ffffff"] },
     id: "bone_leviathan", of: "tide_serpent", names: ["Leviatã de Osso", "The Bone Leviathan"], level: 25, hp: 8800, atk: [52, 63], xp: 13000, gold: [2400, 3400], wits: ["swift", "charge", "sap"], weak: ["energy", "holy"], resist: ["ice", "death"], magic: ["Maré que Volta", "The Returning Tide", "ice"], colors: ["#e8e0d0", "#6affe0"], lore: ["Morreu quando o mar foi embora. O corpo não ficou sabendo, e continua procurando água.", "It died when the sea left. The body was never told, and goes on looking for water."], size: 1.7 },
+  { uid: "lord_fifth", place: "brink", at: [14, 9], hours: 6, treasure: { id: "own_name", names: ["O Seu Nome", "Your Own Name"], power: 40, resist: { fire: 10, ice: 10, energy: 10, earth: 10, death: 20 }, gifts: [["spell", 6], ["crit", 6], ["guard", 4]], palette: ["#ffffff", "#c83a5a", "#ffe9b0"] },
+    id: "missing_name", of: "last_confessor", names: ["O Nome que Falta", "The Missing Name"], level: 30, hp: 11500, atk: [58, 70], xp: 19000, gold: [3600, 5000], wits: ["mute", "dispel", "summon"], weak: ["holy", "physical"], resist: ["death", "energy"], magic: ["Riscar", "Strike Out", "death"], colors: ["#f4f0ff", "#ff2a4a"], lore: ["A lista tinha quatrocentos e doze nomes. Ele é o quatrocentos e treze, e ninguém quis escrevê-lo.", "The list had four hundred and twelve names. He is the four hundred and thirteenth, and nobody would write him down."], size: 1.7 },
 ];
 /** Every treasure there is, and the level it asks for. */
 export const TREASURES = [...DEPTHS.map(({ treasure, level }) => ({ ...treasure, level })), ...WORLD_LORDS.map(({ treasure, level }) => ({ ...treasure, level }))];
 export const LORDS: Lord[] = [...DEPTHS.map(({ lord }) => lord), ...WORLD_LORDS];
 /** Whose shape each of them has. */
-export const KIN_OF: Record<string, string> = Object.fromEntries(LORDS.map(({ id, of }) => [id, of]));
+export const KIN_OF: Record<string, string> = { ...Object.fromEntries(LORDS.map(({ id, of }) => [id, of])), ...Object.fromEntries(Object.entries(KIN_LOOK).map(([id, { of }]) => [id, of])) };
+/** The size and the colours it puts on that shape. */
+export const lookById = (id: string): Pick<Lord, "of" | "size" | "colors"> | undefined => lordById(id) ?? KIN_LOOK[id];
 export const lordById = (id: string): Lord | undefined => LORDS.find((lord) => lord.id === id);
 
 // ---------------------------------------------------------------- the rooms

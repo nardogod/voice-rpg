@@ -11,7 +11,7 @@ import type { GameState, Lang, MaterialId, PlayerState, ZoneId } from "../types"
 /** The rules of the mysteries in content/mysteries.ts: pure steps from one player to the next. */
 export interface Touch { ok: boolean; player: PlayerState; message: string; /** Something opened. */ solved?: boolean }
 
-const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`), ...CASES.map(({ id }) => `case:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "writing" ? [`read:${thing.id}`] : []))]);
+const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", "seen:homeport", ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`), ...CASES.map(({ id }) => `case:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "writing" ? [`read:${thing.id}`] : []))]);
 const PLACE = /^place:[a-z_]+$/;
 const RUNG = /^rung:[0-2]{1,4}$/;
 export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret) || RUNG.test(secret) || (PLACE.test(secret) && Object.hasOwn(PLACES, secret.slice(6)))) : []);
