@@ -45,7 +45,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
         const pressed = keyName(e) ?? "";
         const slot = keys.includes(pressed) ? keys.indexOf(pressed) : keys.indexOf(pressed.replace("shift+", ""));
         if (slot >= 0 && barHand.press) { e.preventDefault(); return barHand.press(slot, true); }
-        const rare = ["z", "x"].indexOf(e.key.toLowerCase());
+        const rare = ["z", "x", "n"].indexOf(e.key.toLowerCase());
         const art = rare >= 0 ? specials(player)[rare] : spokenKit(player)[Number(e.key) - 1];
         if (art) return void runAction({ type: "art", id: art.id, at: mouseSpot() });
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };

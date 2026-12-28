@@ -1,3 +1,4 @@
+import { FORGED, FORGED_LEVELS, FORGED_SLOT, VARIANTS } from "./forged";
 import type { BranchId, DamageElement, Lang } from "../types";
 
 /**
@@ -14,13 +15,14 @@ export type Shape =
   | "self" | "ally";
 
 /** A body the character can take: what it does to blows given and taken, to the legs and to the bite. */
-export type FormId = "wolf" | "bear" | "stag" | "chimera";
+export type FormId = "wolf" | "bear" | "stag" | "chimera" | "colossus";
 export interface Form { look: string; size: number; gives: number; takes: number; pace: number; /** Wait between two bites, their strength beside a plain attack, and their reach. */ swing: number; bite: number; reach?: number; sweep?: boolean; names: Record<Lang, string> }
 export const FORMS: Record<FormId, Form> = {
   wolf: { look: "wolf", size: 1.2, gives: 1.25, takes: 1.05, pace: 1.35, swing: 0.7, bite: 1.2, reach: 1.5, names: { pt: "Lobo", en: "Wolf" } },
   bear: { look: "bear", size: 1.3, gives: 1.1, takes: 0.7, pace: 1, swing: 1, bite: 1.6, reach: 1.5, names: { pt: "Urso", en: "Bear" } },
   stag: { look: "glass_stag", size: 1.15, gives: 1, takes: 0.85, pace: 1.4, swing: 1, bite: 1, names: { pt: "Cervo", en: "Stag" } },
   chimera: { look: "void_hound", size: 1.6, gives: 1.4, takes: 0.7, pace: 1.35, swing: 0.8, bite: 2.2, reach: 2, sweep: true, names: { pt: "Quimera", en: "Chimera" } },
+  colossus: { look: "quarry_golem", size: 1.45, gives: 1.1, takes: 0.5, pace: 0.9, swing: 1.1, bite: 2.5, reach: 2, sweep: true, names: { pt: "Colosso", en: "Colossus" } },
 };
 
 /** What a spell does besides its blow. Numbers are seconds, or a share of the full health. */
@@ -47,6 +49,12 @@ export interface ArtEffects {
   form?: FormId; lasts?: number;
   /** Every other spell is ready again. */
   renew?: number;
+  /** Seconds in which every wound is kept, to be given back around at the end. */
+  vow?: number;
+  /** Ready again if the one it struck dies soon after. */
+  reap?: number;
+  /** Health goes back to its best of the last seconds. */
+  rewind?: number;
 }
 export interface Art {
   id: string;
@@ -282,11 +290,12 @@ export const HEAL_SLOT = 8;
 export const VITA: Art = { id: "vita", branch: null, slot: HEAL_SLOT, pick: 0, name: "Vita", shape: "self", reach: 0, power: 0, wait: 6, fx: { heal: 0.24 }, color: "#6fe08a", element: "holy", text: { pt: "Cura. Não atrapalha as magias de ataque.", en: "Heals. It never gets in the way of attack spells." } };
 
 // ---------------------------------------------------------------- spells of no trail
+export { FORGED_SLOT };
 
 /** Two more keys: what gold buys from the Spell Master, and what only a quest teaches. Any calling, one of each at a time. */
 export const SOLD_SLOT = 9;
 export const LEGEND_SLOT = 10;
-export interface Special { art: Art; level: number; /** Price, or the quest that teaches it. */ gold?: number; quest?: string }
+export interface Special { art: Art; level: number; /** Price, or the quest that teaches it. */ gold?: number; quest?: string; /** Written by the character (player/scribe.ts). */ forged?: boolean }
 const special = (id: string, slot: number, pick: number, level: number, from: { gold: number } | { quest: string }, name: string, shape: Shape, reach: number, power: number, wait: number, fx: ArtEffects, color: string, element: DamageElement, pt: string, en: string): Special =>
   ({ level, ...from, art: { id, branch: null, slot, pick, name, shape, reach, power, wait, fx, color, element, text: { pt, en } } });
 export const SPECIALS: Special[] = [
@@ -297,10 +306,16 @@ export const SPECIALS: Special[] = [
   special("legend_draco", LEGEND_SLOT, 0, 14, { quest: "last_egg" }, "Draco", "ally", 0, 0.42, 80, { pet: "dragon", n: 1, splash: 1 }, "#ff7a2c", "fire", "Um dragão luta por você até cair. O sopro queima todos em volta do alvo.", "A dragon fights for you until it falls. Its breath burns everybody around the target."),
   special("legend_leviathan", LEGEND_SLOT, 1, 20, { quest: "leviathan" }, "Leviatã", "cone", 9, 5.5, 75, { stun: 1.5, slow: 1 }, "#3fb8e8", "ice", "O mar inteiro passa por onde você olha.", "The whole sea passes where you look."),
   special("legend_eternity", LEGEND_SLOT, 2, 25, { quest: "stopped_hour" }, "Eternidade", "around", 9, 1.6, 90, { stun: 4.5, mark: 1, next: 1 }, "#d8c0ff", "energy", "O tempo para para todos, menos para você, por quase 5 segundos.", "Time stops for everybody but you, for almost 5 seconds."),
+  ...FORGED.map((art) => ({ art, level: FORGED_LEVELS[art.pick], forged: true })),
 ];
-export const specialOf = (id: string): Special | undefined => SPECIALS.find(({ art }) => art.id === id);
+const byId = new Map(SPECIALS.map((entry) => [entry.art.id, entry]));
+const wordOf = new Map(VARIANTS.map(({ id, branch }) => [id, id.slice(0, -branch!.length - 1)]));
+/** What was bought is the word; what comes out of it depends on who says it. */
+export const baseOf = (id: string): string => wordOf.get(id) ?? id;
+export const variantOf = (id: string, branch: BranchId): string => (wordOf.has(`${id}_${branch}`) ? `${id}_${branch}` : id);
+export const specialOf = (id: string): Special | undefined => byId.get(baseOf(id));
 
-export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, VITA, ...SPECIALS.map(({ art }) => art)].map((entry) => [entry.id, entry]));
+export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, VITA, ...VARIANTS, ...SPECIALS.map(({ art }) => art)].map((entry) => [entry.id, entry]));
 export const artsOf = (branch: BranchId): Art[] => LIST.filter((entry) => entry.branch === branch);
 
 /** The order of the bar, by the level at which each place opens. */
@@ -309,7 +324,7 @@ export const PLACES = [0, 4, 1, 5, 2, 6, 3, 7] as const;
 export const OPENS = [1, 3, 6, 10, 2, 5, 8, 16] as const;
 export const opensAt = (entry: Art): number => (entry.slot >= HEAL_SLOT ? (specialOf(entry.id)?.level ?? 1) : OPENS[entry.slot]);
 /** Share of the full mana that a spell of each place takes. */
-export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.06, 0.16, 0.2] as const;
+export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.06, 0.16, 0.2, 0.18] as const;
 /** The two spells of each trail that shake the screen. */
 export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7 || entry.slot >= SOLD_SLOT;
 

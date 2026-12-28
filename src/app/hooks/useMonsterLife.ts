@@ -1,6 +1,7 @@
 import { WORLD_LORDS } from "../../game/content/depths";
 import { celebrate, champions, surpriseOf, worthOf } from "../../game/battle/wonders";
 import { spendRest } from "../../game/player/daily";
+import { reagentDrops } from "../../game/player/scribe";
 import { noteKill } from "../../game/player/ledger";
 import { leaveCarcass, underSkin } from "../../game/player/carcass";
 import { addPiece } from "../../game/adventure/explore";
@@ -131,6 +132,9 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     const taught = lessonText(player, tpl.xp, curLang);
     if (taught) lootLines.push(`${curLang === "pt" ? "Maestria" : "Mastery"}: ${taught}.`);
 
+    const reagents = reagentDrops(player, tpl.id, curLang);
+    player = reagents.player;
+    lootLines.push(...reagents.lines);
     const haul: Haul["items"] = [];
     for (const { itemId, qty, chance } of mine.items) {
       const item = ITEMS[itemId];

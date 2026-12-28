@@ -80,7 +80,7 @@ export function SkillsWindow({
   onArts: (picks: (number | undefined)[]) => void;
   onRank: (id: string) => void;
   onReset: () => void;
-  onSpecial: (id: string, buy: boolean) => void;
+  onSpecial: (id: string, how: "buy" | "wear" | "write") => void;
   onTraits: (traits: Traits) => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {

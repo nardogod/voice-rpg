@@ -1,4 +1,4 @@
-import { SPECIALS, artsOf, VITA, type Art } from "../battle/arts";
+import { ARTS, SPECIALS, artsOf, VITA, variantOf, type Art } from "../battle/arts";
 import { soundKey } from "./powerWords";
 import type { BranchId } from "../types";
 
@@ -24,7 +24,7 @@ export function hearArt(text: string, branch: BranchId, loose = false): Art | nu
   const said = text.trim().replace(/^(?:lan[cç]ar|conjurar|usar|cast|use)\s+/i, "");
   const words = said.split(/\s+/).filter(Boolean);
   if (words.length === 0 || words.length > 3) return null;
-  const list = [...artsOf(branch), VITA, ...SPECIALS.map(({ art }) => art)];
+  const list = [...artsOf(branch), VITA, ...SPECIALS.flatMap(({ art }) => (art.branch && art.branch !== branch ? [] : [ARTS[variantOf(art.id, branch)]]))];
   const heard = [said, ...(words.every((word) => soundKey(word) === soundKey(words[0])) ? [words[0]] : [])].map(soundKey);
   const exact = list.find((art) => [art.name, ...(HEARD[art.name] ?? [])].some((name) => heard.includes(soundKey(name))));
   if (exact || !loose || words.length > 1) return exact ?? null;

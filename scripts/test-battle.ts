@@ -1,4 +1,4 @@
-import { ARTS, FORMS, MAX_RANK, SPECIALS, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
+import { ARTS, FORMS, MAX_RANK, SPECIALS, variantOf, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
 import { GRIPS } from "../src/game/battle/ways.ts";
 import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
@@ -26,7 +26,7 @@ const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed +=
 const CLASSES = Object.keys(BRANCHES) as BranchId[];
 
 // The book
-check(Object.keys(ARTS).length === 200 && SPECIALS.length === 7 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
+check(Object.keys(ARTS).length === 200 + 28 + 24 && SPECIALS.length === 7 + 24 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
 check(CLASSES.every((id) => STYLES[id].pt.length === 3 && artsOf(id).every((art) => PAINTED.includes(art.id))) && [...SPECIALS.map(({ art }) => art.id), "vita"].every((id) => PAINTED.includes(id)), "every spell has a painted picture of its own", CLASSES.flatMap((id) => artsOf(id)).filter((art) => !PAINTED.includes(art.id)).map((art) => art.id));
 const at1 = hero("elemental", 1, 0, false);
 check(kit(at1).map((art) => art?.name ?? "").join() === "Flama,,,,,,,,Vita" && kit({ ...at1, level: 16 }).every(Boolean) && kit({ ...at1, level: 2 }).filter(Boolean).length === 3, "the places open with the levels, the bar in order", kit(at1).map((art) => art?.name));
@@ -69,22 +69,33 @@ for (const branch of CLASSES) {
 // Rare and legendary: only for who has them, on two keys of their own
 {
   const wrong: string[] = [];
-  const base = scene("guardian", [["orc", 1, 0], ["wolf", 2, 1]], 26);
-  for (const { art } of SPECIALS) {
+  let count = 0;
+  for (const branch of CLASSES) {
+  const base = scene(branch, [["orc", 1, 0], ["wolf", 2, 1]], 30);
+  for (const { art: word } of SPECIALS) {
+    if (word.branch && word.branch !== branch) continue;
+    count += 1;
+    const art = ARTS[variantOf(word.id, branch)];
     const bare = { ...base, player: { ...base.player, hp: Math.round(base.player.maxHp / 2), mana: 999, maxMana: 999 } };
     if (cast(bare, art.id, 1000, env).ok) wrong.push(`${art.id} without having it`);
-    const player = withSpecial(bare.player, art.id);
+    const player = withSpecial(bare.player, word.id);
     if (specials(player).filter(Boolean).length !== 1 || specials({ ...player, level: 1 }).some(Boolean)) wrong.push(`${art.id} is not on its key`);
-    const shot = cast(aimAt({ ...bare, player, battle: { ...battleOf(bare), ready: { guardian_00: 99999 } } }, "f0", 1000, env).state, art.id, 1000, env);
+    const first = `${branch}_00`;
+    const shot = cast(aimAt({ ...bare, player, battle: { ...battleOf(bare), past: [bare.player.maxHp], ready: { [first]: 99999 } } }, "f0", 1000, env).state, art.id, 1000, env);
     if (!shot.ok) { wrong.push(`${art.id}: ${shot.why}`); continue; }
-    const later = run(shot.state, 1100, 4000);
-    if (art.fx.renew ? "guardian_00" in battleOf(shot.state).ready : art.power > 0 ? ![...shot.out, ...later.out].some((e) => e.kind === "burst" && e.art === art.id) : later.s.player.hp <= bare.player.hp) wrong.push(`${art.id} does nothing`);
-    if (!battleOf(shot.state).ready[art.id]) wrong.push(`${art.id} has no wait`);
+    const later = run(shot.state, 1100, 6500);
+    const { buffs, form } = battleOf(shot.state);
+    const works = art.fx.renew ? !(first in battleOf(shot.state).ready) : art.power > 0 ? [...shot.out, ...later.out].some((e) => e.kind === "burst" && e.art === art.id) : art.fx.form ? form !== undefined : art.fx.vow ? later.out.some((e) => e.kind === "burst" && e.size === 3) : art.fx.rage ? (buffs.rage ?? 0) > 1000 : later.s.player.hp > bare.player.hp;
+    if (!works) wrong.push(`${art.id} does nothing`);
+    if (!battleOf(shot.state).ready[art.id] && !art.fx.reap) wrong.push(`${art.id} has no wait`);
   }
-  check(wrong.length === 0, "four spells to buy and three to earn, all of them work", wrong);
+  }
+  check(count === 8 * 10, "ten spells of no trail for each calling", count);
+  check(wrong.length === 0, "four to buy, three to earn and three to write, and all of them work", wrong);
+  const base = scene("guardian", [["orc", 1, 0]], 26);
   const two = withSpecial(withSpecial(withSpecial(base.player, "sold_twin"), "sold_nova"), "legend_draco");
-  check(two.progress.owned?.length === 3 && specials(two).map((art) => art?.id).join() === "sold_nova,legend_draco" && sanitizeProgress(JSON.parse(JSON.stringify(two.progress))).worn?.join() === two.progress.worn?.join(), "one of each kind at a time, and it is saved", two.progress.worn);
-  check(SPECIALS.every(({ gold, quest }) => (gold ? gold >= 8000 : QUESTS.some((entry) => entry.id === quest && entry.reward.art))), "dear, or from a quest");
+  check(two.progress.owned?.length === 3 && specials(two).map((art) => art?.id).join() === "sold_nova_guardian,legend_draco," && sanitizeProgress(JSON.parse(JSON.stringify(two.progress))).worn?.join() === two.progress.worn?.join(), "one of each kind at a time, and it is saved", two.progress.worn);
+  check(SPECIALS.every(({ gold, quest, forged }) => (forged ? true : gold ? gold >= 8000 : QUESTS.some((entry) => entry.id === quest && entry.reward.art))), "dear, or from a quest");
 }
 // The Naturalist: other bodies, and beasts at his side
 {
@@ -93,7 +104,7 @@ for (const branch of CLASSES) {
   check(formOf(battleOf(wolf), 1500)?.look === "wolf" && formOf(battleOf(wolf), 99999) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf for a while, and quicker");
   const bitten = run(aimAt(wolf, "f0", 1000, env).state, 1000, 3000);
   check(Math.max(Math.abs(bitten.s.player.x - bitten.s.monsters[0].x), Math.abs(bitten.s.player.y - bitten.s.monsters[0].y)) <= 1, "a beast goes up to its prey");
-  check(battleOf(cast(wolf, "naturalist_21", 1200, env).state).form?.id === "bear" && Object.keys(FORMS).length === 4, "one body at a time");
+  check(battleOf(cast(wolf, "naturalist_21", 1200, env).state).form?.id === "bear" && Object.keys(FORMS).length === 5, "one body at a time");
   let pack = cast(wild(2), "naturalist_42", 1000, env).state;
   pack = cast(pack, "naturalist_32", 3000, env).state;
   check(battleOf(pack).pets.length === 4 && battleOf(cast(cast({ ...pack, player: { ...pack.player } }, "naturalist_72", 5000, env).state, "naturalist_62", 7000, env).state).pets.length === 4, "the pack grows, up to four", battleOf(pack).pets.length);
@@ -118,7 +129,7 @@ for (const branch of CLASSES) {
   check((battleOf(plain).ready.elemental_00 ?? 0) > 1000 && battleOf(echoed).ready.elemental_00 === 1000 && echoed.player.mana > plain.player.mana, "an echo gives back the wait and the mana", [battleOf(plain).ready, battleOf(echoed).ready]);
   // The reflection of Gêmeo is the exception: three minutes, in a fight or at rest.
   const mirror = alone(wild(2));
-  const twin = cast({ ...mirror, player: { ...mirror.player, progress: { ...mirror.player.progress, owned: ["sold_twin"], worn: ["sold_twin"] } } }, "sold_twin", 1000, env).state;
+  const twin = cast({ ...mirror, player: { ...mirror.player, progress: { ...mirror.player.progress, owned: ["sold_twin"], worn: ["sold_twin"] } } }, "sold_twin_naturalist", 1000, env).state;
   check(battleOf(twin).pets.length === 1 && battleOf(run(twin, 1100, 178_000).s).pets.length === 1 && battleOf(run(twin, 1100, 182_000).s).pets.length === 0, "a reflection stays three minutes", battleOf(twin).pets);
   const pup = run(cast(aimAt(wild(2), "f0", 1000, env).state, "naturalist_02", 1000, env).state, 1100, 1500);
   check(battleOf(pup.s).pets.length === 1 && battleOf(pup.s).pets[0].young === true, "Presa calls a young wolf for whoever has no beast");

@@ -1,4 +1,5 @@
 import { DRAW2 } from "./artIcons2";
+import { DRAW3 } from "./artIcons3";
 import { ARTS } from "../battle/arts";
 
 /**
@@ -113,6 +114,7 @@ const Q = Math.PI / 4;
 
 const DRAW: Record<string, (b: Brush) => void> = {
   ...DRAW2,
+  ...DRAW3,
   // Guardian
   guardian_00: (b) => b.cracks(50, 76, 0.9).hammer(47, 44, 0.98, 0.5, "#e6d6a8").glow(66, 24, 20, "#ffd45a", 0.6).sparks(9, 3),
   guardian_01: (b) => b.glow(50, 44, 46, "#fff0a8", 0.7).sword(50, 48, 1.02, 0, "#fff3c4").sparks(12, 5),

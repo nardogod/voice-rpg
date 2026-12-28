@@ -10,7 +10,7 @@ import { ItemIcon } from "../art/icons";
 import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
 
-const KEYS: Record<number, string> = { 9: "Z", 10: "X" };
+const KEYS: Record<number, string> = { 9: "Z", 10: "X", 11: "N" };
 /** The nine keys of the free combat, with the wait of each one winding down over its picture. */
 export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: { game: GameState; lang: Lang; onCast: (id: string) => void; onAim: (id: string | null) => void; onBook: () => void; onChase: () => void; onGuard: () => void }) {
   const pt = lang === "pt";

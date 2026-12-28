@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Art } from "../battle/arts";
+import { castForged, fallForged, isForged, landForged, stayForged } from "./forgedFx";
 import type { Magic } from "./magic";
 import type { Spray } from "./sparks";
 
@@ -36,6 +37,7 @@ const SKULL = [...Array.from({ length: 22 }, (_, i) => { const t = (i / 22) * TA
 
 /** The moment it leaves the hand. */
 export function castNew(m: Magic, art: Art, x: number, z: number, to: Vec | null, angle: number): void {
+  if (isForged(art)) return castForged(m, art, x, z, to, angle);
   const k = kit(m, art, x, z, angle);
   const { shapes, reach, color, fx, fz, spray, along, ringOf, spread, aura, draw, me } = k;
   const cut = (tint: string, r: number, span: number, o: { life?: number; y?: number; tilt?: number; back?: boolean; power?: number } = {}) => shapes.cut(x, o.y ?? 0.7, z, angle, r, span, tint, o.life ?? 0.32, o.power ?? 1.6, o.tilt ?? 0, o.back);
@@ -127,6 +129,7 @@ export function castNew(m: Magic, art: Art, x: number, z: number, to: Vec | null
 
 /** Between the cast and the blow, for what comes from the sky or from below. */
 export function fallNew(m: Magic, art: Art, x: number, z: number, ms: number): void {
+  if (isForged(art)) return fallForged(m, art, x, z, ms);
   const k = kit(m, art, x, z);
   const { shapes, reach, color, spray, ringOf, spread } = k;
   const s = ms / 1000;
@@ -145,6 +148,7 @@ export function fallNew(m: Magic, art: Art, x: number, z: number, ms: number): v
 }
 
 export function landNew(m: Magic, art: Art, x: number, z: number): void {
+  if (isForged(art)) return landForged(m, art, x, z);
   const { shapes, reach, spray, ringOf, spread } = kit(m, art, x, z);
   switch (art.id) {
     case "guardian_71": case "classic_72": m.quake(0.5); shapes.beam(x, z, reach * 1.5, 12, "#ffe9a0", 1.2, 1.6); shapes.beam(x, z, reach * 0.6, 12, "#ffffff", 0.9, 1.8); for (let i = 0; i < 4; i += 1) shapes.after(i * 0.09, () => shapes.ring(x, z, reach * (0.5 + i * 0.25), i % 2 ? "#ffffff" : "#ffc83a", 0.7, 1.6)); shapes.mark("scorch", x, z, reach, "", 3, {}); spray("streak", 90, { wide: reach, up: 6, life: 1, size: 0.9, aim: true, color: "#ffffff", color2: "#ffb82a" }); spray("feather", 26, { at: [x, 4, z], wide: reach, up: -1, life: 2, size: 0.4, spin: 2, color: "#ffffff" }); m.light(x, z, 10, "#ffe9a0", 1400, 2); break;
@@ -183,6 +187,7 @@ export function strikeNew(m: Magic, art: Art, x: number, z: number): void {
 
 /** What stays on the ground. `some(n)` sprays n a second, `beat` runs something every so often in a random spot. */
 export function stayNew(m: Magic, art: Art, x: number, z: number, first: boolean, left: number, some: (n: number, s: Omit<Spray, "n">) => void, beat: (seconds: number, make: (px: number, pz: number) => void) => void, walker?: { x: number; z: number }): void {
+  if (isForged(art)) return stayForged(m, art, x, z, first, left, some, beat, walker);
   const { shapes, reach, ringOf } = kit(m, art, x, z);
   const at: P3 = [x, 0.05, z];
   switch (art.id) {

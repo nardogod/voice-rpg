@@ -1,6 +1,6 @@
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
-import { ARTS, MAX_RANK, RANK_COST, STYLES, specialOf, trailArts } from "../../game/battle/arts";
+import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, STYLES, specialOf, trailArts } from "../../game/battle/arts";
 import { aimAt, cast, nextTarget, type Happening } from "../../game/battle/engine";
 import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
@@ -14,6 +14,7 @@ import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells
 import { playBlockedSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playUiSfx } from "../../game/audio/sfx";
 import { isCityZone } from "../../game/helpers";
 import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
+import { writeSpell } from "../../game/player/scribe";
 import { withSpecial } from "../../game/battle/state";
 import type { GameState } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
@@ -59,7 +60,7 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   if (!art) return prev;
   if (art.branch && art.branch !== prev.player.branch) return no(ctx, `${art.name} é de outra classe.`, `${art.name} belongs to another calling.`);
   if (prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
-  if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(id) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(id) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
+  if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
   const lines: string[] = [];
   const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point), spoken);
   if (why) return no(ctx, why, why);
@@ -113,7 +114,8 @@ export function buySpecial(ctx: ActionContext, id: string): GameState {
   const deal = specialOf(id);
   if (!deal?.gold) return prev;
   const { player } = prev;
-  const { art, gold, level } = deal;
+  const { gold, level } = deal;
+  const art = ARTS[variantOf(id, player.branch)];
   if (player.progress.owned?.includes(id)) return no(ctx, `Você já tem ${art.name}.`, `You already have ${art.name}.`);
   if (!isCityZone(player.x, player.y)) return no(ctx, "Só o Mestre de Magias, na cidade, ensina isso.", "Only the Spell Master, in the city, teaches that.");
   if (player.level < level) return no(ctx, `${art.name} pede nível ${level}.`, `${art.name} needs level ${level}.`);
@@ -123,12 +125,22 @@ export function buySpecial(ctx: ActionContext, id: string): GameState {
   ctx.queueSfx(playSkillUpSfx);
   return { ...prev, player: withSpecial(paid, id), logs: ctx.addLog(prev.logs, "loot", ctx.spoken), nextLogId: ctx.logId };
 }
+/** Writes a spell of one's own, in the city, with what was gathered for it. */
+export function writeSpecial(ctx: ActionContext, id: string): GameState {
+  const { prev } = ctx;
+  if (fighting(prev)) return no(ctx, "Termine a luta antes.", "Finish the fight first.");
+  const written = writeSpell(prev.player, id, isCityZone(prev.player.x, prev.player.y), ctx.curLang);
+  if (!written.ok) return no(ctx, written.message, written.message);
+  ctx.spoken = written.message;
+  ctx.queueSfx(playSkillUpSfx);
+  return { ...prev, player: written.player, logs: ctx.addLog(prev.logs, "loot", written.message), nextLogId: ctx.logId };
+}
 /** Changes which one is on the key. */
 export function wearSpecial(ctx: ActionContext, id: string): GameState {
   const { prev } = ctx;
   if (!prev.player.progress.owned?.includes(id)) return no(ctx, "Você ainda não tem essa magia.", "You do not have that spell yet.");
   if (fighting(prev)) return no(ctx, "Termine a luta antes.", "Finish the fight first.");
-  ctx.spoken = ctx.curLang === "pt" ? `${ARTS[id].name} em uso.` : `${ARTS[id].name} in use.`;
+  ctx.spoken = ctx.curLang === "pt" ? `${ARTS[variantOf(id, prev.player.branch)].name} em uso.` : `${ARTS[variantOf(id, prev.player.branch)].name} in use.`;
   ctx.queueSfx(playUiSfx);
   return { ...prev, player: withSpecial(prev.player, id), logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }

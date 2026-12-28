@@ -221,6 +221,7 @@ function withOldLoad(materials: ProgressState["materials"], load: unknown): Prog
   return all;
 }
 
+const isReagentName = (id: string): boolean => /^[a-z_]{4,20}$/.test(id);
 const names = (raw: unknown, most: number): string[] => (Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string" && id.length < 40))].slice(0, most) : []);
 
 /** The trail of spells. Whoever mixed styles before goes on with the one they used most. */
@@ -242,8 +243,8 @@ function sanitizeArts({ arts, path, ranks }: Partial<ProgressState>): Pick<Progr
 }
 
 function sanitizeSpecials({ owned, worn }: Partial<ProgressState>): Pick<ProgressState, "owned" | "worn"> {
-  const mine = names(owned, 20).filter((id) => specialOf(id));
-  return mine.length > 0 ? { owned: mine, worn: names(worn, 4).filter((id) => mine.includes(id)) } : {};
+  const mine = names(owned, 60).filter((id) => specialOf(id));
+  return mine.length > 0 ? { owned: mine, worn: names(worn, 6).filter((id) => mine.includes(id)) } : {};
 }
 
 export function sanitizeProgress(raw: unknown): ProgressState {
@@ -288,6 +289,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...sanitizeArts(source),
     ...sanitizeSpecials(source),
+    ...filled("reagents", pick(source.reagents, isReagentName, 99)),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
     ...(sanitizeBar(source.bar) ? { bar: sanitizeBar(source.bar) } : {}),

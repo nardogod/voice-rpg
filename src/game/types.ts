@@ -643,6 +643,8 @@ export interface ProgressState {
   ranks?: Record<string, number>;
   /** Spells of no trail: those the character has, and the one on each of the two keys. */
   owned?: string[];
+  /** Ingredients gathered for the spells this character writes (player/scribe.ts). */
+  reagents?: Partial<Record<string, number>>;
   worn?: string[];
   /** The character stands still in a fight and does not walk after the target. */
   stand?: boolean;
@@ -904,6 +906,7 @@ export type GameAction =
   | { type: "art"; id: string; at?: { x: number; y: number }; /** Said out loud. */ spoken?: boolean }
   | { type: "art_rank"; id: string }
   | { type: "special_buy"; id: string }
+  | { type: "special_write"; id: string }
   | { type: "special_wear"; id: string }
   | { type: "art_reset" }
   | { type: "traits"; traits: Traits }

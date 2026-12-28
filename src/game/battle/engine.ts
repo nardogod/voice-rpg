@@ -70,7 +70,7 @@ const SHADE_BACK = 6000;
 const MANY = new Set(["cone", "line", "around", "rain", "zone", "chain"]);
 const ALONE = new Set(["one", "rush"]);
 /** The health of an ally beside that of who called it, and what a blow takes from the hardest of them. */
-const BODIES: Record<string, number> = { bear: 0.7, dragon: 1.2, me: 0.7, mute_wraith: 0.45, vault_bat: 0.35, wolf: 0.45 };
+const BODIES: Record<string, number> = { bear: 0.7, dragon: 1.2, me: 0.7, mute_wraith: 0.45, vault_bat: 0.35, wolf: 0.45, quarry_golem: 1.2, skeleton: 0.4, living_lantern: 0.5, glass_stag: 0.65, dune_harpy: 0.65, reed_stalker: 0.55 };
 const BITE = 0.17;
 /** The wolf that comes when somebody without beasts points at a prey, and the share of a grown one's bite. */
 const PUP = "naturalist_42";
@@ -185,6 +185,7 @@ class Round {
       return much;
     }
     this.tell({ kind: "burst", x: monster.x, y: monster.y, element, color: "#d8c8b0", size: 1 });
+    if (mind.reap && mind.reap.until > this.now) { this.b.ready[mind.reap.art] = this.now; this.number(this.p, this.env.lang === "pt" ? "De novo!" : "Again!", "#ffe08a"); }
     this.wayKill(monster, mind);
     this.buried(uid, mind);
     this.fallen(monster);
@@ -274,6 +275,7 @@ class Round {
     if (fx.exec && monster.hp < monster.maxHp * 0.35) raw *= 2;
     if (art.power > 0 && art.shape !== "rush" && this.on("next")) { raw *= 2; this.b.buffs.next = 0; }
     if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4; mind.dot = undefined; }
+    if (fx.reap) mind.reap = { art: art.id, until: this.now + 3000 };
     const done = raw > 0 ? this.harm(uid, raw, art.element, false, false, !own, crit) : 0;
     const sips = (fx.drain ? 0.22 : 0) + perkSum(this.p, "leech") / 100;
     if (sips > 0 && done > 0) this.gulp(done * sips);
@@ -357,6 +359,7 @@ class Round {
     if (hp <= 0 && this.on("undying")) hp = 1;
     this.number(p, much, "#ff6a5a", uid === null ? "venom" : "mine");
     this.tell({ kind: "sound", what: "hurt" });
+    if (this.b.vow && this.b.vow.until > this.now) this.b.vow.hurt += much;
     this.hero({ hp: Math.max(0, hp), ...(p.overheal ? { overheal: p.overheal - grey } : {}) });
     // The breath that a master of armour keeps for the worst moment.
     const ward = hp > 0 && hp < p.maxHp * 0.3 && (this.b.ward ?? 0) <= this.now ? perkSum(p, "ward") : 0;
@@ -571,6 +574,8 @@ function own(r: Round, art: Art, focus?: string): void {
   for (const buff of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "might", "aegis", "flow"] as const) if (fx[buff]) r.b.buffs[buff] = Math.max(r.b.buffs[buff] ?? 0, r.now + fx[buff]! * 1000 * longer(r));
   if (fx.next) r.b.buffs.next = r.now + 6000;
   if (fx.form) { r.b.form = { id: fx.form, until: r.now + (fx.lasts ?? 10) * 1000 * longer(r) }; r.tell({ kind: "burst", x: r.p.x, y: r.p.y, element: "earth", color: art.color, size: 2 }); }
+  if (fx.vow) r.b.vow = { until: r.now + fx.vow * 1000, hurt: 0 };
+  if (fx.rewind) { const best = Math.max(r.p.hp, ...(r.b.past ?? [])); const got = best - r.p.hp; if (got > 0) r.hero({ hp: Math.min(r.p.maxHp, best) }); r.number(r.p, Math.max(0, got), "#6fe08a", "heal"); }
   if (fx.renew) r.b.ready = Object.fromEntries(Object.entries(r.b.ready).filter(([id]) => ARTS[id]?.slot > HEAL_SLOT));
   // The beasts drink from the same well.
   if (art.slot === HEAL_SLOT && trailArts(r.p.branch, trailOf(r.p)).some((entry) => entry.fx.kin)) for (const pet of r.b.pets) { pet.hp = Math.min(pet.maxHp, pet.hp + Math.round(pet.maxHp * 0.3)); }
@@ -610,6 +615,7 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
   // What the player feels
   if (b.tick <= now) {
     b.tick = now + 1000;
+    b.past = [r.p.hp, ...(b.past ?? [])].slice(0, 6);
     // Out of a fight the allies lick their wounds.
     if (Object.keys(b.foes).length === 0) for (const pet of b.pets) pet.hp = Math.min(pet.maxHp, pet.hp + Math.ceil(pet.maxHp * 0.05));
     if (r.on("regen")) r.heal(0.045, true);
@@ -618,6 +624,14 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
     const calmly = perkSum(r.p, "regen");
     b.mend = ((b.mend ?? 0) + 1) % MEND_EVERY;
     if (calmly > 0 && b.mend === 0 && r.p.hp < r.p.maxHp) r.hero({ hp: Math.min(r.p.maxHp, r.p.hp + Math.max(1, Math.round((r.p.maxHp * calmly) / 100))) });
+  }
+  if (b.vow && b.vow.until <= now) {
+    const { hurt } = b.vow;
+    b.vow = undefined;
+    r.tell({ kind: "burst", x: r.p.x, y: r.p.y, element: "holy", color: "#ffe08a", size: 3 });
+    r.tell({ kind: "ground", shape: "around", x: r.p.x, y: r.p.y, reach: 4.5, angle: 0, color: "#ffd98a", ms: 400 });
+    // Twice what was taken, in the measure of what this character can do.
+    for (const m of r.around(r.p, 4.7)) r.harm(m.uid, unitOf(r.p) * spellForce(r.p) * SPELL_WEIGHT * (1 + Math.min(8, (16 * hurt) / r.p.maxHp)), "holy");
   }
   if (hasRule(r.p, "stars") && Object.keys(b.foes).length > 0 && (b.sky ?? 0) <= now) {
     if (b.sky) r.ember(r.p, 1.4, 0.16, 1100);
@@ -817,7 +831,7 @@ function runPet(r: Round, pet: Pet): void {
   const { now } = r;
   // It follows one trail of spells, like whoever called it.
   const own = ARTS[pet.art];
-  if (own.branch && (own.branch !== r.p.branch || own.pick !== trailOf(r.p))) { r.b.pets = r.b.pets.filter((entry) => entry.id !== pet.id); return; }
+  if (own.branch && own.slot < HEAL_SLOT && (own.branch !== r.p.branch || own.pick !== trailOf(r.p))) { r.b.pets = r.b.pets.filter((entry) => entry.id !== pet.id); return; }
   if (pet.until !== undefined && pet.until <= now) {
     r.b.pets = r.b.pets.filter((entry) => entry.id !== pet.id);
     r.tell({ kind: "burst", x: pet.x, y: pet.y, element: "ice", color: "#a8e0ff", size: 2 });
@@ -846,7 +860,7 @@ function runPet(r: Round, pet: Pet): void {
     pet.leap = undefined;
     r.strike(foe.uid, art, (leaps ? 2 : 1) * (pet.young ? YOUNG : 1));
     // A bear holds what it bites.
-    if (pet.look === "bear") { const mind = r.b.foes[foe.uid]; if (mind) mind.bait = { id: pet.id, until: now + 3000 }; }
+    if (pet.look === "bear" || pet.look === "quarry_golem") { const mind = r.b.foes[foe.uid]; if (mind) mind.bait = { id: pet.id, until: now + 3000 }; }
     // The others are bitten back now and then, and the great ones are harder to fool.
     else { const mind = r.b.foes[foe.uid]; if (mind && !mind.bait && r.env.random() < (MONSTERS[foe.templateId].boss ? 0.08 : 0.2)) mind.bait = { id: pet.id, until: now + 2500 }; else if (mind?.bait && mind.bait.until <= now) mind.bait = undefined; }
   } else if (pet.step <= now) {

@@ -2,7 +2,7 @@ import type { Act } from "./acts";
 import type { Tempo } from "./tempo";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
-import { ARTS, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, type Art, type Form, type FormId } from "./arts";
+import { ARTS, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, type Art, type Form, type FormId } from "./arts";
 import type { GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
@@ -24,6 +24,8 @@ export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison o
   acts?: number;
   /** Deaths of its own it has seen, under the rule of the grudge. */
   grudge?: number;
+  /** The spell that is ready again if it dies before then. */
+  reap?: { art: string; until: number };
   /** An ally that holds its attention. */
   bait?: { id: string; until: number };
 }
@@ -59,6 +61,9 @@ export interface Battle {
   spoken?: boolean;
   /** The next star of a broken sky. */
   sky?: number;
+  /** Wounds kept for the oath, and the health of the last seconds. */
+  vow?: { until: number; hurt: number };
+  past?: number[];
   swing: number;
   step: number;
   sip: number;
@@ -104,10 +109,10 @@ export function kit(player: PlayerState): (Art | null)[] {
   return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) ? artFor(player, art.id) : null));
 }
 /** The spells of no trail: what was bought, and what a quest taught. */
-export function specials(player: PlayerState): [sold: Art | null, legend: Art | null] {
+export function specials(player: PlayerState): [sold: Art | null, legend: Art | null, written: Art | null] {
   const { owned = [], worn = [] } = player.progress ?? {};
-  const pick = (slot: number) => { const id = worn.find((entry) => ARTS[entry]?.slot === slot && owned.includes(entry)); return id && player.level >= opensAt(ARTS[id]) ? ARTS[id] : null; };
-  return [pick(SOLD_SLOT), pick(LEGEND_SLOT)];
+  const pick = (slot: number) => { const id = worn.find((entry) => ARTS[entry]?.slot === slot && owned.includes(entry)); const own = id && variantOf(id, player.branch); return own && player.level >= opensAt(ARTS[own]) && (slot !== FORGED_SLOT || ARTS[own].branch === player.branch) ? ARTS[own] : null; };
+  return [pick(SOLD_SLOT), pick(LEGEND_SLOT), pick(FORGED_SLOT)];
 }
 /** Learned, and on its key: one of each kind at a time. */
 export function withSpecial(player: PlayerState, id: string): PlayerState {

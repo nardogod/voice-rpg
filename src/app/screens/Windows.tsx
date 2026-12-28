@@ -108,7 +108,7 @@ export function Windows({ app }: { app: App }) {
           onTraits={(traits) => setSkillsNotice(runAction({ type: "traits", traits }))}
           fighting={Object.keys(game.battle?.foes ?? {}).length > 0}
           onArts={(picks) => setSkillsNotice(runAction({ type: "set_arts", picks }))}
-          onSpecial={(id, buy) => setSkillsNotice(runAction({ type: buy ? "special_buy" : "special_wear", id }))}
+          onSpecial={(id, how) => setSkillsNotice(runAction({ type: `special_${how}`, id }))}
           onRank={(id) => setSkillsNotice(runAction({ type: "art_rank", id }))}
           onReset={() => setSkillsNotice(runAction({ type: "art_reset" }))}
           onLearn={(spell) => {

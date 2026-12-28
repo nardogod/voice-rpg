@@ -2,6 +2,7 @@ import { atPeace } from "./battle";
 import { fighting } from "../../game/battle/state";
 import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
 import { applySharedXp } from "../../game/online/multiplayer";
+import { reagentDrops } from "../../game/player/scribe";
 import { gradeFor, openGrade } from "../../game/adventure/grades";
 import { payOf } from "../../game/combat/might";
 import { doorBeside, dungeonOf, enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
@@ -69,9 +70,10 @@ export function friendStruck(ctx: ActionContext, action: ActionOf<"crawl_fallen"
   const tpl = MONSTERS[monster.templateId];
   const xp = Math.round(tpl.xp * payOf(monster));
   const shared = applySharedXp(prev.player, xp);
-  const fallen = fallenFor(shared.player, monster, curLang);
+  const reagents = reagentDrops(shared.player, monster.templateId, curLang);
+  const fallen = fallenFor(reagents.player, monster, curLang);
   if (shared.leveledUp) ctx.app.presentLevelUp(fallen.player, shared.fromLevel, shared.toLevel, curLang);
-  const text = [curLang === "pt" ? `${tpl.namePt} caiu! +${xp} XP.` : `${tpl.name} is down! +${xp} XP.`, ...fallen.lines].join(" ");
+  const text = [curLang === "pt" ? `${tpl.namePt} caiu! +${xp} XP.` : `${tpl.name} is down! +${xp} XP.`, ...fallen.lines, ...reagents.lines].join(" ");
   ctx.spoken = text;
   const mine = prev.activeMonsterUid === monster.uid;
   return {

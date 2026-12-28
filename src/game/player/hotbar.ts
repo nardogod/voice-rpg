@@ -13,7 +13,7 @@ import { hasLearnedSpell, stillTaught } from "./spells";
  * spell of whatever trail is on, so changing trails keeps the order. Keys belong to the slot and not to what is in it.
  */
 const DEFAULT_SLOTS: (string | null)[] = [
-  "tool:hp", "tool:mp", "tool:torch", `cast:${RECALL_ID}`, "tool:chase", "tool:guard", "tool:aim", "rare:0", "rare:1", null,
+  "tool:hp", "tool:mp", "tool:torch", `cast:${RECALL_ID}`, "tool:chase", "tool:guard", "tool:aim", "rare:0", "rare:1", "rare:2",
   "art:0", "art:1", "art:2", "art:3", "art:4", "art:5", "art:6", "art:7", "art:8", null,
 ];
 const KIT_SIZE = 9;
@@ -30,14 +30,14 @@ export const keyLabel = (key: string): string => { const plain = key.replace("sh
 
 /** All that this character could put on the bar now. */
 export function barEntries(player: PlayerState): string[] {
-  const [sold, legend] = specials(player);
+  const [sold, legend, written] = specials(player);
   const casts = [
     ...(canCastExuraSio(player) ? PARTY_SPELLS.filter(({ spell, branch }) => stillTaught(spell.id) && hasLearnedSpell(player, spell.id) && (!branch || branch === player.branch)).map(({ spell }) => spell.id) : []),
     ...(canCastExetaRes(player) && hasLearnedSpell(player, "exeta_res") ? ["exeta_res"] : []),
     ...LIGHT_SPELLS.filter(({ spell }) => hasLearnedSpell(player, spell.id)).map(({ spell }) => spell.id),
   ];
   return [
-    ...Array.from({ length: KIT_SIZE }, (_, i) => `art:${i}`), ...(sold ? ["rare:0"] : []), ...(legend ? ["rare:1"] : []),
+    ...Array.from({ length: KIT_SIZE }, (_, i) => `art:${i}`), ...(sold ? ["rare:0"] : []), ...(legend ? ["rare:1"] : []), ...(written ? ["rare:2"] : []),
     "tool:hp", "tool:mp", "tool:torch", "tool:chase", "tool:guard", "tool:aim", `cast:${RECALL_ID}`, ...casts.map((id) => `cast:${id}`),
   ];
 }
