@@ -94,28 +94,29 @@ function Stick({ app }: { app: App }) {
 }
 
 /** A button that answers while another finger holds the stick, which a plain click does not on every phone. */
-function Thumb({ className, style, label, testid, onTap, onHold, children, disabled }: { className: string; style?: CSSProperties; label: string; testid: string; onTap: () => void; onHold?: () => void; children: ReactNode; disabled?: boolean }) {
-  const press = useRef<{ timer: number; long: boolean } | null>(null);
+function Thumb({ className, style, label, testid, onTap, onHold, children, disabled }: { className: string; style?: CSSProperties; label: string; testid: string; /** `late` is a short tap that a slow phone had already taken for a long one. */ onTap: (late: boolean) => void; onHold?: () => void; children: ReactNode; disabled?: boolean }) {
+  const press = useRef<{ timer: number; long: boolean; at: number } | null>(null);
   const [down, setDown] = useState(false);
-  const let_go = (tap: boolean) => {
+  const letGo = (tap: boolean, at = 0) => {
     const was = press.current;
     press.current = null;
     setDown(false);
     if (!was) return;
     window.clearTimeout(was.timer);
-    if (tap && !was.long) { unlockAudio(); onTap(); }
+    const late = was.long && at - was.at < 380;
+    if (tap && (!was.long || late)) { unlockAudio(); onTap(late); }
   };
   useEffect(() => () => window.clearTimeout(press.current?.timer), []);
   return (
     <button type="button" className={`${className}${down ? " is-down" : ""}`} style={style} aria-label={label} data-testid={testid} disabled={disabled}
-      onPointerDown={() => {
-        const now = { timer: 0, long: false };
+      onPointerDown={(event) => {
+        const now = { timer: 0, long: false, at: event.timeStamp };
         if (onHold) now.timer = window.setTimeout(() => { now.long = true; onHold(); }, 420);
         press.current = now;
         setDown(true);
       }}
-      onPointerUp={() => let_go(true)} onPointerCancel={() => let_go(false)} onPointerLeave={() => let_go(false)}
-      onClick={(event) => { if (event.detail === 0) onTap(); }} onContextMenu={(event) => event.preventDefault()}>
+      onPointerUp={(event) => letGo(true, event.timeStamp)} onPointerCancel={() => letGo(false)} onPointerLeave={() => letGo(false)}
+      onClick={(event) => { if (event.detail === 0) onTap(false); }} onContextMenu={(event) => event.preventDefault()}>
       {children}
     </button>
   );
@@ -138,8 +139,9 @@ function Arc({ app }: { app: App }) {
   const rest = all.filter((entry) => !entry.startsWith("art:") && !["tool:hp", "tool:mp", "tool:aim"].includes(entry));
   const shown = (page === 0 ? arts : rest).slice(0, SEATS.length);
   const about = held ? faceOf(held) : null;
-  const use = (entry: string) => {
-    if (held === null) return faceOf(entry)?.use(false);
+  const use = (entry: string, late: boolean) => {
+    if (late) setHeld(null);
+    if (held === null || late) return faceOf(entry)?.use(false);
     if (held !== entry) { const [from, to] = [slots.indexOf(held), slots.indexOf(entry)]; if (to >= 0) runAction({ type: "set_bar", bar: moveTo(player, from >= 0 ? from : held, to) }); }
     setHeld(null);
   };
@@ -166,7 +168,7 @@ function Arc({ app }: { app: App }) {
         const turn = (angle * Math.PI) / 180;
         const share = Math.min(1, face.share ?? 0);
         return (
-          <Thumb key={entry} testid={`hand-${entry.replace(":", "-")}`} label={face.name} onTap={() => use(entry)} onHold={face.shut ? undefined : () => setHeld(entry)}
+          <Thumb key={entry} testid={`hand-${entry.replace(":", "-")}`} label={face.name} onTap={(late) => use(entry, late)} onHold={face.shut ? undefined : () => setHeld(entry)}
             className={`arc-slot${face.kind ? ` is-${face.kind}` : ""}${face.dim ? " is-dry" : ""}${face.on ? " is-on" : ""}${face.wanted ? " is-wanted" : ""}${face.shut ? " is-shut" : ""}${held === entry ? " is-held" : ""}`}
             style={{ right: u(56 + Math.cos(turn) * far - 26), bottom: u(56 + Math.sin(turn) * far - 26) }}>
             {face.icon}
