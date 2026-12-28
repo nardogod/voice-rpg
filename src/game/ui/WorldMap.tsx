@@ -49,6 +49,8 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   }, [left, top, w, h, player.progress.charted]);
 
   const here = ({ x, y }: { x: number; y: number }) => x >= left && y >= top && x < left + w && y < top + h;
+  /** The lands of the sheet on the table come first in the list. */
+  const inView = (area: (typeof AREAS_OF_MAP)[number]) => area.squares.some((n) => here({ x: ((n % COLS) + 0.5) * CELL, y: (Math.floor(n / COLS) + 0.5) * CELL }));
   const marks: { x: number; y: number; kind: string; text: string; name?: string }[] = [];
   for (let y = top; y < top + h; y += 1) {
     for (let x = left; x < left + w; x += 1) {
@@ -157,7 +159,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
             <span className="muted">{pt ? `Explore, compre mapas na cidade ou desenhe os seus. Mapa desenhado mostra onde coletar. Páginas perdidas: ${LOST_PAGES.filter((page) => hasFound(player, page.id)).length} de ${LOST_PAGES.length}.` : `Explore, buy maps in a city or draw your own. A map you draw shows where to gather. Lost pages: ${LOST_PAGES.filter((page) => hasFound(player, page.id)).length} of ${LOST_PAGES.length}.`}</span>
             <span className="muted">{riddle ? `${pt ? "Charada" : "Riddle"}: ${riddleText(riddle, lang)}` : pt ? `Pedaços de mapa rasgado: ${player.progress.pieces ?? 0} de ${PIECES}.` : `Pieces of torn map: ${player.progress.pieces ?? 0} of ${PIECES}.`}</span>
           </div>
-          {AREAS_OF_MAP.filter((area) => knowsIsle(player, area.isle)).map((area) => {
+          {AREAS_OF_MAP.filter((area) => knowsIsle(player, area.isle)).sort((a, b) => Number(inView(b)) - Number(inView(a))).map((area) => {
             const share = shareSeen(player, area);
             const ink = Object.entries(inkFor(area)) as [MaterialId, number][];
             const drawn = isDrawn(player, area.id);

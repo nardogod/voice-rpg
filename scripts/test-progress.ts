@@ -179,7 +179,7 @@ assert(JSON.stringify(loaded.player.progress) === JSON.stringify(state.player.pr
 
 // World and voice
 assert(INITIAL_SPAWNS.every((spawn) => isWalkable(TILE_GRID[spawn.y][spawn.x])), "every monster stands on free ground");
-assert(Object.keys(MATERIALS).length === 55, "forty on the ladder and fifteen that only monsters and dungeons leave");
+assert(Object.keys(MATERIALS).length === 71, "forty-eight on the ladder and the rest that only monsters and dungeons leave");
 const say = (text: string, lang: "pt" | "en") => {
   const parsed = parseCommand(text, { lang, vocation: "knight", branch: "guardian", inventory: fresh().inventory, inCombat: false, mapOpen: false, bagOpen: true, hudMinimized: false, nearFountain: false, nearMerchant: false, inVillage: true });
   return parsed?.type === "journey_open" ? parsed.tab : parsed?.type;

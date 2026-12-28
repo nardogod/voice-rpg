@@ -1,7 +1,7 @@
 import { aimAt, cast, pulse, reachOfWeapon, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, wayMarks } from "../src/game/battle/state.ts";
 import { GRIPS, WAYS } from "../src/game/battle/ways.ts";
-import { BUILDS, TRAIT_MOST, buildTraits, sanitizeTraits, setTraits, traitsLeft, traitsOf } from "../src/game/player/traits.ts";
+import { BUILDS, TRAIT_MOST, buildTraits, sanitizeTraits, traitMost, setTraits, traitsLeft, traitsOf } from "../src/game/player/traits.ts";
 import { perkSum } from "../src/game/player/mastery.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import { hero } from "./balance-sim.ts";
@@ -62,7 +62,7 @@ const who = hero("hunter", 18, 0, true);
 const built = setTraits(who, buildTraits(BUILDS[0], 17), false, "pt");
 check(built.ok && traitsLeft(built.player) === 0 && perkSum(built.player, "speed") > 10 && perkSum(built.player, "crit") > 5, "a ready style spends every point");
 check(!setTraits(who, { might: 15, speed: 15 }, false, "pt").ok && !setTraits(who, { might: 2 }, true, "pt").ok, "no more points than levels, and not in a fight");
-check(sanitizeTraits({ might: 99, spoon: 3, aim: -2 })?.might === TRAIT_MOST && sanitizeTraits({ spoon: 1 }) === undefined, "damaged points are cleaned");
+check(sanitizeTraits({ might: 99, spoon: 3, aim: -2 })?.might === traitMost(100) && sanitizeTraits({ spoon: 1 }) === undefined, "damaged points are cleaned");
 check(Object.keys(traitsOf({ ...built.player, level: 3 })).length === 0, "points of a higher level are not kept");
 check(reachOfWeapon(setTraits(who, { aim: 15 }, false, "pt").player) > reachOfWeapon(who) + 1, "a good aim reaches further");
 if (failed > 0) process.exit(1);

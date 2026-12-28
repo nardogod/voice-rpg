@@ -44,7 +44,7 @@ function wardrobe(realm: Realm, step: Step): Row[] {
     const [key, item] = wear(id(`${make}_${slot}`), name(names[i]), slot, n(guards[i], guard), weight[i], palette, n(POWER[i], power), {
       minLevel: level, make, value: 300 + level * 45, resist, ...(cloth ? { magicLevel: n(MAGIC[i], far ** 0.7), manaRegen: n(MANA[i], far ** 0.6) } : {}), ...(slot === "armor" ? more : {}),
     }, shape);
-    out.push([key, { ...item, visual: { shape, palette, ...(make === "plate" ? { finish: "metal" as const } : {}) } }]);
+    out.push([key, { ...item, visual: { shape, palette: cloth ? { primary: accent, secondary: primary, accent: secondary } : palette, ...(make === "plate" ? { finish: "metal" as const } : {}) } }]);
   });
   out.push(wear(id("shield"), name(["Shield", "Escudo"]), "shield", n(21, guard), 84, palette, n(38, power), { minLevel: level, resist, value: 300 + level * 45 }));
   out.push(ring(id("ring"), name(["Ring", "Anel"]), level, n(15, guard), n(46, power), palette));

@@ -29,7 +29,7 @@ check(honest(read.a, "rat").items.length === 0 && honest(read.a, "rat").gold < 5
 
 // Blessings and their length
 const seal = ARTS.classic_41;
-check(seal.fx.might === 60 && grown(seal, MAX_RANK).fx.might === 180, "points make a blessing last: one minute, and three at the top", grown(seal, MAX_RANK).fx);
+check(seal.fx.might === 60 && grown(seal, MAX_RANK).fx.might === 255, "points make a blessing last: one minute, and four at the top", grown(seal, MAX_RANK).fx);
 check(textOf(grown(seal, 2), "pt").includes("1 min 30 s") && !/\{/.test(Object.values(ARTS).map((art) => textOf(art, "pt") + textOf(art, "en")).join()), "and the window tells the time it has now", textOf(grown(seal, 2), "pt"));
 check(giftOf(ARTS.classic_02, "classic", 5)?.might === 135 && lengthText(45, "pt") === "45 s", "on a friend as well");
 check((withAid(CALM, "might", 1000, 60).buffs.might ?? 0) === 61_000 && (withAid({ ...CALM, buffs: { might: 900_000 } }, "might", 1000, 60).buffs.might ?? 0) === 900_000, "a shorter blessing never cuts a longer one");

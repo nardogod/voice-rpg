@@ -113,7 +113,7 @@ export const REALMS: Realm[] = [
       hall: ["Aqui se fabrica o amanhã. O estoque está baixo.", "Here tomorrow is made. The stock is low."],
     },
     soil: { ground: "k", patch: "a", block: "X", thick: 0.18, pool: "L", floor: "a", tent: "H" }, theme: "brass", element: "energy", gift: ["quick", 3],
-    low: ["de Latão", "Brass"], high: ["do Relojoeiro", "Clockwright"], palette: [["#c8963a", "#5a3a18", "#7ae0ff"], ["#3a4a5a", "#c8963a", "#ffe07a"]],
+    low: ["de Engrenagem", "Cogwork"], high: ["do Relojoeiro", "Clockwright"], palette: [["#c8963a", "#5a3a18", "#7ae0ff"], ["#3a4a5a", "#c8963a", "#ffe07a"]],
     essence: { id: "spare_minute", names: ["Minuto Sobrando", "Spare Minute"], color: "#7ae0ff" }, spoil: { id: "gold_cog", names: ["Dente de Ouro", "Golden Cog"], colors: ["#ffd24a", "#8a5a1c", "#fff6c8"] },
     beasts: [
       b("windup_rat", "Rato de Corda", "Wind-up Rat", "one", 51, ["rat", 1.6, "#c8963a", "#7ae0ff"], "beast", "pack swift volatile", "energy ice", "earth", ["Corda Demais", "Overwound", "energy"], "Alguém dá corda neles toda noite. Ninguém descobriu quem.", "Somebody winds them up every night. Nobody has found out who."),
@@ -212,7 +212,7 @@ export const REALMS: Realm[] = [
       hall: ["A primeira cela. Foi feita para o primeiro juiz, por precaução.", "The first cell. It was made for the first judge, as a precaution."],
     },
     soil: { ground: "a", patch: "k", block: "X", thick: 0.24, pool: "L", floor: "k", tent: "H" }, theme: "ash", element: "fire", gift: ["crit", 4],
-    low: ["do Réu", "Accused"], high: ["da Sentença", "Verdict"], palette: [["#6a3a34", "#2a1614", "#ffb04a"], ["#e8d8c0", "#a81c1c", "#ffd84a"]],
+    low: ["do Réu", "Accused"], high: ["do Magistrado", "Magistrate"], palette: [["#6a3a34", "#2a1614", "#ffb04a"], ["#e8d8c0", "#a81c1c", "#ffd84a"]],
     essence: { id: "true_word", names: ["Palavra Verdadeira", "True Word"], color: "#ffb04a" }, spoil: { id: "wax_seal", names: ["Lacre do Tribunal", "Seal of the Court"], colors: ["#c8241c", "#5a0c0c", "#ffd84a"] },
     beasts: [
       b("imp_clerk", "Diabrete Escrivão", "Imp Clerk", "one", 81, ["thistle_imp", 1.3, "#c83a2a", "#ffe07a"], "humanoid", "throw skittish mute", "ice holy", "fire", ["Em Três Vias", "In Triplicate", "fire"], "Anota tudo o que você diz. Muda uma palavra.", "It writes down everything you say. It changes one word."),
