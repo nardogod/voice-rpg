@@ -519,13 +519,14 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
     return { type: "hunt_claim" };
   }
   if (
-    /\b(cacar afk|caçar afk|iniciar caca|iniciar caça|abrir caca|abrir caça|afk hunt|start hunt|hunt afk|masmorra|masmorras|dungeon|dungeons|mapa de missoes|missoes afk|mission map)\b/.test(norm) ||
+    /\b(cacar afk|caçar afk|iniciar caca|iniciar caça|abrir caca|abrir caça|afk hunt|start hunt|hunt afk|mapa de missoes|missoes afk|mission map)\b/.test(norm) ||
     norm === "afk" ||
     norm === "caca afk" ||
     norm === "caça afk"
   ) {
     return { type: "hunt_open" };
   }
+  if (/\b(masmorra|masmorras|dungeon|dungeons)\b/.test(norm)) return { type: "crawls_open" };
 
   if (/\b(fechar mapa|close map|sair do mapa|hide map)\b/.test(norm)) {
     return { type: "map_close" };

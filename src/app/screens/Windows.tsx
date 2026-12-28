@@ -1,6 +1,7 @@
 import { SHOPS } from "../../game/content/shops";
 import type { ChangeEvent } from "react";
 import { claimHunt, startHunt } from "../../game/adventure/dungeons";
+import { CrawlMenu } from "../../game/ui/CrawlMenu";
 import { DungeonWindow } from "../../game/ui/DungeonWindow";
 import { JourneyModal } from "../../game/ui/Journey";
 import { normalizeWorldSlug } from "../../game/online/multiplayer";
@@ -118,6 +119,22 @@ export function Windows({ app }: { app: App }) {
             setGame(result.state);
             setSkillsNotice(result.message);
             speak(result.message);
+          }}
+        />
+      ) : null}
+      {app.showCrawls ? (
+        <CrawlMenu
+          game={game}
+          lang={lang}
+          openDoor={app.openDoor}
+          party={Math.max(1, app.party.memberIds.length)}
+          onClose={() => app.setShowCrawls(false)}
+          onMap={() => { app.setShowCrawls(false); setShowMap(true); }}
+          onAfk={() => { app.setShowCrawls(false); setShowHunt(true); }}
+          onEnter={(keyId, grade) => {
+            const said = runAction({ type: "crawl_enter", keyId, grade });
+            if (gameRef.current.player.run) app.setShowCrawls(false);
+            return said;
           }}
         />
       ) : null}

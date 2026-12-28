@@ -5,8 +5,8 @@ import { REALMS } from "./realms";
 import type { DamageElement, Lang, MaterialId, MonsterWit } from "../types";
 
 /**
- * The dungeons beyond the first two. Everything about each one is told here once: its rooms, its key, who
- * lives in it, its lord and its prize. The maps are cut from the same numbers for everybody (maps.ts), and
+ * The dungeons beyond the first two. Everything about each one is told here once: its key, who
+ * lives in it, its lord and its prize. keeps.ts digs its halls, and
  * adventure/crawl.ts runs them like the others.
  */
 type Text = Record<Lang, string>;
@@ -21,8 +21,6 @@ export interface Depth {
   id: DepthId; names: Text; level: number; people: 1 | 4;
   /** The door in the open world: a tile of a place, as it lies in the land. People stand to the north of it. */
   door: { place: string; x: number; y: number };
-  /** Letters of the maps: floor, walls inside, and what stands about. */
-  floor: string; wall: string; decor: string; thick: number;
   /** Three kinds of guard: three of the first, three of the second and two of the third. */
   foes: [string, string, string];
   lord: Lord;
@@ -35,7 +33,7 @@ export interface Depth {
 export const DEPTHS: Depth[] = [
   {
     id: "den", names: t("Toca da Matilha", "The Pack's Den"), level: 6, people: 1, door: { place: "forest", x: 30, y: 17 },
-    floor: "h", wall: "C", decor: "X", thick: 0.2, foes: ["wolf", "goblin", "bear"],
+    foes: ["wolf", "goblin", "bear"],
     lord: { id: "pack_mother", of: "wolf", names: ["Mãe da Matilha", "Mother of the Pack"], level: 7, hp: 230, atk: [17, 22], xp: 380, gold: [60, 100], wits: ["pack", "swift", "summon"], weak: ["fire"], resist: ["ice"], magic: ["Uivo de Fome", "Howl of Hunger", "physical"], colors: ["#e8e4dc", "#ff5a4a"], lore: ["Teve onze filhotes e sabe o nome de todos. É a única mãe do Vale que pode dizer isso.", "She had eleven cubs and knows every name. She is the only mother in the Vale who can say so."], size: 1.7 },
     key: { names: ["Osso Marcado", "Marked Bone"], palette: ["#e8dcc0", "#8a7a5a", "#ff9a6a"], from: ["wolf", "goblin", "bear"], value: 160 },
     chest: { gold: [140, 200], materials: { hide: 6, wood: 6 }, loot: { strong_health_potion: 1 }, levels: [3, 7] },
@@ -44,7 +42,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "foundry", names: t("Forno Enterrado", "The Buried Foundry"), level: 15, people: 4, door: { place: "crater", x: 11, y: 13 },
-    floor: "a", wall: "C", decor: "L", thick: 0.24, foes: ["cinder_bones", "ash_hound", "slag_giant"],
+    foes: ["cinder_bones", "ash_hound", "slag_giant"],
     lord: { id: "smelter", of: "slag_giant", names: ["O Fundidor", "The Smelter"], level: 16, hp: 3000, atk: [43, 52], xp: 3000, gold: [400, 600], wits: ["breath", "charge", "volatile"], weak: ["ice"], resist: ["fire", "physical"], magic: ["Metal Derramado", "Spilt Metal", "fire"], colors: ["#ff6a2c", "#fff0a0"], lore: ["Derrete tudo o que lhe trazem para refazer o sol. Já tentou com panelas, espadas e gente.", "He melts whatever is brought to him to make the sun again. He has tried pots, swords and people."], size: 1.35 },
     key: { names: ["Chave de Escória", "Slag Key"], palette: ["#ff7a3a", "#3a2a2c", "#ffe08a"], from: ["cinder_bones", "ash_hound", "ember_newt", "slag_giant"], value: 1200 },
     chest: { gold: [1900, 2500], materials: { blackore: 8, crest: 2, dust: 4 }, loot: { strong_health_potion: 4, strong_mana_potion: 4 }, levels: [12, 16] },
@@ -53,7 +51,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "chapel", names: t("Capela Gelada", "The Frozen Chapel"), level: 17, people: 1, door: { place: "glacier", x: 11, y: 20 },
-    floor: "i", wall: "C", decor: "K", thick: 0.18, foes: ["rime_weaver", "mute_wraith", "frost_hydra"],
+    foes: ["rime_weaver", "mute_wraith", "frost_hydra"],
     lord: { id: "ice_bride", of: "mute_wraith", names: ["A Noiva do Gelo", "The Bride of Ice"], level: 18, hp: 1850, atk: [44, 54], xp: 2800, gold: [450, 700], wits: ["caster", "freeze", "mute"], weak: ["fire"], resist: ["ice", "death"], magic: ["O Sim que Faltou", "The Missing Vow", "ice"], colors: ["#e8f8ff", "#7ab8ff"], lore: ["O noivo foi esquecido entre a pergunta e a resposta. Ela ainda está de pé, com o buquê na mão.", "The groom was forgotten between the question and the answer. She is still standing, with the flowers in her hand."], size: 1.3 },
     key: { names: ["Aliança Congelada", "Frozen Wedding Band"], palette: ["#c8f0ff", "#5a8ab0", "#ffffff"], from: ["rime_weaver", "mute_wraith", "frost_hydra"], value: 1100 },
     chest: { gold: [1500, 2000], materials: { silk: 10, crest: 1, dust: 4 }, loot: { strong_health_potion: 3, strong_mana_potion: 3 }, levels: [14, 18] },
@@ -62,7 +60,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "hold", names: t("Porão Sem Mar", "The Dry Hold"), level: 20, people: 4, door: { place: "wreck", x: 13, y: 9 },
-    floor: "p", wall: "C", decor: "q", thick: 0.22, foes: ["coral_knight", "drowned_bell", "tide_serpent"],
+    foes: ["coral_knight", "drowned_bell", "tide_serpent"],
     lord: { id: "dry_captain", of: "coral_knight", names: ["Capitã Sem Maré", "The Tideless Captain"], level: 21, hp: 4800, atk: [46, 56], xp: 5000, gold: [900, 1300], wits: ["guard", "summon", "charge"], weak: ["energy"], resist: ["ice", "death"], magic: ["Ordem de Remar", "Order to Row", "ice"], colors: ["#3aa8a0", "#ffd0c0"], lore: ["Mandou esperar a maré. A tripulação obedece há duzentos e quarenta anos, e ela tem vergonha de mudar a ordem.", "She ordered them to wait for the tide. The crew has obeyed for two hundred and forty years, and she is ashamed to change the order."], size: 1.3 },
     key: { names: ["Chave de Bordo", "Ship's Key"], palette: ["#4ab8b0", "#6a4a2c", "#ffe8d8"], from: ["coral_knight", "drowned_bell", "tide_serpent", "pearl_widow"], value: 1900 },
     chest: { gold: [3000, 3900], materials: { crest: 3, dust: 6 }, loot: { strong_health_potion: 5, strong_mana_potion: 5 }, levels: [18, 21] },
@@ -71,7 +69,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "hothouse", names: t("Estufa dos Rostos", "The Hothouse of Faces"), level: 23, people: 1, door: { place: "garden", x: 6, y: 14 },
-    floor: "g", wall: "t", decor: "t", thick: 0.11, foes: ["glass_stag", "sun_moth", "thorn_gardener"],
+    foes: ["glass_stag", "sun_moth", "thorn_gardener"],
     lord: { id: "head_gardener", of: "thorn_gardener", names: ["Jardineira-Mor", "The Head Gardener"], level: 24, hp: 3100, atk: [50, 61], xp: 5400, gold: [900, 1300], wits: ["web", "tend", "venom"], weak: ["fire"], resist: ["earth"], magic: ["Poda", "Pruning", "earth"], colors: ["#d04a7a", "#e0ff9a"], lore: ["Planta uma árvore para cada pessoa esquecida. Rega todas. Não gosta quando alguém é lembrado: fica um buraco no canteiro.", "She plants a tree for each forgotten person. She waters them all. She dislikes it when somebody is remembered: it leaves a hole in the bed."], size: 1.35 },
     key: { names: ["Semente de Vidro", "Glass Seed"], palette: ["#ff8ab8", "#3a5a2c", "#e8ffd8"], from: ["glass_stag", "thorn_gardener", "sun_moth", "mirror_twin"], value: 1700 },
     chest: { gold: [2600, 3300], materials: { crest: 2, dust: 6 }, loot: { great_health_potion: 2, great_mana_potion: 2 }, levels: [20, 24] },
@@ -80,7 +78,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "clocks", names: t("Salão dos Relógios", "The Hall of Clocks"), level: 26, people: 4, door: { place: "garden", x: 18, y: 14 },
-    floor: "k", wall: "C", decor: "I", thick: 0.2, foes: ["hourglass", "mirror_twin", "broken_sentinel"],
+    foes: ["hourglass", "mirror_twin", "broken_sentinel"],
     lord: { id: "clockmaker", of: "hourglass", names: ["O Relojoeiro", "The Clockmaker"], level: 27, hp: 7000, atk: [54, 64], xp: 8600, gold: [1500, 2100], wits: ["freeze", "summon", "dispel"], weak: ["physical", "earth"], resist: ["energy"], magic: ["Cinco Minutos Atrás", "Five Minutes Ago", "energy"], colors: ["#ffd070", "#80e0ff"], lore: ["Parou o tempo da ilha para terminar um conserto. Falta um parafuso. Ele jura que está quase.", "He stopped the isle's time to finish a repair. One screw is missing. He swears he is almost done."], size: 1.4 },
     key: { names: ["Chave de Corda", "Winding Key"], palette: ["#ffd070", "#8a6a2c", "#c8f4ff"], from: ["hourglass", "mirror_twin", "broken_sentinel", "sun_moth"], value: 2600 },
     chest: { gold: [4200, 5400], materials: { crest: 4, dust: 8 }, loot: { great_health_potion: 3, great_mana_potion: 3 }, levels: [21, 25] },
@@ -89,7 +87,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "observatory", names: t("Observatório Cego", "The Blind Observatory"), level: 28, people: 1, door: { place: "citadel", x: 3, y: 8 },
-    floor: "k", wall: "C", decor: "S", thick: 0.2, foes: ["void_hound", "last_confessor", "star_eater"],
+    foes: ["void_hound", "last_confessor", "star_eater"],
     lord: { id: "blind_astronomer", of: "last_confessor", names: ["A Astrônoma Cega", "The Blind Astronomer"], level: 29, hp: 4000, atk: [57, 68], xp: 9000, gold: [1600, 2200], wits: ["caster", "mute", "blink"], weak: ["holy", "energy"], resist: ["death"], magic: ["Estrela que Falta", "The Missing Star", "death"], colors: ["#6a5ad0", "#ffffff"], lore: ["Contou as estrelas na noite em que riscaram o rei. Faltava uma. Olhou para o lugar vazio até não ver mais nada.", "She counted the stars on the night the king was struck out. One was missing. She looked at the empty place until she saw nothing else."], size: 1.3 },
     key: { names: ["Lente Rachada", "Cracked Lens"], palette: ["#a0a8ff", "#3a3060", "#ffffff"], from: ["void_hound", "star_eater", "last_confessor", "broken_sentinel"], value: 2300 },
     chest: { gold: [3600, 4600], materials: { crest: 3, dust: 8 }, loot: { great_health_potion: 3, great_mana_potion: 3 }, levels: [22, 27] },
@@ -98,7 +96,7 @@ export const DEPTHS: Depth[] = [
   },
   {
     id: "belly", names: t("Barriga do Silêncio", "The Belly of the Silence"), level: 30, people: 4, door: { place: "citadel", x: 25, y: 22 },
-    floor: "f", wall: "C", decor: "K", thick: 0.24, foes: ["echo_coral_knight", "echo_mirror_twin", "echo_slag_giant"],
+    foes: ["echo_coral_knight", "echo_mirror_twin", "echo_slag_giant"],
     lord: { id: "hunger", of: "star_eater", names: ["A Fome", "The Hunger"], level: 30, hp: 8600, atk: [58, 69], xp: 13000, gold: [2600, 3600], wits: ["mute", "leech", "summon"], weak: ["holy"], resist: ["death", "physical"], magic: ["Mastigar um Nome", "Chewing a Name", "death"], colors: ["#1c1230", "#ff4ad0"], lore: ["O Silêncio não tinha boca até alguém lhe dar de comer. Quatrocentos e doze nomes depois, ele aprendeu a pedir.", "The Silence had no mouth until somebody fed it. Four hundred and twelve names later, it learned to ask."], size: 1.35 },
     key: { names: ["Língua de Pedra", "Tongue of Stone"], palette: ["#ff6ad8", "#2a1838", "#ffffff"], from: ["star_eater", "last_confessor", "echo_coral_knight", "echo_mirror_twin", "echo_slag_giant", "echo_glass_stag"], value: 3200 },
     chest: { gold: [6000, 7600], materials: { crest: 6, dust: 12 }, loot: { great_health_potion: 4, great_mana_potion: 4 }, levels: [26, 30] },
@@ -135,30 +133,3 @@ export const KIN_OF: Record<string, string> = { ...Object.fromEntries(LORDS.map(
 /** The size and the colours it puts on that shape. */
 export const lookById = (id: string): Pick<Lord, "of" | "as" | "size" | "colors"> | undefined => lordById(id) ?? KIN_LOOK[id] ?? REALM_LOOK[id];
 export const lordById = (id: string): Lord | undefined => LORDS.find((lord) => lord.id === id);
-
-// ---------------------------------------------------------------- the rooms
-
-/** Where the guards stand in the first and the second room, and the lord in the third. */
-export const POSTS: [room: 1 | 2 | 3, x: number, y: number][] = [[1, 8, 2], [1, 9, 9], [1, 13, 4], [1, 13, 7], [2, 5, 3], [2, 5, 8], [2, 12, 3], [2, 12, 8], [3, 10, 5]];
-const roll = (n: number): number => { let v = Math.imul(n ^ 0x9e3779b9, 1274126177); v = Math.imul(v ^ (v >>> 15), 668265263); return ((v ^ (v >>> 13)) >>> 0) / 4294967296; };
-/** One screen of a dungeon, the same above and below, with the way through the middle always free. */
-function room(depth: Depth, index: number, n: 1 | 2 | 3): string[] {
-  const { floor, wall, decor, thick } = depth;
-  const grid = Array.from({ length: 12 }, (_, y) => Array.from({ length: 18 }, (_, x) => (x === 0 || y === 0 || x === 17 || y === 11 ? "C" : floor)));
-  const put = (x: number, y: number, ch: string) => { grid[y][x] = ch; grid[11 - y][x] = ch; };
-  for (let y = 1; y <= 4; y += 1) for (let x = 2; x <= 15; x += 1) {
-    const r = roll(index * 7919 + n * 104729 + y * 1301 + x * 17);
-    if (n === 3) { if ((x === 4 || x === 13) && (y === 3) ) put(x, y, decor); if (y === 1 && (x < 4 || x > 13)) put(x, y, "C"); continue; }
-    if (r < thick * 0.55) put(x, y, wall); else if (r < thick) put(x, y, decor);
-  }
-  // A way from every post down to the middle, and one along the top so that nothing is shut in.
-  for (const [at, x, y] of POSTS) if (at === n) for (let j = Math.min(y, 11 - y); j <= 5; j += 1) for (const i of [x, x + 1]) { grid[j][i] = floor; grid[11 - j][i] = floor; }
-  for (let x = 1; x <= 16; x += 1) if (grid[2][x] !== floor && grid[3][x] !== floor && grid[4][x] !== floor) put(x, 4, floor);
-  for (const x of [4, 13]) put(x, 1, "T");
-  for (const y of [5, 6]) { for (let x = 1; x <= 16; x += 1) grid[y][x] = floor; if (n > 1) grid[y][0] = "D"; if (n < 3) grid[y][17] = "D"; }
-  if (n === 1) grid[5][0] = "O";
-  if (n === 3) { grid[5][15] = "T"; grid[5][16] = "$"; }
-  return grid.map((row) => row.join(""));
-}
-export type DepthRoom = `${DepthId}${1 | 2 | 3}`;
-export const DEPTH_ROOMS = Object.fromEntries(DEPTHS.flatMap((depth, index) => ([1, 2, 3] as const).map((n) => [`${depth.id}${n}`, room(depth, index, n)]))) as Record<DepthRoom, string[]>;

@@ -1,4 +1,4 @@
-import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isRoom, stairsAt } from "../content/data";
+import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isKeep, stairsAt } from "../content/data";
 import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS, THINGS } from "../content/mysteries";
 import { ISLES } from "./home";
 import { hasOil, isSolved, knows, nameRead } from "./mysteries";
@@ -45,7 +45,7 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
   if (!id) return [];
   // The living ones first; when all are down, the place where they come back.
   const beasts = (wanted: (templateId: string) => boolean): Spot[] => {
-    const alive = monsters.filter((m) => m.hp > 0 && !isRoom(m.y) && wanted(m.templateId));
+    const alive = monsters.filter((m) => m.hp > 0 && !isKeep(m.y) && wanted(m.templateId));
     return alive.length > 0 ? alive : INITIAL_SPAWNS.filter((spawn) => wanted(spawn.templateId));
   };
   const person = (npc: NpcId) => NPCS.filter((entry) => entry.id === npc);
@@ -84,7 +84,7 @@ export interface Way { target: Spot; steps: number; /** The first tiles of the w
 const PIERS = new Set(ISLES.map(({ pier }) => pier.y * MAP_W + pier.x));
 /** The shortest walk to the nearest of these spots, stairs included. People stand on their tile: the way ends on it all the same. */
 export function routeTo(player: PlayerState, spots: Spot[]): Spot[] | null {
-  if (isRoom(player.y) || spots.length === 0) return null;
+  if (isKeep(player.y) || spots.length === 0) return null;
   const key = ({ x, y }: Spot) => y * MAP_W + x;
   const goals = new Set(spots.map(key));
   const start = key(player);

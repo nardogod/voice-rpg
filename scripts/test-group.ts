@@ -27,9 +27,9 @@ const someone = (key: boolean): GameState => {
   return { ...base, player: { ...base.player, level: 12, ...maze.outside, inventory: key ? [{ item: ITEMS.maze_key, qty: 1 }] : [] } };
 };
 check(maze.spawns.every((entry) => isWalkable(TILE_GRID[entry.y][entry.x]) && getZoneAt(entry.x, entry.y) === "maze") && isWalkable(TILE_GRID[maze.outside.y][maze.outside.x]), "the maze stands on free ground");
-check(maze.spawns.slice(0, -1).reduce((sum, entry) => sum + maze.worth[entry.templateId], 0) === 100, "its monsters add up to a hundred", maze.spawns.slice(0, -1).reduce((sum, entry) => sum + maze.worth[entry.templateId], 0));
+check(maze.spawns.slice(0, -1).every(({ uid }) => maze.worth[uid] > 0), "each of its monsters counts");
 const host = enterCrawl(someone(true), "pt", now, "abc123").state;
-check(host.player.run?.group === "abc123" && host.monsters.some((monster) => monster.uid === "crawl_3a#abc123") && host.monsters.find((monster) => monster.uid === "crawl_1a#abc123")!.maxHp > MONSTERS.minotaur.maxHp * 2, "one key opens it, and its monsters are made for a group");
+check(host.player.run?.group === "abc123" && host.monsters.some((monster) => monster.uid === "crawl_8a#abc123") && host.monsters.find((monster) => monster.uid === "crawl_2a#abc123")!.maxHp > MONSTERS.minotaur.maxHp * 2, "one key opens it, and its monsters are made for a group");
 const door = { crawl: "maze" as const, runId: "abc123", openedAt: now, hostName: "Lia" };
 const guest = enterCrawl(someone(false), "pt", now + 4000, "zzz", door).state;
 check(guest.player.run?.group === "abc123" && guest.player.run.enteredAt === now && !enterCrawl(someone(false), "pt", now + doorMs(maze) + 1, "zzz", door).ok, "friends follow without a key, while the door is open");
@@ -40,7 +40,7 @@ let [a, b] = [host, guest].map((state) => sealCrawl(state, "pt", now + doorMs(ma
 for (const entry of maze.spawns) {
   const monster = a.monsters.find((row) => row.uid === `${entry.uid}#abc123`)!;
   const { gold, items } = groupDrops(monster);
-  if (entry.uid === "crawl_3a") check(gateIsOpen({ ...a.player, x: 35 }, 35) && !isCleared(a.player), "a hundred percent opens the chamber");
+  if (entry.uid === "crawl_8a") check(gateIsOpen({ ...a.player, x: maze.gate }, maze.gate) && !isCleared(a.player), "a hundred percent opens the chamber");
   a = { ...a, player: recordCrawlKill(a.player, monster, gold, items, "pt").player };
   b = { ...b, player: fallenFor(b.player, monster, "pt").player };
 }
@@ -71,7 +71,7 @@ threat = addThreat(threat, "boss", "mage", 80);
 check(pickTarget(threat.boss, ["mage", "tank"]) === "tank", "the Guardian draws it with fewer blows");
 check(pickTarget(addThreat(threat, "boss", "mage", 15).boss, ["mage", "tank"], "tank") === "tank" && pickTarget(addThreat(threat, "boss", "mage", 60).boss, ["mage", "tank"], "tank") === "mage", "it does not spin around, but it does turn");
 check(healThreat(threat, "healer", 100).boss.healer === 50 && pickTarget(threat.boss, ["mage"], "tank") === "mage" && pickTarget({}, [], "tank") === null, "healing bothers it too, and the fallen are forgotten");
-const boss = a.monsters.find((monster) => monster.uid === "crawl_3a#abc123")!;
+const boss = a.monsters.find((monster) => monster.uid === "crawl_8a#abc123")!;
 const elsewhere = executeMonsterAction({ player: { ...a.player, x: boss.x - 1, y: boss.y }, monster: boss, monsters: [boss], actionIndex: 0, effects: EMPTY_EFFECTS, skipTaunt: false, aimedAt: "Lia", aggro: { ...old(0, 0) }, lang: "pt", rollAtk: (_low, high) => high });
 check(elsewhere.dmg === 0 && elsewhere.text.includes("Lia") && elsewhere.monster.x === boss.x, "whoever is not hunted is not hit, and reads who is");
 

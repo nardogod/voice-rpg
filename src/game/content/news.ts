@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-keeps",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Masmorras grandes, com menu próprio", en: "Large dungeons, with a menu of their own" },
+    groups: [
+      {
+        title: { pt: "O menu", en: "The menu" },
+        lines: {
+          pt: ["Aperte P, ou diga \"masmorras\". No celular, fica em Menu.", "Cada masmorra mostra o mapa, os golpes do chefe e os prêmios para a sua classe.", "Escolha o grau e entre direto de lá, de onde estiver, se tiver a chave. Sem a chave, o menu diz de quem ela cai."],
+          en: ["Press P, or say \"dungeons\". On a phone it is in the Menu.", "Each dungeon shows its map, what its boss does and the rewards for your calling.", "Pick the grade and go in from there, wherever you are, if you have the key. Without it, the menu tells who drops it."],
+        },
+      },
+      {
+        title: { pt: "As masmorras", en: "The dungeons" },
+        lines: {
+          pt: ["As dez ficaram grandes: oito salas, 17 guardas, dois campeões e o chefe. Antes eram três salas e oito guardas.", "O baú paga 50% mais ouro e materiais, o dobro de poções e uma peça a mais.", "O tempo da peça extra subiu para 12 minutos sozinho e 15 em grupo.", "Os graus agora acompanham os reinos até o nível 100. Antes, os mais altos ficavam impossíveis."],
+          en: ["All ten are large now: eight halls, 17 guards, two champions and the boss. They used to be three rooms and eight guards.", "The chest pays 50% more gold and materials, twice the potions and one more piece.", "The time for the extra piece is now 12 minutes alone and 15 in a group.", "The grades now keep pace with the realms up to level 100. The highest used to be impossible."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-hundred",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Até o nível 100", en: "Up to level 100" },

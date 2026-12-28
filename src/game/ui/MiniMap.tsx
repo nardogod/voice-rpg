@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { SHOPS } from "../content/shops";
 import { signIcon } from "../art/signs";
 import { keep, keptNumber } from "./mapZoom";
-import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isFar, isRoom, isTurned } from "../content/data";
+import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isFar, isKeep, isTurned } from "../content/data";
 import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { questPrey, wayToQuest } from "../adventure/guide";
@@ -34,7 +34,7 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     ctx.setTransform(FINE, 0, 0, FINE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     // Under the ground only the floor one stands on is known; a dungeon room fits whole.
-    const floor = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) || isFar(player.y) ? floorBounds(player.x, player.y) : null;
+    const floor = isDeep(player.y) || isTurned(player.y) || isFar(player.y) ? floorBounds(player.x, player.y) : null;
     const under = floor !== null && !isFar(player.y);
     const span = floor ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
     const from = (at: number, start: number, size: number, shown: number) => (size <= shown ? start - (shown - size) / 2 : Math.max(start, Math.min(start + size - shown, Math.round(at - shown / 2))));
@@ -65,7 +65,7 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     const prey = questPrey(player, quests);
     for (const m of monsters) if (m.hp > 0 && inSight(m.x, m.y, player.x, player.y)) dot(m.x, m.y, prey.get(m.templateId) === "quest" ? "#ffb52e" : "#ff5252", prey.get(m.templateId) === "quest" ? 6 : 4);
     // The end of the way, held at the border while it is out of sight.
-    const goal = isRoom(player.y) ? null : under ? wayToQuest(player, monsters)?.path.at(-1) : wayToQuest(player, monsters)?.target;
+    const goal = isKeep(player.y) ? null : under ? wayToQuest(player, monsters)?.path.at(-1) : wayToQuest(player, monsters)?.target;
     if (goal) dot(Math.max(left, Math.min(left + SPAN_X - 1, goal.x)), Math.max(top, Math.min(top + SPAN_Y - 1, goal.y)), "#ffb52e", 10);
     for (const peer of peers) if (!under || inSight(peer.x, peer.y, player.x, player.y)) dot(peer.x, peer.y, "#5ad0ff", 6);
     dot(player.x, player.y, "#ffd84a", 8);

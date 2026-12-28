@@ -1,3 +1,4 @@
+import { MAX_LEVEL } from "../content/config";
 import { MONSTERS, zoneAt } from "../content/data";
 import type { MapMonster, ZoneId } from "../types";
 
@@ -22,9 +23,10 @@ const row = (monster: Pick<MapMonster, "pack">) => PACK[Math.max(1, Math.min(4, 
 /** Health and strength a common monster has at each level, read off the whole bestiary. */
 const LIFE = [17, 40, 61, 86, 105, 150, 188, 225, 265, 330, 440, 540, 610, 670, 760, 850, 940, 1050, 1130, 1210, 1310, 1370, 1445, 1520, 1630, 1700, 1780, 1880, 1990, 2090];
 const FORCE = [5, 10, 12, 16, 19, 24, 27, 31, 34, 36, 38, 41, 43, 45, 48, 50, 53, 55, 57, 60, 62, 64, 65, 66, 67, 68, 69, 71, 72, 73];
-/** Past the last level, where only the grades of the dungeons go, each one adds as much again. */
+/** From 30 to 100 the grades of the dungeons keep pace with the realms. Past the last level each one adds as much again. */
+const REALMS_GROW = { life: 1.35 / 0.85, force: 0.6 };
 const BEYOND = { life: 1.07, force: 1.045 };
-const rise = (curve: number[], from: number, by: number): number => (curve[Math.min(29, from - 1 + by)] / curve[Math.min(29, from - 1)]) * (curve === LIFE ? BEYOND.life ** (1 / 0.85) : BEYOND.force) ** Math.max(0, from - 1 + by - 29);
+const rise = (curve: number[], from: number, by: number): number => (curve[Math.min(29, from - 1 + by)] / curve[Math.min(29, from - 1)]) * (Math.max(30, Math.min(MAX_LEVEL, from + by)) / Math.max(30, from)) ** (curve === LIFE ? REALMS_GROW.life : REALMS_GROW.force) * (curve === LIFE ? BEYOND.life ** (1 / 0.85) : BEYOND.force) ** Math.max(0, from + by - MAX_LEVEL);
 /**
  * Past the first isle the land knows how far one has come: whatever wakes there grows towards the level of the player,
  * and stops four short of it. It has a limit, so that an old land does get easier in the end.
@@ -41,9 +43,12 @@ export function growthOf(playerLevel: number, { uid, templateId, x, y }: Pick<Ma
 export const levelOf = ({ templateId, grown = 0 }: Pick<MapMonster, "templateId" | "grown">): number => MONSTERS[templateId].level + grown;
 /** The level somebody sees over it: awake, what it is; asleep, what it would be for them. */
 export const levelFor = (playerLevel: number, monster: MapMonster): number => MONSTERS[monster.templateId].level + (monster.grown ?? growthOf(playerLevel, monster));
-export const strengthOf = ({ templateId, grown = 0 }: Pick<MapMonster, "templateId" | "grown">): number => (grown > 0 ? rise(FORCE, MONSTERS[templateId].level, grown) : 1);
+/** The boss of a dungeon stays a boss in the high grades: past thirty it grows more than its guards. */
+const late = ({ templateId, grown = 0 }: Pick<Might, "templateId" | "grown">): number => (MONSTERS[templateId].boss ? Math.max(1, Math.min(MAX_LEVEL, MONSTERS[templateId].level + grown) / 30) : 1);
+const far = (monster: Might): number => Math.min(1, (late(monster) - 1) * 3);
+export const strengthOf = ({ templateId, grown = 0 }: Pick<MapMonster, "templateId" | "grown">): number => (grown > 0 ? rise(FORCE, MONSTERS[templateId].level, grown) * late({ templateId, grown }) ** 0.35 : 1);
 
-export const fullHealth = (monster: Might): number => Math.round(MONSTERS[monster.templateId].maxHp * (monster.grown ? rise(LIFE, MONSTERS[monster.templateId].level, monster.grown) ** 0.85 : 1) * row(monster).hp * (monster.rare ? RARE.hp : 1));
+export const fullHealth = (monster: Might): number => Math.round(MONSTERS[monster.templateId].maxHp * (monster.grown ? rise(LIFE, MONSTERS[monster.templateId].level, monster.grown) ** (0.85 + 0.15 * far(monster)) * late(monster) ** 0.6 : 1) * row(monster).hp * (monster.rare ? RARE.hp : 1));
 export const mightOf = (monster: Might): number => strengthOf(monster) * row(monster).atk * (monster.rare ? RARE.atk : 1);
 export const luckOf = (monster: Might): number => row(monster).luck * (monster.rare ? RARE.luck : 1);
 /** Experience and gold of a rare one. A group already has its own bonus. */

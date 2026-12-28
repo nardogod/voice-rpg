@@ -1015,6 +1015,7 @@ export type ParsedCommand =
   | { type: "depot_open" }
   | { type: "account_open" }
   | { type: "hunt_open" }
+  | { type: "crawls_open" }
   | { type: "hunt_claim" }
   | { type: "journey_open"; tab: JourneyTab }
   | { type: "npc_talk"; query: string }

@@ -205,9 +205,15 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
         speak(msg);
         return msg;
       }
+      if (parsed.type === "crawls_open") {
+        app.setShowCrawls(true);
+        const msg = curLang === "pt" ? "Masmorras abertas." : "Dungeons opened.";
+        speak(msg);
+        return msg;
+      }
       if (parsed.type === "hunt_open") {
         setShowHunt(true);
-        const msg = curLang === "pt" ? "Mapa das masmorras aberto." : "Dungeon map opened.";
+        const msg = curLang === "pt" ? "Caça AFK aberta." : "AFK hunt opened.";
         speak(msg);
         return msg;
       }

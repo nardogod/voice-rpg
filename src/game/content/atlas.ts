@@ -1,7 +1,8 @@
 import { LAND_H, LAND_W, downAt, landPart } from "./realmLand";
 import { REALMS, realmOfZone } from "./realms";
 import type { IsleId, TileType, ZoneId } from "../types";
-import { DEPTHS, depthById, type Depth } from "./depths";
+import { DEPTHS, type Depth } from "./depths";
+import { KEEP_LOOKS, type KeepId } from "./keeps";
 import { MAPS, STRETCHED, charToTile } from "./maps";
 
 /**
@@ -28,10 +29,15 @@ export const TURNED_Y = DEEP_Y + 60;
 export const FAR_Y = TURNED_Y + WORLD_H;
 const [SLOT_W, SLOT_H] = [120, 84];
 export const FAR_DEEP_Y = FAR_Y + SLOT_H * 3;
-export const MAP_H = FAR_DEEP_Y + 72;
+/** The dungeons people enter with a key, four abreast. */
+export const KEEP_Y = FAR_DEEP_Y + 72;
+const [KEEP_SLOT_W, KEEP_SLOT_H] = [90, 60];
+export const MAP_H = KEEP_Y + KEEP_SLOT_H * 3;
+/** Inside a dungeon that takes a key. */
+export const isKeep = (y: number): boolean => y >= KEEP_Y;
 /** Which of the sheets of the grid a row belongs to: the land, the rooms, the floors below, the other side, the realms and their halls. */
-export const sheetOf = (y: number): number => (y < WORLD_H ? 0 : y < DEEP_Y ? 1 : y < TURNED_Y ? 2 : y < FAR_Y ? 3 : y < FAR_DEEP_Y ? 4 : 5);
-const SHEETS = [0, WORLD_H, DEEP_Y, TURNED_Y, FAR_Y, FAR_DEEP_Y, MAP_H];
+export const sheetOf = (y: number): number => (y < WORLD_H ? 0 : y < DEEP_Y ? 1 : y < TURNED_Y ? 2 : y < FAR_Y ? 3 : y < FAR_DEEP_Y ? 4 : y < KEEP_Y ? 5 : 6);
+const SHEETS = [0, WORLD_H, DEEP_Y, TURNED_Y, FAR_Y, FAR_DEEP_Y, KEEP_Y, MAP_H];
 /** First row of a sheet, and the first past its end. */
 export const sheetSpan = (y: number): [top: number, bottom: number] => { const i = sheetOf(y); return [SHEETS[i], SHEETS[i + 1]]; };
 /** Under the open sky of a realm. */
@@ -87,10 +93,6 @@ type RegionId = (typeof REGIONS)[number]["id"];
 /** A small place inside the land of another. */
 const SPOTS: (Place & { zone: ZoneId })[] = [{ id: "burrow", x: 292, y: 110, zone: "desert" }];
 
-/** Rooms of the dungeons people enter with a key. Each fills one screen and the camera stands still there. */
-export const ROOMS: (Place & { zone: ZoneId })[] = (["belfry", "maze", ...DEPTHS.map(({ id }) => id)] as const).flatMap((zone, i) =>
-  ([1, 2, 3] as const).map((n, col) => ({ id: `${zone}${n}` as PlaceId, x: (Math.floor(i / 2) * 3 + col) * VIEW_W, y: WORLD_H + (i % 2) * VIEW_H, zone })),
-);
 /** The way into a dungeon, in the open world. */
 export const mouthOf = ({ door }: Depth): { x: number; y: number } => { const place = REGIONS.find(({ id }) => id === door.place)!; return { x: place.x + door.x, y: place.y + door.y }; };
 
@@ -111,10 +113,11 @@ export const FLOORS: (Place & { zone: ZoneId })[] = [
   { id: "veins", x: 234, y: DEEP_Y + 36, zone: "veins" },
   { id: "trench", x: 302, y: DEEP_Y + 36, zone: "trench" },
   ...REALMS.map(({ id }, i): Place & { zone: ZoneId } => ({ id: `${id}_hall`, x: 6 + (i % 4) * 88, y: FAR_DEEP_Y + 5 + Math.floor(i / 4) * 34, zone: `${id}_hall` })),
+  ...(Object.keys(KEEP_LOOKS) as KeepId[]).map((id, i): Place & { zone: ZoneId } => ({ id: `${id}_keep`, x: (i % 4) * KEEP_SLOT_W + 11, y: KEEP_Y + Math.floor(i / 4) * KEEP_SLOT_H + 10, zone: id })),
 ];
 const REALM_LANDS: (Place & { zone: ZoneId })[] = REALMS.map(({ id }, i) => ({ id: `${id}_land`, x: (i % 3) * SLOT_W + 10, y: FAR_Y + Math.floor(i / 3) * SLOT_H + 4, zone: `${id}_one` }));
 
-const PLACES: readonly (Place & { zone?: ZoneId })[] = [...REGIONS, ...SPOTS, ...ROOMS, ...FLOORS, ...REALM_LANDS];
+const PLACES: readonly (Place & { zone?: ZoneId })[] = [...REGIONS, ...SPOTS, ...FLOORS, ...REALM_LANDS];
 const wide = (place: Place) => MAPS[place.id][0].length;
 const tall = (place: Place) => MAPS[place.id].length;
 const holds = (place: Place, x: number, y: number) => x >= place.x && y >= place.y && x < place.x + wide(place) && y < place.y + tall(place);
@@ -453,13 +456,13 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
   for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) objects[y][x] = ground[y][x];
   // Under a torch lies whatever the floor of its place is.
   for (const place of PLACES) MAPS[place.id].forEach((line, j) => [...line].forEach((ch, i) => {
-    const depth = place.zone && depthById(place.zone);
+    const keep = place.id.endsWith("_keep") ? KEEP_LOOKS[place.zone as KeepId] : null;
     // Neither does what stands about in a dungeon have ground of its own.
-    if (ch !== "T" && !(depth && ch === depth.decor && ch !== "L")) return;
+    if (ch !== "T" && !(keep && ch === keep.decor && !"LC".includes(ch))) return;
     const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", homeport: "cobble", hive: "sand", cistern: "crypt_floor", veins: "basalt", trench: "mud", lastport: "cobble", pyramid: "sand" };
     const realm = realmOfZone(place.zone ?? "");
     if (realm) { ground[place.y + j][place.x + i] = charToTile(realm.soil.floor); return; }
-    ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : depth ? charToTile(depth.floor) : "cave_floor");
+    ground[place.y + j][place.x + i] = floor[place.id] ?? (keep ? charToTile(keep.floor) : place.id.startsWith("ruins") ? "crypt_floor" : place.id.startsWith("pyramid") ? "sand" : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
   // The sea around each realm, and whose land each tile is.

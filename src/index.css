@@ -2865,3 +2865,74 @@ input {
 .art-steps small { font-size: 12.5px; line-height: 1.35; }
 .art-steps .is-complete { color: #7fe0a0; }
 .reagent { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.6); vertical-align: -1px; }
+
+/* ---- the menu of the dungeons */
+.crawl-menu { max-width: 1320px; }
+.crawl-menu h3, .crawl-menu h4, .crawl-menu p { margin: 0; }
+.crawl-menu h3 { font-size: 24px; line-height: 1.15; color: var(--gold-soft); }
+.crawl-menu h4 { font-size: 15px; color: var(--gold-soft); }
+.crawl-menu .map-head { flex-wrap: wrap; gap: 6px 14px; }
+.crawl-glory { margin-left: auto; font-size: 13px; color: var(--text-secondary); }
+.crawl-glory b { color: var(--gold); }
+.crawl-call { padding: 9px 12px; color: #d9ffe2; background: rgba(60, 140, 84, 0.3); border-radius: 8px; }
+.crawl-columns, .crawl-side, .crawl-body, .crawl-page, .crawl-go { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.crawl-filters, .crawl-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.crawl-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.crawl-place { flex: 0 0 200px; display: grid; grid-template-columns: 54px minmax(0, 1fr); column-gap: 10px; align-items: center; padding: 8px; font: inherit; color: var(--text); text-align: left; cursor: pointer; background: #131921; border: 1px solid #090c10; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(122, 158, 206, 0.22); }
+.crawl-place > :first-child { grid-row: span 3; }
+.crawl-place strong { font-size: 14px; line-height: 1.15; }
+.crawl-place small { font-size: 12.5px; color: var(--text-secondary); }
+.crawl-place:hover { background: #1a222d; }
+.crawl-place.is-here { box-shadow: inset 0 0 0 2px var(--gold); background: #242c38; }
+.crawl-place.is-far > :first-child { filter: grayscale(0.8) brightness(0.7); }
+.crawl-tags { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
+.crawl-tags em { padding: 0 6px; font-size: 11.5px; font-style: normal; line-height: 1.5; background: rgba(122, 158, 206, 0.2); border-radius: 5px; }
+.crawl-tags .is-key { color: #20160a; font-weight: 700; background: var(--gold); }
+.crawl-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px 16px; border-radius: 10px; background: radial-gradient(circle at 84px 50%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 230px), #10151d; box-shadow: inset 0 0 0 1px rgba(122, 158, 206, 0.25); }
+.crawl-hero > div { display: grid; gap: 8px; }
+.crawl-hero p { font-size: 14.5px; line-height: 1.4; color: var(--text-secondary); }
+.crawl-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; }
+.crawl-facts .is-good { color: #7fe0a0; }
+.crawl-facts .is-hard { color: #ffd45a; }
+.crawl-facts .is-risky { color: #ff8a76; }
+.keep-map { position: relative; line-height: 0; border-radius: 9px; overflow: hidden; background: #0e0a14; box-shadow: inset 0 0 0 1px rgba(122, 158, 206, 0.25); }
+.keep-map canvas { width: 100%; height: auto; image-rendering: pixelated; }
+.keep-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #e8604c; border: 1px solid #1a0c0a; border-radius: 50%; }
+.keep-dot.is-champion { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #ffd45a; }
+.keep-dot.is-boss { width: 20px; height: 20px; margin: -10px 0 0 -10px; background: #ff3b30; border: 3px solid #ffd45a; }
+.keep-dot.is-down { opacity: 0.25; }
+.keep-dot.is-me { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #fff; border: 2px solid #1b6fd0; }
+.keep-mark { position: absolute; padding: 1px 6px; font-size: 11.5px; line-height: 1.5; transform: translate(-30%, 90%); background: rgba(7, 8, 10, 0.78); border-radius: 5px; }
+.crawl-foes, .crawl-loot, .crawl-gear { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13.5px; }
+.crawl-foes span, .crawl-loot span { display: inline-flex; align-items: center; gap: 6px; }
+.crawl-gear { gap: 8px; }
+.crawl-gear span { display: grid; justify-items: center; align-content: start; gap: 4px; width: 92px; padding: 8px 4px; text-align: center; background: rgba(0, 0, 0, 0.28); border-radius: 8px; }
+.crawl-gear small { font-size: 11.5px; line-height: 1.2; }
+.crawl-elements { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
+.crawl-elements b { margin-left: 5px; }
+.crawl-moves { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.crawl-moves li { display: grid; gap: 2px; padding: 10px 12px; font-size: 14px; background: rgba(0, 0, 0, 0.28); border-radius: 8px; }
+.crawl-moves b { color: #ffb08a; }
+.crawl-moves small { color: var(--text-secondary); }
+.crawl-treasure, .crawl-key { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: rgba(0, 0, 0, 0.28); border-radius: 8px; }
+.crawl-treasure { box-shadow: inset 0 0 0 1px var(--gold); }
+.crawl-treasure span, .crawl-key span { display: grid; gap: 2px; font-size: 14px; }
+.crawl-treasure b { color: var(--gold); }
+.crawl-treasure small, .crawl-key small { font-size: 12.5px; color: var(--text-secondary); }
+.crawl-go { padding: 14px; border-radius: 10px; background: #131921; box-shadow: inset 0 0 0 1px rgba(122, 158, 206, 0.25); font-size: 13.5px; }
+.crawl-go .grade-row { flex-wrap: nowrap; }
+.crawl-go .grade-row output { flex: 1; font-size: 20px; }
+.crawl-hunt { display: grid; gap: 6px; }
+.crawl-hunt ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.crawl-hunt li { display: flex; align-items: center; gap: 8px; line-height: 1.25; }
+.crawl-hunt li small { color: var(--text-secondary); }
+.crawl-enter { min-height: 52px; font-size: 18px; }
+@media (max-width: 999px) { .crawl-go { display: contents; } .crawl-enter { position: sticky; bottom: -4px; z-index: 2; box-shadow: 0 0 0 6px #181d26; } .crawl-glory { order: 3; margin: 0; width: 100%; } .crawl-menu .hunt-head { margin-left: auto; } .crawl-hero { gap: 10px; padding: 10px; } .crawl-hero > :first-child { width: 84px; height: 84px; } .crawl-menu h3 { font-size: 20px; } }
+@media (min-width: 1000px) {
+  .crawl-menu { height: min(860px, 100%); }
+  .crawl-columns { flex: 1; min-height: 0; grid-template-columns: 264px minmax(0, 1fr) 286px; grid-template-rows: minmax(0, 1fr); }
+  .crawl-side { grid-template-rows: auto minmax(0, 1fr); min-height: 0; align-content: stretch; }
+  .crawl-list { flex-direction: column; overflow: hidden auto; padding: 0 4px 0 0; }
+  .crawl-place { flex: 0 0 auto; }
+  .crawl-body, .crawl-go { overflow: auto; }
+}

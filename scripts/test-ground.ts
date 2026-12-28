@@ -73,7 +73,7 @@ check(!takePortal(home, "pt", now + PORTAL_MS + 1).ok && !takePortal({ ...home, 
 check(!portalOpen(openPortal({ ...base, player: { ...hero, ...old(5, 8) } }, false, now), now), "from the village it leads nowhere");
 const door = { ...base, player: { ...hero, level: 8, ...CRAWL.outside, inventory: [{ item: ITEMS.ringer_key, qty: 1 }] } };
 const inside = enterCrawl(door, "pt", now).state;
-const fought = { ...inside, monsters: inside.monsters.filter((m) => m.uid !== "crawl_1a"), player: { ...inside.player, run: { ...inside.player.run!, alive: inside.player.run!.alive.filter((uid) => uid !== "crawl_1a"), gold: 70 } } };
+const fought = { ...inside, monsters: inside.monsters.filter((m) => m.uid !== "crawl_2a"), player: { ...inside.player, run: { ...inside.player.run!, alive: inside.player.run!.alive.filter((uid) => uid !== "crawl_2a"), gold: 70 } } };
 const resting = openPortal(fought, false, now);
 const village = { ...resting, player: { ...resting.player, ...old(4, 8) } };
 check(village.player.run === undefined && !village.monsters.some((m) => m.uid.startsWith("crawl_")), "the dungeon is out of the way meanwhile");

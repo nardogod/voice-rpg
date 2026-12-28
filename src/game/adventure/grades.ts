@@ -62,7 +62,7 @@ export const richer = (grade = 0) => ({ gold: 1 + grade * 0.15, materials: 1 + g
 /** Won in half of the time, a grade was too easy: it counts for two. */
 export const SWIFT = 2;
 /** Won within this time after the door shuts, the chest holds one piece more. */
-export const parMs = (people: number): number => (people > 1 ? 9 : 6) * 60_000;
+export const parMs = (people: number): number => (people > 1 ? 15 : 12) * 60_000;
 
 /** The treasure of a dungeon grows with the best grade its bearer has won there: 5% each, up to twice as strong. */
 export const TREASURE_STEP = 0.05;

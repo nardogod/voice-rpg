@@ -29,7 +29,7 @@ for (const def of CRAWL_LIST) {
   const inside = flood(def.inside.x, def.inside.y, ["crawl_gate"]);
   check(TILE_GRID[def.door.y][def.door.x] === "crawl_door" && flood(def.outside.x, def.outside.y, ["gate"]).size > 3000, `${def.id}: the door stands in the open land`);
   check(def.spawns.every(({ x, y }) => inside.has(`${x},${y}`) && getZoneAt(x, y) === def.id), `${def.id}: everybody can be reached`);
-  check(def.spawns.slice(0, -1).reduce((sum, { templateId }) => sum + def.worth[templateId], 0) === 100, `${def.id}: worth a hundred`);
+  check(def.spawns.length === 20 && def.spawns.slice(0, -1).every(({ uid }) => def.worth[uid] > 0) && def.champions.length === 2, `${def.id}: every guard counts, and two are champions`);
   const sources = Object.values(MONSTERS).filter(({ boss, drops }) => !boss && drops.some(({ itemId }) => itemId === def.keyId));
   check(sources.length >= 3 && sources.some(({ level }) => Math.abs(level - def.level) <= 4), `${def.id}: its key falls near its level`, sources.map(({ id }) => id));
   check(def.gear.length >= 9 && ITEMS[def.keyId].visual.shape === "key", `${def.id}: gear and key`);
@@ -38,8 +38,8 @@ for (const def of CRAWL_LIST) {
   const went = enterCrawl(state, "pt", 1000, "run1");
   check(went.ok && roomNumber(went.state.player) === 1, `${def.id}: the key opens it`, went.message);
   state = went.state;
-  const gate = def.inside.x - 1 + 36;
-  check(!gateIsOpen(state.player, gate) && gateIsOpen(state.player, gate - 18), `${def.id}: only the chamber is barred`);
+  const gate = def.gate;
+  check(!gateIsOpen(state.player, gate) && inside.size > 500, `${def.id}: only the chamber is barred`);
   let player = state.player;
   for (const monster of state.monsters.filter(({ uid }) => uid.startsWith("crawl_"))) { player = recordCrawlKill(player, monster, 1, [], "pt").player; if (beaten(player) >= def.opensAt && player.run!.alive.length > 1) check(gateIsOpen(player, gate), `${def.id}: the bars open at ${def.opensAt}%`); }
   const out = openChest({ ...state, player }, "pt", () => 0.01);

@@ -55,7 +55,7 @@ check(richer(4).pieces === 1 && richer(100).pieces === 3 && richer(4).gold > ric
 // A friend who follows meets the same ones.
 const open = { crawl: "foundry" as const, runId: "abc", openedAt: NOON, hostName: "Ana", grade: 7, rules: ["haste", "crown"] as never };
 const friend = enterCrawl({ ...base, player: { ...at(16), x: FIELD.x, y: FIELD.y } }, "pt", NOON + 1000, "zzz", open);
-check(friend.ok && friend.state.player.run!.grade === 7 && friend.state.monsters.filter(({ uid, rare }) => uid.startsWith("crawl_") && rare).length === 2, "a friend follows into the same grade", friend.message);
+check(friend.ok && friend.state.player.run!.grade === 7 && friend.state.monsters.filter(({ uid, rare }) => uid.startsWith("crawl_") && rare).length === 8, "a friend follows into the same grade", friend.message);
 
 // ---- the treasure and the light
 const tooth = ITEMS.cub_tooth;

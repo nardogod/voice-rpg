@@ -1,5 +1,5 @@
 import { fighting } from "../battle/state";
-import { TILE_GRID, isRoom } from "../content/data";
+import { TILE_GRID, isKeep } from "../content/data";
 import { getZoneAt, isCityZone, isWalkable } from "../helpers";
 import { defOf, dropRun, isCrawlMonster, outsideOf } from "./crawl";
 import type { GameState, Lang } from "../types";
@@ -52,6 +52,6 @@ export function takePortal(state: GameState, lang: Lang, now = Date.now()): { ok
 export function sanitizePortal(raw: unknown, now = Date.now()): { x: number; y: number; until: number } | null {
   const row = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const [x, y, until] = [row.x, row.y, row.until].map((value) => Math.floor(Number(value)));
-  if (![x, y, until].every(Number.isFinite) || until <= now || isRoom(y) || !isWalkable(TILE_GRID[y]?.[x])) return null;
+  if (![x, y, until].every(Number.isFinite) || until <= now || isKeep(y) || !isWalkable(TILE_GRID[y]?.[x])) return null;
   return { x, y, until: Math.min(until, now + PORTAL_MS) };
 }

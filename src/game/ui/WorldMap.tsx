@@ -4,7 +4,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { SHOPS } from "../content/shops";
 import { signUrl } from "../art/signs";
 import { useMapZoom } from "./mapZoom";
-import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isFar, isRoom, isTurned, isleAt, sizeOf, zoneAt } from "../content/data";
+import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isFar, isKeep, isTurned, isleAt, sizeOf, zoneAt } from "../content/data";
 import { getZoneName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
@@ -26,7 +26,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   const pt = lang === "pt";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { player } = game;
-  const below = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) || isFar(player.y);
+  const below = isDeep(player.y) || isTurned(player.y) || isFar(player.y);
   const floor = (below ? floorBounds(player.x, player.y) : null) ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
   const { x: left, y: top, w, h } = floor;
 
@@ -66,7 +66,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   for (const spot of visibleSpots(player).filter((spot) => here(spot) && isSeen(player, spot.x, spot.y))) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });
   for (const m of game.monsters) if (m.hp > 0 && here(m) && isSeen(player, m.x, m.y)) marks.push({ x: m.x, y: m.y, kind: "monster", text: "" });
   for (const stone of game.gravestones) if (stone.items.length > 0 && here(stone)) marks.push({ x: stone.x, y: stone.y, kind: "grave", text: "†" });
-  const goal = isRoom(player.y) ? null : wayToQuest(player, game.monsters)?.target;
+  const goal = isKeep(player.y) ? null : wayToQuest(player, game.monsters)?.target;
   if (goal && here(goal)) marks.push({ ...goal, kind: "goal", text: "" });
   for (const tower of LOOKOUTS) if (here(tower) && isSeen(player, tower.x, tower.y)) marks.push({ x: tower.x, y: tower.y, kind: "place", text: "⌂", name: pt ? "Mirante" : "Lookout" });
   // Only a map drawn by one's own hand shows where things grow.

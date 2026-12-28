@@ -1,5 +1,5 @@
 import { SHOPS } from "../src/game/content/shops.ts";
-import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, ROOMS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isTurned, turnSpot, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
+import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isKeep, isTurned, turnSpot, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
 import { ISLES } from "../src/game/adventure/home.ts";
 import { RIFTS } from "../src/game/content/mysteries.ts";
 import { GATHER_NODES } from "../src/game/player/gathering.ts";
@@ -16,7 +16,7 @@ function assert(ok: boolean, describe: string, detail?: unknown) {
   failed += 1;
   console.error(`FAIL  ${describe}`, detail === undefined ? "" : JSON.stringify(detail));
 }
-const inRooms = (y: number) => y >= WORLD_H && y < DEEP_Y;
+const inRooms = (y: number) => (y >= WORLD_H && y < DEEP_Y) || isKeep(y);
 const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && !inRooms(y) && (isWalkable(TILE_GRID[y][x]) || ["gate", "stone_door"].includes(TILE_GRID[y][x]));
 /** Everything that can be walked to from the village, stairs included. */
 function walkAll(shut: string[]): Set<string> {
@@ -65,7 +65,7 @@ assert(INITIAL_SPAWNS.every((spawn) => !isCityZone(spawn.x, spawn.y)), "no monst
 assert(INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).length >= 140 && INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).every((spawn) => isWild(spawn.x, spawn.y)), "the open land has life of its own", INITIAL_SPAWNS.filter((spawn) => spawn.uid.startsWith("wild_")).length);
 assert(new Set(INITIAL_SPAWNS.map((spawn) => spawn.uid)).size === INITIAL_SPAWNS.length, "monster ids are unique");
 
-const boxes = [...REGIONS, ...ROOMS, ...FLOORS].map((place) => ({ ...place, ...sizeOf(place.id) }));
+const boxes = [...REGIONS, ...FLOORS].map((place) => ({ ...place, ...sizeOf(place.id) }));
 assert(boxes.every((a, i) => boxes.every((b, j) => i === j || a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)), "no place lies on another");
 assert(FLOORS.every((a) => FLOORS.every((b) => { const [p, q] = [{ ...a, ...sizeOf(a.id) }, { ...b, ...sizeOf(b.id) }]; return a === b || p.x >= q.x + q.w + 9 || q.x >= p.x + p.w + 9 || p.y >= q.y + q.h + 6 || q.y >= p.y + p.h + 6; })), "no floor can be seen from another");
 

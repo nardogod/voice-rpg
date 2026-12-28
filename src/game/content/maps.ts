@@ -1,5 +1,5 @@
 import type { TileType } from "../types";
-import { DEPTH_ROOMS, type DepthRoom } from "./depths";
+import { KEEP_MAPS, type KeepId } from "./keeps";
 import { GROWN, type GrownId } from "./grown";
 import { REALM_MAPS, type RealmPlace } from "./realmLand";
 
@@ -492,92 +492,6 @@ export const DRAWN = {
     "CkkkkTCCKKCCTkkkkC",
     "CCOCCCCCCCCCCCCCCC",
   ],
-  /** The Ringer's crypt: a hall, the ossuary and the bell chamber. */
-  belfry1: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CkkkkTCCCCCCTkkkkC",
-    "CkKkkkkkkkkkkkkKkC",
-    "CkkkkkCkkkkCkkkkkC",
-    "CkkkkkCkKKkCkkkkkC",
-    "OkkkkkkkkkkkkkkkkD",
-    "CkkkkkkkkkkkkkkkkD",
-    "CkkkkkCkKKkCkkkkkC",
-    "CkkkkkCkkkkCkkkkkC",
-    "CkKkkkkkkkkkkkkKkC",
-    "CkkkkTCCCCCCTkkkkC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  belfry2: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCCCkkkkkCCkkkkkCC",
-    "CCTkkKkkkkkkkKkkTC",
-    "CkkkkkkkCCkkkkkkkC",
-    "CkkCCkkkCCkkkCCkkC",
-    "DkkkCkkkkkkkkkCkkD",
-    "DkkkkkkkkkkkkkkkkD",
-    "CkkCCkkkCCkkkCCkkC",
-    "CkkkkkkkCCkkkkkkkC",
-    "CCTkkKkkkkkkkKkkTC",
-    "CCCCkkkkkCCkkkkkCC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  belfry3: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCCCTkkkkkkkkTCCCC",
-    "CCkkkkkkkkkkkkkkCC",
-    "CkkKkkkkkkkkkkKkkC",
-    "CkkkkkkkkkkkkkkkkC",
-    "DkkkkkkkkkkkkkkT$C",
-    "DkkkkkkkkkkkkkkkkC",
-    "CkkkkkkkkkkkkkkkkC",
-    "CkkKkkkkkkkkkkKkkC",
-    "CCkkkkkkkkkkkkkkCC",
-    "CCCCTkkkkkkkkTCCCC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  /** The Buried Maze: broken halls of sand, and the drawing room of whoever built them. */
-  maze1: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CsssCsssssCsssssTC",
-    "CsssCssssssssssssC",
-    "CTssssssCCCsssCssC",
-    "CCCssCssCssssCCssC",
-    "OssssCssssssssssss",
-    "Csssssssssssssssss",
-    "CCCssCssCssssCCssC",
-    "CTssssssCCCsssCssC",
-    "CsssCssssssssssssC",
-    "CsssCsssssCsssssTC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  maze2: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CTsssssCCCsssssssC",
-    "CsssCsssssssssCssC",
-    "CssCCCsssssssCCCsC",
-    "CsssCssssssssssssC",
-    "sssssssssssssssssD",
-    "sssssssssssssssssD",
-    "CsssCssssssssssssC",
-    "CssCCCsssssssCCCsC",
-    "CsssCsssssssssCssC",
-    "CTsssssCCCsssssssC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
-  maze3: [
-    "CCCCCCCCCCCCCCCCCC",
-    "CCCTsssssssssTCCCC",
-    "CCssssssssssssssCC",
-    "CsscssssssssssCssC",
-    "CssssssssssssssssC",
-    "DssssssssssssssT$C",
-    "DssssssssssssssssC",
-    "CssssssssssssssssC",
-    "CsscssssssssssCssC",
-    "CCssssssssssssssCC",
-    "CCCTsssssssssTCCCC",
-    "CCCCCCCCCCCCCCCCCC",
-  ],
   desert: [
     "CCCCCCCCCCCCCCCCCC",
     "CssssssCCssssscssC",
@@ -936,4 +850,4 @@ function stretch(map: readonly string[]): string[] {
   }
   return out.map((row) => row.join(""));
 }
-export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...DEPTH_ROOMS, ...GROWN, ...REALM_MAPS } as Record<keyof typeof DRAWN | DepthRoom | GrownId | RealmPlace, string[]>;
+export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...KEEP_MAPS, ...GROWN, ...REALM_MAPS } as Record<keyof typeof DRAWN | `${KeepId}_keep` | GrownId | RealmPlace, string[]>;

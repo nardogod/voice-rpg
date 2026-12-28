@@ -59,7 +59,7 @@ export function GameScreen({ app }: { app: App }) {
           <div className="game-notes">
             <LootBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
             {portalOpen(game) && app.inVillage && !app.inFight ? <PortalBar minutes={portalMinutes(game)} dungeon={portalToDungeon(game)} lang={lang} onEnter={() => runAction({ type: "portal" })} /> : null}
-            <CrawlBar openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={app.inFight} lang={lang} onEnter={(grade) => runAction({ type: "crawl_enter", grade })} onPutAway={() => runAction({ type: "crawl_put_away" })} onQuit={askToQuitCrawl} />
+            <CrawlBar onMenu={() => app.setShowCrawls(true)} openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => game.player.run?.group && peer.run === game.player.run.group).length} player={game.player} fighting={app.inFight} lang={lang} onEnter={(grade) => runAction({ type: "crawl_enter", grade })} onPutAway={() => runAction({ type: "crawl_put_away" })} onQuit={askToQuitCrawl} />
             <PierBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
             <ThingBar player={game.player} fighting={app.inFight} lang={lang} onAction={runAction} />
             <ToilBar player={game.player} lang={lang} onAction={runAction} />

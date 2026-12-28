@@ -5,7 +5,7 @@ import type { Lang, PlayerState } from "../types";
 
 const clock = (ms: number, pt: boolean): string => (ms <= 0 ? (pt ? "sem a peça extra" : "no extra piece") : `${pt ? "peça extra por" : "extra piece for"} ${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, "0")}`);
 /** At the door: what it takes to go in. Inside: the room, what is left and what waits in the chest. */
-export function CrawlBar({ player, fighting, lang, openDoor, friends, onEnter, onQuit, onPutAway }: { onPutAway: () => void; openDoor: OpenDoor | null; friends: number; player: PlayerState; fighting: boolean; lang: Lang; onEnter: (grade: number) => void; onQuit: () => void }) {
+export function CrawlBar({ player, fighting, lang, openDoor, friends, onEnter, onQuit, onPutAway, onMenu }: { onMenu: () => void; onPutAway: () => void; openDoor: OpenDoor | null; friends: number; player: PlayerState; fighting: boolean; lang: Lang; onEnter: (grade: number) => void; onQuit: () => void }) {
   const pt = lang === "pt";
   const { run } = player;
   const [, look] = useState(0);
@@ -30,6 +30,7 @@ export function CrawlBar({ player, fighting, lang, openDoor, friends, onEnter, o
         <button type="button" className="btn btn-primary btn-compact" disabled={keys === 0 && !friend} data-testid="crawl-enter" onClick={() => onEnter(grade)}>
           {friend ? (pt ? `Entrar com ${friend}` : `Follow ${friend}`) : keys > 0 ? (pt ? `Entrar (chaves: ${keys})` : `Enter (keys: ${keys})`) : pt ? "Falta a chave" : "Key needed"}
         </button>
+        <button type="button" className="btn btn-compact" data-testid="crawl-details" onClick={onMenu}>{pt ? "Ver masmorras" : "See dungeons"}</button>
         {inHand === def && !doorBeside(player) ? <button type="button" className="btn btn-compact" data-testid="crawl-put-away" onClick={onPutAway}>{pt ? "Guardar a chave" : "Put the key away"}</button> : null}
         {most > 0 || grade > 0 ? (
           <div className="grade-pick" data-testid="grade-pick">

@@ -72,6 +72,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
           i: () => (journeyTab === "items" ? closeJourney() : openJourney("items")),
           m: () => setShowMap(true),
           h: () => app.setShowHunt(true),
+          p: () => app.setShowCrawls((open) => !open),
           k: () => (skillsTab ? closeSkills() : openSkills("spells")),
         };
         hotkeys[e.key.toLowerCase()]?.();

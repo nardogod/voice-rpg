@@ -177,7 +177,7 @@ class Round {
     const act = mind.act;
     const crust = act?.kind === "shell" ? 0.2 : act?.kind === "brood" && this.brood(uid) > 0 ? 0.25 : act?.kind === "open" ? 1.4 : 1;
     if (act?.kind === "shell" && !venom) act.left -= 1;
-    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(MONSTERS[monster.templateId].level) : foeHide(MONSTERS[monster.templateId].level)) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
+    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
     const hp = Math.max(0, monster.hp - much);
     this.number(monster, crit ? `${much}!` : much, plain ? "#ffd9a0" : COLORS[element], crit ? "crit" : ally ? "pet" : venom ? "venom" : guard < 1 ? "miss" : "hit");
     this.set(uid, { hp });
@@ -986,6 +986,8 @@ function perform(r: Round, uid: string, m: MapMonster, mind: Mind): boolean {
 const hurry = (level: number): number => 1 - Math.min(0.42, (level - 1) * 0.0145);
 const SERVANTS: [number, string][] = [[24, "ash_hound"], [17, "cinder_bones"], [11, "skeleton"], [6, "goblin"], [0, "rat"]];
 /** Who comes when a monster calls: in the realms, the humblest beast of the same one. */
+/** Past thirty the grades of the dungeons weigh as the realms do. */
+const hideAt = (monster: MapMonster): number => { const level = levelOf(monster); return level > 30 ? level : MONSTERS[monster.templateId].level; };
 const servantOf = (templateId: string): string => { const { level, zone } = MONSTERS[templateId]; return realmOfZone(zone)?.beasts[0].id ?? SERVANTS.find(([from]) => level >= from)![1]; };
 /** One monster, by its own clock. */
 function live(r: Round, uid: string): void {

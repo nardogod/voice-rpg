@@ -68,6 +68,9 @@ export function Header({ app }: { app: App }) {
               <button type="button" className="btn btn-compact" data-testid="open-party" onClick={() => setShowOnlineList((value) => !value)}>
                 {lang === "pt" ? "Jogadores" : "Players"} <kbd>{1 + Object.keys(peers).length}</kbd>
               </button>
+              <button type="button" className="btn btn-compact" data-testid="open-crawls" onClick={() => app.setShowCrawls(true)}>
+                {lang === "pt" ? "Masmorras" : "Dungeons"} <kbd>P</kbd>
+              </button>
               <button type="button" className={`btn btn-compact${game.hunt && huntIsOver(game.hunt, app.nowMs) ? " btn-primary" : ""}`} data-testid="open-hunt" onClick={() => setShowHunt(true)}>
                 {lang === "pt" ? "Caça AFK" : "AFK Hunt"} {game.hunt ? <span className="hunt-left">{huntIsOver(game.hunt, app.nowMs) ? (lang === "pt" ? "pronta" : "ready") : formatHuntClock(huntRemainingMs(game.hunt, app.nowMs))}</span> : null} <kbd>H</kbd>
               </button>
@@ -118,6 +121,9 @@ export function Header({ app }: { app: App }) {
             }}
           >
             {lang === "pt" ? "Conta" : "Account"}
+          </button>
+          <button type="button" className="btn btn-compact" data-testid="menu-crawls" onClick={() => { app.setShowCrawls(true); setShowMenu(false); }}>
+            {lang === "pt" ? "Masmorras" : "Dungeons"}
           </button>
           <button type="button" className="btn btn-compact" onClick={() => setShowHunt(true)}>
             {lang === "pt" ? "Caça AFK" : "AFK Hunt"}

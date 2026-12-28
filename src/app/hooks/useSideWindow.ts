@@ -4,9 +4,9 @@ import { isWide } from "./useWide";
 
 /** On a computer the windows share the left side: opening one closes the one that was there. */
 export function useSideWindow(app: App): void {
-  const { journeyTab, skillsTab, talkTo, showHunt, showAccount, closeJourney, closeSkills, closeTalk, setShowHunt, setShowAccount } = app;
-  const open: Record<string, boolean> = { journey: Boolean(journeyTab), skills: Boolean(skillsTab), talk: Boolean(talkTo), hunt: showHunt, account: showAccount };
-  const close: Record<string, () => void> = { journey: closeJourney, skills: closeSkills, talk: closeTalk, hunt: () => setShowHunt(false), account: () => setShowAccount(false) };
+  const { journeyTab, skillsTab, talkTo, showHunt, showCrawls, setShowCrawls, showAccount, closeJourney, closeSkills, closeTalk, setShowHunt, setShowAccount } = app;
+  const open: Record<string, boolean> = { journey: Boolean(journeyTab), skills: Boolean(skillsTab), talk: Boolean(talkTo), hunt: showHunt, crawls: showCrawls, account: showAccount };
+  const close: Record<string, () => void> = { journey: closeJourney, skills: closeSkills, talk: closeTalk, hunt: () => setShowHunt(false), crawls: () => setShowCrawls(false), account: () => setShowAccount(false) };
   const before = useRef(open);
 
   useEffect(() => {
@@ -17,13 +17,14 @@ export function useSideWindow(app: App): void {
 
   useEffect(() => {
     // Journey, skills and talk already listen to Esc by themselves.
-    if (!showHunt && !showAccount) return;
+    if (!showHunt && !showCrawls && !showAccount) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setShowHunt(false);
+      setShowCrawls(false);
       setShowAccount(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showHunt, showAccount]);
+  }, [showHunt, showCrawls, showAccount]);
 }

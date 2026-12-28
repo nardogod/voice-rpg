@@ -4,7 +4,7 @@ import { fighting } from "../battle/state";
 import { fullHealth, payOf } from "../combat/might";
 import { GRADE_LEVELS, bestGrade, openGrade, parMs, richer, rulesOf, SWIFT, type RuleId } from "./grades";
 import { tryAddGold, tryAddItem } from "../player/capacity";
-import { DEPTHS, POSTS, type DepthId } from "../content/depths";
+import { DEPTHS, type DepthId } from "../content/depths";
 import { REGIONS, mouthOf } from "../content/atlas";
 import { ITEMS, MONSTERS } from "../content/data";
 import { rollDrops } from "../content/drops";
@@ -13,7 +13,8 @@ import { gearFits } from "../combat/weapons";
 import { isWalkable, removeInventoryItem } from "../helpers";
 import { MATERIALS, MATERIAL_DROPS } from "../player/progress";
 import type { DeathDrop, GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState } from "../types";
-import { TILE_GRID, VIEW_W, WORLD_H, at, spawn, type Spawn } from "../content/world";
+import { TILE_GRID, WORLD_H, at, spawn, type Spawn } from "../content/world";
+import { KEEPS, type KeepId } from "../content/keeps";
 
 /**
  * Dungeons people walk through themselves. A key opens the door, the door shuts behind them, the
@@ -34,11 +35,15 @@ export interface CrawlDef {
   outside: { x: number; y: number };
   inside: { x: number; y: number };
   rooms: number;
+  /** The column of the bars before the boss. */
+  gate: number;
+  /** Two of the guards are champions, each holding a wing. */
+  champions: string[];
   /** The boss is the last one. */
   spawns: Spawn[];
   /** Everybody but the boss has this many times its usual health. */
   tough: number;
-  /** What each monster is worth of the hundred. The boss is not part of it. */
+  /** How much each guard weighs in the hundred. The boss is not part of it. */
   worth: Record<string, number>;
   /** Percent that opens the boss chamber. */
   opensAt: number;
@@ -54,6 +59,23 @@ export interface CrawlDef {
 /** One stands to the north of these doors. */
 const before = (door: { x: number; y: number }) => ({ x: door.x, y: door.y - 1 });
 
+const WEIGHT = [10, 12, 15];
+/** Who lives in a dungeon and where: the halls come from keeps.ts, the kinds from here. */
+function garrison(id: KeepId, foes: [string, string, string], lord: string): Pick<CrawlDef, "spawns" | "worth" | "champions" | "inside" | "rooms" | "gate"> {
+  const { posts, rooms, inside, gate } = KEEPS[id];
+  const many = new Map<number, number>();
+  const [worth, champions]: [Record<string, number>, string[]] = [{}, []];
+  const spawns = posts.map(({ x, y, kind, room }) => {
+    const n = many.get(room) ?? 0;
+    many.set(room, n + 1);
+    const uid = `crawl_${room + 1}${"abcd"[n]}`;
+    if (kind === "champion") champions.push(uid);
+    if (kind !== "boss") worth[uid] = kind === "champion" ? 26 : WEIGHT[kind];
+    return spawn(uid, kind === "boss" ? lord : foes[kind === "champion" ? 2 : kind], `${id}_keep`, x, y);
+  });
+  return { spawns, worth, champions, inside: at(`${id}_keep`, inside.x, inside.y), rooms: rooms.length, gate: at(`${id}_keep`, gate, 0).x };
+}
+
 export const CRAWLS = {
   belfry: {
     id: "belfry",
@@ -63,24 +85,12 @@ export const CRAWLS = {
     keyId: "ringer_key",
     door: at("crypt", 2, 11),
     outside: before(at("crypt", 2, 11)),
-    inside: at("belfry1", 1, 5),
-    rooms: 3,
     tough: 1,
-    spawns: [
-      spawn("crawl_1a", "skeleton", "belfry1", 8, 2),
-      spawn("crawl_1b", "skeleton", "belfry1", 9, 9),
-      spawn("crawl_1c", "ghoul", "belfry1", 14, 5),
-      spawn("crawl_2a", "ghoul", "belfry2", 5, 3),
-      spawn("crawl_2b", "living_lantern", "belfry2", 11, 9),
-      spawn("crawl_2c", "skeleton", "belfry2", 8, 6),
-      spawn("crawl_2d", "living_lantern", "belfry2", 12, 2),
-      spawn("crawl_3a", "bell_ringer", "belfry3", 10, 5),
-    ],
-    worth: { skeleton: 10, ghoul: 15, living_lantern: 20 },
+    ...garrison("belfry", ["skeleton", "ghoul", "living_lantern"], "bell_ringer"),
     opensAt: 80,
-    chest: { gold: [280, 380], materials: { silk: 4, ore: 4 }, loot: { strong_health_potion: 2, strong_mana_potion: 1 } },
+    chest: { gold: [420, 570], materials: { silk: 6, ore: 6 }, loot: { strong_health_potion: 4, strong_mana_potion: 2 } },
     gear: ["orc_helmet", "orc_boots", "orc_legs", "stalker_hood", "stalker_boots", "stalker_legs", "silk_hat", "silk_boots", "silk_legs"],
-    pieces: 1,
+    pieces: 2,
     hint: { pt: "Precisa da Chave do Sineiro, que cai dos mortos desta cripta. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Ringer's Key, which the dead of this crypt drop. Used from the bag, it brings you straight here." },
   },
   maze: {
@@ -91,30 +101,15 @@ export const CRAWLS = {
     keyId: "maze_key",
     door: at("desert", 16, 5),
     outside: before(at("desert", 16, 5)),
-    inside: at("maze1", 1, 5),
-    rooms: 3,
     tough: 2.2,
-    spawns: [
-      spawn("crawl_1a", "minotaur", "maze1", 6, 3),
-      spawn("crawl_1b", "minotaur", "maze1", 12, 8),
-      spawn("crawl_1c", "bandaged_king", "maze1", 15, 3),
-      spawn("crawl_1d", "bronze_scarab", "maze1", 7, 8),
-      spawn("crawl_2a", "minotaur", "maze2", 6, 8),
-      spawn("crawl_2b", "cyclops", "maze2", 8, 5),
-      spawn("crawl_2c", "bandaged_king", "maze2", 11, 8),
-      spawn("crawl_2d", "cyclops", "maze2", 13, 2),
-      spawn("crawl_3a", "architect", "maze3", 10, 5),
-    ],
-    worth: { minotaur: 10, bandaged_king: 12, bronze_scarab: 10, cyclops: 18 },
+    ...garrison("maze", ["minotaur", "bandaged_king", "cyclops"], "architect"),
     opensAt: 80,
-    chest: { gold: [1600, 2200], materials: { tusk: 10, ore: 10, crest: 1, dust: 3 }, loot: { strong_health_potion: 4, strong_mana_potion: 4 } },
+    chest: { gold: [2400, 3300], materials: { tusk: 15, ore: 15, crest: 2, dust: 5 }, loot: { strong_health_potion: 8, strong_mana_potion: 8 } },
     gear: ["orc_armor", "orc_legs", "stalker_coat", "stalker_legs", "silk_robe", "silk_legs", "lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"],
-    pieces: 2,
+    pieces: 3,
     hint: { pt: "Precisa da Chave do Labirinto, que cai dos monstros deste deserto. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Maze Key, which the monsters of this desert drop. Used from the bag, it brings you straight here." },
   },
 } as unknown as Record<CrawlId, CrawlDef>;
-/** Which of the three kinds each guard is: three, three and two of them. */
-const RANKS = [0, 1, 0, 2, 1, 0, 1, 2];
 const FITS_CHEST = new Set(["weapon", "armor", "helmet", "legs", "boots", "shield"]);
 for (const depth of DEPTHS) {
   const door = mouthOf(depth);
@@ -123,15 +118,14 @@ for (const depth of DEPTHS) {
   const near = REGIONS.find(({ id }) => id === depth.door.place)!;
   let gear: string[] | null = null;
   CRAWLS[depth.id] = {
-    id: depth.id, names: zone, level: depth.level, people: depth.people, keyId: `${depth.id}_key`, door, outside: before(door), inside: at(`${depth.id}1`, 1, 5), rooms: 3,
+    id: depth.id, names: zone, level: depth.level, people: depth.people, keyId: `${depth.id}_key`, door, outside: before(door),
     tough: depth.people > 1 ? 2.2 : 1,
-    spawns: POSTS.map(([room, x, y], i) => spawn(`crawl_${room}${"abcdefgh"[POSTS.slice(0, i).filter(([other]) => other === room).length]}`, i === POSTS.length - 1 ? depth.lord.id : depth.foes[RANKS[i]], `${depth.id}${room}`, x, y)),
-    worth: { [depth.foes[0]]: 10, [depth.foes[1]]: 12, [depth.foes[2]]: 17 },
+    ...garrison(depth.id, depth.foes, depth.lord.id),
     opensAt: 80,
-    chest: depth.chest,
+    chest: { ...depth.chest, gold: [Math.round(depth.chest.gold[0] * 1.5), Math.round(depth.chest.gold[1] * 1.5)], materials: Object.fromEntries(Object.entries(depth.chest.materials).map(([id, qty]) => [id, Math.ceil(qty * 1.5)])), loot: Object.fromEntries(Object.entries(depth.chest.loot).map(([id, qty]) => [id, qty * 2])) },
     // Asked for later: the items may not be there yet while this file is read.
     get gear() { return (gear ??= Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= low && (item.minLevel ?? 0) <= high).map(({ id }) => id)); },
-    pieces: depth.people > 1 ? 2 : 1,
+    pieces: depth.people > 1 ? 3 : 2,
     hint: {
       pt: `Precisa de: ${depth.key.names[0]}. Cai dos monstros de ${near.namePt} e arredores. Usada na bolsa, traz você direto para cá.`,
       en: `It takes the ${depth.key.names[1]}, which the monsters of ${near.name} and nearby drop. Used from the bag, it brings you straight here.`,
@@ -157,20 +151,26 @@ export const DOOR_MS = 10_000;
 export const doorMs = (def: CrawlDef): number => (def.people > 1 ? 25_000 : DOOR_MS);
 /** The dungeon a key belongs to. */
 export const dungeonOf = (itemId: string): CrawlDef | null => CRAWL_LIST.find(({ keyId }) => keyId === itemId) ?? null;
-/** Rooms are counted from the first one of each dungeon: they lie side by side, three to each. */
-const roomOf = (x: number) => Math.floor(x / VIEW_W) % 3;
+/** The hall of a dungeon one stands in, or the nearest one. */
+function roomOf(def: CrawlDef, x: number, y: number): number {
+  const corner = at(`${def.id}_keep`, 0, 0);
+  const far = KEEPS[def.id].rooms.map((room) => Math.hypot(Math.max(0, Math.abs(x - corner.x - room.x) - room.rx), Math.max(0, Math.abs(y - corner.y - room.y) - room.ry)));
+  return far.indexOf(Math.min(...far));
+}
 export const isCrawlMonster = (uid: string): boolean => uid.startsWith("crawl_");
 export const secondsLeft = (player: PlayerState, now: number): number => (player.run && !player.run.sealed ? Math.max(0, Math.ceil((player.run.enteredAt + doorMs(defOf(player)) - now) / 1000)) : 0);
-export const monstersLeft = (player: PlayerState, room = roomOf(player.x)): number => (player.run?.alive ?? []).filter((uid) => uid.startsWith(`crawl_${room + 1}`)).length;
+export const monstersLeft = (player: PlayerState, room = roomOf(defOf(player), player.x, player.y)): number => (player.run?.alive ?? []).filter((uid) => uid.startsWith(`crawl_${room + 1}`)).length;
 export const isCleared = (player: PlayerState): boolean => player.run !== undefined && !player.run.alive.some((uid) => baseUid(uid) === bossOf(defOf(player)));
 /** How much of the dungeon is beaten, from 0 to 100. */
 export function beaten(player: PlayerState): number {
   if (!player.run) return 0;
   const def = defOf(player);
   const alive = new Set(player.run.alive.map(baseUid));
-  return def.spawns.reduce((sum, entry) => sum + (alive.has(entry.uid) ? 0 : (def.worth[entry.templateId] ?? 0)), 0);
+  const all = Object.entries(def.worth);
+  const sum = (list: [string, number][]) => list.reduce((total, [, weight]) => total + weight, 0);
+  return Math.floor((sum(all.filter(([uid]) => !alive.has(uid))) / sum(all)) * 100);
 }
-export const roomNumber = (player: PlayerState): number => roomOf(player.x) + 1;
+export const roomNumber = (player: PlayerState): number => roomOf(defOf(player), player.x, player.y) + 1;
 export const keysOf = (player: PlayerState, def: CrawlDef = CRAWL): number => player.inventory.find((entry) => entry.item.id === def.keyId)?.qty ?? 0;
 export const besideDoor = (player: PlayerState): boolean => doorBeside(player) !== null;
 
@@ -178,9 +178,7 @@ export const besideDoor = (player: PlayerState): boolean => doorBeside(player) !
 export function gateIsOpen(player: PlayerState, x: number): boolean {
   if (!player.run) return false;
   const def = defOf(player);
-  const left = x % VIEW_W === 0 ? roomOf(x) - 1 : roomOf(x);
-  if (left < def.rooms - 2) return true;
-  return beaten(player) >= def.opensAt && (roomOf(player.x) <= left || isCleared(player));
+  return x === def.gate && beaten(player) >= def.opensAt && (player.x <= def.gate || isCleared(player));
 }
 
 /** What stops a player at a tile of the dungeon, or null when nothing does. */
@@ -196,7 +194,7 @@ export function crawlBarrier(player: PlayerState, x: number, y: number, lang: La
   if (tile === "crawl_door") return pt ? "A porta de entrada está trancada. Só o baú, no fim, abre a saída." : "The front door is locked. Only the chest at the end opens the way out.";
   if (tile === "crawl_gate") {
     const def = defOf(player);
-    if (roomNumber(player) === def.rooms) return pt ? "A sala do chefe está fechada. Vença o chefe." : "The boss chamber is shut. Defeat the boss.";
+    if (player.x > def.gate) return pt ? "A sala do chefe está fechada. Vença o chefe." : "The boss chamber is shut. Defeat the boss.";
     return pt ? `A sala do chefe abre com ${def.opensAt}% da masmorra vencida. Você está em ${beaten(player)}%.` : `The boss chamber opens at ${def.opensAt}% of the dungeon. You are at ${beaten(player)}%.`;
   }
   if (tile === "chest") return pt ? "O baú está trancado. Vença o chefe." : "The chest is locked. Defeat the boss.";
@@ -244,7 +242,7 @@ export function enterCrawl(state: GameState, lang: Lang, now = Date.now(), runId
   const mark = group ? `#${group}` : "";
   const boss = bossOf(def);
   const monsters: MapMonster[] = def.spawns.map((entry) => {
-    const more = { ...(grade > 0 ? { grown: grade * GRADE_LEVELS } : {}), ...(rules.includes("crown") && entry.uid !== boss && entry.uid.endsWith("c") ? { rare: true } : {}) };
+    const more = { ...(grade > 0 ? { grown: grade * GRADE_LEVELS } : {}), ...(def.champions.includes(entry.uid) || (rules.includes("crown") && entry.uid !== boss && entry.uid.endsWith("c")) ? { rare: true } : {}) };
     const maxHp = Math.round(fullHealth({ templateId: entry.templateId, ...more }) * (entry.uid === boss ? 1 : def.tough));
     return { ...entry, ...more, uid: entry.uid + mark, hp: maxHp, maxHp };
   });
@@ -330,7 +328,7 @@ export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: 
   const [before, now] = [beaten(player), beaten(next)];
   const { opensAt } = defOf(player);
   if (baseUid(monster.uid) === bossOf(defOf(player))) {
-    lines.push(pt ? "O chefe caiu. Vá até o baú, a leste, para levar tudo e sair." : "The boss is down. Walk to the chest in the east to take everything and leave.");
+    lines.push(pt ? "O chefe caiu. Vá até o baú, a leste, para levar tudo e sair." : "The boss is down. Walk to the chest at the far end, in the east, to take everything and leave.");
     if (now < 100) lines.push(pt ? `Você venceu ${now}% da masmorra: volte e termine o resto se quiser o baú dourado.` : `You have beaten ${now}% of the dungeon: go back and finish it for the golden chest.`);
   } else if (now >= 100) lines.push(pt ? "Masmorra 100%! O baú virou ouro." : "Dungeon at 100%! The chest has turned to gold.");
   else if (before < opensAt && now >= opensAt) lines.push(pt ? `${now}% da masmorra: a sala do chefe abriu, a leste. Com 100%, o baú fica dourado.` : `${now}% of the dungeon: the boss chamber is open, to the east. At 100% the chest turns to gold.`);

@@ -205,6 +205,7 @@ export function useTrade(app: State & Feedback & Walking & Party) {
     stopAutoWalk();
     setShowAccount(false);
     setShowHunt(false);
+    app.setShowCrawls(false);
     setJourneyTab(null);
     setSkillsTab(null);
     finishTradeIfReady(next);

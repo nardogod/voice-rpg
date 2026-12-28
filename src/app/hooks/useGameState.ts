@@ -53,6 +53,7 @@ export function useGameState() {
   const [hudSelection, setHudSelection] = useState<HudSelection | null>(null);
   const [showAccount, setShowAccount] = useState<boolean>(false);
   const [showHunt, setShowHunt] = useState<boolean>(false);
+  const [showCrawls, setShowCrawls] = useState<boolean>(false);
   const [skillsTab, setSkillsTab] = useState<SkillsTab | null>(null);
   const [skillsNotice, setSkillsNotice] = useState("");
   /** Which circle of the board to open on: the one that has just gone up. */
@@ -282,6 +283,8 @@ export function useGameState() {
     incomingTrade,
     setShowAccount,
     setShowHunt,
+    showCrawls,
+    setShowCrawls,
     setJourneyTab,
     setSkillsTab,
     skillsFocus,
