@@ -229,3 +229,8 @@
 .hand-menu .game-menu > .btn:nth-child(-n + 4) { display: none; }
 .hand-chat { width: min(420px, calc(100vw - 470px)); min-width: 260px; }
 @media (min-height: 600px) { .hand-left { transform: scale(1.4); transform-origin: 0 0; } .hand-shell .party-frames { top: 170px; transform: scale(1.2); } .hand-shell .buff-strip { left: 310px; } }
+
+/* The big button strikes what stands closest; this one goes to the next. */
+.arc-next { bottom: calc(var(--u) * 56); border-color: #ff9a7c; }
+.arc-next > .hand-icon { width: 52%; height: 52%; margin: 0 0 8px; }
+.arc-next > small { position: absolute; bottom: 3px; font-size: calc(var(--u) * 9.5); font-weight: 700; text-shadow: 0 1px 2px #000; }

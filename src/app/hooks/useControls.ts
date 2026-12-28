@@ -51,7 +51,7 @@ export function useControls(app: State & Actions & Walking & Windows) {
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {
           tab: next,
-          " ": () => { e.preventDefault(); runAction(player.dig ? { type: "strike" } : handDeed(gameRef.current) ?? { type: "aim" }); },
+          " ": () => { e.preventDefault(); runAction(player.dig ? { type: "strike" } : handDeed(gameRef.current) ?? { type: "aim", near: true }); },
           q: () => drink("healHp"),
           e: () => drink("healMana"),
           f: () => runAction({ type: "chase_mode" }),

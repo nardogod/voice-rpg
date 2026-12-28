@@ -116,7 +116,7 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "guard_mode":
       return guardMode(ctx, action.up);
     case "aim":
-      return aim(ctx, action.uid, action.next);
+      return aim(ctx, action.uid, action.next, action.near);
     case "set_arts":
       return setArts(ctx, action);
     case "stop_auto":

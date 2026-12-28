@@ -218,7 +218,7 @@ check(speedOf(30) > speedOf(1) && stepOn("cobble", speedOf(30)) < stepOn("cobble
   const worn = { ...calm.player, hp: 1, mana: 0, maxHp: 200, maxMana: 100 };
   let [p, seconds] = [worn, 0];
   while (p.hp < p.maxHp && seconds < 999) { p = restPlayer(p); seconds += REST_EVERY / 1000; }
-  check(seconds >= 180 && seconds <= 300 && REST_EVERY_TOWN * 3 < REST_EVERY, "health comes back by itself in some four minutes, and sooner in town", seconds);
+  check(seconds >= 500 && seconds <= 900 && REST_EVERY_TOWN * 3 < REST_EVERY && restPlayer(worn, true).hp > restPlayer(worn).hp, "health comes back by itself in some twelve minutes, and sooner in town", seconds);
   check(restPlayer({ ...worn, dead: true }).hp === 1, "and the dead do not rest");
 }
 {

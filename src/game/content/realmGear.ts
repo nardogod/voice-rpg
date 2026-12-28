@@ -59,9 +59,9 @@ export const piecesOf = (realm: Realm, step: Step): string[] => [...FAMILIES.map
 export const REALM_GEAR: Record<string, ItemDef> = Object.fromEntries([
   ...REALMS.flatMap((realm) => [...wardrobe(realm, "low"), ...wardrobe(realm, "high"), amulet(charmOf(realm), realm.boss.charm, realm.boss.level, { primary: realm.boss.colors[0], secondary: realm.palette[0][1], accent: realm.boss.colors[1] }, realm.element, realm.boss.gifts)]),
   ...REALMS.map(({ spoil: { id, names, colors }, from }): Row => [id, { id, name: names[1], namePt: names[0], kind: "product", weight: 1, value: 700 + from * 22, visual: { shape: "gem", palette: { primary: colors[0], secondary: colors[1], accent: colors[2] } }, aliases: [] }]),
-  potion("elixir_health", "Elixir of Health", "Elixir de Vida", { healHp: 240 }, 260, "#ff2a5a", "#4a0018", "#fff0c0"),
+  potion("elixir_health", "Elixir of Health", "Elixir de Vida", { healHp: 130 }, 260, "#ff2a5a", "#4a0018", "#fff0c0"),
   potion("elixir_mana", "Elixir of Mana", "Elixir de Mana", { healMana: 240 }, 260, "#3a5aff", "#0a0a4a", "#c0ffff"),
-  potion("nectar_health", "Nectar of Health", "Néctar de Vida", { healHp: 420 }, 480, "#ff7ab0", "#5a1030", "#ffffff"),
+  potion("nectar_health", "Nectar of Health", "Néctar de Vida", { healHp: 200 }, 480, "#ff7ab0", "#5a1030", "#ffffff"),
   potion("nectar_mana", "Nectar of Mana", "Néctar de Mana", { healMana: 420 }, 480, "#a08aff", "#1c0a5a", "#ffffff"),
 ]);
 /** The potion for each stretch of the road past level 30. */

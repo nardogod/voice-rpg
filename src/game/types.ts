@@ -166,7 +166,7 @@ export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "
 
 /** What the workshop works with, and the crafts one can learn there. */
 export type LineId = "metal" | "wood" | "cloth" | "leather";
-export type CraftId = "smithing" | "woodwork" | "tailoring" | "tanning" | "enchanting";
+export type CraftId = "smithing" | "woodwork" | "tailoring" | "tanning" | "enchanting" | "alchemy";
 export type TileType =
   | "grass"
   | "dark_grass"
@@ -919,7 +919,7 @@ export type GameAction =
   | { type: "chase_mode" }
   | { type: "guard_mode"; up?: boolean }
   /** A target: this one, the next one, or without either the nearest. */
-  | { type: "aim"; uid?: string; next?: boolean }
+  | { type: "aim"; uid?: string; next?: boolean; /** Whatever stands closest, whoever was the target. */ near?: boolean }
   /** Which of the three spells goes on each place of the bar. */
   /** The right moment of a blow while gathering. */
   | { type: "strike" }

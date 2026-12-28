@@ -396,6 +396,6 @@ export function quickPotion(player: PlayerState, restores: "healHp" | "healMana"
   const strongQty = inventoryQty(player.inventory, strong.id);
   const greatQty = inventoryQty(player.inventory, great.id);
   const qty = plainQty + strongQty + greatQty;
-  if (greatQty > 0 && (missing > 70 || plainQty + strongQty === 0)) return { item: great, qty };
-  return { item: strongQty > 0 && (missing > 30 || plainQty === 0) ? strong : plain, qty };
+  if (greatQty > 0 && (missing > 55 || plainQty + strongQty === 0)) return { item: great, qty };
+  return { item: strongQty > 0 && (missing > 26 || plainQty === 0) ? strong : plain, qty };
 }

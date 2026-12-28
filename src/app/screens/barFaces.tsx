@@ -18,7 +18,7 @@ import { POWER_WORDS, wordsFor } from "../../game/voice/powerWords";
 import { mouseSpot } from "../pointer";
 import type { App } from "../useGame";
 
-const POTION_WAIT = 2000;
+const POTION_WAIT = 3000;
 const KINDS = { strike: { pt: "Ataque", en: "Attack" }, heal: { pt: "Cura", en: "Heal" }, guard: { pt: "Defesa", en: "Defence" }, boost: { pt: "Reforço", en: "Boost" } } as const;
 const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.aegis || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || fx.flow || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
 export interface Face {

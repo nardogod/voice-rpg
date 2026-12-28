@@ -1,7 +1,7 @@
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
-import { aimAt, cast, nextTarget, type Happening } from "../../game/battle/engine";
+import { aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
 import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
@@ -33,12 +33,12 @@ const no = (ctx: ActionContext, pt: string, en: string): GameState => {
 };
 
 /** Picks a target: the one clicked, the next one, or the nearest. The plain attack goes on by itself from there. */
-export function aim(ctx: ActionContext, uid?: string, next = false): GameState {
+export function aim(ctx: ActionContext, uid?: string, next = false, near = false): GameState {
   const { prev } = ctx;
-  const chosen = uid ?? (!next && prev.activeMonsterUid ? prev.activeMonsterUid : nextTarget(prev));
+  const chosen = uid ?? (near ? nearestTarget(prev) : null) ?? (!next && prev.activeMonsterUid ? prev.activeMonsterUid : nextTarget(prev));
   if (!chosen || !prev.monsters.some((monster) => monster.uid === chosen)) return no(ctx, "Nenhum monstro por perto.", "No monster nearby.");
   // The last one picked counts: a monster lets go of the friend.
-  if (uid || next) queueMicrotask(() => choose({ friend: null }));
+  if (uid || next || near) queueMicrotask(() => choose({ friend: null }));
   const lines: string[] = [];
   const { state, out } = aimAt(prev, chosen, Date.now(), ctx.app.battleEnv(lines));
   if (chosen !== prev.activeMonsterUid) { const tpl = MONSTERS[prev.monsters.find((monster) => monster.uid === chosen)!.templateId]; ctx.spoken = ctx.curLang === "pt" ? tpl.namePt : tpl.name; }

@@ -36,11 +36,11 @@ export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1, elem
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */
 const REALM_STEPS = [30, 45, 60, 80, 100];
 /** Monsters are tough, and more so the further one goes: this much of a blow gets through, and theirs weigh this much more. */
-export const foeHide = (level: number): number => between([0.63, 0.56, 0.5, 0.46, 0.4, 0.36, 0.3, 0.27, 0.25, 0.228, 0.205, 0.178, 0.155], level);
+export const foeHide = (level: number): number => between([0.48, 0.5, 0.48, 0.46, 0.4, 0.36, 0.3, 0.27, 0.25, 0.228, 0.205, 0.178, 0.155], level);
 /** A boss is a long fight, and the last ones longer still. */
 export const bossHide = (level: number): number => (level < 13 ? 0.25 : level < 18 ? 0.185 : level < 25 ? 0.2 : level <= 30 ? 0.17 : between([0.17, 0.158, 0.146, 0.132, 0.12], level, REALM_STEPS));
 export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : level <= 30 ? 1.3 : between([1.3, 1.4, 1.52, 1.64, 1.72], level, REALM_STEPS));
-export const foeArm = (level: number): number => between([1.2, 1.45, 1.7, 1.8, 1.85, 1.85, 1.9, 1.9, 1.95, 2.08, 2.22, 2.42, 2.6], level);
+export const foeArm = (level: number): number => (level === 3 ? 1.95 : between([3.2, 1.95, 2, 1.85, 1.8, 1.9, 1.95, 1.9, 1.9, 2.25, 2.8, 2.6, 2.9], level));
 /** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
 export const MAGIC_STEP = 0.01;
 /** Each level with a sword, axe, club, bow, spear or dagger: a wand has no skill, it hits by itself. */
@@ -58,6 +58,14 @@ export function blockChance(player: PlayerState, guard: boolean): number {
 export const GUARD_TAKES = 0.8;
 export const GUARD_GIVES = 0.6;
 export const GUARD_LEARNS = 3;
+
+const CASTERS = new Set<BranchId>(["elemental", "curse", "classic", "naturalist"]);
+/**
+ * What Vita gives back, as a share of the health. Those who live by magic heal for real, and wear cloth. The others
+ * know only the first word of it: a handful of health that matters until level eight or so, and then potions do the work.
+ */
+export const vitaShare = (player: PlayerState, art: { fx: { heal?: number } }): number =>
+  (CASTERS.has(player.branch) ? art.fx.heal ?? 0 : ((art.fx.heal ?? 0) / 0.24) * Math.min(0.22, Math.min(12, 7.5 + player.level * 0.5) / player.maxHp));
 
 const strengths = new WeakMap<PlayerState, number>();
 /** One second of plain work. */

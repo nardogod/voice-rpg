@@ -211,7 +211,7 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
   return {
     ...prev,
     player: nextPlayer,
-    battle: { ...battleOf(prev), sip: Date.now() + 2000 },
+    battle: { ...battleOf(prev), sip: Date.now() + 3000 },
     logs,
     nextLogId: ctx.logId,
   };

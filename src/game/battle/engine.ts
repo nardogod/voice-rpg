@@ -15,7 +15,7 @@ import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type GiftKind } from "./arts";
-import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf } from "./might";
+import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare } from "./might";
 import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { CRIT, gripOf, wayOf, type WayId } from "./ways";
 import { lineOf, natureOf } from "./temper";
@@ -395,6 +395,13 @@ export function aimAt(prev: GameState, uid: string, now: number, env: Env): { st
   else r.rouse(monster);
   return done(r);
 }
+/** The monster that stands closest. The one already chosen wins a draw, so that pressing again goes on hitting it. */
+export function nearestTarget(state: GameState): string | null {
+  const { player, activeMonsterUid } = state;
+  const near = state.monsters.filter((m) => m.hp > 0 && inSight(m.x, m.y, player.x, player.y) && far(m, player) < 10 && sees(player.x, player.y, m.x, m.y));
+  const off = (m: MapMonster) => far(m, player) - (m.uid === activeMonsterUid ? 0.6 : 0);
+  return near.sort((a, b) => off(a) - off(b))[0]?.uid ?? null;
+}
 /** The next monster in reach of the eye, for whoever plays with the keyboard. */
 export function nextTarget(state: GameState): string | null {
   const { player } = state;
@@ -563,7 +570,7 @@ const kindness = (player: PlayerState): number => 1 + perkSum(player, "aid") / 1
 /** The part of a spell that falls on the character. */
 function own(r: Round, art: Art, focus?: string): void {
   const { fx } = art;
-  if (art.shape !== "zone" && fx.heal) r.heal(fx.heal);
+  if (art.shape !== "zone" && fx.heal) r.heal(art.id === "vita" ? vitaShare(r.p, art) : fx.heal);
   // The light of a healer falls on the whole party, whatever its shape.
   const reach = art.branch === "classic" ? TEAM_REACH : art.shape === "around" ? art.reach : 0;
   if (reach > 0 && art.shape !== "zone") {

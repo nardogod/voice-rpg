@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-harder",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Mais perigo, e poções que importam", en: "More danger, and potions that matter" },
+    groups: [
+      {
+        title: { pt: "Luta", en: "Fighting" },
+        lines: {
+          pt: ["Os monstros batem mais forte, sobretudo nos primeiros níveis e nos reinos. Ficar parado só atacando já não basta.", "Leve um de cada vez, saia do chão vermelho, use as magias e fuja antes de ser tarde.", "Fora da cidade a vida volta bem devagar: uns doze minutos do zero ao cheio.", "Vita cura de verdade só em magos e curandeiros. Nas outras classes ajuda até o nível 8. As curas próprias dessas classes ficaram menores."],
+          en: ["Monsters hit harder, above all in the first levels and in the realms. Standing there and swinging is no longer enough.", "Take them one at a time, step out of the red ground, use your spells and run before it is too late.", "Out of town health comes back very slowly: some twelve minutes from nothing to full.", "Vita truly heals only mages and healers. For the other callings it helps until level 8. The heals of those callings are smaller too."],
+        },
+      },
+      {
+        title: { pt: "Poções e Alquimia", en: "Potions and Alchemy" },
+        lines: {
+          pt: ["Alquimia é uma profissão nova. São cinco forças de poção, e a cidade só vende a mais simples.", "As outras você faz com plantas e com o que os monstros deixam. Fale com Lívia, na Vila Segura, e toque em Fazer poções.", "Quem já tinha Encantamento começa a Alquimia no mesmo nível."],
+          en: ["Alchemy is a new craft. There are five strengths of potion, and the town only sells the plainest.", "The others you make from plants and from what monsters leave. Talk to Livia, in the Safe Village, and tap Brew potions.", "Whoever had Enchanting starts Alchemy at the same level."],
+        },
+      },
+      {
+        title: { pt: "Atacar", en: "Attacking" },
+        lines: {
+          pt: ["O botão grande do celular agora ataca o monstro mais perto e continua nele. Para trocar de alvo há um botão separado.", "Também ficou mais fácil acertar um monstro com o dedo. No computador, Espaço ataca o mais perto.", "Corrigido: no celular, o botão Falar abria a conversa e ela fechava na hora."],
+          en: ["The big button of the phone now attacks the closest monster and stays on it. A separate button goes to the next.", "It is also easier to hit a monster with a finger. On a computer, Space attacks the closest.", "Fixed: on the phone, the Talk button opened the talk and it closed at once."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-hand",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Celular deitado, com o mesmo mundo 3D", en: "The phone on its side, with the same 3D world" },

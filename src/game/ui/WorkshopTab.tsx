@@ -39,13 +39,15 @@ const BENCHES: { id: Bench; pt: string; en: string }[] = [
   { id: "apart", pt: "Desmontar", en: "Take apart" },
 ];
 
+/** The craft the workshop opens on, when somebody sends one there for it. */
+export const startAt: { craft: CraftId | null } = { craft: null };
 /** The workshop: raw material is refined, refined material becomes gear and tools, and old gear goes back to material. */
 export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { player: PlayerState; lang: Lang; inVillage: boolean; stats: (item: ItemDef) => string; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
   const [bench, setBench] = useState<Bench>("make");
   const recipes = recipesFor(player);
   const mine = new Set(recipes.map((entry) => entry.craft));
-  const [craft, setCraft] = useState<CraftId>(() => recipes.find((entry) => ITEMS[entry.itemId].kind === "weapon")?.craft ?? "enchanting");
+  const [craft, setCraft] = useState<CraftId>(() => { const { craft: wanted } = startAt; startAt.craft = null; return wanted ?? recipes.find((entry) => ITEMS[entry.itemId].kind === "weapon")?.craft ?? "enchanting"; });
 
   const row = (key: string, icon: ReactNode, title: string, body: ReactNode, buttons: ReactNode, far = false) => (
     <div key={key} className={`journey-row${far ? " is-far" : ""}`} data-testid={key}>

@@ -19,6 +19,7 @@ const PATHS = {
   swap: "M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8",
   hand: "M8 12V6a1.500 1.500 0 0 1 3 0v5V4.500a1.500 1.500 0 0 1 3 0V11V6a1.500 1.500 0 0 1 3 0v8c0 4-2 7-6 7-3 0-4.500-1.500-6-4l-2-4c-.6-1.400 1-2.300 2-1.200z",
   talk: "M4 4h16v11H11l-5 5v-5H4z",
+  target: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5",
   close: "M5 5l14 14M19 5L5 19",
 } as const;
 export type HandIconId = keyof typeof PATHS;

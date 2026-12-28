@@ -55,7 +55,7 @@ export function useMouse(app: State & Walking) {
     const [x, y] = [view.x + col, view.y + row];
     // Bodies stand up in the 2.5D picture: a click on the chest of a monster is a click on the monster.
     if (lens.deep) {
-      const near = gameRef.current.monsters.map((m) => ({ m, dx: Math.abs(m.x + 0.5 - x), up: m.y + 0.95 - y })).filter(({ dx, up }) => dx < (isHand() ? 0.95 : 0.6) && up > (isHand() ? -0.5 : -0.2) && up < 1.7).sort((a, b) => a.dx + Math.abs(a.up - 0.6) - b.dx - Math.abs(b.up - 0.6))[0];
+      const near = gameRef.current.monsters.map((m) => ({ m, dx: Math.abs(m.x + 0.5 - x), up: m.y + 0.95 - y })).filter(({ dx, up }) => dx < (isHand() ? 1.2 : 0.6) && up > (isHand() ? -0.8 : -0.2) && up < (isHand() ? 2.1 : 1.7)).sort((a, b) => a.dx + Math.abs(a.up - 0.6) - b.dx - Math.abs(b.up - 0.6))[0];
       if (near) return { x: near.m.x, y: near.m.y };
     }
     return { x: Math.floor(x), y: Math.floor(y) };

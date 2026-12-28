@@ -138,7 +138,7 @@ export function useGameLoop(app: State) {
         const others = Object.values(peersRef.current);
         const calm = ticks % REST_TICKS === 0 ? restMonsters(prev.monsters, held) : prev.monsters;
         const monsters = wanderMonsters(calm, { now: worldNow(), player: prev.player, others, held });
-        const player = resting && !fighting(prev) ? restPlayer(prev.player) : prev.player;
+        const player = resting && !fighting(prev) ? restPlayer(prev.player, isCityZone(prev.player.x, prev.player.y)) : prev.player;
         if (monsters === prev.monsters && player === prev.player) return prev;
         const next: GameState = { ...prev, monsters, player };
         gameRef.current = next;

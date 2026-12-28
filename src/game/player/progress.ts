@@ -530,9 +530,10 @@ export function forgedName(player: PlayerState, item: ItemDef, lang: Lang): stri
 /** Every character starts with these in the depot, so they must not be a source of gold. */
 const HEIRLOOMS = ["wand_of_decay", "necrotic_rod"];
 
+/** Potions are for drinking: whoever sells them back gets little. */
 export function sellPrice(item: ItemDef): number {
   if (isCoinItem(item)) return 0;
-  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * 0.4));
+  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * (/_potion$|^elixir_|^nectar_/.test(item.id) ? 0.15 : 0.4)));
 }
 
 /** Worn gear is not in the bag, so everything found there can be sold. */

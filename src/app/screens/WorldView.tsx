@@ -25,12 +25,12 @@ function useTaps({ tapAt }: App) {
     onPointerMove: (event: PointerEvent) => {
       const finger = down.current.get(event.pointerId);
       if (!finger) return;
-      if (down.current.size !== 2) { if (Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > 12) finger.moved = true; return; }
+      if (down.current.size !== 2) { if (Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > 20) finger.moved = true; return; }
       Object.assign(finger, { x: event.clientX, y: event.clientY });
       const now = apart();
       if (Math.abs(now - gap.current) > 26) { zoom(now > gap.current ? -1 : 1); gap.current = now; }
     },
-    onPointerUp: (event: PointerEvent) => { const was = off(event); if (was && !was.moved && Date.now() - was.at < 500) tapAt(event.clientX, event.clientY); },
+    onPointerUp: (event: PointerEvent) => { const was = off(event); if (was && !was.moved && Date.now() - was.at < 750) tapAt(event.clientX, event.clientY); },
     onPointerCancel: (event: PointerEvent) => { off(event); },
   };
 }

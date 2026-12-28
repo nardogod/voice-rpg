@@ -29,7 +29,7 @@ const spotsFor = (branch: BranchId): Spot[] => [
   ...fan([...CRAFT_IDS, ...TRADE_IDS], 2, 55, 179),
 ];
 const TRADE_LOOK: Record<TradeId, MaterialId> = { mining: "ore", woodcutting: "wood", harvesting: "fiber", skinning: "hide", hunting: "claw" };
-const CRAFT_LOOK: Record<CraftId, MaterialId> = { smithing: "ironbar", woodwork: "plank", tailoring: "linen", tanning: "leather", enchanting: "gem" };
+const CRAFT_LOOK: Record<CraftId, MaterialId> = { smithing: "ironbar", woodwork: "plank", tailoring: "linen", tanning: "leather", enchanting: "gem", alchemy: "venom" };
 const isCraft = (id: NodeId): id is CraftId => (CRAFT_IDS as string[]).includes(id);
 const isMastery = (id: NodeId): id is MasteryId => MASTERIES.some((entry) => entry.id === id);
 

@@ -26,11 +26,12 @@ export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, rhythm = false, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, rhythm = false, grade = 0 } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
   const player = { ...hero(branch, level, forge, gear), x: FIELD.x, y: FIELD.y };
+  if (bare) player.equipment = { ...player.equipment, head: null, armor: null, legs: null, boots: null, shield: null };
   // Points and skills as somebody of that level has them.
   const ranks: Record<string, number> = {};
   let points = level - 1;
@@ -58,9 +59,10 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const alive = s.monsters.filter((m) => !m.uid.includes("~"));
     if (alive.length === 0) return { won: true, seconds: (now - start) / 1000, left: s.player.hp / s.player.maxHp, felled };
     if (Math.floor(now / 100) % 3) continue; // Nobody presses ten keys a second.
+    if (idle) { if (battleOf(s).chase !== s.activeMonsterUid || !s.monsters.some((m) => m.uid === s.activeMonsterUid)) s = aimAt(s, alive[0].uid, now, env).state; continue; }
     const p = s.player;
     const near = alive.filter((m) => farBetween(m, p) < 3).length;
-    if (!s.monsters.some((m) => m.uid === s.activeMonsterUid)) s = aimAt(s, [...alive].sort((m, n) => farBetween(m, p) - farBetween(n, p))[0].uid, now, env).state;
+    if (!s.monsters.some((m) => m.uid === s.activeMonsterUid) || !battleOf(s).chase) s = aimAt(s, [...alive].sort((m, n) => farBetween(m, p) - farBetween(n, p))[0].uid, now, env).state;
     // The servants first, when the boss hides behind them.
     const lords = Object.entries(battleOf(s).foes).filter(([, mind]) => mind.act?.kind === "brood").map(([uid]) => uid);
     const servant = lords.length > 0 && !s.activeMonsterUid?.includes("~") ? s.monsters.find((m) => m.hp > 0 && m.uid.includes("~")) : undefined;

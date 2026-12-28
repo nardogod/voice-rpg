@@ -1,3 +1,4 @@
+import { startAt } from "./WorkshopTab";
 import { Likeness } from "../art/Likeness";
 import { useEffect } from "react";
 import { ITEMS, type NpcId } from "../content/data";
@@ -62,6 +63,8 @@ export function TalkWindow({
                 <ItemIcon item={ITEMS[id]} size={28} /> {pt ? ITEMS[id].namePt : ITEMS[id].name} · {ITEMS[id].value}g
               </button>
             ))}
+            <button type="button" className="btn" data-testid="talk-alchemy" onClick={() => { startAt.craft = "alchemy"; onShop(); }}>{pt ? "Fazer poções" : "Brew potions"}</button>
+            <small className="muted">{pt ? "À venda, só a mais simples. As mais fortes se fazem com Alquimia." : "Only the plainest is for sale. The stronger ones are made with Alchemy."}</small>
           </div>
         ) : null}
         {SHOPS[npcId] && !["potions", "heal", "depot"].includes(SHOPS[npcId]!.service) ? (

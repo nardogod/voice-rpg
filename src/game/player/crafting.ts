@@ -11,7 +11,7 @@ import type { CraftId, ItemDef, Lang, MaterialId, PlayerState, TradeId } from ".
 import { gearFits, weaponAllowedFor } from "../combat/weapons";
 
 /**
- * The workshop: raw material is refined, and refined material becomes gear and tools. Five crafts, up to
+ * The workshop: raw material is refined, and refined material becomes gear and tools. Six crafts, up to
  * level 50 like the gathering trades: a higher one opens better recipes and raises the odds of a finer piece. Quality belongs to the character and the item id,
  * like the forge level, and only ever goes up.
  */
@@ -34,6 +34,8 @@ export const REFINE_XP = [10, 22, 50, 110, 220, 320, 450];
 export const REFINE_GOLD = [1, 3, 8, 18, 35, 60, 110];
 
 const charm = (itemId: string, needs: number, xp: number, gold: number, materials: Pile, qty = 1): Recipe => ({ itemId, qty, craft: "enchanting", needs, xp, gold, materials });
+/** Potions are the work of the alchemist. The town only sells the plainest of them. */
+const brew = (itemId: string, needs: number, xp: number, gold: number, materials: Pile, qty = 1): Recipe => ({ ...charm(itemId, needs, xp, gold, materials, qty), craft: "alchemy" });
 /** Gear is made of the refined material of its own step (content/tiers.ts), plus what only monsters and dungeons leave. */
 const gear = (ids: string[], gold: number, extra: Pile = {}): Recipe[] =>
   ids.map((itemId) => {
@@ -48,13 +50,13 @@ const gear = (ids: string[], gold: number, extra: Pile = {}): Recipe[] =>
 /** The trophy each realm asks of the workshop. */
 const TROPHY_OF = ["bone", "claw", "gem", "venom", "horn"] as const;
 export const RECIPES: Recipe[] = [
-  charm("health_potion", 1, 12, 12, { hide: 2 }, 2),
-  charm("mana_potion", 1, 12, 12, { hide: 2 }, 2),
+  brew("health_potion", 1, 12, 8, { fiber: 1, hide: 1 }, 3),
+  brew("mana_potion", 1, 12, 8, { fiber: 2 }, 3),
   ...gear(["wolf_axe"], 40),
   ...gear(["wolf_spear"], 40),
   ...gear(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 40),
-  charm("strong_health_potion", 8, 35, 35, { hide: 2, tusk: 1 }, 2),
-  charm("strong_mana_potion", 8, 35, 35, { hide: 2, tusk: 1 }, 2),
+  brew("strong_health_potion", 4, 30, 25, { fiber: 2, tusk: 1 }, 3),
+  brew("strong_mana_potion", 4, 30, 25, { fiber: 2, silk: 1 }, 3),
   ...gear(["orc_mace", "orc_cleaver"], 180, { tusk: 7 }),
   ...gear(["widow_wand", "widow_rod", "widow_bow"], 180, { silk: 5 }),
   ...gear(["widow_dagger"], 180, { silk: 5 }),
@@ -88,8 +90,8 @@ export const RECIPES: Recipe[] = [
   charm("storm_charm", 6, 120, 260, { gem: 5, ore: 10 }),
   charm("grove_charm", 6, 120, 260, { venom: 6, wood: 10 }),
   charm("grave_charm", 6, 120, 260, { bone: 5, silk: 6 }),
-  charm("great_health_potion", 20, 120, 160, { thickhide: 2, venom: 1 }, 2),
-  charm("great_mana_potion", 20, 120, 160, { moonfiber: 2, gem: 1 }, 2),
+  brew("great_health_potion", 12, 90, 60, { thickhide: 2, venom: 1 }, 3),
+  brew("great_mana_potion", 12, 90, 60, { moonfiber: 2, gem: 1 }, 3),
   charm("lunar_ring", 2, 60, 150, { hide: 20, fang: 2 }),
   charm("iron_heart_ring", 4, 100, 300, { ore: 24, core: 3 }),
   charm("ash_ring", 9, 200, 500, { silk: 22, ash: 3 }),
@@ -134,10 +136,10 @@ export const RECIPES: Recipe[] = [
   ...gear(["dawn_wand", "dawn_rod", "dawn_bow", "dawn_spear"], 8000, { bone: 20, crest: 14 }),
   // The first wardrobe of each realm can be made as well as found; the finer one only falls.
   ...REALMS.flatMap((realm, i) => piecesOf(realm, "low").filter((id) => !id.endsWith("_ring")).map((id) => gear([id], realm.from * (/_(plate|leather|cloth)_/.test(id) ? 160 : 260), { crest: 4 + i * 2, [TROPHY_OF[i % TROPHY_OF.length]]: 14 + i * 3 })[0])),
-  charm("elixir_health", 34, 260, 420, { warmhide: 3, venom: 2 }, 2),
-  charm("elixir_mana", 34, 260, 420, { veinfiber: 3, gem: 2 }, 2),
-  charm("nectar_health", 45, 480, 900, { stormhide: 3, claw: 3 }, 2),
-  charm("nectar_mana", 45, 480, 900, { ashfiber: 3, bone: 3 }, 2),
+  brew("elixir_health", 24, 220, 130, { warmhide: 3, venom: 2 }, 3),
+  brew("elixir_mana", 24, 220, 130, { veinfiber: 3, gem: 2 }, 3),
+  brew("nectar_health", 36, 420, 240, { stormhide: 3, claw: 3 }, 3),
+  brew("nectar_mana", 36, 420, 240, { ashfiber: 3, bone: 3 }, 3),
   charm("dawn_ring", 30, 3000, 7000, { blackore: 60, gem: 24, bone: 24, crest: 12 }),
 ];
 
@@ -148,7 +150,8 @@ export const CRAFTS: Record<CraftId, { pt: string; en: string; makes: Record<Lan
   woodwork: { pt: "Carpintaria", en: "Woodwork", makes: { pt: "arcos, lanças, varinhas e cajados", en: "bows, spears, wands and rods" } },
   tailoring: { pt: "Alfaiataria", en: "Tailoring", makes: { pt: "mantos e chapéus", en: "robes and hats" } },
   tanning: { pt: "Curtume", en: "Tanning", makes: { pt: "armaduras de couro", en: "leather armour" } },
-  enchanting: { pt: "Encantamento", en: "Enchanting", makes: { pt: "poções, anéis e amuletos", en: "potions, rings and amulets" } },
+  enchanting: { pt: "Encantamento", en: "Enchanting", makes: { pt: "anéis e amuletos", en: "rings and amulets" } },
+  alchemy: { pt: "Alquimia", en: "Alchemy", makes: { pt: "poções de vida e de mana, da mais simples à mais forte", en: "potions of health and mana, from the plainest to the strongest" } },
 };
 export const CRAFT_IDS = Object.keys(CRAFTS) as CraftId[];
 
@@ -157,13 +160,15 @@ const OLD_TRADE = [0, 40, 100, 190, 320, 500, 740, 1050, 1450, 1950];
 const OLD_WORTH = [1, 3, 9, 13, 16, 18, 21, 26, 30, 42];
 const xpUpTo = (level: number): number => { let sum = 0; for (let i = 1; i < level; i += 1) sum += tradeSkillXp(i); return sum; };
 const inherited = (player: PlayerState): number => xpUpTo(OLD_WORTH[OLD_TRADE.filter((from) => player.progress.craftXp >= from).length - 1] ?? 1);
+/** Alchemy used to be a part of enchanting: whoever knew one starts the other from there. */
+const knownOf = (player: PlayerState, craft: CraftId): number => player.progress.crafts?.[craft] ?? (craft === "alchemy" ? player.progress.crafts?.enchanting : undefined) ?? inherited(player);
 export const masteredWorkshop = (player: PlayerState): boolean => player.progress.craftXp >= OLD_TRADE[9] || CRAFT_IDS.some((id) => craftSkill(player, id).next === 0);
 
-export const craftSkill = (player: PlayerState, craft: CraftId) => levelAt(player.progress.crafts?.[craft] ?? inherited(player));
+export const craftSkill = (player: PlayerState, craft: CraftId) => levelAt(knownOf(player, craft));
 
 export function trainCraft(player: PlayerState, craft: CraftId, xp: number, lang: Lang): { player: PlayerState; line: string } {
   const before = craftSkill(player, craft).level;
-  const crafts = { ...player.progress.crafts, [craft]: (player.progress.crafts?.[craft] ?? inherited(player)) + Math.round(xp) };
+  const crafts = { ...player.progress.crafts, [craft]: knownOf(player, craft) + Math.round(xp) };
   const next = { ...player, progress: { ...player.progress, crafts } };
   const { level } = craftSkill(next, craft);
   return { player: next, line: level > before ? (lang === "pt" ? ` ${CRAFTS[craft].pt} subiu para ${level}!` : ` ${CRAFTS[craft].en} is now ${level}!`) : "" };

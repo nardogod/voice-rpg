@@ -1,3 +1,4 @@
+import { nearestTarget } from "../../game/battle/engine";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CrawlBar } from "../../game/ui/CrawlBar";
 import { GatherBar } from "../../game/ui/GatherBar";
@@ -93,6 +94,12 @@ function Stick({ app }: { app: App }) {
   );
 }
 
+/** The browser sends a click right after the finger leaves. By then a window may lie under it, and the click would close it. */
+function swallowClick() {
+  const eat = (event: Event) => { event.stopPropagation(); event.preventDefault(); };
+  window.addEventListener("click", eat, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener("click", eat, true), 350);
+}
 /** A button that answers while another finger holds the stick, which a plain click does not on every phone. */
 function Thumb({ className, style, label, testid, onTap, onHold, children, disabled }: { className: string; style?: CSSProperties; label: string; testid: string; /** `late` is a short tap that a slow phone had already taken for a long one. */ onTap: (late: boolean) => void; onHold?: () => void; children: ReactNode; disabled?: boolean }) {
   const press = useRef<{ timer: number; long: boolean; at: number } | null>(null);
@@ -104,7 +111,7 @@ function Thumb({ className, style, label, testid, onTap, onHold, children, disab
     if (!was) return;
     window.clearTimeout(was.timer);
     const late = was.long && at - was.at < 380;
-    if (tap && (!was.long || late)) { unlockAudio(); onTap(late); }
+    if (tap && (!was.long || late)) { unlockAudio(); swallowClick(); onTap(late); }
   };
   useEffect(() => () => window.clearTimeout(press.current?.timer), []);
   return (
@@ -149,15 +156,17 @@ function Arc({ app }: { app: App }) {
   const grave = nearbyGravestone(game);
   const deed = handDeed(game);
   const node = !player.run && nodeNear(player);
+  // A monster right there goes before the tree behind it.
+  const beside = game.monsters.some((m) => m.uid === nearestTarget(game) && Math.hypot(m.x - player.x, m.y - player.y) < 3.6);
   const blade = player.equipment.weapon ? <ItemIcon item={player.equipment.weapon} size={42} /> : <SkillIcon skillId="sword" size={42} />;
   const main: { icon: ReactNode; text: string; go: () => void } = player.dead ? { icon: <HandIcon id="swap" />, text: pt ? "Reviver" : "Respawn", go: () => runAction({ type: "respawn" }) }
     : player.dig ? { icon: <HandIcon id="hand" />, text: pt ? "Golpe" : "Strike", go: () => runAction({ type: "strike" }) }
-    : inFight || activeMonster ? { icon: blade, text: activeMonster ? (pt ? "Outro alvo" : "Next") : pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim", next: Boolean(activeMonster) }) }
+    : inFight || activeMonster || beside ? { icon: blade, text: pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim", near: true }) }
     : grave ? { icon: <HandIcon id="hand" />, text: pt ? "Lápide" : "Grave", go: () => runAction({ type: "recover_gravestone" }) }
     : deed ? { icon: <HandIcon id="hand" />, text: deedText(game, lang).split(" ")[0], go: () => runAction(deed) }
     : npc ? { icon: <HandIcon id="talk" />, text: pt ? "Falar" : "Talk", go: () => openTalk(npc.id) }
     : node ? { icon: <HandIcon id="hand" />, text: pt ? "Coletar" : "Gather", go: () => runAction({ type: "gather" }) }
-    : { icon: blade, text: pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim" }) };
+    : { icon: blade, text: pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim", near: true }) };
   const [hp, mp] = [faceOf("tool:hp"), faceOf("tool:mp")];
   return (
     <div className="hand-arc" data-testid="hand-arc">
@@ -179,6 +188,7 @@ function Arc({ app }: { app: App }) {
         );
       })}
       <Thumb className={`arc-main${activeMonster ? " is-fight" : ""}`} testid="hand-main" label={main.text} onTap={main.go}>{main.icon}<small>{main.text}</small></Thumb>
+      {activeMonster && !player.dead ? <Thumb className="arc-page arc-next" testid="hand-next" label={pt ? "Trocar de alvo" : "Next target"} onTap={() => runAction({ type: "aim", next: true })}><HandIcon id="target" /><small>{pt ? "Trocar" : "Next"}</small></Thumb> : null}
       <Thumb className={`arc-page${page ? " is-on" : ""}`} testid="hand-page" label={pt ? "Outros botões" : "Other buttons"} onTap={() => { setPage(1 - page); setHeld(null); }}><HandIcon id="swap" /></Thumb>
       {[hp, mp].map((face, i) => face ? (
         <Thumb key={i} className={`arc-sip${face.dim ? " is-dry" : ""}`} testid={i ? "hand-mp" : "hand-hp"} label={face.name} onTap={() => face.use(false)} style={{ right: u(i ? 312 : 366) }}>

@@ -53,7 +53,7 @@ export function Windows({ app }: { app: App }) {
           notice={talkNotice}
           onAction={(action) => setTalkNotice(runAction(action))}
           onClose={closeTalk}
-          onShop={() => { closeTalk(); app.openShop(talkTo, SHOPS[talkTo]!.service); }}
+          onShop={() => { closeTalk(); const { service } = SHOPS[talkTo]!; if (service === "potions") app.openJourney("craft"); else app.openShop(talkTo, service); }}
         />
       ) : null}
       {showMap ? <WorldMap game={game} lang={lang} onAction={runAction} onWalk={(x, y) => { if (walkTo(x, y)) setShowMap(false); }} onVia={(to) => { runAction({ type: "via", to }); setShowMap(false); }} onClose={() => setShowMap(false)} /> : null}
