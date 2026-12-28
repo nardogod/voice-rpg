@@ -46,7 +46,7 @@ export const KEEP_LOOKS: Record<KeepId, Look> = {
   belly: { plan: "star", seed: 149, floor: "f", wall: "C", decor: "K", thick: 0.12, round: true },
 };
 /** Where three or four stand in a hall, counted from its middle. */
-const STANDS: Record<3 | 4, [number, number][]> = { 3: [[0, -2], [-3, 1], [3, 1]], 4: [[-4, -2], [4, -2], [-3, 2], [3, 2]] };
+const STANDS: Record<3 | 4, [number, number][]> = { 3: [[0, -3], [-4, 2], [4, 2]], 4: [[-5, -3], [5, -3], [-4, 3], [4, 3]] };
 
 export interface Keep { rows: string[]; rooms: (Spot & { rx: number; ry: number })[]; posts: Post[]; inside: Spot; /** The column of the bars. */ gate: number; chest: Spot }
 function dig(id: KeepId): Keep {

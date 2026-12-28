@@ -109,7 +109,7 @@ const ringed = hero("elemental", 9, 1, true);
 assert(combatStats({ ...ringed, equippedRing: ITEMS.ash_ring }).mag === combatStats(ringed).mag + 24, "the new rings feed the attribute of the class");
 assert(Object.keys(MATERIALS).length === 71, "every material has its card");
 const say = (text: string) => parseCommand(text, { lang: "pt", vocation: "knight", branch: "guardian", inventory: [] } as Parameters<typeof parseCommand>[1])?.type;
-assert(say("masmorras") === "hunt_open" && say("caçar afk") === "hunt_open" && say("voltar da masmorra") === "hunt_claim", "voice opens the map and calls the character back", [say("masmorras"), say("voltar da masmorra")]);
+assert(say("masmorras") === "crawls_open" && say("abrir masmorras") === "crawls_open" && say("entrar na masmorra") === "crawl_enter" && say("caçar afk") === "hunt_open" && say("voltar da masmorra") === "hunt_claim", "voice opens the map and calls the character back", [say("masmorras"), say("voltar da masmorra")]);
 
 if (failed > 0) {
   console.error(`\n${failed} dungeon test(s) failed`);
