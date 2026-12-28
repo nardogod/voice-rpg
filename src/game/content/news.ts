@@ -26,8 +26,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Magias que você escreve", en: "Spells that you write" },
         lines: {
-          pt: ["Cada classe tem três magias só dela, nos níveis 12, 20 e 28. Ninguém vende: junte os ingredientes e escreva na cidade.", "Os ingredientes só caem para quem ainda precisa deles. O livro diz quem carrega cada um. Tecla F10 ou N.", "As quatro magias caras do Elias agora têm uma versão diferente em cada classe. Quem já comprou recebe a sua.", "O livro também mostra onde começam as três magias de missão."],
-          en: ["Each calling has three spells of its own, at levels 12, 20 and 28. Nobody sells them: gather the ingredients and write them in the city.", "The ingredients only fall for whoever still needs them. The book tells who carries each. Key F10 or N.", "The four dear spells of Elias now have a different version for each calling. Whoever bought one already gets theirs.", "The book also shows where the three spells of quests begin."],
+          pt: ["Cada classe tem três magias só dela, nos níveis 12, 20 e 28. Ninguém vende: junte os ingredientes e escreva na cidade.", "Os ingredientes só caem para quem ainda precisa deles. O livro, em Habilidades (K), diz quem carrega cada um. Para lançar: F10 ou N.", "As quatro magias caras do Elias agora têm uma versão diferente em cada classe. Quem já comprou recebe a sua.", "O livro também mostra onde começam as três magias de missão."],
+          en: ["Each calling has three spells of its own, at levels 12, 20 and 28. Nobody sells them: gather the ingredients and write them in the city.", "The ingredients only fall for whoever still needs them. The book, in Skills (K), tells who carries each. To cast: F10 or N.", "The four dear spells of Elias now have a different version for each calling. Whoever bought one already gets theirs.", "The book also shows where the three spells of quests begin."],
         },
       },
       {
