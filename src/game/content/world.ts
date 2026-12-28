@@ -153,7 +153,7 @@ function wildlife(settled: Spawn[]): Spawn[] {
       const kind = city ? kinds[Math.min(kinds.length - 1, Math.floor((i / chosen.length) * kinds.length))] : kinds[i % kinds.length];
       const many = LONERS.has(kind) ? 1 : (PACKS.has(kind) ? 3 : 2) + (dice(middle.x, middle.y, 43) > 0.5 ? 1 : 0);
       const pack = [middle];
-      for (const spot of spots) { if (pack.length >= many) break; if (chess(spot, middle) <= 6 && pack.every((other) => chess(other, spot) >= KIN)) pack.push(spot); }
+      for (const spot of spots) { if (pack.length >= many) break; if (chess(spot, middle) <= 6 && pack.every((other) => chess(other, spot) >= KIN) && (spot.y < FAR_Y || placed.every((other) => chess(other, spot) >= KIN))) pack.push(spot); }
       for (const spot of pack) placed.push({ uid: `wild_${zone}_${(n += 1)}`, templateId: kind, ...spot });
     });
   }
@@ -445,7 +445,7 @@ function peopled(): Spawn[] {
 }
 /** The great ones of the open world: nobody else lives where they stand. */
 const GREAT: Spawn[] = WORLD_LORDS.map(({ uid, id, place, at: [x, y] }) => { const corner = at(place as PlaceId, 0, 0); return { uid, templateId: id, x: corner.x + x, y: corner.y + y }; });
-export const INITIAL_SPAWNS: Spawn[] = (() => { const settled = [...SETTLED, ...GREAT, ...peopled()]; return [...settled, ...wildlife(settled).filter((beast) => !LANDINGS.some((foot) => chess(foot, beast) < 3))]; })();
+export const INITIAL_SPAWNS: Spawn[] = (() => { const settled = [...SETTLED, ...GREAT, ...peopled()]; return [...settled, ...wildlife(settled).filter((beast) => !LANDINGS.some((foot) => chess(foot, beast) < 3) && !GREAT.some((lord) => chess(lord, beast) < 5))]; })();
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */
 export interface GatherSpot { id: string; itemId: string; x: number; y: number }

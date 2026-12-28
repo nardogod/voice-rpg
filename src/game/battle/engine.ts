@@ -1,3 +1,4 @@
+import { realmOfZone } from "../content/realms";
 import { ACT_AT, ACT_MS, ACT_WORDS, CHANT_SHARE, LAST_ACT_FROM, SHELL_BLOWS, actAt } from "./acts";
 import { BEAT_EARLY, BEAT_LATE, nextTempo } from "./tempo";
 import { hasRule } from "../adventure/grades";
@@ -913,7 +914,7 @@ function perform(r: Round, uid: string, m: MapMonster, mind: Mind): boolean {
       const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).find((t) => r.free(t.x, t.y));
       if (!spot) break;
       const maxHp = Math.max(8, Math.round(m.maxHp * 0.045));
-      const templateId = SERVANTS.find(([level]) => MONSTERS[m.templateId].level >= level)![1];
+      const templateId = servantOf(m.templateId);
       r.s.monsters = [...r.s.monsters, { uid: `${uid}~${r.b.nextId++}`, templateId, ...spot, hp: maxHp, maxHp }];
       r.tell({ kind: "burst", ...spot, element: "death", color: "#b070ff", size: 2 });
       r.rouse(r.s.monsters[r.s.monsters.length - 1], true);
@@ -984,6 +985,8 @@ function perform(r: Round, uid: string, m: MapMonster, mind: Mind): boolean {
 /** Monsters of high levels are quick as well, or nobody of that level would ever be caught. */
 const hurry = (level: number): number => 1 - Math.min(0.42, (level - 1) * 0.0145);
 const SERVANTS: [number, string][] = [[24, "ash_hound"], [17, "cinder_bones"], [11, "skeleton"], [6, "goblin"], [0, "rat"]];
+/** Who comes when a monster calls: in the realms, the humblest beast of the same one. */
+const servantOf = (templateId: string): string => { const { level, zone } = MONSTERS[templateId]; return realmOfZone(zone)?.beasts[0].id ?? SERVANTS.find(([from]) => level >= from)![1]; };
 /** One monster, by its own clock. */
 function live(r: Round, uid: string): void {
   const { b, now, env } = r;
@@ -1043,7 +1046,7 @@ function live(r: Round, uid: string): void {
       const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).find((t) => r.free(t.x, t.y));
       if (spot) {
         mind.called = (mind.called ?? 0) + 1;
-        const templateId = SERVANTS.find(([level]) => tpl.level >= level)![1];
+        const templateId = servantOf(m.templateId);
         const maxHp = Math.round(m.maxHp * 0.12);
         r.s.monsters = [...r.s.monsters, { uid: `${uid}~${b.nextId++}`, templateId, ...spot, hp: maxHp, maxHp }];
         r.tell({ kind: "burst", ...spot, element: "death", color: "#b070ff", size: 2 });
