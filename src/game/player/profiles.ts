@@ -1,3 +1,4 @@
+import type { PlayerState } from "../types";
 import { knowCity } from "../adventure/explore";
 import { BRANCHES, VOCATIONS } from "../content/data";
 import { createInitialState } from "../helpers";
@@ -29,6 +30,9 @@ function nextProfileId(accountProfiles: SavedProfile[]): string {
   }
   return id;
 }
+
+/** Whoever is born now makes the spells of the trail, and has none made yet. */
+const newborn = (player: PlayerState): PlayerState => ({ ...player, progress: { ...player.progress, known: [] } });
 
 export function listProfiles(): ProfileSummary[] {
   const account = loadAccount();
@@ -92,7 +96,7 @@ export function createNamedCharacter(
     const blank = createInitialState(input.vocation, true, input.lang, branch);
     const fresh = {
       ...blank,
-      player: { ...knowCity(blank.player), girl: input.girl === true },
+      player: { ...newborn(knowCity(blank.player)), girl: input.girl === true },
       accountName: state.accountName || "Conta Local",
       profileId: "profile-1",
       profileName: checked.name,
@@ -171,7 +175,7 @@ export function createCharacterProfile(
   const profile = profileFromState(
     {
       ...fresh,
-      player: { ...knowCity(fresh.player), girl: input.girl === true },
+      player: { ...newborn(knowCity(fresh.player)), girl: input.girl === true },
       accountName: state.accountName,
       profileId: id,
       profileName: name,

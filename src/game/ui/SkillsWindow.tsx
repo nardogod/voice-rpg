@@ -199,7 +199,7 @@ export function SkillsWindow({
     };
     return (
       <>
-        <ArtBook player={player} lang={lang} fighting={fighting} onPick={onArts} onRank={onRank} onReset={onReset} />
+        <ArtBook player={player} lang={lang} fighting={fighting} inVillage={inVillage} onSpecial={onSpecial} onPick={onArts} onRank={onRank} onReset={onReset} />
         <SpecialBook player={player} lang={lang} fighting={fighting} inVillage={inVillage} onSpecial={onSpecial} />
         <h3 className="skill-section">{pt ? "Outras magias" : "Other spells"}</h3>
         {known.map(row)}

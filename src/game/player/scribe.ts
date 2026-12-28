@@ -1,3 +1,5 @@
+import { opensAt, trailArts } from "../battle/arts";
+import { knowsArt, trailOf } from "../battle/state";
 import { ARTS, specialOf } from "../battle/arts";
 import { FORGED, FORGED_LEVELS } from "../battle/forged";
 import { rankOf, withSpecial } from "../battle/state";
@@ -73,6 +75,7 @@ export const reagentsOf = (player: PlayerState): Partial<Record<string, number>>
 /** What is still short for the spells of this calling. Hearts of a lower spell are no use for a higher one, so each is counted apart. */
 export function lacking(player: PlayerState): Map<ReagentId, number> {
   const out = new Map<ReagentId, number>();
+  const asked = new Map<ReagentId, number>();
   for (const recipe of recipesFor(player.branch)) {
     const mine = player.progress.owned?.includes(recipe.id);
     const next = mine ? rewriteOf(player, recipe.id) : recipe;
@@ -81,6 +84,10 @@ export function lacking(player: PlayerState): Map<ReagentId, number> {
     if (mine) { const [[id, need]] = Object.entries(next.reagents) as [ReagentId, number][]; const all = recipesFor(player.branch).filter((other) => player.progress.owned?.includes(other.id) && rewriteOf(player, other.id)?.reagents[id]).length * need; const short = all - (reagentsOf(player)[id] ?? 0); if (short > 0) out.set(id, short); continue; }
     for (const [id, need] of Object.entries(recipe.reagents) as [ReagentId, number][]) { const short = need - (reagentsOf(player)[id] ?? 0); if (short > 0) out.set(id, short); }
   }
+  // The spells of the trail add to what the others ask for.
+  const need = (list: { reagents: Recipe["reagents"] }[]) => { for (const { reagents } of list) for (const [id, n] of Object.entries(reagents) as [ReagentId, number][]) asked.set(id, (asked.get(id) ?? 0) + n); };
+  need(toMake(player));
+  for (const [id, n] of asked) { const have = reagentsOf(player)[id] ?? 0; const others = Math.max(0, ...recipesFor(player.branch).filter((recipe) => !player.progress.owned?.includes(recipe.id)).map((recipe) => recipe.reagents[id] ?? 0)); const short = n + others - have; if (short > (out.get(id) ?? 0)) out.set(id, short); }
   return out;
 }
 
@@ -100,17 +107,69 @@ export function reagentDrops(player: PlayerState, templateId: string, lang: Lang
   return { player: next, lines, found };
 }
 
+/**
+ * The spells of the trails. The first three come with the calling, and the other five are made: the higher the spell,
+ * the longer the list. Each calling asks for its own things. Whoever has more gold than patience buys the word from Elias.
+ */
+const STUFF: Record<BranchId, [raw: MaterialId, trophy: MaterialId]> = {
+  guardian: ["ore", "gem"], berserker: ["hide", "horn"], assassin: ["hide", "venom"], hunter: ["fiber", "claw"],
+  elemental: ["fiber", "gem"], curse: ["fiber", "bone"], classic: ["fiber", "bone"], naturalist: ["fiber", "claw"],
+};
+export interface TrailRecipe extends Recipe { price: number }
+export function trailRecipe(id: string): TrailRecipe | null {
+  const art = ARTS[id];
+  const { branch } = art ?? {};
+  if (!branch || !STUFF[branch] || art.slot >= 8 || [0, 4, 1].includes(art.slot)) return null;
+  const [raw, trophy] = STUFF[branch];
+  const [one, two] = PAIRS[branch][0];
+  const level = opensAt(art);
+  const base = { id, branch, level };
+  switch (art.slot) {
+    case 5: return { ...base, gold: 120, price: 900, reagents: {}, materials: { [raw]: 8, [trophy]: 2 } };
+    case 2: return { ...base, gold: 250, price: 1800, reagents: {}, materials: { [raw]: 12, [trophy]: 4 } };
+    case 6: return { ...base, gold: 600, price: 4000, reagents: { [one]: 1 }, materials: { [trophy]: 6, dust: 4 } };
+    case 3: return { ...base, gold: 1500, price: 9000, reagents: { [one]: 3, [two]: 1 }, materials: { [trophy]: 8, dust: 8 } };
+    default: return { ...base, gold: 5000, price: 30_000, reagents: { [one]: 5, [two]: 5, old_voice: 1 }, materials: { [trophy]: 14, dust: 16, crest: 1 } };
+  }
+}
+/** What is left to make in the trail the character follows. */
+export const toMake = (player: PlayerState): TrailRecipe[] => trailArts(player.branch, trailOf(player)).filter((art) => !knowsArt(player, art)).map((art) => trailRecipe(art.id)!).filter(Boolean);
+const learn = (player: PlayerState, id: string): PlayerState => ({ ...player, progress: { ...player.progress, known: [...new Set([...(player.progress.known ?? []), id])] } });
+/** Characters from before the craft keep what they could already cast, and whatever they put points into. */
+export function keepArts(player: PlayerState): PlayerState {
+  if (player.progress.known) return player;
+  const known = [...trailArts(player.branch, trailOf(player)).filter((art) => opensAt(art) <= player.level).map((art) => art.id), ...Object.keys(player.progress.ranks ?? {})].filter((id) => trailRecipe(id));
+  return { ...player, progress: { ...player.progress, known: [...new Set(known)] } };
+}
+/** Buys the word of a spell of the trails from the Spell Master. */
+export function buyArt(player: PlayerState, id: string, inTown: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
+  const pt = lang === "pt";
+  const no = (ptText: string, enText: string) => ({ ok: false, player, message: pt ? ptText : enText });
+  const recipe = trailRecipe(id);
+  if (!recipe) return no("Não conheço essa magia.", "I do not know that spell.");
+  const { name } = ARTS[id];
+  if (recipe.branch !== player.branch) return no(`${name} é de outra classe.`, `${name} belongs to another calling.`);
+  if (knowsArt(player, ARTS[id])) return no(`Você já tem ${name}.`, `You already have ${name}.`);
+  if (!inTown) return no("Só na cidade se compram magias.", "Spells are bought only in a city.");
+  if (player.level < recipe.level) return no(`${name} pede nível ${recipe.level}.`, `${name} needs level ${recipe.level}.`);
+  const paid = spendGoldValue(player, recipe.price);
+  if (!paid) return no(`${name} custa ${recipe.price} de ouro. Você tem ${goldFromStacks(player.inventory)}.`, `${name} costs ${recipe.price} gold. You have ${goldFromStacks(player.inventory)}.`);
+  return { ok: true, player: learn(paid, id), message: pt ? `Você comprou ${name}. Já está na barra.` : `You bought ${name}. It is on the bar already.` };
+}
+
 export const canWrite = (player: PlayerState, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents">): boolean => player.level >= recipe.level && goldFromStacks(player.inventory) >= recipe.gold && hasMaterials(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
 export const materialShort = (player: PlayerState, recipe: Recipe): [MaterialId, number][] => (Object.entries(recipe.materials) as [MaterialId, number][]).filter(([id, need]) => ownedMaterial(player, id) < need);
 
 export function writeSpell(player: PlayerState, id: string, inTown: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
   const pt = lang === "pt";
   const no = (ptText: string, enText: string) => ({ ok: false, player, message: pt ? ptText : enText });
-  const recipe = RECIPES_OF_SPELLS.find((entry) => entry.id === id);
+  const trail = trailRecipe(id);
+  const recipe = trail ?? RECIPES_OF_SPELLS.find((entry) => entry.id === id);
   if (!recipe) return no("Não conheço essa magia.", "I do not know that spell.");
   const { name } = ARTS[id];
   if (recipe.branch !== player.branch) return no(`${name} é de outra classe.`, `${name} belongs to another calling.`);
-  if (player.progress.owned?.includes(id)) return rewrite(player, id, inTown, lang);
+  if (trail && knowsArt(player, ARTS[id])) return no(`Você já tem ${name}.`, `You already have ${name}.`);
+  if (!trail && player.progress.owned?.includes(id)) return rewrite(player, id, inTown, lang);
   if (!inTown) return no("Magias se escrevem na cidade, com calma.", "Spells are written in the city, in peace.");
   if (player.level < recipe.level) return no(`${name} pede nível ${recipe.level}.`, `${name} needs level ${recipe.level}.`);
   if (!canWrite(player, recipe)) return no(`Ainda faltam ingredientes para ${name}.`, `Ingredients are still missing for ${name}.`);
@@ -118,6 +177,7 @@ export function writeSpell(player: PlayerState, id: string, inTown: boolean, lan
   for (const [reagent, need] of Object.entries(recipe.reagents)) { reagents[reagent] = (reagents[reagent] ?? 0) - need!; if (reagents[reagent]! <= 0) delete reagents[reagent]; }
   const paid = spendGoldValue(spendMaterials(player, recipe.materials)!, recipe.gold);
   if (!paid) return no(`${name} custa ${recipe.gold} de ouro.`, `${name} costs ${recipe.gold} gold.`);
+  if (trail) return { ok: true, player: learn({ ...paid, progress: { ...paid.progress, reagents } }, id), message: pt ? `Você criou ${name}. Já está na barra.` : `You made ${name}. It is on the bar already.` };
   const written = withSpecial({ ...paid, progress: { ...paid.progress, reagents } }, id);
   return { ok: true, player: written, message: pt ? `Você escreveu ${name}. Ninguém ensinou: ela é sua. Já está na barra.` : `You wrote ${name}. Nobody taught you: it is yours. It is on the bar already.` };
 }

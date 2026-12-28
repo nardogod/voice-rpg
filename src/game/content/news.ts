@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-spellcraft",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Crie as suas magias", en: "Make your spells" },
+    groups: [
+      {
+        title: { pt: "Magias", en: "Spells" },
+        lines: {
+          pt: ["As três primeiras magias de cada caminho vêm prontas, e a Vita também. As outras cinco você cria com o que os monstros deixam, na cidade.", "Quanto maior o nível da magia, maior a lista: a do nível 5 é simples, a do nível 16 pede ingredientes raros e uma Voz Antiga, de chefe.", "Com pressa? Dá para comprar pronta, por muito mais ouro. Tudo em Magias (K).", "Quem já jogava mantém as magias do caminho em uso e as que receberam pontos. Trocar de caminho ou de classe não apaga nada."],
+          en: ["The first three spells of each trail come ready, and so does Vita. The other five you make with what monsters leave, in a city.", "The higher the spell, the longer the list: the one of level 5 is simple, the one of level 16 asks for rare ingredients and an Old Voice, from a boss.", "In a hurry? They can be bought ready, for far more gold. All in Spells (K).", "Whoever was already playing keeps the spells of the trail in use and those with points in them. Changing trail or calling erases nothing."],
+        },
+      },
+      {
+        title: { pt: "Curandeiro", en: "Healer" },
+        lines: {
+          pt: ["Luz: cada cura dá uma marca, e com 5 a próxima vale 60% mais. As curas valem mais nos amigos do que em você.", "Proteção: as bênçãos duram mais no grupo. Sozinho, elas valem a metade em você.", "Julgamento: três acertos no mesmo alvo chamam um raio de luz que fere muito."],
+          en: ["Light: each heal gives a mark, and with 5 the next is worth 60% more. Heals are worth more on friends than on you.", "Protection: blessings last longer on the party. Alone, they are worth half on you.", "Judgement: three hits on the same target call down a beam that wounds deeply."],
+        },
+      },
+      {
+        title: { pt: "Berserker", en: "Berserker" },
+        lines: {
+          pt: ["Usa couro, como o Arqueiro, e tem a mesma defesa baixa. Placa agora é só do Guardião.", "Em troca, bate 10% mais forte.", "Quem vestia placa recebe a peça de couro equivalente, com a forja. O treino de Placa passou para Couro."],
+          en: ["Wears leather, as the Archer does, with the same low defence. Plate is now only for the Guardian.", "In return, it hits 10% harder.", "Whoever wore plate gets the matching piece of leather, with its forge. What was learned in Plate went to Leather."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-ways",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Cada caminho, um jeito de lutar", en: "Each trail, a way to fight" },

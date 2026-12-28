@@ -3,6 +3,7 @@ import { homeOf } from "../adventure/home";
 import { at } from "../content/world";
 import { ownsTab } from "./tab";
 import { retailor } from "./retailor";
+import { keepArts } from "./scribe";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
@@ -654,7 +655,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     effects: { ...fresh.effects, cooldowns: sanitizeCooldowns(profile.cooldowns) },
     quests: deserializeQuests(profile.quests),
     player: (() => {
-      const ready = retailor(ensureGuardianClub(cleaned.player));
+      const ready = keepArts(retailor(ensureGuardianClub(cleaned.player)));
       return { ...ready, gold: goldFromStacks(ready.inventory) };
     })(),
   };

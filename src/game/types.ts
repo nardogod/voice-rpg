@@ -646,6 +646,8 @@ export interface ProgressState {
   ranks?: Record<string, number>;
   /** Spells of no trail: those the character has, and the one on each of the two keys. */
   owned?: string[];
+  /** Spells of the trails this character has made or bought, besides the first three. Without it everything is known: characters from before the craft. */
+  known?: string[];
   /** Ingredients gathered for the spells this character writes (player/scribe.ts). */
   reagents?: Partial<Record<string, number>>;
   worn?: string[];

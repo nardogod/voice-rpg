@@ -27,12 +27,12 @@ const DRESSED: Record<BranchId, number[]> = {
   classic: [16, 17, 33, 86, 129, 138, 168, 192, 197, 273, 338, 420, 501], naturalist: [15, 17, 32, 85, 129, 137, 167, 191, 196, 273, 338, 420, 501], assassin: [17, 19, 30, 73, 112, 121, 147, 166, 171, 238, 297, 372, 447], hunter: [12, 13, 34, 73, 108, 116, 141, 160, 164, 227, 282, 352, 422],
 };
 const ARMOURED: Record<BranchId, number[]> = {
-  guardian: [57, 56, 51, 45, 40, 37, 32, 28, 27, 47, 69, 98, 128], berserker: [71, 70, 65, 60, 54, 52, 47, 44, 44, 70, 100, 138, 179], elemental: [59, 59, 55, 53, 48, 46, 43, 41, 40, 65, 91, 125, 160], curse: [59, 59, 55, 53, 48, 46, 43, 41, 40, 65, 91, 125, 160],
+  guardian: [57, 56, 51, 45, 40, 37, 32, 28, 27, 47, 69, 98, 128], berserker: [71, 70, 64, 59, 53, 49, 44, 41, 38, 64, 90, 126, 162], elemental: [59, 59, 55, 53, 48, 46, 43, 41, 40, 65, 91, 125, 160], curse: [59, 59, 55, 53, 48, 46, 43, 41, 40, 65, 91, 125, 160],
   classic: [59, 58, 55, 52, 47, 45, 43, 40, 40, 64, 90, 125, 160], naturalist: [59, 59, 55, 52, 48, 45, 43, 40, 40, 65, 90, 125, 160], assassin: [60, 59, 55, 50, 45, 43, 39, 35, 34, 55, 77, 106, 137], hunter: [59, 58, 53, 49, 44, 41, 37, 34, 32, 53, 75, 105, 135],
 };
 /** How much of a hit each calling feels, and how hard its work is: measured with scripts/test-battle.ts. */
-export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9, elemental: 1, curse: 1, classic: 1.1, naturalist: 0.95, assassin: 0.84, hunter: 0.86 };
-export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
+export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 1.02, elemental: 1, curse: 1, classic: 1.1, naturalist: 0.95, assassin: 0.84, hunter: 0.86 };
+export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1.1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */
 const REALM_STEPS = [30, 45, 60, 80, 100];

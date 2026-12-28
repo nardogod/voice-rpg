@@ -1,8 +1,11 @@
+import { goldFromStacks } from "../player/coins";
+import { trailRecipe } from "../player/scribe";
+import { SpellNeeds } from "./SpellNeeds";
 import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
 import { armed, wayFor } from "../battle/ways";
 import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { shapeName } from "../battle/look";
-import { artPoints, rankOf, trailOf } from "../battle/state";
+import { artPoints, knowsArt, rankOf, trailOf } from "../battle/state";
 import { ArtIcon } from "../art/spellIcons";
 import { magicSkillBonus } from "../player/skills";
 import type { Lang, PlayerState } from "../types";
@@ -24,14 +27,15 @@ function nextStep(art: Art, rank: number, lang: Lang): string {
 }
 
 /** The trail of the character: which of the three, and where its points go. */
-export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { player: PlayerState; lang: Lang; fighting: boolean; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
+export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset }: { player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
   const pt = lang === "pt";
   const trail = trailOf(player);
   const { all, left } = artPoints(player);
+  const gold = goldFromStacks(player.inventory);
   const magic = magicSkillBonus(player);
   return (
     <div className="art-book" data-testid="art-book-window">
-      <p className="muted">{fighting ? (pt ? "Termine a luta para trocar de trilha." : "Finish the fight to change trails.") : pt ? "Escolha uma trilha: você usa só as magias dela. Trocar é grátis fora de luta, e cada trilha guarda os seus pontos." : "Pick a trail: you only use its spells. Changing is free out of a fight, and each trail keeps its own points."}</p>
+      <p className="muted">{fighting ? (pt ? "Termine a luta para trocar de trilha." : "Finish the fight to change trails.") : pt ? "Escolha uma trilha: você usa só as magias dela. As três primeiras vêm prontas; as outras você cria ou compra, na cidade. Trocar é grátis, e cada trilha guarda os seus pontos e magias." : "Pick a trail: you only use its spells. The first three come ready; the others you make or buy, in a city. Changing is free, and each trail keeps its points and spells."}</p>
       <div className="art-styles">
         {STYLES[player.branch][lang].map((name, pick) => (
           <button key={name} type="button" className={`btn${trail === pick ? " btn-primary" : ""}`} data-testid={`style-${pick}`} disabled={fighting} aria-pressed={trail === pick} onClick={() => onPick([pick])}>
@@ -51,6 +55,8 @@ export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { p
           const rank = rankOf(player, base.id);
           const art = grown(base, rank);
           const shut = player.level < opensAt(base);
+          const made = knowsArt(player, base);
+          const recipe = made ? null : trailRecipe(base.id);
           const cost = rank < MAX_RANK ? RANK_COST[rank] : 0;
           const slot = PLACES[i] ?? base.slot;
           return (
@@ -61,11 +67,13 @@ export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { p
                 <em>{shut ? `${pt ? "Abre no nível" : "Opens at level"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
                 <span>{textOf(art, lang)}</span>
                 {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
-                <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
+                {recipe ? <SpellNeeds id={base.id} recipe={recipe} level={recipe.level} verb={pt ? "Criar a magia" : "Make the spell"} player={player} lang={lang} fighting={fighting} inVillage={inVillage} onWrite={() => onSpecial(base.id, "write")} /> : null}
+                {recipe && !shut ? <button type="button" className="btn btn-compact" data-testid={`buy-${base.id}`} disabled={!inVillage || fighting || gold < recipe.price} onClick={() => onSpecial(base.id, "buy")}>{inVillage ? (pt ? "Ou comprar pronta" : "Or buy it ready") : pt ? "Comprar só na cidade" : "Buy in a city only"} · {recipe.price.toLocaleString(pt ? "pt-BR" : "en")}g</button> : null}
+                {made ? <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
                   <i>{Array.from({ length: Math.max(5, rank, RANK_OPENS.filter((from) => player.level >= from).length) }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
                   {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost || player.level < RANK_OPENS[rank]} title={nextStep(base, rank, lang)} onClick={() => onRank(art.id)}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
-                </span>
-                {rank < MAX_RANK && !shut ? <small>{player.level < RANK_OPENS[rank] ? `${pt ? "Abre no nível" : "Opens at level"} ${RANK_OPENS[rank]}: ` : pt ? "Próximo: " : "Next: "}{nextStep(base, rank, lang)}</small> : null}
+                </span> : null}
+                {rank < MAX_RANK && !shut && made ? <small>{player.level < RANK_OPENS[rank] ? `${pt ? "Abre no nível" : "Opens at level"} ${RANK_OPENS[rank]}: ` : pt ? "Próximo: " : "Next: "}{nextStep(base, rank, lang)}</small> : null}
               </span>
             </div>
           );

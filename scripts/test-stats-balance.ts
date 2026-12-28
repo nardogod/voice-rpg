@@ -88,7 +88,7 @@ assert(
   summary,
 );
 const berserkerDelta = levelUpDelta(berserker, 1, 2);
-assert(berserkerDelta.atk === 3 && berserkerDelta.def === 1 && berserkerDelta.hp === 10, "berserker level-up delta matches branch growth", berserkerDelta);
+assert(berserkerDelta.atk === 3 && berserkerDelta.def === 2 && berserkerDelta.hp === 10, "berserker level-up delta matches branch growth", berserkerDelta);
 
 const wolfHit = 6;
 const spiderHit = 19;

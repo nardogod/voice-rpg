@@ -2,7 +2,7 @@ import type { Act } from "./acts";
 import type { Tempo } from "./tempo";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
-import { ARTS, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
+import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
 import type { GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
@@ -115,9 +115,12 @@ export const trailOf = (player: PlayerState): number => player.progress?.arts?.[
 export const rankOf = (player: PlayerState, id: string): number => Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[id] ?? 1));
 /** A spell as this character casts it, with the points put into it. */
 export const artFor = (player: PlayerState, id: string): Art => grown(id === "vita" ? vitaOf(player.branch) : ARTS[id], rankOf(player, id));
-/** The nine keys of the bar, or null while the place is still shut. */
+/** The first three places of each trail come with the calling; the others are written or bought (player/scribe.ts). */
+const GIVEN = [0, 4, 1];
+export const knowsArt = (player: PlayerState, art: Art): boolean => art.slot >= HEAL_SLOT || GIVEN.includes(art.slot) || !player.progress?.known || player.progress.known.includes(art.id);
+/** The nine keys of the bar, or null while the place is still shut or the spell not made yet. */
 export function kit(player: PlayerState): (Art | null)[] {
-  return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) ? artFor(player, art.id) : null));
+  return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) && knowsArt(player, art) ? artFor(player, art.id) : null));
 }
 /** The spells of no trail: what was bought, and what a quest taught. */
 export function specials(player: PlayerState): [sold: Art | null, legend: Art | null, written: Art | null] {
@@ -148,7 +151,7 @@ export function wayMarks(state: Pick<GameState, "player" | "battle" | "activeMon
   const { way: come, foes } = battleOf(state);
   const target = state.activeMonsterUid ? foes[state.activeMonsterUid] : undefined;
   const held = () => Object.values(foes).filter((mind) => [mind.root, mind.slow, mind.stun].some((until) => lasts(until, now))).length;
-  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : way.id === "blood" ? Math.floor((1 - state.player.hp / state.player.maxHp) / 0.15) : way.id === "burn" ? Object.values(foes).filter((mind) => mind.dot).length : way.id === "stagger" || way.id === "charge" || way.id === "chill" ? ((target?.laidUntil ?? 0) > now ? target?.laid ?? 0 : 0) : way.id === "fury" && (come?.hot ?? 0) > now ? way.most : come && come.until > now ? come.n : 0;
+  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : way.id === "blood" ? Math.floor((1 - state.player.hp / state.player.maxHp) / 0.15) : way.id === "burn" ? Object.values(foes).filter((mind) => mind.dot).length : way.id === "stagger" || way.id === "charge" || way.id === "chill" || way.id === "verdict" ? ((target?.laidUntil ?? 0) > now ? target?.laid ?? 0 : 0) : way.id === "shared" ? (["aegis", "might", "flow"] as const).filter((buff) => lasts(battleOf(state).buffs[buff], now)).length : way.id === "fury" && (come?.hot ?? 0) > now ? way.most : come && come.until > now ? come.n : 0;
   return { way, n: Math.min(way.most, n) };
 }
 /** In a fight: something is after the player, or was a moment ago. */

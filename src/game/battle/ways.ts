@@ -4,10 +4,15 @@ import type { BranchId, ItemDef, Lang, PlayerState, WeaponFamily } from "../type
  * How a trail is played, not only what it casts: each one of these has a rule of its own, and a row of
  * marks over the head of the character that shows how far it has come.
  */
-export type WayId = "focus" | "ground" | "wind" | "doses" | "shade" | "rhythm" | "counter" | "oath" | "stagger" | "blood" | "combo" | "fury" | "burn" | "charge" | "chill";
+export type WayId = "focus" | "ground" | "wind" | "doses" | "shade" | "rhythm" | "counter" | "oath" | "stagger" | "blood" | "combo" | "fury" | "burn" | "charge" | "chill" | "grace" | "shared" | "verdict";
 export interface Way { id: WayId; most: number; color: string; names: Record<Lang, string>; rule: Record<Lang, string>; /** What has to be in hand for the rule to work. */ needs?: { arms: (WeaponFamily | "shield")[]; tells: Record<Lang, string> } }
 const t = (pt: string, en: string): Record<Lang, string> => ({ pt, en });
 export const WAYS: Partial<Record<BranchId, [Way, Way, Way]>> = {
+  classic: [
+    { id: "grace", most: 5, color: "#fff0a0", names: t("Graça", "Grace"), rule: t("Cada magia que cura dá uma marca. Com 5, a próxima cura vale 60% mais, em você e no grupo, e gasta todas. Suas curas valem 25% mais nos amigos do que em você.", "Each healing spell gives a mark. With 5, the next heal is worth 60% more, on you and on the party, and spends them all. Your heals are worth 25% more on friends than on you.") },
+    { id: "shared", most: 3, color: "#a8d8ff", names: t("Escudo de Todos", "Shield of All"), rule: t("Suas bênçãos duram 50% mais no grupo. Com um amigo por perto elas valem inteiras em você; sozinho, valem a metade.", "Your blessings last 50% longer on the party. With a friend nearby they work in full on you; alone, by half.") },
+    { id: "verdict", most: 3, color: "#ffd45a", names: t("Veredito", "Verdict"), rule: t("Cada golpe e cada magia acusa o alvo. Na terceira vem a sentença: um raio de luz que fere muito, e o alvo sofre 25% mais por 4 segundos.", "Each blow and each spell accuses the target. At the third comes the sentence: a beam of light that wounds deeply, and the target takes 25% more for 4 seconds.") },
+  ],
   guardian: [
     { id: "counter", most: 5, color: "#8fd0ff", needs: { arms: ["shield"], tells: t("um escudo", "a shield") }, names: t("Contra-ataque", "Counter"), rule: t("O escudo é a sua arma: você bate com ele, seja qual for a arma na cintura, e bloqueia 10% mais. Todo golpe bloqueado volta em quem bateu. Apanhar e bloquear dão marcas: com 5, a próxima magia sai 60% mais forte.", "The shield is your weapon: you strike with it, whatever hangs at your belt, and block 10% more. Every blow you block goes back to whoever gave it. Being hit and blocking give marks: with 5, the next spell is 60% stronger.") },
     { id: "oath", most: 5, color: "#ffe08a", needs: { arms: ["sword"], tells: t("uma espada", "a sword") }, names: t("Juramento", "Oath"), rule: t("Cada golpe da espada e cada magia dá uma marca: você sofre 4% menos por marca. Com 5, a próxima magia gasta todas e protege você e o grupo por 3 segundos: metade do dano.", "Each blow of the sword and each spell gives a mark: you take 4% less for each. With 5, the next spell spends them all and guards you and the party for 3 seconds: half the damage.") },

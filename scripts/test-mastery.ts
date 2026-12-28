@@ -68,12 +68,12 @@ check(clean.venomTicks + clean.webTicks + clean.slowTicks + clean.sapTicks === 0
 
 // Masteries
 let fighter = hero("berserker", 10, 0, true);
-check(wornMasteries(fighter).join() === "sword,plate" && !choosePerk(fighter, "sword", 0, 0, false, "pt").ok, "a gift waits for its level", wornMasteries(fighter));
+check(wornMasteries(fighter).join() === "sword,leather" && !choosePerk(fighter, "sword", 0, 0, false, "pt").ok, "a gift waits for its level", wornMasteries(fighter));
 const beaten = recordKill(fighter, "orc", "pt").player;
-check(beaten.progress.mastery?.sword === MONSTERS.orc.xp && beaten.progress.mastery?.plate === Math.round(MONSTERS.orc.xp / 2), "a victory teaches the weapon in full and the clothes by half");
+check(beaten.progress.mastery?.sword === MONSTERS.orc.xp && beaten.progress.mastery?.leather === Math.round(MONSTERS.orc.xp / 2), "a victory teaches the weapon in full and the clothes by half");
 const dressedIn = (head: string | null, armor: string | null, legs: string | null, boots: string | null): PlayerState => ({ ...fighter, equipment: { ...fighter.equipment, head: head ? ITEMS[head] : null, armor: armor ? ITEMS[armor] : null, legs: legs ? ITEMS[legs] : null, boots: boots ? ITEMS[boots] : null } as PlayerState["equipment"] });
-const plateOf = (player: PlayerState) => recordKill(player, "orc", "pt").player.progress.mastery?.plate ?? 0;
-check(plateOf(dressedIn(null, "steel_armor", null, null)) === Math.round(MONSTERS.orc.xp / 6) && plateOf(dressedIn("steel_helmet", "steel_armor", "steel_legs", null)) === plateOf(fighter), "one piece already teaches, three teach in full");
+const plateOf = (player: PlayerState) => recordKill(player, "orc", "pt").player.progress.mastery?.leather ?? 0;
+check(plateOf(dressedIn(null, "tanned_coat", null, null)) === Math.round(MONSTERS.orc.xp / 6) && plateOf(dressedIn("tanned_hood", "tanned_coat", "tanned_legs", null)) === plateOf(fighter), "one piece already teaches, three teach in full");
 check(!wornMasteries(dressedIn(null, "steel_armor", null, null)).includes("plate") && wornMasteries(dressedIn("nameless_crown", "steel_armor", "steel_legs", null)).includes("plate"), "gifts still ask for three pieces, and a crown goes with the chest");
 check((recordKill(dressedIn("leather_helmet", "leather_armor", "leather_legs", "leather_boots"), "orc", "pt").player.progress.mastery?.leather ?? 0) > 0, "the first leather teaches too");
 const grown = trainMastery(fighter, 500, "pt");

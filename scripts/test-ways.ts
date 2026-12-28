@@ -24,7 +24,7 @@ const start = (state: GameState) => aimAt(state.monsters.slice(1).reduce((s, m) 
 const marks = (state: GameState, now: number) => wayMarks(state, now)?.n ?? -1;
 
 // Each trail of the archers is played in its own way
-check(new Set(Object.values(WAYS).flatMap((ways) => ways!.map(({ id }) => id))).size === 15, "fifteen trails, fifteen rules");
+check(new Set(Object.values(WAYS).flatMap((ways) => ways!.map(({ id }) => id))).size === 18, "eighteen trails, eighteen rules");
 const still = run(start(field("hunter", 0, [[6, 0]])), 1000, 4500);
 check(marks(still.s, 5500) === 5, "standing still fills the aim", marks(still.s, 5500));
 const shot = cast(still.s, "hunter_00", 5500, env);

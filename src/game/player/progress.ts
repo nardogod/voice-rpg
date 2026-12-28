@@ -233,8 +233,8 @@ const isReagentName = (id: string): boolean => /^[a-z_]{4,20}$/.test(id);
 const names = (raw: unknown, most: number): string[] => (Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === "string" && id.length < 40))].slice(0, most) : []);
 
 /** The trail of spells. Whoever mixed styles before goes on with the one they used most. */
-function sanitizeArts({ arts, path, ranks }: Partial<ProgressState>): Pick<ProgressState, "arts" | "ranks"> {
-  const out: Pick<ProgressState, "arts" | "ranks"> = {};
+function sanitizeArts({ arts, path, ranks, known }: Partial<ProgressState>): Pick<ProgressState, "arts" | "ranks" | "known"> {
+  const out: Pick<ProgressState, "arts" | "ranks" | "known"> = {};
   if (Array.isArray(arts) && arts.length > 0) {
     const picks = arts.map((pick) => count(pick, 2));
     const times = [0, 1, 2].map((trail) => picks.filter((pick) => pick === trail).length);
@@ -243,6 +243,7 @@ function sanitizeArts({ arts, path, ranks }: Partial<ProgressState>): Pick<Progr
     const style = ["fire", "lightning", "ice"].indexOf(path ?? "");
     if (style > 0) out.arts = [style];
   }
+  if (Array.isArray(known)) out.known = names(known, 200).filter((id) => id in ARTS);
   if (ranks && typeof ranks === "object") {
     const kept = Object.fromEntries(Object.entries(ranks).filter(([id, rank]) => id in ARTS && count(rank, MAX_RANK) > 1).map(([id, rank]) => [id, count(rank, MAX_RANK)]));
     if (Object.keys(kept).length > 0) out.ranks = kept;

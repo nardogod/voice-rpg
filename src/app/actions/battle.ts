@@ -2,7 +2,7 @@ import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
 import { aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
-import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
+import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, knowsArt, rankOf, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
 import { MONSTERS, STARTER_SPELL } from "../../game/content/data";
@@ -14,7 +14,7 @@ import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells
 import { playBlockedSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playUiSfx } from "../../game/audio/sfx";
 import { isCityZone } from "../../game/helpers";
 import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
-import { writeSpell } from "../../game/player/scribe";
+import { buyArt, trailRecipe, writeSpell } from "../../game/player/scribe";
 import { withSpecial } from "../../game/battle/state";
 import type { GameState } from "../../game/types";
 import type { ActionContext, ActionOf } from "./context";
@@ -60,6 +60,7 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   if (!art) return prev;
   if (art.branch && art.branch !== prev.player.branch) return no(ctx, `${art.name} é de outra classe.`, `${art.name} belongs to another calling.`);
   if (prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
+  if (art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && !knowsArt(prev.player, art)) return no(ctx, `Você ainda não tem ${art.name}. Crie ou compre em Magias (K), na cidade.`, `You do not have ${art.name} yet. Make it or buy it in Spells (K), in a city.`);
   if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
   const lines: string[] = [];
   const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point), spoken);
@@ -112,6 +113,13 @@ export function resetArts(ctx: ActionContext): GameState {
 /** Buys a spell from the Spell Master, in the city. It goes on its key at once. */
 export function buySpecial(ctx: ActionContext, id: string): GameState {
   const { prev } = ctx;
+  if (trailRecipe(id)) {
+    const bought = buyArt(prev.player, id, isCityZone(prev.player.x, prev.player.y), ctx.curLang);
+    if (!bought.ok) return no(ctx, bought.message, bought.message);
+    ctx.spoken = bought.message;
+    ctx.queueSfx(playSkillUpSfx);
+    return { ...prev, player: bought.player, logs: ctx.addLog(prev.logs, "loot", bought.message), nextLogId: ctx.logId };
+  }
   const deal = specialOf(id);
   if (!deal?.gold) return prev;
   const { player } = prev;

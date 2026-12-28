@@ -44,7 +44,7 @@ const BRANCH_BASE: Record<BranchId, CombatStats> = {
 
 export const BRANCH_GROWTH: Record<BranchId, LevelGrowth> = {
   guardian: { atk: 1, def: 2, mag: 1, arq: 1, hp: 6, mp: 3, cap: 25 },
-  berserker: { atk: 3, def: 1, mag: 1, arq: 1, hp: 10, mp: 3, cap: 25 },
+  berserker: { atk: 3, def: 2, mag: 1, arq: 1, hp: 10, mp: 3, cap: 25 },
   elemental: { atk: 1, def: 1, mag: 3, arq: 1, hp: 4, mp: 6, cap: 10 },
   curse: { atk: 1, def: 1, mag: 2, arq: 1, hp: 4, mp: 6, cap: 10 },
   classic: { atk: 1, def: 1, mag: 2, arq: 1, hp: 3, mp: 5, cap: 10 },

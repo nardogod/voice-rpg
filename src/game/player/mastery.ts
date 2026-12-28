@@ -61,7 +61,7 @@ const keyOf = (player: PlayerState, id: MasteryId, tier: number): string => (id 
 
 /** The kinds of gear this calling can wear: nobody is shown the road of a weapon they cannot lift. */
 const ARMS: Record<BranchId, MasteryId[]> = {
-  guardian: ["club", "plate", "shield"], berserker: ["sword", "axe", "club", "plate"], elemental: ["wand", "cloth", "leather"], curse: ["wand", "cloth"],
+  guardian: ["club", "plate", "shield"], berserker: ["sword", "axe", "club", "leather"], elemental: ["wand", "cloth", "leather"], curse: ["wand", "cloth"],
   classic: ["rod", "cloth"], naturalist: ["rod", "cloth"], assassin: ["dagger", "bow", "spear", "leather"], hunter: ["bow", "spear", "leather"],
 };
 export const masteriesFor = (branch: BranchId): MasteryId[] => ARMS[branch];

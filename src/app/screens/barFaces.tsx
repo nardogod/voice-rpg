@@ -1,3 +1,5 @@
+import { trailArts } from "../../game/battle/arts";
+import { trailOf } from "../../game/battle/state";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArtIcon, SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import { ItemIcon } from "../../game/art/icons";
@@ -49,6 +51,8 @@ export function useFaces(app: App) {
     const [kind, id] = entry.split(":");
     if (kind === "art" || kind === "rare") {
       const art = artOf(player, entry);
+      const due = kind === "art" ? trailArts(player.branch, trailOf(player))[Number(id)] : undefined;
+      if (!art && due && player.level >= OPENS[PLACES[Number(id)]]) return { name: pt ? "Criar" : "Make", icon: null, hint: [due.name, pt ? "O nível você já tem. Crie ou compre esta magia em Magias (K)." : "You have the level already. Make or buy this spell in Spells (K)."], shut: true, use: () => app.openSkills("spells") };
       if (!art) return { name: `${pt ? "Nível" : "Level"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
       const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
       const wait = Math.max(0, (ready[art.id] ?? 0) - now);

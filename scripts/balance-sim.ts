@@ -19,7 +19,7 @@ const ARCANE = ["arcane_hat", "arcane_robe", "arcane_legs", "arcane_boots"];
 /** What the workshop makes for level 7: the way to beat the boss. */
 export const CRAFTED: Record<BranchId, string[]> = {
   guardian: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_mace"],
-  berserker: ["orc_helmet", "orc_armor", "orc_legs", "orc_boots", "orc_cleaver"],
+  berserker: ["stalker_hood", "stalker_coat", "stalker_legs", "stalker_boots", "orc_cleaver"],
   elemental: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"],
   curse: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_wand"],
   classic: ["silk_hat", "silk_robe", "silk_legs", "silk_boots", "widow_rod"],
@@ -54,7 +54,7 @@ export function realmDress(branch: BranchId, level: number): string[] {
   const steps = REALMS.flatMap((realm) => (["low", "high"] as const).map((step) => ({ realm, step, at: stepLevel(realm, step) }))).filter(({ at }) => at <= level);
   const last = steps[steps.length - 1];
   if (!last) return ZENITH[branch];
-  const make = branch === "guardian" || branch === "berserker" ? "plate" : branch === "assassin" || branch === "hunter" ? "leather" : "cloth";
+  const make = branch === "guardian" ? "plate" : branch === "berserker" || branch === "assassin" || branch === "hunter" ? "leather" : "cloth";
   const arm = { guardian: "club", berserker: "sword", elemental: "wand", curse: "wand", classic: "rod", naturalist: "rod", assassin: "dagger", hunter: "bow" }[branch];
   const id = (what: string) => `${last.realm.id}_${last.step}_${what}`;
   return [...["helmet", "armor", "legs", "boots"].map((slot) => id(`${make}_${slot}`)), id(arm)];
@@ -62,7 +62,7 @@ export function realmDress(branch: BranchId, level: number): string[] {
 export type Gear = boolean | "crafted" | string[];
 export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   guardian: { gear: STEEL, weapon: "mace" },
-  berserker: { gear: STEEL, weapon: "steel_sword" },
+  berserker: { gear: TANNED, weapon: "steel_sword" },
   elemental: { gear: ARCANE, weapon: "wand_of_dragonbreath" },
   curse: { gear: ARCANE, weapon: "wand_of_dragonbreath" },
   classic: { gear: ARCANE, weapon: "moonlight_rod" },

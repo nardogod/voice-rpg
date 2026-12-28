@@ -151,7 +151,7 @@ const LATER: Record<BranchId, SpellDef[]> = {
     spell("final_oath", 18, ["Voto Final", "Final Vow"], ["Por 3 turnos nenhum golpe derruba você e os seus batem 50% mais forte. Devolve 25% da sua vida.", "For 3 turns no blow can bring you down and yours hit 50% harder. Returns 25% of your health."], 0, "buff", [0, 0], "shield_wave", "#ffe08a", { effect: "undying", cooldown: 12 }),
   ],
   berserker: [
-    spell("blood_price", 7, ["Preço de Sangue", "Blood Price"], ["Custa 12% da sua vida e quase nenhuma mana. Bate muito forte.", "Costs 12% of your health and hardly any mana. Hits very hard."], 5, "damage", [42, 54], "bleed_slash", "#ff3b4a", { effect: "sacrifice", cooldown: 3 }),
+    spell("blood_price", 7, ["Preço de Sangue", "Blood Price"], ["Custa 12% da sua vida e quase nenhuma mana. Bate muito forte.", "Costs 12% of your health and hardly any mana. Hits very hard."], 5, "damage", [50, 64], "bleed_slash", "#ff3b4a", { effect: "sacrifice", cooldown: 3 }),
     spell("frenzy", 14, ["Mãos em Frenesi", "Frenzied Hands"], HASTE, 16, "buff", [0, 0], "blessing", "#ff5a2c", { effect: "haste", cooldown: 8 }),
   ],
   elemental: [
