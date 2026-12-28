@@ -1,6 +1,7 @@
 import { ARTS, specialOf } from "../battle/arts";
 import { FORGED, FORGED_LEVELS } from "../battle/forged";
-import { withSpecial } from "../battle/state";
+import { rankOf, withSpecial } from "../battle/state";
+import { REALMS, type Realm } from "../content/realms";
 import { MONSTERS } from "../content/data";
 import { goldFromStacks, spendGoldValue } from "./coins";
 import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
@@ -11,7 +12,8 @@ import type { BranchId, Lang, MaterialId, PlayerState } from "../types";
  * still needs them. Each calling asks for others, so two friends of different callings hunt in different places.
  */
 type Text = Record<Lang, string>;
-export type ReagentId = "living_wax" | "jade_tear" | "shadow_thread" | "oath_iron" | "storm_plume" | "old_voice" | "ever_ember" | "unmelting_ice" | "bottled_light" | "deep_scale" | "face_glass" | "dead_star" | "caught_thunder" | "named_amber" | "giant_marrow" | "liquid_silence" | "turned_ink" | "struck_letter";
+export type ReagentId = "living_wax" | "jade_tear" | "shadow_thread" | "oath_iron" | "storm_plume" | "old_voice" | "ever_ember" | "unmelting_ice" | "bottled_light" | "deep_scale" | "face_glass" | "dead_star" | "caught_thunder" | "named_amber" | "giant_marrow" | "liquid_silence" | "turned_ink" | "struck_letter" | EssenceId;
+export type EssenceId = "raw_idea" | "warm_drop" | "spare_minute" | "high_salt" | "waking_seed" | "true_word" | "said_name";
 export interface Reagent { name: Text; color: string; /** Who carries it, and how often. */ from: string[]; chance: number }
 const r = (pt: string, en: string, color: string, chance: number, ...from: string[]): Reagent => ({ name: { pt, en }, color, chance, from });
 export const REAGENTS: Record<ReagentId, Reagent> = {
@@ -32,6 +34,8 @@ export const REAGENTS: Record<ReagentId, Reagent> = {
   giant_marrow: r("Medula de Gigante", "Giant's Marrow", "#f0e0c8", 0.12, "marrow_hound", "rib_colossus"),
   liquid_silence: r("Silêncio Líquido", "Liquid Silence", "#6a5a9a", 0.12, "empty_villager", "eraser", "star_eater", "last_confessor"),
   turned_ink: r("Tinta do Avesso", "Turned Ink", "#b05af0", 0.12, "echo_wolf", "echo_orc", "echo_skeleton", "echo_minotaur", "echo_dune_harpy", "echo_cyclops", "echo_slag_giant", "echo_coral_knight", "echo_mirror_twin"),
+  // One for each realm: with it a spell already written is written again, better.
+  ...(Object.fromEntries(REALMS.map(({ essence, beasts, boss, lord }) => [essence.id, r(essence.names[0], essence.names[1], essence.color, 0.14, ...beasts.map(({ id }) => id), boss.id, lord.id)])) as Record<EssenceId, Reagent>),
   struck_letter: r("Letra Riscada", "Struck Letter", "#ff5a7a", 1, "the_bottom", "clockmaker", "blind_astronomer", "hunger", "nameless_king", "missing_name", "echo_orc_warlord", "echo_bull_king", "echo_dragon", "echo_eclipse_lord"),
 };
 export const isReagent = (id: string): id is ReagentId => Object.hasOwn(REAGENTS, id);
@@ -54,6 +58,15 @@ export const RECIPES_OF_SPELLS: Recipe[] = FORGED.map(({ id, branch, pick }) => 
   const { gold, each, hearts, materials } = COSTS[pick];
   return { id, branch: branch!, level: FORGED_LEVELS[pick], gold, reagents: { [one]: each, [two]: each, [HEARTS[pick]]: hearts }, materials };
 });
+/** Each realm lets every written spell be written once more: seven times in all. */
+export const REWRITES = REALMS.length;
+export interface Rewrite { rank: number; level: number; gold: number; reagents: Partial<Record<ReagentId, number>>; materials: Partial<Record<MaterialId, number>>; realm: Realm }
+export function rewriteOf(player: PlayerState, id: string): Rewrite | null {
+  const rank = rankOf(player, id);
+  const realm = REALMS[rank - 1];
+  if (!realm) return null;
+  return { rank: rank + 1, level: realm.from + 4, gold: realm.from * 700, reagents: { [realm.essence.id]: 10 }, materials: { dust: 20 + rank * 4, crest: 3 + rank }, realm };
+}
 export const recipesFor = (branch: BranchId): Recipe[] => RECIPES_OF_SPELLS.filter((recipe) => recipe.branch === branch);
 
 export const reagentsOf = (player: PlayerState): Partial<Record<string, number>> => player.progress.reagents ?? {};
@@ -61,7 +74,11 @@ export const reagentsOf = (player: PlayerState): Partial<Record<string, number>>
 export function lacking(player: PlayerState): Map<ReagentId, number> {
   const out = new Map<ReagentId, number>();
   for (const recipe of recipesFor(player.branch)) {
-    if (player.progress.owned?.includes(recipe.id)) continue;
+    const mine = player.progress.owned?.includes(recipe.id);
+    const next = mine ? rewriteOf(player, recipe.id) : recipe;
+    if (!next) continue;
+    // What is still wanted for a second and a third spell adds up.
+    if (mine) { const [[id, need]] = Object.entries(next.reagents) as [ReagentId, number][]; const all = recipesFor(player.branch).filter((other) => player.progress.owned?.includes(other.id) && rewriteOf(player, other.id)?.reagents[id]).length * need; const short = all - (reagentsOf(player)[id] ?? 0); if (short > 0) out.set(id, short); continue; }
     for (const [id, need] of Object.entries(recipe.reagents) as [ReagentId, number][]) { const short = need - (reagentsOf(player)[id] ?? 0); if (short > 0) out.set(id, short); }
   }
   return out;
@@ -83,7 +100,7 @@ export function reagentDrops(player: PlayerState, templateId: string, lang: Lang
   return { player: next, lines, found };
 }
 
-export const canWrite = (player: PlayerState, recipe: Recipe): boolean => player.level >= recipe.level && goldFromStacks(player.inventory) >= recipe.gold && hasMaterials(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
+export const canWrite = (player: PlayerState, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents">): boolean => player.level >= recipe.level && goldFromStacks(player.inventory) >= recipe.gold && hasMaterials(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
 export const materialShort = (player: PlayerState, recipe: Recipe): [MaterialId, number][] => (Object.entries(recipe.materials) as [MaterialId, number][]).filter(([id, need]) => ownedMaterial(player, id) < need);
 
 export function writeSpell(player: PlayerState, id: string, inTown: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
@@ -93,7 +110,7 @@ export function writeSpell(player: PlayerState, id: string, inTown: boolean, lan
   if (!recipe) return no("Não conheço essa magia.", "I do not know that spell.");
   const { name } = ARTS[id];
   if (recipe.branch !== player.branch) return no(`${name} é de outra classe.`, `${name} belongs to another calling.`);
-  if (player.progress.owned?.includes(id)) return no(`Você já escreveu ${name}.`, `You have already written ${name}.`);
+  if (player.progress.owned?.includes(id)) return rewrite(player, id, inTown, lang);
   if (!inTown) return no("Magias se escrevem na cidade, com calma.", "Spells are written in the city, in peace.");
   if (player.level < recipe.level) return no(`${name} pede nível ${recipe.level}.`, `${name} needs level ${recipe.level}.`);
   if (!canWrite(player, recipe)) return no(`Ainda faltam ingredientes para ${name}.`, `Ingredients are still missing for ${name}.`);
@@ -103,6 +120,23 @@ export function writeSpell(player: PlayerState, id: string, inTown: boolean, lan
   if (!paid) return no(`${name} custa ${recipe.gold} de ouro.`, `${name} costs ${recipe.gold} gold.`);
   const written = withSpecial({ ...paid, progress: { ...paid.progress, reagents } }, id);
   return { ok: true, player: written, message: pt ? `Você escreveu ${name}. Ninguém ensinou: ela é sua. Já está na barra.` : `You wrote ${name}. Nobody taught you: it is yours. It is on the bar already.` };
+}
+
+/** The same spell, better. */
+function rewrite(player: PlayerState, id: string, inTown: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
+  const pt = lang === "pt";
+  const no = (ptText: string, enText: string) => ({ ok: false, player, message: pt ? ptText : enText });
+  const { name } = ARTS[id];
+  const next = rewriteOf(player, id);
+  if (!next) return no(`${name} já está perfeita.`, `${name} is perfect already.`);
+  if (!inTown) return no("Magias se escrevem na cidade, com calma.", "Spells are written in the city, in peace.");
+  if (player.level < next.level) return no(`Reescrever ${name} pede nível ${next.level}.`, `Writing ${name} again needs level ${next.level}.`);
+  if (!canWrite(player, next)) return no(`Ainda faltam ingredientes para reescrever ${name}.`, `Ingredients are still missing to write ${name} again.`);
+  const reagents = { ...player.progress.reagents };
+  for (const [reagent, need] of Object.entries(next.reagents)) { reagents[reagent] = (reagents[reagent] ?? 0) - need!; if (reagents[reagent]! <= 0) delete reagents[reagent]; }
+  const paid = spendGoldValue(spendMaterials(player, next.materials)!, next.gold);
+  if (!paid) return no(`Reescrever custa ${next.gold} de ouro.`, `Writing it again costs ${next.gold} gold.`);
+  return { ok: true, player: { ...paid, progress: { ...paid.progress, reagents, ranks: { ...paid.progress.ranks, [id]: next.rank } } }, message: pt ? `${name} foi reescrita: grau ${next.rank}.` : `${name} was written again: rank ${next.rank}.` };
 }
 
 /** Who carries an ingredient, as told in the book: names and levels, the nearest to the level of the player first. */

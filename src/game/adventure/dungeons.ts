@@ -58,7 +58,7 @@ export interface Trip { level?: number; route?: HuntRoute; hours?: number }
 /** What a monster is worth at each level. `xp` and `gold` grow slower than on the map: playing yourself has to pay more. */
 const AT_LEVEL: [level: number, hp: number, atk: number, xp: number, gold: number][] = [
   [3, 62, 14, 47, 14], [5, 105, 21, 84, 19], [7, 200, 30, 150, 34], [9, 260, 38, 222, 57], [11, 440, 42, 345, 80], [14, 560, 47, 490, 110],
-  [18, 880, 56, 800, 175], [21, 1100, 62, 1000, 215], [25, 1400, 67, 1350, 270], [30, 1700, 76, 1800, 350], [40, 2700, 106, 2300, 450],
+  [18, 880, 56, 800, 175], [21, 1100, 62, 1000, 215], [25, 1400, 67, 1350, 270], [30, 1700, 76, 1800, 350], [40, 2700, 106, 2300, 450], [60, 4400, 160, 4400, 860], [80, 6700, 215, 7200, 1400], [110, 10_500, 300, 12_500, 2400],
 ];
 function worth(level: number, what: 1 | 2 | 3 | 4): number {
   const above = AT_LEVEL.findIndex((row) => row[0] >= level);

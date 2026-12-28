@@ -1,15 +1,18 @@
 import { spendGoldValue } from "../player/coins";
-import { at, isleAt } from "../content/world";
+import { at, isleAt, portSpot } from "../content/world";
+import { REALMS } from "../content/realms";
 import { spendMaterials, ownedMaterial } from "../player/materials";
 import { getZoneAt } from "../helpers";
-import type { IsleId, Lang, PlayerState } from "../types";
+import type { RealmId, IsleId, Lang, PlayerState } from "../types";
 
 /**
  * The city a character belongs to is the last one they walked into. That is where they wake up after
  * death, where the spell home takes them and where its portal opens. Ships join the isles, and whoever
  * has laid a hand on the stone of an isle can speak their way back to it.
  */
-export type CityId = "village" | "mirage" | "greyport" | "lastport" | "homeport";
+export type CityId = "village" | "mirage" | "greyport" | "lastport" | "homeport" | `${RealmId}_port`;
+/** A name as the ear gets it: small letters, no accents and no article. */
+const plainWords = (name: string): string => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^(o|a|os|as|the) /, "");
 type Spot = { x: number; y: number };
 interface City { names: Record<Lang, string>; /** As in "back to". */ into: Record<Lang, string>; /** Where a character begins the day. */ start: Spot; wake: Spot; portal: Spot }
 const named = (pt: string, en: string) => ({ names: { pt, en }, into: { pt, en } });
@@ -18,6 +21,7 @@ export const CITIES: Record<CityId, City> = {
   mirage: { ...named("Miragem", "Mirage"), start: at("mirage", 13, 7), wake: at("mirage", 12, 7), portal: at("mirage", 8, 8) },
   greyport: { ...named("Porto Cinza", "Greyport"), start: at("greyport", 12, 5), wake: at("greyport", 11, 5), portal: at("greyport", 8, 5) },
   homeport: { ...named("Porto Lembrado", "Remembered Port"), start: at("homeport", 12, 5), wake: at("homeport", 11, 5), portal: at("homeport", 8, 5) },
+  ...(Object.fromEntries(REALMS.map(({ id, port }) => [`${id}_port`, { ...named(...port), start: portSpot(id, 12, 5), wake: portSpot(id, 11, 5), portal: portSpot(id, 8, 5) }])) as Record<`${RealmId}_port`, City>),
   lastport: { ...named("Último Porto", "Last Port"), start: at("lastport", 12, 5), wake: at("lastport", 11, 5), portal: at("lastport", 8, 5) },
 };
 const isCity = (zone: string | undefined): zone is CityId => zone !== undefined && zone in CITIES;
@@ -42,6 +46,7 @@ export const ISLES: Isle[] = [
   { id: "eclipse", names: { pt: "Eclipse", en: "Eclipse" }, level: "13–20", pier: at("greyport", 4, 4), stone: at("greyport", 9, 5), said: /eclipse|cinza|grey/ },
   { id: "broken", names: { pt: "Ilha Partida", en: "Broken Isle" }, level: "19–30", pier: at("lastport", 4, 4), stone: at("lastport", 9, 5), said: /partida|ultimo|broken|last/ },
   { id: "fifth", names: { pt: "Quinta Ilha", en: "The Fifth Isle" }, level: "25–30", pier: at("homeport", 4, 4), stone: at("homeport", 9, 5), said: /quinta|lembrado|fifth|remembered/ },
+  ...REALMS.map(({ id, from, names, port }): Isle => ({ id, names: { pt: names[0], en: names[1] }, level: `${from}–${from + 9}`, pier: portSpot(id, 4, 4), stone: portSpot(id, 9, 5), said: new RegExp([...names, ...port].map((name) => plainWords(name)).join("|")) })),
 ];
 export const isle = (id: IsleId): Isle => ISLES.find((entry) => entry.id === id)!;
 export const hearIsle = (text: string): IsleId | null => ISLES.find(({ said }) => said.test(text))?.id ?? null;

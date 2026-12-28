@@ -2,6 +2,7 @@ import { setTraits } from "../../game/player/traits";
 import { fighting } from "../../game/battle/state";
 import { homeOf } from "../../game/adventure/home";
 import { dropRun } from "../../game/adventure/crawl";
+import { awaken } from "../../game/player/awaken";
 import { choosePerk } from "../../game/player/mastery";
 import { formatDeathReport } from "../../game/player/death";
 import { recoverGravestone } from "../../game/player/gravestone";
@@ -96,6 +97,15 @@ export function pickPerk(ctx: ActionContext, action: ActionOf<"choose_perk">): G
   ctx.spoken = result.message;
   queueSfx(result.ok ? playUiSfx : playBlockedSfx);
   return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
+}
+
+/** What the character becomes at an awakening. */
+export function pickAwakening(ctx: ActionContext, action: ActionOf<"awaken">): GameState {
+  const { prev, curLang } = ctx;
+  const result = awaken(prev.player, action.level, action.pick, fighting(prev), curLang);
+  ctx.spoken = result.message;
+  ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
 /** Where the points of the character go. */

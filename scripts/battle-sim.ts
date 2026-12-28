@@ -5,9 +5,9 @@ import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
-import { RANK_COST } from "../src/game/battle/arts.ts";
+import { RANK_COST, RANK_OPENS } from "../src/game/battle/arts.ts";
 import type { BranchId, Direction, GameState, MapMonster } from "../src/game/types.ts";
-import { ANCIENT, FAR, ZENITH, hero, type Gear } from "./balance-sim.ts";
+import { ANCIENT, FAR, ZENITH, realmDress, hero, type Gear } from "./balance-sim.ts";
 
 /** Plays the free combat with the real engine and a player who thinks a little: the yardstick for every calling and style. */
 const open = (x: number, y: number) => isWalkable(TILE_GRID[y]?.[x]) && !stairsAt(x, y) && !isCityZone(x, y);
@@ -21,7 +21,7 @@ export const FIELD = (() => {
   }
   return best;
 })();
-export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : [6, ZENITH[branch]]);
+export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : level < 35 ? [6, ZENITH[branch]] : [6, realmDress(branch, level)]);
 
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
@@ -35,7 +35,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const ranks: Record<string, number> = {};
   let points = level - 1;
   const order = [0, 1, 8, 4, 5, 2, 3, 6, 7].map((slot) => (slot === 8 ? "vita" : `${branch}_${slot}${picks[0]}`));
-  for (const top of [3, 5]) for (const id of order) while ((ranks[id] ?? 1) < top && points >= RANK_COST[ranks[id] ?? 1]) { points -= RANK_COST[ranks[id] ?? 1]; ranks[id] = (ranks[id] ?? 1) + 1; }
+  for (const top of [3, 5, ...[6, 7, 8, 9, 10].filter((rank) => level >= RANK_OPENS[rank - 1])]) for (const id of order) while ((ranks[id] ?? 1) < top && points >= RANK_COST[ranks[id] ?? 1]) { points -= RANK_COST[ranks[id] ?? 1]; ranks[id] = (ranks[id] ?? 1) + 1; }
   player.progress = { ...player.progress, arts: picks, ranks, ...grown };
   const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
   player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };

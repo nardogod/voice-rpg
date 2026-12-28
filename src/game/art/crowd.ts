@@ -1,4 +1,7 @@
-import { ITEMS, NPCS, REGIONS, TILE_GRID, sizeOf, stairsAt } from "../content/data";
+import { ITEMS, NPCS, REGIONS, TILE_GRID, at, sizeOf, stairsAt } from "../content/data";
+import type { PlaceId } from "../content/atlas";
+import { PORT_AT } from "../content/realmLand";
+import { REALMS } from "../content/realms";
 import { hash } from "./pixelArt";
 import type { Body } from "./figures/dress";
 import type { BranchId, Direction, EquipmentState, ItemDef } from "../types";
@@ -7,7 +10,7 @@ import type { BranchId, Direction, EquipmentState, ItemDef } from "../types";
  * The people who live in the cities. They only walk about: nobody can talk to them, and nobody is
  * stopped by them. Where each one is depends on the clock alone, so everybody sees the same street.
  */
-const CITIES = [["vale", 30], ["mirage", 7], ["greyport", 4], ["lastport", 4], ["homeport", 5]] as const;
+const CITIES = [["vale", 30], ["mirage", 7], ["greyport", 4], ["lastport", 4], ["homeport", 5], ...REALMS.map(({ id }): [PlaceId, number] => [`${id}_land`, 5])] as [PlaceId, number][];
 const STREET = new Set(["cobble", "planks", "dirt"]);
 const DYES = ["#a8482f", "#3f6ea5", "#4f7a3c", "#b8842c", "#6a4a8a", "#3c7480", "#8a5a3c", "#c8b48c", "#5a5a6a", "#9a3c5c"];
 const BRANCHES: BranchId[] = ["guardian", "berserker", "elemental", "curse", "classic", "naturalist", "assassin", "hunter"];
@@ -29,17 +32,19 @@ let walkers: Walker[] | null = null;
 function settle(): Walker[] {
   const out: Walker[] = [];
   for (const [id, many] of CITIES) {
-    const place = REGIONS.find((region) => region.id === id)!;
-    const { w, h } = sizeOf(id);
+    const region = REGIONS.find((entry) => entry.id === id);
+    // The port of a realm is a corner of its land.
+    const place = region ?? { x: at(id, PORT_AT.x, 0).x, y: at(id, 0, PORT_AT.y).y };
+    const { w, h } = region ? sizeOf(id) : { w: 19, h: 11 };
     const people = new Set(NPCS.map((npc) => `${npc.x},${npc.y}`));
     const free = (x: number, y: number) => x > place.x && y > place.y && x < place.x + w - 1 && y < place.y + h - 1 && STREET.has(TILE_GRID[y]?.[x]) && !people.has(`${x},${y}`) && !stairsAt(x, y);
     for (let n = 0; n < many; n += 1) {
       const seed = place.x * 7 + n;
-      let at = { x: 0, y: 0 };
-      for (let k = 0; k < 60 && !free(at.x, at.y); k += 1) at = { x: place.x + 1 + Math.floor(hash(seed, k, 72) * (w - 2)), y: place.y + 1 + Math.floor(hash(seed, k, 73) * (h - 2)) };
-      if (!free(at.x, at.y)) continue;
+      let spot = { x: 0, y: 0 };
+      for (let k = 0; k < 60 && !free(spot.x, spot.y); k += 1) spot = { x: place.x + 1 + Math.floor(hash(seed, k, 72) * (w - 2)), y: place.y + 1 + Math.floor(hash(seed, k, 73) * (h - 2)) };
+      if (!free(spot.x, spot.y)) continue;
       // Straight along a street, a corner, a while standing: out, and the same way back.
-      const path = [at];
+      const path = [spot];
       let way = Math.floor(hash(seed, 1, 74) * 4);
       for (let leg = 0; leg < 14 && path.length < 90; leg += 1) {
         const long = 3 + Math.floor(hash(seed, leg, 75) * 10);

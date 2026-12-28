@@ -73,11 +73,14 @@ export function shadeOf(map: THREE.Texture): THREE.MeshDepthMaterial {
 }
 
 /** Water of the sea, with the light sliding over it; `beyond` for the other side of the world, and lava. */
-export function liquid(kind: "sea" | "pond" | "beyond" | "lava" | "honey"): THREE.MeshBasicMaterial {
+export type LiquidKind = "sea" | "pond" | "beyond" | "lava" | "honey" | "ink" | "blood" | "oil" | "clouds" | "spores" | "cinders" | "nothing";
+export function liquid(kind: LiquidKind): THREE.MeshBasicMaterial {
   const thick = kind === "lava" || kind === "honey";
   const material = new THREE.MeshBasicMaterial({ transparent: !thick, depthWrite: thick });
   material.customProgramCacheKey = () => `liquid${kind}`;
-  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.42,.62,.64)", "vec3(.085,.30,.36)", "vec3(.05,.21,.28)", "vec3(.03,.14,.21)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"], honey: ["vec3(1.,.90,.52)", "vec3(1.,.66,.14)", "vec3(.86,.46,.05)", "vec3(.52,.24,.02)"] }[kind];
+  const shades = { pond: ["vec3(.30,.46,.52)", "vec3(.055,.16,.22)", "vec3(.028,.10,.15)", "vec3(.016,.06,.095)"], sea: ["vec3(.42,.62,.64)", "vec3(.085,.30,.36)", "vec3(.05,.21,.28)", "vec3(.03,.14,.21)"], beyond: ["vec3(.80,.62,.98)", "vec3(.32,.20,.56)", "vec3(.20,.12,.42)", "vec3(.13,.07,.31)"], lava: ["vec3(1.,.86,.36)", "vec3(1.,.42,.06)", "vec3(.80,.16,.03)", "vec3(.40,.05,.02)"], honey: ["vec3(1.,.90,.52)", "vec3(1.,.66,.14)", "vec3(.86,.46,.05)", "vec3(.52,.24,.02)"],
+    ink: ["vec3(.62,.66,.90)", "vec3(.10,.10,.20)", "vec3(.05,.05,.11)", "vec3(.02,.02,.06)"], blood: ["vec3(1.,.62,.55)", "vec3(.55,.06,.10)", "vec3(.36,.03,.06)", "vec3(.20,.01,.03)"], oil: ["vec3(.95,.72,.30)", "vec3(.24,.16,.08)", "vec3(.13,.09,.05)", "vec3(.06,.04,.03)"],
+    clouds: ["vec3(1.,1.,1.)", "vec3(.72,.86,.96)", "vec3(.48,.70,.90)", "vec3(.28,.52,.80)"], spores: ["vec3(.66,1.,.80)", "vec3(.12,.36,.26)", "vec3(.07,.20,.20)", "vec3(.06,.07,.16)"], cinders: ["vec3(1.,.70,.26)", "vec3(.62,.20,.05)", "vec3(.26,.07,.04)", "vec3(.10,.04,.04)"], nothing: ["vec3(.86,.74,1.)", "vec3(.10,.06,.20)", "vec3(.04,.02,.10)", "vec3(.01,.005,.03)"] }[kind];
   material.onBeforeCompile = (s) => {
     s.uniforms.clock = clock;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vW;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;");

@@ -1,4 +1,6 @@
 import { DEPTHS, WORLD_LORDS } from "./depths";
+import { charmOf, piecesOf, potionFor } from "./realmGear";
+import { REALMS } from "./realms";
 import type { DropDef } from "../types";
 
 /**
@@ -140,15 +142,35 @@ const TABLE: Record<string, Row[]> = {
 };
 
 // Keys of the dungeons, and what their lords and the great ones of the open world leave.
+const LEFT: Partial<Record<string, Row[]>> = {};
 /** A lord leaves what its kind leaves, more often, but never the piece that is the reason to hunt that kind. */
 const inherited = (of: string, times: number): Row[] => TABLE[of].filter(([item, chance]) => chance !== OWN && chance !== RELIC && !/_key$|_potion$/.test(item)).map(([item, chance, most]): Row => [item, Math.min(1, chance * times), most]);
 for (const { id, key, lord, treasure } of DEPTHS) {
   for (const from of key.from) TABLE[from] = [...TABLE[from], [`${id}_key`, 0.07]];
   TABLE[lord.id] = [...inherited(lord.of, 3), [lord.level < 12 ? "strong_health_potion" : "great_health_potion", 1, lord.level < 12 ? 1 : 2], [treasure.id, 0.08]];
 }
+/**
+ * The realms: each piece lies with one kind of beast, so that whoever wants it knows whom to hunt. The first wardrobe
+ * is shared out among those of the open land, the finer one among those of the far end and of the hall.
+ */
+for (const realm of REALMS) {
+  const open = realm.beasts.filter(({ part }) => part !== "hall").sort((a, b) => a.level - b.level);
+  const late = realm.beasts.filter(({ part }) => part === "three" || part === "hall").sort((a, b) => a.level - b.level);
+  const chanceOf = (id: string) => (/_(plate|leather|cloth)_/.test(id) ? 0.028 : /_(shield|ring)$/.test(id) ? 0.025 : 0.02);
+  for (const beast of realm.beasts) {
+    const sharp = beast.type === "humanoid" || beast.type === "undead" || beast.type === "giant";
+    TABLE[beast.id] = [[realm.spoil.id, 0.26, 2], [sharp ? potionFor(beast.level, "health") : potionFor(beast.level, "mana"), 0.06]];
+  }
+  piecesOf(realm, "low").forEach((id, i) => TABLE[open[i % open.length].id].push([id, chanceOf(id)]));
+  piecesOf(realm, "high").forEach((id, i) => TABLE[late[i % late.length].id].push([id, chanceOf(id)]));
+  const fine = piecesOf(realm, "high");
+  TABLE[realm.boss.id] = [[realm.spoil.id, 1, 5], [potionFor(realm.boss.level, "health"), 1, 3], [potionFor(realm.boss.level, "mana"), 1, 2], [charmOf(realm), 0.2], ...fine.filter((id) => /_armor$|_ring$/.test(id)).map((id): Row => [id, 0.1])];
+  // What a lord leaves: the best blades of the realm.
+  LEFT[realm.lord.id] = [[realm.spoil.id, 1, 8], [potionFor(realm.lord.level, "health"), 1, 4], [potionFor(realm.lord.level, "mana"), 1, 4], ...fine.filter((id) => !/_(plate|leather|cloth)_/.test(id)).map((id): Row => [id, 0.1])];
+}
 /** Six sets of the end of the road wait with the lord of the fifth isle, besides what its kind leaves. */
 const HOARD: Partial<Record<string, Row[]>> = { missing_name: [["rib_plate", 0.1], ["amber_coat", 0.1], ["named_robe", 0.1], ["turned_sword", 0.06], ["turned_wand", 0.06], ["turned_bow", 0.06]] };
-for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
+for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = LEFT[id] ? [...LEFT[id]!, [treasure.id, 0.2]] : [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
 
 export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
   Object.entries(TABLE).map(([id, rows]) => [id, rows.map(([itemId, chance, most]) => ({ itemId, chance, ...(most ? { most } : {}) }))]),

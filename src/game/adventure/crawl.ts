@@ -1,3 +1,4 @@
+import { MAX_LEVEL } from "../content/config";
 import { celebrate } from "../battle/wonders";
 import { fighting } from "../battle/state";
 import { fullHealth, payOf } from "../combat/might";
@@ -342,7 +343,7 @@ export const inTime = ({ run }: PlayerState, part = 1): boolean => run?.wonAt !=
 /** Past the usual grade, the pieces are for the level its monsters have there. */
 export function gearAt(def: CrawlDef, grade = 0): string[] {
   if (grade <= 0) return def.gear;
-  const top = Math.min(30, def.level + grade * GRADE_LEVELS);
+  const top = Math.min(MAX_LEVEL, def.level + grade * GRADE_LEVELS);
   const found = Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= top - 4 && (item.minLevel ?? 0) <= top).map(({ id }) => id);
   return found.length > 0 ? found : def.gear;
 }

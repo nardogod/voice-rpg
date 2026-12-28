@@ -59,8 +59,11 @@ export type SpellEffect =
   /** Feeds on what already ails the monster. */
   | "combust";
 export type Direction = "north" | "south" | "east" | "west";
-export type IsleId = "vale" | "mirage" | "eclipse" | "broken" | "fifth";
-export type ZoneId = "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel" | "farms" | "lake" | "hills" | "canyon" | "oasis" | "icelake" | "crater" | "wreck" | "sewers" | "deepmine" | "barrow" | "icecave" | "hive" | "cistern" | "veins" | "trench" | "homeport" | "thunder" | "amber" | "homestead" | "ribs" | "brink" | DepthId;
+export type IsleId = "vale" | "mirage" | "eclipse" | "broken" | "fifth" | RealmId;
+/** The stone and leaves of a kind of land (art/figures/floor.ts, art3d/land.ts). */
+export type ThemeId = "plain" | "desert" | "ice" | "ember" | "eclipse" | "glass" | "reef" | "honey" | "amber" | "abyss" | "paper" | "flesh" | "brass" | "sky" | "spore" | "ash" | "void";
+export type RealmId = "draft" | "body" | "works" | "upper" | "spore" | "court" | "hush";
+export type ZoneId = `${RealmId}_${"port" | "one" | "two" | "three" | "hall"}` | "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel" | "farms" | "lake" | "hills" | "canyon" | "oasis" | "icelake" | "crater" | "wreck" | "sewers" | "deepmine" | "barrow" | "icecave" | "hive" | "cistern" | "veins" | "trench" | "homeport" | "thunder" | "amber" | "homestead" | "ribs" | "brink" | DepthId;
 export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =
   | "weapon"
@@ -159,7 +162,7 @@ export type ItemShape =
   | "crest";
 export type MaterialId = "hide" | "ore" | "tusk" | "silk" | "crest" | "fang" | "core" | "ash" | "rune" | "eye" | "scale" | "wood" | "fiber" | "blackore" | "ironwood" | "moonfiber" | "thickhide" | "dust" | "claw" | "venom" | "horn" | "gem" | "bone"
   /** The steps of the ladder (content/tiers.ts): gathered, and refined in the workshop. */
-  | "silverore" | "starore" | "voidore" | "ironbar" | "silverbar" | "blackbar" | "starbar" | "voidbar" | "oak" | "amberwood" | "glasswood" | "plank" | "oakplank" | "ironplank" | "amberplank" | "glassplank" | "cotton" | "sunfiber" | "voidfiber" | "linen" | "cottoncloth" | "mooncloth" | "suncloth" | "voidcloth" | "furhide" | "scalehide" | "voidhide" | "leather" | "furleather" | "thickleather" | "scaleleather" | "voidleather";
+  | "silverore" | "starore" | "voidore" | "ironbar" | "silverbar" | "blackbar" | "starbar" | "voidbar" | "oak" | "amberwood" | "glasswood" | "plank" | "oakplank" | "ironplank" | "amberplank" | "glassplank" | "cotton" | "sunfiber" | "voidfiber" | "linen" | "cottoncloth" | "mooncloth" | "suncloth" | "voidcloth" | "furhide" | "scalehide" | "voidhide" | "inkore" | "hushore" | "inkbar" | "hushbar" | "paperwood" | "glowwood" | "paperplank" | "glowplank" | "veinfiber" | "ashfiber" | "veincloth" | "ashcloth" | "warmhide" | "stormhide" | "warmleather" | "stormleather" | "leather" | "furleather" | "thickleather" | "scaleleather" | "voidleather";
 
 /** What the workshop works with, and the crafts one can learn there. */
 export type LineId = "metal" | "wood" | "cloth" | "leather";
@@ -659,6 +662,8 @@ export interface ProgressState {
   perks?: Record<string, number>;
   /** Points of the character itself (player/traits.ts). */
   traits?: Traits;
+  /** What was chosen at each awakening, by its level (player/awaken.ts). */
+  awake?: Partial<Record<string, number>>;
   /** When the spell home was last cast. */
   recallAt?: number;
   /** Where the portal in the village leads, and until when. */
@@ -910,6 +915,7 @@ export type GameAction =
   | { type: "special_wear"; id: string }
   | { type: "art_reset" }
   | { type: "traits"; traits: Traits }
+  | { type: "awaken"; level: number; pick: number }
   | { type: "chase_mode" }
   | { type: "guard_mode"; up?: boolean }
   /** A target: this one, the next one, or without either the nearest. */

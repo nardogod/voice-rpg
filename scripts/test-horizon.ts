@@ -98,7 +98,7 @@ check(heard?.type === "presence" && heard.title === titleOf(forged)!.id && heard
 // ---- the great ones
 for (const lord of WORLD_LORDS) {
   const born = INITIAL_SPAWNS.find(({ uid }) => uid === lord.uid)!;
-  check(isWalkable(TILE_GRID[born.y][born.x]) && getZoneAt(born.x, born.y) === lord.place && INITIAL_SPAWNS.every((other) => other === born || Math.max(Math.abs(other.x - born.x), Math.abs(other.y - born.y)) >= 4), `${lord.id} has room`);
+  check(isWalkable(TILE_GRID[born.y][born.x]) && getZoneAt(born.x, born.y) === lord.place.replace("_land", "_three") && INITIAL_SPAWNS.every((other) => other === born || Math.max(Math.abs(other.x - born.x), Math.abs(other.y - born.y)) >= 4), `${lord.id} has room`);
 }
 const gone = goneList(new Map([["lord_vale", { at: 2 * 3_600_000, rare: false }], ["m1", { at: 2 * 3_600_000, rare: false }]]), 0);
 const list = readShared({ type: "gone", list: gone }, "p", "a", 0);

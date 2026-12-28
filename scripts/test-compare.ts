@@ -11,7 +11,7 @@ const check = (ok: boolean, name: string, got?: unknown) => {
   if (!ok) failed += 1;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
-const hero = (branch: BranchId, level = 30): PlayerState => ({ ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level });
+const hero = (branch: BranchId, level = 100): PlayerState => ({ ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level });
 
 // The card promises exactly what wearing the piece brings, for every item and class.
 const wrong: string[] = [];

@@ -654,3 +654,12 @@ Outside the first isle a monster wakes at a level near the player's (`growthOf` 
 - `content/creatures5.ts`: who lives there. Health, strength and pay follow from the level. `of`, `size` and `colors` are the body each wears in the drawn picture (`lookById` in `depths.ts`); the carved ones are in `art3d/plans.ts`.
 - `battle/forged.ts` and `player/scribe.ts`: the versions each calling has of the bought spells, and the three spells it writes. `REAGENTS` says who carries each ingredient. Ingredients live in `progress.reagents` and only fall for whoever still needs them.
 - `scripts/test-lands.ts` covers the lands, the gaps between pieces of gear, the ingredients, all 24 written spells and the ten quests around them, the three with a spell included.
+
+## The realms, levels 31 to 100
+
+- `content/realms.ts` is the whole list: names, lands, creatures, lords, elders, quests, colours and gifts of the seven realms. Everything else is built from it, so a new creature or quest is one entry there.
+- `content/realmLand.ts` draws a land and a hall for each. They lie in two sheets of their own at the end of the grid (`FAR_Y`, `FAR_DEEP_Y` in `atlas.ts`), so no old position moved. `sheetOf` says which sheet a row belongs to.
+- `content/creatures6.ts` gives them health, blow and pay by level (`lifeAt`, `blowAt`, `payAt`). `content/realmGear.ts` makes the two wardrobes; `drops.ts` hands each piece to one creature.
+- `battle/might.ts`: the tables go on to level 100. They were measured with the gear of each level, and past 30 the hide and the arm of beasts also make up for attributes, awakenings and the late ranks of spells. After changing gear or ranks, run `scripts/test-lands.ts`.
+- `player/awaken.ts`: the awakenings. `RANK_OPENS` in `battle/arts.ts`: when the late ranks open. `rewriteOf` in `player/scribe.ts`: what it takes to write a spell again.
+- Bodies made for the realms are at the end of `PLANS` in `art3d/plans.ts`; seas in `materials.ts`, what stands about in `relics.ts`.

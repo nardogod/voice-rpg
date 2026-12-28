@@ -1,3 +1,6 @@
+import { REALMS, payAt } from "../content/realms";
+import { potionFor } from "../content/realmGear";
+import type { ElderId } from "../content/world";
 import { lordById } from "../content/depths";
 import type { WeaponFamily, BranchId } from "../types";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
@@ -35,7 +38,10 @@ export interface QuestItemDef {
 
 const look = (shape: ItemVisual["shape"], primary: string, secondary: string, accent: string): ItemVisual => ({ shape, palette: { primary, secondary, accent } });
 
+const SHAPES: ItemVisual["shape"][] = ["gem", "scroll", "tusk", "eye", "potion", "seal"];
 export const QUEST_ITEMS: Record<string, QuestItemDef> = {
+  // Of the seven realms (content/realms.ts): the more it takes, the oftener it falls.
+  ...Object.fromEntries(REALMS.flatMap(({ quests, palette }) => quests.flatMap(({ items }) => items.map(({ id, names, from, need }, i): [string, QuestItemDef] => [id, { name: names[1], namePt: names[0], visual: look(SHAPES[(id.length + i) % SHAPES.length], ...palette[i % 2]), from: { monsters: from, chance: need === 1 ? 1 : 0.6 } }])))),
   rat_tail: { name: "Rat Tail", namePt: "Rabo de Rato", visual: look("tail", "#d99a92", "#8c7566", "#f0c0b8"), from: { monsters: ["rat"], chance: 0.8 } },
   torn_note: { name: "Torn Note", namePt: "Bilhete Rasgado", visual: look("scroll", "#ecdcb6", "#b98a52", "#8e2a2a"), from: { monsters: ["goblin"], chance: 0.7 } },
   snake_fang: { name: "Snake Fang", namePt: "Presa de Cobra", visual: look("tusk", "#f3ecd4", "#b8d060", "#6f9f3a"), from: { monsters: ["snake"], chance: 0.75 } },
@@ -515,6 +521,13 @@ export const QUESTS: QuestDef[] = [
     thanks: { pt: "Sente o chão? Parou de tremer. Escrevi seu nome na pedra de baixo, a que ninguém lê. Se um dia riscarem você, comece por aqui: esta ilha se lembra.", en: "Do you feel the ground? It stopped shaking. I wrote your name on the lowest stone, the one that nobody reads. If they ever strike you out, begin here: this isle remembers." },
     reward: { gold: 9000, xp: 6500, items: { great_health_potion: 6, great_mana_potion: 6 }, materials: { crest: 8 } },
   },
+  // Two for each realm, told by whoever keeps its port (content/realms.ts).
+  ...REALMS.flatMap(({ from, elder, quests }) => quests.map((quest, i): QuestDef => {
+    const level = from + (i ? 9 : 6);
+    const both = ([pt, en]: readonly [string, string]): Text => ({ pt, en });
+    return { id: quest.id, giver: elder.id as NpcId, level: Math.min(MAX_LEVEL, level), ...(i ? { after: quests[0].id } : {}), title: both(quest.title), items: Object.fromEntries(quest.items.map(({ id, need }) => [id, need])), hint: both(quest.hint), offer: both(quest.offer), waiting: both(quest.waiting), thanks: both(quest.thanks),
+      reward: { gold: level * (i ? 320 : 180), xp: Math.round((payAt(level) * (i ? 4 : 2.4)) / 10) * 10, items: { [potionFor(level, "health")]: i ? 6 : 4, [potionFor(level, "mana")]: i ? 6 : 4 }, materials: { crest: (i ? 5 : 3) + Math.floor(level / 25) } } };
+  })),
   // Three spells that gold does not buy.
   {
     id: "last_egg", giver: "greta", level: 14,
@@ -551,6 +564,7 @@ export const QUESTS: QuestDef[] = [
 type ShopId = "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 /** What people say when they have no work to offer. */
 const SMALL_TALK: Record<NpcId, Text> = {
+  ...(Object.fromEntries(REALMS.map(({ elder }) => [elder.id, { pt: elder.talk[0], en: elder.talk[1] }])) as Record<ElderId, Text>),
   maren: { pt: "Descanse na fonte antes de sair. O chá já está servido. Está sempre.", en: "Rest at the fountain before you leave. The tea is poured already. It always is." },
   tilda: { pt: "Coma. Quem luta de barriga vazia luta com pressa, e quem tem pressa não volta.", en: "Eat. Whoever fights on an empty stomach fights in a hurry, and those in a hurry do not come back." },
   ines: { pt: "Cada criatura tem um elemento que a machuca mais. Está no Bestiário. Se um dia faltar uma página, me avise: eu não vou notar.", en: "Every creature has an element that hurts it more. It is in the Bestiary. If a page is ever missing, tell me: I will not notice." },

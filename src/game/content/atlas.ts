@@ -1,3 +1,5 @@
+import { LAND_H, LAND_W, downAt, landPart } from "./realmLand";
+import { REALMS, realmOfZone } from "./realms";
 import type { IsleId, TileType, ZoneId } from "../types";
 import { DEPTHS, depthById, type Depth } from "./depths";
 import { MAPS, STRETCHED, charToTile } from "./maps";
@@ -22,7 +24,18 @@ export const WORLD_H = 324;
 export const DEEP_Y = WORLD_H + VIEW_H * 2;
 /** Where the world begins again, seen from the other side. */
 export const TURNED_Y = DEEP_Y + 60;
-export const MAP_H = TURNED_Y + WORLD_H;
+/** Past the Brink: the seven realms, three abreast, each in a sea of its own; and the halls under them. */
+export const FAR_Y = TURNED_Y + WORLD_H;
+const [SLOT_W, SLOT_H] = [120, 84];
+export const FAR_DEEP_Y = FAR_Y + SLOT_H * 3;
+export const MAP_H = FAR_DEEP_Y + 72;
+/** Which of the sheets of the grid a row belongs to: the land, the rooms, the floors below, the other side, the realms and their halls. */
+export const sheetOf = (y: number): number => (y < WORLD_H ? 0 : y < DEEP_Y ? 1 : y < TURNED_Y ? 2 : y < FAR_Y ? 3 : y < FAR_DEEP_Y ? 4 : 5);
+const SHEETS = [0, WORLD_H, DEEP_Y, TURNED_Y, FAR_Y, FAR_DEEP_Y, MAP_H];
+/** First row of a sheet, and the first past its end. */
+export const sheetSpan = (y: number): [top: number, bottom: number] => { const i = sheetOf(y); return [SHEETS[i], SHEETS[i + 1]]; };
+/** Under the open sky of a realm. */
+export const isFar = (y: number): boolean => y >= FAR_Y && y < FAR_DEEP_Y;
 
 export type PlaceId = keyof typeof MAPS;
 interface Place { id: PlaceId; x: number; y: number }
@@ -97,9 +110,11 @@ export const FLOORS: (Place & { zone: ZoneId })[] = [
   { id: "cistern", x: 302, y: DEEP_Y + 4, zone: "cistern" },
   { id: "veins", x: 234, y: DEEP_Y + 36, zone: "veins" },
   { id: "trench", x: 302, y: DEEP_Y + 36, zone: "trench" },
+  ...REALMS.map(({ id }, i): Place & { zone: ZoneId } => ({ id: `${id}_hall`, x: 6 + (i % 4) * 88, y: FAR_DEEP_Y + 5 + Math.floor(i / 4) * 34, zone: `${id}_hall` })),
 ];
+const REALM_LANDS: (Place & { zone: ZoneId })[] = REALMS.map(({ id }, i) => ({ id: `${id}_land`, x: (i % 3) * SLOT_W + 10, y: FAR_Y + Math.floor(i / 3) * SLOT_H + 4, zone: `${id}_one` }));
 
-const PLACES: readonly (Place & { zone?: ZoneId })[] = [...REGIONS, ...SPOTS, ...ROOMS, ...FLOORS];
+const PLACES: readonly (Place & { zone?: ZoneId })[] = [...REGIONS, ...SPOTS, ...ROOMS, ...FLOORS, ...REALM_LANDS];
 const wide = (place: Place) => MAPS[place.id][0].length;
 const tall = (place: Place) => MAPS[place.id].length;
 const holds = (place: Place, x: number, y: number) => x >= place.x && y >= place.y && x < place.x + wide(place) && y < place.y + tall(place);
@@ -113,12 +128,12 @@ export const at = (id: PlaceId, x: number, y: number): { x: number; y: number } 
 export const sizeOf = (id: PlaceId): { w: number; h: number } => ({ w: MAPS[id][0].length, h: MAPS[id].length });
 
 /** The other side of the world. */
-export const isTurned = (y: number): boolean => y >= TURNED_Y;
+export const isTurned = (y: number): boolean => y >= TURNED_Y && y < FAR_Y;
 /** The same spot on the other side, there and back. */
 export const turnSpot = (x: number, y: number): { x: number; y: number } => ({ x: MAP_W - 1 - x, y: isTurned(y) ? WORLD_H - 1 - (y - TURNED_Y) : TURNED_Y + WORLD_H - 1 - y });
 const inRooms = (y: number) => y >= WORLD_H && y < DEEP_Y;
 export const isRoom = inRooms;
-export const isDeep = (y: number): boolean => y >= DEEP_Y && !isTurned(y);
+export const isDeep = (y: number): boolean => (y >= DEEP_Y && y < TURNED_Y) || y >= FAR_DEEP_Y;
 const floorAt = (x: number, y: number) => FLOORS.find((floor) => holds(floor, x, y));
 
 /** Half of what the 2.5D picture shows. */
@@ -126,13 +141,13 @@ const [SIGHT_X, SIGHT_Y] = [12.5, 10.5];
 /** Whether two tiles belong to the same picture: near each other, and on the same floor. */
 export function inSight(ax: number, ay: number, bx: number, by: number): boolean {
   if (inRooms(ay) || inRooms(by)) return inRooms(ay) && inRooms(by) && Math.floor(ax / VIEW_W) === Math.floor(bx / VIEW_W) && Math.floor(ay / VIEW_H) === Math.floor(by / VIEW_H);
-  return isDeep(ay) === isDeep(by) && isTurned(ay) === isTurned(by) && Math.abs(ax - bx) < SIGHT_X && Math.abs(ay - by) < SIGHT_Y;
+  return sheetOf(ay) === sheetOf(by) && Math.abs(ax - bx) < SIGHT_X && Math.abs(ay - by) < SIGHT_Y;
 }
 
 /** The corner of the picture around a spot. It stops at the coast and stands still in dungeon rooms. */
 export function cameraAt(x: number, y: number): { x: number; y: number } {
   if (inRooms(Math.round(y))) return { x: Math.floor(Math.round(x) / VIEW_W) * VIEW_W, y: Math.floor(Math.round(y) / VIEW_H) * VIEW_H };
-  const [top, bottom] = isTurned(Math.round(y)) ? [TURNED_Y, MAP_H] : isDeep(Math.round(y)) ? [DEEP_Y, TURNED_Y] : [0, WORLD_H];
+  const [top, bottom] = sheetSpan(Math.round(y));
   const clamp = (value: number, from: number, to: number) => Math.max(from, Math.min(to, value));
   return { x: clamp(x + 0.5 - VIEW_W / 2, 0, MAP_W - VIEW_W), y: clamp(y + 0.5 - VIEW_H / 2, top, bottom - VIEW_H) };
 }
@@ -442,9 +457,24 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     // Neither does what stands about in a dungeon have ground of its own.
     if (ch !== "T" && !(depth && ch === depth.decor && ch !== "L")) return;
     const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", homeport: "cobble", hive: "sand", cistern: "crypt_floor", veins: "basalt", trench: "mud", lastport: "cobble", pyramid: "sand" };
+    const realm = realmOfZone(place.zone ?? "");
+    if (realm) { ground[place.y + j][place.x + i] = charToTile(realm.soil.floor); return; }
     ground[place.y + j][place.x + i] = floor[place.id] ?? (/^(belfry|ruins)/.test(place.id) ? "crypt_floor" : /^(maze|pyramid)/.test(place.id) ? "sand" : depth ? charToTile(depth.floor) : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
+  // The sea around each realm, and whose land each tile is.
+  for (let y = FAR_Y; y < FAR_DEEP_Y; y += 1) for (let x = 0; x < MAP_W; x += 1) {
+    const i = Math.floor((y - FAR_Y) / SLOT_H) * 3 + Math.floor(x / SLOT_W);
+    const place = REALM_LANDS[Math.min(i, REALM_LANDS.length - 1)];
+    const { id, soil } = REALMS[Math.min(i, REALMS.length - 1)];
+    const [lx, ly] = [x - place.x, y - place.y];
+    const inside = lx >= 0 && ly >= 0 && lx < LAND_W && ly < LAND_H;
+    if (!inside) ground[y][x] = objects[y][x] = "water";
+    else if (objects[y][x] === "torch") ground[y][x] = charToTile(soil.ground);
+    const part = inside ? landPart(id, lx, ly) : lx < LAND_W / 2 ? "one" : "three";
+    zones[y][x] = `${id}_${part}`;
+    drawn[y][x] = inside && part === "port";
+  }
   return { ground, objects, zones, drawn };
 }
 
@@ -452,7 +482,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
 const OTHER: Partial<Record<TileType, TileType>> = {
   water: "mirror", bog: "mirror", ship: "mirror", gate: "dirt", merchant: "cobble", board: "cobble", waystone: "cobble", statue: "cobble", crops: "dark_grass", crawl_door: "tomb", stairs_up: "tomb", stairs_down: "tomb", bell: "tomb", brazier: "torch", slab: "tomb", lever: "tomb", altar: "tomb",
 };
-const TURNED_ZONE: Record<IsleId, ZoneId> = { vale: "turned_vale", mirage: "turned_mirage", eclipse: "turned_eclipse", broken: "turned_broken", fifth: "turned_vale" };
+const TURNED_ZONE: Partial<Record<IsleId, ZoneId>> = { vale: "turned_vale", mirage: "turned_mirage", eclipse: "turned_eclipse", broken: "turned_broken", fifth: "turned_vale" };
 /** Lays the turned world: the isles once more, back to front, on a sea one can walk on. */
 const nearestIsle = (x: number, y: number): IsleId => {
   let nearest: (typeof REGIONS)[number] = REGIONS[0];
@@ -465,14 +495,14 @@ const nearestIsle = (x: number, y: number): IsleId => {
 };
 function turn(ground: TileType[][], objects: TileType[][], zones: ZoneId[][], drawn: boolean[][]): void {
   const isles: IsleId[] = [];
-  for (let y = TURNED_Y; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) {
+  for (let y = TURNED_Y; y < FAR_Y; y += 1) for (let x = 0; x < MAP_W; x += 1) {
     const from = turnSpot(x, y);
-    const rim = Math.min(x, MAP_W - 1 - x, y - TURNED_Y, MAP_H - 1 - y) < 2;
+    const rim = Math.min(x, MAP_W - 1 - x, y - TURNED_Y, FAR_Y - 1 - y) < 2;
     const flip = (tile: TileType): TileType => (rim ? "cave_wall" : OTHER[tile] ?? tile);
     objects[y][x] = flip(objects[from.y][from.x]);
     ground[y][x] = flip(ground[from.y][from.x]);
     drawn[y][x] = drawn[from.y][from.x];
-    zones[y][x] = TURNED_ZONE[isles[(from.y >> 2) * MAP_W + (from.x >> 2)] ??= nearestIsle((from.x | 3) - 1, (from.y | 3) - 1)];
+    zones[y][x] = TURNED_ZONE[isles[(from.y >> 2) * MAP_W + (from.x >> 2)] ??= nearestIsle((from.x | 3) - 1, (from.y | 3) - 1)]!;
   }
   const seen = new Set<number>();
   const begin = turnSpot(at("citadel", 15, 5).x, at("citadel", 15, 5).y);
@@ -483,12 +513,12 @@ function turn(ground: TileType[][], objects: TileType[][], zones: ZoneId[][], dr
     const [x, y] = [spot % MAP_W, Math.floor(spot / MAP_W)];
     for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
       const next = ny * MAP_W + nx;
-      if (ny < TURNED_Y || ny >= MAP_H || nx < 0 || nx >= MAP_W || seen.has(next) || SOLID.has(objects[ny][nx])) continue;
+      if (ny < TURNED_Y || ny >= FAR_Y || nx < 0 || nx >= MAP_W || seen.has(next) || SOLID.has(objects[ny][nx])) continue;
       seen.add(next);
       queue.push(next);
     }
   }
-  for (let y = TURNED_Y; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (!seen.has(y * MAP_W + x) && !SOLID.has(objects[y][x])) ground[y][x] = objects[y][x] = "cave_wall";
+  for (let y = TURNED_Y; y < FAR_Y; y += 1) for (let x = 0; x < MAP_W; x += 1) if (!seen.has(y * MAP_W + x) && !SOLID.has(objects[y][x])) ground[y][x] = objects[y][x] = "cave_wall";
 }
 
 const world = build();
@@ -502,9 +532,10 @@ export const zoneAt = (x: number, y: number): ZoneId => world.zones[y]?.[x] ?? "
 
 const roofed = new Set<ZoneId>([...REGIONS.filter((region) => !region.sky).map((region) => region.id as ZoneId), "caves"]);
 /** Clouds pass over the open land only. */
-export const hasSky = (x: number, y: number): boolean => y < WORLD_H && !roofed.has(zoneAt(x, y));
+export const hasSky = (x: number, y: number): boolean => isFar(y) || (y < WORLD_H && !roofed.has(zoneAt(x, y)));
 /** The isle a spot of the open land belongs to. */
 export function isleAt(x: number, y: number): IsleId {
+  if (y >= FAR_Y) return realmOfZone(zoneAt(Math.round(x), Math.round(y)))?.id ?? "draft";
   const spot = isTurned(y) ? turnSpot(x, y) : { x, y };
   const far = (region: Place) => Math.hypot(region.x + wide(region) / 2 - spot.x, region.y + tall(region) / 2 - spot.y);
   return [...REGIONS].sort((a, b) => far(a) - far(b))[0].isle;
@@ -513,6 +544,7 @@ export function isleAt(x: number, y: number): IsleId {
 export function floorBounds(x: number, y: number): { x: number; y: number; w: number; h: number } | null {
   if (inRooms(y)) return { x: Math.floor(x / VIEW_W) * VIEW_W, y: Math.floor(y / VIEW_H) * VIEW_H, w: VIEW_W, h: VIEW_H };
   if (isTurned(y)) return { x: 0, y: TURNED_Y, w: MAP_W, h: WORLD_H };
+  if (isFar(y)) return { x: Math.floor(x / SLOT_W) * SLOT_W, y: FAR_Y + Math.floor((y - FAR_Y) / SLOT_H) * SLOT_H, w: SLOT_W, h: SLOT_H };
   const floor = floorAt(x, y);
   return floor ? { x: floor.x, y: floor.y, w: wide(floor), h: tall(floor) } : null;
 }
@@ -536,6 +568,7 @@ const STAIRS: [[PlaceId, number, number], [PlaceId, number, number]][] = [
   [["oasis", 22, 15], ["cistern", 5, 12]],
   [["crater", 4, 15], ["veins", 5, 10]],
   [["wreck", 14, 13], ["trench", 5, 11]],
+  ...REALMS.map(({ id }): [[PlaceId, number, number], [PlaceId, number, number]] => { const { x, y } = downAt(id); return [[`${id}_land`, x, y], [`${id}_hall`, 5, 11]]; }),
 ];
 const links = new Map<number, { x: number; y: number }>();
 for (const [a, b] of STAIRS) {

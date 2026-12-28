@@ -4,15 +4,15 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { SHOPS } from "../content/shops";
 import { signUrl } from "../art/signs";
 import { useMapZoom } from "./mapZoom";
-import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isRoom, isTurned, sizeOf, zoneAt } from "../content/data";
+import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isFar, isRoom, isTurned, isleAt, sizeOf, zoneAt } from "../content/data";
 import { getZoneName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
 import { wayToQuest } from "../adventure/guide";
 import { isGone, npcMark, visibleSpots } from "../adventure/story";
-import { ISLES, knowsWay } from "../adventure/home";
+import { ISLES, isle as getIsle, knowsWay } from "../adventure/home";
 import { fogOver } from "../art/fog";
-import { AREAS_OF_MAP, LOOKOUTS, PIECES, chartSkill, inkFor, isDrawn, isSeen, hasFound, knowsIsle, mapPrice, riddleOf, riddleText, shareSeen, walkedFor, LOST_PAGES } from "../adventure/explore";
+import { CELL, COLS, AREAS_OF_MAP, LOOKOUTS, PIECES, chartSkill, inkFor, isDrawn, isSeen, hasFound, knowsIsle, mapPrice, riddleOf, riddleText, shareSeen, walkedFor, LOST_PAGES } from "../adventure/explore";
 import { GATHER_NODES, tradeSkill } from "../player/gathering";
 import { MATERIALS } from "../player/progress";
 import { ownedMaterial } from "../player/materials";
@@ -26,7 +26,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   const pt = lang === "pt";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { player } = game;
-  const below = isDeep(player.y) || isRoom(player.y) || isTurned(player.y);
+  const below = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) || isFar(player.y);
   const floor = (below ? floorBounds(player.x, player.y) : null) ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
   const { x: left, y: top, w, h } = floor;
 
@@ -68,10 +68,10 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   if (goal && here(goal)) marks.push({ ...goal, kind: "goal", text: "" });
   for (const tower of LOOKOUTS) if (here(tower) && isSeen(player, tower.x, tower.y)) marks.push({ x: tower.x, y: tower.y, kind: "place", text: "⌂", name: pt ? "Mirante" : "Lookout" });
   // Only a map drawn by one's own hand shows where things grow.
-  for (const area of AREAS_OF_MAP) if (isDrawn(player, area.id)) for (const node of GATHER_NODES) if (here(node) && area.squares.includes(Math.floor(node.y / 4) * 45 + Math.floor(node.x / 4)) && tradeSkill(player, node.trade).level >= node.needs) marks.push({ x: node.x, y: node.y, kind: `node is-grade${node.grade}`, text: "", name: MATERIALS[node.material][pt ? "namePt" : "name"] });
+  for (const area of AREAS_OF_MAP) if (isDrawn(player, area.id)) for (const node of GATHER_NODES) if (here(node) && area.squares.includes(Math.floor(node.y / CELL) * COLS + Math.floor(node.x / CELL)) && tradeSkill(player, node.trade).level >= node.needs) marks.push({ x: node.x, y: node.y, kind: `node is-grade${node.grade}`, text: "", name: MATERIALS[node.material][pt ? "namePt" : "name"] });
   // The great ones are no secret: where they live is known, and so is when they wake.
   const asleep = loadLords();
-  const lords = WORLD_LORDS.flatMap((lord) => { const born = INITIAL_SPAWNS.find(({ uid }) => uid === lord.uid)!; const isle = REGIONS.find(({ id }) => id === lord.place)!.isle; return here(born) && knowsIsle(player, isle) ? [{ ...lord, x: born.x, y: born.y, wait: (asleep.get(lord.uid)?.at ?? 0) - Date.now() }] : []; });
+  const lords = WORLD_LORDS.flatMap((lord) => { const born = INITIAL_SPAWNS.find(({ uid }) => uid === lord.uid)!; const isle = REGIONS.find(({ id }) => id === lord.place)?.isle; return here(born) && (!isle || knowsIsle(player, isle)) ? [{ ...lord, x: born.x, y: born.y, wait: (asleep.get(lord.uid)?.at ?? 0) - Date.now() }] : []; });
   marks.push({ x: player.x, y: player.y, kind: "player", text: "" });
   const town = isCityZone(player.x, player.y);
   const gold = goldFromStacks(player.inventory);
@@ -88,7 +88,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
     <div className="map-overlay is-center">
       <div className="map-modal world-modal">
         <div className="map-head">
-          <PixelText text={below ? getZoneName(zoneAt(player.x, player.y), lang) : pt ? "Mapa do Mundo" : "World Map"} />
+          <PixelText text={isFar(player.y) ? getIsle(isleAt(player.x, player.y)).names[lang] : below ? getZoneName(zoneAt(player.x, player.y), lang) : pt ? "Mapa do Mundo" : "World Map"} />
           <span className="map-ways">
             {ISLES.filter(({ id }) => knowsWay(player, id)).map(({ id, names }) => (
               <button key={id} type="button" className="btn btn-compact" data-testid={`via-${id}`} title={pt ? "Metade da mana e 2 poeiras" : "Half your mana and 2 dust"} onClick={() => onVia(id)}>Via {names[lang]}</button>

@@ -1,4 +1,4 @@
-import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, STYLES, VITA, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
+import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, VITA, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
 import { wayFor } from "../battle/ways";
 import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { shapeName } from "../battle/look";
@@ -62,10 +62,10 @@ export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { p
                 <span>{textOf(art, lang)}</span>
                 {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
                 <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
-                  <i>{Array.from({ length: MAX_RANK }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
-                  {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost} title={nextStep(base, rank, lang)} onClick={() => onRank(art.id)}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
+                  <i>{Array.from({ length: Math.max(5, rank, RANK_OPENS.filter((from) => player.level >= from).length) }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
+                  {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost || player.level < RANK_OPENS[rank]} title={nextStep(base, rank, lang)} onClick={() => onRank(art.id)}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
                 </span>
-                {rank < MAX_RANK && !shut ? <small>{pt ? "Próximo: " : "Next: "}{nextStep(base, rank, lang)}</small> : null}
+                {rank < MAX_RANK && !shut ? <small>{player.level < RANK_OPENS[rank] ? `${pt ? "Abre no nível" : "Opens at level"} ${RANK_OPENS[rank]}: ` : pt ? "Próximo: " : "Next: "}{nextStep(base, rank, lang)}</small> : null}
               </span>
             </div>
           );

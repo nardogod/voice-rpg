@@ -10,6 +10,14 @@ import { sourcesOf } from "../src/game/player/itemSources.ts";
 import { sanitizeProgress } from "../src/game/player/progress.ts";
 import { addGoldValue } from "../src/game/player/coins.ts";
 import { hero } from "./balance-sim.ts";
+import { REALMS, REALM_BEASTS, payAt } from "../src/game/content/realms.ts";
+import { piecesOf } from "../src/game/content/realmGear.ts";
+import { xpForLevel } from "../src/game/content/config.ts";
+import { REWRITES } from "../src/game/player/scribe.ts";
+import { rankOf } from "../src/game/battle/state.ts";
+import { AWAKENINGS, awaken, sanitizeAwake } from "../src/game/player/awaken.ts";
+import { perkSum } from "../src/game/player/mastery.ts";
+import { buildTraits, buildsFor } from "../src/game/player/traits.ts";
 import { duel } from "./battle-sim.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 
@@ -31,9 +39,9 @@ const early = NEW_ENTRIES.flatMap(({ id, level }) => MONSTERS[id].drops.filter((
 check(early.length === 0, "nobody leaves what whoever hunts it is far from wearing", early);
 const FAMILIES = ["sword", "axe", "club", "bow", "spear", "dagger", "wand", "rod"];
 const steps = FAMILIES.map((family) => { const levels = [...new Set(Object.values(ITEMS).filter((item) => item.weaponFamily === family).map((item) => item.minLevel ?? 1))].sort((a, b) => a - b); return { family, gap: Math.max(...levels.slice(1).map((level, i) => level - levels[i])), top: levels.at(-1) }; });
-check(steps.every(({ gap, top }) => gap <= 4 && top! >= 30), "no family of weapon waits more than four levels for the next one", steps);
+check(steps.every(({ gap, top }) => gap <= 5 && top! >= 99), "no family of weapon waits more than five levels for the next one", steps);
 const wardrobe = (["plate", "leather", "cloth"] as const).flatMap((make) => ["helmet", "armor", "legs", "boots"].map((kind) => { const levels = [...new Set([1, ...Object.values(ITEMS).filter((item) => item.kind === kind && (item.make === make || !item.make)).map((item) => item.minLevel ?? 1)])].sort((a, b) => a - b); return { make, kind, gap: Math.max(...levels.slice(1).map((level, i) => level - levels[i])), top: levels.at(-1) }; }));
-check(wardrobe.every(({ gap, top }) => gap <= 7 && top! >= 30), "and no piece of armour more than seven", wardrobe.filter(({ gap, top }) => gap > 7 || top! < 30));
+check(wardrobe.every(({ gap, top }) => gap <= 7 && top! >= 99), "and no piece of armour more than seven", wardrobe.filter(({ gap, top }) => gap > 7 || top! < 99));
 
 // The spells that are written
 const missing = Object.entries(REAGENTS).flatMap(([id, { from }]) => from.filter((beast) => !MONSTERS[beast]).map((beast) => `${id}:${beast}`));
@@ -51,17 +59,17 @@ for (const branch of CLASSES) {
     const saved = { ...player, progress: { ...player.progress, reagents: sanitizeProgress(player.progress).reagents } };
     const away = !writeSpell(saved, recipe.id, false, "pt").ok;
     const done = writeSpell(saved, recipe.id, true, "pt");
-    check(short && away && done.ok && specials(done.player).some((art) => art?.id === recipe.id) && !writeSpell(done.player, recipe.id, true, "pt").ok, `${ARTS[recipe.id].name}: gathered in ${kills} kills, written once, and ready to cast`, done.message);
+    check(short && away && done.ok && specials(done.player).some((art) => art?.id === recipe.id) , `${ARTS[recipe.id].name}: gathered in ${kills} kills, written once, and ready to cast`, done.message);
   }
   const all = { ...hero(branch, 30, 0, true) }; const full = { ...all, progress: { ...all.progress, owned: recipesFor(branch).map(({ id }) => id) } };
-  check(lacking(full).size === 0 && reagentDrops(full, "honey_drone", "pt", () => 0).found.length === 0, `${branch}: nothing falls for whoever needs nothing`);
+  check([...lacking(full).keys()].every((id) => REALMS.some(({ essence }) => essence.id === id)) && reagentDrops(full, "honey_drone", "pt", () => 0).found.length === 0, `${branch}: nothing falls for whoever needs nothing`);
 }
 check(FORGED.every(({ id }) => RECIPES_OF_SPELLS.some((recipe) => recipe.id === id)) && (Object.keys(REAGENTS) as ReagentId[]).every((id) => carriersText(id, 10, "pt").length > 0 && carriersText(id, 10, "en").length > 0), "every one of them can be written, and the book says where to look");
 
 // Every quest can be done, the spells of the three legends among them
-let player: PlayerState = { ...hero("elemental", 30, 0, true) };
+let player: PlayerState = { ...hero("elemental", 100, 0, true) };
 player = { ...player, progress: { ...player.progress, story: { gate_key: "done" } } };
-for (const id of ["last_egg", "leviathan", "stopped_hour", "honey_debt", "deep_wishes", "second_sun", "cut_rope", "names_in_amber", "laid_tables", "last_line"]) {
+for (const id of [...REALMS.flatMap(({ quests }) => quests.map((quest) => quest.id)), "last_egg", "leviathan", "stopped_hour", "honey_debt", "deep_wishes", "second_sun", "cut_rope", "names_in_amber", "laid_tables", "last_line"]) {
   const quest = QUESTS.find((entry) => entry.id === id)!;
   const by = (npc: string) => { const { x, y } = NPCS.find((entry) => entry.id === npc)!; return { x, y: y + 1 }; };
   player = { ...player, ...by(quest.giver) };
@@ -76,6 +84,26 @@ for (const id of ["last_egg", "leviathan", "stopped_hour", "honey_debt", "deep_w
   player = paid.player;
   check(offered && taken.ok && homeless.length === 0 && paid.ok && questStatus(player, quest) === "done" && (!quest.reward.art || (player.progress.owned?.includes(quest.reward.art) === true)), `quest ${id}: taken, gathered in ${kills} kills and paid${quest.reward.art ? ", with its spell" : ""}`, { offered, taken: taken.message, homeless, paid: paid.message });
 }
+// The realms, from 31 to 100
+const beasts = REALM_BEASTS;
+check(REALMS.length === 7 && beasts.length === 77 && beasts.every(({ id }) => lives.has(id)), "seventy-seven creatures live past the Brink", beasts.filter(({ id }) => !lives.has(id)).map(({ id }) => id));
+check(Array.from({ length: 70 }, (_, i) => 31 + i).every((level) => beasts.some((beast) => Math.abs(beast.level - level) <= 1)), "and there is prey for every level up to 100");
+const gear = REALMS.flatMap((realm) => [...piecesOf(realm, "low"), ...piecesOf(realm, "high")]);
+check(gear.length === 308 && gear.every((id) => ITEMS[id] && sourcesOf(id, "pt").length > 0), "every piece of the two wardrobes of each realm lies with somebody", gear.filter((id) => !sourcesOf(id, "pt").length));
+check(gear.every((id) => Object.values(MONSTERS).filter((tpl) => !tpl.boss && tpl.drops.some((drop) => drop.itemId === id)).length === 1), "and with one kind of beast only");
+check(Object.values(BRANCHES).every(({ id: branch }) => { let player = { ...hero(branch, 100, 0, true) } as PlayerState; player = { ...player, inventory: addGoldValue({ ...player }, 2_000_000).inventory, progress: { ...player.progress, owned: recipesFor(branch).map(({ id }) => id), ranks: {}, materials: { dust: 900, crest: 300 }, stored: {}, reagents: Object.fromEntries(REALMS.map(({ essence }) => [essence.id, 30])) } }; const [first] = recipesFor(branch); for (let i = 0; i < REWRITES; i += 1) { const next = writeSpell(player, first.id, true, "pt"); if (!next.ok) return false; player = next.player; } return !writeSpell(player, first.id, true, "pt").ok && rankOf(player, first.id) === REWRITES + 1; }), "a written spell can be written again seven times");
+const low = { ...hero("elemental", 60, 0, true) };
+check(awaken(low, 50, 1, false, "pt").ok && !awaken(low, 70, 1, false, "pt").ok && !awaken(low, 50, 1, true, "pt").ok && perkSum(awaken(low, 40, 1, false, "pt").player, "spell") === perkSum(low, "spell") + 5 && sanitizeAwake({ 40: 2, 50: 9, 41: 1 })?.[40] === 2 && Object.keys(sanitizeAwake({ 40: 2, 50: 9, 41: 1 })!).length === 1, "awakenings open every ten levels, count, and survive being saved");
+const hours = Array.from({ length: 70 }, (_, i) => 30 + i).reduce((sum, level) => sum + xpForLevel(level) / payAt(level), 0) * 45 / 3600;
+check(hours > 15 && hours < 45, `from 30 to 100 there are some ${Math.round(hours)} hours of hunting`, hours);
+for (const { id, level } of beasts) {
+  const boss = level % 10 === 0;
+  const lord = id !== REALMS.find((realm) => realm.boss.id === id)?.boss.id && boss;
+  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { potions: boss ? 4 : 1, limit: 240, grown: { traits: buildTraits(buildsFor(branch)[0], level - 1), awake: Object.fromEntries(AWAKENINGS.filter((entry) => entry.level <= level).map((entry) => [entry.level, seed % 3])) } }).won).length);
+  const all = wins.reduce((sum, won) => sum + won, 0);
+  check(lord ? all >= 3 : boss ? all >= 10 : all >= 18 && wins.every((won) => won > 0), `${id} (${level}): ${lord ? "a world lord can be beaten alone, by the best" : boss ? "a lord of a hall can be beaten" : "every calling can hunt it"} (${wins.join(" ")})`);
+}
+
 // How hard they are, met at their own level with the gear of that stage and one potion, or three for a lord
 for (const { id, level, boss } of NEW_ENTRIES) {
   const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { potions: boss ? 3 : 1, limit: 240 }).won).length);

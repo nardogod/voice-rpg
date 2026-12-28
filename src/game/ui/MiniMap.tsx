@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { SHOPS } from "../content/shops";
 import { signIcon } from "../art/signs";
 import { keep, keptNumber } from "./mapZoom";
-import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isRoom, isTurned } from "../content/data";
+import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isFar, isRoom, isTurned } from "../content/data";
 import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { questPrey, wayToQuest } from "../adventure/guide";
@@ -34,8 +34,8 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     ctx.setTransform(FINE, 0, 0, FINE, 0, 0);
     ctx.imageSmoothingEnabled = false;
     // Under the ground only the floor one stands on is known; a dungeon room fits whole.
-    const floor = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) ? floorBounds(player.x, player.y) : null;
-    const under = floor !== null;
+    const floor = isDeep(player.y) || isRoom(player.y) || isTurned(player.y) || isFar(player.y) ? floorBounds(player.x, player.y) : null;
+    const under = floor !== null && !isFar(player.y);
     const span = floor ?? { x: 0, y: 0, w: MAP_W, h: WORLD_H };
     const from = (at: number, start: number, size: number, shown: number) => (size <= shown ? start - (shown - size) / 2 : Math.max(start, Math.min(start + size - shown, Math.round(at - shown / 2))));
     const left = from(player.x, span.x, span.w, SPAN_X);

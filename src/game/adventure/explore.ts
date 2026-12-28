@@ -1,4 +1,4 @@
-import { MAP_H, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, dice, isDeep, isRoom, isTurned, isWild, sizeOf, stairsAt } from "../content/data";
+import { MAP_H, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, dice, isWild, sheetOf, sizeOf, stairsAt } from "../content/data";
 import { PAGES } from "../content/pages";
 import { goldFromStacks, spendGoldValue, addGoldValue } from "../player/coins";
 import { GATHER_NODES, levelAt } from "../player/gathering";
@@ -39,7 +39,7 @@ function write(seen: Uint8Array): string {
 }
 export const isSeen = (player: Pick<PlayerState, "progress">, x: number, y: number): boolean => seenOf(player)[Math.floor(y / CELL) * COLS + Math.floor(x / CELL)] === 1;
 
-const layer = (y: number) => (isRoom(y) ? 1 : isDeep(y) ? 2 : isTurned(y) ? 3 : 0);
+const layer = sheetOf;
 /** Opens the squares a mark reaches, on the same floor. Returns how many were dark before. */
 function open(seen: Uint8Array, x: number, y: number, wide: number, high: number): number {
   let fresh = 0;

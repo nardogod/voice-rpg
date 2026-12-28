@@ -24,6 +24,13 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   iris: () => outfit({ armor: dyed(ITEMS.mage_robe, "#5ab0b8", "#f0d8c0", "#ffffff") }),
   varga: () => outfit({ head: dyed(ITEMS.leather_helmet, "#7a3a2a", "#4a241c", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#8a5a3a", "#3a2a22", "#c83a3a"), legs: ITEMS.leather_legs, weapon: ITEMS.training_spear }),
   menina: () => outfit({ armor: dyed(ITEMS.mage_robe, "#f0e0a0", "#c88a4a", "#ffffff") }),
+  lapis: () => outfit({ armor: dyed(ITEMS.mage_robe, "#f4f0ff", "#2a2838", "#ff4a6a") }),
+  amaro: () => outfit({ head: dyed(ITEMS.leather_helmet, "#e8e0d8", "#a8a098", "#a81c34"), armor: dyed(ITEMS.mage_robe, "#f0ece4", "#a81c34", "#ffffff") }),
+  tique: () => outfit({ head: dyed(ITEMS.leather_helmet, "#c8963a", "#5a3a18", "#7ae0ff"), armor: dyed(ITEMS.leather_armor, "#3a4a5a", "#c8963a", "#ffe07a"), legs: ITEMS.leather_legs, weapon: ITEMS.mace }),
+  nuno: () => outfit({ head: dyed(ITEMS.leather_helmet, "#4a7ab0", "#2a4a7a", "#ffffff"), armor: dyed(ITEMS.mage_robe, "#d8f4ff", "#4a7ab0", "#ffb04a"), weapon: ITEMS.training_spear }),
+  urze: () => outfit({ armor: dyed(ITEMS.mage_robe, "#7a3a6a", "#3a5a3a", "#8affc0"), weapon: ITEMS.snakebite_rod }),
+  salete: () => outfit({ armor: dyed(ITEMS.arcane_robe, "#2a2430", "#a81c1c", "#ffd84a") }),
+  lia: () => outfit({ head: dyed(ITEMS.leather_helmet, "#d9483f", "#8a2a24", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#e0c070", "#6b4a2c", "#ffffff"), legs: ITEMS.leather_legs, weapon: ITEMS.training_spear }),
   zara: () => outfit({ armor: dyed(ITEMS.mage_robe, "#c8482e", "#ffb03a", "#fff0a8"), weapon: ITEMS.snakebite_rod }),
   omar: () => outfit({ head: dyed(ITEMS.mage_hat, "#2f6f6a", "#e8dcc0", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#e8dcc0", "#2f6f6a", "#ffd84a") }),
   duarte: () => outfit({ head: dyed(ITEMS.leather_helmet, "#8a2f4a", "#5a1f34", "#ffd84a"), armor: dyed(ITEMS.leather_armor, "#4a7a4a", "#6b4226", "#ffd84a"), legs: ITEMS.leather_legs }),
@@ -41,6 +48,7 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
 
 /** Who they are under the clothes. */
 const BODIES: Record<NpcId, Body> = {
+  lapis: { girl: true, branch: "curse" }, amaro: { branch: "curse", beard: true }, tique: { branch: "assassin" }, nuno: { branch: "guardian", beard: true }, urze: { girl: true, branch: "curse" }, salete: { girl: true, branch: "guardian" }, lia: { girl: true, branch: "classic" },
   duarte: { branch: "guardian", beard: true }, livia: { girl: true, branch: "naturalist" }, caio: { branch: "hunter" }, dalva: { girl: true, branch: "berserker" }, tomas: { branch: "elemental", beard: true },
   greta: { girl: true, branch: "guardian" }, joana: { girl: true, branch: "elemental" }, elias: { branch: "classic", beard: true }, otto: { branch: "berserker", beard: true }, aurora: { girl: true, branch: "classic" },
   maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },

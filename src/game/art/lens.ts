@@ -1,5 +1,5 @@
-import { MAP_H, MAP_W, VIEW_H, VIEW_W, cameraAt, isDeep, isRoom, isTurned } from "../content/data";
-import { DEEP_Y, TURNED_Y, WORLD_H } from "../content/atlas";
+import { MAP_W, VIEW_H, VIEW_W, cameraAt, isRoom } from "../content/data";
+import { sheetSpan } from "../content/atlas";
 
 /**
  * How the world is looked at. The classic picture shows 18 by 12 tiles from straight above. The 2.5D one
@@ -42,7 +42,7 @@ export function cornerAt(x: number, y: number): { x: number; y: number } {
   const row = Math.round(y);
   const high = rowsSeen();
   if (isRoom(row)) { const room = cameraAt(x, y); return { x: room.x - (lens.w - VIEW_W) / 2, y: room.y - (high - VIEW_H) / 2 }; }
-  const [top, bottom] = isTurned(row) ? [TURNED_Y, MAP_H] : isDeep(row) ? [DEEP_Y, TURNED_Y] : [0, WORLD_H];
+  const [top, bottom] = sheetSpan(row);
   const clamp = (value: number, from: number, to: number) => Math.max(from, Math.min(to, value));
   return { x: clamp(x + 0.5 - lens.w / 2, 0, MAP_W - lens.w), y: clamp(y + 0.5 - high / 2, top, bottom - high) };
 }

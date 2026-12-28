@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, zoneAt } from "../content/data";
+import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, sheetOf, zoneAt } from "../content/data";
 import { rockTheme } from "../art/figures/scene";
 import { hash } from "../art/pixelArt";
 import { isCrystal } from "../art/props";
@@ -11,13 +11,14 @@ import { footings, halos, sunbaked, weather } from "./gloom";
 import * as old from "./oldTown";
 import { floorOf3 } from "./floor";
 import { relicOf } from "./relics";
+import { realmOfZone, type RealmId } from "../content/realms";
 import { grave, shelf, tomb } from "./things";
 import { sow, put, type Put, type Seed } from "./wild";
 import { tone } from "./sparks";
 
 const N = 4;
 const ROCKS: Record<ReturnType<typeof rockTheme>, [face: string, top: string]> = {
-  plain: ["#6c655e", "#565a44"], desert: ["#a87848", "#c49a62"], ice: ["#6f9cbc", "#dcecf6"], ember: ["#5a403c", "#3c302e"], eclipse: ["#4c4270", "#3a3458"], glass: ["#5c98a4", "#a4dcdc"], reef: ["#8c705c", "#a88c70"], honey: ["#c8862a", "#e8b04a"], amber: ["#8a6a3a", "#a8843c"], abyss: ["#2c4478", "#3a5a8a"],
+  plain: ["#6c655e", "#565a44"], desert: ["#a87848", "#c49a62"], ice: ["#6f9cbc", "#dcecf6"], ember: ["#5a403c", "#3c302e"], eclipse: ["#4c4270", "#3a3458"], glass: ["#5c98a4", "#a4dcdc"], reef: ["#8c705c", "#a88c70"], honey: ["#c8862a", "#e8b04a"], paper: ["#c8c4d8", "#f4f0ff"], flesh: ["#b85a50", "#e0a088"], brass: ["#8a6428", "#c89a48"], sky: ["#7ab0d8", "#e8f8ff"], spore: ["#4a3a6a", "#5a8a5a"], ash: ["#4a302c", "#8a7a74"], void: ["#2c2448", "#4a3a78"], amber: ["#8a6a3a", "#a8843c"], abyss: ["#2c4478", "#3a5a8a"],
 };
 /** Rock of the open Vale, without the violet of its caves. */
 const BARE = ["#716a5e", "#5a5f48"] as const;
@@ -32,7 +33,7 @@ function seer(col: number, row: number): (x: number, y: number) => TileType {
   return (x, y) => {
     if (room && (x < col * VIEW_W || x >= (col + 1) * VIEW_W || y < top || y >= top + VIEW_H)) return "cave_wall";
     // The land, the floors below and the other side lie one under the other on the grid and never touch.
-    if (!room && (isRoom(y) || isTurned(y) !== isTurned(top))) return TILE_GRID[top]?.[x] ?? "cave_wall";
+    if (!room && y >= 0 && sheetOf(y) !== sheetOf(top)) return TILE_GRID[top]?.[x] ?? "cave_wall";
     return TILE_GRID[y]?.[x] ?? (isTurned(top) ? "mirror" : "water");
   };
 }
@@ -48,6 +49,13 @@ const LEAVES: Record<ReturnType<typeof rockTheme>, [kinds: [name: string, size: 
   glass: [[["oak2", 0.42], ["oak3", 0.5], ["pine2", 0.5]], ["#90f0ff", "#b8ffff", "#c8d8ff"]],
   reef: [[["oak2", 0.4], ["birch2", 0.3]], ["#d0f0b0", "#fff0c0"]],
   honey: [[["oak3", 0.42]], ["#ffd060"]],
+  paper: [[["birch1", 0.28], ["dead1", 0.36]], ["#3a3850", "#5a5878", "#1c1a2c"]],
+  flesh: [[["twist1", 0.2], ["twist2", 0.2]], ["#d85a50", "#a82a34", "#ff9a80"]],
+  brass: [[["twist2", 0.2], ["dead2", 0.26]], ["#d8a040", "#a87828", "#f0c870"]],
+  sky: [[["oak2", 0.4], ["birch2", 0.3], ["oak3", 0.46]], ["#a8f0ff", "#ffb0d8", "#e0e8ff", "#90d0ff"]],
+  spore: [[["oak1", 0.5], ["pine3", 0.44], ["twist1", 0.2], ["oak2", 0.44]], ["#6a4ab0", "#3a8a6a", "#8a3a9a", "#4affb0"]],
+  ash: [[["dead1", 0.38], ["dead2", 0.28]], ["#6a4a40", "#3a2824", "#c85a2c"]],
+  void: [[["dead1", 0.38], ["twist1", 0.2]], ["#8a7ad0", "#5a4a9a", "#c8b0ff"]],
   amber: [[["oak1", 0.47], ["oak2", 0.4], ["birch1", 0.28], ["birch2", 0.3]], ["#ffc040", "#ff9a30", "#ffd870", "#e87a28"]],
   abyss: [[["twist1", 0.19]], ["#6ab0ff"]],
 };
@@ -288,3 +296,6 @@ export function parcel(col: number, row: number): Parcel {
 export const SEA = liquid("sea");
 const POND = liquid("pond");
 export const BEYOND = liquid("beyond");
+const REALM_SEAS: Record<RealmId, THREE.MeshBasicMaterial> = { draft: liquid("ink"), body: liquid("blood"), works: liquid("oil"), upper: liquid("clouds"), spore: liquid("spores"), court: liquid("cinders"), hush: liquid("nothing") };
+/** The sea of the old world, or the one each realm floats in. */
+export const seaOf = (x: number, y: number): THREE.MeshBasicMaterial => { const realm = realmOfZone(zoneAt(Math.round(x), Math.round(y))); return realm ? REALM_SEAS[realm.id] : SEA; };

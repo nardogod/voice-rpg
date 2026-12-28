@@ -4,6 +4,8 @@ import { BRANCHES, ITEMS, STARTER_SPELL } from "../src/game/content/data.ts";
 import { createInitialState } from "./kitted.ts";
 import { trainerCatalogFor } from "../src/game/player/spells.ts";
 import { vocationPools } from "../src/game/combat/stats.ts";
+import { stepLevel } from "../src/game/content/realmGear.ts";
+import { REALMS } from "../src/game/content/realms.ts";
 import type { BranchId, PathId, PlayerState } from "../src/game/types.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
@@ -47,6 +49,16 @@ export const ZENITH: Record<BranchId, string[]> = Object.fromEntries(
     return [branch, [`${set}_${head}`, `${set}_${body}`, `${set}_legs`, `${set}_boots`, gear[4].replace("eclipse", "dawn")]];
   }),
 ) as Record<BranchId, string[]>;
+/** The finer wardrobe of the last realm somebody of this level has finished, or the plain one of the realm they are in. */
+export function realmDress(branch: BranchId, level: number): string[] {
+  const steps = REALMS.flatMap((realm) => (["low", "high"] as const).map((step) => ({ realm, step, at: stepLevel(realm, step) }))).filter(({ at }) => at <= level);
+  const last = steps[steps.length - 1];
+  if (!last) return ZENITH[branch];
+  const make = branch === "guardian" || branch === "berserker" ? "plate" : branch === "assassin" || branch === "hunter" ? "leather" : "cloth";
+  const arm = { guardian: "club", berserker: "sword", elemental: "wand", curse: "wand", classic: "rod", naturalist: "rod", assassin: "dagger", hunter: "bow" }[branch];
+  const id = (what: string) => `${last.realm.id}_${last.step}_${what}`;
+  return [...["helmet", "armor", "legs", "boots"].map((slot) => id(`${make}_${slot}`)), id(arm)];
+}
 export type Gear = boolean | "crafted" | string[];
 export const BUILDS: Record<BranchId, { gear: string[]; weapon: string }> = {
   guardian: { gear: STEEL, weapon: "mace" },

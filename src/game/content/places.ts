@@ -1,3 +1,4 @@
+import { eachZone } from "./realms";
 import { DEPTHS, type DepthId } from "./depths";
 import type { Lang, ZoneId } from "../types";
 
@@ -7,6 +8,7 @@ import type { Lang, ZoneId } from "../types";
  */
 const t = (pt: string, en: string): Record<Lang, string> => ({ pt, en });
 export const PLACES: Record<ZoneId, Record<Lang, string>> = {
+  ...eachZone((realm, part) => ({ pt: realm.tells[part][0], en: realm.tells[part][1] })),
   village: t("A última vila com as luzes acesas. Aqui ninguém ataca você, e quase todos já esqueceram alguém.", "The last village with its lights on. Nobody attacks you here, and almost everyone has forgotten somebody."),
   greyport: t("A cidade que ficou sem sol. Vive de um farol que chama um barco que não vem.", "The town left without a sun. It lives by a lighthouse that calls a ship that never comes."),
   lastport: t("Porto de um mar que foi embora. Quem mora aqui não envelhece: o tempo também partiu.", "The port of a sea that left. Nobody who lives here grows old: time left as well."),

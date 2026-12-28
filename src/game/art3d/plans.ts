@@ -1,5 +1,6 @@
 import { SHINE } from "../art/wonders";
-import { lordById } from "../content/depths";
+import { lookById, lordById } from "../content/depths";
+import { MONSTERS } from "../content/data";
 import * as THREE from "three";
 import type { Body } from "../art/figures/dress";
 import type { BranchId, EquipmentState, ItemDef, ItemPalette } from "../types";
@@ -289,11 +290,44 @@ const PLANS: Record<string, Maker> = {
   rib_colossus: () => bones("rib_colossus", "bones", "#e0d4b0", "#8a7a58", "#5a4a34", { tall: 3.0, broad: 1.3, pieces: [arm("w_club", "#f0e4c4", "#a8946a", 1.6), horns("#c8b88c", 1.1), eyes("#5affd0", 0.5, 0.46), spikes("#f0e4c4")], attack: "2H_Melee_Attack_Chop" }),
   eraser: () => ({ key: "eraser", model: "hooded", tall: 1.95, broad: 0.95, shows: /Cape/, dye: { "0,1": "#f0ecf8", "1,1": "#ffffff", "5,2": "#d0c8dc", "5,0": "#c82a4a", "6,0": "#c82a4a", "3,0": "#c82a4a", "0,0": "#141018", "1,0": "#141018", "3,2": "#e0d8ec", "7,1": "#c82a4a" }, pieces: [eyes("#ff2a4a"), { bone: "handslot.r", shape: lump("ruler", () => [[box(0.13, 1.9, 0.035), "#f4f0ff", 0, 0, 0.7, 0], ...Array.from({ length: 9 }, (_, i) => [box(i % 2 ? 0.05 : 0.09, 0.03, 0.05), "#c82a4a", 0, 0.03, -0.1 + i * 0.2, 0] as Lumps[number])]) }], attack: "1H_Melee_Attack_Slice_Diagonal" }),
   unfinished_dragon: () => beast("unfinished_dragon", "dragon", 2.3, { Main: "#f0ecf8", Belly: "#ffb03a", Claws: "#3a3448", Eyes: "#ff6a1c" }, { broad: 1.1, ghost: "#fff0d8" }),
+  // Bodies of the seven realms, worn by whoever asks for them in content/realms.ts.
+  slime: () => beast("slime", "slime", 1.1, { Body: "#8a8a9a", Eyes: "#ffffff" }, { broad: 1.15 }),
+  scaffold: () => thing("scaffold", 2.1, "waddle", lump("scaffold", () => [
+    ...[-1, 1].flatMap((x) => [-1, 1].map((z) => [box(0.12, 2.1, 0.12), "#b08a58", 0, x * 0.5, 1.05, z * 0.36, 0, 0, x * 0.05] as Lumps[number])), ...[0.5, 1.1, 1.7].flatMap((y, i) => [[box(1.2, 0.08, 0.9), "#8a6a40", 0, 0, y, 0], [box(1.2, 0.07, 0.06), "#c8a878", 0, 0, y + 0.3, 0.38, 0, 0, i % 2 ? 0.45 : -0.45]] as Lumps),
+    [box(0.5, 0.4, 0.44), "#d8c8a8", 0, 0, 2.1, 0.1], [box(0.62, 0.1, 0.56), "#c83a3a", 0, 0, 2.34, 0.1], [box(0.14, 0.9, 0.14), "#b08a58", 0, 0.78, 1.3, 0.1, 0.5, 0, 0.4], [box(0.14, 0.9, 0.14), "#b08a58", 0, -0.78, 1.3, 0.1, 0.5, 0, -0.4], [box(0.36, 0.3, 0.3), "#6a6a74", 0, 1, 0.94, 0.34],
+  ]), lump("scaffoldeyes", () => [-1, 1].map((s) => [box(0.1, 0.1, 0.04), "#ffd84a", 0, s * 0.12, 2.12, 0.34] as Lumps[number]))),
+  heart: () => thing("heart", 2.2, "float", lump("heart", () => [[ball(0.62, 2), "#a81c34", 0, -0.3, 1.2, 0], [ball(0.6, 2), "#981830", 0, 0.32, 1.16, 0], [cone(0.82, 1.2, 9), "#a01a30", 0, 0, 0.6, 0, 3.14, 0, 0.08], ...[[-0.3, 1.9, 0.3], [0.1, 2.05, -0.1], [0.42, 1.85, -0.45]].map(([x, y, r]) => [rod(0.12, 0.16, 0.6, 8), "#d85a60", 0, x, y, 0, 0, 0, r] as Lumps[number]), ...Array.from({ length: 6 }, (_, i) => [rod(0.03, 0.05, 0.9, 5), "#4a0c1c", 0, Math.sin(i * 1.1) * 0.5, 0.95, 0.42 + Math.cos(i) * 0.12, 0.2, 0, Math.sin(i * 2) * 0.7] as Lumps[number])]), lump("heartglow", () => [[ball(0.16, 1), "#ffb09a", 0, -0.24, 1.24, 0.54], [ball(0.16, 1), "#ffb09a", 0, 0.26, 1.24, 0.54], [box(0.4, 0.06, 0.05), "#ffb09a", 0, 0, 0.92, 0.56]])),
+  mech: () => ({ key: "mech", model: "barbarian", tall: 2.5, broad: 1.3, dye: whole("#5a6a7a", "#3a4450"), pieces: [
+    { bone: "chest", shape: lump("mechbody", () => [[box(1.3, 0.8, 0.9), "#6a7a8a", 0, 0, 0.32, 0], [box(0.5, 0.44, 0.5), "#c8963a", 0, 0.86, 0.6, 0], [box(0.5, 0.44, 0.5), "#c8963a", 0, -0.86, 0.6, 0], [rod(0.12, 0.12, 0.9, 8), "#3a4450", 0, 0.86, 0.9, 0.2, 1.4], [rod(0.12, 0.12, 0.9, 8), "#3a4450", 0, -0.86, 0.9, 0.2, 1.4], [rod(0.1, 0.14, 0.7, 7), "#4a4a54", 0, 0.3, 0.9, -0.44], [rod(0.1, 0.14, 0.7, 7), "#4a4a54", 0, -0.3, 0.9, -0.44]]) },
+    { bone: "head", shape: lump("mechhead", () => [[box(0.95, 0.62, 0.85), "#5a6a7a", 0, 0, 0.45, 0], [box(0.75, 0.16, 0.1), "#1c2028", 0, 0, 0.5, 0.44]]) }, { bone: "head", glow: true, shape: lump("mechvisor", () => [[box(0.3, 0.09, 0.05), "#ff8a3a", 0, 0, 0.5, 0.5]]) }, { bone: "chest", glow: true, shape: lump("mechcore", () => [[rod(0.16, 0.16, 0.06, 12), "#7ae0ff", 0, 0, 0.36, 0.47, 1.571]]) },
+  ], attack: "2H_Melee_Attack_Chop" }),
+  gearling: () => thing("gearling", 1.15, "roll", lump("gearling", () => [[rod(0.5, 0.5, 0.3, 16), "#c8963a", 0, 0, 0.62, 0, 1.571], ...Array.from({ length: 10 }, (_, i) => { const a = i * 0.628; return [box(0.18, 0.2, 0.28), "#a87430", 0, Math.cos(a) * 0.54, 0.62 + Math.sin(a) * 0.54, 0, 0, 0, a] as Lumps[number]; }), [rod(0.2, 0.2, 0.4, 12), "#5a3a18", 0, 0, 0.62, 0, 1.571]]), lump("gearlingeye", () => [[rod(0.13, 0.13, 0.05, 12), "#7ae0ff", 0, 0, 0.62, 0.21, 1.571]])),
+  jelly: () => thing("jelly", 1.9, "float", lump("jelly", () => [[new THREE.SphereGeometry(0.62, 14, 8, 0, 6.3, 0, 1.65), "#b0a0ff", 0, 0, 1.2, 0, 0, 0, 0, 1, 0.9, 1], [rod(0.6, 0.5, 0.12, 14), "#8a7ae0", 0, 0, 1.14, 0], ...Array.from({ length: 8 }, (_, i) => [rod(0.05, 0.015, 0.9 + (i % 3) * 0.2, 5), i % 2 ? "#c8c0ff" : "#8a7ae0", 0, Math.sin(i * 0.785) * 0.42, 0.62, Math.cos(i * 0.785) * 0.42, Math.cos(i * 0.785) * 0.15, 0, -Math.sin(i * 0.785) * 0.15] as Lumps[number])]), lump("jellyglow", () => [[ball(0.26, 1), "#8affe8", 0, 0, 1.3, 0.34], ...[-1, 1].map((s) => [ball(0.07, 1), "#ffffff", 0, s * 0.2, 1.24, 0.58] as Lumps[number])])),
+  whale: () => thing("whale", 2.1, "float", lump("whale", () => [[ball(0.95, 2), "#4a7ab0", 0, 0, 1, 0.1, 0, 0, 0, 0.95, 0.8, 1.5], [ball(0.8, 2), "#d8e8f4", 0, 0, 0.78, 0.34, 0, 0, 0, 0.92, 0.66, 1.4], [cone(0.5, 1.5, 9), "#4a7ab0", 0, 0, 1.1, -1.7, -1.7], ...[-1, 1].flatMap((s) => [[box(0.95, 0.08, 0.45), "#3a6a9a", 0, s * 0.45, 1.3, -2.4, 0, s * 0.5, s * 0.12], [box(1.1, 0.09, 0.42), "#3a6a9a", 0, s * 1.15, 0.62, 0.35, 0, s * 0.45, s * -0.35], [ball(0.08, 1), "#101820", 0, s * 0.74, 1.02, 1.02]] as Lumps)]), lump("whalespout", () => [0, 1, 2, 3, 4].map((i) => [ball(0.11 + (i % 2) * 0.04, 1), "#d8f8ff", 0, Math.sin(i * 1.3) * 0.26, 1.95 + i * 0.13, 0.2 + Math.cos(i * 1.3) * 0.2] as Lumps[number]))),
+  bigcap: () => thing("bigcap", 1.35, "waddle", lump("bigcap", () => [[rod(0.3, 0.42, 0.8, 10), "#e0d8e8", 0, 0, 0.46, 0], [new THREE.SphereGeometry(0.86, 16, 9, 0, 6.3, 0, 1.6), "#a03a8a", 0, 0, 0.78, 0, 0, 0, 0, 1, 0.78, 1], ...[-1, 1].map((s) => [ball(0.13, 1), "#e0d8e8", 0, s * 0.42, 0.4, 0.2] as Lumps[number]), ...[-1, 1].map((s) => [ball(0.06, 1), "#1c1020", 0, s * 0.14, 0.56, 0.36] as Lumps[number]), [box(0.2, 0.05, 0.04), "#1c1020", 0, 0, 0.42, 0.38]]), lump("bigcapglow", () => Array.from({ length: 9 }, (_, i) => { const [a, b] = [i * 2.4, 0.35 + (i % 3) * 0.32]; return [ball(0.1 + (i % 2) * 0.04, 1), "#8affc0", 0, Math.sin(a) * Math.sin(b) * 0.86, 0.78 + Math.cos(b) * 0.67, Math.cos(a) * Math.sin(b) * 0.86] as Lumps[number]; }))),
+  ledger: () => thing("ledger", 1.7, "float", lump("ledger", () => [...[-1, 1].flatMap((s) => [[box(0.8, 0.1, 1.05), "#8a2a1c", 0, s * 0.4, 0.95 + 0.16, 0, 0, 0, s * 0.42], [box(0.72, 0.16, 0.95), "#f0e4cc", 0, s * 0.38, 1.24, 0, 0, 0, s * 0.42]] as Lumps), ...Array.from({ length: 10 }, (_, i) => [cone(0.055, 0.26, 4), "#ffffff", 0, (i < 5 ? -1 : 1) * 0.12, 1.28, -0.4 + (i % 5) * 0.2, 0, 0, (i < 5 ? 1 : -1) * 0.5] as Lumps[number]), [box(0.12, 0.7, 0.04), "#c82a2a", 0, 0.1, 0.7, 0.5]]), lump("ledgereyes", () => [-1, 1].map((s) => [ball(0.1, 1), "#ffb03a", 0, s * 0.42, 1.44, 0.3] as Lumps[number]))),
+  scales: () => thing("scales", 2.2, "waddle", lump("scales", () => [[rod(0.46, 0.6, 0.24, 10), "#8a6a2c", 0, 0, 0.12, 0], [rod(0.09, 0.14, 1.9, 8), "#c8a040", 0, 0, 1.1, 0], [box(2.2, 0.12, 0.16), "#d8b050", 0, 0, 2, 0, 0, 0, 0.14], ...[-1, 1].flatMap((s) => [[rod(0.42, 0.2, 0.14, 12), "#c8a040", 0, s * 1.02, 1.08 + s * 0.14, 0], ...[-1, 1].map((k) => [rod(0.015, 0.015, 0.85, 4), "#8a8a94", 0, s * 1.02 + k * 0.2, 1.52 + s * 0.14, 0, 0, 0, k * 0.42] as Lumps[number])] as Lumps), [ball(0.24, 1), "#f0e4cc", 0, 0, 2.2, 0.02]]), lump("scalesglow", () => [[cone(0.2, 0.5, 6), "#ff7a2a", 0, 1.02, 1.5, 0], [ball(0.16, 1), "#ffffff", 0, -1.02, 1.1, 0], ...[-1, 1].map((s) => [ball(0.06, 1), "#ff3a2a", 0, s * 0.1, 2.24, 0.24] as Lumps[number])])),
+  darkstar: () => thing("darkstar", 1.6, "float", lump("darkstar", () => [[ball(0.58, 2), "#0c0816", 0, 0, 1, 0], ...Array.from({ length: 12 }, (_, i) => { const a = i * 0.5236; return [cone(0.13, i % 2 ? 0.7 : 0.45, 4), "#241a3a", 0, Math.cos(a) * 0.78, 1 + Math.sin(a) * 0.78, 0, 0, 0, a - 1.571] as Lumps[number]; })]), lump("darkstarrim", () => [[new THREE.TorusGeometry(0.62, 0.045, 6, 28), "#ffb03a", 0, 0, 1, 0], ...[-1, 1].map((s) => [box(0.16, 0.05, 0.05), "#ffb03a", 0, s * 0.2, 1.06, 0.55, 0, 0, s * 0.3] as Lumps[number])])),
 };
 const snout = (skin: string): Piece => ({ bone: "head", shape: lump(`snout${skin}`, () => [[box(0.46, 0.36, 0.42), skin, 0, 0, 0.28, 0.52], [box(0.5, 0.16, 0.2), dim(skin, 1.3), 0, 0, 0.2, 0.7], ...[-1, 1].map((s) => [ball(0.045, 0), "#140c08", 0, s * 0.12, 0.26, 0.8] as Lumps[number]), [ringed(0.1, 0.025), "#d8a83c", 0, 0, 0.1, 0.8], ...[-1, 1].map((s) => [cone(0.12, 0.4, 4), dim(skin, 0.9), 0, s * 0.62, 0.62, -0.02, 0, 0, s * -1.5, 1, 1, 0.5] as Lumps[number])]) });
 const scarab = (shell: string, dark: string, light: string): Lumps => [
   [ball(0.55, 2), shell, 0, 0, 0.42, -0.1, 0, 0, 0, 1, 0.72, 1.25], [ball(0.34, 1), dark, 0, 0, 0.36, 0.62, 0, 0, 0, 1.15, 0.8, 0.8], [box(0.035, 0.06, 1.1), dark, 0, 0, 0.8, -0.14], [ball(0.1, 1), light, 0, 0, 0.78, 0.22], ...[-1, 1].flatMap((s) => [[cone(0.07, 0.46, 5), dark, 0, s * 0.14, 0.42, 0.98, 1.3, 0, 0], [ball(0.06, 0), light, 0, s * 0.2, 0.5, 0.86], ...[0, 1, 2].flatMap((i) => [[rod(0.045, 0.045, 0.42, 5), dark, 0, s * 0.66, 0.3, 0.34 - i * 0.4, 0, 0, s * 1.1], [cone(0.045, 0.36, 5), dark, 0, s * 0.9, 0.14, 0.34 - i * 0.4, 3.14, 0, s * 0.35]] as Lumps)] as Lumps),
 ];
+
+/** A still thing in the colours of another: light and dark stay where they were. */
+const recoloured = (id: string, shape: THREE.BufferGeometry, [body, light]: [string, string]): THREE.BufferGeometry => once(`re${id}`, () => {
+  const out = shape.clone();
+  const color = out.attributes.color.clone() as THREE.BufferAttribute;
+  const [a, b] = [tone(body), tone(light)];
+  for (let i = 0; i < color.count; i += 1) {
+    const l = color.getX(i) * 0.3 + color.getY(i) * 0.59 + color.getZ(i) * 0.11;
+    const [to, k] = l > 0.45 ? [b, 0.45] : [a, 0.7];
+    const deep = 0.45 + l * 1.5;
+    color.setXYZ(i, color.getX(i) * (1 - k) + to.r * deep * k, color.getY(i) * (1 - k) + to.g * deep * k, color.getZ(i) * (1 - k) + to.b * deep * k);
+  }
+  out.setAttribute("color", color);
+  return out;
+});
 
 /** Those from the other side: the same bodies in violet light. */
 const ECHO: Record<string, string> = { echo_bronze_scarab: "bronze_scarab" };
@@ -302,14 +336,16 @@ const HEADED = new Set(["knight", "barbarian", "mage", "rogue", "hooded", "boneg
 export function monsterPlan(id: string): Plan | null {
   const known = plans.get(id);
   if (known !== undefined) return known;
-  const lord = lordById(id);
-  const base = lord ? lord.of : id.startsWith("echo_") ? (ECHO[id] ?? id.slice(5)) : id;
+  // Whoever has a body of its own is made as it is; the rest wear that of their kind, in their colours.
+  const lord = PLANS[id] && !lordById(id) ? undefined : lookById(id);
+  const base = lord ? lord.as ?? lord.of : id.startsWith("echo_") ? (ECHO[id] ?? id.slice(5)) : id;
   const maker = PLANS[base];
   let plan = maker ? maker() : null;
   if (plan && lord) {
     // The same body, larger, in the colours of the lord, and a crown where there is a head for it.
-    const { dye } = plan;
-    plan = { ...plan, key: id, tall: plan.tall * lord.size, dye: dye && Object.fromEntries(Object.entries(dye).map(([part, color]) => [part, mix(color, lord.colors[0], 0.55)])), pieces: [...(plan.pieces ?? []), ...(plan.model && HEADED.has(plan.model) ? [crown(lord.colors[1], 1.06)] : [])] };
+    const { dye, still } = plan;
+    const boss = Boolean(lordById(id) || MONSTERS[id]?.boss);
+    plan = { ...plan, key: id, tall: plan.tall * lord.size, ...(still ? { still: recoloured(id, still, lord.colors) } : {}), dye: dye && Object.fromEntries(Object.entries(dye).map(([part, color], i) => [part, mix(color, i % 3 === 2 && !boss ? lord.colors[1] : lord.colors[0], boss ? 0.55 : 0.68)])), pieces: [...(plan.pieces ?? []), ...(plan.model && HEADED.has(plan.model) ? [boss ? crown(lord.colors[1], 1.06) : eyes(lord.colors[1], 0.5, 0.5)] : [])] };
   } else if (plan && base !== id) plan = { ...plan, key: id, ghost: "#b088ff" };
   plans.set(id, plan);
   return plan;

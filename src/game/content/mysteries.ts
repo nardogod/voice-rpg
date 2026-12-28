@@ -1,3 +1,5 @@
+import { portSpot } from "./world";
+import { REALMS } from "./realms";
 import type { IsleId, Lang, MaterialId } from "../types";
 import { at, turnSpot, type PlaceId } from "./atlas";
 
@@ -139,6 +141,7 @@ export const WAYSTONES: Waystone[] = [
   { kind: "stone", id: "way_eclipse", isle: "eclipse", ...at("greyport", 9, 7), name: text("Pedra do Eclipse", "Stone of the Eclipse") },
   { kind: "stone", id: "way_broken", isle: "broken", ...at("lastport", 9, 7), name: text("Pedra da Ilha Partida", "Stone of the Broken Isle") },
   { kind: "stone", id: "way_fifth", isle: "fifth", ...at("homeport", 9, 7), name: text("Pedra da Quinta Ilha", "Stone of the Fifth Isle") },
+  ...REALMS.map(({ id, names }): Waystone => ({ kind: "stone", id: `way_${id}`, isle: id, ...portSpot(id, 9, 7), name: text(`Pedra: ${names[0]}`, `Stone: ${names[1]}`) })),
 ];
 /** The throne, on both sides of the world. */
 const throne = at("citadel", 16, 5);

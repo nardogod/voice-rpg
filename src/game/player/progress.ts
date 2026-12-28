@@ -4,7 +4,9 @@ import { advanceDaily, dailyText, sanitizeDaily } from "./daily";
 import { DEPTHS, LORDS } from "../content/depths";
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
 import { sanitizeTraits } from "./traits";
+import { sanitizeAwake } from "./awaken";
 import { sanitizeGround } from "./ground";
+import { REALM_BEASTS, REALM_IDS } from "../content/realms";
 import { ECHO_ENTRIES } from "../content/creatures4";
 import { sanitizeTales } from "../adventure/lore";
 import { sanitizeSecrets } from "../adventure/mysteries";
@@ -133,6 +135,8 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   honey_drone: ["silk", 2], wax_soldier: ["ore", 5], royal_larva: ["silk", 2], hive_queen: ["silk", 8], jade_frog: ["furhide", 3], mirror_eel: ["furhide", 3], well_drowned: ["cotton", 4], cistern_keeper: ["crest", 2],
   magma_crab: ["blackore", 3], lava_wisp: ["blackore", 3], cinder_smith: ["blackore", 4], core_worm: ["crest", 3], angler: ["scalehide", 3], abyss_ray: ["scalehide", 3], pressure_diver: ["starore", 3], the_bottom: ["crest", 4],
   storm_ram: ["voidhide", 3], bolt_raptor: ["voidhide", 3], amber_bear: ["voidhide", 4], sap_golem: ["amberwood", 5], empty_villager: ["voidfiber", 4], hungry_house: ["glasswood", 4], marrow_hound: ["voidhide", 4], rib_colossus: ["voidore", 5], eraser: ["voidfiber", 5], unfinished_dragon: ["voidhide", 5],
+  // The realms: hides under the skin of beasts, and the last two steps of the other lines.
+  ...Object.fromEntries(REALM_BEASTS.map(({ id, type, level }): [string, [MaterialId, number]] => { const late = level >= 66; return [id, level % 10 === 0 ? ["crest", 3 + Math.floor(level / 20)] : type === "beast" || type === "dragon" || type === "reptile" ? [late ? "stormhide" : "warmhide", 4] : type === "giant" ? [late ? "hushore" : "inkore", 4] : type === "vermin" || type === "undead" ? [late ? "ashfiber" : "veinfiber", 4] : [late ? "glowwood" : "paperwood", 4]]; })),
   // Echoes leave the last step of each line.
   ...Object.fromEntries(ECHO_ENTRIES.map(({ id, type, boss }): [string, [MaterialId, number]] => [id, boss ? ["crest", 6] : type === "beast" || type === "dragon" || type === "reptile" ? ["voidhide", 5] : type === "giant" || type === "undead" ? ["voidore", 5] : type === "vermin" ? ["voidfiber", 5] : ["glasswood", 5]])),
 };
@@ -281,9 +285,10 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     quality: pick(source.quality, (id) => canForge(ITEMS[id]), MAX_QUALITY),
     ...sanitizeStory(source),
     ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
+    ...(sanitizeAwake(source.awake) ? { awake: sanitizeAwake(source.awake) } : {}),
     ...(sanitizeTraits(source.traits) ? { traits: sanitizeTraits(source.traits) } : {}),
     ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
-    ...(["mirage", "greyport", "lastport", "homeport"].includes(source.home ?? "") ? { home: source.home } : {}),
+    ...(["mirage", "greyport", "lastport", "homeport", ...REALM_IDS.map((id) => `${id}_port`)].includes(source.home ?? "") ? { home: source.home } : {}),
     ...(source.viaAt ? { viaAt: count(source.viaAt, Date.now()) } : {}),
     ...(Array.isArray(source.tales) ? { tales: sanitizeTales(source.tales) } : {}),
     ...(sanitizeSecrets(source.secrets).length > 0 ? { secrets: sanitizeSecrets(source.secrets) } : {}),

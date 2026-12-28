@@ -7,7 +7,9 @@ import { MaterialIcon } from "../art/icons";
 import { goldFromStacks } from "../player/coins";
 import { barOf, keyLabel } from "../player/hotbar";
 import { ownedMaterial } from "../player/materials";
-import { REAGENTS, canWrite, carriersText, reagentsOf, recipesFor, type ReagentId } from "../player/scribe";
+import { REAGENTS, REWRITES, canWrite, carriersText, reagentsOf, recipesFor, rewriteOf, type ReagentId, type Recipe } from "../player/scribe";
+import { grown } from "../battle/arts";
+import { rankOf } from "../battle/state";
 import type { Lang, MaterialId, PlayerState } from "../types";
 
 /** The spells of no trail: what Elias sells, what only a quest teaches, and what a character writes by itself. One of each kind sits on a key. */
@@ -20,7 +22,7 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { 
   const keyOf = (entry: string) => { const at = slots.indexOf(entry); return at >= 0 ? <kbd>{keyLabel(keys[at])}</kbd> : null; };
 
   const card = ({ art: word, level }: Special, more: ReactNode) => {
-    const art = ARTS[variantOf(word.id, player.branch)];
+    const art = grown(ARTS[variantOf(word.id, player.branch)], rankOf(player, word.id));
     const mine = owned.includes(word.id);
     return (
       <div key={word.id} className={`art-choice${mine ? " is-on" : player.level < level ? " is-shut" : ""}`} data-testid={`special-${word.id}`}>
@@ -32,8 +34,10 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { 
           {mine ? (
             <span className="art-rank">
               {worn.includes(word.id) ? <b className="art-grand">{pt ? "em uso" : "in use"}</b> : <button type="button" className="btn btn-compact" data-testid={`wear-${word.id}`} disabled={fighting} onClick={() => onSpecial(word.id, "wear")}>{pt ? "Usar esta" : "Use this one"}</button>}
+              {art.slot === FORGED_SLOT ? <small>{pt ? `Grau ${rankOf(player, word.id)} de ${REWRITES + 1}` : `Rank ${rankOf(player, word.id)} of ${REWRITES + 1}`}</small> : null}
             </span>
           ) : more}
+          {mine && art.slot === FORGED_SLOT ? again(word.id) : null}
         </span>
       </div>
     );
@@ -66,17 +70,27 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { 
   };
   const recipes = recipesFor(player.branch);
   const writing = ({ art, level }: Special) => {
-    const recipe = recipes.find(({ id }) => id === art.id)!;
+    return needs(art.id, recipes.find(({ id }) => id === art.id)!, level, pt ? "Escrever a magia" : "Write the spell");
+  };
+  /** Written once, it can be written again with the essence of each realm. */
+  function again(id: string): ReactNode {
+    const next = rewriteOf(player, id);
+    if (!next) return <small>{pt ? "Perfeita. Não há mais o que corrigir." : "Perfect. There is nothing left to correct."}</small>;
+    const [name] = [next.realm.names[pt ? 0 : 1]];
+    if (player.level < next.realm.from - 3) return <small>{pt ? `Para reescrever: nível ${next.level}, com ${REAGENTS[Object.keys(next.reagents)[0] as ReagentId].name.pt}, de ${name}.` : `To write it again: level ${next.level}, with ${REAGENTS[Object.keys(next.reagents)[0] as ReagentId].name.en}, from ${name}.`}</small>;
+    return needs(id, next, next.level, pt ? `Reescrever: grau ${next.rank}` : `Write again: rank ${next.rank}`);
+  }
+  function needs(id: string, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents">, level: number, verb: string): ReactNode {
     const ready = canWrite(player, recipe);
     return (
       <span className="art-steps">
-        {(Object.entries(recipe.reagents) as [ReagentId, number][]).map(([id, need]) => {
-          const have = Math.min(need, reagentsOf(player)[id] ?? 0);
-          const heart = REAGENTS[id].chance === 1;
+        {(Object.entries(recipe.reagents) as [ReagentId, number][]).map(([reagent, need]) => {
+          const have = Math.min(need, reagentsOf(player)[reagent] ?? 0);
+          const heart = REAGENTS[reagent].chance === 1;
           return (
-            <small key={id} className={have >= need ? "is-complete" : ""}>
-              <i className="reagent" style={{ background: REAGENTS[id].color }} /> <b>{REAGENTS[id].name[lang]} {have}/{need}</b>
-              {have >= need ? null : ` ${heart ? (pt ? "chefes" : "bosses") : `${Math.round(REAGENTS[id].chance * 100)}%`}: ${carriersText(id, player.level, lang, heart ? 4 : 3)}`}
+            <small key={reagent} className={have >= need ? "is-complete" : ""}>
+              <i className="reagent" style={{ background: REAGENTS[reagent].color }} /> <b>{REAGENTS[reagent].name[lang]} {have}/{need}</b>
+              {have >= need ? null : ` ${heart ? (pt ? "chefes" : "bosses") : `${Math.round(REAGENTS[reagent].chance * 100)}%`}: ${carriersText(reagent, player.level, lang, heart ? 4 : 3)}`}
             </small>
           );
         })}
@@ -84,12 +98,12 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { 
           {(Object.entries(recipe.materials) as [MaterialId, number][]).map(([id, need]) => <span key={id} className={ownedMaterial(player, id) >= need ? "is-complete" : ""}><MaterialIcon id={id} size={18} /> {Math.min(need, ownedMaterial(player, id))}/{need} </span>)}
           <span className={gold >= recipe.gold ? "is-complete" : ""}>{money(recipe.gold)}g</span>
         </small>
-        <button type="button" className={`btn btn-compact${ready && inVillage ? " btn-primary" : ""}`} data-testid={`write-${art.id}`} disabled={!ready || !inVillage || fighting} onClick={() => onSpecial(art.id, "write")}>
-          {player.level < level ? `${pt ? "Nível" : "Level"} ${level}` : !ready ? (pt ? "Faltam ingredientes" : "Ingredients missing") : inVillage ? (pt ? "Escrever a magia" : "Write the spell") : pt ? "Pronta! Escreva na cidade" : "Ready! Write it in a city"}
+        <button type="button" className={`btn btn-compact${ready && inVillage ? " btn-primary" : ""}`} data-testid={`write-${id}`} disabled={!ready || !inVillage || fighting} onClick={() => onSpecial(id, "write")}>
+          {player.level < level ? `${pt ? "Nível" : "Level"} ${level}` : !ready ? (pt ? "Faltam ingredientes" : "Ingredients missing") : inVillage ? verb : pt ? "Pronta! Escreva na cidade" : "Ready! Write it in a city"}
         </button>
       </span>
     );
-  };
+  }
   return (
     <>
       <h3 className="skill-section" id="own-spells">{pt ? "Magias criadas por você" : "Spells you write"} {keyOf("rare:2")}</h3>

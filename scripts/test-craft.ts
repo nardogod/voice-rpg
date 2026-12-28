@@ -30,11 +30,11 @@ const rich = (branch: BranchId, level = 12, craftXp = 5000): PlayerState => {
 assert(RECIPES.every((row) => ITEMS[row.itemId]), "every recipe makes a real item");
 assert(RECIPES.every((row) => sellPrice(ITEMS[row.itemId]) * row.qty <= row.gold), "crafting to sell never makes money out of thin air", RECIPES.filter((row) => sellPrice(ITEMS[row.itemId]) * row.qty > row.gold).map((row) => row.itemId));
 for (const branch of Object.keys(BRANCHES) as BranchId[]) {
-  const player = rich(branch, 28);
+  const player = rich(branch, 100);
   const items = recipesFor(player).map((row) => ITEMS[row.itemId]);
   const weapons = items.filter((item) => item.kind === "weapon");
   assert(items.every((item) => equipBlock(player, item, "pt") === null), `${branch} only sees recipes it can use`);
-  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,20,24,28", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
+  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,20,24,28,35,45,55,65,75,85,95", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
 }
 
 // Crafting
@@ -73,7 +73,7 @@ const maker = { ...smith, progress: { ...createProgress(), materials: plenty } }
 const pick = makeTool(maker, "mining", "pt");
 assert(pick.ok && toolTier(pick.player, "mining") === 1 && !makeTool(pick.player, "mining", "pt").ok, "the first pickaxe is for anyone, the next one asks for Mining", pick.message);
 assert(unitMs(pick.player, GATHER_NODES[0]) < unitMs(maker, GATHER_NODES[0]), "a tool makes the work faster");
-assert(sanitizeProgress(pick.player.progress).tools?.mining === 1 && sanitizeProgress({ tools: { mining: 40, magic: 2 }, crafts: { smithing: 90, nope: 4 } }).tools?.mining === 5, "tools and crafts are saved, and damaged ones cleaned");
+assert(sanitizeProgress(pick.player.progress).tools?.mining === 1 && sanitizeProgress({ tools: { mining: 40, magic: 2 }, crafts: { smithing: 90, nope: 4 } }).tools?.mining === 7, "tools and crafts are saved, and damaged ones cleaned");
 
 // Taking apart
 const spare = { ...smith, inventory: [...smith.inventory, { item: ITEMS.slag_maul, qty: 1 }] };

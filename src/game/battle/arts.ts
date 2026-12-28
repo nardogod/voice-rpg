@@ -333,7 +333,9 @@ export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot =
 /** The eight spells of a trail in the order of the bar. */
 export const trailArts = (branch: BranchId, trail: number): Art[] => PLACES.map((slot) => ARTS[`${branch}_${slot}${trail}`]);
 /** What each step of a spell costs in points: the last ones are dear, so nobody has everything. */
-export const RANK_COST = [0, 1, 1, 2, 2] as const;
+export const RANK_COST = [0, 1, 1, 2, 2, 2, 2, 2, 2, 2] as const;
+/** The first five steps are open from the start; the others wait for the realms. */
+export const RANK_OPENS = [1, 1, 1, 1, 1, 33, 43, 53, 63, 73] as const;
 export const MAX_RANK = RANK_COST.length;
 export const LONG = ["might", "aegis", "flow"] as const;
 /** Seconds as people say them. */
@@ -351,7 +353,9 @@ export function grown(art: Art, rank: number): Art {
   const key = `${art.id}:${rank}`;
   let out = ranked.get(key);
   if (!out) {
-    const up = rank - 1;
+    // The steps past the fifth are worth half as much each, and no longer shorten the wait.
+    const up = Math.min(4, rank - 1) + Math.max(0, rank - 5) / 2;
+    const soon = Math.min(4, rank - 1);
     const fx: ArtEffects = { ...art.fx };
     for (const k of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "hold", "root", "stun", "blind", "heal", "dot", "lasts", "bond"] as const) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.07 * up) * 1000) / 1000;
     // Blessings live by their length: each point put into them is half as long again.
@@ -359,7 +363,7 @@ export function grown(art: Art, rank: number): Art {
     if (art.branch === "classic") for (const k of ["shield", "rage", "haste", "regen"] as const) if (fx[k]) fx[k] = Math.round(art.fx[k]! * (1 + 0.2 * up) * 10) / 10;
     const wide = ["cone", "around", "rain", "zone"].includes(art.shape) ? (rank >= 5 ? 0.8 : rank >= 3 ? 0.4 : 0) : 0;
     if (fx.n) fx.n += art.shape === "ally" ? (rank >= 5 ? 1 : 0) : rank >= 5 ? 2 : rank >= 3 ? 1 : 0;
-    out = { ...art, power: art.power * (1 + 0.12 * up), wait: Math.round(art.wait * (1 - 0.04 * up) * 10) / 10, reach: art.reach + wide, fx };
+    out = { ...art, power: art.power * (1 + 0.12 * up), wait: Math.round(art.wait * (1 - 0.04 * soon) * 10) / 10, reach: art.reach + wide, fx };
     ranked.set(key, out);
   }
   return out;

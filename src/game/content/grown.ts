@@ -3,12 +3,12 @@
  * numbers give the same place to everybody, and the letters are those of maps.ts.
  */
 type Grid = string[][];
-const roll = (seed: number, x: number, y: number, n = 0): number => { let v = Math.imul(x + 11, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(seed * 31 + n, 1274126177); v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+export const roll = (seed: number, x: number, y: number, n = 0): number => { let v = Math.imul(x + 11, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(seed * 31 + n, 1274126177); v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
 const rows = (grid: Grid): string[] => grid.map((row) => row.join(""));
 
 interface Cave { seed: number; w: number; h: number; floor: string; /** Second ground, in patches. */ patch?: string; pool: string; decor: string; stairs: [number, number]; rooms: number }
 /** Round halls joined by winding ways, always in one piece. */
-function cave({ seed, w, h, floor, patch, pool, decor, stairs, rooms }: Cave): string[] {
+export function cave({ seed, w, h, floor, patch, pool, decor, stairs, rooms }: Cave): string[] {
   const grid: Grid = Array.from({ length: h }, () => Array.from({ length: w }, () => "C"));
   const dig = (cx: number, cy: number, rx: number, ry: number) => { for (let y = 1; y < h - 1; y += 1) for (let x = 1; x < w - 1; x += 1) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 + (roll(seed, x, y, 3) - 0.5) * 0.35) grid[y][x] = floor; };
   const halls: { x: number; y: number }[] = [{ x: stairs[0], y: stairs[1] }];
@@ -43,6 +43,11 @@ function cave({ seed, w, h, floor, patch, pool, decor, stairs, rooms }: Cave): s
   }
   grid[stairs[1]][stairs[0]] = "<";
   if (!open(stairs[0], stairs[1] + 1)) grid[stairs[1] + 1][stairs[0]] = floor;
+  // Whatever the ways did not reach is stone again.
+  const seen = new Set([`${stairs[0]},${stairs[1] + 1}`]);
+  const queue: [number, number][] = [[stairs[0], stairs[1] + 1]];
+  while (queue.length > 0) { const [x, y] = queue.pop()!; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const key = `${x + i},${y + j}`; if (!seen.has(key) && !["C", pool, decor, "T", undefined].includes(grid[y + j]?.[x + i])) { seen.add(key); queue.push([x + i, y + j]); } } }
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (!["C", pool, decor, "T"].includes(grid[y][x]) && !seen.has(`${x},${y}`)) grid[y][x] = "C";
   return rows(grid);
 }
 

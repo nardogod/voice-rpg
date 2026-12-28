@@ -33,7 +33,7 @@ check(kit(at1).map((art) => art?.name ?? "").join() === "Flama,,,,,,,,Vita" && k
 check(sanitizeProgress({ path: "ice" } as never).arts?.join() === "2" && sanitizeProgress({ arts: [1, 2, 1, 0] } as never).arts?.join() === "1", "an old mixed bar becomes the trail it leaned to", sanitizeProgress({ arts: [1, 2, 1, 0] } as never).arts);
 const icy = { ...at1, level: 20, progress: { ...at1.progress, arts: [2], ranks: { elemental_02: 3, elemental_00: 5 } } };
 check(kit(icy).slice(0, 8).every((art, i) => art?.id === `elemental_${PLACES[i]}2`) && artPoints(icy).all === 19 && artPoints(icy).spent === 2, "only the spells of the trail, and only its points count", artPoints(icy));
-check(sanitizeProgress({ ranks: { elemental_00: 9, nothing: 3, vita: 2 } } as never).ranks?.elemental_00 === MAX_RANK && !("nothing" in (sanitizeProgress({ ranks: { nothing: 3, vita: 2 } } as never).ranks ?? {})), "points are saved, and nonsense is not");
+check(sanitizeProgress({ ranks: { elemental_00: 19, nothing: 3, vita: 2 } } as never).ranks?.elemental_00 === MAX_RANK && !("nothing" in (sanitizeProgress({ ranks: { nothing: 3, vita: 2 } } as never).ranks ?? {})), "points are saved, and nonsense is not");
 check(artsOf("curse").every((art) => { const best = grown(art, MAX_RANK); return best.wait < art.wait && (art.power === 0 || best.power > art.power * 1.4); }), "points make a spell stronger and quicker");
 
 // A fight

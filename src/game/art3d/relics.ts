@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { eachZone, type RealmId } from "../content/realms";
 import type { ZoneId } from "../types";
 import { EARTH, PLANK, ROCK, join } from "./materials";
 
@@ -55,7 +56,21 @@ const outline = (kind: number): Relic => {
   const tree = [line(-0.08, 0.5, 0.05, 1), line(0.1, 0.45, 0.05, 0.9), ...Array.from({ length: 7 }, (_, i) => { const a = (i / 9) * 6.283; return line(Math.cos(a) * 0.55, 1.5 + Math.sin(a) * 0.55, 0.42, 0.05, a + 1.571); })];
   return { shape: join([[ball(0.3, 0), "#c8c0d4", ROCK, 0.3, 0.02, 0.2, 0, 0, 0, 1.3, 0.4, 1]]), glow: join([...(kind % 2 ? tree : house), [box(0.5, 0.04, 0.05), "#ff3a5a", 0, 0.35, 1.7, 0.03, 0, 0, 0.35]]) };
 };
-const MAKERS: Partial<Record<ZoneId, (kind: number) => Relic>> = { hive: comb, cistern: mirror, trench: anemone, thunder: conductor, amber: kept, homestead: table, ribs: rib, brink: outline };
+const tooth = (kind: number): Relic => ({ shape: join([[ball(0.55, 1), "#a83a3a", EARTH, 0, 0.08, 0, 0, 0, 0, 1.2, 0.45, 1], ...[[0, 1.5, 0.3], [0.4, 0.9, 0.2], [-0.36, 1.1, 0.22]].slice(0, 2 + (kind % 2)).map(([x, h, r], i) => [cone(r, h, 7), i ? "#e8d4b4" : "#f8ecd4", 0, x, h / 2 + 0.1, i * 0.12, 0, i, -x * 0.5] as Lumps[number])]), glow: join([[ball(0.12, 1), "#ff6a5a", 0, 0.2, 0.3, 0.42], [ball(0.08, 1), "#ff9a80", 0, -0.26, 0.24, 0.4]]) });
+const gears = (kind: number): Relic => {
+  const wheel = (r: number, x: number, y: number, z: number, color: string, turn: number): Lumps => [[rod(r, r, 0.16, 16), color, 0, x, y, z, 1.571], [rod(r * 0.3, r * 0.3, 0.2, 10), "#5a3a18", 0, x, y, z, 1.571], ...Array.from({ length: 10 }, (_, i) => { const a = turn + i * 0.628; return [box(0.13, 0.17, 0.15), color, 0, x + Math.cos(a) * r, y + Math.sin(a) * r, z, 0, 0, a] as Lumps[number]; })];
+  return { shape: join([[box(1.1, 0.2, 0.6), "#4a3a2c", ROCK, 0, 0.1, 0], ...wheel(0.56, 0, 0.82, 0, "#c8963a", kind), ...wheel(0.32, 0.6, 1.35, 0.06, "#a87430", kind * 0.7), ...wheel(0.26, -0.55, 0.42, 0.12, "#8a9aa8", kind * 1.3)]), glow: join([[rod(0.12, 0.12, 0.05, 10), "#7ae0ff", 0, 0, 0.82, 0.12, 1.571]]) };
+};
+const buoy = (kind: number): Relic => ({ shape: join([[ball(0.5, 1), "#f0f8ff", 0, 0, 0.16, 0, 0, 0, 0, 1.3, 0.5, 1], [ball(0.36, 1), "#d8ecfa", 0, 0.44, 0.2, 0.1], [rod(0.05, 0.05, 1.2, 6), "#8a6a4a", PLANK, 0, 0.9, 0, 0, 0, 0.12], [new THREE.TorusGeometry(0.26, 0.05, 5, 12), "#5a7a94", 0, -0.08, 1.6, 0], [box(0.7, 0.07, 0.07), "#5a7a94", 0, -0.04, 1.2, 0, 0, 0, 0.12]]), glow: join([[ball(0.14, 1), kind % 2 ? "#8affe8" : "#ffe08a", 0, -0.08, 1.6, 0]]) });
+const shroom = (kind: number): Relic => {
+  const caps = [[0, 1.5, 0.62], [0.55, 0.8, 0.34], [-0.5, 0.95, 0.4]].slice(0, 2 + (kind % 2));
+  const color = ["#7a3a9a", "#2a7a7a", "#a03a6a"][kind % 3];
+  return { shape: join([...caps.flatMap(([x, h, r], i) => [[rod(r * 0.2, r * 0.3, h, 8), "#d8d0e0", 0, x, h / 2, i * 0.14], [new THREE.SphereGeometry(r, 12, 7, 0, 6.3, 0, 1.55), color, 0, x, h - 0.06, i * 0.14, 0, 0, 0, 1, 0.8, 1]] as Lumps)]), glow: join(caps.flatMap(([x, h, r], i) => [[rod(r * 0.86, r * 0.6, 0.05, 12), "#5affb0", 0, x, h - 0.08, i * 0.14], ...[0, 1, 2, 3].map((n) => [ball(r * 0.12, 1), "#c8ffe0", 0, x + Math.sin(n * 1.7 + i) * r * 0.6, h + r * 0.45, i * 0.14 + Math.cos(n * 1.7 + i) * r * 0.55] as Lumps[number])] as Lumps)) };
+};
+const files = (kind: number): Relic => ({ shape: join([[box(1.1, 0.12, 0.7), "#4a302c", PLANK, 0, 0.06, 0], ...Array.from({ length: 7 + (kind % 3) }, (_, i) => [box(0.72 - (i % 3) * 0.07, 0.11, 0.5), ["#e8dcc8", "#d0c0a8", "#c8b498"][i % 3], 0, Math.sin(i * 2.1 + kind) * 0.09, 0.18 + i * 0.12, 0, 0, Math.sin(i * 1.7 + kind) * 0.35] as Lumps[number]), [box(0.5, 0.02, 0.36), "#f4ecdc", 0, 0.62, 0.02, 0.32, 0, 0.5]]), glow: join([[cone(0.14, 0.4, 5), "#ffb03a", 0, 0.05, 1.28 + (kind % 3) * 0.12, 0], [cone(0.08, 0.26, 5), "#ff6a2a", 0, 0.24, 1.2 + (kind % 3) * 0.12, 0.06], [rod(0.07, 0.07, 0.03, 8), "#ff3a2a", 0, -0.2, 0.5, 0.26, 1.571]]) });
+const star = (kind: number): Relic => ({ shape: join([[ball(0.6, 0), "#1c1630", ROCK, 0, 0.1, 0, 0.3, kind, 0, 1.4, 0.4, 1.2], ...[0, 1, 2].map((i) => [cone(0.13, 0.7 + (i % 2) * 0.4, 4), "#3a3060", 0, Math.sin(i * 2.1 + kind) * 0.6, 0.35, Math.cos(i * 2.1 + kind) * 0.45, Math.cos(i * 2.1) * 0.4, 0, -Math.sin(i * 2.1) * 0.4] as Lumps[number])]), glow: join([[ball(0.26, 0), kind % 2 ? "#ffe9a0" : "#c8b0ff", 0, 0, 0.75, 0, 0.4, 0.7], ...Array.from({ length: 4 }, (_, i) => [cone(0.07, 0.42, 4), kind % 2 ? "#fff4d0" : "#e0d0ff", 0, Math.sin(i * 1.571) * 0.36, 0.75 + Math.cos(i * 1.571) * 0.36, 0, 0, 0, -i * 1.571] as Lumps[number])]) });
+const REALM_RELICS: Record<RealmId, (kind: number) => Relic> = { draft: outline, body: tooth, works: gears, upper: buoy, spore: shroom, court: files, hush: star };
+const MAKERS: Partial<Record<ZoneId, (kind: number) => Relic>> = { ...eachZone(({ id }) => REALM_RELICS[id]), hive: comb, cistern: mirror, trench: anemone, thunder: conductor, amber: kept, homestead: table, ribs: rib, brink: outline };
 const made = new Map<string, Relic>();
 export function relicOf(zone: ZoneId, kind: number): Relic | null {
   const maker = MAKERS[zone];
@@ -66,4 +81,5 @@ export function relicOf(zone: ZoneId, kind: number): Relic | null {
   return relic;
 }
 /** How each of these grounds is dyed. */
-export const GROUND_OF: Partial<Record<ZoneId, [number, number, number]>> = { hive: [1.3, 0.98, 0.56], cistern: [0.72, 1.04, 1.08], veins: [1.12, 0.84, 0.78], trench: [0.42, 0.68, 1.12], thunder: [0.84, 0.88, 1.06], amber: [1.16, 0.96, 0.66], ribs: [1.02, 0.95, 0.86], brink: [1.04, 0.98, 1.1] };
+const REALM_GROUND: Record<RealmId, [number, number, number]> = { draft: [1.12, 1.1, 1.16], body: [1.16, 0.62, 0.56], works: [1.24, 0.96, 0.56], upper: [0.74, 1.02, 1.3], spore: [0.62, 0.9, 1], court: [1.06, 0.72, 0.64], hush: [0.62, 0.54, 0.98] };
+export const GROUND_OF: Partial<Record<ZoneId, [number, number, number]>> = { ...eachZone(({ id }) => REALM_GROUND[id]), hive: [1.3, 0.98, 0.56], cistern: [0.72, 1.04, 1.08], veins: [1.12, 0.84, 0.78], trench: [0.42, 0.68, 1.12], thunder: [0.84, 0.88, 1.06], amber: [1.16, 0.96, 0.66], ribs: [1.02, 0.95, 0.86], brink: [1.04, 0.98, 1.1] };

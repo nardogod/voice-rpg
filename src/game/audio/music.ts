@@ -1,3 +1,4 @@
+import { partOfZone, realmOfZone, type RealmId } from "../content/realms";
 import { musicOutput } from "./sfx";
 import { TRACKS, parseChords, parseMelody, type Track, type TrackId, type Voice } from "./tracks";
 import type { ZoneId } from "../types";
@@ -223,7 +224,9 @@ if (typeof document !== "undefined") document.addEventListener("visibilitychange
 
 /** Newer lands borrow the song of the one they are most like. */
 const BORROWED = { farms: "meadows", lake: "meadows", hills: "forest", canyon: "desert", oasis: "mirage", icelake: "glacier", crater: "ashlands", wreck: "reef", sewers: "caves", deepmine: "mine", barrow: "crypt", icecave: "glacier", hive: "forest", cistern: "ruins", veins: "ashlands", trench: "reef", homeport: "lastport", thunder: "havoc", amber: "garden", homestead: "turned_vale", ribs: "citadel", brink: "turned_broken", den: "forest", foundry: "ashlands", chapel: "glacier", hold: "reef", hothouse: "garden", clocks: "belfry", observatory: "citadel", belly: "sanctum" } as const satisfies Partial<Record<ZoneId, TrackId>>;
-export const trackFor = (zone: ZoneId, boss: boolean): TrackId => (boss ? "boss" : zone in BORROWED ? BORROWED[zone as keyof typeof BORROWED] : (zone as Exclude<ZoneId, keyof typeof BORROWED>));
+/** The song of each realm: the port, the lands and the hall. */
+const REALM_SONGS: Record<RealmId, [port: TrackId, lands: TrackId, hall: TrackId]> = { draft: ["lastport", "glacier", "crypt"], body: ["mirage", "swamp", "sanctum"], works: ["greyport", "belfry", "mine"], upper: ["lastport", "reef", "garden"], spore: ["meadows", "forest", "turned_vale"], court: ["greyport", "ashlands", "citadel"], hush: ["turned_broken", "turned_eclipse", "sanctum"] };
+export const trackFor = (zone: ZoneId, boss: boolean): TrackId => (boss ? "boss" : realmOfZone(zone) ? REALM_SONGS[realmOfZone(zone)!.id][partOfZone(zone) === "port" ? 0 : partOfZone(zone) === "hall" ? 2 : 1] : zone in BORROWED ? BORROWED[zone as keyof typeof BORROWED] : (zone as TrackId));
 
 export function playMusic(id: TrackId | null): void {
   if (wanted === id) return;

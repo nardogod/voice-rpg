@@ -111,7 +111,7 @@ export function kit(player: PlayerState): (Art | null)[] {
 /** The spells of no trail: what was bought, and what a quest taught. */
 export function specials(player: PlayerState): [sold: Art | null, legend: Art | null, written: Art | null] {
   const { owned = [], worn = [] } = player.progress ?? {};
-  const pick = (slot: number) => { const id = worn.find((entry) => ARTS[entry]?.slot === slot && owned.includes(entry)); const own = id && variantOf(id, player.branch); return own && player.level >= opensAt(ARTS[own]) && (slot !== FORGED_SLOT || ARTS[own].branch === player.branch) ? ARTS[own] : null; };
+  const pick = (slot: number) => { const id = worn.find((entry) => ARTS[entry]?.slot === slot && owned.includes(entry)); const own = id && variantOf(id, player.branch); return own && player.level >= opensAt(ARTS[own]) && (slot !== FORGED_SLOT || ARTS[own].branch === player.branch) ? artFor(player, own) : null; };
   return [pick(SOLD_SLOT), pick(LEGEND_SLOT), pick(FORGED_SLOT)];
 }
 /** Learned, and on its key: one of each kind at a time. */

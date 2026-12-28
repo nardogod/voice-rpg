@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-hundred",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Até o nível 100", en: "Up to level 100" },
+    groups: [
+      {
+        title: { pt: "Sete reinos depois da Beira do Mundo", en: "Seven realms past the Brink" },
+        lines: {
+          pt: ["O nível máximo agora é 100. Cada reino cobre dez níveis e se chega de barco, falando com o capitão.", "31 a 40: O Rascunho. 41 a 50: O Corpo. 51 a 60: As Engrenagens. 61 a 70: O Mar de Cima.", "71 a 80: A Mata que Caça. 81 a 90: O Tribunal das Cinzas. 91 a 100: O Silêncio.", "Cada um tem uma cidade, três terras, um subterrâneo, 11 criaturas, um chefe de mundo e duas missões."],
+          en: ["The highest level is now 100. Each realm covers ten levels and is reached by ship, through the captain.", "31 to 40: The Draft. 41 to 50: The Body. 51 to 60: The Works. 61 to 70: The Upper Sea.", "71 to 80: The Hunting Wood. 81 to 90: The Court of Ashes. 91 to 100: The Silence.", "Each has a city, three lands, a hall below, 11 creatures, a world boss and two quests."],
+        },
+      },
+      {
+        title: { pt: "Equipamento", en: "Gear" },
+        lines: {
+          pt: ["Dois conjuntos completos por reino, para todas as classes: 308 peças novas.", "Cada peça cai de uma criatura só. Procure o nome dela na aba Itens.", "As armas e armaduras mais finas têm um bônus do reino.", "Dois degraus novos de coleta e oficina, e poções maiores para vidas maiores."],
+          en: ["Two whole wardrobes in each realm, for every calling: 308 new pieces.", "Each piece falls from a single creature. Look for its name in the Items tab.", "The finer weapons and armours carry a gift of their realm.", "Two new steps of gathering and workshop, and larger potions for larger lives."],
+        },
+      },
+      {
+        title: { pt: "Magias e habilidades", en: "Spells and skills" },
+        lines: {
+          pt: ["As magias da trilha agora vão até o grau 10. Os graus 6 a 10 abrem nos níveis 33, 43, 53, 63 e 73.", "As magias que você escreveu podem ser reescritas sete vezes, uma com o ingrediente de cada reino.", "Despertares: do nível 40 em diante, a cada dez níveis, escolha um de três. Fica em Habilidades, Atributos.", "Cada atributo passa de 15 e chega a 25 no nível 80."],
+          en: ["The spells of the trail now go up to rank 10. Ranks 6 to 10 open at levels 33, 43, 53, 63 and 73.", "The spells you wrote can be written again seven times, once with the ingredient of each realm.", "Awakenings: from level 40 on, every ten levels, choose one of three. They are in Skills, Attributes.", "Each attribute goes past 15 and reaches 25 at level 80."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-fifth",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "A Quinta Ilha", en: "The Fifth Isle" },

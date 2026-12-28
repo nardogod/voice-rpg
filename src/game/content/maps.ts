@@ -1,6 +1,7 @@
 import type { TileType } from "../types";
 import { DEPTH_ROOMS, type DepthRoom } from "./depths";
 import { GROWN, type GrownId } from "./grown";
+import { REALM_MAPS, type RealmPlace } from "./realmLand";
 
 /**
  * The hand-drawn places, one character for each tile. Where they lie and what grows between them is
@@ -935,4 +936,4 @@ function stretch(map: readonly string[]): string[] {
   }
   return out.map((row) => row.join(""));
 }
-export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...DEPTH_ROOMS, ...GROWN } as Record<keyof typeof DRAWN | DepthRoom | GrownId, string[]>;
+export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...DEPTH_ROOMS, ...GROWN, ...REALM_MAPS } as Record<keyof typeof DRAWN | DepthRoom | GrownId | RealmPlace, string[]>;

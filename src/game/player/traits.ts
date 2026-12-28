@@ -9,6 +9,8 @@ export interface Trait { id: TraitId; names: Record<Lang, string>; why: Record<L
 const t = (pt: string, en: string): Record<Lang, string> => ({ pt, en });
 /** The most points one of them takes: nobody can put everything in one place. */
 export const TRAIT_MOST = 15;
+/** Past level 30 one more for every five levels, up to 25. */
+export const traitMost = (level: number): number => Math.min(25, TRAIT_MOST + Math.max(0, Math.floor((level - 30) / 5)));
 export const TRAITS: Trait[] = [
   { id: "might", names: t("Força", "Strength"), why: t("Golpes mais pesados.", "Heavier blows."), gives: [{ kind: "basic", value: 2.5 }] },
   { id: "speed", names: t("Destreza", "Dexterity"), why: t("Ataca mais vezes e anda mais rápido.", "Strikes more often and walks faster."), gives: [{ kind: "speed", value: 1.5 }, { kind: "pace", value: 0.4 }] },
@@ -38,15 +40,21 @@ const SUITS: Record<BranchId, string[]> = { guardian: ["steady", "heavy"], berse
 export const buildsFor = (branch: BranchId): Build[] => [...BUILDS].sort((a, b) => (SUITS[branch].includes(b.id) ? 1 : 0) - (SUITS[branch].includes(a.id) ? 1 : 0) || SUITS[branch].indexOf(a.id) - SUITS[branch].indexOf(b.id));
 export const suits = (branch: BranchId, build: Build): boolean => SUITS[branch].includes(build.id);
 export function buildTraits(build: Build, points: number): Traits {
-  const first = Math.min(TRAIT_MOST, Math.ceil(points * 0.6));
-  const second = Math.min(TRAIT_MOST, points - first);
-  return Object.fromEntries([[build.first, first], [build.second, second]].filter(([, n]) => Number(n) > 0)) as Traits;
+  const most = traitMost(points + 1);
+  const first = Math.min(most, Math.ceil(points * 0.6));
+  const second = Math.min(most, points - first);
+  // What is left over goes to the others, the ones that help anybody first.
+  let left = points - first - second;
+  const rest = (["mind", "grit", "aim", "speed", "might"] as TraitId[]).filter((id) => id !== build.first && id !== build.second).map((id): [TraitId, number] => { const n = points <= 29 ? 0 : Math.min(most, left); left -= n; return [id, n]; });
+  return Object.fromEntries([[build.first, first], [build.second, second], ...rest].filter(([, n]) => Number(n) > 0)) as Traits;
 }
 
 export function setTraits(player: PlayerState, traits: Traits, inFight: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
   const pt = lang === "pt";
   const clean = sanitizeTraits(traits) ?? {};
   if (inFight) return { ok: false, player, message: pt ? "Termine a luta antes de mudar os atributos." : "Finish the fight before changing attributes." };
+  const most = traitMost(player.level);
+  if (Object.values(clean).some((n) => (n ?? 0) > most)) return { ok: false, player, message: pt ? `No nível ${player.level}, cada atributo vai até ${most}.` : `At level ${player.level} each attribute goes up to ${most}.` };
   if (sumOf(clean) > traitPoints(player)) return { ok: false, player, message: pt ? "Você não tem tantos pontos." : "You do not have that many points." };
   const { traits: _before, ...progress } = player.progress;
   const next = { ...player, progress: sumOf(clean) > 0 ? { ...progress, traits: clean } : progress };
@@ -55,6 +63,6 @@ export function setTraits(player: PlayerState, traits: Traits, inFight: boolean,
 }
 export function sanitizeTraits(raw: unknown): Traits | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const kept = Object.fromEntries(TRAITS.map(({ id }) => [id, Math.max(0, Math.min(TRAIT_MOST, Math.floor(Number((raw as Traits)[id]) || 0)))]).filter(([, n]) => Number(n) > 0)) as Traits;
+  const kept = Object.fromEntries(TRAITS.map(({ id }) => [id, Math.max(0, Math.min(25, Math.floor(Number((raw as Traits)[id]) || 0)))]).filter(([, n]) => Number(n) > 0)) as Traits;
   return Object.keys(kept).length > 0 ? kept : undefined;
 }

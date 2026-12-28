@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { MAP_H, MAP_W, VIEW_H, VIEW_W, hasSky, isRoom, isTurned } from "../content/data";
+import { MAP_H, MAP_W, VIEW_H, VIEW_W, hasSky, isRoom, isTurned, sheetOf } from "../content/data";
 import { daylight } from "../player/light";
 import { isOpenNow } from "../art/props";
 import { lens, rowsSeen, TILT } from "../art/lens";
@@ -12,7 +12,7 @@ import { Figure3, type Block, type Look } from "./figure";
 import { dressPlan, monsterPlan } from "./plans";
 import { Stand3 } from "./stand";
 import { thingOf } from "./things";
-import { BEYOND, SEA, parcel, type Parcel } from "./land";
+import { BEYOND, SEA, parcel, seaOf, type Parcel } from "./land";
 import { Magic } from "./magic";
 import { climateAt } from "../art/grim";
 import { PAINT, clock, heroAt, rimOf } from "./materials";
@@ -115,7 +115,7 @@ export class World3 {
     let made = 0;
     for (let row = north; row <= south; row += 1) for (let col = west; col <= east; col += 1) {
       const top = row * VIEW_H;
-      if (isRoom(middle) ? !isRoom(top) || col !== Math.floor((view.x + lens.w / 2) / VIEW_W) || row !== Math.floor(middle / VIEW_H) : isRoom(top) || isTurned(top) !== isTurned(middle)) continue;
+      if (isRoom(middle) ? !isRoom(top) || col !== Math.floor((view.x + lens.w / 2) / VIEW_W) || row !== Math.floor(middle / VIEW_H) : sheetOf(top) !== sheetOf(middle)) continue;
       const key = `${col},${row}`;
       let piece = this.parcels.get(key);
       if (!piece) {
@@ -259,7 +259,7 @@ export class World3 {
       if (light) { flare.color.set(light.color); flare.position.set(light.x, 1.4, light.y); flare.distance = light.radius * 1.6; }
     });
 
-    this.sea.material = isTurned(state.player.y) ? BEYOND : SEA;
+    this.sea.material = isTurned(state.player.y) ? BEYOND : seaOf(state.player.x, state.player.y);
     this.sea.visible = !isRoom(Math.round(state.player.y));
     this.sea.position.set(Math.round(cx), -0.28, Math.round(cz));
     const quake = magic.shake;

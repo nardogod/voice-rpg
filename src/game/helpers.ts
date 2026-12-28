@@ -1,3 +1,4 @@
+import { REALM_IDS, REALM_NAMES } from "./content/realms";
 import { DEPTHS, type DepthId } from "./content/depths";
 import { spellByPower } from "./voice/powerWords";
 import { createProgress } from "./player/progress";
@@ -64,7 +65,7 @@ export function isWalkable(tile: TileType): boolean {
 export const getZoneAt = zoneAt;
 export { inSight };
 
-const CITIES = new Set<ZoneId>(["village", "mirage", "greyport", "lastport", "homeport"]);
+const CITIES = new Set<ZoneId>(["village", "mirage", "greyport", "lastport", "homeport", ...REALM_IDS.map((id): ZoneId => `${id}_port`)]);
 /** Inside the walls of a city: no monsters, and the Depot, the market and the workshop at hand. */
 export function isCityZone(x: number, y: number): boolean {
   return CITIES.has(getZoneAt(x, y));
@@ -164,6 +165,7 @@ function withSlot(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef |
 }
 
 const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
+  ...REALM_NAMES,
   village: ["Vila Segura", "Safe Village"],
   mirage: ["Miragem", "Mirage"],
   greyport: ["Porto Cinza", "Greyport"],
@@ -381,6 +383,13 @@ export function isNearTile(px: number, py: number, target: TileType): boolean {
 
 /** The potion a quick button drinks: a strong one only when it would not go to waste. */
 export function quickPotion(player: PlayerState, restores: "healHp" | "healMana"): { item: ItemDef; qty: number } {
+  // Past level 30 there are two finer ones: the finest that would not go to waste, or the least of those at hand.
+  const rare = (restores === "healHp" ? ["nectar_health", "elixir_health"] : ["nectar_mana", "elixir_mana"]).map((id) => ITEMS[id]).filter((item) => inventoryQty(player.inventory, item.id) > 0);
+  const lost = restores === "healHp" ? player.maxHp - player.hp : player.maxMana - player.mana;
+  const fine = rare.find((item) => (item[restores] ?? 0) * 0.6 < lost);
+  const others = ["health", "mana"].map((what) => what)[restores === "healHp" ? 0 : 1];
+  const small = [`${others}_potion`, `strong_${others}_potion`, `great_${others}_potion`].reduce((sum, id) => sum + inventoryQty(player.inventory, id), 0);
+  if (rare.length > 0 && (fine || small === 0)) { const item = fine ?? rare[rare.length - 1]; return { item, qty: small + rare.reduce((sum, entry) => sum + inventoryQty(player.inventory, entry.id), 0) }; }
   const [plain, strong, great] = restores === "healHp" ? [ITEMS.health_potion, ITEMS.strong_health_potion, ITEMS.great_health_potion] : [ITEMS.mana_potion, ITEMS.strong_mana_potion, ITEMS.great_mana_potion];
   const missing = restores === "healHp" ? player.maxHp - player.hp : player.maxMana - player.mana;
   const plainQty = inventoryQty(player.inventory, plain.id);

@@ -1,7 +1,9 @@
 import { WORLD_LORDS } from "./depths";
 import type { TileType, ZoneId } from "../types";
-import { MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
+import { FAR_DEEP_Y, FAR_Y, MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
 import { MAPS } from "./maps";
+import { PORT_AT } from "./realmLand";
+import { REALMS, REALM_IDS, type RealmId } from "./realms";
 
 /**
  * Who lives in the world and what lies on its ground. The land itself is in atlas.ts and the places
@@ -10,7 +12,7 @@ import { MAPS } from "./maps";
 export * from "./atlas";
 
 export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina"
-  | "varga" | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
+  | "varga" | ElderId | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 
 export interface NpcDef {
   id: NpcId;
@@ -22,6 +24,9 @@ export interface NpcDef {
   y: number;
 }
 
+/** A tile of the port of a realm, as the port is drawn. */
+export const portSpot = (id: RealmId, x: number, y: number): { x: number; y: number } => at(`${id}_land`, PORT_AT.x + x, PORT_AT.y + y);
+export type ElderId = "lapis" | "amaro" | "tique" | "nuno" | "urze" | "salete" | "lia";
 export const NPCS: NpcDef[] = [
   { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 29, 23) },
   { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 42, 26) },
@@ -39,6 +44,7 @@ export const NPCS: NpcDef[] = [
   { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 32, 27).x, at("vale", 32, 27).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
+  ...REALMS.map(({ id, elder }): NpcDef => ({ id: elder.id as NpcId, name: elder.names[1], namePt: elder.names[0], aliases: elder.aliases, ...portSpot(id, 3, 4) })),
   // Whoever keeps a shop in the city stands in front of it: see shops.ts.
   { id: "duarte", name: "Duarte the Merchant", namePt: "Duarte, o Mercador", aliases: ["duarte", "mercador", "merchant"], ...at("vale", 25, 35) },
   { id: "livia", name: "Livia the Alchemist", namePt: "Lívia, a Alquimista", aliases: ["livia", "alquimista", "alchemist", "pocoes"], ...at("vale", 28, 35) },
@@ -61,7 +67,7 @@ export const spawn = (uid: string, templateId: string, place: PlaceId, x: number
 
 /** Where the grown lands may hold somebody, and the foot of each stair. */
 const FREE_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "dirt", "crypt_floor", "cave_floor"]);
-const STAIR_FEET = (["hive", "cistern", "veins", "trench"] as const).map((id) => { const corner = at(id, 0, 0); const row = MAPS[id].findIndex((line) => line.includes("<")); return { x: corner.x + MAPS[id][row].indexOf("<"), y: corner.y + row }; });
+const STAIR_FEET = (["hive", "cistern", "veins", "trench", ...REALM_IDS.map((id): PlaceId => `${id}_hall`)] as PlaceId[]).map((id) => { const corner = at(id, 0, 0); const row = MAPS[id].findIndex((line) => line.includes("<")); return { x: corner.x + MAPS[id][row].indexOf("<"), y: corner.y + row }; });
 /** Where whoever takes a stair comes out. */
 const LANDINGS = TILE_GRID.flatMap((row, y) => row.flatMap((tile, x) => { const end = tile.startsWith("stairs") ? stairsAt(x, y) : null; return end ? [end] : []; }));
 const WILD_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "crops"]);
@@ -97,6 +103,7 @@ const ROAMERS: Partial<Record<ZoneId, string[]>> = {
   homestead: ["empty_villager", "hungry_house"],
   ribs: ["marrow_hound", "rib_colossus"],
   brink: ["eraser", "unfinished_dragon"],
+  ...Object.fromEntries(REALMS.flatMap(({ id, beasts }) => (["one", "two", "three"] as const).map((part) => [`${id}_${part}`, beasts.filter((beast) => beast.part === part).map((beast) => beast.id)]))),
   turned_vale: ["echo_wolf", "echo_rat", "echo_goblin", "echo_troll", "echo_bear", "echo_orc", "echo_skeleton", "echo_giant_spider"],
   turned_mirage: ["echo_minotaur", "echo_bronze_scarab", "echo_dune_harpy", "echo_cyclops"],
   turned_eclipse: ["echo_ash_hound", "echo_rime_weaver", "echo_slag_giant"],
@@ -104,19 +111,22 @@ const ROAMERS: Partial<Record<ZoneId, string[]>> = {
 };
 /** Tiles from the middle of one territory to the next, and between two of the same one. */
 const APART = 15;
+/** Each realm is the whole hunt for ten levels: more live there. */
+const REALM_APART = 11;
 const KIN = 4;
 /** These keep to themselves; the rest live by twos and threes, beasts of a pack by fours. */
 const LONERS = new Set(["bear", "troll", "cyclops", "slag_giant", "frost_hydra", "bridge_ogre", "tide_serpent", "thorn_gardener", "bandaged_king", "echo_bear", "echo_troll", "echo_cyclops", "echo_slag_giant", "storm_ram", "amber_bear", "sap_golem", "hungry_house", "rib_colossus", "unfinished_dragon"]);
 const PACKS = new Set(["wolf", "goblin", "rat", "ash_hound", "echo_wolf", "echo_ash_hound", "echo_rat", "echo_goblin", "bolt_raptor", "marrow_hound"]);
-const CITY_OF = { vale: at("vale", 32, 23), mirage: at("mirage", 10, 8), eclipse: at("greyport", 10, 5), broken: at("lastport", 10, 5), fifth: at("homeport", 10, 5) };
+const CITY_OF = { vale: at("vale", 32, 23), mirage: at("mirage", 10, 8), eclipse: at("greyport", 10, 5), broken: at("lastport", 10, 5), fifth: at("homeport", 10, 5), ...(Object.fromEntries(REALMS.map(({ id }) => [id, portSpot(id, 12, 5)])) as Record<RealmId, { x: number; y: number }>) };
 const chess = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 function wildlife(settled: Spawn[]): Spawn[] {
   const placed: Spawn[] = [];
-  const free = (x: number, y: number) => [-1, 0, 1].every((j) => [-1, 0, 1].every((i) => WILD_GROUND.has(TILE_GRID[y + j]?.[x + i])));
+  // Some of the realms are paved from shore to shore.
+  const free = (x: number, y: number) => [-1, 0, 1].every((j) => [-1, 0, 1].every((i) => WILD_GROUND.has(TILE_GRID[y + j]?.[x + i]) || (y >= FAR_Y && TILE_GRID[y + j]?.[x + i] === "crypt_floor")));
   const land = new Map<ZoneId, { x: number; y: number }[]>();
   for (let y = 4; y < MAP_H - 4; y += 1) {
-    if (y >= WORLD_H - 4 && y < TURNED_Y + 4) continue;
+    if ((y >= WORLD_H - 4 && y < TURNED_Y + 4) || (y >= FAR_Y - 4 && y < FAR_Y + 4) || y >= FAR_DEEP_Y - 4) continue;
     for (let x = 4; x < MAP_W - 4; x += 1) {
       const zone = zoneAt(x, y);
       if (!(zone in ROAMERS) || !isWild(x, y) || !free(x, y)) continue;
@@ -130,7 +140,7 @@ function wildlife(settled: Spawn[]): Spawn[] {
     const spots = (land.get(zone) ?? []).sort((a, b) => dice(a.x, a.y, 41) - dice(b.x, b.y, 41));
     const chosen: { x: number; y: number }[] = [];
     for (const spot of spots) {
-      if (middles.some((other) => chess(other, spot) < APART) || settled.some((other) => chess(other, spot) < 7)) continue;
+      if (middles.some((other) => chess(other, spot) < (spot.y >= FAR_Y ? REALM_APART : APART)) || settled.some((other) => chess(other, spot) < 7)) continue;
       // Nobody waits right behind the gate of a city.
       if (NPCS.some((npc) => chess(npc, spot) < 6)) continue;
       chosen.push(spot);
@@ -410,6 +420,7 @@ const GROWN_LIFE: [place: PlaceId, many: number, kinds: string[], lord?: [uid: s
   ["cistern", 22, ["jade_frog", "mirror_eel", "well_drowned"], ["boss11", "cistern_keeper"]],
   ["veins", 20, ["magma_crab", "lava_wisp", "cinder_smith"], ["boss12", "core_worm"]],
   ["trench", 20, ["angler", "abyss_ray", "pressure_diver"], ["boss13", "the_bottom"]],
+  ...REALMS.map(({ id, beasts, boss }): (typeof GROWN_LIFE)[number] => [`${id}_hall`, 22, beasts.filter(({ part }) => part === "hall").map((beast) => beast.id), [`boss_${id}`, boss.id]]),
   ["thunder", 7, ["storm_ram", "bolt_raptor"]], ["amber", 6, ["amber_bear", "sap_golem"]], ["homestead", 8, ["empty_villager", "hungry_house"]], ["ribs", 7, ["marrow_hound", "rib_colossus"]], ["brink", 6, ["eraser", "unfinished_dragon"]],
 ];
 function peopled(): Spawn[] {

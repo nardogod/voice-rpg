@@ -1,9 +1,11 @@
 import { canCarry, overweightMessage } from "./capacity";
 import { goldFromStacks, spendGoldValue } from "./coins";
 import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
+import { REALMS } from "../content/realms";
+import { piecesOf } from "../content/realmGear";
 import { TRADES, levelAt, tradeSkill, tradeSkillXp } from "./gathering";
 import { MATERIALS } from "./progress";
-import { LINES, LINE_IDS, TIERS, TIER_NEEDS, TOOLS, TOOL_NAMES, bodyOf, lineOf, tierOf, toolCost } from "../content/tiers";
+import { MAX_TRADE_SKILL, LINES, LINE_IDS, TIERS, TIER_NEEDS, TOOLS, TOOL_NAMES, bodyOf, lineOf, tierOf, toolCost } from "../content/tiers";
 import { ITEMS } from "../content/data";
 import type { CraftId, ItemDef, Lang, MaterialId, PlayerState, TradeId } from "../types";
 import { gearFits, weaponAllowedFor } from "../combat/weapons";
@@ -28,8 +30,8 @@ type Pile = Partial<Record<MaterialId, number>>;
 /** Level inside a step: the bigger the piece, the more it asks of the hand. */
 const HARDER: Partial<Record<ItemDef["kind"], number>> = { helmet: 1, legs: 2, shield: 2, weapon: 3, armor: 4 };
 /** Experience for each refined piece, by step. Working it into gear is worth half as much again. */
-export const REFINE_XP = [10, 22, 50, 110, 220];
-export const REFINE_GOLD = [1, 3, 8, 18, 35];
+export const REFINE_XP = [10, 22, 50, 110, 220, 320, 450];
+export const REFINE_GOLD = [1, 3, 8, 18, 35, 60, 110];
 
 const charm = (itemId: string, needs: number, xp: number, gold: number, materials: Pile, qty = 1): Recipe => ({ itemId, qty, craft: "enchanting", needs, xp, gold, materials });
 /** Gear is made of the refined material of its own step (content/tiers.ts), plus what only monsters and dungeons leave. */
@@ -39,10 +41,12 @@ const gear = (ids: string[], gold: number, extra: Pile = {}): Recipe[] =>
     const body = bodyOf(item);
     const tier = tierOf(item);
     const pieces = Object.values(body).reduce((sum, qty) => sum + qty, 0);
-    const needs = tier === 0 ? 1 : TIER_NEEDS[tier] + (HARDER[item.kind] ?? 0) + ((item.minLevel ?? 1) >= 28 ? 3 : 0);
+    const needs = tier === 0 ? 1 : Math.min(MAX_TRADE_SKILL, TIER_NEEDS[tier] + (HARDER[item.kind] ?? 0) + (tier === 4 && (item.minLevel ?? 1) >= 28 ? 3 : 0));
     return { itemId, qty: 1, craft: LINES[lineOf(item)!].craft, needs, xp: Math.round(pieces * REFINE_XP[tier] * 1.5), gold, materials: { ...body, ...extra } };
   });
 
+/** The trophy each realm asks of the workshop. */
+const TROPHY_OF = ["bone", "claw", "gem", "venom", "horn"] as const;
 export const RECIPES: Recipe[] = [
   charm("health_potion", 1, 12, 12, { hide: 2 }, 2),
   charm("mana_potion", 1, 12, 12, { hide: 2 }, 2),
@@ -128,6 +132,12 @@ export const RECIPES: Recipe[] = [
   ...gear(["starwoven_robe"], 6000, { bone: 18, crest: 10 }),
   ...gear(["dawn_sword", "dawn_axe", "dawn_mace", "dawn_dagger"], 8000, { horn: 20, crest: 14 }),
   ...gear(["dawn_wand", "dawn_rod", "dawn_bow", "dawn_spear"], 8000, { bone: 20, crest: 14 }),
+  // The first wardrobe of each realm can be made as well as found; the finer one only falls.
+  ...REALMS.flatMap((realm, i) => piecesOf(realm, "low").filter((id) => !id.endsWith("_ring")).map((id) => gear([id], realm.from * (/_(plate|leather|cloth)_/.test(id) ? 160 : 260), { crest: 4 + i * 2, [TROPHY_OF[i % TROPHY_OF.length]]: 14 + i * 3 })[0])),
+  charm("elixir_health", 34, 260, 420, { warmhide: 3, venom: 2 }, 2),
+  charm("elixir_mana", 34, 260, 420, { veinfiber: 3, gem: 2 }, 2),
+  charm("nectar_health", 45, 480, 900, { stormhide: 3, claw: 3 }, 2),
+  charm("nectar_mana", 45, 480, 900, { ashfiber: 3, bone: 3 }, 2),
   charm("dawn_ring", 30, 3000, 7000, { blackore: 60, gem: 24, bone: 24, crest: 12 }),
 ];
 

@@ -1,5 +1,6 @@
 import { treasureWorth } from "../adventure/grades";
 import { traitSum } from "./traits";
+import { awakeSum } from "./awaken";
 import { MASTERS, TALENTS, type Pair } from "./talents";
 import { STYLES } from "../battle/arts";
 import { BRANCHES } from "../content/branches";
@@ -150,7 +151,7 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
       if (pick !== null && pair[pick].kind === kind) sum += pair[pick].value * (tier === BOTH.length && level >= MAX_MASTERY ? LEGEND : 1);
     });
   }
-  sum += traitSum(player, kind);
+  sum += traitSum(player, kind) + awakeSum(player, kind);
   for (const gift of wornGifts(player)) if (gift.kind === kind) sum += gift.value;
   return Math.round(sum * 100) / 100;
 }

@@ -1,6 +1,6 @@
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
-import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, STYLES, specialOf, trailArts } from "../../game/battle/arts";
+import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
 import { aimAt, cast, nextTarget, type Happening } from "../../game/battle/engine";
 import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, rankOf, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
@@ -88,6 +88,7 @@ export function rankArt(ctx: ActionContext, id: string): GameState {
   if (!art || !kit(prev.player).some((entry) => entry?.id === id)) return no(ctx, "Essa magia ainda não é sua.", "That spell is not yours yet.");
   const rank = rankOf(prev.player, id);
   if (rank >= MAX_RANK) return no(ctx, `${art.name} já está no máximo.`, `${art.name} is already at its best.`);
+  if (prev.player.level < RANK_OPENS[rank]) return no(ctx, `O grau ${rank + 1} abre no nível ${RANK_OPENS[rank]}.`, `Rank ${rank + 1} opens at level ${RANK_OPENS[rank]}.`);
   const cost = RANK_COST[rank];
   if (artPoints(prev.player).left < cost) return no(ctx, cost > 1 ? `Este passo custa ${cost} pontos. Suba de nível para ganhar mais.` : "Sem pontos. Você ganha um por nível.", cost > 1 ? `This step costs ${cost} points. Level up to earn more.` : "No points left. You earn one a level.");
   const player = { ...prev.player, progress: { ...prev.player.progress, ranks: { ...prev.player.progress.ranks, [id]: rank + 1 } } };

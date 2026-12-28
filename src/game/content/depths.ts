@@ -1,4 +1,7 @@
 import { KIN_LOOK } from "./creatures5";
+import { REALM_LOOK, strengthAt } from "./creatures6";
+import { LORD_AT } from "./realmLand";
+import { REALMS } from "./realms";
 import type { DamageElement, Lang, MaterialId, MonsterWit } from "../types";
 
 /**
@@ -11,7 +14,7 @@ const t = (pt: string, en: string): Text => ({ pt, en });
 export type DepthId = "den" | "foundry" | "chapel" | "hold" | "hothouse" | "clocks" | "observatory" | "belly";
 type Element = DamageElement;
 export interface Lord {
-  id: string; of: string; names: [pt: string, en: string]; level: number; hp: number; atk: [number, number]; xp: number; gold: [number, number];
+  id: string; of: string; /** The body it has where bodies are carved, when it is another one. */ as?: string; names: [pt: string, en: string]; level: number; hp: number; atk: [number, number]; xp: number; gold: [number, number];
   wits: MonsterWit[]; weak: Element[]; resist?: Element[]; magic: [pt: string, en: string, element: Element]; colors: [string, string]; lore: [pt: string, en: string]; size: number;
 }
 export interface Depth {
@@ -118,14 +121,19 @@ export const WORLD_LORDS: WorldLord[] = [
     id: "bone_leviathan", of: "tide_serpent", names: ["Leviatã de Osso", "The Bone Leviathan"], level: 25, hp: 8800, atk: [52, 63], xp: 13000, gold: [2400, 3400], wits: ["swift", "charge", "sap"], weak: ["energy", "holy"], resist: ["ice", "death"], magic: ["Maré que Volta", "The Returning Tide", "ice"], colors: ["#e8e0d0", "#6affe0"], lore: ["Morreu quando o mar foi embora. O corpo não ficou sabendo, e continua procurando água.", "It died when the sea left. The body was never told, and goes on looking for water."], size: 1.7 },
   { uid: "lord_fifth", place: "brink", at: [14, 9], hours: 6, treasure: { id: "own_name", names: ["O Seu Nome", "Your Own Name"], power: 40, resist: { fire: 10, ice: 10, energy: 10, earth: 10, death: 20 }, gifts: [["spell", 6], ["crit", 6], ["guard", 4]], palette: ["#ffffff", "#c83a5a", "#ffe9b0"] },
     id: "missing_name", of: "last_confessor", names: ["O Nome que Falta", "The Missing Name"], level: 30, hp: 11500, atk: [58, 70], xp: 19000, gold: [3600, 5000], wits: ["mute", "dispel", "summon"], weak: ["holy", "physical"], resist: ["death", "energy"], magic: ["Riscar", "Strike Out", "death"], colors: ["#f4f0ff", "#ff2a4a"], lore: ["A lista tinha quatrocentos e doze nomes. Ele é o quatrocentos e treze, e ninguém quis escrevê-lo.", "The list had four hundred and twelve names. He is the four hundred and thirteenth, and nobody would write him down."], size: 1.7 },
+  // One at the far end of each realm.
+  ...REALMS.map(({ id, element, lord }): WorldLord => ({
+    uid: `lord_${id}`, place: `${id}_land`, at: [LORD_AT.x, LORD_AT.y], hours: 6, id: lord.id, of: lord.of, ...(lord.as ? { as: lord.as } : {}), names: [...lord.names], level: lord.level, ...strengthAt(lord.level, "lord"), wits: lord.wits, weak: lord.weak, resist: lord.resist, magic: [...lord.magic], colors: lord.colors, lore: [...lord.lore], size: lord.size,
+    treasure: { id: `${id}_treasure`, names: [...lord.charm], power: Math.round(42 * (lord.level / 30) ** 0.8), resist: { [element]: 20, death: 14, fire: 12, ice: 12 }, gifts: lord.gifts, palette: [lord.colors[0], "#3a2a4a", lord.colors[1]] },
+  })),
 ];
 /** Every treasure there is, and the level it asks for. */
 export const TREASURES = [...DEPTHS.map(({ treasure, level }) => ({ ...treasure, level })), ...WORLD_LORDS.map(({ treasure, level }) => ({ ...treasure, level }))];
 export const LORDS: Lord[] = [...DEPTHS.map(({ lord }) => lord), ...WORLD_LORDS];
 /** Whose shape each of them has. */
-export const KIN_OF: Record<string, string> = { ...Object.fromEntries(LORDS.map(({ id, of }) => [id, of])), ...Object.fromEntries(Object.entries(KIN_LOOK).map(([id, { of }]) => [id, of])) };
+export const KIN_OF: Record<string, string> = { ...Object.fromEntries(LORDS.map(({ id, of }) => [id, of])), ...Object.fromEntries(Object.entries({ ...KIN_LOOK, ...REALM_LOOK }).map(([id, { of }]) => [id, of])) };
 /** The size and the colours it puts on that shape. */
-export const lookById = (id: string): Pick<Lord, "of" | "size" | "colors"> | undefined => lordById(id) ?? KIN_LOOK[id];
+export const lookById = (id: string): Pick<Lord, "of" | "as" | "size" | "colors"> | undefined => lordById(id) ?? KIN_LOOK[id] ?? REALM_LOOK[id];
 export const lordById = (id: string): Lord | undefined => LORDS.find((lord) => lord.id === id);
 
 // ---------------------------------------------------------------- the rooms
