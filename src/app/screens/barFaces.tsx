@@ -11,14 +11,13 @@ import { TAUNT_MANA_COST } from "../../game/combat/coop";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
 import { PARTY_SPELLS } from "../../game/content/partySpells";
-import { inventoryQty, quickPotion } from "../../game/helpers";
+import { inventoryQty, potionWait, quickPotion } from "../../game/helpers";
 import { artOf } from "../../game/player/hotbar";
 import { activeLight, minutesLeft } from "../../game/player/light";
 import { POWER_WORDS, wordsFor } from "../../game/voice/powerWords";
 import { mouseSpot } from "../pointer";
 import type { App } from "../useGame";
 
-const POTION_WAIT = 3000;
 const KINDS = { strike: { pt: "Ataque", en: "Attack" }, heal: { pt: "Cura", en: "Heal" }, guard: { pt: "Defesa", en: "Defence" }, boost: { pt: "Reforço", en: "Boost" } } as const;
 const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.aegis || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || fx.flow || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
 export interface Face {
@@ -68,7 +67,7 @@ export function useFaces(app: App) {
       if (potion) {
         const { item, qty } = quickPotion(player, potion);
         const left = Math.max(0, sip - now);
-        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / POTION_WAIT, hint: [pt ? item.namePt : item.name, `${pt ? "Você tem" : "You have"} ${qty}`], use: () => drink(potion) };
+        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / (battleOf(game).sipWait ?? 4000), hint: [pt ? item.namePt : item.name, `${pt ? "Você tem" : "You have"} ${qty} · ${pt ? "espera" : "wait"} ${(potionWait(item) / 1000).toLocaleString(pt ? "pt-BR" : "en")} s`], use: () => drink(potion) };
       }
       if (id === "torch") {
         const light = activeLight(player, now);

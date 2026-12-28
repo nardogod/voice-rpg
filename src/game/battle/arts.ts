@@ -157,7 +157,7 @@ const LIST: Art[] = [
   art("naturalist", 1, 1, "Bramido", "around", 3.2, 1.1, 7, { weak: 1 }, "#e0a050", "earth", "Um urro que fere e enfraquece quem está em volta.", "A roar that wounds and weakens everybody around."),
   art("naturalist", 1, 2, "Corvos", "zone", 2.2, 0.24, 9, { kin: 1, hold: 6, aim: 1, roam: 2.4 }, "#8a7ab8", "earth", "Um bando de corvos persegue e bica por 6 segundos. Cada fera sua ao lado deixa mais forte.", "A flock of ravens hunts and pecks for 6 seconds. Every beast of yours makes it stronger."),
   art("naturalist", 2, 0, "Casca", "self", 0, 0, 11, { reflect: 5 }, "#a87446", "earth", "Casca de espinhos: quem bate se fura.", "Bark of thorns: whoever hits you is pricked."),
-  art("naturalist", 2, 1, "Ursa", "self", 0, 0, 26, { form: "bear", lasts: 9, heal: 0.08 }, "#c08a52", "earth", "Vira urso por 9 segundos: cura um pouco, sofre 30% menos e a patada é pesada.", "Turns into a bear for 9 seconds: heals a little, suffers 30% less and the paw is heavy."),
+  art("naturalist", 2, 1, "Ursa", "self", 0, 0, 26, { form: "bear", lasts: 9 }, "#c08a52", "earth", "Vira urso por 9 segundos: sofre 30% menos e a patada é pesada.", "Turns into a bear for 9 seconds: suffers 30% less and the paw is heavy."),
   art("naturalist", 2, 2, "Totem", "ally", 0, 0.15, 26, { pet: "bear", n: 1 }, "#d8a86a", "earth", "Um urso fica na frente e segura os monstros até cair. É o aliado com mais vida.", "A bear stands ahead and holds the monsters until it falls. No ally has more health."),
   art("naturalist", 3, 0, "Primavera", "around", 4.2, 1.8, 32, { heal: 0.35 }, "#ff8fa8", "earth", "Tudo floresce: fere eles e cura você.", "Everything blooms: hurts them and heals you."),
   art("naturalist", 3, 1, "Estouro", "line", 7, 2.7, 28, { stun: 1.2 }, "#c89a6a", "earth", "Uma manada inteira passa por cima de tudo à frente.", "A whole herd runs over everything ahead."),
@@ -257,7 +257,7 @@ const LIST: Art[] = [
   art("naturalist", 6, 1, "Cervo", "self", 0, 0, 30, { form: "stag", lasts: 7, regen: 4, haste: 3 }, "#a8f0ff", "earth", "Vira cervo por 7 segundos: a vida volta e ninguém o alcança.", "Turns into a stag for 7 seconds: health comes back and nobody catches it."),
   art("naturalist", 6, 2, "Laço", "self", 0, 0, 16, { bond: 0.4, rage: 5, heal: 0.08 }, "#ffd06a", "earth", "Você e as feras viram um só: cura, todos batem 50% mais, e elas recuperam 40% da vida.", "You and the beasts are one: heals, all hit 50% harder, and they get 40% of their health back."),
   art("naturalist", 7, 0, "Espinheiro", "around", 4.4, 3.4, 48, { dot: 2, root: 1.5 }, "#5aa83a", "earth", "Um mar de espinhos em volta de você.", "A sea of thorns around you."),
-  art("naturalist", 7, 1, "Quimera", "self", 0, 0, 60, { form: "chimera", lasts: 14, heal: 0.15 }, "#b06aff", "earth", "Vira a fera de todas as feras por 14 segundos: bate 40% mais, sofre 30% menos e cada mordida pega todos em volta.", "Turns into the beast of all beasts for 14 seconds: hits 40% harder, suffers 30% less, and each bite takes everybody around."),
+  art("naturalist", 7, 1, "Quimera", "self", 0, 0, 60, { form: "chimera", lasts: 14 }, "#b06aff", "earth", "Vira a fera de todas as feras por 14 segundos: bate 40% mais, sofre 30% menos e cada mordida pega todos em volta.", "Turns into the beast of all beasts for 14 seconds: hits 40% harder, suffers 30% less, and each bite takes everybody around."),
   art("naturalist", 7, 2, "Alfa", "ally", 0, 0.15, 50, { pet: "bear", n: 3 }, "#e8b87a", "earth", "Três ursos enormes atendem ao chamado e ficam até cair.", "Three huge bears answer the call and stay until they fall."),
   art("assassin", 4, 0, "Víbora", "chain", 6, 0.6, 5, { n: 3, dot: 1.5 }, "#8ade3a", "earth", "Uma cobra de veneno morde três.", "A snake of poison bites three."),
   art("assassin", 4, 1, "Cutilada", "one", 1.7, 1.4, 5, { blind: 1 }, "#b080ff", "death", "Corte nos olhos: ele erra por um instante.", "A cut at the eyes: it misses for a moment."),
@@ -288,6 +288,9 @@ const LIST: Art[] = [
 export const HEAL_SLOT = 8;
 /** The heal everybody has. It keeps its own time, so healing never costs an attack. */
 export const VITA: Art = { id: "vita", branch: null, slot: HEAL_SLOT, pick: 0, name: "Vita", shape: "self", reach: 0, power: 0, wait: 6, fx: { heal: 0.24 }, color: "#6fe08a", element: "holy", text: { pt: "Cura. Forte em magos e curandeiros. Nas outras classes, só ajuda até o nível 8: depois, leve poções.", en: "Heals. Strong for mages and healers. For the other callings it only helps until level 8: after that, carry potions." } };
+/** Only healers have it at hand all the time. The others wait ten seconds: spent too soon, it is missing when it matters. */
+const RARE_VITA: Art = { ...VITA, wait: 10, fx: { heal: 0.3 } };
+export const vitaOf = (branch: BranchId): Art => (branch === "classic" || branch === "naturalist" ? VITA : RARE_VITA);
 
 // ---------------------------------------------------------------- spells of no trail
 export { FORGED_SLOT };
@@ -350,7 +353,7 @@ const ranked = new Map<string, Art>();
 /** The same spell grown by its points: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
 export function grown(art: Art, rank: number): Art {
   if (rank <= 1) return art;
-  const key = `${art.id}:${rank}`;
+  const key = `${art.id}:${rank}:${art.wait}`;
   let out = ranked.get(key);
   if (!out) {
     // The steps past the fifth are worth half as much each, and no longer shorten the wait.

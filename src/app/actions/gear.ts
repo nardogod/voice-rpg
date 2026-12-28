@@ -1,7 +1,7 @@
 import { crawl } from "./travel";
 import { dungeonOf } from "../../game/adventure/crawl";
 import { battleOf } from "../../game/battle/state";
-import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, removeInventoryItem, slotForItem } from "../../game/helpers";
+import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, potionWait, removeInventoryItem, slotForItem } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
 import type { GameState, MaterialId, PlayerState } from "../../game/types";
@@ -142,7 +142,7 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
       nextLogId: ctx.logId,
     };
   }
-  // One bottle every two seconds.
+  // One bottle at a time, and the finer ones go down sooner.
   const sip = battleOf(prev).sip - Date.now();
   if (found.item.kind === "consumable" && !found.item.light && sip > 0) {
     ctx.spoken = curLang === "pt" ? "Espere um instante para beber outra." : "Wait a moment before the next one.";
@@ -211,7 +211,7 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
   return {
     ...prev,
     player: nextPlayer,
-    battle: { ...battleOf(prev), sip: Date.now() + 3000 },
+    battle: { ...battleOf(prev), sip: Date.now() + potionWait(found.item), sipWait: potionWait(found.item) },
     logs,
     nextLogId: ctx.logId,
   };

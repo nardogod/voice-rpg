@@ -1,4 +1,4 @@
-import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, VITA, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
+import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
 import { wayFor } from "../battle/ways";
 import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { shapeName } from "../battle/look";
@@ -47,7 +47,7 @@ export function ArtBook({ player, lang, fighting, onPick, onRank, onReset }: { p
         <button type="button" className="btn btn-compact" data-testid="art-reset" disabled={fighting || left === all} onClick={onReset}>{pt ? "Devolver pontos" : "Take points back"}</button>
       </div>
       <div className="art-choices">
-        {[...trailArts(player.branch, trail), VITA].map((base, i) => {
+        {[...trailArts(player.branch, trail), vitaOf(player.branch)].map((base, i) => {
           const rank = rankOf(player, base.id);
           const art = grown(base, rank);
           const shut = player.level < opensAt(base);

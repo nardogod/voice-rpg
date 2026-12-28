@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-timing",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "A hora certa de se curar", en: "The right time to heal" },
+    groups: [
+      {
+        title: { pt: "Cura", en: "Healing" },
+        lines: {
+          pt: ["Vita agora espera 10 segundos e cura mais de uma vez. Gaste cedo demais e ela falta na hora ruim.", "Curandeiro e Naturalista vivem de curar: neles a espera continua em 6 segundos.", "Quanto melhor a poção, antes se bebe a próxima: 4 segundos na simples, 3,5 na forte, 3 na suprema, 2,5 no elixir e 2 no néctar.", "Urso e Quimera, do Naturalista, não curam mais. Seguem dando força e resistência."],
+          en: ["Vita now takes 10 seconds to come back and heals more at once. Spend it too soon and it is missing when it matters.", "Healer and Naturalist live by healing: for them the wait is still 6 seconds.", "The better the potion, the sooner the next one: 4 seconds for the plain, 3.5 strong, 3 great, 2.5 elixir and 2 nectar.", "Bear and Chimera, of the Naturalist, no longer heal. They still give strength and toughness."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-harder",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Mais perigo, e poções que importam", en: "More danger, and potions that matter" },

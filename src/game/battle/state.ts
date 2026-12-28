@@ -2,7 +2,7 @@ import type { Act } from "./acts";
 import type { Tempo } from "./tempo";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
-import { ARTS, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, type Art, type Form, type FormId } from "./arts";
+import { ARTS, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
 import type { GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
@@ -67,6 +67,8 @@ export interface Battle {
   swing: number;
   step: number;
   sip: number;
+  /** How long the last bottle asked for in all, for the button to fill by. */
+  sipWait?: number;
   buffs: Partial<Record<Buff, number>>;
   curses: Partial<Record<Curse, number>>;
   dot?: Wound;
@@ -103,7 +105,7 @@ export const lasts = (moment: number | undefined, now: number): boolean => momen
 export const trailOf = (player: PlayerState): number => player.progress?.arts?.[0] ?? 0;
 export const rankOf = (player: PlayerState, id: string): number => Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[id] ?? 1));
 /** A spell as this character casts it, with the points put into it. */
-export const artFor = (player: PlayerState, id: string): Art => grown(ARTS[id], rankOf(player, id));
+export const artFor = (player: PlayerState, id: string): Art => grown(id === "vita" ? vitaOf(player.branch) : ARTS[id], rankOf(player, id));
 /** The nine keys of the bar, or null while the place is still shut. */
 export function kit(player: PlayerState): (Art | null)[] {
   return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) ? artFor(player, art.id) : null));

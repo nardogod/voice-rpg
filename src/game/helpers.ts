@@ -381,6 +381,11 @@ export function isNearTile(px: number, py: number, target: TileType): boolean {
   return false;
 }
 
+/** The finer the potion, the sooner the next one goes down: four seconds after the plainest, two after a nectar. */
+export function potionWait(item: ItemDef): number {
+  if (!item.healHp && !item.healMana) return 2500;
+  return item.id.startsWith("nectar_") ? 2000 : item.id.startsWith("elixir_") ? 2500 : item.id.startsWith("great_") ? 3000 : item.id.startsWith("strong_") ? 3500 : 4000;
+}
 /** The potion a quick button drinks: a strong one only when it would not go to waste. */
 export function quickPotion(player: PlayerState, restores: "healHp" | "healMana"): { item: ItemDef; qty: number } {
   // Past level 30 there are two finer ones: the finest that would not go to waste, or the least of those at hand.

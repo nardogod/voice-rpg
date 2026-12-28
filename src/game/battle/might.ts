@@ -65,7 +65,7 @@ const CASTERS = new Set<BranchId>(["elemental", "curse", "classic", "naturalist"
  * know only the first word of it: a handful of health that matters until level eight or so, and then potions do the work.
  */
 export const vitaShare = (player: PlayerState, art: { fx: { heal?: number } }): number =>
-  (CASTERS.has(player.branch) ? art.fx.heal ?? 0 : ((art.fx.heal ?? 0) / 0.24) * Math.min(0.22, Math.min(12, 7.5 + player.level * 0.5) / player.maxHp));
+  (CASTERS.has(player.branch) ? art.fx.heal ?? 0 : ((art.fx.heal ?? 0) / 0.3) * Math.min(0.24, Math.min(14, 9 + player.level * 0.6) / player.maxHp));
 
 const strengths = new WeakMap<PlayerState, number>();
 /** One second of plain work. */
