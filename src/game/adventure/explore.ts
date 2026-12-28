@@ -1,5 +1,8 @@
 import { MAP_H, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, dice, isWild, sheetOf, sizeOf, stairsAt } from "../content/data";
 import { PAGES } from "../content/pages";
+import { at as spotOf } from "../content/world";
+import { REALMS, type RealmId } from "../content/realms";
+import { LAND_H, LAND_W } from "../content/realmLand";
 import { goldFromStacks, spendGoldValue, addGoldValue } from "../player/coins";
 import { GATHER_NODES, levelAt } from "../player/gathering";
 import { ownedMaterial, spendMaterials } from "../player/materials";
@@ -54,7 +57,7 @@ function open(seen: Uint8Array, x: number, y: number, wide: number, high: number
 
 // ---------------------------------------------------------------- lands
 
-export type AreaId = Exclude<(typeof REGIONS)[number]["id"], "dock_vale" | "dock_mirage">;
+export type AreaId = Exclude<(typeof REGIONS)[number]["id"], "dock_vale" | "dock_mirage"> | `${RealmId}_land`;
 export interface Area { id: AreaId; name: Record<Lang, string>; level: number; isle: string; /** Its squares on the map. */ squares: number[] }
 const nearestArea = (x: number, y: number): AreaId => {
   let [best, least]: [string, number] = [REGIONS[0].id, Infinity];
@@ -79,6 +82,20 @@ export const AREAS_OF_MAP: Area[] = REGIONS.filter((region) => !region.id.starts
   id: region.id as AreaId, isle: region.isle, level: Math.max(1, parseInt(region.level, 10) || 1),
   name: { pt: region.id === "vale" ? "Vila Segura" : region.namePt, en: region.id === "vale" ? "Safe Village" : region.name }, squares: squares.get(region.id as AreaId) ?? [],
 }));
+// Past the Brink each realm is a single sheet, so it is drawn, sold and walked as one land.
+for (const { id, names, from } of REALMS) {
+  const corner = spotOf(`${id}_land`, 0, 0);
+  const own: number[] = [];
+  for (let row = Math.floor(corner.y / CELL); row * CELL < corner.y + LAND_H; row += 1) for (let col = Math.floor(corner.x / CELL); col * CELL < corner.x + LAND_W; col += 1) {
+    let land = 0;
+    for (let j = 0; j < CELL; j += 1) for (let i = 0; i < CELL; i += 1) {
+      const [x, y] = [col * CELL + i, row * CELL + j];
+      if (x >= corner.x && x < corner.x + LAND_W && y >= corner.y && y < corner.y + LAND_H && TILE_GRID[y]?.[x] !== "water") land += 1;
+    }
+    if (land >= 10) own.push(row * COLS + col);
+  }
+  AREAS_OF_MAP.push({ id: `${id}_land`, isle: id, level: from, name: { pt: names[0], en: names[1] }, squares: own });
+}
 export const areaById = (id: string): Area | undefined => AREAS_OF_MAP.find((area) => area.id === id);
 /** From 0 to 1. */
 export function shareSeen(player: Pick<PlayerState, "progress">, area: Area): number {
@@ -176,7 +193,7 @@ function hide(prefix: string, area: Area, count: number, salt: number, taken: Fi
   taken.push(...out);
   return out;
 }
-const OPEN_LANDS = AREAS_OF_MAP.filter((area) => !["mine", "lair", "crypt", "sanctum", "citadel", "caves"].includes(area.id));
+const OPEN_LANDS = AREAS_OF_MAP.filter((area) => !["mine", "lair", "crypt", "sanctum", "citadel", "caves"].includes(area.id) && !area.id.endsWith("_land"));
 const taken: Find[] = [];
 /** From up there one sees far. */
 export const LOOKOUTS: Find[] = OPEN_LANDS.flatMap((area) => hide("tower", area, 1, 51, taken));
@@ -227,7 +244,7 @@ export function lookAround(player: PlayerState, lang: Lang): Step | null {
   }
   if (fresh === 0 && lines.length === 0) return null;
   // Only the open land teaches something, and it teaches Cartography: caves and rooms are walked again and again.
-  if (layer(y) !== 0 || !player.progress.charted) fresh = 0;
+  if (![0, 4].includes(layer(y)) || !player.progress.charted) fresh = 0;
   const { level } = chartSkill(player);
   next = learn({ ...next, progress: { ...next.progress, charted: write(seen) } }, (player.progress.charted ? fresh * 4 : 0) + (tower ? 60 : 0));
   if (chartSkill(next).level > level) lines.push(pt ? `Cartografia subiu para ${chartSkill(next).level}!` : `Cartography is now ${chartSkill(next).level}!`);

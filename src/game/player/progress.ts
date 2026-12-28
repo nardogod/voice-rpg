@@ -303,7 +303,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(sanitizeBar(source.bar) ? { bar: sanitizeBar(source.bar) } : {}),
     ...(typeof source.charted === "string" && /^[\w-]{0,2000}$/.test(source.charted) ? { charted: source.charted } : {}),
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
-    ...(names(source.drawn, 40).length > 0 ? { drawn: names(source.drawn, 40) } : {}),
+    ...(names(source.drawn, 60).length > 0 ? { drawn: names(source.drawn, 60) } : {}),
     ...(names(source.found, 200).length > 0 ? { found: names(source.found, 200) } : {}),
     ...(source.pieces ? { pieces: count(source.pieces, 9) } : {}),
     ...(typeof source.riddle === "string" ? { riddle: source.riddle.slice(0, 40) } : {}),
