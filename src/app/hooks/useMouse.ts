@@ -18,7 +18,7 @@ import { unlockAudio } from "../../game/audio/sfx";
 import { stepMs } from "../../game/player/pace";
 import type { Direction } from "../../game/types";
 import { pointAt } from "../pointer";
-import { windowInTheWay } from "./useWide";
+import { isHand, windowInTheWay } from "./useWide";
 import type { State } from "./useGameState";
 import type { Walking } from "./useWalking";
 
@@ -55,7 +55,7 @@ export function useMouse(app: State & Walking) {
     const [x, y] = [view.x + col, view.y + row];
     // Bodies stand up in the 2.5D picture: a click on the chest of a monster is a click on the monster.
     if (lens.deep) {
-      const near = gameRef.current.monsters.map((m) => ({ m, dx: Math.abs(m.x + 0.5 - x), up: m.y + 0.95 - y })).filter(({ dx, up }) => dx < 0.6 && up > -0.2 && up < 1.7).sort((a, b) => a.dx + Math.abs(a.up - 0.6) - b.dx - Math.abs(b.up - 0.6))[0];
+      const near = gameRef.current.monsters.map((m) => ({ m, dx: Math.abs(m.x + 0.5 - x), up: m.y + 0.95 - y })).filter(({ dx, up }) => dx < (isHand() ? 0.95 : 0.6) && up > (isHand() ? -0.5 : -0.2) && up < 1.7).sort((a, b) => a.dx + Math.abs(a.up - 0.6) - b.dx - Math.abs(b.up - 0.6))[0];
       if (near) return { x: near.m.x, y: near.m.y };
     }
     return { x: Math.floor(x), y: Math.floor(y) };
@@ -107,7 +107,9 @@ export function useMouse(app: State & Walking) {
   };
 
   const onStrike = (e: PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    if (e.pointerType === "mouse" && e.button === 0) strikeAt(e);
+  };
+  const strikeAt = (e: MouseEvent<HTMLElement>) => {
     const tile = tileOf(e);
     if (!tile) return;
     unlockAudio();
@@ -225,5 +227,10 @@ export function useMouse(app: State & Walking) {
     return () => { window.clearInterval(timer); window.removeEventListener("keydown", stop); choose({ friend: null, follow: null }); };
   }, []);
 
-  return { pointed, walkTo, onPoint, onStrike, onTap, onMenu, clearPoint: () => { pointAt(null); setPointed(null); } };
+  /** With the phone on its side a tap does what a click does. Friends open their card, which has more to offer than a click. */
+  const tapAt = (clientX: number, clientY: number) => {
+    const stage = document.querySelector<HTMLElement>("[data-testid=world-stage]");
+    if (stage) strikeAt({ currentTarget: stage, clientX, clientY } as MouseEvent<HTMLElement>);
+  };
+  return { pointed, tapAt, walkTo, onPoint, onStrike, onTap, onMenu, clearPoint: () => { pointAt(null); setPointed(null); } };
 }

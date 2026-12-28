@@ -1,5 +1,5 @@
 import { TibiaHud } from "../../game/ui/TibiaHud";
-import { useWide } from "../hooks/useWide";
+import { useHand, useWide } from "../hooks/useWide";
 import type { App } from "../useGame";
 
 /** What is worn, and the bag beside it. */
@@ -9,7 +9,8 @@ export function GearPanel({ app }: { app: App }) {
     setHudContainer, hudMinimizedRef, setHudMinimized, inVillage, runAction, openJourney,
   } = app;
   // On a computer there is room: the bag never folds.
-  const wide = useWide();
+  const [desk, hand] = [useWide(), useHand()];
+  const wide = desk || hand;
 
   return (
     <div className="panel gear-panel">

@@ -4,16 +4,43 @@ import { ARTS } from "../../game/battle/arts";
 import { covers, spanOf } from "../../game/battle/engine";
 import { FightSigns } from "../../game/ui/FightSigns";
 import { BuffStrip } from "../../game/ui/BuffStrip";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
 import { scene, setPicture, usePicture } from "../look";
+import { isTouch, useHand } from "../hooks/useWide";
 import { PeerCard } from "./PeerCard";
 import { PartyFrames } from "./PartyFrames";
 import type { App } from "../useGame";
+
+/** Fingers on the world, with the phone on its side: one taps, two bring it closer or farther. */
+function useTaps({ tapAt }: App) {
+  const down = useRef(new Map<number, { x: number; y: number; at: number; moved: boolean }>());
+  const gap = useRef(0);
+  const apart = () => { const [a, b] = [...down.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const off = (event: PointerEvent) => { const was = down.current.get(event.pointerId); down.current.delete(event.pointerId); return was; };
+  return {
+    onPointerDown: (event: PointerEvent) => {
+      down.current.set(event.pointerId, { x: event.clientX, y: event.clientY, at: Date.now(), moved: false });
+      if (down.current.size === 2) { gap.current = apart(); for (const finger of down.current.values()) finger.moved = true; }
+    },
+    onPointerMove: (event: PointerEvent) => {
+      const finger = down.current.get(event.pointerId);
+      if (!finger) return;
+      if (down.current.size !== 2) { if (Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > 12) finger.moved = true; return; }
+      Object.assign(finger, { x: event.clientX, y: event.clientY });
+      const now = apart();
+      if (Math.abs(now - gap.current) > 26) { zoom(now > gap.current ? -1 : 1); gap.current = now; }
+    },
+    onPointerUp: (event: PointerEvent) => { const was = off(event); if (was && !was.moved && Date.now() - was.at < 500) tapAt(event.clientX, event.clientY); },
+    onPointerCancel: (event: PointerEvent) => { off(event); },
+  };
+}
 
 /** The map. On a computer the mouse walks, talks and strikes on it. */
 export function WorldView({ app }: { app: App }) {
   const { canvasRef, pointed, onPoint, onStrike, onTap, clearPoint } = app;
   const picture = usePicture();
+  const hand = useHand();
+  const taps = useTaps(app);
   const deepRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
 
@@ -27,7 +54,7 @@ export function WorldView({ app }: { app: App }) {
       await loadModels();
       if (gone) return;
       build3.current = builders;
-      scene.world = new World3(canvas);
+      scene.world = new World3(canvas, isTouch() ? () => setPicture("classic", false) : undefined, isTouch());
       scene.light = lightRef.current;
     }).catch(() => setPicture("classic", false));
     return () => {
@@ -75,7 +102,7 @@ export function WorldView({ app }: { app: App }) {
       <div className="dir-label dir-n">Norte</div>
       <div className="dir-row">
         <div className="dir-label dir-w">Oeste</div>
-        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" onPointerMove={onPoint} onPointerLeave={clearPoint} onPointerDown={onStrike} onClick={onTap} onContextMenu={app.onMenu} onWheel={(event) => { if (picture === "deep") zoom(Math.sign(event.deltaY)); }}>
+        <div className={`world-stage${picture === "deep" ? " is-deep" : ""}${pointed?.foe ? " is-foe" : pointed?.label ? " is-friend" : ""}`} data-testid="world-stage" {...(hand ? taps : { onPointerDown: onStrike, onClick: onTap })} onPointerMove={(event) => { onPoint(event); if (hand) taps.onPointerMove(event); }} onPointerLeave={clearPoint} onContextMenu={app.onMenu} onWheel={(event) => { if (picture === "deep") zoom(Math.sign(event.deltaY)); }}>
           {picture === "deep" ? (
             <>
               <canvas ref={deepRef} className="deep-canvas" />

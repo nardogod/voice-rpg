@@ -12,18 +12,22 @@ export const WALK_STEP_MS = 200;
 export function createHeldWalk(step: (dir: Direction, repeat: boolean) => boolean, pace: () => number = () => WALK_STEP_MS) {
   let held: Direction[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** Two directions at once, from a stick held askew: the steps take turns. */
+  let askew = false;
   let nextAt = 0;
   /** A short tap that came before the last step was over still gets its one step. */
   let owed: Direction | null = null;
 
   const stop = () => {
     held = [];
+    askew = false;
     owed = null;
     if (timer !== null) clearTimeout(timer);
     timer = null;
   };
   const walk = () => {
     timer = null;
+    if (askew && held.length > 1) held.unshift(held.pop()!);
     const dir = held[held.length - 1] ?? owed;
     owed = null;
     if (!dir) return;
@@ -33,7 +37,16 @@ export function createHeldWalk(step: (dir: Direction, repeat: boolean) => boolea
     nextAt = Math.max(nextAt + long, Date.now() + long / 2);
     timer = setTimeout(walk, nextAt - Date.now());
   };
-  return {
+  const hand = {
+    /** Where a stick points: one direction, two when it is held askew, or none. */
+    steer(dirs: Direction[]) {
+      if (dirs.length === held.length && dirs.every((dir) => held.includes(dir))) return;
+      if (dirs.length === 0) { held = []; askew = false; if (!owed) stop(); return; }
+      askew = dirs.length > 1;
+      if (timer !== null) { held = [...dirs]; return; }
+      held = dirs.slice(0, -1);
+      hand.press(dirs[dirs.length - 1]);
+    },
     press(dir: Direction) {
       if (held.includes(dir)) return;
       held.push(dir);
@@ -53,4 +66,5 @@ export function createHeldWalk(step: (dir: Direction, repeat: boolean) => boolea
     },
     stop,
   };
+  return hand;
 }

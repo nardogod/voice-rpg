@@ -241,6 +241,24 @@ check(stepMs({ player: walker, battle: { ...battleOf(calm), buffs: { haste: 9e15
   check(steps === 2, "tapping fast is not faster than walking, and the last tap still counts", steps);
 }
 
+{
+  // The stick of the phone: straight, askew, and let go.
+  const walked: string[] = [];
+  const thumb = createHeldWalk((dir) => { walked.push(dir); return true; }, () => 40);
+  thumb.steer(["east"]);
+  await new Promise((done) => setTimeout(done, 100));
+  const straight = [...walked];
+  thumb.steer(["east", "south"]);
+  await new Promise((done) => setTimeout(done, 260));
+  thumb.steer([]);
+  const ended = walked.length;
+  await new Promise((done) => setTimeout(done, 120));
+  const askew = walked.slice(straight.length);
+  check(straight.length >= 2 && straight.every((dir) => dir === "east"), "the stick walks where it points", straight);
+  check(askew.length >= 4 && askew.every((dir, i) => i === 0 || dir !== askew[i - 1]), "held askew, the steps take turns", askew);
+  check(walked.length === ended, "and it stops when the thumb lets go", walked.length - ended);
+}
+
 // Gathering
 const tree = GATHER_NODES.find((node) => node.wild && node.trade === "woodcutting" && node.needs === 1)!;
 const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: tree.x + i, y: tree.y + j })).find((spot) => isWalkable(TILE_GRID[spot.y][spot.x]))!;

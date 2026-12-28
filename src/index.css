@@ -2559,7 +2559,7 @@ input {
 .tale-modal { max-height: calc(100dvh - 24px); overflow-y: auto; }
 
 /* ---- wrought iron around the picture, on computers */
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (pointer: fine), (min-width: 1000px) and (hover: hover) {
   .bars > div { display: grid; }
   .bars .bar-label, .bars .bar-track { grid-area: 1 / 1; }
   .bars .bar-label { position: relative; z-index: 1; align-items: center; padding: 0 12px; color: #f4ecd8; font: 600 15px Georgia, "Times New Roman", serif; letter-spacing: 0.3px; text-shadow: 0 1px 0 #000, 0 0 4px #000; }
@@ -2820,7 +2820,7 @@ input {
 
 /* ---- the moment of a boss, and the chain of spells on the beat */
 .act-sign { position: absolute; z-index: 4; top: 52px; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; min-width: 210px; max-width: 92%; padding: 6px 14px 7px; color: #fff; background: rgba(28, 10, 12, 0.86); border: 1px solid #ff5a3c; border-radius: 8px; pointer-events: none; text-align: center; animation: act-in 0.22s ease-out; }
-@media (min-width: 1000px) { .act-sign { top: 88px; } }
+@media (min-width: 1000px) and (pointer: fine), (min-width: 1000px) and (hover: hover) { .act-sign { top: 88px; } }
 .act-sign strong { font-size: 17px; line-height: 1.1; color: #ffb08a; }
 .act-sign span { font-size: 14px; }
 .act-sign small { font-size: 12px; color: #e0ccc8; }
@@ -2928,7 +2928,7 @@ input {
 .crawl-hunt li small { color: var(--text-secondary); }
 .crawl-enter { min-height: 52px; font-size: 18px; }
 @media (max-width: 999px) { .crawl-go { display: contents; } .crawl-enter { position: sticky; bottom: -4px; z-index: 2; box-shadow: 0 0 0 6px #181d26; } .crawl-glory { order: 3; margin: 0; width: 100%; } .crawl-menu .hunt-head { margin-left: auto; } .crawl-hero { gap: 10px; padding: 10px; } .crawl-hero > :first-child { width: 84px; height: 84px; } .crawl-menu h3 { font-size: 20px; } }
-@media (min-width: 1000px) {
+@media (min-width: 1000px) and (pointer: fine), (min-width: 1000px) and (hover: hover) {
   .crawl-menu { height: min(860px, 100%); }
   .crawl-columns { flex: 1; min-height: 0; grid-template-columns: 264px minmax(0, 1fr) 286px; grid-template-rows: minmax(0, 1fr); }
   .crawl-side { grid-template-rows: auto minmax(0, 1fr); min-height: 0; align-content: stretch; }

@@ -7,6 +7,7 @@ import "./index.css";
 import "./desktop.css";
 import "@fontsource/cinzel/latin-700.css";
 import "./theme.css";
+import "./hand.css";
 
 const root = document.getElementById("root");
 if (!root) {

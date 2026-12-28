@@ -1,3 +1,5 @@
+import { fillScreen } from "../full";
+import { isTouch } from "../hooks/useWide";
 import { useState, type ChangeEvent } from "react";
 import { TEST_ALLOW_VOCATION_SWITCH } from "../../game/content/config";
 import { STYLES } from "../../game/battle/arts";
@@ -31,6 +33,8 @@ export function StartScreen({ app }: { app: App }) {
   ];
 
   const enterGame = (fresh: GameState) => {
+    // The tap that starts the game is the one moment a phone lets it take the whole screen.
+    if (isTouch()) void fillScreen();
     unlockAudio();
     clearCombatTimers();
     goneRef.current.clear();

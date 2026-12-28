@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-hand",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Celular deitado, com o mesmo mundo 3D", en: "The phone on its side, with the same 3D world" },
+    groups: [
+      {
+        title: { pt: "No celular", en: "On a phone" },
+        lines: {
+          pt: ["Vire o celular de lado: o mundo ocupa a tela toda.", "O polegar esquerdo anda, também em diagonal. O direito ataca, lança magias e bebe poções.", "O botão grande muda com o momento: atacar, trocar de alvo, falar, esfolar ou coletar.", "Toque no chão para andar até lá, ou em um monstro para atacar. Com dois dedos, aproxime ou afaste.", "Segure uma magia para ler o que ela faz e trocar de lugar com outra.", "O visual agora é o 3D do computador. Se o celular ficar lento, o jogo baixa a qualidade sozinho. Em Menu, Ajustes, dá para voltar ao clássico."],
+          en: ["Turn the phone on its side: the world fills the whole screen.", "The left thumb walks, askew too. The right one strikes, casts and drinks potions.", "The big button changes with the moment: attack, next target, talk, skin or gather.", "Tap the ground to walk there, or a monster to attack it. With two fingers, move closer or farther.", "Hold a spell to read what it does and swap it with another.", "The look is now the 3D one of the computer. If the phone gets slow, the game lowers the quality by itself. Menu, Settings, brings back the classic one."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-keeps",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Masmorras grandes, com menu próprio", en: "Large dungeons, with a menu of their own" },

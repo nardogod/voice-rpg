@@ -58,8 +58,11 @@ export class World3 {
   /** `localStorage["voice-rpg-quality"] = "high"` keeps the best picture whatever it costs. */
   private readonly fixed = (() => { try { return localStorage.getItem("voice-rpg-quality") === "high"; } catch { return false; } })();
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  private readonly tooSlow: (() => void) | undefined;
+  /** `tooSlow` hears when not even the plainest picture keeps up. A phone starts one grade down. */
+  constructor(canvas: HTMLCanvasElement, tooSlow?: () => void, phone = false) {
+    this.tooSlow = tooSlow;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -70,6 +73,7 @@ export class World3 {
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.05;
     Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 18, bottom: -18, near: 1, far: 70 });
+    if (phone && !this.fixed) this.lower();
     this.sea.position.y = -0.28;
     this.ring.position.y = 0.07;
     this.ring.renderOrder = 7;
@@ -94,7 +98,12 @@ export class World3 {
     if (took <= 0 || took > 400) return;
     this.slow = this.slow * 0.96 + took * 0.04;
     this.since += took;
-    if (this.fixed || this.since < 4000 || this.slow < 34 || this.grade >= GRADES.length - 1) return;
+    if (this.fixed || this.since < 4000 || this.slow < 34) return;
+    if (this.grade >= GRADES.length - 1) { if (this.slow > 75 && this.since > 12_000) this.tooSlow?.(); return; }
+    this.lower();
+    void now;
+  }
+  private lower(): void {
     this.grade += 1;
     this.since = 0;
     this.slow = 16;
@@ -103,7 +112,6 @@ export class World3 {
     this.sun.castShadow = shadow > 0;
     if (shadow > 0) { this.sun.shadow.mapSize.set(shadow, shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.width = 0;
-    void now;
   }
 
   private land(now: number): Parcel[] {

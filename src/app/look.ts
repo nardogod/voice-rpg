@@ -1,9 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { World3 } from "../game/art3d/world";
 import { cast } from "../game/art/cast/studio";
-import { isWide } from "./hooks/useWide";
 
-/** Which picture of the world is on: the 2.5D one or the classic. A computer starts with the first, a phone with the second. */
+/** Which picture of the world is on: the 2.5D one or the classic. Both start with the first; what cannot draw it, or draws it too slowly, gets the second. */
 export type Picture = "deep" | "classic";
 const KEY = "voice-rpg-picture";
 const canDraw = (): boolean => { try { const canvas = document.createElement("canvas"); return Boolean(canvas.getContext("webgl2")); } catch { return false; } };
@@ -12,7 +11,7 @@ const read = (): Picture => {
   able ??= canDraw();
   if (!able) return "classic";
   try { const saved = localStorage.getItem(KEY); if (saved === "deep" || saved === "classic") return saved; } catch { /* private window */ }
-  return isWide() ? "deep" : "classic";
+  return "deep";
 };
 let now: Picture | null = null;
 const ears = new Set<() => void>();

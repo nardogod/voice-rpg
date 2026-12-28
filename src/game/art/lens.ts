@@ -14,7 +14,9 @@ export const TILT = 0.755;
 export const LEAN = 1 / Math.sqrt(1 - TILT * TILT);
 /** Tiles across, from closest to farthest; the wheel of the mouse chooses. */
 const NEAR = 14, FAR = 24, FAR_KEY = "voice-rpg-zoom";
-let far = (() => { try { const kept = Number(localStorage.getItem(FAR_KEY)); return kept >= NEAR && kept <= FAR ? kept : FAR; } catch { return FAR; } })();
+/** A phone starts closer: on a small screen far away is too small to touch. */
+function usualFar(): number { return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 17 : FAR; }
+let far = (() => { try { const kept = Number(localStorage.getItem(FAR_KEY)); return kept >= NEAR && kept <= FAR ? kept : usualFar(); } catch { return usualFar(); } })();
 export function zoom(by: number): void {
   far = Math.max(NEAR, Math.min(FAR, far + by));
   try { localStorage.setItem(FAR_KEY, String(far)); } catch { /* private window */ }
