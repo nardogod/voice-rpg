@@ -8,7 +8,7 @@ const HEARD: Record<string, string[]> = {
   Flama: ["fama", "chama", "flame", "bola de fogo", "fireball"], Fulgor: ["fulgo", "vulgar"], Vórtex: ["vortice", "vortex"], Cicuta: ["sicuta", "secuta"], Umbra: ["ombra", "um bra", "sombra"], Anátema: ["anatema", "ana tema"],
   Gêmeo: ["gemeos", "gemea"], Cronos: ["chronos", "quronos"], Leviatã: ["leviata", "leviathan"], Draco: ["drago", "dragon"], Lupus: ["lupos", "lopes"], Ursa: ["urso", "bolsa"], Quimera: ["quimeira", "chimera"], Corvos: ["corvo"],
   Nexus: ["nexo", "lexus"], Sagita: ["sagitta", "sagitario", "sagita"], Trinca: ["trinta"], Presa: ["pressa"], Bote: ["bot", "boti"], Leque: ["lek", "leck"], Zênite: ["zenit", "senite"],
-  Oráculo: ["oracle"], Faísca: ["fa isca"], Juízo: ["juizo"], Fênix: ["fenix", "phoenix"], Ceifa: ["seifa", "safe"], Flora: ["flor"], Machado: ["machados"], Pacto: ["impacto"],
+  Oráculo: ["oracle"], Faísca: ["fa isca"], Juízo: ["juizo"], Fênix: ["fenix", "phoenix"], Ceifa: ["seifa", "safe"], Flora: ["flor"], Gume: ["gumes", "gome", "volume"], Fenda: ["fendas", "tenda", "venda"], Pacto: ["impacto"],
 };
 function apart(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);

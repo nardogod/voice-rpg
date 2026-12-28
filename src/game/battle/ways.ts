@@ -4,10 +4,25 @@ import type { BranchId, ItemDef, Lang, PlayerState, WeaponFamily } from "../type
  * How a trail is played, not only what it casts: each one of these has a rule of its own, and a row of
  * marks over the head of the character that shows how far it has come.
  */
-export type WayId = "focus" | "ground" | "wind" | "doses" | "shade" | "rhythm";
-export interface Way { id: WayId; most: number; color: string; names: Record<Lang, string>; rule: Record<Lang, string> }
+export type WayId = "focus" | "ground" | "wind" | "doses" | "shade" | "rhythm" | "counter" | "oath" | "stagger" | "blood" | "combo" | "fury" | "burn" | "charge" | "chill";
+export interface Way { id: WayId; most: number; color: string; names: Record<Lang, string>; rule: Record<Lang, string>; /** What has to be in hand for the rule to work. */ needs?: { arms: (WeaponFamily | "shield")[]; tells: Record<Lang, string> } }
 const t = (pt: string, en: string): Record<Lang, string> => ({ pt, en });
 export const WAYS: Partial<Record<BranchId, [Way, Way, Way]>> = {
+  guardian: [
+    { id: "counter", most: 5, color: "#8fd0ff", needs: { arms: ["shield"], tells: t("um escudo", "a shield") }, names: t("Contra-ataque", "Counter"), rule: t("O escudo é a sua arma: você bate com ele, seja qual for a arma na cintura, e bloqueia 10% mais. Todo golpe bloqueado volta em quem bateu. Apanhar e bloquear dão marcas: com 5, a próxima magia sai 60% mais forte.", "The shield is your weapon: you strike with it, whatever hangs at your belt, and block 10% more. Every blow you block goes back to whoever gave it. Being hit and blocking give marks: with 5, the next spell is 60% stronger.") },
+    { id: "oath", most: 5, color: "#ffe08a", needs: { arms: ["sword"], tells: t("uma espada", "a sword") }, names: t("Juramento", "Oath"), rule: t("Cada golpe da espada e cada magia dá uma marca: você sofre 4% menos por marca. Com 5, a próxima magia gasta todas e protege você e o grupo por 3 segundos: metade do dano.", "Each blow of the sword and each spell gives a mark: you take 4% less for each. With 5, the next spell spends them all and guards you and the party for 3 seconds: half the damage.") },
+    { id: "stagger", most: 3, color: "#ffb066", needs: { arms: ["club"], tells: t("uma clava", "a club") }, names: t("Abalo", "Stagger"), rule: t("Golpes e magias racham a defesa do alvo. No terceiro ele fica atordoado e sofre 25% mais por 4 segundos. Depois disso ele se firma por um instante.", "Blows and spells crack the guard of the target. At the third it is stunned and takes 25% more for 4 seconds. After that it stands firm for a moment.") },
+  ],
+  berserker: [
+    { id: "blood", most: 5, color: "#ff5a5a", needs: { arms: ["axe"], tells: t("um machado", "an axe") }, names: t("Sangue Quente", "Hot Blood"), rule: t("Quanto menos vida você tem, mais forte bate: até 45% a mais. Quem está sangrando sofre mais 12%. Abaixo de 40% da vida, seus golpes devolvem um pouco dela.", "The less health you have, the harder you hit: up to 45% more. Whoever is bleeding takes another 12%. Below 40% health your blows give a little of it back.") },
+    { id: "combo", most: 3, color: "#ffc84a", needs: { arms: ["sword"], tells: t("uma espada, usada com as duas mãos", "a sword, held in both hands") }, names: t("Combo", "Combo"), rule: t("Espadão: golpes lentos e pesados, que pegam quem está ao lado. Três magias de ataque diferentes em seguida, cada uma 12% mais forte, e a quarta é o remate: 70% mais forte. Repetir a mesma volta ao começo.", "Greatsword: slow, heavy blows that catch whoever is beside. Three different attack spells in a row, each 12% stronger, and the fourth is the finisher: 70% stronger. Repeating one starts over.") },
+    { id: "fury", most: 8, color: "#ff8a3c", needs: { arms: ["sword", "axe"], tells: t("espada ou machado, um em cada mão", "a sword or an axe, one in each hand") }, names: t("Fúria", "Fury"), rule: t("Duas armas: cada golpe acerta duas vezes. Cada golpe acumula fúria e deixa você 4% mais rápido. Com 8 você explode: por 5 segundos bate 30% mais forte e muito mais rápido.", "Two weapons: every blow lands twice. Each one builds fury and makes you 4% faster. With 8 you burst: for 5 seconds you hit 30% harder and much faster.") },
+  ],
+  elemental: [
+    { id: "burn", most: 5, color: "#ff8a3c", names: t("Combustão", "Combustion"), rule: t("Quem está queimando sofre 12% mais das suas magias. Quem morre queimando explode, fere quem está em volta e passa o fogo.", "Whoever is burning takes 12% more from your spells. Whoever dies burning blows up, wounds those around and passes the fire on.") },
+    { id: "charge", most: 3, color: "#c8a8ff", names: t("Carga", "Charge"), rule: t("Cada raio e cada tiro deixa uma carga no alvo. Na terceira ela descarrega: fere, trava por um instante e salta para até 4 monstros perto. Cada salto bate mais forte que o anterior.", "Each bolt and each shot leaves a charge in the target. At the third it goes off: it wounds, holds for a moment and leaps to up to 4 monsters nearby. Each leap hits harder than the one before.") },
+    { id: "chill", most: 4, color: "#a8e8ff", names: t("Frio", "Cold"), rule: t("Cada magia de gelo esfria o alvo. Na quarta ele congela por 1,5 segundo, e congelado sofre 40% mais.", "Each spell of ice chills the target. At the fourth it freezes for 1.5 seconds, and frozen it takes 40% more.") },
+  ],
   hunter: [
     { id: "focus", most: 5, color: "#ffd84a", names: t("Olho Firme", "Steady Eye"), rule: t("Fique parado para mirar: cada marca dá 7% de dano, e cada passo de distância do alvo dá mais 3%. Com 5 marcas, a próxima magia sai 50% mais forte e gasta todas. Andar perde a mira.", "Stand still to aim: each mark gives 7% damage, and each step away from the target 3% more. With 5 marks the next spell is 50% stronger and spends them all. Walking loses the aim.") },
     { id: "ground", most: 5, color: "#ff9a5a", names: t("Terreno Preparado", "Prepared Ground"), rule: t("Quem está preso, lento ou atordoado sofre 35% mais, e as flechas nele sangram. Suas armadilhas duram o dobro. Uma presa que morre presa devolve a Armadilha na hora.", "Whoever is caught, slowed or stunned takes 35% more, and arrows make them bleed. Your traps last twice as long. Prey that dies caught gives the Trap back at once.") },
@@ -20,7 +35,9 @@ export const WAYS: Partial<Record<BranchId, [Way, Way, Way]>> = {
   ],
 };
 export const wayFor = (branch: BranchId, trail: number): Way | null => WAYS[branch]?.[trail] ?? null;
-export const wayOf = (player: PlayerState): Way | null => wayFor(player.branch, player.progress?.arts?.[0] ?? 0);
+/** The way at work, or null while what it asks for is not in hand. */
+export const wayOf = (player: PlayerState): Way | null => { const way = wayFor(player.branch, player.progress?.arts?.[0] ?? 0); return way && armed(player, way) ? way : null; };
+export const armed = (player: PlayerState, way: Way): boolean => !way.needs || way.needs.arms.some((arm) => (arm === "shield" ? Boolean(player.equipment?.shield) : player.equippedWeapon?.weaponFamily === arm));
 
 /** The hand of each kind of weapon: how long between blows, how much each one weighs, and what it does besides. */
 export interface Grip { wait: number; blow: number; crit?: number; /** Goes on through the target, or beside it. */ pierce?: number; sweep?: number; /** Weaker with somebody at arm's length. */ shy?: number; tells: Record<Lang, string> }
@@ -36,5 +53,19 @@ export const GRIPS: Record<WeaponFamily, Grip> = {
 };
 const FISTS: Grip = { wait: 1, blow: 1, tells: t("", "") };
 export const gripOf = (weapon: ItemDef | null | undefined): Grip => (weapon?.weaponFamily ? GRIPS[weapon.weaponFamily] : FISTS);
+/** A shield in the hand of who fights with it, a sword held in both hands, and one weapon in each. */
+const SPECIAL: Partial<Record<WayId, Partial<Grip>>> = { counter: { wait: 1, blow: 1.1, crit: 4 }, combo: { wait: 1.25, blow: 1.35, sweep: 0.45, crit: 6 }, fury: { wait: 0.85, blow: 0.7, crit: 6 } };
+/** The second blow of who fights with two weapons, against the first. */
+export const OFF_HAND = 0.6;
+/** How this character holds what is in hand. */
+export function holdOf(player: PlayerState, weapon: ItemDef | null | undefined): Grip {
+  const grip = gripOf(weapon);
+  const own = SPECIAL[wayOf(player)?.id ?? "focus"];
+  return own ? { ...grip, sweep: undefined, ...own } : grip;
+}
+/** How it shows on the body: the shield in the right hand, the sword made long, or a weapon in each hand. */
+export type Hold = "shield" | "great" | "dual";
+export const HOLDS: Hold[] = ["shield", "great", "dual"];
+export const holdLook = (player: PlayerState): Hold | undefined => (({ counter: "shield", combo: "great", fury: "dual" }) as Partial<Record<WayId, Hold>>)[wayOf(player)?.id ?? "focus"];
 /** A critical hit is worth this much more. */
 export const CRIT = 1.7;

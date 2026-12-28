@@ -124,7 +124,7 @@ const heroes = new Map<string, Plan>();
 /** Anybody in clothes. The armour says which body, the items lend their colours. */
 export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?: string): Plan {
   const branch = body.branch ?? "guardian";
-  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${cape}${ghost ?? ""}`;
+  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.hold ?? ""}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${cape}${ghost ?? ""}`;
   const known = heroes.get(key);
   if (known) return known;
   const make = gear.armor?.make ?? (gear.armor?.visual.shape === "robe" ? "cloth" : gear.armor?.visual.shape === "armor" && gear.armor.visual.finish ? "plate" : gear.armor ? "leather" : branch === "guardian" ? "leather" : ["elemental", "curse", "classic", "naturalist"].includes(branch) ? "cloth" : "leather");
@@ -143,15 +143,22 @@ export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?
   if (model === "rogue" || model === "hooded") Object.assign(dye, { "0,1": a.primary, "1,1": gear.head ? h.primary : cloak ?? a.secondary, "5,2": dim(a.primary, 0.85), "5,0": a.accent, "6,0": a.secondary, "3,0": mix(a.accent, "#8a8a92", 0.6) });
   if (body.skin) dye["0,0"] = `#${(body.skin[1] ?? 0xe0a880).toString(16).padStart(6, "0")}`;
   const pieces: Piece[] = [];
-  if (gear.weapon) pieces.push(...weaponOf(gear.weapon), ...runesOf(gear.weapon, body.shine ?? 0));
-  if (gear.shield && gear.weapon?.weaponFamily !== "bow" && gear.weapon?.weaponFamily !== "dagger") pieces.push(shieldOf(gear.shield));
+  const { hold } = body;
+  // Who fights with the shield alone holds it in the good hand, and nothing in the other.
+  if (hold === "shield" && gear.shield) pieces.push({ ...shieldOf(gear.shield), bone: "handslot.r" });
+  else if (gear.weapon) {
+    const { primary, secondary } = gear.weapon.visual.palette;
+    const main = hold === "great" ? [arm("w_big", primary, secondary, 1.3)] : weaponOf(gear.weapon);
+    pieces.push(...main, ...(hold === "dual" ? main.map((piece) => ({ ...piece, bone: "handslot.l" as const })) : []), ...runesOf(gear.weapon, body.shine ?? 0));
+  }
+  if (hold !== "shield" && gear.shield && gear.weapon?.weaponFamily !== "bow" && gear.weapon?.weaponFamily !== "dagger") pieces.push(shieldOf(gear.shield));
   if (body.girl && model !== "hooded") pieces.push(long(hair));
   if (body.beard || (model === "mage" && !body.girl && (branch === "elemental" || branch === "naturalist"))) pieces.push(beard(hair));
   if (headwear === "cap") pieces.push(cap(h));
   // Its own hat or helmet when the body has one, or else the one of a body that does.
   const borrow = headwear === "hat" && model !== "mage" ? pointed(h) : headwear === "helmet" && model !== "knight" ? helm(h.primary, h.secondary) : headwear === "hood" && model !== "hooded" ? { model: "hooded", part: "Rogue_Head_Hooded", dye: { "1,1": h.primary, "1,0": hair, ...(dye["0,0"] ? { "0,0": dye["0,0"] } : {}) } } : undefined;
   const shows = [headwear === "hat" && model === "mage" ? "Hat" : headwear === "helmet" && model === "knight" ? "Helmet" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
-  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
+  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: hold === "shield" ? "1H_Melee_Attack_Stab" : hold === "great" ? "2H_Melee_Attack_Chop" : swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
   heroes.set(key, plan);
   return plan;
 }

@@ -68,7 +68,7 @@ for (const weapon of weapons) {
     );
   }
   const guardianPlayer = createInitialState("knight", true, "pt", "guardian").player;
-  const guardianAllowed = weapon.weaponFamily === "club";
+  const guardianAllowed = weapon.weaponFamily === "club" || weapon.weaponFamily === "sword";
   assert(
     weaponAllowedFor(guardianPlayer, weapon) === guardianAllowed,
     `guardian ${guardianAllowed ? "can" : "cannot"} use ${weapon.id}`,
@@ -89,8 +89,8 @@ assert(
 );
 assert(!weaponAllowedFor(mage.player, ITEMS.vorpal_sword), "mage cannot use Espada Vorpal");
 assert(weaponAllowedFor(berserker.player, ITEMS.vorpal_sword), "berserker can use Espada Vorpal");
-assert(!weaponAllowedFor(knight.player, ITEMS.vorpal_sword), "guardian cannot use Espada Vorpal");
-assert(!weaponAllowedFor(knight.player, ITEMS.iron_sword), "guardian cannot use Espada de Ferro");
+assert(weaponAllowedFor(knight.player, ITEMS.vorpal_sword), "guardian can use Espada Vorpal");
+assert(weaponAllowedFor(knight.player, ITEMS.iron_sword), "guardian can use Espada de Ferro");
 assert(!weaponAllowedFor(knight.player, ITEMS.hand_axe), "guardian cannot use Hand Axe");
 assert(weaponAllowedFor(knight.player, ITEMS.club), "guardian can use Club");
 assert(weaponAllowedFor(knight.player, ITEMS.studded_club), "guardian can use Studded Club");
@@ -115,7 +115,7 @@ assert(
 assert(applyEquip(mage.player, ITEMS.wand_of_vortex).equipment.weapon?.id === "wand_of_vortex", "mage can equip a wand");
 assert(applyEquip(healer.player, ITEMS.moonlight_rod).equipment.weapon?.id === "moonlight_rod", "healer can equip a rod");
 assert(applyEquip(berserker.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "berserker can equip a sword");
-assert(applyEquip(knight.player, ITEMS.iron_sword).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip a sword");
+assert(applyEquip(knight.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "guardian can equip a sword");
 assert(applyEquip(knight.player, ITEMS.hand_axe).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip an axe");
 assert(applyEquip(knight.player, ITEMS.mace).equipment.weapon?.id === "mace", "guardian can equip a mace");
 assert(applyEquip(archer.player, ITEMS.training_spear).equipment.weapon?.id === "training_spear", "archer can equip a spear");
@@ -126,7 +126,7 @@ assert(
   "mage restriction message is explicit",
 );
 assert(
-  weaponRestrictionMessage(knight.player, "pt") === "Guardião só pode equipar clavas (clubs).",
+  weaponRestrictionMessage(knight.player, "pt") === "Guardião só pode equipar clavas e espadas.",
   "guardian restriction message is explicit",
 );
 assert(

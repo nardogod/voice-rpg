@@ -15,9 +15,10 @@ import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type GiftKind } from "./arts";
-import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare } from "./might";
+import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf } from "./might";
 import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
-import { CRIT, gripOf, wayOf, type WayId } from "./ways";
+import { CRIT, holdOf, OFF_HAND, wayOf, type Grip, type WayId } from "./ways";
+import { stunChance } from "../combat/vocations";
 import { lineOf, natureOf } from "./temper";
 import type { DamageElement, Direction, GameState, Lang, MapMonster, PerkKind, PlayerState } from "../types";
 
@@ -71,7 +72,7 @@ const SHADE_BACK = 6000;
 const MANY = new Set(["cone", "line", "around", "rain", "zone", "chain"]);
 const ALONE = new Set(["one", "rush"]);
 /** The health of an ally beside that of who called it, and what a blow takes from the hardest of them. */
-const BODIES: Record<string, number> = { bear: 0.7, dragon: 1.2, me: 0.7, mute_wraith: 0.45, vault_bat: 0.35, wolf: 0.45, quarry_golem: 1.2, skeleton: 0.4, living_lantern: 0.5, glass_stag: 0.65, dune_harpy: 0.65, reed_stalker: 0.55 };
+const BODIES: Record<string, number> = { bear: 0.58, dragon: 1.2, me: 0.7, mute_wraith: 0.34, vault_bat: 0.35, wolf: 0.36, quarry_golem: 1.2, skeleton: 0.4, living_lantern: 0.5, glass_stag: 0.65, dune_harpy: 0.65, reed_stalker: 0.55 };
 const BITE = 0.17;
 /** The wolf that comes when somebody without beasts points at a prey, and the share of a grown one's bite. */
 const PUP = "naturalist_42";
@@ -79,15 +80,19 @@ const YOUNG = 0.6;
 /** What each ally on the ground adds to the spells that call on them. */
 const KIN = 0.07;
 const MOST_PETS = 4;
+/** They fight beside their master, not instead of him. */
+const PET_WORK = 0.78;
 const petHealth = (player: PlayerState, look: string, share = 1): number => Math.round(player.maxHp * (BODIES[look] ?? 0.4) * share * (1 + perkSum(player, "stay") / 100));
 const FORGET = 8000;
+/** The most health one can steal in a turn. */
+const SIPS = 0.08;
 const COLORS: Record<DamageElement, string> = { physical: "#ffe9c8", fire: "#ff9a4a", ice: "#8fe3ff", energy: "#d0b0ff", earth: "#a8e05a", holy: "#ffe08a", death: "#e07ac0" };
 
 type Spot = { x: number; y: number };
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleOf = (from: Spot, to: Spot) => Math.atan2(to.x - from.x, to.y - from.y);
 const turnOf = (from: Spot, to: Spot): Direction => (Math.abs(to.x - from.x) > Math.abs(to.y - from.y) ? (to.x > from.x ? "east" : "west") : to.y > from.y ? "south" : "north");
-export const reachOfWeapon = (player: PlayerState): number => { const reach = player.equippedWeapon?.range ?? 1; return reach > 1 ? Math.min(7, reach + 1.5) + perkSum(player, "reach") : 1.5; };
+export const reachOfWeapon = (player: PlayerState): number => { const reach = armOf(player)?.range ?? 1; return reach > 1 ? Math.min(7, reach + 1.5) + perkSum(player, "reach") : 1.5; };
 /** How far a spell goes from the character; what falls from the sky goes far whatever its size. */
 export const spanOf = (art: Art): number => (art.shape === "rain" || art.fx.aim ? 7.5 : art.reach);
 export const needsFoe = (art: Art): boolean => ["one", "cone", "line", "rain", "chain", "rush"].includes(art.shape) || Boolean(art.fx.aim);
@@ -230,6 +235,12 @@ class Round {
       case "ground": return this.held(monster.uid) ? 1.35 : 1;
       case "shade": return this.hot ? 1.65 : 1;
       case "rhythm": return this.hot && spell ? 1.3 : 1;
+      case "counter": return this.hot && spell ? 1.6 : 1;
+      case "blood": return (1 + Math.min(0.45, (1 - this.p.hp / this.p.maxHp) * 0.6)) * (this.b.foes[monster.uid]?.dot ? 1.12 : 1);
+      case "combo": return spell ? (this.hot ? 1.7 : 1 + Math.max(0, this.marks()) * 0.12) : 1;
+      case "fury": return this.hot ? 1.3 : 1;
+      case "burn": return spell && this.b.foes[monster.uid]?.dot ? 1.12 : 1;
+      case "chill": return this.b.foes[monster.uid]?.frozen && this.ails(monster.uid, "stun") ? 1.4 : 1;
       default: return 1;
     }
   }
@@ -243,11 +254,46 @@ class Round {
     const mind = this.b.foes[uid];
     if (!mind) return;
     mind.doses = Math.min(5, (mind.dot ? mind.doses ?? 0 : 0) + more);
-    const each = unitOf(this.p) * spellForce(this.p) * 0.055 * mind.doses * (1 + perkSum(this.p, "dot") / 100);
+    const each = unitOf(this.p) * spellForce(this.p) * 0.064 * mind.doses * (1 + perkSum(this.p, "dot") / 100);
     mind.dot = { until: this.now + 4200, next: mind.dot?.next ?? this.now + 1000, each: Math.max(each, mind.dot?.each ?? 0), color: "#a8f04a" };
+  }
+  /** What a blow or a spell leaves in whoever it lands on, for the ways that count on the target. */
+  leave(uid: string, spell: boolean, raw: number): void {
+    const { way, now, b } = this;
+    if (way === "oath") return this.mark(1, 5000, 5);
+    if (way === "blood" && this.p.hp < this.p.maxHp * 0.4) this.gulp(this.p.maxHp * (spell ? 0.03 : 0.02));
+    const mind = b.foes[uid];
+    const monster = this.get(uid);
+    if (!mind || !monster || (way !== "stagger" && way !== "charge" && way !== "chill") || (way === "chill" && !spell) || (mind.firm ?? 0) > now) return;
+    mind.laid = (mind.laidUntil ?? 0) > now ? (mind.laid ?? 0) + 1 : 1;
+    mind.laidUntil = now + 7000;
+    const boss = MONSTERS[monster.templateId].boss === true;
+    if (mind.laid < (way === "chill" ? 4 : 3)) return;
+    mind.laid = 0;
+    const hold = (ms: number) => { mind.stun = Math.max(mind.stun ?? 0, now + (boss ? ms * 0.3 : ms)); b.coming = b.coming.filter((c) => c.kind !== "trick" || c.uid !== uid); };
+    if (way === "stagger") { mind.firm = now + 4000; hold(1400); mind.mark = now + 4000; this.tell({ kind: "burst", x: monster.x, y: monster.y, element: "physical", color: "#ffb066", size: 2, uid }); this.number(monster, this.env.lang === "pt" ? "Abalado!" : "Staggered!", "#ffb066"); return; }
+    if (way === "chill") { mind.firm = now + 4500; mind.frozen = 1; hold(1500); this.tell({ kind: "burst", x: monster.x, y: monster.y, element: "ice", color: "#c8f4ff", size: 2, uid }); return; }
+    // The charge goes off, and leaps between those already in the fight.
+    mind.firm = now + 900;
+    const much = unitOf(this.p) * spellForce(this.p) * SPELL_WEIGHT * 0.6;
+    const list = [monster, ...this.around(monster, 5).filter((m) => m.uid !== uid && b.foes[m.uid]).slice(0, 4)];
+    void raw;
+    list.forEach((m, i) => {
+      const from = i === 0 ? { x: monster.x, y: monster.y - 1.6 } : list[i - 1];
+      this.tell({ kind: "bolt", from: { x: from.x, y: from.y }, to: { x: m.x, y: m.y }, element: "energy", color: "#d8c0ff", ms: 80 + i * 70 });
+      if (b.foes[m.uid] && !MONSTERS[m.templateId].boss) b.foes[m.uid].stun = Math.max(b.foes[m.uid].stun ?? 0, now + 450);
+      this.harm(m.uid, much * (1 + i * 0.2), "energy");
+    });
   }
   /** What a death does for the way of the trail. */
   wayKill(monster: MapMonster, mind: Mind): void {
+    if (this.way === "burn" && mind.dot && mind.dot.until > this.now) {
+      const { dot } = mind;
+      this.tell({ kind: "ground", shape: "around", x: monster.x, y: monster.y, reach: 2.6, angle: 0, color: "#ff8a3c", ms: 300 });
+      this.tell({ kind: "burst", x: monster.x, y: monster.y, element: "fire", color: "#ff8a3c", size: 3 });
+      // It lands a moment later: one that dies of it may set off the next.
+      this.after(180, { kind: "blaze", x: monster.x, y: monster.y, each: dot.each });
+    }
     if (this.way === "doses" && mind.dot) for (const next of this.around(monster, 3.2).filter((m) => m.uid !== monster.uid).slice(0, 2)) { this.rouse(next); this.dose(next.uid, Math.max(2, (mind.doses ?? 2) - 1)); this.tell({ kind: "bolt", from: { x: monster.x, y: monster.y }, to: { x: next.x, y: next.y }, element: "earth", color: "#a8f04a", ms: 200 }); }
     if (this.way === "ground" && [mind.root, mind.slow, mind.stun].some((until) => lasts(until, this.now))) this.b.ready.hunter_21 = 0;
     if (this.way === "shade" && this.hot) { this.b.way = { n: 0, until: 0, since: 0, x: 0, y: 0 }; this.b.ready.assassin_21 = 0; }
@@ -270,6 +316,7 @@ class Round {
     // A spell may find the weak spot as well, though less often than the hand.
     const crit = own && raw > 0 && this.env.random() * 100 < gift("crit") * 0.6;
     raw *= (1 + extra / 100) * (fx.kin ? 1 + KIN * b.pets.length : 1) * (own ? this.wayGives(monster, true) : 1) * (crit ? CRIT : 1);
+    if (!own) raw *= PET_WORK;
     if (own) raw *= b.tempo && b.tempo.until > this.now ? b.tempo.gives : 1;
     const held = 1 + gift("hold") / 100;
     const ill = 1 + gift("dot") / 100;
@@ -278,8 +325,10 @@ class Round {
     if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4; mind.dot = undefined; }
     if (fx.reap) mind.reap = { art: art.id, until: this.now + 3000 };
     const done = raw > 0 ? this.harm(uid, raw, art.element, false, false, !own, crit) : 0;
-    const sips = (fx.drain ? 0.22 : 0) + perkSum(this.p, "leech") / 100;
-    if (sips > 0 && done > 0) this.gulp(done * sips);
+    const sips = 0.22 * (fx.drain ?? 0) + perkSum(this.p, "leech") / 100;
+    // What is drunk is measured by who drinks: a rich vein does not fill a small cup any sooner.
+    if (sips > 0 && done > 0) this.gulp(Math.min(done * sips, this.p.maxHp * 0.04 * Math.max(0.5, fx.drain ?? 0) * (art.shape === "zone" ? 0.3 : 1)));
+    if (own && raw > 0 && (art.shape !== "zone" || this.env.random() < 0.3)) this.leave(uid, true, raw);
     if (fx.mend && done > 0) this.tell({ kind: "aid", art, share: fx.mend * healForce(this.p) * kindness(this.p), reach: TEAM_REACH, worst: true });
     this.tell({ kind: "burst", x: monster.x, y: monster.y, element: art.element, color: art.color, size: isGrand(art) && art.shape !== "zone" && art.shape !== "ally" ? 2 : 1, uid, art: art.id });
     if (!this.get(uid)) return;
@@ -295,7 +344,12 @@ class Round {
     if (fx.fear && !boss) mind.fear = now + 1600;
     if ((fx.push || fx.pull) && !boss) this.shove(monster, fx.push ? 2 : -3);
   }
-  gulp(much: number): void { const got = Math.min(this.p.maxHp - this.p.hp, Math.round(much)); if (got > 0) { this.hero({ hp: this.p.hp + got }); this.number(this.p, got, "#6fe08a", "heal"); } }
+  /** Stolen health has a limit: no more than this share of the whole in each turn. */
+  gulp(much: number): void {
+    const { b, now } = this;
+    if (!b.sips || b.sips.until <= now) b.sips = { until: now + TURN, left: this.p.maxHp * SIPS };
+    const got = Math.max(0, Math.min(this.p.maxHp - this.p.hp, Math.round(Math.min(much, b.sips.left))));
+    b.sips.left -= got; if (got > 0) { this.hero({ hp: this.p.hp + got }); this.number(this.p, got, "#6fe08a", "heal"); } }
   /** Pushed away, or pulled when `by` is negative, one tile at a time until something is in the way. */
   shove(monster: MapMonster, by: number): void {
     let at: Spot = { x: monster.x, y: monster.y };
@@ -317,7 +371,10 @@ class Round {
     if (uid && this.ails(uid, "blind")) return this.number(p, 0, "#dfe8f4", "miss");
     const guard = guarding(p);
     // A shield stops steel, not spells and not the great blows that are marked on the ground.
-    if (monster && !trick && this.env.random() < blockChance(p, guard)) { this.number(p, 0, "#dfe8f4", "miss"); this.tell({ kind: "sound", what: "block" }); this.learnShield(guard); return; }
+    if (monster && !trick && this.env.random() < blockChance(p, guard)) { this.number(p, 0, "#dfe8f4", "miss"); this.tell({ kind: "sound", what: "block" }); this.learnShield(guard);
+      if (this.way === "counter") { this.mark(2, 8000, 5); if (far(monster, p) <= 2.2) { this.tell({ kind: "burst", x: monster.x, y: monster.y, element: "physical", color: "#8fd0ff", size: 1, uid: monster.uid }); this.harm(monster.uid, unitOf(p) * swingForce(p) * 0.8, "physical"); } }
+      return;
+    }
     const element = trick?.magic ? tpl?.magic?.element : undefined;
     let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(monster ? levelOf(monster) : tpl.level) : foeArm(monster ? levelOf(monster) : tpl?.level ?? 1)) * (monster ? strengthOf(monster) : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
     if (uid && this.ails(uid, "weak")) much *= 0.65;
@@ -326,6 +383,8 @@ class Round {
     if (uid) much *= 1 + (b.foes[uid]?.grudge ?? 0) * 0.15;
     if (this.on("shield")) much *= 0.5;
     if (this.on("aegis")) much *= 0.8;
+    if (this.way === "oath") much *= 1 - this.marks() * 0.04;
+    if (this.way === "counter") this.mark(1, 8000, 5);
     if (guard) much *= GUARD_TAKES;
     much *= this.form?.takes ?? 1;
     if (b.zones.some((z) => ARTS[z.art].fx.guard && far(z, p) <= artFor(p, z.art).reach)) much *= 0.5;
@@ -443,7 +502,11 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   const r = new Round(prev, now, env);
   // Full marks: this spell spends them.
   const way = wayOf(player)?.id;
-  const full = art.power > 0 && !gift && r.marks() >= 5 && (way === "focus" || way === "rhythm");
+  const full = art.power > 0 && !gift && r.marks() >= 5 && (way === "focus" || way === "rhythm" || way === "counter" || way === "oath");
+  // Different blows one after the other: the fourth ends it.
+  const chained = way === "combo" && art.power > 0 && !gift;
+  const fresh = chained && r.marks() > 0 && r.b.way?.last !== artId;
+  const ends = fresh && r.marks() >= 3;
   const cost = full && way === "rhythm" ? 0 : Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
   if (player.mana < cost) return refuse(prev, `Falta mana para ${art.name}: ${cost} MP.`, `Not enough mana for ${art.name}: ${cost} MP.`, env.lang);
   const { fx } = art;
@@ -470,6 +533,9 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   r.b.wanted = r.b.wantedAt = r.b.wantedFor = undefined;
   if (full) r.b.way = { ...r.b.way!, n: 0, until: 0, since: now, hot: now + 1300 };
   else if (way === "rhythm") r.mark(1, 4000, 5);
+  if (full && way === "oath") { r.b.buffs.shield = Math.max(r.b.buffs.shield ?? 0, now + 3000); r.tell({ kind: "aid", art, share: 0, reach: TEAM_REACH, gifts: [["ward", 3]] }); r.number(player, pt ? "Juramento!" : "Oath!", "#ffe08a"); }
+  if (ends) { r.b.way = { n: 0, until: 0, since: now, x: 0, y: 0, hot: now + 1300 }; r.number(player, pt ? "Remate!" : "Finisher!", "#ffc84a"); r.tell({ kind: "burst", x: player.x, y: player.y, element: "physical", color: "#ffc84a", size: 2 }); }
+  else if (chained) { if (!fresh && r.b.way) r.b.way.n = 0; r.mark(1, 7000, 3); r.b.way = { ...r.b.way!, last: artId }; }
   // Out of nowhere, or from behind: the ambush is ready at once.
   if (way === "shade" && (fx.hide || fx.behind || fx.next)) r.b.way = undefined;
   r.b.ready[artId] = now + art.wait * 1000 * (full && way === "rhythm" ? 0.5 : 1) * (1 - Math.min(20, perkSum(player, "quick")) / 100);
@@ -669,7 +735,7 @@ export function pulse(prev: GameState, now: number, env: Env): { state: GameStat
 /** The hand of the character: its weapon, its way and its luck. */
 function plainBlow(r: Round, uid: string, m: MapMonster, dry: boolean): void {
   const { p, b, form } = r;
-  const grip = form ? { blow: 1 } as ReturnType<typeof gripOf> : gripOf(p.equippedWeapon);
+  const grip = form ? ({ blow: 1 } as Grip) : holdOf(p, armOf(p));
   const way = r.way;
   r.ambush();
   const crit = r.env.random() * 100 < perkSum(p, "crit") + (grip.crit ?? 0) + (way === "shade" && r.hot ? 30 : 0);
@@ -677,7 +743,7 @@ function plainBlow(r: Round, uid: string, m: MapMonster, dry: boolean): void {
   const raw = handOf(p, r.env.random(), Boolean(form)) * (dry ? SPARK : 1) * (TURN / 1800) * grip.blow * (near ? grip.shy ?? 1 : 1) * (crit ? CRIT : 1) * r.wayGives(m, false)
     * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? 1.2 : 1) * swingForce(p) * (form ? form.gives * form.bite : 1) * (guarding(p) ? GUARD_GIVES : 1)
     * (1 + (perkSum(p, "basic") + (form ? perkSum(p, "form") : 0) + (p.hp < p.maxHp * 0.4 ? perkSum(p, "fury") : 0) + (m.hp < m.maxHp * 0.35 ? perkSum(p, "hunt") : 0)) / 100);
-  const element = p.equippedWeapon?.element ?? "physical";
+  const element = armOf(p)?.element ?? "physical";
   const beside = (reach: number, from: Spot = p) => r.around(from, reach).filter((other) => other.uid !== uid && b.foes[other.uid]);
   if (form?.sweep) for (const other of beside(2.2)) r.harm(other.uid, raw * 0.7, "physical", true);
   if (grip.sweep) for (const other of beside(1.6).slice(0, 2)) r.harm(other.uid, raw * grip.sweep, element, true);
@@ -691,13 +757,21 @@ function plainBlow(r: Round, uid: string, m: MapMonster, dry: boolean): void {
     r.mark(1, 3000, 6);
   }
   if (way === "rhythm") r.mark(1, 4000, 5);
+  if (way === "fury" && !r.hot) {
+    r.mark(1, 4000, 8);
+    if (r.marks() >= 8) { b.way = { n: 0, until: 0, since: r.now, x: 0, y: 0, hot: r.now + 5000 }; r.number(p, r.env.lang === "pt" ? "Fúria!" : "Fury!", "#ff8a3c"); r.tell({ kind: "burst", x: p.x, y: p.y, element: "fire", color: "#ff8a3c", size: 2 }); }
+  }
   const caught = way === "ground" && r.held(uid);
   const done = r.harm(uid, raw, element, true, false, false, crit);
+  if (way === "fury" && r.get(uid) && !form) r.harm(uid, raw * OFF_HAND, element, true);
+  if (r.get(uid)) r.leave(uid, false, raw);
   const mind = b.foes[uid];
+  // A club may leave them dazed.
+  if (mind && !form && !p.equippedWeapon?.thorns && way !== "counter" && r.env.random() * 100 < stunChance(p) * (MONSTERS[m.templateId].boss ? 0.15 : 0.4)) { mind.stun = Math.max(mind.stun ?? 0, r.now + (MONSTERS[m.templateId].boss ? 300 : 900)); r.tell({ kind: "burst", x: m.x, y: m.y, element: "physical", color: "#ffe9c8", size: 1, uid }); }
   if (mind && way === "doses") r.dose(uid);
   if (mind && caught) mind.dot = { until: r.now + 3200, next: mind.dot?.next ?? r.now + 1000, each: Math.max(mind.dot?.each ?? 0, unitOf(p) * 0.16 * (1 + perkSum(p, "dot") / 100)), color: "#ff4a5e" };
   const leech = perkSum(p, "leech");
-  if (leech > 0) r.gulp((done * leech) / 100);
+  if (leech > 0) r.gulp(Math.min((done * leech) / 100, p.maxHp * 0.045));
   r.tell({ kind: "sound", what: "hit" });
 }
 
@@ -712,6 +786,12 @@ function arrive(r: Round, c: Coming): void {
     const art = artFor(r.p, c.art);
     r.tell({ kind: "burst", x: c.x, y: c.y, element: art.element, color: art.color, size: 3, art: art.id });
     for (const m of r.around(c, art.reach + 0.25)) r.strike(m.uid, art);
+  } else if (c.kind === "blaze") {
+    for (const m of r.around(c, 2.7).filter((m) => r.b.foes[m.uid])) {
+      const mind = r.b.foes[m.uid];
+      mind.dot = { until: r.now + 4200, next: mind.dot?.next ?? r.now + 1000, each: Math.max(mind.dot?.each ?? 0, c.each), color: "#ff9a4a" };
+      r.harm(m.uid, unitOf(r.p) * spellForce(r.p) * SPELL_WEIGHT * 0.7, "fire");
+    }
   } else if (c.kind === "ember") {
     r.tell({ kind: "burst", x: c.x, y: c.y, element: "fire", color: "#ff8a3c", size: 2 });
     if (!r.p.dead && far(c, r.p) <= c.reach + 0.25) r.lose(Math.max(1, Math.round(r.p.maxHp * c.share * (r.on("shield") ? 0.5 : 1))), null);
@@ -751,7 +831,7 @@ function runZone(r: Round, zone: Zone): void {
   if (zone.next <= now) {
     zone.next = now + 500;
     for (const m of r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
-    if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.018 * art.fx.bless, true); r.tell({ kind: "aid", art, share: 0.018 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: [...(art.fx.guard ? [["ward", 1.2] as ["ward", number]] : []), ...(art.fx.glory ? [["bless", 1.2] as ["bless", number]] : [])] });
+    if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.012 * art.fx.bless, true); r.tell({ kind: "aid", art, share: 0.012 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: [...(art.fx.guard ? [["ward", 1.2] as ["ward", number]] : []), ...(art.fx.glory ? [["bless", 1.2] as ["bless", number]] : [])] });
       if (art.fx.glory) r.b.buffs.rage = Math.max(r.b.buffs.rage ?? 0, now + 1200);
     }
   }
@@ -795,8 +875,8 @@ function hands(r: Round): void {
     }
   }
   if (apart <= reach + 0.05 && seen && b.swing <= now && (b.foes[foe.uid] || b.chase === foe.uid)) {
-    const quick = perkSum(r.p, "speed") + (r.way === "wind" ? r.marks() * 6 : r.way === "rhythm" ? r.marks() * 5 : 0);
-    b.swing = now + (TURN * (r.on("haste") ? 0.6 : 1) * (form ? form.swing : gripOf(r.p.equippedWeapon).wait)) / (1 + quick / 100);
+    const quick = perkSum(r.p, "speed") + (r.way === "wind" ? r.marks() * 6 : r.way === "rhythm" ? r.marks() * 5 : r.way === "fury" ? (r.hot ? 45 : r.marks() * 4) : 0);
+    b.swing = now + (TURN * (r.on("haste") ? 0.6 : 1) * (form ? form.swing : holdOf(r.p, armOf(r.p)).wait)) / (1 + quick / 100);
     b.buffs.hide = 0;
     // A wand drinks mana with each shot, and the mana spent teaches magic. Claws need none.
     const cost = form ? 0 : shotCost(r.p.equippedWeapon);
@@ -808,7 +888,7 @@ function hands(r: Round): void {
     r.hero({ facing: turnOf(r.p, foe) });
     r.tell({ kind: "swing", to: { x: foe.x, y: foe.y } });
     const ms = reach > 2 ? 80 + apart * 40 : 120;
-    if (reach > 2) r.tell({ kind: "bolt", from: { x: r.p.x, y: r.p.y }, to: foe, element: r.p.equippedWeapon?.element ?? "physical", color: "#ffe9b0", ms });
+    if (reach > 2) r.tell({ kind: "bolt", from: { x: r.p.x, y: r.p.y }, to: foe, element: armOf(r.p)?.element ?? "physical", color: "#ffe9b0", ms });
     r.after(ms, { kind: "hit", art: "vita", uid: foe.uid, from: { x: r.p.x, y: r.p.y }, plain: true, ...(dry ? { dry } : {}) });
   }
 }

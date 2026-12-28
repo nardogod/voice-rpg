@@ -1,6 +1,7 @@
 import { gearResist, incomingDamage, spellPowerBonus } from "../combat/stats";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
 import { forgeLevel } from "../player/progress";
+import { wayOf } from "./ways";
 import { perkSum } from "../player/mastery";
 import type { BranchId, DamageElement, ItemDef, PlayerState } from "../types";
 
@@ -30,7 +31,7 @@ const ARMOURED: Record<BranchId, number[]> = {
   classic: [59, 58, 55, 52, 47, 45, 43, 40, 40, 64, 90, 125, 160], naturalist: [59, 59, 55, 52, 48, 45, 43, 40, 40, 65, 90, 125, 160], assassin: [60, 59, 55, 50, 45, 43, 39, 35, 34, 55, 77, 106, 137], hunter: [59, 58, 53, 49, 44, 41, 37, 34, 32, 53, 75, 105, 135],
 };
 /** How much of a hit each calling feels, and how hard its work is: measured with scripts/test-battle.ts. */
-export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9, elemental: 1, curse: 1, classic: 0.95, naturalist: 0.95, assassin: 0.84, hunter: 0.86 };
+export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 0.9, elemental: 1, curse: 1, classic: 1.1, naturalist: 0.95, assassin: 0.84, hunter: 0.86 };
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */
@@ -38,9 +39,9 @@ const REALM_STEPS = [30, 45, 60, 80, 100];
 /** Monsters are tough, and more so the further one goes: this much of a blow gets through, and theirs weigh this much more. */
 export const foeHide = (level: number): number => between([0.48, 0.5, 0.48, 0.46, 0.4, 0.36, 0.3, 0.27, 0.25, 0.228, 0.205, 0.178, 0.155], level);
 /** A boss is a long fight, and the last ones longer still. */
-export const bossHide = (level: number): number => (level < 13 ? 0.25 : level < 18 ? 0.185 : level < 25 ? 0.2 : level <= 30 ? 0.17 : between([0.17, 0.158, 0.146, 0.132, 0.12], level, REALM_STEPS));
-export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : level <= 30 ? 1.3 : between([1.3, 1.4, 1.52, 1.64, 1.72], level, REALM_STEPS));
-export const foeArm = (level: number): number => (level === 3 ? 1.95 : between([3.2, 1.95, 2, 1.85, 1.8, 1.9, 1.95, 1.9, 1.9, 2.25, 2.8, 2.6, 2.9], level));
+export const bossHide = (level: number): number => (level < 13 ? 0.25 : level < 18 ? 0.185 : level < 25 ? 0.2 : level <= 30 ? 0.17 : between([0.17, 0.158, 0.148, 0.138, 0.142], level, REALM_STEPS));
+export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : level <= 30 ? 1.3 : between([1.3, 1.3, 1.38, 1.4, 1.36], level, REALM_STEPS));
+export const foeArm = (level: number): number => (level === 3 ? 1.95 : between([3.2, 1.95, 2, 1.85, 1.8, 1.9, 1.95, 1.9, 1.85, 1.95, 2.6, 2.6, 2.9], level));
 /** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
 export const MAGIC_STEP = 0.01;
 /** Each level with a sword, axe, club, bow, spear or dagger: a wand has no skill, it hits by itself. */
@@ -52,7 +53,7 @@ export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSki
 /** How often a shield stops a blow whole, from 0 to 1. */
 export function blockChance(player: PlayerState, guard: boolean): number {
   if (!player.equipment.shield) return 0;
-  return Math.min(guard ? 0.5 : 0.3, 0.05 + Math.max(0, (player.skills?.shielding.level ?? 10) - 10) * 0.007 + (guard ? 0.15 : 0)) + perkSum(player, "block") / 100;
+  return Math.min(guard ? 0.5 : 0.3, 0.05 + Math.max(0, (player.skills?.shielding.level ?? 10) - 10) * 0.007 + (guard ? 0.15 : 0)) + (wayOf(player)?.id === "counter" ? 0.1 : 0) + perkSum(player, "block") / 100;
 }
 /** In guard: what is left of a blow taken, and of a blow given. */
 export const GUARD_TAKES = 0.8;
@@ -67,24 +68,41 @@ const CASTERS = new Set<BranchId>(["elemental", "curse", "classic", "naturalist"
 export const vitaShare = (player: PlayerState, art: { fx: { heal?: number } }): number =>
   (CASTERS.has(player.branch) ? art.fx.heal ?? 0 : ((art.fx.heal ?? 0) / 0.3) * Math.min(0.24, Math.min(14, 9 + player.level * 0.6) / player.maxHp));
 
+/** The middle of the damage written on a weapon that suits each level. */
+const USUAL: Record<"magic" | "blade" | "club", number[]> = {
+  magic: [4.5, 12, 19, 28, 37, 41, 45, 50, 54.5, 78.5, 101.7, 131.7, 161], blade: [9, 13, 22, 28, 36.5, 40, 44, 49, 53.5, 77, 99.8, 129.3, 158], club: [4, 6.5, 9, 12, 16, 18.5, 20, 22.5, 24.5, 35.3, 45.7, 59.2, 72.4],
+};
+const arms = new WeakMap<ItemDef, ItemDef>();
+/** A shield as the weapon of who fights with nothing else: as heavy as a club of its own level. */
+function shieldArm(shield: ItemDef): ItemDef {
+  let arm = arms.get(shield);
+  if (!arm) {
+    // The first shields ask for no level: how thick they are says how good they are.
+    const weight = between(USUAL.club, Math.max(shield.minLevel ?? 1, Math.min(8, (shield.defense ?? shield.defBonus ?? 1) - 1)));
+    arm = { ...shield, kind: "weapon", weaponFamily: "club", minDmg: weight * 0.85, maxDmg: weight * 1.15, range: 1 };
+    arms.set(shield, arm);
+  }
+  return arm;
+}
+/** What the character strikes with: the weapon in hand, or the shield. */
+export const armOf = (player: PlayerState): ItemDef | null => (wayOf(player)?.id === "counter" && player.equipment.shield ? shieldArm(player.equipment.shield) : player.equippedWeapon ?? null);
+
 const strengths = new WeakMap<PlayerState, number>();
 /** One second of plain work. */
 export function unitOf(player: PlayerState): number {
   let unit = strengths.get(player);
   if (unit === undefined) {
-    const weapon = player.equippedWeapon;
+    const weapon = armOf(player);
     const strength = spellPowerBonus(player, weapon) + ((weapon?.minDmg ?? 1) + (weapon?.maxDmg ?? 3)) / 2;
-    const ratio = Math.min(2, Math.max(0.3, strength / between(DRESSED[player.branch], player.level)));
-    unit = (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
+    const ratio = Math.min(2, Math.max(0.3, strength / (between(DRESSED[player.branch], player.level) + (player.branch === "guardian" && weapon?.weaponFamily === "sword" ? between(USUAL.blade, player.level) - between(USUAL.club, player.level) : 0))));
+    // A guardian with a sword hits for more than one with a club, and still for less than whoever lives by it.
+    const guard = wayOf(player)?.id === "oath" ? 0.85 : 1;
+    unit = guard * (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
     strengths.set(player, unit);
   }
   return unit;
 }
 
-/** The middle of the damage written on a weapon that suits each level. */
-const USUAL: Record<"magic" | "blade" | "club", number[]> = {
-  magic: [4.5, 12, 19, 28, 37, 41, 45, 50, 54.5, 78.5, 101.7, 131.7, 161], blade: [9, 13, 22, 28, 36.5, 40, 44, 49, 53.5, 77, 99.8, 129.3, 158], club: [4, 6.5, 9, 12, 16, 18.5, 20, 22.5, 24.5, 35.3, 45.7, 59.2, 72.4],
-};
 /** Bare fists are worth this much of what the character is. */
 const FISTS = 0.3;
 /**
@@ -96,7 +114,7 @@ const FISTS = 0.3;
  * A beast fights with its claws.
  */
 export function handOf(player: PlayerState, luck: number, beast = false): number {
-  const weapon = player.equippedWeapon;
+  const weapon = armOf(player);
   const own = unitOf(player) * 0.6;
   if (beast) return own * (0.85 + luck * 0.3);
   if (!weapon) return own * FISTS * (0.7 + luck * 0.6);
@@ -120,5 +138,5 @@ export function blowOn(player: PlayerState, attack: number, element?: DamageElem
   const size = player.maxHp ** 0.65 * usual ** 0.35;
   const armour = incomingDamage({ ...player, shieldTurns: 0 }, BLOW_AT(player.level)) / between(ARMOURED[player.branch], player.level);
   const held = element ? 1 - gearResist(player, element) / 100 : 1;
-  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armour ** 1.8 * held * TOUGH[player.branch]);
+  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armour ** 1.8 * held * TOUGH[player.branch] * (player.branch === "guardian" ? between([1, 1.35, 1.6, 1.6, 1.6], player.level, REALM_STEPS) : 1));
 }

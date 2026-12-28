@@ -111,11 +111,11 @@ export class Magic {
     this.light(from.x, from.y, 2.4, color, 200, 0.6);
     const name = art?.id ?? "";
     if (name === "naturalist_01" || name === "legend_draco" || name === "berserker_71") return;
-    if (name === "berserker_01" || name.startsWith("assassin")) {
+    if (name === "guardian_00" || name.startsWith("assassin")) {
       // Something thrown: it spins and shines.
       const spin = trail("star", { size: 0.2, life: 0.18, color: "#ffffff" }, 40);
       let turn = 0;
-      this.shapes.fly(a, b, go, 0.5, (at, _t, dt) => { turn += dt * 26; const r = name === "berserker_01" ? 0.42 : 0.26; this.shapes.cut(at.x, at.y, at.z, turn, r, 3.4, color, 0.12, 1.4); spin(at, dt); if (element === "earth") this.spray({ look: "drop", n: 1, at: [at.x, at.y, at.z], fall: 5, life: 0.4, size: 0.14, color }); });
+      this.shapes.fly(a, b, go, 0.5, (at, _t, dt) => { turn += dt * 26; const r = name === "guardian_00" ? 0.5 : 0.26; this.shapes.cut(at.x, at.y, at.z, turn, r, 3.4, color, 0.12, 1.4); spin(at, dt); if (element === "earth") this.spray({ look: "drop", n: 1, at: [at.x, at.y, at.z], fall: 5, life: 0.4, size: 0.14, color }); });
       return;
     }
     if (element === "physical" || art?.branch === "hunter") { this.arrow(a, b, go, color, (art && isGrand(art)) ? 2.4 : art ? 1.25 : 1, art); return; }
@@ -198,7 +198,7 @@ export class Magic {
     if ((art.slot > 3 && art.slot !== HEAL_SLOT) || CHANGED.has(art.id)) return castNew(this, art, x, z, to, angle);
     switch (art.id) {
       // Guardian: gold, stone and weight
-      case "guardian_00": slash("#ffe08a", 1.9, 2.1, { tilt: 0.7, power: 2 }); if (to) { this.shapes.after(0.08, () => { this.shapes.mark("crack", to.x, to.y, 0.9, "#ffd45a", 0.9); this.debris(to.x, to.y, 7, "#a89a88"); this.quake(0.08); }); } break;
+      case "guardian_00": slash("#ffe08a", 1.5, 1.6, { tilt: 0.3, power: 1.5 }); break;
       case "guardian_01": slash("#fff6d0", 1.9, 1.8, { power: 2 }); if (to) this.shapes.after(0.08, () => this.shapes.beam(to.x, to.y, 1.1, 4.5, "#ffe9a0", 0.5, 1.2)); break;
       case "guardian_02": slash("#a8c8ff", 2.6, 2.9, { life: 0.36, power: 1.5 }); slash("#ffd45a", 2.2, 2.7, { life: 0.42, y: 0.45 }); this.dust(x, z, 8); break;
       case "guardian_10": this.blast(x, z, "physical", reach, color); this.shapes.mark("crack", x, z, reach, "#ffb05a", 1.4, { from: 0.1 }); this.shapes.spikes(x, z, reach, 16, "#8a6a48", 0.9, { dark: true, high: 0.7, delay: (far) => far * 0.05 }); this.debris(x, z, 22, "#9a8468"); break;

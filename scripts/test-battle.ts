@@ -1,3 +1,5 @@
+import { wayOf } from "../src/game/battle/ways.ts";
+import { armOf } from "../src/game/battle/might.ts";
 import { ARTS, FORMS, MAX_RANK, SPECIALS, variantOf, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
 import { GRIPS } from "../src/game/battle/ways.ts";
 import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
@@ -134,9 +136,33 @@ for (const branch of CLASSES) {
   const pup = run(cast(aimAt(wild(2), "f0", 1000, env).state, "naturalist_02", 1000, env).state, 1100, 1500);
   check(battleOf(pup.s).pets.length === 1 && battleOf(pup.s).pets[0].young === true, "Presa calls a young wolf for whoever has no beast");
 }
+// The ways of the guardian, the berserker and the elementalist: each one has a rule, and most ask for a weapon.
+{
+  const arm = (branch: BranchId, trail: number, weapon: string | null, level = 30) => {
+    const s = scene(branch, [["orc", 1, 0], ["orc", 1, 1], ["orc", 0, 1]], level);
+    const item = weapon ? ITEMS[weapon] : s.player.equippedWeapon;
+    return { ...s, monsters: s.monsters.map((m) => ({ ...m, hp: 9e6, maxHp: 9e6 })), player: { ...s.player, hp: 99999, maxHp: 99999, mana: 9999, maxMana: 9999, equippedWeapon: item, equipment: { ...s.player.equipment, weapon: item }, progress: { ...s.player.progress, arts: [trail] } } };
+  };
+  const plain = (state: GameState, ms = 8000) => { let s = aimAt(state, "f0", 1000, env).state; const out = []; for (let now = 1000; now < 1000 + ms; now += 100) { const step = pulse(s, now, env); s = step.state; out.push(...step.out); } return { s, out }; };
+  check(wayOf(arm("guardian", 1, "mace").player) === null && wayOf(arm("guardian", 1, "steel_sword").player)?.id === "oath" && wayOf(arm("guardian", 2, "mace").player)?.id === "stagger" && wayOf(arm("berserker", 0, "steel_sword").player) === null, "a way needs its weapon");
+  check(armOf(arm("guardian", 0, null).player)?.kind === "weapon" && wayOf(arm("guardian", 0, null).player)?.id === "counter", "a shield is a weapon for who fights with it");
+  const said = (r: { out: { kind: string }[] }, text: string) => r.out.some((e) => (e as { text?: string }).text === text);
+  check(said(plain(arm("guardian", 2, "mace")), "Abalado!"), "three blows of a club stagger");
+  check(said(plain(arm("berserker", 2, "steel_sword"), 16000), "Fúria!"), "two weapons build fury");
+  const hits = (r: { out: { kind: string }[] }) => r.out.filter((e) => e.kind === "number" && (e as { color?: string }).color === "#ffd9a0").length;
+  check(hits(plain(arm("berserker", 2, "steel_sword"))) > hits(plain(arm("berserker", 0, "steel_sword"))) * 1.7, "and each blow lands twice");
+  const chain = (ids: string[]) => { let s = arm("berserker", 1, "steel_sword"); const out = []; let now = 1000; for (const id of ids) { const c = cast(aimAt(s, "f0", now, env).state, id, now, env); s = c.state as typeof s; out.push(...c.out); now += 2000; } return { out }; };
+  check(said(chain(["berserker_01", "berserker_11", "berserker_41", "berserker_31"]), "Remate!") && !said(chain(["berserker_01", "berserker_11", "berserker_41", "berserker_41"]), "Remate!"), "four different spells end in a finisher");
+  const spark = (() => { let s = arm("elemental", 1, null) as GameState; const out: Happening[] = []; for (let now = 1000; now < 16000; now += 100) { if (now % 4000 === 1000) s = cast(aimAt(s, "f0", now, env).state, "elemental_01", now, env).state; const step = pulse(s, now, env); s = step.state; out.push(...step.out); } return { s, out }; })();
+  check(spark.out.filter((e) => e.kind === "bolt" && (e as { color?: string }).color === "#d8c0ff").length >= 3 && spark.s.monsters.slice(1).every((m) => m.hp < m.maxHp), "charges go off and leap to the others", spark.s.monsters.map((m) => m.maxHp - m.hp));
+  const low = { ...arm("curse", 1, null), } as GameState;
+  let sip = { ...low, player: { ...low.player, hp: 100, maxHp: 1000 } };
+  sip = cast(aimAt(sip, "f0", 1000, env).state, "curse_11", 1000, env).state;
+  check(sip.player.hp - 100 <= 80, "stolen health has a limit in each turn", sip.player.hp);
+}
 // The weapon counts from the first day.
 for (const branch of CLASSES) {
-  const at = (level: number, armed: boolean) => { const who = hero(branch, level, ...dressedFor(branch, level)); const p = armed ? who : { ...who, equippedWeapon: null, equipment: { ...who.equipment, weapon: null } }; return handOf(p, 0.5); };
+  const at = (level: number, armed: boolean) => { const base = hero(branch, level, ...dressedFor(branch, level)); const who = branch === "guardian" ? { ...base, progress: { ...base.progress, arts: [2] } } : base; const p = armed ? who : { ...who, equippedWeapon: null, equipment: { ...who.equipment, weapon: null } }; return handOf(p, 0.5); };
   const least = Math.min(...[1, 3, 5, 10, 20].map((level) => at(level, true) / at(level, false)));
   check(least >= 2, `${branch}: an armed hand strikes at least twice as hard as a bare one`, least);
 }
@@ -175,7 +201,7 @@ for (const branch of CLASSES) {
 // The shield, and what walks by itself
 {
   const shielded = scene("guardian", [["orc", 1, 0]], 12);
-  const up = { ...shielded, player: { ...shielded.player, hp: 9999, maxHp: 9999, progress: { ...shielded.player.progress, guard: true } } };
+  const up = { ...shielded, player: { ...shielded.player, hp: 9999, maxHp: 9999, progress: { ...shielded.player.progress, arts: [2], guard: true } } };
   const low = { ...up, player: { ...up.player, progress: { ...up.player.progress, guard: undefined } } };
   let seed = 7;
   const dice: Env = { ...env, random: () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; } };
@@ -223,7 +249,7 @@ check(speedOf(30) > speedOf(1) && stepOn("cobble", speedOf(30)) < stepOn("cobble
 }
 {
   const s0 = scene("guardian", [["orc", 1, 0]], 12);
-  const strong = { ...s0, player: { ...s0.player, hp: 9999, maxHp: 9999 } };
+  const strong = { ...s0, player: { ...s0.player, hp: 9999, maxHp: 9999, progress: { ...s0.player.progress, arts: [2] } } };
   const blows: number[] = [];
   let s = aimAt(strong, "f0", 1000, env).state;
   for (let now = 1000; now < 13000; now += 100) { const step = pulse({ ...s, monsters: s.monsters.map((m) => ({ ...m, hp: m.maxHp })) }, now, env); s = step.state; if (step.out.some((e) => e.kind === "swing")) blows.push(now); }

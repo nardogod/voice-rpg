@@ -23,8 +23,8 @@ const VOCATION_WEAPON_MESSAGE: Record<VocationId, { pt: string; en: string }> = 
 };
 
 const GUARDIAN_WEAPON_MESSAGE = {
-  pt: "Guardião só pode equipar clavas (clubs).",
-  en: "Guardian can only equip clubs.",
+  pt: "Guardião só pode equipar clavas e espadas.",
+  en: "Guardian can only equip clubs and swords.",
 };
 
 const BERSERKER_WEAPON_MESSAGE = {
@@ -35,7 +35,7 @@ const BERSERKER_WEAPON_MESSAGE = {
 export function weaponAllowedFor(player: PlayerState, item: ItemDef): boolean {
   if (item.kind !== "weapon") return true;
   if (player.vocation === "knight" && player.branch === "guardian") {
-    return item.weaponFamily === "club";
+    return item.weaponFamily === "club" || item.weaponFamily === "sword";
   }
   if (item.weaponFamily === "dagger") return player.branch === "assassin";
   if (item.allowedVocations && item.allowedVocations.length > 0) {
@@ -48,7 +48,7 @@ export function weaponAllowedFor(player: PlayerState, item: ItemDef): boolean {
     return player.vocation === "knight";
   }
   if (item.weaponFamily === "sword" || item.weaponFamily === "axe") {
-    return player.vocation === "knight" && player.branch !== "guardian";
+    return player.vocation === "knight" && (item.weaponFamily === "sword" || player.branch !== "guardian");
   }
   return false;
 }
@@ -101,7 +101,7 @@ export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): stri
 
 export function ensureGuardianClub(player: PlayerState): PlayerState {
   if (player.branch !== "guardian") return player;
-  if (player.equipment.weapon?.weaponFamily === "club") return player;
+  if (player.equipment.weapon && weaponAllowedFor(player, player.equipment.weapon)) return player;
   const ownedClub = player.inventory.find((entry) => entry.item.weaponFamily === "club")?.item;
   const club = ownedClub ?? ITEMS.club;
   let next = player;

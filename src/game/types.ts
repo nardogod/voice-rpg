@@ -761,6 +761,8 @@ export interface PlayerState {
   cape?: number;
   title?: string;
   shine?: number;
+  /** How the weapon is held, for a friend whose trail is not known here. */
+  hold?: "shield" | "great" | "dual";
   /** What the grades of the dungeons come to, for a friend. */
   glory?: number;
   /** The key in the hand, while its bearer picks a grade. Not saved. */

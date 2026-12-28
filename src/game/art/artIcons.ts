@@ -116,7 +116,7 @@ const DRAW: Record<string, (b: Brush) => void> = {
   ...DRAW2,
   ...DRAW3,
   // Guardian
-  guardian_00: (b) => b.cracks(50, 76, 0.9).hammer(47, 44, 0.98, 0.5, "#e6d6a8").glow(66, 24, 20, "#ffd45a", 0.6).sparks(9, 3),
+  guardian_00: (b) => { for (const r of [30, 40]) b.cut(44, 54, r, 2.4, 4.4, 7, "#ffe9a8"); b.at(54, 46, 1, 0.5, (g) => g.shield(0, 0, 0.86, "#d8a83c").star(0, -3, 15, "#ffffff")).sparks(8, 3); },
   guardian_01: (b) => b.glow(50, 44, 46, "#fff0a8", 0.7).sword(50, 48, 1.02, 0, "#fff3c4").sparks(12, 5),
   guardian_02: (b) => b.sword(38, 58, 0.8, -Q).cut(38, 66, 42, -1.9, 0.35, 17),
   guardian_10: (b) => { b.cracks(50, 66, 1.05).rock(28, 42, 0.7, "#a5764a").rock(70, 36, 0.85, "#b98652", 0.6).rock(50, 24, 0.5, "#8d6a48", 1).hoop(50, 68, 38, 3, 0.36); },
@@ -130,7 +130,7 @@ const DRAW: Record<string, (b: Brush) => void> = {
   guardian_32: (b) => { b.cracks(50, 74, 1.1, "#ffb05a"); for (const [x, y, k, t] of [[50, 40, 1.15, 0], [22, 54, 0.7, 0.8], [79, 54, 0.75, 2]] as const) b.body([[x - 13 * k, y + 32 * k], [x - 5 * k, y - 26 * k], [x + 6 * k, y - 30 * k], [x + 14 * k, y + 32 * k]], "#b07a44").rock(x + 16 * k, y - 30 * k, 0.24 * k + 0.08, "#c9873f", t); },
   // Berserker
   berserker_00: (b) => { for (const x of [-15, 0, 15]) b.ray([[70 + x, 10], [52 + x, 44], [28 + x, 86]], 5, "#ff4a5e"); b.drop(76, 72, 0.7, "#e01f3a").drop(56, 84, 0.42, "#e01f3a"); },
-  berserker_01: (b) => b.cut(50, 50, 38, 2.3, 4.6, 12, "#ffffff").cut(50, 50, 38, 5.4, 7.7, 12, "#8fa8c8").axe(48, 50, 0.86, 0.7),
+  berserker_01: (b) => { b.ray([[10, 90], [86, 14]], 12, "#cfe0f0", 0.8).cut(50, 50, 40, 2.3, 4.6, 9, "#ffffff"); b.at(50, 50, 1.15, 0.78, (g) => g.body([[-7, 24], [-7, -30], [0, -44], [7, -30], [7, 24]], "#dfe8f4", { shine: 0.9, halo: 3 }).body([[-17, 24], [17, 24], [17, 30], [-17, 30]], "#c8963c").body([[-4, 30], [4, 30], [4, 44], [-4, 44]], "#6b3f28")); },
   berserker_02: (b) => b.axe(34, 60, 0.75, -0.5).cut(34, 70, 48, -2, 0.25, 22, "#ff8a5a"),
   berserker_10: (b) => { b.ray([[6, 88], [94, 12]], 9, "#ff2f4a").body([[16, 74], [48, 42], [88, 14], [60, 56], [26, 82]], "#a80f2a", { round: true }).ray([[14, 82], [90, 14]], 3, "#ffb0b8").sparks(10, 4, "#ff4a5e"); },
   berserker_11: (b) => { b.beast(42, 54, 0.95, "#c47a36", "#ff3b2a", true); for (const r of [40, 52]) b.cut(46, 54, r, -0.7, 0.7, 7, "#ffb03a"); },

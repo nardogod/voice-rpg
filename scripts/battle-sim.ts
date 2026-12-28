@@ -1,12 +1,12 @@
 import { grow, growthOf } from "../src/game/combat/might.ts";
 import { at } from "../src/game/content/atlas.ts";
-import { MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
+import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
 import { RANK_COST, RANK_OPENS } from "../src/game/battle/arts.ts";
-import type { BranchId, Direction, GameState, MapMonster } from "../src/game/types.ts";
+import type { BranchId, Direction, GameState, ItemDef, MapMonster } from "../src/game/types.ts";
 import { ANCIENT, FAR, ZENITH, realmDress, hero, type Gear } from "./balance-sim.ts";
 
 /** Plays the free combat with the real engine and a player who thinks a little: the yardstick for every calling and style. */
@@ -31,7 +31,23 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
   const player = { ...hero(branch, level, forge, gear), x: FIELD.x, y: FIELD.y };
-  if (bare) player.equipment = { ...player.equipment, head: null, armor: null, legs: null, boots: null, shield: null };
+  // The weapon each trail asks for, as good as the one the others carry; and a shield, for who may wear one.
+  const wants = branch === "guardian" ? ["club", "sword", "club"][picks[0]] : branch === "berserker" ? ["axe", "sword", "sword"][picks[0]] : null;
+  const now0 = player.equippedWeapon;
+  if (wants && now0 && now0.weaponFamily !== wants) {
+    const least = (item: ItemDef) => item.minLevel ?? 1;
+    const same = Object.values(ITEMS).filter((item) => item.weaponFamily === wants && least(item) <= level && item.id.split("_")[0] === now0.id.split("_")[0])[0] ?? Object.values(ITEMS).filter((item) => item.weaponFamily === wants && least(item) <= Math.max(1, least(now0))).sort((a, b) => Math.abs(least(b) - 0) - Math.abs(least(a) - 0) || (level < 7 ? 1 : -1) * ((a.maxDmg ?? 0) - (b.maxDmg ?? 0)))[0];
+    player.equipment = { ...player.equipment, weapon: same };
+    player.equippedWeapon = same;
+    player.progress = { ...player.progress, forge: { ...player.progress.forge, [same.id]: forge } };
+  }
+  if (branch === "guardian") {
+    const shield = Object.values(ITEMS).filter((item) => item.kind === "shield" && (item.minLevel ?? 1) <= level && !item.thorns && !/^(briar|front)/.test(item.id)).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (a.defense ?? 0) - (b.defense ?? 0))[0];
+    const worn = level < 3 ? ITEMS.wooden_shield : shield;
+    if (level > 1 || picks[0] === 0) { player.equipment = { ...player.equipment, shield: worn }; player.progress = { ...player.progress, forge: { ...player.progress.forge, [worn.id]: forge } }; }
+  }
+  const { shield: held } = player.equipment;
+  if (bare) player.equipment = { ...player.equipment, head: null, armor: null, legs: null, boots: null, shield: held };
   // Points and skills as somebody of that level has them.
   const ranks: Record<string, number> = {};
   let points = level - 1;

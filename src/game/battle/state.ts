@@ -9,6 +9,11 @@ import type { GameState, PlayerState } from "../types";
 export interface Wound { until: number; next: number; each: number; color: string }
 export type Ail = "slow" | "weak" | "mark" | "stun" | "root" | "blind" | "fear" | "guard";
 export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison of an assassin. */ doses?: number;
+  /** Cracks, charges or cold left by the ways of the trails, until when they last, and until when it stands firm against more. */
+  laid?: number;
+  laidUntil?: number;
+  firm?: number;
+  frozen?: number;
   /** After the player until then, unless it is hurt again. */
   mad: number;
   step: number;
@@ -41,7 +46,9 @@ export type Coming =
   | { id: number; at: number; kind: "hit"; art: string; uid: string; from: { x: number; y: number }; plain?: boolean; /** A shot without mana. */ dry?: boolean; visit?: boolean }
   | { id: number; at: number; kind: "trick"; uid: string; trick: Trick; x: number; y: number; angle: number }
   /** Of nobody: an ember that bursts, a star that falls. It takes a share of the health. */
-  | { id: number; at: number; kind: "ember"; x: number; y: number; reach: number; share: number };
+  | { id: number; at: number; kind: "ember"; x: number; y: number; reach: number; share: number }
+  /** What is left of somebody who died burning. */
+  | { id: number; at: number; kind: "blaze"; x: number; y: number; each: number };
 export interface Trick { shape: "around" | "line" | "cone" | "rain"; reach: number; power: number; does?: "burn" | "root" | "poison" | "mute" | "sap" | "drain" | "dispel"; dash?: boolean; boom?: boolean; magic?: boolean; /** Spots where it does not reach. */ safe?: { x: number; y: number; reach: number }[] }
 
 /** A friend a spell is meant for: who, and where they stood. */
@@ -80,7 +87,9 @@ export interface Battle {
   /** The body the character has taken. */
   form?: { id: FormId; until: number };
   /** How far the way of the trail has come (ways.ts): marks, until when they last, since when and where one stands still, and for how long a spent one still counts. */
-  way?: { n: number; until: number; since: number; x: number; y: number; hot?: number };
+  way?: { n: number; until: number; since: number; x: number; y: number; hot?: number; /** The last spell of a combo. */ last?: string };
+  /** Health stolen in this turn: how much more may still come. */
+  sips?: { until: number; left: number };
   /** Asked for from too far away: it is cast as soon as the character gets there. */
   wanted?: string;
   /** Where the mouse was when it was asked for. */
@@ -139,7 +148,7 @@ export function wayMarks(state: Pick<GameState, "player" | "battle" | "activeMon
   const { way: come, foes } = battleOf(state);
   const target = state.activeMonsterUid ? foes[state.activeMonsterUid] : undefined;
   const held = () => Object.values(foes).filter((mind) => [mind.root, mind.slow, mind.stun].some((until) => lasts(until, now))).length;
-  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : come && come.until > now ? come.n : 0;
+  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : way.id === "blood" ? Math.floor((1 - state.player.hp / state.player.maxHp) / 0.15) : way.id === "burn" ? Object.values(foes).filter((mind) => mind.dot).length : way.id === "stagger" || way.id === "charge" || way.id === "chill" ? ((target?.laidUntil ?? 0) > now ? target?.laid ?? 0 : 0) : way.id === "fury" && (come?.hot ?? 0) > now ? way.most : come && come.until > now ? come.n : 0;
   return { way, n: Math.min(way.most, n) };
 }
 /** In a fight: something is after the player, or was a moment ago. */

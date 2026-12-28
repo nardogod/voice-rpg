@@ -1,3 +1,4 @@
+import { holdLook } from "../battle/ways";
 import { drawGlory } from "./glory";
 import { gloryOf } from "../adventure/grades";
 import { levelFor } from "../combat/might";
@@ -291,7 +292,7 @@ function playerPose(moving: boolean, now: number): Pose {
   return Math.floor(now / 560) % 2 === 0 ? "idle" : "breathe";
 }
 
-const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl, shine: player.shine ?? forgeLevel(player, player.equipment.weapon) });
+const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl, shine: player.shine ?? forgeLevel(player, player.equipment.weapon), hold: player.hold ?? holdLook(player) });
 const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {

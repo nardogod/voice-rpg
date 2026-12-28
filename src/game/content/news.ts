@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-28-ways",
+    date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
+    title: { pt: "Cada caminho, um jeito de lutar", en: "Each trail, a way to fight" },
+    groups: [
+      {
+        title: { pt: "Guardião", en: "Guardian" },
+        lines: {
+          pt: ["Escudo: o escudo é a arma. Titan agora arremessa o escudo, que salta entre três. O que você bloqueia volta em quem bateu.", "Espada: o Guardião pode usar espadas. Cada golpe deixa você mais firme, e com 5 marcas a próxima magia protege o grupo.", "Clava: três golpes abalam o alvo, que fica atordoado e sofre mais. Lança virou Fenda, que atordoa a fila inteira.", "Clavas agora atordoam de verdade nos golpes comuns, menos no caminho do Escudo."],
+          en: ["Shield: the shield is the weapon. Titan now throws the shield, which leaps between three. What you block goes back to whoever struck.", "Sword: the Guardian may use swords. Each blow makes you firmer, and with 5 marks the next spell guards the party.", "Club: three blows stagger the target, which is stunned and takes more. Lança became Fenda, which stuns the whole line.", "Clubs now truly stun with plain blows, except on the trail of the Shield."],
+        },
+      },
+      {
+        title: { pt: "Berserker", en: "Berserker" },
+        lines: {
+          pt: ["Machado: quanto menos vida, mais forte. Quem sangra sofre mais.", "Espadão: a espada nas duas mãos. Três magias diferentes em seguida e a quarta é o remate, 70% mais forte. Machado, a magia, virou Gume.", "Duas Armas: cada golpe acerta duas vezes, e a fúria cresce até explodir por 5 segundos."],
+          en: ["Axe: the less health, the stronger. Whoever bleeds takes more.", "Greatsword: the sword in both hands. Three different spells in a row and the fourth is the finisher, 70% stronger. The spell Machado became Gume.", "Two Weapons: each blow lands twice, and fury grows until it bursts for 5 seconds."],
+        },
+      },
+      {
+        title: { pt: "Elementalista", en: "Elementalist" },
+        lines: {
+          pt: ["Raio: cada golpe deixa uma carga. Na terceira ela descarrega e salta entre os monstros da luta, cada salto mais forte.", "Fogo: quem morre queimando explode e passa o fogo.", "Gelo: quatro magias congelam o alvo, e congelado ele sofre 40% mais."],
+          en: ["Lightning: each blow leaves a charge. At the third it goes off and leaps between the monsters of the fight, each leap stronger.", "Fire: whoever dies burning blows up and passes the fire on.", "Ice: four spells freeze the target, and frozen it takes 40% more."],
+        },
+      },
+      {
+        title: { pt: "Equilíbrio", en: "Balance" },
+        lines: {
+          pt: ["Roubar vida tem limite: até 8% da vida por turno. Antes quem roubava vida quase não morria.", "Bichos e fantasmas invocados têm menos vida e batem menos. O Curandeiro apanha mais e a sua área sagrada cura menos.", "Venenos da Maldição e do Assassino estão mais fortes.", "Os caminhos do Guardião e do Berserker pedem a arma certa: veja em Magias (K). A loja da vila vende a Espada de Ferro."],
+          en: ["Stealing health has a limit: up to 8% of the health each turn. Before, whoever stole health hardly ever died.", "Summoned beasts and ghosts have less health and hit softer. The Healer takes more, and its holy ground heals less.", "The poisons of the Curse and the Assassin are stronger.", "The trails of the Guardian and the Berserker ask for the right weapon: see Spells (K). The shop of the village sells the Iron Sword."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-timing",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "A hora certa de se curar", en: "The right time to heal" },

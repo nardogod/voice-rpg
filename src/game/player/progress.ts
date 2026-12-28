@@ -210,6 +210,7 @@ export const SHOP_ITEMS = [
   "arcane_boots",
   "steel_sword",
   "elven_bow",
+  "iron_sword",
 ];
 
 /** Raised whenever the land is laid out anew: older characters wake up in their city with a dark map. */

@@ -2936,3 +2936,6 @@ input {
   .crawl-place { flex: 0 0 auto; }
   .crawl-body, .crawl-go { overflow: auto; }
 }
+
+.trait-way em { font-style: normal; font-weight: 700; color: #a8d8a0; }
+.trait-way em.is-missing { color: #ff9a7c; }
