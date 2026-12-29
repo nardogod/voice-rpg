@@ -1,3 +1,4 @@
+import { surgeErrand } from "../../game/adventure/story";
 import { inHand } from "../../game/combat/shieldArm";
 import { missingArm } from "../../game/battle/ways";
 import { BEASTS } from "../../game/content/twins";
@@ -104,8 +105,8 @@ export function useFaces(app: App) {
         const degree = surgeDegree(player.branch, player.progress.story);
         const { sp = 0, buffs } = battleOf(game);
         const left = Math.max(0, (buffs.surge ?? 0) - now);
-        return { name: name[lang], icon: <SpellIcon spellId={icon} size={36} />, rare: true, on: left > 0, wanted: degree > 0 && sp >= 100, dim: degree === 0 || (sp < 100 && left === 0), share: degree === 0 || left > 0 ? 0 : 1 - sp / 100, note: left > 0 ? `${Math.ceil(left / 1000)} s` : degree === 0 ? (pt ? "missão" : "quest") : `${Math.floor(sp)}%`,
-          hint: degree === 0 ? [pt ? "O estado máximo da sua classe. Uma missão da cidade, no nível 10, libera: veja na Jornada." : "The great state of your calling. A quest of the city, at level 10, opens it: see the Journey."]
+        return { name: name[lang], icon: <SpellIcon spellId={icon} size={36} />, rare: true, on: left > 0, wanted: degree > 0 ? sp >= 100 : surgeErrand(player)?.status !== "active" && surgeErrand(player) !== null, dim: (sp < 100 && left === 0), share: degree === 0 || left > 0 ? 0 : 1 - sp / 100, note: left > 0 ? `${Math.ceil(left / 1000)} s` : degree === 0 ? (pt ? "missão" : "quest") : `${Math.floor(sp)}%`,
+          hint: degree === 0 ? [pt ? "O estado máximo da sua classe. Ildra, ao lado da fonte na praça da Vila, dá a missão no nível 10. Toque aqui e a seta leva você." : "The great state of your calling. Ildra, by the fountain in the square of the Village, gives the quest at level 10. Tap here and the arrow takes you."]
             : [pt ? `Por ${SURGE_SECONDS[degree]} s você bate ${Math.round(SURGE_FORCE[degree] * 100)}% mais forte e ${does.pt}.` : `For ${SURGE_SECONDS[degree]} s you hit ${Math.round(SURGE_FORCE[degree] * 100)}% harder, and it ${does.en}.`, pt ? `Grau ${degree} de 3. Lutar enche a barra. Vencer monstros com ele ligado abre a próxima missão.` : `Degree ${degree} of 3. Fighting fills the gauge. Beating monsters while it is on opens the next quest.`],
           use: () => { unlockAudio(); runAction({ type: "surge" }); } };
       }

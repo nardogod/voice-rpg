@@ -117,6 +117,12 @@ const LEGS: Record<BranchId, { giver: Giver; legs: [Leg, Leg, Leg] }> = {
   ] },
 };
 export const surgeQuestId = (branch: BranchId, degree: number): string => `surge_${branch}_${degree}`;
+/** She gives and takes all of them, for every calling, by the fountain of the first city. */
+export const SURGE_GIVER = "ildra" as const;
+const MASTERS: Record<Giver, Text> = {
+  rurik: t("Rurik, o vigia", "Rurik, the watchman"), dalva: t("Dalva, da forja", "Dalva, of the forge"), elias: t("Elias, mestre de magias", "Elias, the spell master"), ines: t("Inês, a professora", "Ines, the scholar"),
+  aurora: t("Aurora, a sacerdotisa", "Aurora, the priestess"), joana: t("Joana, da coleta", "Joana, the gatherer"), otto: t("Otto, do depot", "Otto, of the depot"), greta: t("Greta, da caça", "Greta, the huntress"),
+};
 const NEED = [6, 10, 14], ECHOES = [0, 8, 15];
 const GOLD = [180, 700, 2600], XP = [160, 1500, 9000];
 const itemId = (branch: BranchId, i: number): string => `surge_${branch}_item${i + 1}`;
@@ -124,16 +130,18 @@ const echoId = (branch: BranchId, i: number): string => `surge_${branch}_echo${i
 const BRANCHES = Object.keys(LEGS) as BranchId[];
 /** In the shape of the other errands (adventure/story.ts). */
 export const SURGE_QUESTS = BRANCHES.flatMap((branch) => LEGS[branch].legs.map((leg, i) => {
-  const { giver } = LEGS[branch];
+  const who = MASTERS[LEGS[branch].giver];
+  // The master of each calling speaks through her.
+  const by = (text: Text): Text => t(`(Ildra fecha os olhos. A voz que sai é de ${who.pt}.) ${text.pt}`, `(Ildra closes her eyes. The voice that comes out is of ${who.en}.) ${text.en}`);
   const { name, does } = SURGES[branch];
   const [s, n] = [SURGE_SECONDS[i + 1], Math.round(SURGE_FORCE[i + 1] * 100)];
   const echo = ECHOES[i] > 0 ? t(` Vença também ${ECHOES[i]} monstros com ${name.pt} ligado.`, ` Also defeat ${ECHOES[i]} monsters while ${name.en} is on.`) : t("", "");
   return {
-    id: surgeQuestId(branch, i + 1), giver, level: SURGE_LEVELS[i], branch, surge: i + 1, ...(i > 0 ? { after: surgeQuestId(branch, i) } : {}), title: leg.title,
+    id: surgeQuestId(branch, i + 1), giver: SURGE_GIVER, level: SURGE_LEVELS[i], branch, surge: i + 1, ...(i > 0 ? { after: surgeQuestId(branch, i) } : {}), title: leg.title,
     items: { [itemId(branch, i)]: NEED[i], ...(ECHOES[i] ? { [echoId(branch, i)]: ECHOES[i] } : {}) },
-    hint: t(`${leg.hint.pt}.${echo.pt}`, `${leg.hint.en}.${echo.en}`), offer: leg.offer,
+    hint: t(`${leg.hint.pt}.${echo.pt}`, `${leg.hint.en}.${echo.en}`), offer: by(leg.offer),
     waiting: t(`Ainda falta: ${leg.hint.pt}.${echo.pt}`, `Something is still missing: ${leg.hint.en}.${echo.en}`),
-    thanks: t(`${leg.thanks.pt} (${i === 0 ? "Você liberou" : "Subiu de grau:"} ${name.pt} ${"I".repeat(i + 1)}: ${s} segundos com ${n}% mais força, ${does.pt}.)`, `${leg.thanks.en} (${i === 0 ? "You have opened" : "It has risen:"} ${name.en} ${"I".repeat(i + 1)}: ${s} seconds with ${n}% more strength, ${does.en}.)`),
+    thanks: t(`${by(leg.thanks).pt} (${i === 0 ? "Você liberou" : "Subiu de grau:"} ${name.pt} ${"I".repeat(i + 1)}: ${s} segundos com ${n}% mais força, ${does.pt}.)`, `${by(leg.thanks).en} (${i === 0 ? "You have opened" : "It has risen:"} ${name.en} ${"I".repeat(i + 1)}: ${s} seconds with ${n}% more strength, ${does.en}.)`),
     reward: { gold: GOLD[i], xp: XP[i] },
   };
 }));

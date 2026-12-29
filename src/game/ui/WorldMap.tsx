@@ -1,3 +1,4 @@
+import { SURGE_GIVER } from "../content/surges";
 import { WORLD_LORDS } from "../content/depths";
 import { loadLords, waitText } from "../online/lords";
 import { useEffect, useRef, type MouseEvent } from "react";
@@ -62,7 +63,11 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
   }
   const met = NPCS.filter((npc) => !isGone(player, npc.id) && here(npc) && isSeen(player, npc.x, npc.y));
   const shops = met.filter((npc) => SHOPS[npc.id]);
-  for (const npc of met.filter((npc) => !SHOPS[npc.id])) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
+  for (const npc of met.filter((npc) => !SHOPS[npc.id] && !(npc.id === SURGE_GIVER && npcMark(player, npc.id)))) marks.push({ x: npc.x, y: npc.y, kind: npcMark(player, npc.id) ? "quest" : "person", text: npcMark(player, npc.id) ?? "", name: pt ? npc.namePt : npc.name });
+  // A shop has a sign and not a dot, but work is work.
+  for (const npc of shops) if (npcMark(player, npc.id)) marks.push({ x: npc.x + 1, y: npc.y - 1, kind: "quest", text: npcMark(player, npc.id)!, name: pt ? npc.namePt : npc.name });
+  const master = NPCS.find((npc) => npc.id === SURGE_GIVER)!;
+  if (here(master) && npcMark(player, SURGE_GIVER)) marks.push({ x: master.x, y: master.y, kind: "super", text: pt ? "★ Modo super" : "★ Super mode", name: pt ? master.namePt : master.name });
   for (const spot of visibleSpots(player).filter((spot) => here(spot) && isSeen(player, spot.x, spot.y))) marks.push({ x: spot.x, y: spot.y, kind: "spot", text: "" });
   for (const m of game.monsters) if (m.hp > 0 && here(m) && isSeen(player, m.x, m.y)) marks.push({ x: m.x, y: m.y, kind: "monster", text: "" });
   for (const stone of game.gravestones) if (stone.items.length > 0 && here(stone)) marks.push({ x: stone.x, y: stone.y, kind: "grave", text: "†" });
@@ -146,6 +151,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
             <div className="area-row" data-testid="shop-list">
               <div><strong>{pt ? "Lojas da cidade" : "Shops of the city"}</strong><span className="muted">{pt ? "mostrar no mapa" : "show on the map"}</span></div>
               <div className="shop-list">
+                <button type="button" className="btn btn-compact" data-testid="find-super" onClick={() => show(master.x - left, master.y - top, 22)}>★ {pt ? "Modo super" : "Super mode"}</button>
                 {shops.map((npc) => (
                   <button key={npc.id} type="button" className="btn btn-compact" title={pt ? npc.namePt : npc.name} data-testid={`find-${SHOPS[npc.id]!.service}`} onClick={() => show(npc.x - left, npc.y - top, 22)}>
                     <img src={signUrl(SHOPS[npc.id]!.service)} width={20} height={20} alt="" draggable={false} /> {SHOPS[npc.id]!.label[lang]}

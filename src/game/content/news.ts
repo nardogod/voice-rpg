@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-ildra",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "O modo super ficou fácil de achar", en: "The super mode is easy to find" },
+    groups: [
+      {
+        title: { pt: "Ildra, ao lado da fonte", en: "Ildra, by the fountain" },
+        lines: {
+          pt: ["Uma pessoa só dá e recebe as missões do modo super de todas as classes: Ildra, ao lado da fonte, no meio da praça da Vila. Ela brilha e tem o nome escrito em cima.", "A missão vem primeiro nos objetivos, a seta no chão leva até ela, e o mapa mostra uma estrela.", "Está longe? Aperte U, ou toque no ícone do modo super, e a seta mostra o caminho.", "Quem já tinha pegado a missão não perde nada: agora a entrega é com Ildra.", "O mapa também mostra quando um lojista tem missão para você."],
+          en: ["One person alone gives and takes the super mode quests of every calling: Ildra, by the fountain, in the middle of the Village square. She glows, and it is written over her head.", "The quest comes first among the goals, the arrow on the ground takes you to her, and the map shows a star.", "Far away? Press U, or tap the super mode icon, and the arrow shows the way.", "Whoever had taken the quest loses nothing: it is now delivered to Ildra.", "The map also shows when a shopkeeper has a quest for you."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-surge",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "Modo super, Escudo de Mana e trilhas refeitas", en: "Super mode, Mana Shield and trails made anew" },

@@ -5,7 +5,8 @@ import { battleOf, blessingsOf, fresh } from "../src/game/battle/state.ts";
 import { armOf, unitOf } from "../src/game/battle/might.ts";
 import { SURGES, SURGE_FORCE, SURGE_QUESTS, SURGE_SECONDS, echoFor, surgeDegree, surgeQuestId } from "../src/game/content/surges.ts";
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
-import { QUESTS, applyQuestAction, isFor, questStatus } from "../src/game/adventure/story.ts";
+import { followed, wayToQuest } from "../src/game/adventure/guide.ts";
+import { QUESTS, applyQuestAction, isFor, npcMark, questStatus, storyGoals } from "../src/game/adventure/story.ts";
 import { NPCS } from "../src/game/content/data.ts";
 import { sanitizeProgress } from "../src/game/player/progress.ts";
 import { barEntries, barOf } from "../src/game/player/hotbar.ts";
@@ -49,6 +50,15 @@ for (const branch of ALL) {
   check(seen.join() === "1,2,3", `${branch}: each quest is a degree`, seen);
 }
 check(Object.keys(sanitizeProgress({ ...scene("curse", 0, 30, [], 2).player.progress, veil: false, autoMana: false }).story).length >= 2 && sanitizeProgress({ veil: false, autoMana: false } as never).veil === false && sanitizeProgress({ autoMana: false } as never).autoMana === false, "all of it is saved");
+
+// ---- she is not to be missed
+for (const branch of ALL) {
+  const at10 = { ...scene(branch, 0, 10, []).player, ...(({ x, y }) => ({ x, y }))(born("knight", true, "pt", branch).player) };
+  const busy = { ...at10, progress: { ...at10.progress, contract: { templateId: "wolf", required: 5, progress: 0 } } } as PlayerState;
+  const ildra = NPCS.find((npc) => npc.id === "ildra")!;
+  const way = wayToQuest(busy, []);
+  check(npcMark(at10, "ildra") === "!" && npcMark({ ...at10, level: 9 }, "ildra") === null && storyGoals(at10, "pt")[0].quest === surgeQuestId(branch, 1) && followed(busy) === surgeQuestId(branch, 1) && way?.target.x === ildra.x && way.steps <= 6, `${branch}: at level 10 the first goal and the arrow lead to Ildra, a few steps from the start`, [followed(busy), way?.steps, storyGoals(at10, "pt")[0]]);
+}
 
 // ---- the great state
 for (const branch of ALL) {

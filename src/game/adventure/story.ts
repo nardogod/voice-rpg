@@ -578,6 +578,7 @@ export const QUESTS: QuestDef[] = [
 type ShopId = "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
 /** What people say when they have no work to offer. */
 const SMALL_TALK: Record<NpcId, Text> = {
+  ildra: { pt: "Oito mestres não têm tempo de ficar na praça. Eu tenho. Eles falam por mim quando alguém está pronto para o modo super: no nível 10, no 25 e no 42.", en: "Eight masters have no time to stand in a square. I have. They speak through me when somebody is ready for the super mode: at level 10, at 25 and at 42." },
   ...(Object.fromEntries(REALMS.map(({ elder }) => [elder.id, { pt: elder.talk[0], en: elder.talk[1] }])) as Record<ElderId, Text>),
   maren: { pt: "Descanse na fonte antes de sair. O chá já está servido. Está sempre.", en: "Rest at the fountain before you leave. The tea is poured already. It always is." },
   tilda: { pt: "Coma. Quem luta de barriga vazia luta com pressa, e quem tem pressa não volta.", en: "Eat. Whoever fights on an empty stomach fights in a hurry, and those in a hurry do not come back." },
@@ -774,6 +775,16 @@ export function smallTalk(npcId: NpcId, lang: Lang, player?: PlayerState): strin
   return (said[said.length - 1] ?? SMALL_TALK[npcId])[lang];
 }
 
+/** The errand of the great state that is waiting for this character now, if there is one. */
+export const surgeErrand = (player: PlayerState): { quest: QuestDef; status: "offer" | "active" | "ready" } | null => {
+  for (const quest of QUESTS) {
+    if (!quest.surge || !isFor(player, quest)) continue;
+    const status = questStatus(player, quest);
+    if (status === "offer" || status === "active" || status === "ready") return { quest, status };
+  }
+  return null;
+};
+
 /** The mark over a person's head: ready to deliver, or with work to offer. */
 export function npcMark(player: PlayerState, npcId: NpcId): "?" | "!" | null {
   let mark: "?" | "!" | null = null;
@@ -837,7 +848,7 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
     if (status !== "offer") return fail("Essa missão não está disponível.", "That quest is not available.");
     return {
       ok: true,
-      player: { ...player, progress: { ...progress, story: { ...progress.story, [quest.id]: "active" } } },
+      player: { ...player, progress: { ...progress, ...(quest.surge ? { follow: quest.id } : {}), story: { ...progress.story, [quest.id]: "active" } } },
       message: pt ? `Missão aceita: ${quest.title.pt}. ${quest.hint.pt}.` : `Quest accepted: ${quest.title.en}. ${quest.hint.en}.`,
     };
   }
@@ -916,5 +927,13 @@ export function storyGoals(player: PlayerState, lang: Lang): StoryGoal[] {
   for (const quest of by("offer")) goals.push({ quest: quest.id, title: talk(quest.giver), detail: `${quest.chapter ? `${pt ? "Capítulo" : "Chapter"} ${quest.chapter}: ` : ""}${quest.title[lang]}`, value: 0, max: 0, ready: true });
   const next = QUESTS.find((quest) => quest.chapter && player.progress.story[quest.id] === undefined && quest.level > player.level);
   if (next) goals.push({ quest: next.id, title: pt ? `Chegue ao nível ${next.level}` : `Reach level ${next.level}`, detail: `${pt ? "Capítulo" : "Chapter"} ${next.chapter}: ${next.title[lang]}`, value: player.level, max: next.level, ready: false, later: true });
+  // What opens the great state of the calling comes before everything: it is not to be found by chance.
+  const surge = surgeErrand(player);
+  const at = surge ? goals.findIndex((goal) => goal.quest === surge.quest.id) : -1;
+  if (at >= 0 && surge) {
+    const [goal] = goals.splice(at, 1);
+    const name = SURGES[player.branch].name[lang];
+    goals.unshift(surge.status === "active" ? goal : { ...goal, title: `${pt ? "Modo super" : "Super mode"}: ${pt ? "fale com Ildra" : "talk to Ildra"}`, detail: surge.status === "ready" ? (pt ? `Ela está ao lado da fonte. Entregue e receba ${name} ${surge.quest.surge}` : `She stands by the fountain. Deliver, and get ${name} ${surge.quest.surge}`) : pt ? `Ela está ao lado da fonte, na praça da Vila. É a missão de ${name}` : `She stands by the fountain, in the square of the Village. It is the quest of ${name}` });
+  }
   return goals;
 }

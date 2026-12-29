@@ -1,3 +1,4 @@
+import { SURGES, SURGE_GIVER } from "../content/surges";
 import { useEffect, useRef, useState } from "react";
 import { SHOPS } from "../content/shops";
 import { signIcon } from "../art/signs";
@@ -59,7 +60,9 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
         if (shop) {
           const side = Math.min(20, CELL * 2);
           if (CELL >= 5) ctx.drawImage(signIcon(shop.service), (npc.x + 0.5 - left) * CELL - side / 2, (npc.y + 0.5 - top) * CELL - side / 2, side, side);
-        } else dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
+          if (npcMark(player, npc.id)) dot(npc.x + 1, npc.y - 1, "#ffd84a", 6);
+        } else if (npc.id === SURGE_GIVER && npcMark(player, npc.id)) dot(npc.x, npc.y, SURGES[player.branch].color, 11);
+        else dot(npc.x, npc.y, npcMark(player, npc.id) ? "#ffd84a" : "#ffffff", npcMark(player, npc.id) ? 6 : 4);
       }
     }
     const prey = questPrey(player, quests);

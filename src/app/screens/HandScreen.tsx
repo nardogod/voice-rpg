@@ -196,7 +196,7 @@ function Arc({ app }: { app: App }) {
       <Thumb className={`arc-main${activeMonster ? " is-fight" : ""}`} testid="hand-main" label={main.text} onTap={main.go}>{main.icon}<small>{main.text}</small></Thumb>
       {activeMonster && !player.dead ? <Thumb className="arc-page arc-next" testid="hand-next" label={pt ? "Trocar de alvo" : "Next target"} onTap={() => runAction({ type: "aim", next: true })}><HandIcon id="target" /><small>{pt ? "Trocar" : "Next"}</small></Thumb> : null}
       <Thumb className={`arc-page${page ? " is-on" : ""}`} testid="hand-page" label={pt ? "Outros botões" : "Other buttons"} onTap={() => { setPage(1 - page); setHeld(null); }}><HandIcon id="swap" /></Thumb>
-      {surge?.wanted || surge?.on ? <Thumb className={`arc-sip arc-surge${surge.on ? " is-on" : ""}`} testid="hand-surge" label={surge.name} onTap={() => surge.use(false)} style={{ right: u(420) }}>{surge.icon}<small>{surge.on ? surge.note : "Super"}</small></Thumb> : null}
+      {surge?.wanted || surge?.on ? <Thumb className={`arc-sip arc-surge${surge.on ? " is-on" : ""}`} testid="hand-surge" label={surge.name} onTap={() => surge.use(false)} style={{ right: u(420) }}>{surge.icon}<small>{surge.on || surge.note === (pt ? "missão" : "quest") ? surge.note : "Super"}</small></Thumb> : null}
       {[hp, mp].map((face, i) => face ? (
         <Thumb key={i} className={`arc-sip${face.dim ? " is-dry" : ""}`} testid={i ? "hand-mp" : "hand-hp"} label={face.name} onTap={() => face.use(false)} style={{ right: u(i ? 312 : 366) }}>
           {face.icon}{(face.share ?? 0) > 0 ? <i style={{ height: `${Math.min(1, face.share!) * 100}%` }} /> : null}<small>{face.note}</small>

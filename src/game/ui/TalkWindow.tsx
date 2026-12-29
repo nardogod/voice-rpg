@@ -1,3 +1,4 @@
+import { SURGES, SURGE_FORCE, SURGE_SECONDS } from "../content/surges";
 import { startAt } from "./WorkshopTab";
 import { Likeness } from "../art/Likeness";
 import { useEffect } from "react";
@@ -75,8 +76,10 @@ export function TalkWindow({
           <section key={quest.id} className="talk-quest">
             <div className="talk-title">
               {quest.chapter ? `${pt ? "Capítulo" : "Chapter"} ${quest.chapter}: ` : ""}
+              {quest.surge ? `${pt ? "Modo super" : "Super mode"} ${quest.surge}/3: ` : ""}
               {quest.title[lang]}
             </div>
+            {quest.surge ? <p className="talk-text"><b style={{ color: SURGES[quest.branch!].color }}>{SURGES[quest.branch!].name[lang]}</b>: {pt ? `+${Math.round(SURGE_FORCE[quest.surge] * 100)}% de dano por ${SURGE_SECONDS[quest.surge]} segundos, e ${SURGES[quest.branch!].does.pt}.` : `+${Math.round(SURGE_FORCE[quest.surge] * 100)}% damage for ${SURGE_SECONDS[quest.surge]} seconds, and it ${SURGES[quest.branch!].does.en}.`}</p> : null}
             <p className="talk-text">{text}</p>
             <div className="quest-parts">
               {questParts(player, quest, lang).map((part) => (

@@ -42,6 +42,7 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
   joana: () => outfit({ head: dyed(ITEMS.leather_helmet, "#e0c070", "#a8843a", "#7aa84a"), armor: dyed(ITEMS.leather_armor, "#7aa84a", "#6b4a2c", "#f0e0a0"), legs: ITEMS.leather_legs }),
   elias: () => outfit({ head: dyed(ITEMS.mage_hat, "#3a4a9a", "#ffd84a", "#ffffff"), armor: dyed(ITEMS.mage_robe, "#3a4a9a", "#ffd84a", "#ffffff"), weapon: ITEMS.snakebite_rod }),
   otto: () => outfit({ head: dyed(ITEMS.steel_helmet, "#a88a5a", "#6b4a2c", "#e0c060"), armor: dyed(ITEMS.leather_armor, "#6a5a7a", "#3a3044", "#e0c060"), legs: ITEMS.leather_legs }),
+  ildra: () => outfit({ head: dyed(ITEMS.mage_hat, "#ffd84a", "#7a4a1a", "#ffffff"), armor: dyed(ITEMS.arcane_robe, "#ffe9a8", "#b8842a", "#ffffff"), weapon: ITEMS.training_spear }),
   aurora: () => outfit({ head: dyed(ITEMS.leather_helmet, "#ffffff", "#d8c890", "#ffd84a"), armor: dyed(ITEMS.mage_robe, "#f8f4e8", "#e0b84a", "#d63a44") }),
   salim: () => outfit({ head: dyed(ITEMS.leather_helmet, "#f2ece0", "#c98a4a", "#d9483f"), armor: dyed(ITEMS.mage_robe, "#d98a3a", "#7a2a62", "#ffe08a") }),
 };
@@ -50,7 +51,7 @@ const OUTFITS: Record<NpcId, () => EquipmentState> = {
 const BODIES: Record<NpcId, Body> = {
   lapis: { girl: true, branch: "curse" }, amaro: { branch: "curse", beard: true }, tique: { branch: "assassin" }, nuno: { branch: "guardian", beard: true }, urze: { girl: true, branch: "curse" }, salete: { girl: true, branch: "guardian" }, lia: { girl: true, branch: "classic" },
   duarte: { branch: "guardian", beard: true }, livia: { girl: true, branch: "naturalist" }, caio: { branch: "hunter" }, dalva: { girl: true, branch: "berserker" }, tomas: { branch: "elemental", beard: true },
-  greta: { girl: true, branch: "guardian" }, joana: { girl: true, branch: "elemental" }, elias: { branch: "classic", beard: true }, otto: { branch: "berserker", beard: true }, aurora: { girl: true, branch: "classic" },
+  greta: { girl: true, branch: "guardian" }, joana: { girl: true, branch: "elemental" }, elias: { branch: "classic", beard: true }, otto: { branch: "berserker", beard: true }, aurora: { girl: true, branch: "classic" }, ildra: { girl: true, branch: "elemental" },
   maren: { girl: true, branch: "berserker" }, tilda: { girl: true, branch: "classic" }, ines: { girl: true, branch: "curse" }, sela: { girl: true, branch: "naturalist" },
   rurik: { branch: "guardian" }, borin: { branch: "berserker" }, aldemar: { branch: "curse", beard: true }, salim: { branch: "elemental" }, nadir: { branch: "hunter" }, brisa: { girl: true, branch: "hunter" }, olavo: { branch: "guardian", beard: true }, iris: { girl: true, branch: "classic" }, varga: { girl: true, branch: "berserker" }, menina: { girl: true, branch: "elemental" }, zara: { girl: true, branch: "elemental" }, omar: { branch: "classic", beard: true },
 };

@@ -1,5 +1,5 @@
 import { inHand } from "../combat/shieldArm";
-import { SURGES } from "../content/surges";
+import { SURGES, SURGE_GIVER } from "../content/surges";
 import { breedOf, coatOf, plainLook } from "../battle/breeds";
 import { holdLook } from "../battle/ways";
 import { drawGlory } from "./glory";
@@ -1209,7 +1209,8 @@ export function renderWorld(
   drawWork(ctx, state, nodes, wall, now, (at) => at);
   for (const npc of people) {
     const mark = npcMark(state.player, npc.id);
-    if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
+    if (mark) drawPixelText(ctx, mark, npc.x * TILE_PX + 16, npc.y * TILE_PX - 24 + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", npc.id === SURGE_GIVER ? 5 : 3);
+    if (mark && npc.id === SURGE_GIVER) drawPixelText(ctx, lang === "pt" ? "MODO SUPER" : "SUPER MODE", npc.x * TILE_PX + 16, npc.y * TILE_PX - 46, "#ffd84a", 2);
   }
   for (const { door, level } of CRAWL_LIST) if (onScreen(door)) drawPixelText(ctx, String(level), door.x * TILE_PX + 16, door.y * TILE_PX - 30, threatColor(level, state.player.level), 3);
   const prey = questPrey(state.player, state.quests);
@@ -1452,7 +1453,7 @@ export function renderDeep(
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
-  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, inHand(state.player)), glory: form || state.player.dead ? 0 : gloryOf(state.player), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], tint: SURGES[state.player.branch].color, bash: holdLook(state.player) === "shield" }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0, glory: peer.form || peer.hp <= 0 ? 0 : peer.glory ?? 0, face: WAYS_TO[peer.facing], tint: peer.branch ? SURGES[peer.branch].color : undefined, bash: peer.hold === "shield" }))];
+  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, inHand(state.player)), glory: form || state.player.dead ? 0 : gloryOf(state.player), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], tint: SURGES[state.player.branch].color, bash: holdLook(state.player) === "shield" }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0, glory: peer.form || peer.hp <= 0 ? 0 : peer.glory ?? 0, face: WAYS_TO[peer.facing], tint: peer.branch ? SURGES[peer.branch].color : undefined, bash: peer.hold === "shield" })), ...people.filter((npc) => npc.id === SURGE_GIVER && npcMark(state.player, npc.id)).map((npc) => ({ key: "nildra", x: npc.x, y: npc.y, auras: ["surge" as const], tint: SURGES[state.player.branch].color }))];
   world.mateAt = peersAt.find(({ peer }) => peer.id === chosen().friend)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));
@@ -1486,7 +1487,8 @@ export function renderDeep(
   for (const npc of people) {
     const at = flat(npc);
     const mark = npcMark(state.player, npc.id);
-    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, at.y * TILE_PX + 14 - world.highOf(`n${npc.id}`) * TILE_PX + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", 3);
+    if (mark) drawPixelText(ctx, mark, at.x * TILE_PX + 16, at.y * TILE_PX + 14 - world.highOf(`n${npc.id}`) * TILE_PX + snap(Math.sin(now / 260) * 3), mark === "?" ? "#7be08a" : "#ffd84a", npc.id === SURGE_GIVER ? 5 : 3);
+    if (mark && npc.id === SURGE_GIVER) drawPixelText(ctx, lang === "pt" ? "MODO SUPER" : "SUPER MODE", at.x * TILE_PX + 16, at.y * TILE_PX - 12 - world.highOf(`n${npc.id}`) * TILE_PX, "#ffd84a", 2);
   }
   for (const { door, level } of CRAWL_LIST) if (onScreen(door)) { const at = flat(door); drawPixelText(ctx, String(level), at.x * TILE_PX + 16, at.y * TILE_PX - 30, threatColor(level, state.player.level), 3); }
   for (const page of LOST_PAGES) if (onScreen(page) && !hasFound(state.player, page.id)) { const at = lying(page); drawPage(ctx, at.x * TILE_PX + 16, at.y * TILE_PX + 12 + Math.sin(now / 420) * 2); }

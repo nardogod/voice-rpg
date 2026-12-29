@@ -12,7 +12,7 @@ import { REALMS, REALM_IDS, type RealmId } from "./realms";
 export * from "./atlas";
 
 export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina"
-  | "varga" | ElderId | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
+  | "varga" | ElderId | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora" | "ildra";
 
 export interface NpcDef {
   id: NpcId;
@@ -55,6 +55,8 @@ export const NPCS: NpcDef[] = [
   { id: "joana", name: "Joana, Head Gatherer", namePt: "Joana, Mestra da Coleta", aliases: ["joana", "coleta", "coletora", "gatherer"], ...at("vale", 40, 42) },
   { id: "elias", name: "Elias, Spell Master", namePt: "Elias, Mestre de Magias", aliases: ["elias", "mago", "magias", "spell"], ...at("vale", 53, 8) },
   { id: "otto", name: "Otto of the Depot", namePt: "Otto do Depot", aliases: ["otto", "depot", "armazem", "deposito"], ...at("vale", 31, 36) },
+  // Everybody passes by the fountain, so she stands there: nobody should have to look for the great state of their calling.
+  { id: "ildra", name: "Ildra, Voice of the Masters", namePt: "Ildra, Voz dos Mestres", aliases: ["ildra", "voz dos mestres", "modo super", "super"], ...at("vale", 35, 25) },
   { id: "aurora", name: "Priestess Aurora", namePt: "Sacerdotisa Aurora", aliases: ["aurora", "sacerdotisa", "priestess"], ...at("vale", 8, 8) },
 ];
 const npcTiles = new Map(NPCS.map((npc) => [`${npc.x},${npc.y}`, npc]));

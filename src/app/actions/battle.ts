@@ -1,3 +1,5 @@
+import { surgeErrand } from "../../game/adventure/story";
+import { SURGES, surgeDegree } from "../../game/content/surges";
 import { callingLevel, forceOf, trailName } from "../../game/player/calling";
 import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
@@ -75,7 +77,18 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
 
 /** The Mana Shield, the great state of the calling, and the bottles that open by themselves. */
 export const manaShield = (ctx: ActionContext): GameState => special(ctx, toggleVeil);
-export const greatState = (ctx: ActionContext): GameState => special(ctx, unleash);
+export function greatState(ctx: ActionContext): GameState {
+  // With nothing to unleash yet, the key shows the way to whoever opens it.
+  const { player } = ctx.prev;
+  const errand = surgeErrand(player);
+  if (surgeDegree(player.branch, player.progress.story) > 0 || !errand) return special(ctx, unleash);
+  const pt = ctx.curLang === "pt";
+  const name = SURGES[player.branch].name[ctx.curLang];
+  ctx.spoken = errand.status === "active" ? (pt ? `${name}: falta completar a missão. ${errand.quest.hint.pt} A seta no chão leva você.` : `${name}: the quest is not done yet. ${errand.quest.hint.en} The arrow on the ground takes you there.`)
+    : pt ? `${name}: fale com Ildra, ao lado da fonte na praça da Vila. A seta no chão leva você até ela.` : `${name}: talk to Ildra, by the fountain in the square of the Village. The arrow on the ground takes you to her.`;
+  ctx.queueSfx(playUiSfx);
+  return { ...ctx.prev, player: { ...player, progress: { ...player.progress, follow: errand.quest.id } }, logs: ctx.addLog(ctx.prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+}
 function special(ctx: ActionContext, does: typeof unleash): GameState {
   const lines: string[] = [];
   const { state, out, why } = does(ctx.prev, Date.now(), ctx.app.battleEnv(lines));

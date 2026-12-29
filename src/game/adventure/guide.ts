@@ -2,7 +2,7 @@ import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, is
 import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS, THINGS } from "../content/mysteries";
 import { ISLES } from "./home";
 import { hasOil, isSolved, knows, nameRead } from "./mysteries";
-import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, wantedItems, type QuestDef } from "./story";
+import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, surgeErrand, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
 
@@ -32,6 +32,8 @@ export function followed(player: PlayerState): string | null {
   if (follow === FOLLOW_CONTRACT && contract) return follow;
   const picked = follow ? questById(follow) : undefined;
   if (picked && ["active", "ready", "offer"].includes(questStatus(player, picked))) return picked.id;
+  const surge = surgeErrand(player);
+  if (surge && surge.status !== "active") return surge.quest.id;
   const ready = QUESTS.find((quest) => questStatus(player, quest) === "ready");
   if (ready && !contract) return ready.id;
   if (contract) return FOLLOW_CONTRACT;

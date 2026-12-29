@@ -3002,3 +3002,5 @@ input {
 .trail-standing.is-green small { color: #ffb070; }
 .book-face { position: relative; width: 44px; height: 44px; }
 .book-face > :last-child { position: absolute; right: -5px; bottom: -5px; }
+
+.world-mark.is-super { z-index: 6; width: auto; height: auto; padding: 2px 7px; border-radius: 4px; border: 2px solid #ffd84a; background: #2a1a06ee; color: #ffe9a8; font-weight: 700; white-space: nowrap; box-shadow: 0 0 12px #ffd84a; }
