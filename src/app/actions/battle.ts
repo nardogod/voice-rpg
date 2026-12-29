@@ -60,8 +60,10 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   const art = ARTS[id];
   if (!art) return prev;
   if (art.branch && art.branch !== prev.player.branch) return no(ctx, `${art.name} é de outra classe.`, `${art.name} belongs to another calling.`);
-  if (prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
-  if (art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && !knowsArt(prev.player, art)) return no(ctx, `Você ainda não tem ${art.name}. Crie ou compre em Magias (K), na cidade.`, `You do not have ${art.name} yet. Make it or buy it in Spells (K), in a city.`);
+  // The spells of a beast come all at once with its body, whatever the level.
+  const beastly = prev.player.shape !== undefined && kit(prev.player).some((entry) => entry?.id === id);
+  if (!beastly && prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
+  if (!beastly && art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && !knowsArt(prev.player, art)) return no(ctx, `Você ainda não tem ${art.name}. Crie ou compre em Magias (K), na cidade.`, `You do not have ${art.name} yet. Make it or buy it in Spells (K), in a city.`);
   if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
   const lines: string[] = [];
   const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point), spoken);

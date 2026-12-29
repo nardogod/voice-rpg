@@ -1,3 +1,5 @@
+import { createContext } from "../src/app/actions/context.ts";
+import { castArt } from "../src/app/actions/battle.ts";
 import { ARTS, FORMS } from "../src/game/battle/arts.ts";
 import { aimAt, cast, pulse, reachOfWeapon, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, wayMarks } from "../src/game/battle/state.ts";
@@ -133,6 +135,15 @@ const old = (branch: BranchId, trail: number, weapon: string) => { const p = sce
 const archer = old("hunter", 2, "ancient_bow"), druid = old("naturalist", 1, "ancient_rod");
 check(archer.equippedWeapon?.id === "ancient_shortbow" && archer.equipment.weapon?.id === "ancient_shortbow" && archer.progress.forge.ancient_shortbow === 4 && druid.equippedWeapon?.beast === "werewolf" && wayOf(druid)?.id === "beast", "older characters get the twin of what they held", [archer.equippedWeapon?.id, druid.equippedWeapon?.id]);
 check(old("hunter", 0, "ancient_bow").equippedWeapon?.id === "ancient_bow" && twinned({ ...archer, equippedWeapon: ITEMS.ancient_bow, equipment: { ...archer.equipment, weapon: ITEMS.ancient_bow } }).equippedWeapon?.id === "ancient_bow", "only once, and nobody else");
+
+// What the keys of the bar do, by the same door the hand uses: every spell of the body answers, whatever the level.
+{
+  const s0 = scene("naturalist", 1, "ancient_werewolf_staff");
+  const low = { ...s0, player: { ...s0.player, level: 5, shape: "werewolf", progress: { ...s0.player.progress, known: [] } } } as GameState;
+  const app = new Proxy({} as Record<string, unknown>, { get: (_all, key) => (key === "partyRef" ? { current: { memberIds: [] } } : key === "peersRef" ? { current: {} } : key === "playerIdRef" ? { current: "me" } : key === "battleEnv" ? () => env : key === "settleBattle" ? (state: GameState) => state : () => undefined) }) as never;
+  const shut = kit(low.player).filter((art) => { if (!art || !art.id.startsWith("beast_")) return false; const ctx = createContext(app, low, "pt", () => undefined); castArt(ctx, art.id); return /abre no nível|ainda não tem/.test(ctx.spoken); }).map((art) => art!.name);
+  check(kit(low.player).some((art) => art?.id.startsWith("beast_")) && shut.length === 0, "a beast of level five has all its spells", shut);
+}
 
 // Every trail and its weapon
 {
