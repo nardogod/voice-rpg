@@ -52,6 +52,6 @@ check(studiedLuck({ ...guard, progress: { ...guard.progress, kills: { orc: 75 } 
 
 // The road
 const kills = (level: number) => { const near = Object.values(MONSTERS).filter((tpl) => !tpl.boss && Math.abs(tpl.level - level) <= 1); return xpForLevel(level) / (near.reduce((sum, tpl) => sum + tpl.xp, 0) / near.length); };
-check([2, 4, 6].every((level) => kills(level) < 4) && [12, 16, 20, 25, 29].every((level) => kills(level) >= 6 && kills(level) <= 16), "a few monsters for each early level, then six to sixteen", [2, 6, 12, 20, 29].map((level) => kills(level).toFixed(1)));
+check(kills(2) < 7 && [6, 9, 12, 16, 20, 25, 29].every((level) => kills(level) >= 10 && kills(level) <= 17), "a few monsters for the first levels, then ten to seventeen", [2, 6, 12, 20, 29].map((level) => kills(level).toFixed(1)));
 
 if (failed > 0) process.exit(1);

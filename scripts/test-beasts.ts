@@ -4,7 +4,7 @@ import { ARTS, FORMS } from "../src/game/battle/arts.ts";
 import { aimAt, cast, pulse, reachOfWeapon, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, wayMarks } from "../src/game/battle/state.ts";
 import { gripOf, wayOf } from "../src/game/battle/ways.ts";
-import { equipBlock, fitHands, weaponAllowedFor } from "../src/game/combat/weapons.ts";
+import { equipBlock, fitHands, lendArm, weaponAllowedFor } from "../src/game/combat/weapons.ts";
 import { DROPS } from "../src/game/content/drops.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { BEAST_IDS } from "../src/game/content/twins.ts";
@@ -162,6 +162,16 @@ check(old("hunter", 0, "ancient_bow").equippedWeapon?.id === "ancient_bow" && tw
   const shield = with_("guardian", 0, "dawn_mace");
   check(shielded(shield).equipment.shield?.kind === "shield" && shielded(shielded(shield)) .equipment.shield?.kind === "shield" && missingArm(shield, ARTS.guardian_00) !== null && missingArm(shield, ARTS.vita) === null, "a Guardian of the shield without one finds one on");
   check(rearmed(with_("berserker", 0, "dawn_sword")).equipment.weapon?.weaponFamily === "axe" && rearmed(with_("guardian", 1, "dawn_mace")).equipment.weapon?.weaponFamily === "sword", "older characters get the weapon of their trail");
+}
+
+// The first weapon of a trail
+{
+  const bare = (branch: BranchId, trail: number) => { const p = hero(branch, 2, 0, true); return { ...p, inventory: [], equippedWeapon: null, equipment: { ...p.equipment, weapon: null }, progress: { ...p.progress, arts: [trail], lent: undefined } } as unknown as PlayerState; };
+  const four: [BranchId, number][] = [["guardian", 1], ["berserker", 1], ["hunter", 2], ["naturalist", 1]];
+  const off = four.filter(([branch, trail]) => fitHands(lendArm(bare(branch, trail))).missing !== null);
+  check(off.length === 0, "a trail hands its first weapon to empty hands", off);
+  const once = lendArm(bare("hunter", 2));
+  check(once.inventory.length === 1 && lendArm({ ...once, inventory: [] }).inventory.length === 0, "and only once");
 }
 
 // The curse and the assassin

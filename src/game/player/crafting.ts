@@ -29,7 +29,7 @@ export interface Recipe {
 
 type Pile = Partial<Record<MaterialId, number>>;
 /** Level inside a step: the bigger the piece, the more it asks of the hand. */
-const HARDER: Partial<Record<ItemDef["kind"], number>> = { helmet: 1, legs: 2, shield: 2, weapon: 3, armor: 4 };
+const HARDER: Partial<Record<ItemDef["kind"], number>> = { helmet: 1, legs: 2, shield: 2, weapon: 0, armor: 3 };
 /** Experience for each refined piece, by step. Working it into gear is worth half as much again. */
 export const REFINE_XP = [10, 22, 50, 110, 220, 320, 450];
 export const REFINE_GOLD = [1, 3, 8, 18, 35, 60, 110];
@@ -44,7 +44,7 @@ const gear = (ids: string[], gold: number, extra: Pile = {}): Recipe[] =>
     const body = bodyOf(item);
     const tier = tierOf(item);
     const pieces = Object.values(body).reduce((sum, qty) => sum + qty, 0);
-    const needs = tier === 0 ? 1 : Math.min(MAX_TRADE_SKILL, TIER_NEEDS[tier] + (HARDER[item.kind] ?? 0) + (tier === 4 && (item.minLevel ?? 1) >= 28 ? 3 : 0));
+    const needs = tier === 0 ? 1 + Math.floor((HARDER[item.kind] ?? 0) / 2) * ((item.minLevel ?? 1) < 3 ? 1 : 0) : Math.min(MAX_TRADE_SKILL, TIER_NEEDS[tier] + (HARDER[item.kind] ?? 0) + (tier === 4 && (item.minLevel ?? 1) >= 28 ? 3 : 0));
     return { itemId, qty: 1, craft: LINES[lineOf(item)!].craft, needs, xp: Math.round(pieces * REFINE_XP[tier] * 1.5), gold, materials: { ...body, ...extra } };
   });
 
@@ -56,6 +56,8 @@ const MADE: Recipe[] = [
   ...gear(["wolf_axe"], 40),
   ...gear(["wolf_spear"], 40),
   ...gear(["wolf_mace", "wolf_blade", "wolf_wand", "wolf_rod", "wolf_bow", "wolf_dagger"], 40),
+  // The first wardrobe: what the shop sells dear, made of the stuff of the valley. It is also where the hands learn.
+  ...[["boots", 17], ["legs", 36], ["helmet", 20], ["armor", 60]].flatMap(([slot, gold]) => gear([`steel_${slot}`, `tanned_${{ boots: "boots", legs: "legs", helmet: "hood", armor: "coat" }[slot as string]}`, `arcane_${{ boots: "boots", legs: "legs", helmet: "hat", armor: "robe" }[slot as string]}`], gold as number)),
   brew("strong_health_potion", 4, 30, 25, { fiber: 2, tusk: 1 }, 3),
   brew("strong_mana_potion", 4, 30, 25, { fiber: 2, silk: 1 }, 3),
   ...gear(["orc_mace", "orc_cleaver"], 180, { tusk: 7 }),
@@ -384,6 +386,8 @@ export function craftableUpgrade(player: PlayerState): ItemDef | null {
     const worth = (piece: ItemDef | null) => (piece?.defBonus ?? 0) + (piece?.power ?? 0);
     return worth(item) > worth(player.equipment[slot]);
   };
-  const entry = recipesFor(player).reverse().find((row) => canCraft(player, row) && better(ITEMS[row.itemId]));
+  // The weapon is what every spell leans on: it goes first.
+  const could = recipesFor(player).reverse().filter((row) => canCraft(player, row) && better(ITEMS[row.itemId]));
+  const entry = could.find((row) => ITEMS[row.itemId].kind === "weapon") ?? could[0];
   return entry ? ITEMS[entry.itemId] : null;
 }

@@ -23,7 +23,7 @@ for (const branch of BRANCHES) for (const lang of ["pt", "en"] as const) {
 }
 const smith = roadOf(bare("guardian"), "smithing", "pt");
 check(RECIPES.every((recipe) => { const step = smith.steps.find(({ level }) => level === recipe.needs); const listed = smith.steps.some((entry) => entry.opens.some(({ icon }) => icon && "item" in icon && icon.item === recipe.itemId)); return !listed || Boolean(step?.opens.some(({ text }) => text === ITEMS[recipe.itemId].namePt)); }), "a recipe stands at the level it asks for");
-check(nextStep(roadOf(bare("guardian"), "mining", "pt"))?.level === 8, "from level 1 of Mining the next thing is at 8");
+check(nextStep(roadOf(bare("guardian"), "mining", "pt"))?.level === 5, "from level 1 of Mining the next thing is at 5");
 
 // What the road promises is what the rules give.
 const plain = bare("guardian");
@@ -49,7 +49,7 @@ const before = levelsOf(plain);
 check(gains(before, plain, "pt").length === 0, "nothing went up, nothing is said");
 const digger: PlayerState = { ...plain, progress: { ...plain.progress, trades: { mining: upTo(8, tradeSkillXp) } } };
 const [told] = gains(before, digger, "pt");
-check(told?.id === "mining" && told.level === 8 && told.opens.some(({ text }) => /Prata/.test(text)) && /nível 15/.test(told.next), "a level that opens something says what, and what comes next", told);
+check(told?.id === "mining" && told.level === 8 && told.opens.some(({ text }) => /Prata/.test(text)) && /nível 12/.test(told.next), "a level that opens something says what, and what comes next", told);
 const done: PlayerState = { ...plain, progress: { ...plain.progress, crafts: { smithing: upTo(MAX_TRADE_SKILL, tradeSkillXp) } } };
 check(craftSkill(done, "smithing").next === 0 && nextStep(roadOf(done, "smithing", "pt")) === null, "at the end of the road there is nothing left to promise");
 console.log(failed ? `\n${failed} failed` : "\nAll growth tests passed");

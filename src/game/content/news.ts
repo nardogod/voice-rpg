@@ -5,6 +5,34 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-road",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "Mais tempo para cada nível", en: "More time for each level" },
+    groups: [
+      {
+        title: { pt: "Níveis, missões e tarefas", en: "Levels, quests and tasks" },
+        lines: {
+          pt: ["Os níveis de 2 a 30 pedem mais experiência. O seu nível atual não muda.", "As missões pagam mais, na mesma proporção.", "As tarefas do Mestre de Caça pagam quase o dobro de experiência e pedem um monstro a mais."],
+          en: ["Levels 2 to 30 ask for more experience. The level you have does not change.", "Quests pay more, by the same measure.", "The tasks of the Hunt Master pay almost twice the experience and ask for one more monster."],
+        },
+      },
+      {
+        title: { pt: "Oficina desde o começo", en: "The workshop from the start" },
+        lines: {
+          pt: ["As roupas de aço, de couro curtido e arcanas agora podem ser feitas na oficina, com material do vale. Sai bem mais barato que na loja.", "O segundo degrau de coleta e de ofício abre no nível 5, não mais no 8. O terceiro, no 12.", "A arma de cada degrau é a primeira peça que você consegue fazer.", "As armas de nível 3 estão mais fortes."],
+          en: ["The steel, tanned and arcane clothes can now be made in the workshop, with stuff from the valley. It costs far less than the shop.", "The second step of gathering and crafting opens at level 5, no longer at 8. The third, at 12.", "The weapon of each step is the first piece you can make.", "The weapons of level 3 are stronger."],
+        },
+      },
+      {
+        title: { pt: "Trocar de trilha", en: "Changing trails" },
+        lines: {
+          pt: ["Se você não tem a arma da trilha nova, ela empresta a primeira. Uma vez por trilha.", "Transformado em fera, todas as magias dela respondem, em qualquer nível."],
+          en: ["If you have no weapon for the new trail, it hands you the first one. Once for each trail.", "In the body of a beast, all of its spells answer, at any level."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-gifts",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "Uma passiva para cada classe", en: "A passive for each calling" },

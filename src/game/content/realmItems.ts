@@ -132,12 +132,12 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   wear("basalt_shield", ["Basalt Shield", "Escudo de Basalto"], "shield", 11, 76, BASALT, 18, { minLevel: 10, resist: { fire: 4 }, value: 320 }),
 
   // Axes and spears the workshop was missing.
-  weapon("wolf_axe", ["Wolfbone Axe", "Machado de Osso"], 3, "axe", "knight", [7, 16, 16], p("#c9c2b2", "#6b4630", "#e8c9a0"), { defense: 7, weight: 38 }),
+  weapon("wolf_axe", ["Wolfbone Axe", "Machado de Osso"], 3, "axe", "knight", [7, 16, 20], p("#c9c2b2", "#6b4630", "#e8c9a0"), { defense: 7, weight: 38 }),
   weapon("orc_axe", ["Orc Splitter", "Rachador Orc"], 7, "axe", "knight", [16, 29, 32], p("#8fa06a", "#4a3a2c", "#efe3c4"), { defense: 8, weight: 44 }),
   weapon("lord_axe", ["Warlord Axe", "Machado do Senhor da Guerra"], 11, "axe", "knight", [21, 38, 42], p("#d8574a", "#5a2024", "#ffcf5a"), { defense: 9, weight: 46 }),
   weapon("ancient_axe", ["Ancient Axe", "Machado Ancestral"], 14, "axe", "knight", [27, 46, 52], p("#3fb58a", "#17463c", "#ffe27a"), { defense: 11, weight: 46 }),
   weapon("eclipse_axe", ["Eclipse Axe", "Machado do Eclipse"], 24, "axe", "knight", [34, 57, 64], p("#2e2850", "#14102a", "#ffb03a"), { defense: 13, weight: 46 }),
-  weapon("wolf_spear", ["Wolfbone Spear", "Lança de Osso"], 3, "spear", "archer", [9, 15, 17], p("#c9c2b2", "#6b4630", "#e8c9a0"), { range: 5, weight: 18 }),
+  weapon("wolf_spear", ["Wolfbone Spear", "Lança de Osso"], 3, "spear", "archer", [9, 15, 20], p("#c9c2b2", "#6b4630", "#e8c9a0"), { range: 5, weight: 18 }),
   weapon("widow_spear", ["Widow Lance", "Lança da Viúva"], 7, "spear", "archer", [22, 31, 37], p("#7d6bc4", "#3a2c5e", "#dcd8ee"), { range: 5, weight: 20 }),
   weapon("lord_spear", ["Warlord Spear", "Lança do Senhor da Guerra"], 11, "spear", "archer", [26, 37, 44], p("#d8574a", "#5a2024", "#ffcf5a"), { range: 5, weight: 22 }),
   weapon("ancient_spear", ["Ancient Spear", "Lança Ancestral"], 14, "spear", "archer", [32, 45, 55], p("#3fb58a", "#17463c", "#ffe27a"), { range: 5, weight: 22 }),

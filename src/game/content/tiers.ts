@@ -9,10 +9,10 @@ export const TIERS = 7;
 /** The end of every trade and craft. */
 export const MAX_TRADE_SKILL = 50;
 /** Level that each step asks for, in the gathering trade and in the craft. */
-export const TIER_NEEDS = [1, 8, 15, 25, 35, 41, 46];
+export const TIER_NEEDS = [1, 5, 12, 22, 33, 41, 46];
 
 /** Level of the beasts that leave each hide. */
-export const HIDE_LEVELS = [1, 7, 13, 18, 23, 31, 66];
+export const HIDE_LEVELS = [1, 5, 12, 18, 23, 31, 66];
 
 interface Look { id: MaterialId; pt: string; en: string; palette: ItemPalette }
 export interface Line { trade: TradeId; craft: CraftId; raw: Look[]; made: Look[] }

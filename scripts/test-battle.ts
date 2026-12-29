@@ -1,3 +1,4 @@
+import { TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { rightHands } from "./right-hands.ts";
 import { BEAST_ARTS, HUMAN } from "../src/game/battle/beastArts.ts";
 import { wayOf } from "../src/game/battle/ways.ts";
@@ -296,7 +297,7 @@ let marks = 0;
 for (let i = 0, now = 0; i < 40 && work.player.dig; i += 1, now += 2600) { work = gatherOnce(work.player, false, "pt", () => 0.3, now); if (work.player.dig?.mark && work.player.dig.mark > now) { marks += 1; const blow = strikeWell(work.player, "pt", now + 200); check(blow.hit && blow.got === Math.min(1 + blow.combo, work.player.dig.left) , `blow ${marks} at the right moment gives ${blow.got}`); work = blow; if (marks > 2) break; } }
 check(marks === 3 && (work.player.dig?.combo ?? 0) === 3, "the right moment comes again, and a run of them pays more", [marks, work.player.dig]);
 check(!strikeWell({ ...work.player, dig: { ...work.player.dig!, mark: 100 } }, "pt", 100 + MARK_MS).hit, "too late is too late");
-check(GATHER_NODES.filter((node) => node.wild).length >= 110 && [1, 8, 15, 25, 35].every((needs) => GATHER_NODES.some((node) => node.wild && node.needs === needs)) && GATHER_NODES.some((node) => node.grade === 2), "the open land has trees, veins and plants of every step", GATHER_NODES.length);
+check(GATHER_NODES.filter((node) => node.wild).length >= 110 && TIER_NEEDS.slice(0, 5).every((needs) => GATHER_NODES.some((node) => node.wild && node.needs === needs)) && GATHER_NODES.some((node) => node.grade === 2), "the open land has trees, veins and plants of every step", GATHER_NODES.length);
 
 // Alone
 const home = { ...lumber, ...town };

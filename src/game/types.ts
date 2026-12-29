@@ -655,6 +655,8 @@ export interface ProgressState {
   known?: string[];
   /** The shield that the first trail of the Guardian asks for has been handed over, once. */
   shielded?: boolean;
+  /** Trails whose first weapon has already been handed over: each hands one, once. */
+  lent?: number[];
   /** How far each kind of beast has evolved (battle/breeds.ts). */
   breeds?: { wolf?: number; bear?: number };
   /** How far the tutorial has come (player/firstSteps.ts). Without it there is none. */

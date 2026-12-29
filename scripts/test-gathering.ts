@@ -63,7 +63,7 @@ const reloaded = sanitizeProgress(JSON.parse(JSON.stringify(risked.progress)));
 check(reloaded.materials.ore === 5 && reloaded.stored.ore === 45, "both places are saved");
 check(gatherOnce({ ...begun.player, x: 1 }, false, "pt").done !== null && gatherOnce(begun.player, true, "pt").done !== null, "moving or fighting stops the work");
 const tooled = (player: PlayerState, trade: TradeId, tier: number): PlayerState => ({ ...player, progress: { ...player.progress, tools: { ...player.progress.tools, [trade]: tier } } });
-const dark = GATHER_NODES.find((entry) => entry.needs === 15)!;
+const dark = GATHER_NODES.find((entry) => entry.needs === TIER_NEEDS[2])!;
 const at15 = { ...someone(), x: dark.x, y: dark.y };
 check(!startGathering(at15, false, "pt", 0).ok && !startGathering(master(at15, dark.trade), false, "pt", 0).ok && startGathering(tooled(master(at15, dark.trade), dark.trade, 2), false, "pt", 0).ok, "the far lands ask for a trained hand and the tool of their step");
 check(startGathering(master(at15, dark.trade), false, "pt", 0).message.includes(toolName(dark.trade, 2, "pt")) && !startGathering(tooled(master(at15, dark.trade), dark.trade, 1), false, "pt", 0).ok, "and says which tool is missing");

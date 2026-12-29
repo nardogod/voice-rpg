@@ -10,15 +10,15 @@ import { STYLES, HEAL_SLOT, RANK_COST, RANK_OPENS, trailArts } from "../src/game
 import { aimAt, covers, farBetween, needsFoe, pulse, sheltered, spanOf, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { artPoints, battleOf, fighting, kit, lasts, rankOf } from "../src/game/battle/state.ts";
 import { armourOf, unitOf } from "../src/game/battle/might.ts";
-import { QUESTS, QUEST_ITEMS, canStepOn, fateOptions, questStatus, receiverOf, studied, visibleSpots, wantedItems } from "../src/game/adventure/story.ts";
+import { QUESTS, QUEST_ITEMS, questXp, canStepOn, fateOptions, questStatus, receiverOf, studied, visibleSpots, wantedItems } from "../src/game/adventure/story.ts";
 import { applyEquip, createInitialState, isCityZone, slotForItem, inventoryQty } from "../src/game/helpers.ts";
 import { equipBlock, fitHands, trailBlock } from "../src/game/combat/weapons.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";
 import { firstStep, starterKit } from "../src/game/player/firstSteps.ts";
-import { FORGE_SOFT, SHOP_ITEMS, canAffordForge, contractOffers, forgeLevel, sellableQty } from "../src/game/player/progress.ts";
+import { FORGE_SOFT, SHOP_ITEMS, canAffordForge, contractFor, contractOffers, forgeLevel, sellableQty } from "../src/game/player/progress.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
 import { GATHER_NODES, TRADE_IDS, gatherOnce, nodeReady, tradeSkill, unitMs, type GatherNode } from "../src/game/player/gathering.ts";
-import { canCraft, canMakeTool, canRefine, craftSkill, CRAFT_IDS, recipesFor, refining, toolTier } from "../src/game/player/crafting.ts";
+import { canCraft, canMakeTool, nextTool, canRefine, craftSkill, CRAFT_IDS, recipesFor, refining, toolTier } from "../src/game/player/crafting.ts";
 import { ownedMaterial } from "../src/game/player/materials.ts";
 import { TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { lyingOf, underSkin } from "../src/game/player/carcass.ts";
@@ -82,7 +82,7 @@ const env: Env = {
     const task = before.progress.contract && won.player.progress.contractsDone > before.progress.contractsDone;
     const pay = MONSTERS[monster.templateId].xp;
     life.xp.hunt += pay;
-    if (task) { life.tasks += 1; life.xp.task += Math.round(pay * before.progress.contract!.required * 0.9); }
+    if (task) { life.tasks += 1; life.xp.task += contractFor(before.progress.contract!.templateId, before.progress.contract!.required, before.progress.contract!.elite, before).xp; }
     world.delete(monster.uid);
     return { ...state, player: won.player, monsters: won.monsters, quests: won.quests };
   },
@@ -398,14 +398,38 @@ const wantRed = () => Math.min(12, 5 + s.player.level);
 const count = (what: "healHp" | "healMana") => s.player.inventory.reduce((sum, { item, qty }) => sum + (item.kind === "consumable" && (item[what] ?? 0) > 0 ? qty : 0), 0);
 const steps = () => { for (let i = 0; i < 9; i += 1) { const step = firstStep(s.player); if (!step || !step.done(s.player)) return; click({ type: "first_step" } as GameAction, 1500); } };
 /** The weapon and the clothes that the hands of this one could make next. */
-const dream = () => recipesFor(s.player).filter(({ itemId }) => { const item = ITEMS[itemId]; const { player } = s; const grown = { ...player, level: Math.max(player.level + 1, 3) }; if ((item.minLevel ?? 1) > grown.level || equipBlock(grown, item, "pt") || !["weapon", "armor", "helmet", "legs", "boots", "shield"].includes(item.kind)) return false; const slot = slotForItem(item)!; const worn = player.equipment[slot as "weapon"]; if (worn && (worn.minLevel ?? 1) >= (item.minLevel ?? 1)) return false; return !player.inventory.some((row) => row.item.id === itemId); }).sort((a, b) => Number(ITEMS[b.itemId].kind === "weapon") - Number(ITEMS[a.itemId].kind === "weapon") || b.needs - a.needs);
+const dream = () => recipesFor(s.player).filter(({ itemId }) => { const item = ITEMS[itemId]; const { player } = s; const grown = { ...player, level: Math.max(player.level + 1, 3) }; if ((item.minLevel ?? 1) > grown.level || equipBlock(grown, item, "pt") || !["weapon", "armor", "helmet", "legs", "boots", "shield"].includes(item.kind)) return false; const slot = slotForItem(item)!; const worn = player.equipment[slot as "weapon"]; if (worn && ((worn.minLevel ?? 1) > (item.minLevel ?? 1) || worth(applyEquip({ ...grown, inventory: [...player.inventory, { item, qty: 1 }] }, item)) - worth(grown) < 0.004)) return false; return !player.inventory.some((row) => row.item.id === itemId); }).sort((a, b) => Number(ITEMS[b.itemId].kind === "weapon") - Number(ITEMS[a.itemId].kind === "weapon") || b.needs - a.needs);
+/** What the hands can work on to learn, while they are too green for the weapon they want. */
+function practice(): MaterialId | null {
+  const next = dream().filter((one) => ITEMS[one.itemId].kind === "weapon").sort((a, b) => a.needs - b.needs)[0];
+  return next && craftSkill(s.player, next.craft).level < next.needs ? (next.craft === "smithing" ? "ironbar" : "plank") as MaterialId : null;
+}
+/** The tool without which something that is short cannot be taken from the ground. */
+function toolFor(lack: Map<MaterialId, number>): { trade: (typeof TRADE_IDS)[number]; materials: Partial<Record<MaterialId, number>> } | null {
+  for (const id of lack.keys()) {
+    const node = GATHER_NODES.find((one) => one.material === id);
+    const trade = node?.trade ?? (["furhide", "thickhide"].includes(id) ? "skinning" : undefined);
+    const step = node ? TIER_NEEDS.indexOf(node.needs) : id === "furhide" ? 1 : 2;
+    if (!trade || toolTier(s.player, trade) >= step) continue;
+    const next = nextTool(s.player, trade);
+    if (next) return { trade, materials: next.materials };
+  }
+  return null;
+}
 /** The raw stuff still short for the next piece, refining counted. */
 function short(): Map<MaterialId, number> {
   const out = new Map<MaterialId, number>();
   const add = (id: MaterialId, n: number) => { const lack = n - ownedMaterial(s.player, id); if (lack <= 0) return; const made = refining(id); if (made) for (const [raw, each] of Object.entries(made.materials) as [MaterialId, number][]) add(raw, each * lack); else out.set(id, Math.max(out.get(id) ?? 0, lack)); };
-  const [piece] = dream();
+  const wants = dream();
+  const piece = wants.find((one) => craftSkill(s.player, one.craft).level >= one.needs) ?? wants[0];
   if (piece) for (const [id, n] of Object.entries(piece.materials) as [MaterialId, number][]) add(id, n);
+  // Better stuff only comes out with a better tool, so the tool goes first.
+  const tool = toolFor(out);
+  if (tool) { out.clear(); for (const [id, n] of Object.entries(tool.materials) as [MaterialId, number][]) add(id, n); }
+  const lesson = tool ? null : practice();
+  if (lesson) for (const raw of Object.keys(refining(lesson)!.materials) as MaterialId[]) out.set(raw, Math.max(out.get(raw) ?? 0, 24 - ownedMaterial(s.player, raw)));
   if (s.player.level >= 2) add("fiber" as MaterialId, 12);
+  for (const [id, n] of out) if (n <= 0) out.delete(id);
   return out;
 }
 const say = process.argv.includes("say") ? (text: string) => console.log(`${Math.round((now - START) / 1000)}s L${s.player.level} hp${s.player.hp}/${s.player.maxHp} ${gold()}g ${text}`) : quiet;
@@ -430,10 +454,19 @@ function town(): void {
   const step = firstStep(s.player);
   const brew = () => { for (const id of ["health_potion", "mana_potion"]) for (let i = 0; i < 6; i += 1) { const entry = recipesFor(s.player).find((row) => row.itemId === id)!; const what = id === "health_potion" ? "healHp" : "healMana"; if (!canCraft(s.player, entry) || count(what) >= (what === "healHp" ? wantRed() : 6)) break; click({ type: "craft", itemId: id } as GameAction, 1200); if (!life.crafts.includes(ITEMS[id].namePt)) life.crafts.push(ITEMS[id].namePt); } };
   brew(); steps();
+  const wanted = new Map<MaterialId, number>();
+  { const wants = dream(); const piece = wants.find((one) => craftSkill(s.player, one.craft).level >= one.needs) ?? wants[0]; if (piece) for (const id of Object.keys(piece.materials) as MaterialId[]) for (const raw of refining(id) ? (Object.keys(refining(id)!.materials) as MaterialId[]) : [id]) wanted.set(raw, 1); }
+  const tool = toolFor(wanted);
+  if (tool) {
+    for (const [id, n] of Object.entries(tool.materials) as [MaterialId, number][]) for (let i = 0; i < 9 && ownedMaterial(s.player, id) < n && canRefine(s.player, id) > 0; i += 1) click({ type: "refine", material: id } as GameAction, 900);
+    if (canMakeTool(s.player, tool.trade)) { click({ type: "tool", trade: tool.trade } as GameAction); life.crafts.push(`ferramenta ${tool.trade}`); steps(); }
+  }
   const work = () => {
     const all = dream();
     const ready = all.filter((one) => craftSkill(s.player, one.craft).level >= one.needs);
     const could = (one: (typeof all)[number]) => gold() >= one.gold && (Object.entries(one.materials) as [MaterialId, number][]).every(([id, n]) => ownedMaterial(s.player, id) + (refining(id) ? canRefine(s.player, id) : 0) >= n);
+    const lesson = practice();
+    if (lesson) { for (let i = 0; i < 20 && practice() && canRefine(s.player, lesson) > 0; i += 1) click({ type: "refine", material: lesson } as GameAction, 700); }
     const piece = ready.find(could) ?? all[0];
     if (!piece) return;
     // The bench first refines what the piece asks for.
@@ -443,7 +476,7 @@ function town(): void {
     if (s.player.inventory.some(({ item }) => item.id === piece.itemId)) { life.crafts.push(ITEMS[piece.itemId].namePt); say(`made ${piece.itemId}`); }
     wearBest(); steps();
   };
-  work(); work(); steps();
+  if (!tool || firstStep(s.player)) { work(); work(); work(); work(); steps(); }
   const weapon = s.player.equipment.weapon;
   const waiting = s.player.inventory.some(({ item }) => item.kind === "weapon" && (item.minLevel ?? 1) > s.player.level && (item.minLevel ?? 1) <= s.player.level + 2 && !trailBlock(s.player, item, "pt"));
   if (weapon && !waiting && (firstStep(s.player)?.id === "forge" || !firstStep(s.player))) for (let i = 0; i < 3; i += 1) { const lv = forgeLevel(s.player, weapon); if (lv >= Math.min(FORGE_SOFT, 1 + Math.floor(s.player.level / 3)) || !canAffordForge(s.player, weapon)) break; click({ type: "forge", itemId: weapon.id } as GameAction); life.forged += 1; steps(); }
@@ -456,6 +489,7 @@ function town(): void {
     const { player } = s;
     const now_ = player.equipment[slot];
     const pick = SHOP_ITEMS.map((id) => ITEMS[id]).filter((item) => slotForItem(item) === slot && equipBlock(player, item, "pt") === null && item.value <= gold() - 25).map((item) => ({ item, gain: (worth(applyEquip({ ...player, inventory: [...player.inventory, { item, qty: 1 }] }, item)) - worth(player)) / Math.sqrt(item.value + 20) })).sort((a, b) => b.gain - a.gain)[0];
+    if (pick && firstStep(s.player) === null && recipesFor(s.player).some((one) => one.itemId === pick.item.id && craftSkill(s.player, one.craft).level + 1 >= one.needs)) continue;
     if (!pick || pick.gain <= 0.0008 || (now_ && pick.item.value > gold() * 0.6)) continue;
     click({ type: "shop_buy", itemId: pick.item.id } as GameAction);
     life.bought.push(pick.item.namePt); wearBest();
@@ -463,6 +497,7 @@ function town(): void {
   // Spells of the trail that nobody gives.
   for (const recipe of toMake(s.player)) { if (s.player.level < recipe.level) continue; if (canWrite(s.player, recipe)) { click({ type: "special_write", id: recipe.id } as GameAction); life.crafts.push(`magia ${recipe.id}`); } else if (gold() >= recipe.price + 60) { click({ type: "special_buy", id: recipe.id } as GameAction); life.bought.push(`magia ${recipe.id}`); } }
   points(); steps();
+  { const { contract } = s.player.progress; if (contract && MONSTERS[contract.templateId].level < s.player.level - 2) click({ type: "contract_drop" } as GameAction, 1500); }
   if (!s.player.progress.contract) {
     const offers = contractOffers(s.player).filter((offer) => !MONSTERS[offer.templateId].boss).sort((a, b) => Math.abs(MONSTERS[a.templateId].level - bold()) - Math.abs(MONSTERS[b.templateId].level - bold()));
     if (offers[0]) { click({ type: "contract_take", templateId: offers[0].templateId } as GameAction); say(`task ${offers[0].templateId} x${offers[0].required}`); steps(); }
@@ -488,7 +523,7 @@ function talk(id: string, inTown: boolean): boolean {
   const after = questStatus(s.player, quest);
   say(`quest ${id} ${xp}->${after}`);
   if (after === xp) { skipped.add(id); return false; }
-  if (after === "done") { life.quests.push(quest.title.pt); life.xp.quest += quest.reward.xp * 1.4; wearBest(); }
+  if (after === "done") { life.quests.push(quest.title.pt); life.xp.quest += questXp(quest); wearBest(); }
   steps();
   return true;
 }
@@ -575,11 +610,13 @@ function pickPrey(): MapMonster | null {
   for (const m of s.monsters) if (!m.uid.includes("~")) world.set(m.uid, m);
   reach();
   const wanted = wantedItems(player);
+  // What a kill is worth besides itself: its share of the prize it is counted for.
   const useful = new Map<string, number>();
   const like = (id: string, n: number) => useful.set(id, Math.max(useful.get(id) ?? 1, n));
+  const share = (id: string, xp: number, of: number) => like(id, 1.5 + xp / Math.max(1, of) / MONSTERS[id].xp);
   const { contract } = player.progress;
-  if (contract) like(contract.templateId, 4);
-  for (const id of wanted) for (const from of QUEST_ITEMS[id].from?.monsters ?? []) like(from, 4);
+  if (contract) share(contract.templateId, contractFor(contract.templateId, contract.required, contract.elite, player).xp, contract.required);
+  for (const id of wanted) for (const from of QUEST_ITEMS[id].from?.monsters ?? []) { const quest = QUESTS.find((one) => player.progress.story[one.id] === "active" && one.items?.[id]); share(from, quest ? questXp(quest) : 0, Object.values(quest?.items ?? { a: 6 }).reduce((sum: number, n) => sum + (n as number), 0)); }
   if (QUESTS.some((quest) => quest.study && player.progress.story[quest.id] === "active" && studied(player) < quest.study)) for (const tpl of Object.values(MONSTERS)) { const kills = player.progress.kills[tpl.id] ?? 0; if (kills > 0 && kills < 5) like(tpl.id, 1.3); }
   const most = bold();
   let best: MapMonster | null = null, high = 0;
@@ -606,7 +643,8 @@ export function live(branch: BranchId, trail: number, run: number, to = 10): Lif
   s = { ...born, started: true, player, monsters: [] };
   life = { branch, trail, name: STYLES[branch].pt[trail], seed: run, at: [0, 0], time: { fight: 0, walk: 0, town: 0, gather: 0, rest: 0, dead: 0 }, perLevel: [], kills: 0, deaths: [], hp: 0, mp: 0, fled: 0, stuck: 0, xp: { hunt: 0, task: 0, quest: 0 }, quests: [], tasks: 0, crafts: [], forged: 0, bought: [], gold: 0, fights: [], power: [], gear: {}, craft: {} };
   // The beast staff costs more than a newborn has. `loan` hands it over, to see the trail itself.
-  if (process.argv.includes("loan") && branch === "naturalist" && trail === 1) s = { ...s, player: fitHands({ ...s.player, inventory: [...s.player.inventory, { item: SHOP_ITEMS.map((id) => ITEMS[id]).filter((item) => item.beast).sort((x, y) => x.value - y.value)[0], qty: 1 }] }).player };
+  if (process.argv.includes("loan") && branch === "naturalist" && trail === 1 && !s.player.equipment.weapon) s = { ...s, player: fitHands({ ...s.player, inventory: [...s.player.inventory, { item: SHOP_ITEMS.map((id) => ITEMS[id]).filter((item) => item.beast).sort((x, y) => x.value - y.value)[0], qty: 1 }] }).player };
+  act({ type: "set_arts", picks: [trail] } as GameAction);
   gaze(true);
   town();
   let gathered = 0;
@@ -625,7 +663,7 @@ export function live(branch: BranchId, trail: number, run: number, to = 10): Lif
     const spots = visibleSpots(mine);
     if (spots.length > 0) { reach(); const spot = spots.map((one) => ({ one, far: field[one.y * W + one.x] })).sort((a, b) => a.far - b.far)[0]; if (spot.far < 60 && spot.far < Infinity) { const was = mine.progress.gathered.length; walk(spot.one.x, spot.one.y); if (s.player.dead || s.player.progress.gathered.length > was) continue; } }
     // About one part in five of the time goes to the hands.
-    if (life.time.gather < ((now - START) / 1000) * 0.16 && now - gathered > 60_000 && mine.level >= 2) { gathered = now; if (gather(30, 70)) continue; if (s.player.dead) continue; }
+    if (life.time.gather < ((now - START) / 1000) * 0.2 && now - gathered > 60_000 && mine.level >= 2) { gathered = now; if (gather(30, 70)) continue; if (s.player.dead) continue; }
     const prey = pickPrey();
     if (!prey) { nerve = Math.min(1, nerve + 0.5); tick(5000); continue; }
     const fights = life.fights.length;
@@ -654,6 +692,7 @@ export function live(branch: BranchId, trail: number, run: number, to = 10): Lif
   }
   if (reached < s.player.level) grew(reached);
   life.gold = gold();
+  say(`ends: crafts ${CRAFT_IDS.map((id) => `${id} ${craftSkill(s.player, id).level}`).join(" ")} · trades ${TRADE_IDS.map((id) => `${id} ${tradeSkill(s.player, id).level}/tool ${toolTier(s.player, id)}`).join(" ")} · wants ${dream().slice(0, 3).map((one) => `${one.itemId}:${one.needs}`).join(" ")} · short ${JSON.stringify([...short()])} · step ${firstStep(s.player)?.id} · practice ${practice()}`);
   return life;
 }
 if (process.argv[1]?.endsWith("journey-sim.ts")) {

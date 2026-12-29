@@ -305,6 +305,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeSpecials(source),
     ...filled("reagents", pick(source.reagents, isReagentName, 99)),
     ...(source.shielded === true ? { shielded: true } : {}),
+    ...(Array.isArray(source.lent) ? { lent: [0, 1, 2].filter((trail) => source.lent!.includes(trail)) } : {}),
     ...filled("breeds", pick(source.breeds, (id) => id === "wolf" || id === "bear", 6)),
     ...(source.first !== undefined ? { first: count(source.first, 99) } : {}),
     ...(source.twinned === true ? { twinned: true } : {}),
@@ -385,7 +386,7 @@ export function contractFor(templateId: string, required: number, elite = false,
     ...(elite ? { elite } : {}),
     hunting: Math.round(tpl.level * (tpl.boss ? 6 : 1) * required * (elite ? 24 : 12)),
     gold: 20 + Math.round(((tpl.minGold + tpl.maxGold) / 2) * required * (elite ? 3 : 1.6)),
-    xp: Math.round(tpl.xp * required * (elite ? 1.6 : 0.9)),
+    xp: Math.round(tpl.xp * required * (elite ? 2.6 : 1.6)),
     items: player ? { [potionOf(player, player.level)]: elite ? 5 : 2, ...(big?.left === 1 && big.itemId ? { [big.itemId]: 1 } : {}) } : {},
     material,
     materialQty: Math.ceil(required / 2) * (elite ? 2 : 1),
@@ -399,7 +400,7 @@ export function contractOffers(player: PlayerState): ContractOffer[] {
   const recent = ids.slice(-5);
   const offers = Array.from({ length: Math.min(3, recent.length) }, (_, i) => {
     const templateId = recent[(done + i) % recent.length];
-    return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 3 + ((done + i) % 3), false, player);
+    return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 4 + ((done + i) % 3), false, player);
   });
   const elite = eliteFor(player, offers.map((offer) => offer.templateId));
   return elite ? [...offers, elite] : offers;
@@ -558,10 +559,10 @@ export function forgedName(player: PlayerState, item: ItemDef, lang: Lang): stri
 /** Every character starts with these in the depot, so they must not be a source of gold. */
 const HEIRLOOMS = ["wand_of_decay", "necrotic_rod"];
 
-/** Potions are for drinking: whoever sells them back gets little. */
+/** Potions are for drinking, and the first wardrobe is for wearing, now that anyone can make it: whoever sells them back gets little. */
 export function sellPrice(item: ItemDef): number {
   if (isCoinItem(item)) return 0;
-  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * (/_potion$|^elixir_|^nectar_/.test(item.id) ? 0.15 : 0.4)));
+  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * (/_potion$|^elixir_|^nectar_|^(steel|tanned|arcane)_(boots|legs|helmet|hood|hat|armor|coat|robe)$/.test(item.id) ? 0.15 : 0.4)));
 }
 
 /** Worn gear is not in the bag, so everything found there can be sold. */

@@ -86,7 +86,7 @@ assert(DUNGEONS.every((dungeon) => dungeon.foes.every((id) => MONSTERS[id])), "t
 const nearTop = { ...hero("guardian", 29, 5, true), xp: 0, nextXp: xpForLevel(29) };
 const top = gainXp(nearTop, 99_999_999, "pt").player;
 assert(top.level === MAX_LEVEL && top.xp <= top.nextXp && gainXp(top, 5000, "pt").player.level === MAX_LEVEL, "level 100 is the end of the road", [top.level, top.xp]);
-assert([5, 12, 20].every((level) => xpForLevel(level + 1) > xpForLevel(level)) && xpForLevel(7) === 350 && xpForLevel(12) === 2400 && xpForLevel(29) / xpPace(29) > 6000, "the first seven levels keep their pace, and from the eighth on the road is four to six times longer");
+assert(Array.from({ length: 98 }, (_, i) => i + 1).every((level) => xpForLevel(level + 1) > xpForLevel(level)) && xpForLevel(1) === 50 && xpPace(1) === 1 && xpPace(7) > 4, "every level asks for more than the one before, and the first is over in three monsters", Array.from({ length: 98 }, (_, i) => i + 1).filter((level) => xpForLevel(level + 1) <= xpForLevel(level)));
 const fallen = applyXpLoss({ ...nearTop, level: 20, xp: 100, nextXp: xpForLevel(20) }, 0).player;
 assert(fallen.level === 20 && fallen.xp === 100, "experience adds up the same in both directions", [fallen.level, fallen.xp]);
 

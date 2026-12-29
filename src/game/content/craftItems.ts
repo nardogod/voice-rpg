@@ -83,11 +83,11 @@ export const CRAFTED_ITEMS: Record<string, ItemDef> = Object.fromEntries([
   potion("strong_mana_potion", ["Strong Mana Potion", "Poção Forte de Mana"], { healMana: 90 }, { primary: "#7d5cff", secondary: "#2c1a8e", accent: "#dcd0ff" }),
 
   weapon("wolf_mace", ["Wolfbone Mace", "Maça de Osso"], 3, "club", "knight", [5, 8, 8], HUNT, { defense: 11, stun: 18, weight: 38 }),
-  weapon("wolf_blade", ["Wolf Blade", "Lâmina do Lobo"], 3, "sword", "knight", [9, 14, 16], HUNT, { defense: 9, weight: 36 }),
-  weapon("wolf_wand", ["Ember Wand", "Varinha da Brasa"], 3, "wand", "mage", [8, 16, 13], { primary: "#ff8a3c", secondary: "#6b4630", accent: "#ffe0a0" }, { range: 3, element: "fire", spellBonus: 4 }),
-  weapon("wolf_rod", ["Grove Rod", "Cajado do Bosque"], 3, "rod", "healer", [9, 19, 15], { primary: "#7fd05a", secondary: "#6b4630", accent: "#eaffb0" }, { range: 3, element: "earth", spellBonus: 4 }),
-  weapon("wolf_bow", ["Wolf Bow", "Arco do Lobo"], 3, "bow", "archer", [8, 13, 15], HUNT, { range: 5 }),
-  weapon("wolf_dagger", ["Wolf Fang", "Presa do Lobo"], 3, "dagger", "archer", [10, 15, 17], HUNT, { weight: 11 }),
+  weapon("wolf_blade", ["Wolf Blade", "Lâmina do Lobo"], 3, "sword", "knight", [9, 14, 20], HUNT, { defense: 9, weight: 36 }),
+  weapon("wolf_wand", ["Ember Wand", "Varinha da Brasa"], 3, "wand", "mage", [8, 16, 15], { primary: "#ff8a3c", secondary: "#6b4630", accent: "#ffe0a0" }, { range: 3, element: "fire", spellBonus: 4 }),
+  weapon("wolf_rod", ["Grove Rod", "Cajado do Bosque"], 3, "rod", "healer", [9, 19, 17], { primary: "#7fd05a", secondary: "#6b4630", accent: "#eaffb0" }, { range: 3, element: "earth", spellBonus: 4 }),
+  weapon("wolf_bow", ["Wolf Bow", "Arco do Lobo"], 3, "bow", "archer", [8, 13, 19], HUNT, { range: 5 }),
+  weapon("wolf_dagger", ["Wolf Fang", "Presa do Lobo"], 3, "dagger", "archer", [10, 15, 20], HUNT, { weight: 11 }),
 
   weapon("orc_mace", ["Orc Crusher", "Esmagador Orc"], 7, "club", "knight", [7, 11, 11], ORC, { defense: 12, stun: 23, weight: 42 }),
   weapon("orc_cleaver", ["Orc Cleaver", "Cutelo Orc"], 7, "sword", "knight", [19, 26, 32], ORC, { defense: 10, weight: 42 }),

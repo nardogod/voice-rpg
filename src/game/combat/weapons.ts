@@ -139,4 +139,12 @@ export function fitHands(player: PlayerState): { player: PlayerState; took: Item
   const hand = HANDS[player.branch]?.[trailIn(player)];
   return { player: next, took, missing: next.equipment.weapon ? (player.branch === "guardian" && trailIn(player) === 0 && !next.equipment.shield ? "shield" : null) : hand?.tells.pt ?? "weapon" };
 }
+/** The plainest weapon of a trail, handed over once to whoever walks into it with empty hands. */
+const FIRST_ARM: Partial<Record<BranchId, [string, string, string]>> = { guardian: ["wooden_club", "iron_sword", "wooden_club"], berserker: ["hand_axe", "iron_sword", "hand_axe"], hunter: ["training_bow", "training_bow", "short_bow"], naturalist: ["snakebite_rod", "wild_staff", "snakebite_rod"] };
+export function lendArm(player: PlayerState): PlayerState {
+  const trail = trailIn(player);
+  const id = FIRST_ARM[player.branch]?.[trail];
+  if (!id || player.equipment.weapon || player.progress.lent?.includes(trail) || equipBlock(player, ITEMS[id], "en")) return player;
+  return { ...player, inventory: [...player.inventory, { item: ITEMS[id], qty: 1 }], progress: { ...player.progress, lent: [...(player.progress.lent ?? []), trail] } };
+}
 export const handTells = (player: PlayerState, lang: Lang): string => HANDS[player.branch]?.[trailIn(player)].tells[lang] ?? WIELDS[player.branch].map((kind) => ARMS[kind][lang]).join(", ");

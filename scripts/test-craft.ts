@@ -60,7 +60,7 @@ const smith = { ...rich("guardian", 12, 0), ...was(5, 8), progress: { ...createP
 const bars = refine(smith, "ironbar", true, "pt");
 assert(bars.ok && bars.player.progress.stored.ironbar === 4 && bars.player.progress.stored.ore === 1 && goldFromStacks(bars.player.inventory) === goldFromStacks(smith.inventory) - 4, "two ores make a bar, and it waits in the Depot", bars.message);
 assert(refine(smith, "ironbar", false, "pt").player.progress.stored.ironbar === 1, "one at a time works too");
-assert(!refine(bars.player, "silverbar", true, "pt").ok && refine(bars.player, "silverbar", true, "pt").message.includes("Ferraria 8"), "a higher step asks for the craft");
+assert(!refine(bars.player, "silverbar", true, "pt").ok && refine(bars.player, "silverbar", true, "pt").message.includes("Ferraria 5"), "a higher step asks for the craft");
 const skilled = { ...bars.player, progress: { ...bars.player.progress, crafts: { smithing: 600 } } };
 const silver = refine(skilled, "silverbar", true, "pt");
 assert(canRefine(skilled, "silverbar") === 2 && silver.player.progress.stored.silverbar === 2 && silver.player.progress.stored.ironbar === 2, "each step uses the one below");

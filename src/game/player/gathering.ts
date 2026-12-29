@@ -26,21 +26,21 @@ export const TRADE_IDS = Object.keys(TRADES) as TradeId[];
 export interface GatherNode { id: string; trade: TradeId; material: MaterialId; needs: number; x: number; y: number; /** 0 common, 1 rich, 2 ancient: more to take, and better finds. */ grade: number; /** Grew by itself: nobody walks through it. */ wild?: boolean }
 const nodes = (trade: TradeId, material: MaterialId, needs: number, spots: { x: number; y: number }[]): GatherNode[] => spots.map((spot, i) => ({ id: `${material}_${i + 1}`, trade, material, needs, ...spot, grade: 0 }));
 const PLANTED: GatherNode[] = [
-  ...nodes("mining", "ore", 1, [at("caves", 17, 12), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
-  ...nodes("woodcutting", "wood", 1, [at("forest", 1, 2), at("forest", 1, 4), at("forest", 9, 1), at("warroad", 1, 9), at("warroad", 15, 4)]),
-  ...nodes("harvesting", "fiber", 1, [at("farms", 10, 8), at("farms", 22, 8), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
-  ...nodes("mining", "silverore", 8, [at("mine", 5, 1), at("mine", 16, 3), at("mine", 10, 4), at("crypt", 15, 7)]),
-  ...nodes("woodcutting", "oak", 8, [at("warroad", 6, 1), at("warroad", 11, 1), at("warroad", 5, 10), at("swamp", 16, 8)]),
-  ...nodes("harvesting", "cotton", 8, [at("swamp", 16, 3), at("desert", 13, 1), at("desert", 1, 9), at("desert", 16, 9)]),
-  ...nodes("mining", "blackore", 15, [at("ashlands", 15, 2), at("ashlands", 3, 6), at("sanctum", 4, 9)]),
-  ...nodes("woodcutting", "ironwood", 15, [at("ashlands", 1, 10), at("glacier", 13, 9), at("glacier", 5, 2)]),
-  ...nodes("harvesting", "moonfiber", 15, [at("glacier", 10, 10), at("glacier", 15, 3), at("glacier", 2, 6)]),
-  ...nodes("mining", "starore", 25, [at("reef", 16, 1), at("reef", 7, 10), at("lair", 16, 6)]),
-  ...nodes("woodcutting", "amberwood", 25, [at("reef", 4, 1), at("reef", 1, 7), at("garden", 1, 9)]),
-  ...nodes("harvesting", "sunfiber", 25, [at("garden", 14, 3), at("garden", 5, 1), at("reef", 14, 8)]),
-  ...nodes("mining", "voidore", 35, [at("citadel", 2, 1), at("citadel", 12, 10), at("citadel", 16, 6)]),
-  ...nodes("woodcutting", "glasswood", 35, [at("garden", 16, 9), at("garden", 9, 10), at("citadel", 7, 1)]),
-  ...nodes("harvesting", "voidfiber", 35, [at("citadel", 1, 7), at("citadel", 12, 2), at("garden", 1, 2)]),
+  ...nodes("mining", "ore", TIER_NEEDS[0], [at("caves", 17, 12), at("mine", 12, 9), at("mine", 2, 7), at("desert", 3, 5), at("lair", 9, 8)]),
+  ...nodes("woodcutting", "wood", TIER_NEEDS[0], [at("forest", 1, 2), at("forest", 1, 4), at("forest", 9, 1), at("warroad", 1, 9), at("warroad", 15, 4)]),
+  ...nodes("harvesting", "fiber", TIER_NEEDS[0], [at("farms", 10, 8), at("farms", 22, 8), at("swamp", 6, 1), at("swamp", 1, 7), at("forest", 11, 5)]),
+  ...nodes("mining", "silverore", TIER_NEEDS[1], [at("mine", 5, 1), at("mine", 16, 3), at("mine", 10, 4), at("crypt", 15, 7)]),
+  ...nodes("woodcutting", "oak", TIER_NEEDS[1], [at("warroad", 6, 1), at("warroad", 11, 1), at("warroad", 5, 10), at("swamp", 16, 8)]),
+  ...nodes("harvesting", "cotton", TIER_NEEDS[1], [at("swamp", 16, 3), at("desert", 13, 1), at("desert", 1, 9), at("desert", 16, 9)]),
+  ...nodes("mining", "blackore", TIER_NEEDS[2], [at("ashlands", 15, 2), at("ashlands", 3, 6), at("sanctum", 4, 9)]),
+  ...nodes("woodcutting", "ironwood", TIER_NEEDS[2], [at("ashlands", 1, 10), at("glacier", 13, 9), at("glacier", 5, 2)]),
+  ...nodes("harvesting", "moonfiber", TIER_NEEDS[2], [at("glacier", 10, 10), at("glacier", 15, 3), at("glacier", 2, 6)]),
+  ...nodes("mining", "starore", TIER_NEEDS[3], [at("reef", 16, 1), at("reef", 7, 10), at("lair", 16, 6)]),
+  ...nodes("woodcutting", "amberwood", TIER_NEEDS[3], [at("reef", 4, 1), at("reef", 1, 7), at("garden", 1, 9)]),
+  ...nodes("harvesting", "sunfiber", TIER_NEEDS[3], [at("garden", 14, 3), at("garden", 5, 1), at("reef", 14, 8)]),
+  ...nodes("mining", "voidore", TIER_NEEDS[4], [at("citadel", 2, 1), at("citadel", 12, 10), at("citadel", 16, 6)]),
+  ...nodes("woodcutting", "glasswood", TIER_NEEDS[4], [at("garden", 16, 9), at("garden", 9, 10), at("citadel", 7, 1)]),
+  ...nodes("harvesting", "voidfiber", TIER_NEEDS[4], [at("citadel", 1, 7), at("citadel", 12, 2), at("garden", 1, 2)]),
 ];
 
 /** What grows and lies in the open land of each place, by step of the ladder, and how many spots there are. */

@@ -1,4 +1,4 @@
-import { fitHands, handTells } from "../../game/combat/weapons";
+import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
@@ -77,7 +77,10 @@ export function setArts(ctx: ActionContext, action: ActionOf<"set_arts">): GameS
   const trail = action.picks.find((pick) => pick !== undefined);
   if (trail === undefined || !STYLES[prev.player.branch][ctx.curLang][trail]) return prev;
   if (fighting(prev)) return no(ctx, "Termine a luta antes de trocar de trilha.", "Finish the fight before changing trails.");
-  const fitted = fitHands({ ...prev.player, progress: { ...prev.player.progress, arts: [trail] } });
+  const turned = fitHands({ ...prev.player, progress: { ...prev.player.progress, arts: [trail] } });
+  // With nothing for the hand, the trail lends its first weapon: without one there would be no spells to try.
+  const again = fitHands(lendArm(turned.player));
+  const fitted = { ...again, took: [...turned.took, ...again.took] };
   const { player } = fitted;
   const pt = ctx.curLang === "pt";
   const hands = `${fitted.took.length > 0 ? ` ${pt ? "Na mão" : "In hand"}: ${fitted.took.map((item) => (pt ? item.namePt : item.name)).join(", ")}.` : ""}${fitted.missing === null ? "" : fitted.missing === "shield" ? (pt ? " Falta um escudo: compre no Mercador ou crie." : " A shield is missing: buy one from the Merchant or make it.") : pt ? ` Falta a arma: esta trilha usa ${handTells(player, "pt")}. Compre no Mercador ou crie.` : ` The weapon is missing: this trail wields ${handTells(player, "en")}. Buy one from the Merchant or make it.`}`;
