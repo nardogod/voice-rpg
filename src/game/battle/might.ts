@@ -45,7 +45,7 @@ export const foeHide = (level: number): number => between([0.48, 0.5, 0.48, 0.46
 /** A boss is a long fight, and the last ones longer still. */
 export const bossHide = (level: number): number => (level < 13 ? 0.25 : level < 18 ? 0.185 : level < 25 ? 0.2 : level <= 30 ? 0.17 : between([0.17, 0.158, 0.148, 0.138, 0.142], level, REALM_STEPS));
 export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : level <= 30 ? 1.3 : between([1.3, 1.3, 1.38, 1.4, 1.36], level, REALM_STEPS));
-export const foeArm = (level: number): number => (level === 3 ? 1.95 : between([3.2, 1.95, 2, 1.85, 1.8, 1.9, 1.95, 1.9, 1.85, 1.95, 2.6, 2.6, 2.9], level));
+export const foeArm = (level: number): number => (level === 3 ? 1.95 : between([2.3, 1.95, 2, 1.85, 1.8, 1.9, 1.95, 1.9, 1.85, 1.95, 2.6, 2.6, 2.9], level));
 /** Each magic level makes every spell 1% stronger and every heal 1% larger; each level with the weapon, the plain attack. */
 export const MAGIC_STEP = 0.01;
 /** Each level with a sword, axe, club, bow, spear or dagger: a wand has no skill, it hits by itself. */

@@ -332,12 +332,14 @@ function bench(player: PlayerState, foes: number, level: number): [number, numbe
   benching = true;
   for (let i = 0; i < turns; i += 1) {
     seed = 7919 * (i + 1); now = START; walkAt = 0;
-    const monsters = Array.from({ length: foes }, (_, n) => { const id = ids[(i + n) % ids.length]; const { maxHp } = MONSTERS[id]; return { uid: `t${n}`, templateId: id, hp: maxHp, maxHp, x: FIELD.x + (n % 2 ? -5 : 5), y: FIELD.y + n } as MapMonster; });
+    const monsters = Array.from({ length: foes }, (_, n) => { const id = ids[(i + n) % ids.length]; const { maxHp } = MONSTERS[id]; return { uid: `t${n}`, templateId: id, hp: maxHp, maxHp, x: FIELD.x + 4, y: FIELD.y + n * 2 } as MapMonster; });
     s = { ...kept.s, player: { ...player, x: FIELD.x, y: FIELD.y, hp: player.maxHp, mana: player.maxMana, dead: false, shape: undefined, dig: undefined }, monsters, battle: undefined, activeMonsterUid: "t0" } as GameState;
     const from = now;
     while (now - from < 90_000 && !s.player.dead && s.monsters.some((m) => m.hp > 0)) {
       now += 100;
       s = pulse(s, now, env).state;
+      // Whoever wandered off is called back into the ring: this measures a fight, not a search.
+      if (!s.player.dead && now - from > 2000 && s.monsters.some((m) => m.hp > 0 && !battleOf(s).foes[m.uid])) { const { x, y } = s.player; s = { ...s, monsters: s.monsters.map((m) => (m.hp > 0 && !battleOf(s).foes[m.uid] && !m.uid.includes("~") && farBetween(m, s.player) > 4 ? { ...m, x: x + 2, y } : m)) }; s = aimAt(s, s.monsters.find((m) => m.hp > 0 && !battleOf(s).foes[m.uid])?.uid ?? s.activeMonsterUid ?? "", now, env).state; }
       if (!s.player.dead && Math.floor(now / 100) % 3 === 0) { if (!fighting(s)) s = aimAt(s, s.monsters[0]?.uid ?? "", now, env).state; think(); }
     }
     const won = !s.player.dead && s.monsters.every((m) => m.hp <= 0 || m.uid.includes("~"));
