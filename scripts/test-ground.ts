@@ -46,10 +46,11 @@ check(takeAt(field, { ...old(25, 8) }, "pt", true, now)!.player.inventory.length
 check(takeAt(thrown.player, thrown.player, "pt", true, now) === null && has(takeAt(thrown.player, thrown.player, "pt", false, now)!.player, "health_potion") === 5, "what was thrown away comes back with a tap, not by walking over it");
 
 // Effects on screen
-const calm = { ...base, player: hero };
-check(buffsOf(calm, now).length === 0 && foeBuffsOf(calm).length === 0, "nothing working, nothing shown");
+const calm = { ...base, player: { ...hero, light: { radius: 3, until: now + 1, kind: "torch" as const } } };
+const lit = (list: { id: string }[]) => list.filter(({ id }) => id !== "light" && id !== "night");
+check(lit(buffsOf(calm, now)).length === 0 && foeBuffsOf(calm).length === 0, "nothing working, nothing shown");
 const busy = { ...calm, activeMonsterUid: "x", battle: { ...CALM, buffs: { shield: now + 3500, rage: now - 1 }, curses: { mute: now + 900 }, foes: { x: { mad: now + 1, step: 0, blow: 0, trick: 0, stun: now + 1500 } } } };
-check(buffsOf(busy, now).map((b) => b.id + b.left).join() === "shield4,mute1" && foeBuffsOf(busy, now).map((b) => b.id).join() === "stun", "what works on each side is shown with its seconds", buffsOf(busy, now));
+check(buffsOf(busy, now).filter(({ id }) => id !== "light" && id !== "night").map((b) => b.id + b.left).join() === "shield4,mute1" && foeBuffsOf(busy, now).map((b) => b.id).join() === "stun", "what works on each side is shown with its seconds", buffsOf(busy, now));
 
 // Drops with sense
 const beasts = ["rat", "wolf", "bear", "snake", "giant_spider", "ditch_crab", "walking_cap", "quarry_golem", "void_hound", "star_eater", "rust_moth", "frost_hydra"];

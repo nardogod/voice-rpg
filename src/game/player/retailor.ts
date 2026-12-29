@@ -1,6 +1,6 @@
 import { ITEMS } from "../content/data";
 import type { EquipSlot, ItemDef, PlayerState } from "../types";
-import { type Make, gearFits, makesOf, weaponAllowedFor } from "../combat/weapons";
+import { type Make, gearFits, makesOf, trailBlock, weaponAllowedFor } from "../combat/weapons";
 
 /** The same piece in each make. Whoever wears the wrong one gets theirs, with its forge and stars. */
 const SETS: Record<Make, string>[] = [
@@ -70,11 +70,22 @@ export function twinned(player: PlayerState): PlayerState {
 /** Since each calling has weapons of its own, whoever held another kind gets one of theirs, as good and with the same forge. */
 export function rearmed(player: PlayerState): PlayerState {
   const item = player.equipment.weapon;
-  if (!item || weaponAllowedFor(player, item) || !item.allowedVocations?.includes(player.vocation)) return player;
+  if (!item || (weaponAllowedFor(player, item) && !trailBlock(player, item, "en")) || !item.allowedVocations?.includes(player.vocation)) return player;
   const twin = Object.values(ITEMS)
-    .filter((entry) => entry.kind === "weapon" && !entry.short && !entry.beast && weaponAllowedFor(player, entry) && (entry.minLevel ?? 1) <= Math.max(1, Math.min(player.level, item.minLevel ?? 1)))
+    .filter((entry) => entry.kind === "weapon" && weaponAllowedFor(player, entry) && !trailBlock(player, entry, "en") && (entry.minLevel ?? 1) <= Math.max(1, Math.min(player.level, item.minLevel ?? 1)))
     .sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (b.attack ?? 0) - (a.attack ?? 0))[0];
   if (!twin) return player;
   const carry = (rows: Record<string, number>) => (rows[item.id] ? { ...rows, [twin.id]: Math.max(rows[twin.id] ?? 0, rows[item.id]) } : rows);
   return { ...player, equippedWeapon: twin, equipment: { ...player.equipment, weapon: twin }, progress: { ...player.progress, forge: carry(player.progress.forge), quality: carry(player.progress.quality) } };
+}
+
+/** Spells ask for the weapon of their trail: a Guardian of the shield who has none finds one on, once. */
+export function shielded(player: PlayerState): PlayerState {
+  if (player.branch !== "guardian" || player.progress.shielded) return player;
+  const done = { ...player, progress: { ...player.progress, shielded: true } };
+  const worn = player.equipment.shield;
+  if (worn && trailBlock(player, worn, "en")) return { ...done, equipment: { ...player.equipment, shield: null }, inventory: [...player.inventory, { item: worn, qty: 1 }] };
+  if (worn || (player.progress.arts?.[0] ?? 0) !== 0) return done;
+  const own = player.inventory.find(({ item }) => item.kind === "shield" && (item.minLevel ?? 1) <= player.level)?.item;
+  return { ...done, inventory: own ? player.inventory.flatMap((row) => (row.item.id === own.id ? (row.qty > 1 ? [{ ...row, qty: row.qty - 1 }] : []) : [row])) : player.inventory, equipment: { ...player.equipment, shield: own ?? ITEMS.wooden_shield } };
 }

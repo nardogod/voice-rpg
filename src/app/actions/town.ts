@@ -9,6 +9,7 @@ import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
 import { ITEMS } from "../../game/content/data";
 import { depositAllToDepot, depositCoinsToDepot, depositToDepot, withdrawCoinsFromDepot, withdrawFromDepot } from "../../game/player/depot";
 import { addInventoryItem, findOwnedItemByQuery, isCityZone, isNearTile } from "../../game/helpers";
+import { evolve } from "../../game/player/evolve";
 import { nextStep } from "../../game/player/firstSteps";
 import { applyJourneyAction } from "../../game/player/progress";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
@@ -73,6 +74,17 @@ export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" 
     logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
     nextLogId: ctx.logId,
   };
+}
+
+export function evolveBeast(ctx: ActionContext, action: ActionOf<"evolve">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const result = evolve(prev.player, action.kind, curLang);
+  ctx.spoken = result.message;
+  queueSfx(result.ok ? () => playVictorySfx(false) : playBlockedSfx);
+  if (!result.ok) return { ...prev, logs: addLog(prev.logs, "blocked", result.message), nextLogId: ctx.logId };
+  // The old ones go home: the new breed answers the next call.
+  const battle = prev.battle ? { ...prev.battle, pets: prev.battle.pets.filter((pet) => pet.look !== action.kind) } : prev.battle;
+  return { ...prev, player: result.player, battle, logs: addLog(prev.logs, "loot", result.message), nextLogId: ctx.logId };
 }
 
 export function takeStep(ctx: ActionContext, action: ActionOf<"first_step">): GameState {

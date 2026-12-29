@@ -37,7 +37,7 @@ for (const branch of BRANCH_IDS) {
 }
 
 const born = start("berserker").player;
-const knight = { ...born, inventory: [...born.inventory, { item: ITEMS.iron_sword, qty: 1 }] };
+const knight = { ...born, progress: { ...born.progress, arts: [2] }, inventory: [...born.inventory, { item: ITEMS.iron_sword, qty: 1 }] };
 const total = owned(knight);
 const weight = carriedWeight(knight);
 const swapped = applyEquip(knight, ITEMS.iron_sword);

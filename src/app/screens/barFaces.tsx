@@ -1,3 +1,4 @@
+import { missingArm } from "../../game/battle/ways";
 import { BEASTS } from "../../game/content/twins";
 import { BEST_FOR } from "../../game/battle/beastArts";
 import { trailArts } from "../../game/battle/arts";
@@ -59,13 +60,14 @@ export function useFaces(app: App) {
       if (!art) return { name: `${pt ? "Nível" : "Level"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
       const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
       const wait = Math.max(0, (ready[art.id] ?? 0) - now);
+      const arm = missingArm(player, art);
       const gift = giftOf(art, player.branch, rankOf(player, art.id));
       const pause = art.slot !== HEAL_SLOT && art.shape !== "self" ? Math.max(0, breath - now) : 0;
       return {
-        name: art.name, icon: <ArtIcon id={art.id} size={40} />, note: `${cost} MP`, art: art.id, rare: kind === "rare", dim: player.mana < cost, wanted: wanted === art.id,
+        name: art.name, icon: <ArtIcon id={art.id} size={40} />, note: `${cost} MP`, art: art.id, rare: kind === "rare", dim: player.mana < cost || arm !== null, wanted: wanted === art.id,
         share: Math.max(wait / (art.wait * 1000), pause > wait ? pause / BREATH : 0), rest: wait,
         kind: sortOf(art), about: `${KINDS[sortOf(art)][lang]} · ${shapeName(art, lang)}`,
-        hint: [textOf(art, lang), ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
+        hint: [...(arm ? [`${pt ? "Sem a arma certa: pede" : "Wrong weapon: asks for"} ${arm[lang]}.`] : []), textOf(art, lang), ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
         use: (byKey) => { unlockAudio(); runAction({ type: "art", id: art.id, ...(byKey ? { at: mouseSpot() } : {}) }); },
       };
     }

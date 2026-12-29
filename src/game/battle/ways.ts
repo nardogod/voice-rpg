@@ -31,7 +31,7 @@ export const WAYS: Partial<Record<BranchId, [Way, Way, Way]>> = {
   naturalist: [
     { id: "seeds", most: 3, color: "#8ae05a", names: t("Semente", "Seed"), rule: t("Cada golpe e cada magia planta uma semente no alvo. A terceira floresce: fere em volta, prende por um instante e devolve 4% da sua vida.", "Each blow and each spell plants a seed in the target. The third one blooms: it wounds around, holds for a moment and gives back 4% of your health.") },
     { id: "beast", most: 5, color: "#ffa85a", needs: { arms: ["beast"], tells: t("um cajado de fera", "a beast staff") }, names: t("Instinto", "Instinct"), rule: t("Como humano, cada golpe e cada magia que acerta dá uma marca. Lupus gasta todas e vira a fera do cajado, com as magias dela: 20 segundos, mais 3 segundos e 5% de força por marca. Lobisomem para um inimigo forte, Pantera para matar rápido, Urso para vários, Ente para prender um grupo. A cada terceira mordida, o Lobisomem sangra e recupera vida, o Urso atordoa em volta, a Pantera bate em dobro e o Ente prende e se cura. À noite o Lobisomem bate 15% mais.", "As a human, each blow and each spell that lands gives a mark. Lupus spends them all and turns you into the beast of the staff, with its spells: 20 seconds, plus 3 seconds and 5% strength for each mark. Werewolf for one strong enemy, Panther for a quick kill, Bear for many, Ent to hold a group. Every third bite, the Werewolf draws blood and drinks, the Bear stuns around, the Panther hits twice as hard and the Ent holds and heals. At night the Werewolf hits 15% harder.") },
-    { id: "pack", most: 4, color: "#e8b87a", names: t("Matilha", "Pack"), rule: t("Cada fera viva deixa todas 7% mais fortes. Quando uma cai, as outras ficam furiosas e mordem 40% mais por 5 segundos. Suas feras crescem com você: ganham vida e força a cada nível. No 15 a mordida sangra, no 30 a terceira pega todos em volta, no 50 cada uma devolve 1% da sua vida.", "Each living beast makes all of them 7% stronger. When one falls the others go mad and bite 40% harder for 5 seconds. Your beasts grow with you: health and strength with every level. At 15 their bite bleeds, at 30 every third one catches everybody around, at 50 each gives back 1% of your health.") },
+    { id: "pack", most: 4, color: "#e8b87a", names: t("Matilha", "Pack"), rule: t("Cada fera viva deixa todas 7% mais fortes. Quando uma cai, as outras ficam furiosas e mordem 40% mais por 5 segundos. Suas feras têm força própria, que cresce com o seu nível, e evoluem quando a magia chega ao grau 5.", "Each living beast makes all of them 7% stronger. When one falls the others go mad and bite 40% harder for 5 seconds. Your beasts have a strength of their own that grows with your level, and evolve when the spell reaches rank 5.") },
   ],
   curse: [
     { id: "plague", most: 5, color: "#a8d84a", names: t("Contágio", "Contagion"), rule: t("Cada mal no alvo, como veneno, lentidão, fraqueza, marca ou cegueira, faz suas magias baterem 8% mais. Quem morre envenenado passa a doença para dois ao lado.", "Each ill on the target, such as poison, slowness, weakness, a mark or blindness, makes your spells hit 8% harder. Whoever dies poisoned passes the disease on to two others nearby.") },
@@ -54,6 +54,17 @@ export const wayFor = (branch: BranchId, trail: number): Way | null => WAYS[bran
 export const wayOf = (player: PlayerState): Way | null => { const way = wayFor(player.branch, player.progress?.arts?.[0] ?? 0); return way && armed(player, way) ? way : null; };
 export const armed = (player: PlayerState, way: Way): boolean => !way.needs || way.needs.arms.some((arm) => (arm === "shield" ? Boolean(player.equipment?.shield) : arm === "beast" ? Boolean(player.equippedWeapon?.beast) : arm === "short" ? player.equippedWeapon?.short === true : arm === "long" ? player.equippedWeapon?.weaponFamily === "bow" && !player.equippedWeapon.short : player.equippedWeapon?.weaponFamily === arm));
 
+const TOOL_OF: Record<BranchId, Record<Lang, string>> = {
+  guardian: t("uma clava ou uma espada", "a club or a sword"), berserker: t("uma espada ou um machado", "a sword or an axe"), elemental: t("uma varinha", "a wand"), curse: t("uma varinha", "a wand"),
+  classic: t("um cajado", "a rod"), naturalist: t("um cajado", "a rod"), hunter: t("um arco ou uma lança", "a bow or a spear"), assassin: t("uma adaga", "a dagger"),
+};
+/** What is missing in the hands for the spells of the trail, or null. Vita, the beasts and the spells of no trail ask for nothing. */
+export function missingArm(player: PlayerState, art: { branch: BranchId | null; slot: number }): Record<Lang, string> | null {
+  if (art.branch !== player.branch || art.slot > 7) return null;
+  const way = wayFor(player.branch, player.progress?.arts?.[0] ?? 0);
+  if (way?.needs) return armed(player, way) ? null : way.needs.tells;
+  return player.equippedWeapon ? null : TOOL_OF[player.branch];
+}
 /** The hand of each kind of weapon: how long between blows, how much each one weighs, and what it does besides. */
 export interface Grip { wait: number; blow: number; crit?: number; /** Goes on through the target, or beside it. */ pierce?: number; sweep?: number; /** Weaker with somebody at arm's length. */ shy?: number; tells: Record<Lang, string> }
 export const GRIPS: Record<WeaponFamily, Grip> = {

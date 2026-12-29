@@ -6,6 +6,7 @@ import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
 import { RANK_COST, RANK_OPENS } from "../src/game/battle/arts.ts";
+import { BREEDS, KINDS } from "../src/game/battle/breeds.ts";
 import { BEAST_IDS, shortOf, stavesOf } from "../src/game/content/twins.ts";
 import type { BranchId, Direction, GameState, ItemDef, MapMonster } from "../src/game/types.ts";
 import { ANCIENT, FAR, ZENITH, realmDress, hero, type Gear } from "./balance-sim.ts";
@@ -63,7 +64,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   let points = level - 1;
   const order = [0, 1, 8, 4, 5, 2, 3, 6, 7].map((slot) => (slot === 8 ? "vita" : `${branch}_${slot}${picks[0]}`));
   for (const top of [3, 5, ...[6, 7, 8, 9, 10].filter((rank) => level >= RANK_OPENS[rank - 1])]) for (const id of order) while ((ranks[id] ?? 1) < top && points >= RANK_COST[ranks[id] ?? 1]) { points -= RANK_COST[ranks[id] ?? 1]; ranks[id] = (ranks[id] ?? 1) + 1; }
-  player.progress = { ...player.progress, arts: picks, ranks, ...grown };
+  player.progress = { ...player.progress, arts: picks, ranks, ...(branch === "naturalist" ? { breeds: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, BREEDS[kind].filter((breed) => breed.level <= level).length - 1)])) } : {}), ...grown };
   const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
   player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };
   if (magicLevel) player.skills.magic = { level: magicLevel, tries: 0 };

@@ -3,6 +3,7 @@ import { lens, zoom } from "../../game/art/lens";
 import { ARTS } from "../../game/battle/arts";
 import { covers, spanOf } from "../../game/battle/engine";
 import { FightSigns } from "../../game/ui/FightSigns";
+import { PetFrames } from "../../game/ui/PetFrames";
 import { BuffStrip } from "../../game/ui/BuffStrip";
 import { useEffect, useRef, type PointerEvent } from "react";
 import { scene, setPicture, usePicture } from "../look";
@@ -113,6 +114,7 @@ export function WorldView({ app }: { app: App }) {
           {!player.dead && player.hp < player.maxHp * 0.3 ? <div className="near-death" data-testid="near-death" /> : null}
           <PeerCard app={app} />
           <PartyFrames app={app} />
+          <PetFrames game={app.game} lang={app.lang} />
           <BuffStrip game={app.game} lang={app.lang} />
           <FightSigns game={app.game} lang={app.lang} />
           <div className="tile-layer" ref={layer}>

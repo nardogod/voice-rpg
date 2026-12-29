@@ -105,9 +105,10 @@ export const QUEST_ITEMS: Record<string, QuestItemDef> = {
 export type GiftKind = "helmet" | "armor" | "legs" | "boots" | "weapon";
 const ARM_OF: Record<BranchId, WeaponFamily> = { guardian: "club", berserker: "sword", elemental: "wand", curse: "wand", classic: "rod", naturalist: "rod", assassin: "dagger", hunter: "bow" };
 
+const armFor = (player: PlayerState): WeaponFamily => { const trail = player.progress.arts?.[0] ?? 0; return player.branch === "guardian" && trail === 1 ? "sword" : player.branch === "berserker" && trail === 0 ? "axe" : ARM_OF[player.branch]; };
 /** What a quest hands to this character: its items, and gear cut for the class. */
 export function rewardItems(player: PlayerState, quest: QuestDef): Record<string, number> {
-  const gifts = (quest.reward.gear ?? []).map((kind) => (kind === "weapon" ? WAYFARER_ARMS[ARM_OF[player.branch]][0] : WAYFARER[makesOf(player)[0]][kind]));
+  const gifts = (quest.reward.gear ?? []).map((kind) => (kind === "weapon" ? WAYFARER_ARMS[armFor(player)][0] : WAYFARER[makesOf(player)[0]][kind]));
   // Work that brings nothing of its own brings a piece for the calling, of the level of the quest.
   const unique = quest.reward.art || gifts.length > 0 || Object.keys(quest.reward.items ?? {}).some((id) => ITEMS[id].kind !== "consumable");
   const piece = unique || quest.level < 4 ? null : pieceFor(player, quest.level, QUESTS.indexOf(quest));

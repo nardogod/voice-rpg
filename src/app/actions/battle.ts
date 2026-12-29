@@ -1,3 +1,4 @@
+import { fitHands, handTells } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
@@ -74,10 +75,14 @@ export function setArts(ctx: ActionContext, action: ActionOf<"set_arts">): GameS
   const trail = action.picks.find((pick) => pick !== undefined);
   if (trail === undefined || !STYLES[prev.player.branch][ctx.curLang][trail]) return prev;
   if (fighting(prev)) return no(ctx, "Termine a luta antes de trocar de trilha.", "Finish the fight before changing trails.");
-  const player = { ...prev.player, progress: { ...prev.player.progress, arts: [trail] } };
+  const fitted = fitHands({ ...prev.player, progress: { ...prev.player.progress, arts: [trail] } });
+  const { player } = fitted;
+  const pt = ctx.curLang === "pt";
+  const hands = `${fitted.took.length > 0 ? ` ${pt ? "Na mão" : "In hand"}: ${fitted.took.map((item) => (pt ? item.namePt : item.name)).join(", ")}.` : ""}${fitted.missing === null ? "" : fitted.missing === "shield" ? (pt ? " Falta um escudo: compre no Mercador ou crie." : " A shield is missing: buy one from the Merchant or make it.") : pt ? ` Falta a arma: esta trilha usa ${handTells(player, "pt")}. Compre no Mercador ou crie.` : ` The weapon is missing: this trail wields ${handTells(player, "en")}. Buy one from the Merchant or make it.`}`;
   const { left } = artPoints(player);
   const name = STYLES[player.branch][ctx.curLang][trail];
   ctx.spoken = ctx.curLang === "pt" ? `Trilha: ${name}.${left > 0 ? ` Você tem ${left} ${left === 1 ? "ponto" : "pontos"} para usar.` : ""}` : `Trail: ${name}.${left > 0 ? ` You have ${left} ${left === 1 ? "point" : "points"} to use.` : ""}`;
+  ctx.spoken += hands;
   ctx.queueSfx(playUiSfx);
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }

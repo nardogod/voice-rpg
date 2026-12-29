@@ -2,8 +2,10 @@ import { useState } from "react";
 import { goldFromStacks } from "../player/coins";
 import { trailRecipe } from "../player/scribe";
 import { SpellNeeds } from "./SpellNeeds";
-import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art, type ArtEffects } from "../battle/arts";
+import { ARTS, LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art, type ArtEffects } from "../battle/arts";
 import { armed, wayFor } from "../battle/ways";
+import type { Kind } from "../battle/breeds";
+import { Breeds, beastNumbers } from "./Breeds";
 import { GIFTS_OF } from "../battle/gifts";
 import { MAGIC_STEP, foeHide, healForce, spellForce, unitOf, vitaShare } from "../battle/might";
 import { SPELL_WEIGHT } from "../battle/engine";
@@ -25,7 +27,13 @@ export function changesOf(player: PlayerState, base: Art, from: number, to: numb
   const out: Change[] = [];
   const add = (label: string, a: string, b: string) => { if (a !== b) out.push({ label, now: a, then: b }); };
   const hit = unitOf(player) * spellForce(player) * SPELL_WEIGHT * foeHide(player.level);
-  if (now.power > 0) add(pt ? "Dano" : "Damage", String(Math.max(1, Math.round(hit * now.power))), String(Math.max(1, Math.round(hit * then.power))));
+  const called = base.shape === "ally" && player.branch === "naturalist" && (base.fx.pet === "wolf" || base.fx.pet === "bear") ? base.fx.pet : null;
+  if (called) {
+    const [a, b] = [beastNumbers(player, called, from), beastNumbers(player, called, to)];
+    const part = base.power / ARTS[called === "wolf" ? "naturalist_42" : "naturalist_22"].power;
+    add(pt ? "Vida de cada um" : "Health of each", String(a.life), String(b.life));
+    add(pt ? "Mordida" : "Bite", String(Math.max(1, Math.round(a.bite * part))), String(Math.max(1, Math.round(b.bite * part))));
+  } else if (now.power > 0) add(pt ? "Dano" : "Damage", String(Math.max(1, Math.round(hit * now.power))), String(Math.max(1, Math.round(hit * then.power))));
   const heals = (art: Art) => (base.id === "vita" ? vitaShare(player, art) : art.fx.heal ?? 0) * player.maxHp * healForce(player);
   if (now.fx.heal) add(pt ? "Cura" : "Heal", `${Math.round(heals(now))} HP`, `${Math.round(heals(then))} HP`);
   if (now.fx.dot) { const each = (art: Art) => Math.max(1, Math.round(unitOf(player) * spellForce(player) * 0.2 * art.fx.dot! * foeHide(player.level))); add(pt ? "Dano por segundo" : "Damage a second", String(each(now)), String(each(then))); }
@@ -47,7 +55,7 @@ function ChangeList({ list, title, done }: { list: Change[]; title: string; done
 }
 
 /** The trail of the character: which of the three, and where its points go. */
-export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset }: { player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
+export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset, onEvolve }: { onEvolve: (kind: Kind) => void; player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
   const gift = GIFTS_OF[player.branch];
   const [last, setLast] = useState<{ id: string; from: number } | null>(null);
   const pt = lang === "pt";
@@ -66,8 +74,9 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
           </button>
         ))}
       </div>
-      {wayFor(player.branch, trail) ? <div className="journey-row trait-way" data-testid="way-rule" style={{ borderLeftColor: wayFor(player.branch, trail)!.color }}><div className="journey-copy"><strong style={{ color: wayFor(player.branch, trail)!.color }}>{wayFor(player.branch, trail)!.names[lang]}</strong>{wayFor(player.branch, trail)!.needs ? <em data-testid="way-needs" className={armed(player, wayFor(player.branch, trail)!) ? "" : "is-missing"}>{pt ? "Pede" : "Asks for"} {wayFor(player.branch, trail)!.needs!.tells[lang]}{armed(player, wayFor(player.branch, trail)!) ? "." : pt ? ". Sem isso a regra abaixo não vale." : ". Without it the rule below does not work."}</em> : null}<span>{wayFor(player.branch, trail)!.rule[lang]}</span></div></div> : null}
+      {wayFor(player.branch, trail) ? <div className="journey-row trait-way" data-testid="way-rule" style={{ borderLeftColor: wayFor(player.branch, trail)!.color }}><div className="journey-copy"><strong style={{ color: wayFor(player.branch, trail)!.color }}>{wayFor(player.branch, trail)!.names[lang]}</strong>{wayFor(player.branch, trail)!.needs ? <em data-testid="way-needs" className={armed(player, wayFor(player.branch, trail)!) ? "" : "is-missing"}>{pt ? "Pede" : "Asks for"} {wayFor(player.branch, trail)!.needs!.tells[lang]}{armed(player, wayFor(player.branch, trail)!) ? "." : pt ? ". Sem isso as magias da trilha não saem." : ". Without it the spells of the trail do not come out."}</em> : null}<span>{wayFor(player.branch, trail)!.rule[lang]}</span></div></div> : null}
       <div className="journey-row trait-way" data-testid="gift-rule" style={{ borderLeftColor: gift.color }}><div className="journey-copy"><strong style={{ color: gift.color }}>{pt ? "Passiva" : "Passive"}: {gift.names[lang]}</strong><span>{pt ? `A cada ${gift.need} magias lançadas ela dispara sozinha. ` : `Every ${gift.need} spells cast it goes off by itself. `}{gift.rule[lang]}</span><span className="muted">{pt ? "Vita não conta. Magia falada acende duas bolinhas." : "Vita does not count. A spoken spell lights two dots."}</span></div></div>
+      {player.branch === "naturalist" && trail === 2 ? <Breeds player={player} lang={lang} onEvolve={onEvolve} /> : null}
       <div className="art-points">
         <strong data-testid="art-points">{pt ? `Pontos: ${left} de ${all}` : `Points: ${left} of ${all}`}</strong>
         <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível vale ${MAGIC_STEP * 100}%.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each level is worth ${MAGIC_STEP * 100}%.`}</span>

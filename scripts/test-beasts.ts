@@ -1,16 +1,22 @@
-import { FORMS } from "../src/game/battle/arts.ts";
+import { ARTS, FORMS } from "../src/game/battle/arts.ts";
 import { aimAt, cast, pulse, reachOfWeapon, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, wayMarks } from "../src/game/battle/state.ts";
 import { gripOf, wayOf } from "../src/game/battle/ways.ts";
-import { weaponAllowedFor } from "../src/game/combat/weapons.ts";
+import { equipBlock, fitHands, weaponAllowedFor } from "../src/game/combat/weapons.ts";
 import { DROPS } from "../src/game/content/drops.ts";
-import { ITEMS } from "../src/game/content/data.ts";
+import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { BEAST_IDS } from "../src/game/content/twins.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";
-import type { BranchId, GameState } from "../src/game/types.ts";
-import { twinned } from "../src/game/player/retailor.ts";
+import type { BranchId, GameState, PlayerState } from "../src/game/types.ts";
+import { missingArm } from "../src/game/battle/ways.ts";
+import { rearmed, shielded, twinned } from "../src/game/player/retailor.ts";
 import { BEAST_ARTS, BEAST_ICONS, HUMAN } from "../src/game/battle/beastArts.ts";
-import { canCast, fresh, kit, petGrowth, petStage } from "../src/game/battle/state.ts";
+import { BREEDS } from "../src/game/battle/breeds.ts";
+import { evolve } from "../src/game/player/evolve.ts";
+import { addGoldValue } from "../src/game/player/coins.ts";
+import { sanitizeProgress } from "../src/game/player/progress.ts";
+import { monsterPlan } from "../src/game/art3d/plans.ts";
+import { canCast, fresh, kit } from "../src/game/battle/state.ts";
 import { barOf, stavesAtHand } from "../src/game/player/hotbar.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { hearArt } from "../src/game/voice/hearArt.ts";
@@ -48,7 +54,7 @@ for (const beast of BEAST_IDS) {
   if (FORMS[beast].third === "bind") check((mind?.root ?? 0) > 10_050, "the ent holds");
   if (FORMS[beast].third === "rend") check([2000, 3000, 4000, 5000, 6000].some((ms) => Boolean(battleOf(run(turned.state, ms, 10_050).s).foes.f0?.dot)), "the werewolf draws blood");
 }
-check(battleOf(cast(run(scene("naturalist", 1, "ancient_rod"), 3000).s, "naturalist_41", 4100, env).state).form?.id === "wolf", "a common rod gives the old wolf");
+check(!cast(scene("naturalist", 1, "ancient_rod"), "naturalist_41", 4100, env).ok && cast(scene("naturalist", 1, "ancient_rod"), "vita", 4100, env).ok, "without the staff there is no spell of the trail, and Vita asks for nothing");
 const pack = cast(aimAt(scene("naturalist", 2, "ancient_rod"), "f0", 1000, env).state, "naturalist_32", 1000, env).state;
 check(battleOf(pack).pets.length === 3 && wayMarks(pack, 1100)?.way.id === "pack", "a pack is counted as marks", battleOf(pack).pets.length);
 const woken = aimAt(scene("naturalist", 0, "ancient_rod"), "f1", 1000, env).state;
@@ -78,13 +84,43 @@ check(BEAST_ARTS.every((art) => PAINTED.includes(BEAST_ICONS[art.id])) && new Se
   check(stavesAtHand(many).map(({ id }) => id).join() === "ancient_ent_staff,ancient_panther_staff" && barOf(many).slots.includes("staff:ent") && barOf(p).slots.every((entry) => !entry?.startsWith("staff:")), "the other staves wait on the bar", barOf(many).slots);
 }
 
-// Beasts that grow with their master
+// Beasts that evolve
 {
-  const packAt = (level: number) => { const base = scene("naturalist", 2, "ancient_rod"); const player = { ...base.player, level }; let w = aimAt({ ...base, player }, "f1", 0, env).state; for (let now = 0; now < 900; now += 100) w = pulse(w, now, env).state; w = { ...w, battle: { ...battleOf(w), foes: { ...battleOf(w).foes, f1: battleOf(w).foes.f1 ?? fresh(900) } }, monsters: w.monsters.map((m) => ({ ...m, hp: 9e6 })) }; let s = cast(aimAt(w, "f0", 900, env).state, "naturalist_32", 1000, env).state; const { maxHp } = battleOf(s).pets[0]; for (let now = 1100; now < 6000; now += 100) s = pulse(s, now, env).state; return { maxHp, bled: Boolean(battleOf(s).foes.f0?.dot), beside: 9e6 - s.monsters[1].hp, stage: petStage(player) }; };
-  const [young, grown, alpha, old] = [12, 20, 35, 60].map(packAt);
-  check(young.maxHp < grown.maxHp && grown.maxHp < alpha.maxHp && alpha.maxHp < old.maxHp && [young, grown, alpha, old].map(({ stage }) => stage).join() === "0,1,2,3", "health and habits come with the levels", [young, grown, alpha, old]);
-  check(!young.bled && grown.bled && alpha.beside > grown.beside, "at fifteen the bite bleeds, at thirty it catches those around", [young, grown, alpha]);
-  check(petGrowth({ branch: "naturalist", level: 40 }).bite > 1.25 && petGrowth({ branch: "curse", level: 40 }).bite === 1, "only the Naturalist raises them");
+  const at = (level: number, wolf: number, rank = 5): GameState => { const base = scene("naturalist", 2, "ancient_rod"); return { ...base, player: { ...base.player, level, progress: { ...base.player.progress, breeds: { wolf }, ranks: { naturalist_42: rank, naturalist_32: rank } } } }; };
+  const fight = (state: GameState) => {
+    let w = aimAt(state, "f1", 0, env).state;
+    w = { ...w, battle: { ...battleOf(w), foes: { ...battleOf(w).foes, f1: battleOf(w).foes.f1 ?? fresh(900) } }, monsters: w.monsters.map((m) => ({ ...m, hp: 9e6 })) };
+    let s = cast(aimAt(w, "f0", 900, env).state, "naturalist_32", 1000, env).state;
+    const { maxHp } = battleOf(s).pets[0];
+    s = { ...s, player: { ...s.player, progress: { ...s.player.progress, stand: true } } };
+    const seen = { bleed: false, slow: false };
+    for (let now = 1100; now < 9000; now += 100) { s = pulse(s, now, env).state; const mind = battleOf(s).foes.f0; seen.bleed ||= Boolean(mind?.dot); seen.slow ||= (mind?.slow ?? 0) > now; }
+    return { maxHp, ...seen, given: 9e6 - s.monsters[0].hp, beside: 9e6 - s.monsters[1].hp };
+  };
+  const forms = BREEDS.wolf.map((_, i) => fight(at(80, i)));
+  check(forms.every(({ maxHp, given }, i) => i === 0 || (maxHp > forms[i - 1].maxHp && given > forms[i - 1].given)), "each form has more health and bites harder than the last", forms);
+  check(!forms[0].bleed && forms[1].bleed && !forms[1].slow && forms[2].slow && forms[4].beside > forms[3].beside, "and brings a habit of its own, keeping the others", forms);
+  const [low, full] = [fight(at(20, 0, 1)), fight(at(20, 0, 5))];
+  check(full.maxHp > low.maxHp * 1.35 && full.given > low.given * 1.4, "points in the spell are felt", [low, full]);
+  const rich = (level: number, rank: number): PlayerState => { const p = at(level, 0, rank).player; return { ...p, inventory: addGoldValue(p, 9999).inventory, progress: { ...p.progress, materials: { hide: 40, claw: 40 } } }; };
+  check(!evolve(rich(20, 4), "wolf", "pt").ok && !evolve(rich(7, 5), "wolf", "pt").ok && !evolve({ ...rich(20, 5), progress: { ...rich(20, 5).progress, materials: {} } }, "wolf", "pt").ok, "it asks for the rank, the level and the price");
+  const done = evolve(rich(20, 5), "wolf", "pt");
+  check(done.ok && done.player.progress.breeds?.wolf === 1 && done.player.progress.materials.hide === 30 && done.player.progress.ranks?.naturalist_42 === 5 && done.message.includes("Lobo Atroz") && sanitizeProgress(JSON.parse(JSON.stringify(done.player.progress))).breeds?.wolf === 1, "it is paid once, saved, and the points stay", done.message);
+  check((["wolf", "bear"] as const).every((kind) => BREEDS[kind].every((_, i) => i === 0 || monsterPlan(`pet_${kind}_${i}`))) && new Set(BREEDS.wolf.map(({ color }) => color)).size === 7, "every form has a coat of its own");
+}
+// The case of a player: level seven, a poor rod, no armour, three wolves and a mushroom of level four
+{
+  const base = scene("naturalist", 2, "snakebite_rod");
+  const plain = hero("naturalist", 7, 0, false);
+  const player = { ...base.player, ...plain, x: FIELD.x, y: FIELD.y, equippedWeapon: ITEMS.snakebite_rod, equipment: { ...plain.equipment, head: null, armor: null, legs: null, boots: null, weapon: ITEMS.snakebite_rod }, progress: { ...plain.progress, arts: [2], known: [], stand: true } };
+  const { maxHp } = MONSTERS.walking_cap;
+  let s = { ...base, player, monsters: [{ uid: "f0", templateId: "walking_cap", x: FIELD.x + 3, y: FIELD.y, hp: maxHp, maxHp }] } as GameState;
+  for (let i = 0; i < 2; i += 1) s = cast({ ...s, battle: { ...battleOf(s), ready: {}, breath: 0 } }, "naturalist_42", 1000 + i * 100, env).state;
+  s = cast({ ...s, battle: { ...battleOf(s), ready: {}, breath: 0 } }, "naturalist_02", 1300, env).state;
+  const allies = battleOf(s).pets.length;
+  let now = 1400;
+  for (; now < 60_000 && s.monsters.length > 0 && !s.player.dead; now += 100) s = pulse(s, now, env).state;
+  check(allies >= 2 && s.monsters.length === 0 && now < 22_000 && battleOf(s).pets.length === allies, "the wolves alone bring it down, and all come back", [allies, now, s.monsters[0]?.hp, battleOf(s).pets.length]);
 }
 
 // The bows
@@ -97,6 +133,25 @@ const old = (branch: BranchId, trail: number, weapon: string) => { const p = sce
 const archer = old("hunter", 2, "ancient_bow"), druid = old("naturalist", 1, "ancient_rod");
 check(archer.equippedWeapon?.id === "ancient_shortbow" && archer.equipment.weapon?.id === "ancient_shortbow" && archer.progress.forge.ancient_shortbow === 4 && druid.equippedWeapon?.beast === "werewolf" && wayOf(druid)?.id === "beast", "older characters get the twin of what they held", [archer.equippedWeapon?.id, druid.equippedWeapon?.id]);
 check(old("hunter", 0, "ancient_bow").equippedWeapon?.id === "ancient_bow" && twinned({ ...archer, equippedWeapon: ITEMS.ancient_bow, equipment: { ...archer.equipment, weapon: ITEMS.ancient_bow } }).equippedWeapon?.id === "ancient_bow", "only once, and nobody else");
+
+// Every trail and its weapon
+{
+  const with_ = (branch: BranchId, trail: number, weapon: string, shield?: string) => { const p = hero(branch, 30, 0, true); return { ...p, inventory: [], equippedWeapon: ITEMS[weapon], equipment: { ...p.equipment, weapon: ITEMS[weapon], shield: shield ? ITEMS[shield] : null }, progress: { ...p.progress, arts: [trail] } } as PlayerState; };
+  const takes = (branch: BranchId, trail: number, id: string) => equipBlock(with_(branch, trail, id), ITEMS[id], "pt") === null;
+  const table: [BranchId, number, string, string[]][] = [["guardian", 0, "dawn_mace", ["dawn_sword", "dawn_axe"]], ["guardian", 1, "dawn_sword", ["dawn_mace"]], ["guardian", 2, "dawn_mace", ["dawn_sword"]], ["berserker", 0, "dawn_axe", ["dawn_sword", "dawn_mace"]], ["berserker", 1, "dawn_sword", ["dawn_axe", "dawn_mace"]], ["berserker", 2, "dawn_axe", ["dawn_mace"]], ["hunter", 0, "dawn_bow", ["dawn_shortbow", "dawn_dagger"]], ["hunter", 2, "dawn_shortbow", ["dawn_bow"]], ["naturalist", 1, "dawn_bear_staff", ["dawn_rod"]], ["naturalist", 2, "dawn_rod", ["dawn_bear_staff"]], ["assassin", 0, "dawn_dagger", ["dawn_bow", "dawn_spear"]], ["curse", 0, "dawn_wand", ["dawn_rod"]], ["classic", 0, "dawn_rod", ["dawn_wand", "dawn_bear_staff"]]];
+  const off = table.filter(([branch, trail, yes, no]) => !takes(branch, trail, yes) || no.some((id) => takes(branch, trail, id))).map(([branch, trail]) => `${branch}${trail}`);
+  check(off.length === 0, "each trail takes its weapon and no other", off);
+  const thorny = Object.values(ITEMS).find((item) => item.kind === "shield" && item.thorns && (item.minLevel ?? 1) <= 30)!;
+  check(equipBlock(with_("guardian", 0, "dawn_mace"), thorny, "pt") === null && equipBlock(with_("guardian", 1, "dawn_sword"), thorny, "pt") !== null && equipBlock(with_("guardian", 1, "dawn_sword"), ITEMS.tower_shield, "pt") === null, "thorns are for the trail of the shield");
+  const old = { ...with_("guardian", 1, "dawn_mace", thorny.id), inventory: [{ item: ITEMS.dawn_sword, qty: 1 }, { item: ITEMS.tower_shield, qty: 1 }] };
+  const turned = fitHands(old);
+  check(turned.player.equipment.weapon?.id === "dawn_sword" && turned.player.equipment.shield?.id === "tower_shield" && turned.player.inventory.some(({ item }) => item.id === "dawn_mace") && turned.player.inventory.some(({ item }) => item.id === thorny.id) && turned.missing === null, "changing trails changes hands, and nothing is lost", turned.player.inventory.map(({ item }) => item.id));
+  const bare = fitHands(with_("berserker", 0, "dawn_sword"));
+  check(bare.player.equipment.weapon === null && bare.missing !== null && !cast({ ...scene("berserker", 0, "dawn_axe"), player: { ...scene("berserker", 0, "dawn_axe").player, ...bare.player } }, "berserker_00", 1000, env).ok, "and without the right one the spells stay silent", bare.missing);
+  const shield = with_("guardian", 0, "dawn_mace");
+  check(shielded(shield).equipment.shield?.kind === "shield" && shielded(shielded(shield)) .equipment.shield?.kind === "shield" && missingArm(shield, ARTS.guardian_00) !== null && missingArm(shield, ARTS.vita) === null, "a Guardian of the shield without one finds one on");
+  check(rearmed(with_("berserker", 0, "dawn_sword")).equipment.weapon?.weaponFamily === "axe" && rearmed(with_("guardian", 1, "dawn_mace")).equipment.weapon?.weaponFamily === "sword", "older characters get the weapon of their trail");
+}
 
 // The curse and the assassin
 const souls = run({ ...scene("curse", 2, "ancient_wand"), monsters: scene("curse", 2, "ancient_wand").monsters.map((m) => ({ ...m, hp: 1 })) }, 6000);

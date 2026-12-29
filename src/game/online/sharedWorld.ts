@@ -1,3 +1,4 @@
+import { plainLook } from "../battle/breeds";
 import { ARTS, GIFTS } from "../battle/arts";
 import type { Happening } from "../battle/engine";
 import type { Pet, Zone } from "../battle/state";
@@ -66,7 +67,7 @@ export function readShared(row: Row, packetId: string, id: string, updatedAt: nu
   if (row.type === "scene") return {
     type: "scene", packetId, id, updatedAt, ...(run ? { run } : {}),
     foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare, pack, grown]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0, Math.floor(num(pack, 1, 4) ?? 1), Math.floor(num(grown, 0, 8) ?? 0)] as Foe : null; }),
-    pets: list(row.pets, 8, ([pet, look, x, y, west, life]) => { const [p, l, a, b] = [text(pet, 30), text(look, 40), X(x), Y(y)]; return p && l && (l === "me" || Object.hasOwn(MONSTERS, l)) && a !== null && b !== null ? [p, l, a, b, west === 1 ? 1 : 0, num(life, 0, 1) ?? 1] as ScenePacket["pets"][number] : null; }),
+    pets: list(row.pets, 8, ([pet, look, x, y, west, life]) => { const [p, l, a, b] = [text(pet, 30), text(look, 40), X(x), Y(y)]; return p && l && (l === "me" || Object.hasOwn(MONSTERS, plainLook(l))) && a !== null && b !== null ? [p, l, a, b, west === 1 ? 1 : 0, num(life, 0, 1) ?? 1] as ScenePacket["pets"][number] : null; }),
     zones: list(row.zones, 8, ([zone, name, x, y, left]) => { const [z, n, a, b, l] = [num(zone, 0, 1e9), text(name, 40), X(x), Y(y), num(left, 0, 60_000)]; return z !== null && n && Object.hasOwn(ARTS, n) && a !== null && b !== null && l !== null ? [z, n, a, b, l] as ScenePacket["zones"][number] : null; }),
   };
   if (row.type === "show") return { type: "show", packetId, id, updatedAt, ...(run ? { run } : {}), events: Array.isArray(row.events) ? row.events.slice(0, MOST_EVENTS).flatMap((event) => { const got = readEvent(event, id); return got ? [got] : []; }) : [] };

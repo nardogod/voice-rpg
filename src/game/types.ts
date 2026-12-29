@@ -653,6 +653,10 @@ export interface ProgressState {
   owned?: string[];
   /** Spells of the trails this character has made or bought, besides the first three. Without it everything is known: characters from before the craft. */
   known?: string[];
+  /** The shield that the first trail of the Guardian asks for has been handed over, once. */
+  shielded?: boolean;
+  /** How far each kind of beast has evolved (battle/breeds.ts). */
+  breeds?: { wolf?: number; bear?: number };
   /** How far the tutorial has come (player/firstSteps.ts). Without it there is none. */
   first?: number;
   /** The weapon has already been changed for the twin its trail asks for (player/retailor.ts). Only once. */
@@ -929,6 +933,7 @@ export type GameAction =
   /** A spell of the bar, by its id. */
   | { type: "art"; id: string; at?: { x: number; y: number }; /** Said out loud. */ spoken?: boolean }
   | { type: "art_rank"; id: string }
+  | { type: "evolve"; kind: "wolf" | "bear" }
   | { type: "special_buy"; id: string }
   | { type: "special_write"; id: string }
   | { type: "special_wear"; id: string }

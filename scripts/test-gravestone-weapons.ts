@@ -75,6 +75,7 @@ for (const weapon of weapons) {
   );
 }
 
+const onTrail = (player: GameState["player"], trail: number) => ({ ...player, progress: { ...player.progress, arts: [trail] } });
 const mage = createInitialState("mage", true, "pt");
 const healer = createInitialState("healer", true, "pt");
 const knight = createInitialState("knight", true, "pt");
@@ -115,11 +116,11 @@ assert(
 assert(applyEquip(mage.player, ITEMS.wand_of_vortex).equipment.weapon?.id === "wand_of_vortex", "mage can equip a wand");
 assert(applyEquip(healer.player, ITEMS.moonlight_rod).equipment.weapon?.id === "moonlight_rod", "healer can equip a rod");
 assert(applyEquip(berserker.player, ITEMS.club).equipment.weapon?.id !== "club", "berserker cannot equip a club");
-assert(applyEquip(berserker.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "berserker can equip a sword");
-assert(applyEquip(knight.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "guardian can equip a sword");
+assert(applyEquip(onTrail(berserker.player, 1), ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "berserker can equip a sword");
+assert(applyEquip(onTrail(knight.player, 1), ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "guardian can equip a sword");
 assert(applyEquip(knight.player, ITEMS.hand_axe).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip an axe");
 assert(applyEquip(knight.player, ITEMS.mace).equipment.weapon?.id === "mace", "guardian can equip a mace");
-assert(applyEquip(archer.player, ITEMS.training_spear).equipment.weapon?.id === "training_spear", "archer can equip a spear");
+assert(applyEquip(onTrail(archer.player, 1), ITEMS.training_spear).equipment.weapon?.id === "training_spear", "archer can equip a spear");
 assert(applyEquip(berserker.player, ITEMS.brass_shield).equipment.shield == null, "berserker still cannot equip a shield");
 
 assert(

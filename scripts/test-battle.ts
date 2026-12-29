@@ -1,3 +1,4 @@
+import { rightHands } from "./right-hands.ts";
 import { BEAST_ARTS, HUMAN } from "../src/game/battle/beastArts.ts";
 import { wayOf } from "../src/game/battle/ways.ts";
 import { armOf } from "../src/game/battle/might.ts";
@@ -55,7 +56,7 @@ for (const branch of CLASSES) {
   const wrong: string[] = [];
   for (const art of [...artsOf(branch), VITA]) {
     const base = scene(branch, [["orc", 1, 0], ["wolf", 2, 1], ["wolf", 1, 1]], 20);
-    const ready = { ...base, player: { ...base.player, hp: Math.round(base.player.maxHp / 2), mana: 999, maxMana: 999, progress: { ...base.player.progress, arts: [art.pick] } } };
+    const ready = { ...base, player: rightHands({ ...base.player, hp: Math.round(base.player.maxHp / 2), mana: 999, maxMana: 999, progress: { ...base.player.progress, arts: [art.pick] } }) };
     const aimed = aimAt(ready, "f0", 1000, env).state;
     const shot = cast(aimed, art.id, 1000, env);
     if (!shot.ok) { wrong.push(`${art.id}: ${shot.why}`); continue; }
@@ -102,9 +103,9 @@ for (const branch of CLASSES) {
 }
 // The Naturalist: other bodies, and beasts at his side
 {
-  const wild = (trail: number) => { const s = scene("naturalist", [["orc", 2, 0]], 20); return { ...s, player: { ...s.player, mana: 999, maxMana: 999, hp: 9999, maxHp: 9999, progress: { ...s.player.progress, arts: [trail] } } }; };
+  const wild = (trail: number) => { const s = scene("naturalist", [["orc", 2, 0]], 20); return { ...s, player: rightHands({ ...s.player, mana: 999, maxMana: 999, hp: 9999, maxHp: 9999, progress: { ...s.player.progress, arts: [trail] } }) }; };
   const wolf = cast(wild(1), "naturalist_41", 1000, env).state;
-  check(formOf(battleOf(wolf), 1500)?.look === "wolf" && formOf(battleOf(wolf), 99999) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf for a while, and quicker");
+  check(formOf(battleOf(wolf), 1500)?.look === "shape_werewolf" && formOf(battleOf(wolf), 99999) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf for a while, and quicker");
   const bitten = run(aimAt(wolf, "f0", 1000, env).state, 1000, 3000);
   check(Math.max(Math.abs(bitten.s.player.x - bitten.s.monsters[0].x), Math.abs(bitten.s.player.y - bitten.s.monsters[0].y)) <= 1, "a beast goes up to its prey");
   check(!cast(wolf, "naturalist_61", 1200, env).ok && battleOf(cast(cast(wolf, HUMAN, 1200, env).state, "naturalist_61", 1300, env).state).form?.id === "stag" && Object.keys(FORMS).length === 8, "one body at a time");
@@ -213,7 +214,7 @@ for (const branch of CLASSES) {
   check(sanitizeProgress({ guard: true } as never).guard === true, "the guard is saved");
   for (const [branch, id, trail] of [["elemental", "elemental_31", 1], ["berserker", "berserker_42", 2], ["hunter", "hunter_52", 2]] as const) {
     const s0 = scene(branch, [["orc", 1, 0], ["orc", 6, 0]], 20);
-    const on = { ...s0, player: { ...s0.player, hp: 9999, maxHp: 9999, mana: 999, maxMana: 999, progress: { ...s0.player.progress, arts: [trail] } } };
+    const on = { ...s0, player: rightHands({ ...s0.player, hp: 9999, maxHp: 9999, mana: 999, maxMana: 999, progress: { ...s0.player.progress, arts: [trail] } }) };
     const thrown = cast(on, id, 1000, env, { x: on.player.x - 3, y: on.player.y });
     const from = battleOf(thrown.state).zones[0]?.x;
     const later = run({ ...thrown.state, battle: { ...battleOf(thrown.state), foes: { f0: { mad: 90000, step: 90000, blow: 90000, trick: 90000 } } } }, 1000, 1500);

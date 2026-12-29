@@ -1,3 +1,4 @@
+import { rightHands } from "./right-hands.ts";
 import { ARTS } from "../src/game/battle/arts.ts";
 import { aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { GIFTS_OF, GIFT_MS, dotsOf } from "../src/game/battle/gifts.ts";
@@ -15,7 +16,7 @@ const check = (ok: boolean, text: string, seen?: unknown) => { console.log(`${ok
 const CLASSES = Object.keys(BRANCHES) as BranchId[];
 const env: Env = { lang: "pt", random: () => 0.5, fell: (s, m) => ({ ...s, monsters: s.monsters.filter((o) => o.uid !== m.uid) }) };
 const scene = (branch: BranchId): GameState => {
-  const player = { ...hero(branch, 24, ...dressedFor(branch, 24)), x: FIELD.x, y: FIELD.y, maxHp: 90_000, hp: 45_000, mana: 9e5, maxMana: 9e5 };
+  const player = { ...rightHands(hero(branch, 24, ...dressedFor(branch, 24))), x: FIELD.x, y: FIELD.y, maxHp: 90_000, hp: 45_000, mana: 9e5, maxMana: 9e5 };
   return { player, monsters: [[1, 0], [1, 1]].map(([dx, dy], i) => ({ uid: `f${i}`, templateId: "orc", x: FIELD.x + dx, y: FIELD.y + dy, hp: 9e6, maxHp: 9e6 })), activeMonsterUid: "f0", quests: [], logs: [], nextLogId: 1, hunt: null } as unknown as GameState;
 };
 const names = new Set<string>();

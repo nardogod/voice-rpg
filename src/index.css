@@ -2965,3 +2965,27 @@ input {
 .art-changes strong { color: #7be08a; font-size: inherit; }
 .art-changes.is-done { padding: 5px 8px; border-left: 3px solid #7be08a; background: rgba(70, 170, 90, 0.16); }
 .art-changes.is-done > b { color: #7be08a; }
+
+/* Allies: their health, and the road of each kind */
+.pet-frames { position: absolute; z-index: 3; left: 12px; top: 92px; display: grid; gap: 4px; pointer-events: none; }
+.pet-frame { display: flex; align-items: center; gap: 5px; width: 164px; padding: 2px 6px 3px 3px; background: rgba(12, 18, 30, 0.84); border: 1px solid #2c4a5a; border-radius: 6px; }
+.pet-frame .monster-portrait { width: 26px; height: 26px; }
+.pet-frame > span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.pet-frame b { font-size: 11px; line-height: 1.2; color: #d8f0ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pet-frame i { position: relative; display: block; height: 11px; background: #16303a; border-radius: 3px; overflow: hidden; }
+.pet-frame u { position: absolute; inset: 0 auto 0 0; }
+.pet-frame em { position: relative; display: block; font: 700 10px/11px Inter, sans-serif; text-align: center; color: #fff; text-shadow: 0 0 2px #000, 0 1px 0 #000; }
+.hand-shell .pet-frames { left: calc(var(--l) + 214px); top: calc(var(--t) + 92px); }
+.hand-shell .pet-frame { width: 118px; }
+.breeds { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: rgba(20, 30, 46, 0.6); }
+.breed { display: grid; grid-template-columns: 52px 1fr; gap: 6px 8px; align-items: center; padding-top: 8px; border-top: 1px solid rgba(122, 158, 206, 0.25); font-size: 13px; }
+.breed > div { display: grid; gap: 1px; }
+.breed strong { color: #7be08a; }
+.breed small { color: #b8c4d8; font-size: 12px; }
+.breed-price { grid-column: 1 / -1; }
+.breed .is-met { color: #7be08a; }
+.breed .is-missing { color: #ff9a8a; }
+.breed-more { grid-column: 1 / -1; justify-self: start; background: none; border: 0; padding: 4px 0; color: #8fd0ff; font: inherit; text-decoration: underline; cursor: pointer; }
+.breed-road { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.breed-road li { display: grid; grid-template-columns: 30px auto 1fr; gap: 6px; align-items: center; opacity: 0.85; }
+.breed-road li.is-met { opacity: 1; }

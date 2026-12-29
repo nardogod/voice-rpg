@@ -107,6 +107,12 @@ export function unitOf(player: PlayerState): number {
   return unit;
 }
 
+/** What a beast of the Naturalist brings: mostly the strength of the level, and a part of what the master wears. */
+export function beastUnit(player: PlayerState): number {
+  const plain = (between(HEALTH, player.level) / 14) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
+  const ratio = Math.max(0, (unitOf(player) / plain - 0.28) / 0.72);
+  return plain * (0.6 + 0.4 * Math.min(1.4, ratio));
+}
 /** Bare fists are worth this much of what the character is. */
 const FISTS = 0.3;
 /**

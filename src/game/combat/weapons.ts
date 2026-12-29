@@ -24,6 +24,29 @@ export function weaponAllowedFor(player: Pick<PlayerState, "branch" | "vocation"
   if (item.beast) return player.branch === "naturalist";
   return !item.allowedVocations?.length || item.allowedVocations.includes(player.vocation);
 }
+/**
+ * And each trail, one of them. A Guardian of the shield fights with a club, and only that trail may wear a shield with
+ * thorns; the one of the sword holds a sword; and so on for whoever has more than one kind.
+ */
+type Hand = { fits: (item: ItemDef) => boolean; tells: Record<Lang, string> };
+const family = (...kinds: WeaponFamily[]) => (item: ItemDef) => kinds.includes(item.weaponFamily!);
+const CLUB: Hand = { fits: family("club"), tells: { pt: "clavas", en: "clubs" } };
+const ROD: Hand = { fits: (item) => family("rod")(item) && !item.beast, tells: { pt: "cajados comuns", en: "common rods" } };
+const HANDS: Partial<Record<BranchId, [Hand, Hand, Hand]>> = {
+  guardian: [CLUB, { fits: family("sword"), tells: { pt: "espadas", en: "swords" } }, CLUB],
+  berserker: [{ fits: family("axe"), tells: { pt: "machados", en: "axes" } }, { fits: family("sword"), tells: { pt: "espadas, com as duas mãos", en: "swords, in both hands" } }, { fits: family("sword", "axe"), tells: { pt: "espadas e machados", en: "swords and axes" } }],
+  hunter: [{ fits: (item) => family("bow")(item) && !item.short, tells: { pt: "arcos longos", en: "long bows" } }, { fits: family("bow", "spear"), tells: { pt: "arcos e lanças", en: "bows and spears" } }, { fits: (item) => family("bow")(item) && item.short === true, tells: { pt: "arcos curtos", en: "short bows" } }],
+  naturalist: [ROD, { fits: (item) => Boolean(item.beast), tells: { pt: "cajados de fera", en: "beast staves" } }, ROD],
+};
+const trailIn = (player: Pick<PlayerState, "progress">): number => player.progress?.arts?.[0] ?? 0;
+/** Why the trail in use does not take this weapon or shield, or null when it does. */
+export function trailBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
+  const pt = lang === "pt";
+  if (item.kind === "shield") return item.thorns && trailIn(player) !== 0 ? (pt ? "Escudo com espinhos é só da trilha Escudo." : "A shield with thorns is only for the Shield trail.") : null;
+  if (item.kind !== "weapon") return null;
+  const hand = HANDS[player.branch]?.[trailIn(player)];
+  return !hand || hand.fits(item) ? null : pt ? `A sua trilha só usa ${hand.tells.pt}. Troque de trilha em Magias (K) para usar ${item.namePt}.` : `Your trail only wields ${hand.tells.en}. Change trails in Spells (K) to use ${item.name}.`;
+}
 export function weaponRestrictionMessage(branch: BranchId, lang: Lang): string {
   const arms = WIELDS[branch].map((family) => ARMS[family][lang]).join(lang === "pt" ? " e " : " and ");
   return lang === "pt" ? `${CALLING[branch].pt} só usa ${arms}.` : `The ${CALLING[branch].en} only wields ${arms}.`;
@@ -49,6 +72,8 @@ export function gearFits(player: PlayerState, item: ItemDef): boolean {
 /** Why this character cannot wear the item, or null when they can. */
 export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
   if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return weaponRestrictionMessage(player.branch, lang);
+  const other = trailBlock(player, item, lang);
+  if (other) return other;
   if (item.make && !WEARS[player.branch].includes(item.make)) {
     const makes = WEARS[player.branch].map((make) => MAKE_NAMES[make][lang].toLowerCase()).join(lang === "pt" ? " e " : " and ");
     return lang === "pt" ? `${item.namePt} é de ${MAKE_NAMES[item.make].pt.toLowerCase()}. A sua classe usa ${makes}.` : `${item.name} is ${MAKE_NAMES[item.make].en.toLowerCase()}. Your class wears ${makes}.`;
@@ -62,8 +87,8 @@ export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): stri
 export function ensureGuardianClub(player: PlayerState): PlayerState {
   if (player.branch !== "guardian") return player;
   if (player.equipment.weapon && weaponAllowedFor(player, player.equipment.weapon)) return player;
-  const ownedClub = player.inventory.find((entry) => entry.item.weaponFamily === "club")?.item;
-  const club = ownedClub ?? ITEMS.club;
+  const ownedClub = player.inventory.find((entry) => entry.item.kind === "weapon" && equipBlock(player, entry.item, "en") === null)?.item;
+  const club = ownedClub ?? (trailIn(player) === 1 ? ITEMS.iron_sword : ITEMS.club);
   let next = player;
   if (!ownedClub) {
     next = { ...next, inventory: addInventoryItem(next.inventory, club, 1) };
@@ -99,3 +124,19 @@ export function unequipIllegalWeapon(
   const stashed = stashWorn(player, "weapon", depot);
   return { ...stashed, player: ensureGuardianClub(stashed.player) };
 }
+
+/** After changing trails: what the new one does not take goes to the bag, and the best that it does comes to the hand. */
+export function fitHands(player: PlayerState): { player: PlayerState; took: ItemDef[]; missing: string | null } {
+  let next = player;
+  const took: ItemDef[] = [];
+  for (const slot of ["weapon", "shield"] as const) { const worn = next.equipment[slot]; if (worn && trailBlock(next, worn, "en")) next = applyUnequip(next, slot); }
+  const best = (kind: "weapon" | "shield") => next.inventory.map(({ item }) => item).filter((item) => item.kind === kind && equipBlock(next, item, "en") === null).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (b.attack ?? b.defBonus ?? 0) - (a.attack ?? a.defBonus ?? 0))[0];
+  for (const slot of ["weapon", ...(player.branch === "guardian" ? ["shield"] : [])] as ("weapon" | "shield")[]) {
+    if (next.equipment[slot]) continue;
+    const item = best(slot);
+    if (item) { next = applyEquip(next, item); took.push(item); }
+  }
+  const hand = HANDS[player.branch]?.[trailIn(player)];
+  return { player: next, took, missing: next.equipment.weapon ? (player.branch === "guardian" && trailIn(player) === 0 && !next.equipment.shield ? "shield" : null) : hand?.tells.pt ?? "weapon" };
+}
+export const handTells = (player: PlayerState, lang: Lang): string => HANDS[player.branch]?.[trailIn(player)].tells[lang] ?? WIELDS[player.branch].map((kind) => ARMS[kind][lang]).join(", ");

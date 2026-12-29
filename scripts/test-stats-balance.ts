@@ -70,7 +70,7 @@ assert(combatStats(withMace).atk > combatStats(guardian).atk, "equipping Mace ra
   before: combatStats(guardian).atk,
   after: combatStats(withMace).atk,
 });
-assert(applyEquip(guardian, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "guardian may carry a sword");
+assert(applyEquip({ ...guardian, progress: { ...guardian.progress, arts: [1] } }, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword" && applyEquip(guardian, ITEMS.iron_sword).equipment.weapon?.id !== "iron_sword", "a guardian carries a sword on its trail, and only there");
 
 const mage = createInitialState("mage", true, "pt", "elemental").player;
 const withVortex = applyEquip(mage, ITEMS.wand_of_vortex);

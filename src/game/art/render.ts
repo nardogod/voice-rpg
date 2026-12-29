@@ -1,3 +1,4 @@
+import { breedOf, coatOf, plainLook } from "../battle/breeds";
 import { holdLook } from "../battle/ways";
 import { drawGlory } from "./glory";
 import { gloryOf } from "../adventure/grades";
@@ -36,7 +37,7 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { petStage, blessingsOf, battleOf, fighting, formOf, wayMarks, type Zone, type Pet } from "../battle/state";
+import { blessingsOf, battleOf, fighting, formOf, wayMarks, type Zone, type Pet } from "../battle/state";
 import { ARTS, FORMS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
 import type { Block, Look, Plant } from "../art3d/figure";
@@ -285,7 +286,7 @@ function heroSprite(state: GameState, player: PlayerState, moving: boolean, now:
 }
 const strollerSprite = ({ x, gear, body, facing, walks }: Passer, wall: number) => characterSprite(gear, facing, walks ? (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(wall / 115 + x) % 4] : Math.floor(wall / 900) % 2 ? "breathe" : "idle", 0, body);
 const petSprite = (state: GameState, pet: { look: string; west?: boolean; id: string }, moving: boolean, now: number) =>
-  pet.look === "me" ? playerSprite({ ...state.player, facing: pet.west ? "west" : "east" }, moving, now) : monsterSprite(pet.look, frameOf(pet.id.length, moving, now), Boolean(pet.west));
+  pet.look === "me" ? playerSprite({ ...state.player, facing: pet.west ? "west" : "east" }, moving, now) : monsterSprite(plainLook(pet.look), frameOf(pet.id.length, moving, now), Boolean(pet.west));
 
 function playerPose(moving: boolean, now: number): Pose {
   if (moving) return (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(now / 115) % 4];
@@ -455,13 +456,14 @@ function drawPaw(ctx: CanvasRenderingContext2D, x: number, y: number, now: numbe
   ctx.restore();
 }
 /** Over an ally: its health. It stays until this is empty. */
-/** The beasts of a Naturalist grow in sight as well. */
-const petSize = (player: PlayerState): number => (player.branch === "naturalist" ? Math.min(1.45, 0.9 + player.level * 0.01) : 1);
-function drawPetBar(ctx: CanvasRenderingContext2D, px: number, py: number, pet: Pet, master?: PlayerState) {
-  if (master?.branch === "naturalist" && !pet.young) {
-    ctx.font = "bold 10px Inter, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#0c1420"; ctx.fillStyle = ["#c8f0e0", "#8fe0b0", "#ffd45a", "#d8a0ff"][petStage(master)];
-    ctx.strokeText(String(master.level), px + 16, py - 4); ctx.fillText(String(master.level), px + 16, py - 4);
-  }
+/** An evolved beast is larger than the last. */
+const petSize = (player: PlayerState, look: string): number => breedOf(player, look)?.size ?? 1;
+function drawPetBar(ctx: CanvasRenderingContext2D, px: number, py: number, pet: Pet, color = "#c8f0e0") {
+  ctx.save();
+  ctx.font = "bold 10px Inter, sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 3; ctx.strokeStyle = "#0c1420"; ctx.fillStyle = color;
+  const text = !pet.id.includes("/") ? `${Math.ceil(pet.hp)}/${pet.maxHp}` : "";
+  ctx.strokeText(text, px + 16, py - 4); ctx.fillText(text, px + 16, py - 4);
+  ctx.restore();
   const [life, wide] = [Math.max(0, pet.hp / pet.maxHp), 32];
   const x = px + 16 - wide / 2;
   ctx.fillStyle = "#0c1420"; ctx.fillRect(x - 1, py - 1, wide + 2, 6);
@@ -1425,7 +1427,7 @@ export function renderDeep(
     // A bite: it turns to the prey, throws itself at it and comes back.
     const age = pet.bit ? wall - pet.bit.at : Infinity;
     const lean = pet.bit ? lunge(at, pet.bit, age * 0.7) : STILL;
-    looks.push({ key: pet.id, who: pet.look === "me" ? wearing(state.player) : { beast: pet.look }, size: petSize(state.player), face: pet.bit && age < 900 ? angle(at, pet.bit) : pet.west ? -1.2 : 1.2, strike: age < SWING_MS ? age / SWING_MS : -1, x: at.x + (lean.x * 1.7) / TILE_PX, y: at.y + (lean.y * 1.7) / TILE_PX, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99 });
+    looks.push({ key: pet.id, who: pet.look === "me" ? wearing(state.player) : { beast: pet.id.includes("/") ? pet.look : coatOf(state.player, pet.look) }, size: (pet.id.includes("/") ? 1 : petSize(state.player, pet.look)) * (pet.young ? 0.8 : 1), face: pet.bit && age < 900 ? angle(at, pet.bit) : pet.west ? -1.2 : 1.2, strike: age < SWING_MS ? age / SWING_MS : -1, x: at.x + (lean.x * 1.7) / TILE_PX, y: at.y + (lean.y * 1.7) / TILE_PX, alpha: pet.look === "mute_wraith" ? 0.75 : 0.99 });
   }
   for (const { m, at } of monstersAt) {
     const hurt = sting(`m:${m.uid}`, m.hp, now);
@@ -1500,7 +1502,7 @@ export function renderDeep(
     drawPixelText(ctx, String(levelFor(state.player.level, m)), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(levelFor(state.player.level, m), state.player.level));
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));
   }
-  for (const { pet, at: spot } of petsAt) { const at = flat(spot); const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)]; drawPetBar(ctx, px, Math.min(py, py + 26 - world.highOf(pet.id) * petSize(state.player) * TILE_PX) - 8, pet, state.player); }
+  for (const { pet, at: spot } of petsAt) { const at = flat(spot); const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)]; drawPetBar(ctx, px, Math.min(py, py + 26 - world.highOf(pet.id) * petSize(state.player, pet.look) * TILE_PX) - 8, pet, breedOf(state.player, pet.look)?.color); }
   const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
   if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   for (const { peer, at } of peersAt) {

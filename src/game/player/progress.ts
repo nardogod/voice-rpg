@@ -304,6 +304,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeArts(source),
     ...sanitizeSpecials(source),
     ...filled("reagents", pick(source.reagents, isReagentName, 99)),
+    ...(source.shielded === true ? { shielded: true } : {}),
+    ...filled("breeds", pick(source.breeds, (id) => id === "wolf" || id === "bear", 6)),
     ...(source.first !== undefined ? { first: count(source.first, 99) } : {}),
     ...(source.twinned === true ? { twinned: true } : {}),
     ...(source.stand === true ? { stand: true } : {}),

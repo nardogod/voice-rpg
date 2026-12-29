@@ -64,7 +64,7 @@ export function SkillsWindow({
   onClose,
   onLearn,
   fighting,
-  onArts, onRank, onReset, onSpecial,
+  onArts, onRank, onReset, onSpecial, onEvolve,
   onPerk, onTraits, onAwaken,
   focus,
 }: {
@@ -80,6 +80,7 @@ export function SkillsWindow({
   fighting: boolean;
   onArts: (picks: (number | undefined)[]) => void;
   onRank: (id: string) => void;
+  onEvolve: (kind: "wolf" | "bear") => void;
   onReset: () => void;
   onSpecial: (id: string, how: "buy" | "wear" | "write") => void;
   onTraits: (traits: Traits) => void;
@@ -199,7 +200,7 @@ export function SkillsWindow({
     };
     return (
       <>
-        <ArtBook player={player} lang={lang} fighting={fighting} inVillage={inVillage} onSpecial={onSpecial} onPick={onArts} onRank={onRank} onReset={onReset} />
+        <ArtBook player={player} lang={lang} fighting={fighting} inVillage={inVillage} onSpecial={onSpecial} onPick={onArts} onRank={onRank} onReset={onReset} onEvolve={onEvolve} />
         <SpecialBook player={player} lang={lang} fighting={fighting} inVillage={inVillage} onSpecial={onSpecial} />
         <h3 className="skill-section">{pt ? "Outras magias" : "Other spells"}</h3>
         {known.map(row)}

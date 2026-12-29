@@ -11,7 +11,7 @@ import { SAVE_KEY, applyProfileById, loadAccount } from "../src/game/player/stor
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 import { LINES, LINE_IDS, MADE_WORTH, RAW_WORTH } from "../src/game/content/tiers.ts";
 import { GATHER_NODES, unitMs } from "../src/game/player/gathering.ts";
-import { equipBlock } from "../src/game/combat/weapons.ts";
+import { equipBlock, trailBlock } from "../src/game/combat/weapons.ts";
 
 let failed = 0;
 function assert(ok: boolean, describe: string, got?: unknown) {
@@ -33,7 +33,7 @@ for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const player = rich(branch, 100);
   const items = recipesFor(player).map((row) => ITEMS[row.itemId]);
   const weapons = items.filter((item) => item.kind === "weapon");
-  assert(items.every((item) => equipBlock(player, item, "pt") === null), `${branch} only sees recipes it can use`);
+  assert(items.every((item) => equipBlock(player, item, "pt") === null || trailBlock(player, item, "pt") !== null), `${branch} only sees recipes it can use`);
   assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,20,24,28,35,45,55,65,75,85,95", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
 }
 

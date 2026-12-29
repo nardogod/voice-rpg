@@ -23,7 +23,8 @@ const prize = (gold: number, items: Prize["items"] = {}, materials: Prize["mater
 const WEAPON: Record<PlayerState["branch"], string> = { guardian: "wolf_mace", berserker: "wolf_blade", elemental: "wolf_wand", curse: "wolf_wand", classic: "wolf_rod", naturalist: "wolf_rod", assassin: "wolf_dagger", hunter: "wolf_bow" };
 /** The piece in the bag of whoever is born: something plain that the calling may wear. */
 const gown = (player: PlayerState): ItemDef => Object.values(ITEMS).filter((item) => (item.kind === "boots" || item.kind === "helmet") && (item.minLevel ?? 1) <= 1 && !item.gifts?.length && !equipBlock({ ...player, level: 1 }, item, "en")).sort((a, b) => Number(b.kind === "boots") - Number(a.kind === "boots") || a.value - b.value)[0] ?? ITEMS.leather_boots;
-const armOf = (player: PlayerState): ItemDef => ITEMS[WEAPON[player.branch]];
+const BY_TRAIL: Record<string, string> = { guardian1: "wolf_blade", berserker0: "wolf_axe", hunter2: "wolf_shortbow", naturalist1: "wolf_werewolf_staff" };
+const armOf = (player: PlayerState): ItemDef => ITEMS[BY_TRAIL[`${player.branch}${player.progress.arts?.[0] ?? 0}`] ?? WEAPON[player.branch]];
 const nameOf = (item: ItemDef): Text => t(item.namePt, item.name);
 
 export const FIRST_STEPS: Step[] = [
@@ -121,5 +122,5 @@ export function nextStep(player: PlayerState, skip: boolean, lang: Lang): { play
 }
 /** What somebody just born finds in the bag. */
 export function starterKit(player: PlayerState, lang: Lang): PlayerState {
-  return { ...hand(player, prize(30, { [gown(player).id]: 1, health_potion: 5, mana_potion: 3, torch: 2 }), lang), progress: { ...player.progress, first: 0 } };
+  return { ...hand(player, prize(30, { ...(player.branch === "guardian" ? { wooden_shield: 1 } : {}), [gown(player).id]: 1, health_potion: 5, mana_potion: 3, torch: 2 }), lang), progress: { ...player.progress, first: 0 } };
 }

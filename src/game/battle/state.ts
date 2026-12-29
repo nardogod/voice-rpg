@@ -4,7 +4,7 @@ import type { GiftDots } from "./gifts";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
 import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
-import type { GameState, Lang, PlayerState } from "../types";
+import type { GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
 export interface Wound { until: number; next: number; each: number; color: string }
@@ -149,18 +149,6 @@ export function artPoints(player: PlayerState): { all: number; spent: number; le
   const spent = [...trailArts(player.branch, trailOf(player)), VITA].reduce((sum, art) => sum + RANK_COST.slice(0, rankOf(player, art.id)).reduce<number>((a, b) => a + b, 0), 0);
   return { all, spent, left: Math.max(0, all - spent) };
 }
-/** The beasts of a Naturalist grow with their master: a bit with every level past the tenth, and a new habit at each stage. */
-export const PET_STAGES: { from: number; names: Record<Lang, string>; gains: Record<Lang, string> }[] = [
-  { from: 1, names: { pt: "jovens", en: "young" }, gains: { pt: "mordem e distraem", en: "bite and distract" } },
-  { from: 15, names: { pt: "adultas", en: "grown" }, gains: { pt: "cada mordida sangra", en: "every bite draws blood" } },
-  { from: 30, names: { pt: "alfas", en: "alphas" }, gains: { pt: "cada terceira mordida pega todos em volta", en: "every third bite catches everybody around" } },
-  { from: 50, names: { pt: "ancestrais", en: "ancient" }, gains: { pt: "cada mordida devolve 1% da sua vida", en: "every bite gives back 1% of your health" } },
-];
-export const petStage = (player: Pick<PlayerState, "branch" | "level">): number => (player.branch === "naturalist" ? PET_STAGES.filter(({ from }) => player.level >= from).length - 1 : 0);
-export const petGrowth = (player: Pick<PlayerState, "branch" | "level">): { life: number; bite: number } => {
-  const up = player.branch === "naturalist" ? Math.max(0, player.level - 10) : 0;
-  return { life: 1 + Math.min(0.8, up * 0.02), bite: 1 + Math.min(0.4, up * 0.01) };
-};
 /** Behind the shield: more blows are stopped, one's own are softer, and the shield is learned three times as fast. */
 export const guarding = (player: PlayerState): boolean => player.progress?.guard === true && Boolean(player.equipment?.shield);
 /** The row of marks over the character: how many are lit, for the way of its trail (ways.ts). */
