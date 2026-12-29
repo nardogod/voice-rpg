@@ -270,7 +270,7 @@ export function skin(player: PlayerState, templateId: string, lang: Lang, random
   if (!HIDES.has(templateId)) return { player, lines: [], got: null };
   const monster = MONSTERS[templateId];
   const { level } = tradeSkill(player, "skinning");
-  const trained = trainTrade(player, "skinning", 6 + monster.level * 3, lang);
+  const trained = trainTrade(player, "skinning", 8 + monster.level * 4, lang);
   const tier = hideStep(player, templateId);
   const sure = tier === 0 ? 0 : 2 + Math.floor((level - TIER_NEEDS[tier]) / 10);
   const luck = random() < 0.2 + level * 0.02 + toolTier(player, "skinning") * TOOL_HIDE ? 1 + Math.floor(level / 20) : 0;

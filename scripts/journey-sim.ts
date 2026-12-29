@@ -15,13 +15,13 @@ import { applyEquip, createInitialState, isCityZone, slotForItem, inventoryQty }
 import { equipBlock, fitHands, trailBlock } from "../src/game/combat/weapons.ts";
 import { applyDeathPenalty } from "../src/game/player/death.ts";
 import { firstStep, starterKit } from "../src/game/player/firstSteps.ts";
-import { FORGE_SOFT, SHOP_ITEMS, canAffordForge, contractFor, contractOffers, forgeLevel, sellableQty } from "../src/game/player/progress.ts";
+import { FORGE_SOFT, MATERIAL_DROPS, SHOP_ITEMS, canAffordForge, contractFor, contractOffers, forgeLevel, sellableQty } from "../src/game/player/progress.ts";
 import { goldFromStacks } from "../src/game/player/coins.ts";
-import { GATHER_NODES, TRADE_IDS, gatherOnce, nodeReady, tradeSkill, unitMs, type GatherNode } from "../src/game/player/gathering.ts";
+import { GATHER_NODES, TRADE_IDS, gatherOnce, hasHide, nodeReady, tradeSkill, unitMs, type GatherNode } from "../src/game/player/gathering.ts";
 import { canCraft, canMakeTool, nextTool, canRefine, craftSkill, CRAFT_IDS, recipesFor, refining, toolTier } from "../src/game/player/crafting.ts";
 import { ownedMaterial } from "../src/game/player/materials.ts";
 import { TIER_NEEDS } from "../src/game/content/tiers.ts";
-import { lyingOf, underSkin } from "../src/game/player/carcass.ts";
+import { lyingOf } from "../src/game/player/carcass.ts";
 import { inTheDark } from "../src/game/player/night.ts";
 import { stepMs } from "../src/game/player/pace.ts";
 import { REST_EVERY, REST_EVERY_TOWN, restPlayer } from "../src/game/player/rest.ts";
@@ -214,7 +214,7 @@ function think(): void {
   const b = battleOf(s);
   if (!benching && b.sip <= now) {
     const red = p.hp < p.maxHp * 0.42 ? potion("healHp") : undefined;
-    const blue = !red && p.mana < p.maxMana * 0.2 && p.hp > p.maxHp * 0.5 ? potion("healMana") : undefined;
+    const blue = !red && p.mana < p.maxMana * 0.24 && p.hp > p.maxHp * 0.5 ? potion("healMana") : undefined;
     const drink = red ?? blue;
     if (drink) { act({ type: "use_item", itemQuery: drink.name } as GameAction); sipped += 1; if (red) life.hp += 1; else life.mp += 1; }
   }
@@ -461,16 +461,23 @@ function town(): void {
     for (const [id, n] of Object.entries(tool.materials) as [MaterialId, number][]) for (let i = 0; i < 9 && ownedMaterial(s.player, id) < n && canRefine(s.player, id) > 0; i += 1) click({ type: "refine", material: id } as GameAction, 900);
     if (canMakeTool(s.player, tool.trade)) { click({ type: "tool", trade: tool.trade } as GameAction); life.crafts.push(`ferramenta ${tool.trade}`); steps(); }
   }
+  /** Refines what is asked, and first what that asks for. */
+  const prepare = (id: MaterialId, n: number): void => {
+    const made = refining(id);
+    if (!made) return;
+    for (const [raw, each] of Object.entries(made.materials) as [MaterialId, number][]) prepare(raw, each * Math.max(0, n - ownedMaterial(s.player, id)));
+    for (let i = 0; i < 24 && ownedMaterial(s.player, id) < n && canRefine(s.player, id) > 0; i += 1) click({ type: "refine", material: id } as GameAction, 900);
+  };
   const work = () => {
     const all = dream();
     const ready = all.filter((one) => craftSkill(s.player, one.craft).level >= one.needs);
-    const could = (one: (typeof all)[number]) => gold() >= one.gold && (Object.entries(one.materials) as [MaterialId, number][]).every(([id, n]) => ownedMaterial(s.player, id) + (refining(id) ? canRefine(s.player, id) : 0) >= n);
+    const could = (one: (typeof all)[number]) => gold() >= one.gold && (Object.entries(one.materials) as [MaterialId, number][]).every(([id, n]) => ownedMaterial(s.player, id) + (refining(id) ? Math.max(canRefine(s.player, id), Math.min(...(Object.entries(refining(id)!.materials) as [MaterialId, number][]).map(([raw, each]) => Math.floor((ownedMaterial(s.player, raw) + (refining(raw) ? canRefine(s.player, raw) : 0)) / each)))) : 0) >= n);
     const lesson = practice();
     if (lesson) { for (let i = 0; i < 20 && practice() && canRefine(s.player, lesson) > 0; i += 1) click({ type: "refine", material: lesson } as GameAction, 700); }
     const piece = ready.find(could) ?? all[0];
     if (!piece) return;
     // The bench first refines what the piece asks for.
-    for (const [id, n] of Object.entries(piece.materials) as [MaterialId, number][]) for (let i = 0; i < 12 && ownedMaterial(s.player, id) < n && refining(id) && canRefine(s.player, id) > 0; i += 1) click({ type: "refine", material: id } as GameAction, 1200);
+    for (const [id, n] of Object.entries(piece.materials) as [MaterialId, number][]) prepare(id, n);
     if (!canCraft(s.player, piece)) { say(`wants ${piece.itemId}: needs ${piece.needs} ${JSON.stringify(piece.materials)} ${piece.gold}g, short ${JSON.stringify([...short()])}`); return; }
     click({ type: "craft", itemId: piece.itemId } as GameAction);
     if (s.player.inventory.some(({ item }) => item.id === piece.itemId)) { life.crafts.push(ITEMS[piece.itemId].namePt); say(`made ${piece.itemId}`); }
@@ -549,8 +556,8 @@ function heal(): void {
   doing = "walk";
 }
 function knife(): void {
-  if (toolTier(s.player, "skinning") === 0 && !lyingOf(s.player, now).some((body) => underSkin(body.templateId))) return;
-  for (const body of lyingOf(s.player, now).filter((one) => underSkin(one.templateId) && Math.hypot(one.x - s.player.x, one.y - s.player.y) < 9)) {
+  if (toolTier(s.player, "skinning") === 0 && !lyingOf(s.player, now).some((body) => hasHide(body.templateId))) return;
+  for (const body of lyingOf(s.player, now).filter((one) => hasHide(one.templateId) && Math.hypot(one.x - s.player.x, one.y - s.player.y) < 9)) {
     if (!walk(body.x, body.y, true) || s.player.dead) return;
     doing = "gather";
     act({ type: "flay", uid: body.uid } as GameAction);
@@ -618,6 +625,9 @@ function pickPrey(): MapMonster | null {
   if (contract) share(contract.templateId, contractFor(contract.templateId, contract.required, contract.elite, player).xp, contract.required);
   for (const id of wanted) for (const from of QUEST_ITEMS[id].from?.monsters ?? []) { const quest = QUESTS.find((one) => player.progress.story[one.id] === "active" && one.items?.[id]); share(from, quest ? questXp(quest) : 0, Object.values(quest?.items ?? { a: 6 }).reduce((sum: number, n) => sum + (n as number), 0)); }
   if (QUESTS.some((quest) => quest.study && player.progress.story[quest.id] === "active" && studied(player) < quest.study)) for (const tpl of Object.values(MONSTERS)) { const kills = player.progress.kills[tpl.id] ?? 0; if (kills > 0 && kills < 5) like(tpl.id, 1.3); }
+  // What the next piece still asks of the beasts.
+  const lack = short();
+  for (const tpl of Object.values(MONSTERS)) { const [stuff] = MATERIAL_DROPS[tpl.id] ?? []; if (stuff && ["tusk", "silk", "claw"].includes(stuff) && lack.has(stuff)) like(tpl.id, 1.8); if (hasHide(tpl.id) && tpl.level >= 5 && lack.has("furhide" as MaterialId)) like(tpl.id, 2.5); }
   const most = bold();
   let best: MapMonster | null = null, high = 0;
   for (const m of world.values()) {
@@ -655,7 +665,8 @@ export function live(branch: BranchId, trail: number, run: number, to = 10): Lif
     const lesson = ["brew", "arm", "forge", "tool", "task"].includes(firstStep(mine)?.id ?? "") && now - townAt > 150_000 || (firstStep(mine)?.done(mine) ?? false) && now - townAt > 30_000;
     const low = count("healHp") < 3 && gold() >= 40;
     const paid = !mine.progress.contract && now - townAt > 90_000;
-    if (low || paid || lesson || (ready && isCityZone(npcById(receiverOf(ready)).x, npcById(receiverOf(ready)).y) && now - townAt > 45_000) || now - townAt > 900_000) { town(); continue; }
+    const made = now - townAt > 120_000 && mine.level >= 4 && dream().length > 0 && short().size === 0;
+    if (low || paid || lesson || made || (ready && isCityZone(npcById(receiverOf(ready)).x, npcById(receiverOf(ready)).y) && now - townAt > 45_000) || now - townAt > 900_000) { town(); continue; }
     if (ready && talk(ready.id, false)) continue;
     const away = QUESTS.find((quest) => quest.level <= Math.min(10, mine.level) && questStatus(mine, quest) === "offer" && !skipped.has(quest.id) && !isCityZone(npcById(quest.giver).x, npcById(quest.giver).y));
     if (away) { reach(); const who = npcById(away.giver); if (beside(who.x, who.y) < 260) { if (talk(away.id, false)) continue; if (s.player.dead) continue; } }
@@ -663,7 +674,7 @@ export function live(branch: BranchId, trail: number, run: number, to = 10): Lif
     const spots = visibleSpots(mine);
     if (spots.length > 0) { reach(); const spot = spots.map((one) => ({ one, far: field[one.y * W + one.x] })).sort((a, b) => a.far - b.far)[0]; if (spot.far < 60 && spot.far < Infinity) { const was = mine.progress.gathered.length; walk(spot.one.x, spot.one.y); if (s.player.dead || s.player.progress.gathered.length > was) continue; } }
     // About one part in five of the time goes to the hands.
-    if (life.time.gather < ((now - START) / 1000) * 0.2 && now - gathered > 60_000 && mine.level >= 2) { gathered = now; if (gather(30, 70)) continue; if (s.player.dead) continue; }
+    if (life.time.gather < ((now - START) / 1000) * 0.24 && now - gathered > 60_000 && mine.level >= 2) { gathered = now; if (gather(30, 110)) continue; if (s.player.dead) continue; }
     const prey = pickPrey();
     if (!prey) { nerve = Math.min(1, nerve + 0.5); tick(5000); continue; }
     const fights = life.fights.length;

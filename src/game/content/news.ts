@@ -19,8 +19,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Oficina desde o começo", en: "The workshop from the start" },
         lines: {
-          pt: ["As roupas de aço, de couro curtido e arcanas agora podem ser feitas na oficina, com material do vale. Sai bem mais barato que na loja.", "O segundo degrau de coleta e de ofício abre no nível 5, não mais no 8. O terceiro, no 12.", "A arma de cada degrau é a primeira peça que você consegue fazer.", "As armas de nível 3 estão mais fortes."],
-          en: ["The steel, tanned and arcane clothes can now be made in the workshop, with stuff from the valley. It costs far less than the shop.", "The second step of gathering and crafting opens at level 5, no longer at 8. The third, at 12.", "The weapon of each step is the first piece you can make.", "The weapons of level 3 are stronger."],
+          pt: ["As roupas de aço, de couro curtido e arcanas agora podem ser feitas na oficina, com material do vale. Sai bem mais barato que na loja.", "O segundo degrau de coleta e de ofício abre no nível 5, não mais no 8. O terceiro, no 12.", "A arma de cada degrau é a primeira peça que você consegue fazer.", "As armas de nível 3 estão mais fortes.", "As armas de nível 7 pedem menos material, e o cabo ou a corda usa material do degrau de baixo: um ofício só basta.", "Esfolar treina mais rápido, e feras de nível 5 já dão pele melhor."],
+          en: ["The steel, tanned and arcane clothes can now be made in the workshop, with stuff from the valley. It costs far less than the shop.", "The second step of gathering and crafting opens at level 5, no longer at 8. The third, at 12.", "The weapon of each step is the first piece you can make.", "The weapons of level 3 are stronger.", "Weapons of level 7 ask for less, and the grip or the string uses stuff of the step below: one craft is enough.", "Skinning trains faster, and beasts of level 5 already leave a better hide."],
         },
       },
       {

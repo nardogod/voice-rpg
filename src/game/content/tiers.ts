@@ -121,7 +121,7 @@ export function lineOf(item: ItemDef): LineId | null {
 export const tierOf = (item: ItemDef): number => [6, 10, 15, 24, 31, 66].filter((from) => (item.minLevel ?? 1) >= from).length;
 
 const PIECES: Partial<Record<ItemDef["kind"], number>> = { boots: 6, helmet: 8, legs: 10, shield: 10, armor: 14, weapon: 10 };
-const SHARE = [0.4, 0.7, 1, 1, 1.3, 1.3, 1.5];
+const SHARE = [0.4, 0.5, 1, 1, 1.3, 1.3, 1.5];
 type Pile = Partial<Record<MaterialId, number>>;
 
 /** Refined materials in a piece: one line for armour, and a grip or a string besides for weapons. */
@@ -131,7 +131,8 @@ export function bodyOf(item: ItemDef): Pile {
   const tier = tierOf(item);
   const amount = (pieces: number) => Math.max(1, Math.round(pieces * SHARE[tier]));
   const pile: Pile = { [LINES[line].made[tier].id]: amount(PIECES[item.kind] ?? 8) };
-  if (item.kind === "weapon") pile[LINES[line === "metal" ? "leather" : "cloth"].made[tier].id] = amount(4);
+  // The grip and the string are of the step below: whoever forges a blade does not have to master another craft as well.
+  if (item.kind === "weapon") pile[LINES[line === "metal" ? "leather" : "cloth"].made[Math.max(0, tier - 1)].id] = amount(4);
   return pile;
 }
 
