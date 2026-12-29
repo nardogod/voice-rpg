@@ -17,6 +17,7 @@ import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/co
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
 import { PARTY_SPELLS } from "../../game/content/partySpells";
 import { inventoryQty, potionWait, quickPotion } from "../../game/helpers";
+import { callingLevel } from "../../game/player/calling";
 import { artOf, stavesAtHand } from "../../game/player/hotbar";
 import { activeLight, minutesLeft } from "../../game/player/light";
 import { POWER_WORDS, wordsFor } from "../../game/voice/powerWords";
@@ -56,8 +57,8 @@ export function useFaces(app: App) {
       const art = artOf(player, entry);
       const due = kind === "art" ? trailArts(player.branch, trailOf(player))[Number(id)] : undefined;
       if (!art && player.shape) return { name: "", icon: null, hint: [pt ? "Esta fera não tem magia aqui." : "This beast has no spell here."], shut: true, use: () => undefined };
-      if (!art && due && player.level >= OPENS[PLACES[Number(id)]]) return { name: pt ? "Criar" : "Make", icon: null, hint: [due.name, pt ? "O nível você já tem. Crie ou compre esta magia em Magias (K)." : "You have the level already. Make or buy this spell in Spells (K)."], shut: true, use: () => app.openSkills("spells") };
-      if (!art) return { name: `${pt ? "Nível" : "Level"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
+      if (!art && due && callingLevel(player) >= OPENS[PLACES[Number(id)]]) return { name: pt ? "Criar" : "Make", icon: null, hint: [due.name, pt ? "A maestria você já tem. Faça o livro desta magia com Tomás, na Oficina, e use-o." : "You have the mastery already. Have the book of this spell made by Tomás, at the Workshop, and use it."], shut: true, use: () => app.openSkills("spells") };
+      if (!art) return { name: `${pt ? "Maestria" : "Mastery"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
       const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
       const wait = Math.max(0, (ready[art.id] ?? 0) - now);
       const arm = missingArm(player, art);

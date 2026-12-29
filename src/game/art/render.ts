@@ -48,7 +48,7 @@ import { threatColor } from "../player/progress";
 import { ART_SCALE, Pix, hash, lighter } from "./pixelArt";
 import { drawPixelText } from "./pixelFont";
 import { characterSprite, monsterEyes, monsterSprite, type Body, type Pose } from "./sprites";
-import { GATHER_NODES, NODE_REST_MS, NODE_UNITS, capeTier, nodeReady, tradeSkill, MARK_MS, type GatherNode } from "../player/gathering";
+import { GATHER_NODES, NODE_REST_MS, NODE_UNITS, backOf, nodeReady, tradeSkill, MARK_MS, type GatherNode } from "../player/gathering";
 import { groundCanvas } from "./pixelTiles";
 import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
 import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
@@ -297,7 +297,7 @@ const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: pl
 const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
-  const cape = player.cape ?? capeTier(player);
+  const cape = player.cape ?? backOf(player);
   if (cast.on) warm(player.equipment, cape, bodyOf(player));
   const look = (pose: Pose) => characterSprite(player.equipment, player.facing, pose, cape, bodyOf(player));
   if (blow < 0 || blow >= 1) return look(playerPose(moving, now));
@@ -1418,7 +1418,7 @@ export function renderDeep(
   const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player;
   const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
   const form = formNow(state, wall);
-  const wearing = (player: PlayerState): Look["who"] => ({ gear: player.equipment, body: bodyOf(player), cape: player.cape ?? capeTier(player) });
+  const wearing = (player: PlayerState): Look["who"] => ({ gear: player.equipment, body: bodyOf(player), cape: player.cape ?? backOf(player) });
   /** From one spot to another, as an angle from the south. */
   const angle = (from: Shift, to: Shift) => Math.atan2(to.x - from.x, to.y - from.y);
   looks.push({ key: "me", who: form ? { beast: form.look } : wearing(me), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], strike: swing, cast: conjures, down: Boolean(state.player.dead), x: playerAt.x + (toward.x * 0.6) / TILE_PX + shake(pain), y: playerAt.y + (toward.y * 0.6) / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });

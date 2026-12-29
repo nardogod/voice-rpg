@@ -1,9 +1,14 @@
 import { Shift } from "../../game/ui/Shift";
+import { forceOf, standing, trailName } from "../../game/player/calling";
 import type { App } from "../useGame";
 
 /** Health, mana and experience. */
 export function Bars({ app }: { app: App }) {
   const { game, hpPct, mpPct, xpPct } = app;
+
+  const pt = app.lang === "pt";
+  const mastery = standing(game.player);
+  const { damage, hurt } = forceOf(game.player);
 
   return (
     <div className="bars">
@@ -42,6 +47,15 @@ export function Bars({ app }: { app: App }) {
           <div className="bar-fill bar-xp" style={{ width: `${xpPct}%` }} />
         </div>
       </div>
+      <button type="button" className={`mastery-bar${hurt > 0 ? " is-green" : ""}`} data-testid="mastery-bar" title={pt ? "Maestria da trilha: sobe com toda a experiência ganha nela" : "Mastery of the trail: grows with all the experience earned on it"} onClick={() => app.openSkills("mastery")}>
+        <span className="bar-label">
+          <span>{trailName(game.player, app.lang)} {mastery.level}</span>
+          <span>{hurt > 0 ? (pt ? `Força ${damage}%` : `Strength ${damage}%`) : pt ? "Força total" : "Full strength"}</span>
+        </span>
+        <span className="bar-track">
+          <span className="bar-fill bar-mastery" style={{ width: `${mastery.next ? Math.round((mastery.xp / mastery.next) * 100) : 100}%` }} />
+        </span>
+      </button>
     </div>
   );
 }

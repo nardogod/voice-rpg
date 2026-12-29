@@ -1,5 +1,7 @@
 import { treasureWorth } from "../adventure/grades";
 import { traitSum } from "./traits";
+import { familiesOf, greenPerk, standing, trailIn, trailName } from "./calling";
+import { wingPerk } from "./wings";
 import { awakeSum } from "./awaken";
 import { MASTERS, TALENTS, type Pair } from "./talents";
 import { STYLES } from "../battle/arts";
@@ -46,7 +48,7 @@ export const MASTERIES: MasteryDef[] = [
 ];
 export const masteryById = (id: MasteryId): MasteryDef => MASTERIES.find((entry) => entry.id === id)!;
 
-export const trailIndex = (player: PlayerState): 0 | 1 | 2 => { const pick = player.progress?.arts?.[0]; return pick === 1 || pick === 2 ? pick : 0; };
+export const trailIndex = trailIn;
 const isBody = (id: MasteryId) => id === "plate" || id === "leather" || id === "cloth";
 /** The four pairs a mastery offers this character. */
 export function perksOf(player: PlayerState, id: MasteryId): [Pair, Pair, Pair, Pair] {
@@ -65,6 +67,15 @@ const ARMS: Record<BranchId, MasteryId[]> = {
   classic: ["rod", "cloth"], naturalist: ["rod", "cloth"], assassin: ["dagger", "bow", "spear", "leather"], hunter: ["bow", "spear", "leather"],
 };
 export const masteriesFor = (branch: BranchId): MasteryId[] => ARMS[branch];
+export const isArm = (id: MasteryId): id is WeaponFamily => !isBody(id) && id !== "shield";
+/** The weapon that stands for the trail in use: the one in the hand, or else the first the trail takes. */
+export function armOfTrail(player: PlayerState): WeaponFamily {
+  const mine = familiesOf(player.branch, trailIn(player));
+  return mine.find((id) => id === player.equipment?.weapon?.weaponFamily) ?? mine[0];
+}
+/** The roads this character walks now: the trail, whatever it holds, and what is worn. */
+export const roadsOf = (player: PlayerState): MasteryId[] => (player.progress?.callings ? [armOfTrail(player), ...ARMS[player.branch].filter((id) => !isArm(id))] : ARMS[player.branch]);
+export const masteryName = (player: PlayerState, id: MasteryId, lang: Lang): string => (isArm(id) && player.progress?.callings ? trailName(player, lang) : masteryById(id)[lang]);
 
 const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   basic: (n) => ({ pt: `Ataques básicos +${n}%`, en: `Basic attacks +${n}%` }),
@@ -104,6 +115,8 @@ export const masteryXpFor = (level: number): number => Math.round(level <= FULL_
 const REACHED = Array.from({ length: MAX_MASTERY }, () => 0);
 for (let level = 1; level < MAX_MASTERY; level += 1) REACHED[level] = REACHED[level - 1] + masteryXpFor(level);
 export function masteryOf(player: PlayerState, id: MasteryId): { level: number; xp: number; next: number } {
+  // A weapon is learned with the trail that holds it (calling.ts), and means nothing to the others.
+  if (player.progress?.callings && isArm(id)) return familiesOf(player.branch, trailIn(player)).includes(id) ? standing(player) : { level: 1, xp: 0, next: 1 };
   const xp = player.progress?.mastery?.[id] ?? 0;
   let [low, high] = [0, MAX_MASTERY - 1];
   while (low < high) { const middle = (low + high + 1) >> 1; if (xp >= REACHED[middle]) low = middle; else high = middle - 1; }
@@ -151,7 +164,7 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
       if (pick !== null && pair[pick].kind === kind) sum += pair[pick].value * (tier === BOTH.length && level >= MAX_MASTERY ? LEGEND : 1);
     });
   }
-  sum += traitSum(player, kind) + awakeSum(player, kind);
+  sum += traitSum(player, kind) + awakeSum(player, kind) + greenPerk(player, kind) + wingPerk(player, kind);
   for (const gift of wornGifts(player)) if (gift.kind === kind) sum += gift.value;
   return Math.round(sum * 100) / 100;
 }
@@ -169,7 +182,7 @@ export const strikeSum = (player: PlayerState): number => perkSum(player, "spell
 
 /** Gifts that are open and still to be picked, worn or not. */
 export function openPerks(player: PlayerState): number {
-  return masteriesFor(player.branch).reduce((sum, id) => {
+  return roadsOf(player).reduce((sum, id) => {
     const { level } = masteryOf(player, id);
     return sum + MILESTONES.filter((needs, tier) => level >= needs && !(level >= (BOTH[tier] ?? Infinity)) && chosenPerk(player, id, tier) === null).length;
   }, 0);
@@ -192,10 +205,10 @@ export function lessons(player: PlayerState, xp: number): { id: MasteryId; gaine
   const pieces = piecesOn(player);
   const { weapon, shield } = player.equipment ?? {};
   // A hand that has mastered one learns the others faster, up to twice as fast.
-  const best = Math.max(...masteriesFor(player.branch).map((id) => masteryOf(player, id).level));
+  const best = Math.max(...masteriesFor(player.branch).filter((id) => !player.progress?.callings || !isArm(id)).map((id) => masteryOf(player, id).level));
   const quick = (id: MasteryId, gained: number) => ({ id, gained: Math.round(gained * (1 + Math.min(1, Math.max(0, best - masteryOf(player, id).level) / 25))) });
   return [
-    ...(weapon?.weaponFamily ? [{ id: weapon.weaponFamily as MasteryId, gained: xp }] : []),
+    ...(weapon?.weaponFamily && !player.progress?.callings ? [{ id: weapon.weaponFamily as MasteryId, gained: xp }] : []),
     ...MAKES.filter((make) => pieces[make] > 0).map((make) => ({ id: make as MasteryId, gained: Math.max(1, Math.round((xp / 2) * Math.min(1, pieces[make] / STYLE_PIECES))) })),
     ...(shield && player.branch === "guardian" ? [{ id: "shield" as const, gained: Math.round(xp / 2) }] : []),
   ].map(({ id, gained }) => quick(id, gained));

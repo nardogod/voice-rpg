@@ -102,7 +102,7 @@ export function receiveAid(
 ): { player: PlayerState; effects: CombatEffects; healed: number; ok: boolean } {
   if (aid === "revive") {
     if (!player.dead) return { player, effects, healed: 0, ok: false };
-    const whole = gainXp({ ...player, dead: false }, report?.xpLost ?? 0, "en").player;
+    const whole = gainXp({ ...player, dead: false }, report?.xpLost ?? 0, "en", false).player;
     const hp = Math.max(1, Math.round(whole.maxHp * REVIVED_HEALTH));
     return { player: { ...whole, hp, mana: Math.min(whole.maxMana, player.mana), dead: false, shieldTurns: 2 }, effects, healed: hp, ok: true };
   }

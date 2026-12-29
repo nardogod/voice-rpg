@@ -1,3 +1,4 @@
+import { forceOf, standing, trailName } from "../../game/player/calling";
 import { nearestTarget } from "../../game/battle/engine";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CrawlBar } from "../../game/ui/CrawlBar";
@@ -214,12 +215,14 @@ function Arc({ app }: { app: App }) {
 function Plate({ app }: { app: App }) {
   const { game, hpPct, mpPct, xpPct, lang } = app;
   const { player } = game;
+  const mastery = standing(player);
   return (
     <button type="button" className="hand-plate" data-testid="hand-plate" aria-label={lang === "pt" ? "Habilidades" : "Skills"} onClick={() => app.openSkills("skills")}>
       <b className="plate-level" style={{ background: `conic-gradient(#f0cc5c ${xpPct}%, #2a3444 0)` }}><i>{player.level}</i></b>
       <span className="plate-name">{game.profileName}</span>
       <span className="plate-bar is-hp"><i style={{ width: `${hpPct}%` }} /><em>{player.hp}/{player.maxHp}{player.overheal ? ` +${player.overheal}` : ""}</em></span>
       <span className="plate-bar is-mp"><i style={{ width: `${mpPct}%` }} /><em>{player.mana}/{player.maxMana}</em></span>
+      <span className={`plate-mastery${forceOf(player).hurt > 0 ? " is-green" : ""}`} data-testid="hand-mastery"><i style={{ width: `${mastery.next ? (mastery.xp / mastery.next) * 100 : 100}%` }} /><em>{trailName(player, lang)} {mastery.level}{forceOf(player).hurt > 0 ? ` · ${forceOf(player).damage}%` : ""}</em></span>
     </button>
   );
 }

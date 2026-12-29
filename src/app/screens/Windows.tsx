@@ -113,6 +113,7 @@ export function Windows({ app }: { app: App }) {
           onSpecial={(id, how) => setSkillsNotice(runAction({ type: `special_${how}`, id }))}
           onEvolve={(kind) => setSkillsNotice(runAction({ type: "evolve", kind }))}
           onRank={(id) => setSkillsNotice(runAction({ type: "art_rank", id }))}
+          onRead={(itemQuery) => setSkillsNotice(runAction({ type: "use_item", itemQuery }))}
           onReset={() => setSkillsNotice(runAction({ type: "art_reset" }))}
           onLearn={(spell) => {
             const result = tryLearnSpell(gameRef.current, spell.id, lang);

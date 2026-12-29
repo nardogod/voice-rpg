@@ -33,7 +33,7 @@ function nextProfileId(accountProfiles: SavedProfile[]): string {
 }
 
 /** Whoever is born now makes the spells of the trail, and has none made yet. */
-const newborn = (player: PlayerState): PlayerState => starterKit({ ...player, progress: { ...player.progress, known: [] } }, "pt");
+const newborn = (player: PlayerState): PlayerState => starterKit({ ...player, progress: { ...player.progress, known: [], callings: {} } }, "pt");
 
 export function listProfiles(): ProfileSummary[] {
   const account = loadAccount();

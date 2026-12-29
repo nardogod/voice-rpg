@@ -1,3 +1,4 @@
+import { openWings } from "./wings";
 import { REALMS, REALM_BEASTS } from "../content/realms";
 import { FAR_DEEP_Y, FAR_Y } from "../content/atlas";
 import { advanceDaily } from "./daily";
@@ -121,6 +122,8 @@ export function capeTier(player: PlayerState): number {
   const gathered = TRADE_IDS.filter((trade) => tradeSkill(player, trade).level >= MAX_TRADE_SKILL).length;
   return gathered + (masteredWorkshop(player) ? 1 : 0);
 }
+/** What hangs on the back, in one number: the cape, and ten for each pair of wings that is open. */
+export const backOf = (player: PlayerState): number => capeTier(player) + openWings(player) * 10;
 export const capeName = (tier: number, lang: Lang): string =>
   tier >= MASTERIES ? (lang === "pt" ? "Capa Máxima" : "Max Cape") : lang === "pt" ? `Capa da Maestria ${tier}` : `Cape of Mastery ${tier}`;
 
@@ -227,6 +230,16 @@ export const TOIL_MAX_MS = 10 * 3_600_000;
 const stepOf = (material: MaterialId): { trade: TradeId; step: number } | null => { for (const line of LINE_IDS) { const step = LINES[line].raw.findIndex((entry) => entry.id === material); if (step >= 0 && line !== "leather") return { trade: LINES[line].trade, step }; } return null; };
 export const TOILS: MaterialId[] = LINE_IDS.filter((line) => line !== "leather").flatMap((line) => LINES[line].raw.map((entry) => entry.id));
 export const canToil = (player: PlayerState, material: MaterialId): boolean => { const kind = stepOf(material); return kind !== null && tradeSkill(player, kind.trade).level >= TIER_NEEDS[kind.step] && !lacksTool(player, kind.trade, kind.step); };
+/** What keeps somebody from sending the character for this: the skill, or the tool that the workshop makes. Null when nothing does. */
+export function toilLack(player: PlayerState, material: MaterialId, lang: Lang): string | null {
+  const kind = stepOf(material);
+  if (!kind || canToil(player, material)) return null;
+  const { level } = tradeSkill(player, kind.trade);
+  if (level < TIER_NEEDS[kind.step]) return `${TRADES[kind.trade][lang]} ${level}/${TIER_NEEDS[kind.step]}`;
+  return lang === "pt" ? `Falta ${toolName(kind.trade, kind.step, "pt")}: crie na Oficina` : `Needs ${toolName(kind.trade, kind.step, "en")}: make it at the Workshop`;
+}
+/** Everything that can be asked for, and the next step of each craft, to have something to aim at. */
+export const toilList = (player: PlayerState): MaterialId[] => TOILS.filter((id) => { const { trade, step } = stepOf(id)!; return step === 0 || tradeSkill(player, trade).level >= TIER_NEEDS[step - 1]; });
 /** Units in an hour of working alone. */
 export function toilRate(player: PlayerState, material: MaterialId): number {
   const node = GATHER_NODES.find((entry) => entry.material === material);

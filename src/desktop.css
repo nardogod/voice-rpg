@@ -115,7 +115,7 @@
 
   /* ---- under the world */
   .bars { gap: 6px; }
-  .bars > div { position: relative; }
+  .bars > div, .bars > button { position: relative; }
   .bar-label {
     position: absolute;
     z-index: 1;

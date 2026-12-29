@@ -1,4 +1,5 @@
 import { freeCap } from "../player/capacity";
+import { callingLevel, trailName } from "../player/calling";
 import { ITEMS } from "../content/data";
 import { addInventoryItem, applyEquip, applyUnequip, removeInventoryItem } from "../helpers";
 import type { BranchId, EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState, WeaponFamily } from "../types";
@@ -81,7 +82,14 @@ export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): stri
   if (item.minLevel && player.level < item.minLevel) {
     return lang === "pt" ? `${item.namePt} exige nível ${item.minLevel}.` : `${item.name} needs level ${item.minLevel}.`;
   }
-  return null;
+  return masteryBlock(player, item, lang);
+}
+/** Weapons and shields also ask for the hand that knows them: the level of the trail in use, not of the character. */
+export function masteryBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
+  if ((item.kind !== "weapon" && item.kind !== "shield") || !item.minLevel) return null;
+  const mine = callingLevel(player);
+  if (mine >= item.minLevel) return null;
+  return lang === "pt" ? `${item.namePt} exige maestria ${item.minLevel} em ${trailName(player, "pt")}. A sua é ${mine}. Lute nesta trilha para subir.` : `${item.name} needs mastery ${item.minLevel} in ${trailName(player, "en")}. Yours is ${mine}. Fight on this trail to raise it.`;
 }
 
 export function ensureGuardianClub(player: PlayerState): PlayerState {
@@ -129,7 +137,7 @@ export function unequipIllegalWeapon(
 export function fitHands(player: PlayerState): { player: PlayerState; took: ItemDef[]; missing: string | null } {
   let next = player;
   const took: ItemDef[] = [];
-  for (const slot of ["weapon", "shield"] as const) { const worn = next.equipment[slot]; if (worn && trailBlock(next, worn, "en")) next = applyUnequip(next, slot); }
+  for (const slot of ["weapon", "shield"] as const) { const worn = next.equipment[slot]; if (worn && (trailBlock(next, worn, "en") || masteryBlock(next, worn, "en"))) next = applyUnequip(next, slot); }
   const best = (kind: "weapon" | "shield") => next.inventory.map(({ item }) => item).filter((item) => item.kind === kind && equipBlock(next, item, "en") === null).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (b.attack ?? b.defBonus ?? 0) - (a.attack ?? a.defBonus ?? 0))[0];
   for (const slot of ["weapon", ...(player.branch === "guardian" ? ["shield"] : [])] as ("weapon" | "shield")[]) {
     if (next.equipment[slot]) continue;
@@ -140,7 +148,8 @@ export function fitHands(player: PlayerState): { player: PlayerState; took: Item
   return { player: next, took, missing: next.equipment.weapon ? (player.branch === "guardian" && trailIn(player) === 0 && !next.equipment.shield ? "shield" : null) : hand?.tells.pt ?? "weapon" };
 }
 /** The plainest weapon of a trail, handed over once to whoever walks into it with empty hands. */
-const FIRST_ARM: Partial<Record<BranchId, [string, string, string]>> = { guardian: ["wooden_club", "iron_sword", "wooden_club"], berserker: ["hand_axe", "iron_sword", "hand_axe"], hunter: ["training_bow", "training_bow", "short_bow"], naturalist: ["snakebite_rod", "wild_staff", "snakebite_rod"] };
+const FIRST_ARM: Partial<Record<BranchId, [string, string, string]>> = { guardian: ["wooden_club", "iron_sword", "wooden_club"], berserker: ["hand_axe", "iron_sword", "hand_axe"], hunter: ["training_bow", "training_bow", "short_bow"], naturalist: ["snakebite_rod", "wild_staff", "snakebite_rod"],
+  elemental: ["apprentice_wand", "apprentice_wand", "apprentice_wand"], curse: ["apprentice_wand", "apprentice_wand", "apprentice_wand"], classic: ["snakebite_rod", "snakebite_rod", "snakebite_rod"], assassin: ["assassin_dagger", "assassin_dagger", "assassin_dagger"] };
 export function lendArm(player: PlayerState): PlayerState {
   const trail = trailIn(player);
   const id = FIRST_ARM[player.branch]?.[trail];

@@ -144,6 +144,7 @@ export type ItemShape =
   | "platinum_coin"
   | "crystal_coin"
   | "scroll"
+  | "book"
   | "mushroom"
   | "flower"
   | "pickaxe"
@@ -333,6 +334,8 @@ export interface ItemDef {
   weaponFamily?: WeaponFamily;
   /** A short bow: quicker, closer, and good on the move. */
   short?: boolean;
+  /** The spell this book teaches (content/books.ts). */
+  book?: string;
   /** The body this staff gives to a Naturalist. */
   beast?: BeastId;
   allowedVocations?: VocationId[];
@@ -663,6 +666,10 @@ export interface ProgressState {
   first?: number;
   /** The weapon has already been changed for the twin its trail asks for (player/retailor.ts). Only once. */
   twinned?: boolean;
+  /** Experience in each trail of the calling, as "guardian:2" (player/calling.ts). Without it, a character from before them. */
+  callings?: Record<string, number>;
+  /** The best pair of wings made so far (player/wings.ts). */
+  wings?: number;
   /** Ingredients gathered for the spells this character writes (player/scribe.ts). */
   reagents?: Partial<Record<string, number>>;
   worn?: string[];
@@ -704,6 +711,8 @@ export type JourneyAction =
   /** Refines one material, or everything that can be refined when none is named. */
   | { type: "refine"; material?: MaterialId; all?: boolean }
   | { type: "tool"; trade: TradeId }
+  /** The next pair of wings (player/wings.ts). */
+  | { type: "wings" }
   | { type: "dismantle"; itemId: string }
   | { type: "shop_buy"; itemId: string }
   | { type: "shop_sell"; itemId: string }

@@ -13,7 +13,7 @@ import type { AidKind } from "../content/partySpells";
 import { createProgress } from "../player/progress";
 import mqtt, { type MqttClient } from "mqtt";
 import { FORMS, type FormId } from "../battle/arts";
-import { capeTier } from "../player/gathering";
+import { backOf } from "../player/gathering";
 import { MAP_H, MAP_W, ITEMS } from "../content/data";
 import { statsForLevel } from "../player/death";
 import type { LightState,
@@ -490,7 +490,7 @@ export function presenceFromPlayer(
     maxHp: player.maxHp,
     equipment: equipmentIdsFromPlayer(player),
     light: activeLight(player, now),
-    cape: capeTier(player),
+    cape: backOf(player),
     ...(titleOf(player) ? { title: titleOf(player)!.id } : {}),
     ...(forgeLevel(player, player.equipment.weapon) > 0 ? { shine: forgeLevel(player, player.equipment.weapon) } : {}),
     ...(holdLook(player) ? { hold: holdLook(player) } : {}),
@@ -625,7 +625,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 6) ?? 0, ...(titleById(asString(row.title, 30) ?? undefined) ? { title: asString(row.title, 30)! } : {}), ...(asInt(row.shine, 1, 8) ? { shine: asInt(row.shine, 1, 8)! } : {}), ...(HOLDS.includes(row.hold as Hold) ? { hold: row.hold as Hold } : {}), ...(asInt(row.glory, 1, 9999) ? { glory: asInt(row.glory, 1, 9999)! } : {}), ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 46) ?? 0, ...(titleById(asString(row.title, 30) ?? undefined) ? { title: asString(row.title, 30)! } : {}), ...(asInt(row.shine, 1, 8) ? { shine: asInt(row.shine, 1, 8)! } : {}), ...(HOLDS.includes(row.hold as Hold) ? { hold: row.hold as Hold } : {}), ...(asInt(row.glory, 1, 9999) ? { glory: asInt(row.glory, 1, 9999)! } : {}), ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
     }
 
     if (row.type === "chat") {

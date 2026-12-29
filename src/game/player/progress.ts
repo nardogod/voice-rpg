@@ -19,6 +19,10 @@ import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
 import { sanitizeBar } from "./barPlan";
 import { sanitizeMastery, trainMastery } from "./mastery";
+import { sanitizeCallings } from "./calling";
+import { makeWings } from "./wings";
+import { wingsFor } from "./scribe";
+import { isCityZone } from "../helpers";
 import { tradeSkill, trainTrade } from "./gathering";
 import { QUESTS, canMeet, questDrops, rewardText, sanitizeStory, storyGoals } from "../adventure/story";
 import { pieceFor, potionOf } from "./prizes";
@@ -329,6 +333,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
     ...sanitizeMastery(source),
+    ...(sanitizeCallings(source.callings) ? { callings: sanitizeCallings(source.callings) } : {}),
+    ...(source.wings ? { wings: count(source.wings, 4) } : {}),
     ...sanitizeDaily(source.daily),
     ...(source.rested ? { rested: count(source.rested, 1_000_000) } : {}),
     ...(source.seenAt ? { seenAt: count(source.seenAt, Date.now()) } : {}),
@@ -623,6 +629,7 @@ export function applyJourneyAction(
   if (action.type === "craft") return craftItem(player, action.itemId, lang);
   if (action.type === "refine") return refine(player, action.material ?? null, action.all === true, lang);
   if (action.type === "tool") return makeTool(player, action.trade, lang);
+  if (action.type === "wings") return makeWings(player, wingsFor(player), isCityZone(player.x, player.y), lang);
   if (action.type === "dismantle") return dismantle(player, action.itemId, lang);
 
   const item = ITEMS[action.itemId];

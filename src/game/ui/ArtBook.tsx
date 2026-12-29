@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { goldFromStacks } from "../player/coins";
-import { trailRecipe } from "../player/scribe";
+import { hasBook, trailRecipe } from "../player/scribe";
+import { callingLevel, forceOf, standing } from "../player/calling";
+import { ITEMS } from "../content/data";
+import { bookId } from "../content/books";
 import { SpellNeeds } from "./SpellNeeds";
 import { ARTS, LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art, type ArtEffects } from "../battle/arts";
 import { armed, wayFor } from "../battle/ways";
@@ -54,8 +57,22 @@ function ChangeList({ list, title, done }: { list: Change[]; title: string; done
   );
 }
 
+/** How far one has come on a trail, and what one is worth there today. */
+export function TrailStanding({ player, trail, lang }: { player: PlayerState; trail: 0 | 1 | 2; lang: Lang }) {
+  const pt = lang === "pt";
+  const { level, xp, next } = standing(player, trail);
+  const { damage, hurt } = forceOf(player, trail);
+  return (
+    <span className={`trail-standing${hurt > 0 ? " is-green" : ""}`} data-testid={`standing-${trail}`}>
+      <b>{pt ? "Maestria" : "Mastery"} {level}</b>
+      <i><u style={{ width: `${next ? Math.round((xp / next) * 100) : 100}%` }} /></i>
+      <small>{hurt > 0 ? (pt ? `Força ${damage}% · apanha +${hurt}%` : `Strength ${damage}% · takes +${hurt}%`) : pt ? "Força total" : "Full strength"}</small>
+    </span>
+  );
+}
+
 /** The trail of the character: which of the three, and where its points go. */
-export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset, onEvolve }: { onEvolve: (kind: Kind) => void; player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
+export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset, onEvolve, onRead }: { onEvolve: (kind: Kind) => void; player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onRead: (item: string) => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
   const gift = GIFTS_OF[player.branch];
   const [last, setLast] = useState<{ id: string; from: number } | null>(null);
   const pt = lang === "pt";
@@ -65,12 +82,13 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
   const magic = magicSkillBonus(player);
   return (
     <div className="art-book" data-testid="art-book-window">
-      <p className="muted">{fighting ? (pt ? "Termine a luta para trocar de trilha." : "Finish the fight to change trails.") : pt ? "Escolha uma trilha: você usa só as magias dela. As três primeiras vêm prontas; as outras você cria ou compra, na cidade. Trocar é grátis, e cada trilha guarda os seus pontos e magias." : "Pick a trail: you only use its spells. The first three come ready; the others you make or buy, in a city. Changing is free, and each trail keeps its points and spells."}</p>
+      <p className="muted">{fighting ? (pt ? "Termine a luta para trocar de trilha." : "Finish the fight to change trails.") : pt ? "Escolha uma trilha: você usa só as magias dela. As três primeiras vêm prontas; das outras, Tomás faz o livro na Oficina, e você usa o livro para aprender. Trocar é grátis, mas a maestria não vai junto: na trilha nova você começa fraco, com armas e magias de iniciante. A antiga fica guardada." : "Pick a trail: you only use its spells. The first three come ready; of the others Tomás makes the book, at the Workshop, and you use the book to learn. Changing is free, but the mastery does not come along: on a new trail you begin weak, with the weapons and spells of a beginner. The old one waits for you."}</p>
       <div className="art-styles">
         {STYLES[player.branch][lang].map((name, pick) => (
           <button key={name} type="button" className={`btn${trail === pick ? " btn-primary" : ""}`} data-testid={`style-${pick}`} disabled={fighting} aria-pressed={trail === pick} onClick={() => onPick([pick])}>
             <span className="art-row">{trailArts(player.branch, pick).map((art) => <ArtIcon key={art.id} id={art.id} size={26} />)}</span>
             {name}
+            <TrailStanding player={player} trail={pick as 0 | 1 | 2} lang={lang} />
           </button>
         ))}
       </div>
@@ -86,7 +104,8 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
         {[...trailArts(player.branch, trail), vitaOf(player.branch)].map((base, i) => {
           const rank = rankOf(player, base.id);
           const art = grown(base, rank);
-          const shut = player.level < opensAt(base);
+          const shut = (base.slot >= 8 ? player.level : callingLevel(player)) < opensAt(base);
+          const book = hasBook(player, base.id) ? ITEMS[bookId(base.id)] : null;
           const made = knowsArt(player, base);
           const recipe = made ? null : trailRecipe(base.id);
           const cost = rank < MAX_RANK ? RANK_COST[rank] : 0;
@@ -96,11 +115,12 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
               <ArtIcon id={art.id} size={44} />
               <span>
                 <strong><kbd>{i + 1}</kbd> {art.name}{base.slot === 3 || base.slot === 7 ? <b className="art-grand">{pt ? "suprema" : "ultimate"}</b> : null}</strong>
-                <em>{shut ? `${pt ? "Abre no nível" : "Opens at level"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
+                <em>{shut ? `${pt ? "Abre com maestria" : "Opens at mastery"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
                 <span>{textOf(art, lang)}</span>
                 {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
-                {recipe ? <SpellNeeds id={base.id} recipe={recipe} level={recipe.level} verb={pt ? "Criar a magia" : "Make the spell"} player={player} lang={lang} fighting={fighting} inVillage={inVillage} onWrite={() => onSpecial(base.id, "write")} /> : null}
-                {recipe && !shut ? <button type="button" className="btn btn-compact" data-testid={`buy-${base.id}`} disabled={!inVillage || fighting || gold < recipe.price} onClick={() => onSpecial(base.id, "buy")}>{inVillage ? (pt ? "Ou comprar pronta" : "Or buy it ready") : pt ? "Comprar só na cidade" : "Buy in a city only"} · {recipe.price.toLocaleString(pt ? "pt-BR" : "en")}g</button> : null}
+                {book && !made ? <button type="button" className="btn btn-primary btn-compact" data-testid={`read-${base.id}`} disabled={fighting} onClick={() => onRead(book.name)}>{pt ? "Ler o livro e aprender" : "Read the book and learn"}</button> : null}
+                {recipe && !book ? <SpellNeeds id={base.id} recipe={recipe} level={recipe.level} verb={pt ? "Escrever o livro" : "Write the book"} player={player} lang={lang} fighting={fighting} inVillage={inVillage} onWrite={() => onSpecial(base.id, "write")} /> : null}
+                {recipe && !shut && !book ? <button type="button" className="btn btn-compact" data-testid={`buy-${base.id}`} disabled={!inVillage || fighting || gold < recipe.price} onClick={() => onSpecial(base.id, "buy")}>{inVillage ? (pt ? "Ou comprar o livro" : "Or buy the book") : pt ? "Comprar só na cidade" : "Buy in a city only"} · {recipe.price.toLocaleString(pt ? "pt-BR" : "en")}g</button> : null}
                 {made ? <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
                   <i>{Array.from({ length: Math.max(5, rank, RANK_OPENS.filter((from) => player.level >= from).length) }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
                   {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost || player.level < RANK_OPENS[rank]} onClick={() => { setLast({ id: base.id, from: rank }); onRank(art.id); }}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}

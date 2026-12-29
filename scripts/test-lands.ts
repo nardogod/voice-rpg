@@ -5,7 +5,7 @@ import { specials } from "../src/game/battle/state.ts";
 import { NEW_ENTRIES } from "../src/game/content/creatures5.ts";
 import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, REGIONS, at, sizeOf } from "../src/game/content/data.ts";
 import { GROWN } from "../src/game/content/grown.ts";
-import { REAGENTS, RECIPES_OF_SPELLS, carriersText, lacking, reagentDrops, recipesFor, writeSpell, type ReagentId } from "../src/game/player/scribe.ts";
+import { REAGENTS, RECIPES_OF_SPELLS, carriersText, lacking, reagentDrops, recipesFor, readBook, writeSpell, type ReagentId } from "../src/game/player/scribe.ts";
 import { sourcesOf } from "../src/game/player/itemSources.ts";
 import { sanitizeProgress } from "../src/game/player/progress.ts";
 import { addGoldValue } from "../src/game/player/coins.ts";
@@ -58,10 +58,11 @@ for (const branch of CLASSES) {
     for (const id of Object.keys(recipe.reagents) as ReagentId[]) while ((player.progress.reagents?.[id] ?? 0) < recipe.reagents[id]! && kills < 5000) { player = reagentDrops(player, REAGENTS[id].from[0], "pt").player; kills += 1; }
     const saved = { ...player, progress: { ...player.progress, reagents: sanitizeProgress(player.progress).reagents } };
     const away = !writeSpell(saved, recipe.id, false, "pt").ok;
-    const done = writeSpell(saved, recipe.id, true, "pt");
+    const bound = writeSpell(saved, recipe.id, true, "pt");
+    const done = readBook(bound.player, ITEMS[`book_${recipe.id}`], false, "pt");
     check(short && away && done.ok && specials(done.player).some((art) => art?.id === recipe.id) , `${ARTS[recipe.id].name}: gathered in ${kills} kills, written once, and ready to cast`, done.message);
   }
-  const all = { ...hero(branch, 30, 0, true) }; const full = { ...all, progress: { ...all.progress, owned: recipesFor(branch).map(({ id }) => id) } };
+  const all = { ...hero(branch, 30, 0, true) }; const full = { ...all, progress: { ...all.progress, wings: 4, owned: recipesFor(branch).map(({ id }) => id) } };
   check([...lacking(full).keys()].every((id) => REALMS.some(({ essence }) => essence.id === id)) && reagentDrops(full, "honey_drone", "pt", () => 0).found.length === 0, `${branch}: nothing falls for whoever needs nothing`);
 }
 check(FORGED.every(({ id }) => RECIPES_OF_SPELLS.some((recipe) => recipe.id === id)) && (Object.keys(REAGENTS) as ReagentId[]).every((id) => carriersText(id, 10, "pt").length > 0 && carriersText(id, 10, "en").length > 0), "every one of them can be written, and the book says where to look");

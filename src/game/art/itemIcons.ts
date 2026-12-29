@@ -422,6 +422,12 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
       .solid(line(6, 6, 25, 5, 4), c.secondary, 2).solid(line(8, 27, 26, 26, 4), c.secondary, 2);
     for (const y of [11, 15, 19]) p.solid(line(11, y, 21, y - 0.5, 1.4), c.accent, 0.7);
   },
+  book(p, c) {
+    p.solid(poly([6, 7], [24, 4], [27, 6], [27, 26], [9, 29], [6, 27]), c.primary, 3.4)
+      .solid(poly([8.5, 26], [26, 23], [26, 25.6], [9, 28]), c.secondary, 1.2)
+      .solid(line(9, 8, 9, 26, 1.6), c.accent, 0.8, "metal")
+      .solid(oval(17.5, 14.5, 4.2), c.accent, 3, "gloss").solid(oval(17.5, 14.5, 1.8), c.primary, 1.4);
+  },
   mushroom(p, c) {
     p.solid(poly([12.5, 15], [19.5, 15], [21, 28], [11, 28]), c.secondary, 3)
       .solid(both(oval(16, 15, 12.5, 11), poly([2, 2], [30, 2], [30, 17], [2, 17])), c.primary, 7, "gloss")

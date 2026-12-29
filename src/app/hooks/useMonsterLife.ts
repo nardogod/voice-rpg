@@ -1,3 +1,4 @@
+import { callingLevel, trailName, trainCalling } from "../../game/player/calling";
 import { nightPay } from "../../game/player/night";
 import { WORLD_LORDS } from "../../game/content/depths";
 import { celebrate, champions, surpriseOf, worthOf } from "../../game/battle/wonders";
@@ -107,6 +108,8 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     const rest = spendRest(player, xpGain);
     player = rest.player;
     let nextXp = player.xp + xpGain + rest.bonus + journey.xp;
+    const masteryBefore = callingLevel(player);
+    player = trainCalling(player, xpGain + rest.bonus + journey.xp);
     noteKill(xpGain + rest.bonus + journey.xp, goldGain + journey.gold);
     let nextLevel = player.level;
     let nextXpCap = player.nextXp;
@@ -131,6 +134,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     if (rest.bonus > 0) lootLines.push(curLang === "pt" ? `Descansado: +${rest.bonus} XP.` : `Rested: +${rest.bonus} XP.`);
 
     const taught = lessonText(player, tpl.xp, curLang);
+    if (callingLevel(player) > masteryBefore) lootLines.push(curLang === "pt" ? `Maestria em ${trailName(player, "pt")}: nível ${callingLevel(player)}!` : `Mastery in ${trailName(player, "en")}: level ${callingLevel(player)}!`);
     if (taught) lootLines.push(`${curLang === "pt" ? "Maestria" : "Mastery"}: ${taught}.`);
 
     const reagents = reagentDrops(player, tpl.id, curLang);

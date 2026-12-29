@@ -8,7 +8,10 @@ import { LINES, LINE_IDS, TIER_NEEDS, TOOL_HIDE, TOOL_SPEED } from "../content/t
 import type { CraftId, Lang, MasteryId, MaterialId, PlayerState, SkillId, TradeId } from "../types";
 import { CRAFTS, CRAFT_IDS, craftSkill, recipesFor, toolName } from "./crafting";
 import { MAX_TRADE_SKILL, TRADES, TRADE_IDS, tradeSkill } from "./gathering";
-import { MASTERIES, MAX_MASTERY, BOTH, FULL_EDGE, MILESTONES, edgeOf, edgeSum, masteryById, masteryOf, perkText, perksOf } from "./mastery";
+import { MASTERIES, MAX_MASTERY, BOTH, FULL_EDGE, MILESTONES, armOfTrail, edgeOf, edgeSum, isArm, masteryById, masteryName, masteryOf, perkText, perksOf } from "./mastery";
+import { forceOf, trailIn } from "./calling";
+import { WINGS, wingName } from "./wings";
+import { trailBlock } from "../combat/weapons";
 import { ELITE_HUNTING } from "./progress";
 import { SKILL_IDS, SKILL_LABELS } from "./skills";
 
@@ -38,10 +41,16 @@ function masteryRoad(player: PlayerState, id: MasteryId, lang: Lang): Road {
   const def = masteryById(id);
   const state = masteryOf(player, id);
   const edge = edgeOf(id);
+  const arm = isArm(id) && player.progress?.callings !== undefined;
+  const force = forceOf(player);
   const say = (value: number) => edge.kind === "guard" ? (pt ? `recebe ${pct(value, lang)} menos dano` : `takes ${pct(value, lang)} less damage`) : pt ? `ataques e magias +${pct(value, lang)}` : `attacks and spells +${pct(value, lang)}`;
   return {
-    ...state, name: def[lang], max: MAX_MASTERY, now: say(edgeSum(id, state.level)), each: say(state.level < FULL_EDGE ? edge.each : edge.each / 2),
-    steps: gather([...MILESTONES.map((level, tier) => [level, { icon: { item: def.item }, text: `${pt ? "Escolha" : "Choose"}: ${perksOf(player, id)[tier].map((entry) => perkText(entry, lang)).join(pt ? " ou " : " or ")}` }] as [number, Opening]),
+    ...state, name: arm ? `${pt ? "Maestria em" : "Mastery in"} ${masteryName(player, id, lang)}` : def[lang], max: MAX_MASTERY, now: `${say(edgeSum(id, state.level))}${arm && force.hurt > 0 ? (pt ? ` · força ${force.damage}%, apanha ${force.hurt}% a mais, até alcançar o seu nível` : ` · strength ${force.damage}%, takes ${force.hurt}% more, until it catches up with your level`) : ""}`, each: say(state.level < FULL_EDGE ? edge.each : edge.each / 2),
+    steps: gather([...(arm ? [
+      ...recipesFor(player).map(({ itemId }) => ITEMS[itemId]).filter((item) => (item.kind === "weapon" || item.kind === "shield") && (item.minLevel ?? 1) > 1 && !trailBlock(player, item, lang)).map((item): [number, Opening] => [item.minLevel!, { icon: { item: item.id }, text: `${pt ? "Usar" : "Wield"} ${item[pt ? "namePt" : "name"]}` }]),
+      ...trailArts(player.branch, trailOf(player)).filter((art) => opensAt(art) > 1).map((art): [number, Opening] => [opensAt(art), { icon: { art: art.id }, text: `${pt ? "Magia" : "Spell"} ${art.name}` }]),
+      ...WINGS.map((wing): [number, Opening] => [wing.needs, { text: wingName(player.branch, wing.tier, lang) }]),
+    ] : []), ...MILESTONES.map((level, tier) => [level, { icon: { item: def.item }, text: `${pt ? "Escolha" : "Choose"}: ${perksOf(player, id)[tier].map((entry) => perkText(entry, lang)).join(pt ? " ou " : " or ")}` }] as [number, Opening]),
       ...BOTH.map((level, tier): [number, Opening] => [level, { icon: { item: def.item }, text: pt ? `Os dois bônus do nível ${MILESTONES[tier]} valem juntos` : `Both gifts of level ${MILESTONES[tier]} work together` }]),
       [MAX_MASTERY, { icon: { item: def.item }, text: pt ? "Lenda: o bônus do nível 50 vale metade a mais" : "Legend: the gift of level 50 is worth half as much again" }]]),
   };
@@ -112,7 +121,7 @@ export function skillWorth(player: PlayerState, id: SkillId, lang: Lang): { now:
 
 /** Every level a character has, in one row, to tell which one has just gone up. */
 export function levelsOf(player: PlayerState): Record<string, number> {
-  return Object.fromEntries([...GROW_IDS.map((id) => [id, isMastery(id) ? masteryOf(player, id).level : isCraft(id) ? craftSkill(player, id).level : tradeSkill(player, id).level]), ...SKILL_IDS.map((id) => [`skill:${id}`, player.skills?.[id]?.level ?? 0])]) as Record<string, number>;
+  return Object.fromEntries([...(player.progress?.callings ? [[`calling:${trailIn(player)}`, masteryOf(player, armOfTrail(player)).level]] : []), ...GROW_IDS.filter((id) => !player.progress?.callings || !isMastery(id) || !isArm(id)).map((id) => [id, isMastery(id) ? masteryOf(player, id).level : isCraft(id) ? craftSkill(player, id).level : tradeSkill(player, id).level]), ...SKILL_IDS.map((id) => [`skill:${id}`, player.skills?.[id]?.level ?? 0])]) as Record<string, number>;
 }
 export interface Gain { id: string; name: string; level: number; each: string; opens: Opening[]; next: string }
 /** What there is to tell about the levels gained between two looks at the character, the ones that open something first. */
@@ -120,7 +129,7 @@ export function gains(before: Record<string, number>, player: PlayerState, lang:
   const pt = lang === "pt";
   return Object.entries(levelsOf(player)).filter(([id, level]) => before[id] !== undefined && level > before[id]).map(([id, level]) => {
     if (id.startsWith("skill:")) { const skill = id.slice(6) as SkillId; return { id, name: SKILL_LABELS[skill][lang], level, each: skillWorth(player, skill, lang).now, opens: [], next: "" }; }
-    const road = roadOf(player, id as GrowId, lang);
+    const road = roadOf(player, id.startsWith("calling:") ? armOfTrail(player) : (id as GrowId), lang);
     const ahead = nextStep(road);
     return { id, name: road.name, level, each: road.each, opens: road.steps.filter((step) => step.level > before[id] && step.level <= level).flatMap((step) => step.opens), next: ahead ? `${pt ? "Próximo no nível" : "Next at level"} ${ahead.level}: ${ahead.opens[0].text}` : "" };
   }).sort((a, b) => b.opens.length - a.opens.length);

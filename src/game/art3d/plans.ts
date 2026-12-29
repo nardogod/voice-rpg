@@ -1,3 +1,4 @@
+import { WING_COLORS } from "../player/wings";
 import { SHINE } from "../art/wonders";
 import { lookById, lordById } from "../content/depths";
 import { MONSTERS } from "../content/data";
@@ -120,11 +121,22 @@ const cap = ({ primary, secondary, accent }: ItemPalette): Piece => ({ bone: "he
 /** What sort of thing is on the head: the picture has to be the item, whoever wears it. */
 type Headwear = "hat" | "helmet" | "hood" | "cap";
 export const headwearOf = (item: ItemDef | null | undefined): Headwear | null => !item ? null : item.visual.shape === "hat" || item.make === "cloth" ? "hat" : item.make === "plate" || (!item.make && item.visual.finish === "metal") ? "helmet" : /hood/.test(item.id) ? "hood" : "cap";
+/** The wings somebody made for their own back: each pair has more feathers than the last, and the great ones shine. */
+function backWings(branch: BranchId, pair: number): Piece[] {
+  const [feather, light] = WING_COLORS[branch];
+  const [many, long] = [4 + pair, 0.62 + pair * 0.2];
+  const sides = (each: (s: number, i: number) => Lumps[number]) => [-1, 1].flatMap((s) => Array.from({ length: many }, (_, i) => each(s, i)));
+  return [
+    { bone: "chest", shape: lump(`back${branch}${pair}`, () => sides((s, i) => [box(0.19, long * (1.05 - i * 0.07), 0.05), dim(feather, 1.15 - i * 0.06), 0, s * (0.3 + i * 0.16), 0.5 + long * 0.22 - i * 0.05, -0.42 - i * 0.025, 0.12, s * -0.25, s * (-0.55 - i * 0.13)] as Lumps[number])) },
+    ...(pair >= 2 ? [{ bone: "chest" as const, glow: true, shape: lump(`backlight${branch}${pair}`, () => sides((s, i) => [box(0.05, long * (0.8 - i * 0.05), 0.02), light, 0, s * (0.31 + i * 0.16), 0.5 + long * 0.22 - i * 0.05, -0.47 - i * 0.025, 0.12, s * -0.25, s * (-0.55 - i * 0.13)] as Lumps[number])) }] : []),
+  ];
+}
 const heroes = new Map<string, Plan>();
 /** Anybody in clothes. The armour says which body, the items lend their colours. */
-export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?: string): Plan {
+export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?: string): Plan {
+  const [cape, pair] = [worn % 10, Math.floor(worn / 10)];
   const branch = body.branch ?? "guardian";
-  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.hold ?? ""}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${cape}${ghost ?? ""}`;
+  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.hold ?? ""}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${worn}${ghost ?? ""}`;
   const known = heroes.get(key);
   if (known) return known;
   const make = gear.armor?.make ?? (gear.armor?.visual.shape === "robe" ? "cloth" : gear.armor?.visual.shape === "armor" && gear.armor.visual.finish ? "plate" : gear.armor ? "leather" : branch === "guardian" ? "leather" : ["elemental", "curse", "classic", "naturalist"].includes(branch) ? "cloth" : "leather");
@@ -155,6 +167,7 @@ export function dressPlan(gear: EquipmentState, body: Body, cape: number, ghost?
   if (body.girl && model !== "hooded") pieces.push(long(hair));
   if (body.beard || (model === "mage" && !body.girl && (branch === "elemental" || branch === "naturalist"))) pieces.push(beard(hair));
   if (headwear === "cap") pieces.push(cap(h));
+  if (pair > 0) pieces.push(...backWings(branch, pair));
   // Its own hat or helmet when the body has one, or else the one of a body that does.
   const borrow = headwear === "hat" && model !== "mage" ? pointed(h) : headwear === "helmet" && model !== "knight" ? helm(h.primary, h.secondary) : headwear === "hood" && model !== "hooded" ? { model: "hooded", part: "Rogue_Head_Hooded", dye: { "1,1": h.primary, "1,0": hair, ...(dye["0,0"] ? { "0,0": dye["0,0"] } : {}) } } : undefined;
   const shows = [headwear === "hat" && model === "mage" ? "Hat" : headwear === "helmet" && model === "knight" ? "Helmet" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");

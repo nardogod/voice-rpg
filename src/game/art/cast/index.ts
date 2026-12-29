@@ -23,7 +23,8 @@ export function heroSitting(gear: EquipmentState, way: Direction, pose: Pose, ca
 }
 const warmed = new Set<string>();
 /** Whoever is played moves in every way sooner or later: the poses are carved while nothing else is asked for. */
-export function warm(gear: EquipmentState, cape: number, body: Body): void {
+export function warm(gear: EquipmentState, worn: number, body: Body): void {
+  const cape = worn % 10;
   const { who } = heroSitting(gear, "south", "idle", cape, body);
   if (warmed.has(who)) return;
   warmed.add(who);

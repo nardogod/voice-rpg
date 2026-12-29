@@ -59,6 +59,10 @@
 .plate-bar { position: relative; height: 14px; overflow: hidden; background: #0b0f14; border: 1px solid #05070a; border-radius: 7px; }
 .plate-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#e8604c, #a02a24); }
 .plate-bar.is-mp i { background: linear-gradient(#4cb0e0, #22609a); }
+.plate-mastery { grid-column: 1 / -1; position: relative; height: 13px; overflow: hidden; background: #0b0f14; border: 1px solid #05070a; border-radius: 7px; }
+.plate-mastery i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#5ae0a8, #1f7a5c); }
+.plate-mastery.is-green i { background: linear-gradient(#ffa04a, #a8481c); }
+.plate-mastery em { position: relative; display: block; font: 700 10px/11px var(--font); text-align: center; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
 .plate-bar em { position: relative; display: block; font: 700 10.500px/12px var(--font); text-align: center; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
 .hand-shell .goal-card { padding: 0; background: var(--glass); border-color: rgba(242, 200, 75, 0.45); }
 .hand-shell .goal-kicker, .hand-shell .goal-near { display: none; }

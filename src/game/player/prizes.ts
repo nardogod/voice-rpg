@@ -1,3 +1,4 @@
+import { seasoned } from "./calling";
 import { ITEMS } from "../content/data";
 import { potionFor } from "../content/realmGear";
 import { equipBlock } from "../combat/weapons";
@@ -11,7 +12,7 @@ export function pieceFor(player: PlayerState, level: number, turn: number): stri
   const trail = player.progress.arts?.[0] ?? 0;
   const key = `${player.branch}:${trail}:${level}:${turn}`;
   if (cache.has(key)) return cache.get(key)!;
-  const grown = { ...player, level };
+  const grown = seasoned(player, level);
   const suits = (item: ItemDef, kind: string) => item.kind === kind && (item.minLevel ?? 1) <= level && !item.thorns && !equipBlock(grown, item, "en")
     && (kind !== "weapon" || (Boolean(item.short) === (player.branch === "hunter" && trail === 2) && Boolean(item.beast) === (player.branch === "naturalist" && trail === 1)));
   let out: string | null = null;

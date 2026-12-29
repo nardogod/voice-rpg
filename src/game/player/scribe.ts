@@ -7,7 +7,13 @@ import { REALMS, type Realm } from "../content/realms";
 import { MONSTERS } from "../content/data";
 import { goldFromStacks, spendGoldValue } from "./coins";
 import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
-import type { BranchId, Lang, MaterialId, PlayerState } from "../types";
+import { ITEMS } from "../content/data";
+import { bookId } from "../content/books";
+import { tryAddItem } from "./capacity";
+import { callingLevel, trailName } from "./calling";
+import { nextWings, type NextWings } from "./wings";
+import { removeInventoryItem } from "../helpers";
+import type { BranchId, ItemDef, Lang, MaterialId, PlayerState } from "../types";
 
 /**
  * The spells nobody sells and nobody teaches: a character writes them, with ingredients that only fall for whoever
@@ -86,7 +92,9 @@ export function lacking(player: PlayerState): Map<ReagentId, number> {
   }
   // The spells of the trail add to what the others ask for.
   const need = (list: { reagents: Recipe["reagents"] }[]) => { for (const { reagents } of list) for (const [id, n] of Object.entries(reagents) as [ReagentId, number][]) asked.set(id, (asked.get(id) ?? 0) + n); };
-  need(toMake(player));
+  need(toMake(player).filter(({ id }) => !hasBook(player, id)));
+  const wings = wingsFor(player);
+  if (wings && callingLevel(player) >= wings.needs - 4) need([wings]);
   for (const [id, n] of asked) { const have = reagentsOf(player)[id] ?? 0; const others = Math.max(0, ...recipesFor(player.branch).filter((recipe) => !player.progress.owned?.includes(recipe.id)).map((recipe) => recipe.reagents[id] ?? 0)); const short = n + others - have; if (short > (out.get(id) ?? 0)) out.set(id, short); }
   return out;
 }
@@ -134,6 +142,36 @@ export function trailRecipe(id: string): TrailRecipe | null {
 }
 /** What is left to make in the trail the character follows. */
 export const toMake = (player: PlayerState): TrailRecipe[] => trailArts(player.branch, trailOf(player)).filter((art) => !knowsArt(player, art)).map((art) => trailRecipe(art.id)!).filter(Boolean);
+/** The next pair of wings, for this calling. */
+export const wingsFor = (player: PlayerState): NextWings | null => nextWings(player, PAIRS[player.branch]);
+export const hasBook = (player: PlayerState, id: string): boolean => player.inventory.some(({ item }) => item.book === id);
+/** The mastery of the trail that a spell asks for, or the level when it belongs to none. */
+export const reaches = (player: PlayerState, recipe: { id?: string; level: number }): boolean => (recipe.id && trailRecipe(recipe.id) ? callingLevel(player, ARTS[recipe.id].pick as 0 | 1 | 2) : player.level) >= recipe.level;
+const tooGreen = (player: PlayerState, id: string, level: number, lang: Lang): string => {
+  const pick = ARTS[id].pick as 0 | 1 | 2;
+  return trailRecipe(id) ? (lang === "pt" ? `${ARTS[id].name} pede maestria ${level} em ${trailName(player, "pt", pick)}. A sua é ${callingLevel(player, pick)}.` : `${ARTS[id].name} needs mastery ${level} in ${trailName(player, "en", pick)}. Yours is ${callingLevel(player, pick)}.`) : lang === "pt" ? `${ARTS[id].name} pede nível ${level}.` : `${ARTS[id].name} needs level ${level}.`;
+};
+/** The book goes into the bag, and what was paid stays paid only if it fits. */
+function bind(player: PlayerState, paid: PlayerState, id: string, lang: Lang, done: string): { ok: boolean; player: PlayerState; message: string } {
+  const got = tryAddItem(paid, ITEMS[bookId(id)], 1, lang);
+  if (got.taken < 1) return { ok: false, player, message: got.note ?? "" };
+  return { ok: true, player: got.player, message: `${done} ${lang === "pt" ? "O livro está na bolsa: use-o para aprender a magia." : "The book is in the bag: use it to learn the spell."}` };
+}
+/** Reads a book: the spell is learned, and the book is gone. */
+export function readBook(player: PlayerState, item: ItemDef, fighting: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
+  const pt = lang === "pt";
+  const no = (message: string) => ({ ok: false, player, message });
+  const art = item.book ? ARTS[item.book] : undefined;
+  if (!art) return no(pt ? "As páginas estão em branco." : "The pages are blank.");
+  if (fighting) return no(pt ? "Termine a luta antes de ler." : "Finish the fight before reading.");
+  if (art.branch !== player.branch) return no(pt ? `${art.name} é de outra classe.` : `${art.name} belongs to another calling.`);
+  const trail = trailRecipe(art.id);
+  const level = trail?.level ?? RECIPES_OF_SPELLS.find(({ id }) => id === art.id)?.level ?? 1;
+  if (trail ? player.progress.known?.includes(art.id) : player.progress.owned?.includes(art.id)) return no(pt ? `Você já tem ${art.name}.` : `You already have ${art.name}.`);
+  if (!reaches(player, { id: art.id, level })) return no(tooGreen(player, art.id, level, lang));
+  const read = { ...player, inventory: removeInventoryItem(player.inventory, item.id) };
+  return { ok: true, player: trail ? learn(read, art.id) : withSpecial(read, art.id), message: pt ? `Você leu o livro e aprendeu ${art.name}! Já está na barra.` : `You read the book and learned ${art.name}! It is on the bar already.` };
+}
 const learn = (player: PlayerState, id: string): PlayerState => ({ ...player, progress: { ...player.progress, known: [...new Set([...(player.progress.known ?? []), id])] } });
 /** Characters from before the craft keep what they could already cast, and whatever they put points into. */
 export function keepArts(player: PlayerState): PlayerState {
@@ -151,13 +189,14 @@ export function buyArt(player: PlayerState, id: string, inTown: boolean, lang: L
   if (recipe.branch !== player.branch) return no(`${name} é de outra classe.`, `${name} belongs to another calling.`);
   if (knowsArt(player, ARTS[id])) return no(`Você já tem ${name}.`, `You already have ${name}.`);
   if (!inTown) return no("Só na cidade se compram magias.", "Spells are bought only in a city.");
-  if (player.level < recipe.level) return no(`${name} pede nível ${recipe.level}.`, `${name} needs level ${recipe.level}.`);
+  if (hasBook(player, id)) return no(`O livro de ${name} já está na sua bolsa. Use-o.`, `The book of ${name} is in your bag already. Use it.`);
+  if (!reaches(player, recipe)) { const why = tooGreen(player, id, recipe.level, lang); return no(why, why); }
   const paid = spendGoldValue(player, recipe.price);
   if (!paid) return no(`${name} custa ${recipe.price} de ouro. Você tem ${goldFromStacks(player.inventory)}.`, `${name} costs ${recipe.price} gold. You have ${goldFromStacks(player.inventory)}.`);
-  return { ok: true, player: learn(paid, id), message: pt ? `Você comprou ${name}. Já está na barra.` : `You bought ${name}. It is on the bar already.` };
+  return bind(player, paid, id, lang, pt ? `Você comprou ${name}.` : `You bought ${name}.`);
 }
 
-export const canWrite = (player: PlayerState, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents">): boolean => player.level >= recipe.level && goldFromStacks(player.inventory) >= recipe.gold && hasMaterials(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
+export const canWrite = (player: PlayerState, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents"> & { id?: string }): boolean => reaches(player, recipe) && goldFromStacks(player.inventory) >= recipe.gold && hasMaterials(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
 export const materialShort = (player: PlayerState, recipe: Recipe): [MaterialId, number][] => (Object.entries(recipe.materials) as [MaterialId, number][]).filter(([id, need]) => ownedMaterial(player, id) < need);
 
 export function writeSpell(player: PlayerState, id: string, inTown: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
@@ -171,15 +210,14 @@ export function writeSpell(player: PlayerState, id: string, inTown: boolean, lan
   if (trail && knowsArt(player, ARTS[id])) return no(`Você já tem ${name}.`, `You already have ${name}.`);
   if (!trail && player.progress.owned?.includes(id)) return rewrite(player, id, inTown, lang);
   if (!inTown) return no("Magias se escrevem na cidade, com calma.", "Spells are written in the city, in peace.");
-  if (player.level < recipe.level) return no(`${name} pede nível ${recipe.level}.`, `${name} needs level ${recipe.level}.`);
+  if (hasBook(player, id)) return no(`O livro de ${name} já está na sua bolsa. Use-o.`, `The book of ${name} is in your bag already. Use it.`);
+  if (!reaches(player, recipe)) { const why = tooGreen(player, id, recipe.level, lang); return no(why, why); }
   if (!canWrite(player, recipe)) return no(`Ainda faltam ingredientes para ${name}.`, `Ingredients are still missing for ${name}.`);
   const reagents = { ...player.progress.reagents };
   for (const [reagent, need] of Object.entries(recipe.reagents)) { reagents[reagent] = (reagents[reagent] ?? 0) - need!; if (reagents[reagent]! <= 0) delete reagents[reagent]; }
   const paid = spendGoldValue(spendMaterials(player, recipe.materials)!, recipe.gold);
   if (!paid) return no(`${name} custa ${recipe.gold} de ouro.`, `${name} costs ${recipe.gold} gold.`);
-  if (trail) return { ok: true, player: learn({ ...paid, progress: { ...paid.progress, reagents } }, id), message: pt ? `Você criou ${name}. Já está na barra.` : `You made ${name}. It is on the bar already.` };
-  const written = withSpecial({ ...paid, progress: { ...paid.progress, reagents } }, id);
-  return { ok: true, player: written, message: pt ? `Você escreveu ${name}. Ninguém ensinou: ela é sua. Já está na barra.` : `You wrote ${name}. Nobody taught you: it is yours. It is on the bar already.` };
+  return bind(player, { ...paid, progress: { ...paid.progress, reagents } }, id, lang, trail ? (pt ? `Você escreveu ${name}.` : `You wrote ${name}.`) : pt ? `Você escreveu ${name}. Ninguém ensinou: ela é sua.` : `You wrote ${name}. Nobody taught you: it is yours.`);
 }
 
 /** The same spell, better. */

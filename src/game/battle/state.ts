@@ -1,3 +1,4 @@
+import { callingLevel } from "../player/calling";
 import { beastBar, parentOf } from "./beastArts";
 import type { Act } from "./acts";
 import type { GiftDots } from "./gifts";
@@ -127,7 +128,7 @@ export const knowsArt = (player: PlayerState, art: Art): boolean => art.slot >= 
 export function kit(player: PlayerState): (Art | null)[] {
   // In another body: its own spells, all of them open, and Vita where it always is.
   if (player.shape && player.shape in FORMS) return [...beastBar(player.shape as FormId), "vita"].map((id) => (id ? artFor(player, id) : null));
-  return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) && knowsArt(player, art) ? artFor(player, art.id) : null));
+  return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => ((art.slot >= HEAL_SLOT ? player.level : callingLevel(player)) >= opensAt(art) && knowsArt(player, art) ? artFor(player, art.id) : null));
 }
 /** The spells of no trail: what was bought, and what a quest taught. */
 export function specials(player: PlayerState): [sold: Art | null, legend: Art | null, written: Art | null] {

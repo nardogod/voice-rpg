@@ -9,6 +9,9 @@ import {
 import { TRADES, tradeSkill } from "../player/gathering";
 import { ownedMaterial } from "../player/materials";
 import { MATERIALS, forgeLevel, forgedName, powerName } from "../player/progress";
+import { masteryBlock } from "../combat/weapons";
+import { trailName } from "../player/calling";
+import { BooksBench, WingsBench } from "./MagicBenches";
 import type { CraftId, GameAction, ItemDef, Lang, MaterialId, PlayerState } from "../types";
 
 type Pile = Partial<Record<MaterialId, number>>;
@@ -31,10 +34,12 @@ export function Price({ player, lang, cost }: { player: PlayerState; lang: Lang;
   );
 }
 
-type Bench = "refine" | "make" | "tools" | "apart";
+type Bench = "refine" | "make" | "books" | "wings" | "tools" | "apart";
 const BENCHES: { id: Bench; pt: string; en: string }[] = [
   { id: "make", pt: "Peças", en: "Pieces" },
   { id: "refine", pt: "Refinar", en: "Refine" },
+  { id: "books", pt: "Livros de magia", en: "Spell books" },
+  { id: "wings", pt: "Asas", en: "Wings" },
   { id: "tools", pt: "Ferramentas", en: "Tools" },
   { id: "apart", pt: "Desmontar", en: "Take apart" },
 ];
@@ -90,7 +95,7 @@ export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { play
           <>
             <span className="journey-reward">
               {stats(item)}
-              {item.minLevel ? <span className={player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Nível" : "Level"} {item.minLevel}</span> : null}
+              {item.minLevel ? (item.kind === "weapon" || item.kind === "shield") ? <span className={masteryBlock(player, item, lang) || player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Maestria em" : "Mastery in"} {trailName(player, lang)} {item.minLevel}</span> : <span className={player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Nível" : "Level"} {item.minLevel}</span> : null}
             </span>
             <Price player={player} lang={lang} cost={entry} />
             {hasQuality(item) && !far ? <span className="journey-reward">★ {odds[2]}% · ★★ {odds[1]}% · ★★★ {odds[0]}%</span> : null}
@@ -213,7 +218,7 @@ export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { play
           </button>
         ))}
       </div>
-      {bench === "make" ? make() : bench === "refine" ? refineBench() : bench === "tools" ? tools() : apart()}
+      {bench === "make" ? make() : bench === "refine" ? refineBench() : bench === "books" ? <BooksBench player={player} lang={lang} inVillage={inVillage} onAction={onAction} /> : bench === "wings" ? <WingsBench player={player} lang={lang} inVillage={inVillage} onAction={onAction} /> : bench === "tools" ? tools() : apart()}
     </>
   );
 }

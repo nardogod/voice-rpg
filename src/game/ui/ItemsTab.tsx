@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ItemIcon } from "../art/icons";
 import { ITEMS } from "../content/data";
+import { callingLevel, seasoned } from "../player/calling";
 import { equipBlock, gearFits } from "../combat/weapons";
 import { slotForItem } from "../helpers";
 import { rarityOf, sourcesOf, type Rarity } from "../player/itemSources";
@@ -46,15 +47,15 @@ export function ItemsTab({ player, lang, stats }: { player: PlayerState; lang: L
         const rarity = rarityOf(item.id);
         const sources = sourcesOf(item.id);
         return (
-          <div key={item.id} className={`journey-row${player.level < (item.minLevel ?? 1) ? " is-far" : ""}`} data-testid={`item-${item.id}`}>
+          <div key={item.id} className={`journey-row${(item.kind === "weapon" || item.kind === "shield" ? Math.min(player.level, callingLevel(player)) : player.level) < (item.minLevel ?? 1) ? " is-far" : ""}`} data-testid={`item-${item.id}`}>
             <ItemIcon item={item} size={40} />
             <div className="journey-copy">
               <strong className={`rarity-${rarity}`}>{pt ? item.namePt : item.name}{owned.has(item.id) ? " ✓" : ""}</strong>
-              <span className="journey-reward">{RARITY[rarity][lang]} · {stats(item)}{!mine && equipBlock({ ...player, level: 99 }, item, lang) ? (pt ? " · não é da sua classe" : " · not for your class") : ""}</span>
+              <span className="journey-reward">{RARITY[rarity][lang]} · {stats(item)}{!mine && equipBlock(seasoned(player, 99), item, lang) ? (pt ? " · não é da sua classe" : " · not for your class") : ""}</span>
               {sources.slice(0, 3).map((source) => <span key={source.en} className="item-source">{source[lang]}</span>)}
               {sources.length > 3 ? <span className="item-source">{pt ? `e mais ${sources.length - 3}` : `and ${sources.length - 3} more`}</span> : null}
             </div>
-            <strong className="journey-reward">{pt ? "Nv" : "Lv"} {item.minLevel ?? 1}</strong>
+            <strong className="journey-reward">{(item.kind === "weapon" || item.kind === "shield") && item.minLevel ? (pt ? "Maestria" : "Mastery") : pt ? "Nv" : "Lv"} {item.minLevel ?? 1}</strong>
           </div>
         );
       })}

@@ -1,3 +1,4 @@
+import { BOOKS } from "./books";
 import { PRODUCTS } from "./products";
 import { CRAFTED_ITEMS } from "./craftItems";
 import { FOUND_ITEMS } from "./foundItems";
@@ -16,6 +17,7 @@ const BASE: Record<string, ItemDef> = {
   ...attuned(REALM_ITEMS),
   ...REALM_GEAR,
   ...PRODUCTS,
+  ...BOOKS,
   wooden_club: {
     id: "wooden_club",
     name: "Wooden Club",

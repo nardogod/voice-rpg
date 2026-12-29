@@ -53,7 +53,7 @@ export function rest(ctx: ActionContext): GameState {
   };
 }
 
-export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "refine" | "tool" | "dismantle" | "shop_buy" | "shop_sell" | "sell_spoils">): GameState {
+export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" | "contract_drop" | "forge" | "craft" | "refine" | "tool" | "wings" | "dismantle" | "shop_buy" | "shop_sell" | "sell_spoils">): GameState {
   const { prev, curLang, queueSfx, addLog } = ctx;
 
   const inTown = isCityZone(prev.player.x, prev.player.y);
@@ -67,7 +67,7 @@ export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" 
             curLang === "pt" ? "REGRA BLOQUEADA: Volte para uma cidade." : "RULE BLOCKED: Return to a city.",
         };
   ctx.spoken = result.message;
-  queueSfx(result.ok ? (["forge", "craft", "refine", "tool"].includes(action.type) ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
+  queueSfx(result.ok ? (["forge", "craft", "refine", "tool", "wings"].includes(action.type) ? playSkillUpSfx : playUiSfx) : playBlockedSfx);
   return {
     ...prev,
     player: result.player,

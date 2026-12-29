@@ -134,6 +134,7 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
     case "craft":
     case "refine":
     case "tool":
+    case "wings":
     case "dismantle":
     case "shop_buy":
     case "shop_sell":

@@ -5,9 +5,9 @@ import { ItemIcon, MaterialIcon } from "../art/icons";
 import { ITEMS } from "../content/data";
 import { CRAFTS, CRAFT_IDS, craftSkill } from "../player/crafting";
 import { MAX_TRADE_SKILL, TRADES, TRADE_IDS, tradeSkill } from "../player/gathering";
-import { BOTH, LEGEND, MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, masteriesFor, masteryById, masteryOf, perksOf, trailIndex, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
+import { BOTH, LEGEND, MASTERIES, MAX_MASTERY, MILESTONES, chosenPerk, roadsOf, masteryName, isArm, masteryById, masteryOf, perksOf, trailIndex, perkText, piecesOn, STYLE_PIECES, wornMasteries, type Make } from "../player/mastery";
 import { STYLES } from "../battle/arts";
-import type { BranchId, CraftId, Lang, MasteryId, MaterialId, PlayerState, TradeId } from "../types";
+import type { CraftId, Lang, MasteryId, MaterialId, PlayerState, TradeId } from "../types";
 
 type NodeId = MasteryId | TradeId | CraftId;
 interface Spot { id: NodeId; x: number; y: number; hub: number }
@@ -23,9 +23,9 @@ const fan = (ids: NodeId[], hub: number, from: number, to: number): Spot[] => id
 /** Only what this calling can wear: the weapons above, the clothes at the side. */
 const BODY: MasteryId[] = ["plate", "leather", "cloth", "shield"];
 const spread = (ids: NodeId[], hub: number, middle: number, step: number): Spot[] => ids.map((id, i) => ({ id, hub, ...place(middle + (i - (ids.length - 1) / 2) * step, 42) }));
-const spotsFor = (branch: BranchId): Spot[] => [
-  ...spread(masteriesFor(branch).filter((id) => !BODY.includes(id)), 0, -102, 36),
-  ...spread(masteriesFor(branch).filter((id) => BODY.includes(id)), 1, 9, 30),
+const spotsFor = (player: PlayerState): Spot[] => [
+  ...spread(roadsOf(player).filter((id) => !BODY.includes(id)), 0, -102, 36),
+  ...spread(roadsOf(player).filter((id) => BODY.includes(id)), 1, 9, 30),
   ...fan([...CRAFT_IDS, ...TRADE_IDS], 2, 55, 179),
 ];
 const TRADE_LOOK: Record<TradeId, MaterialId> = { mining: "ore", woodcutting: "wood", harvesting: "fiber", skinning: "hide", hunting: "claw" };
@@ -37,9 +37,9 @@ const isMastery = (id: NodeId): id is MasteryId => MASTERIES.some((entry) => ent
 export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerState; lang: Lang; focus?: string | null; onPick: (id: MasteryId, tier: number, pick: 0 | 1) => void }) {
   const pt = lang === "pt";
   const worn = wornMasteries(player);
-  const SPOTS = spotsFor(player.branch);
+  const SPOTS = spotsFor(player);
   const trail = STYLES[player.branch][lang][trailIndex(player)];
-  const [picked, setPicked] = useState<NodeId>((SPOTS.find((spot) => spot.id === focus)?.id ?? worn[0]) ?? masteriesFor(player.branch)[0]);
+  const [picked, setPicked] = useState<NodeId>((SPOTS.find((spot) => spot.id === focus)?.id ?? worn.find((id) => SPOTS.some((spot) => spot.id === id))) ?? roadsOf(player)[0]);
   const road = roadOf(player, picked, lang);
   const ahead = nextStep(road);
   const state = (id: NodeId): { level: number; max: number; share: number; xp: number; next: number } => {
@@ -47,7 +47,7 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
     return { ...now, max, share: now.next ? now.xp / now.next : 1 };
   };
   const waiting = (id: NodeId) => isMastery(id) && MILESTONES.some((needs, tier) => masteryOf(player, id).level >= needs && masteryOf(player, id).level < (BOTH[tier] ?? Infinity) && chosenPerk(player, id, tier) === null);
-  const nameOf = (id: NodeId) => (isMastery(id) ? masteryById(id)[lang] : isCraft(id) ? CRAFTS[id][lang] : TRADES[id as TradeId][lang]);
+  const nameOf = (id: NodeId) => (isMastery(id) ? masteryName(player, id, lang) : isCraft(id) ? CRAFTS[id][lang] : TRADES[id as TradeId][lang]);
   const hint = (id: NodeId, level: number) => { const next = nextStep(roadOf(player, id, lang)); return `${nameOf(id)} ${level}${next ? `. ${pt ? "Próximo no nível" : "Next at level"} ${next.level}: ${next.opens[0].text}` : ""}`; };
   const icon = (id: NodeId, size: number) =>
     isMastery(id) ? <ItemIcon item={ITEMS[masteryById(id).item]} size={size} /> : isCraft(id) ? <MaterialIcon id={CRAFT_LOOK[id]} size={size} /> : <MaterialIcon id={TRADE_LOOK[id as TradeId]} size={size} />;
@@ -55,7 +55,7 @@ export function MasteryBoard({ player, lang, focus, onPick }: { player: PlayerSt
   const how = isMastery(picked)
     ? ["plate", "leather", "cloth"].includes(picked)
       ? pt ? `Cada peça desse tipo treina a cada vitória; com ${STYLE_PIECES} o treino é completo. Você veste ${piecesOn(player)[picked as Make]} de 4.` : `Each piece of this kind trains with every victory; ${STYLE_PIECES} give the full training. You wear ${piecesOn(player)[picked as Make]} of 4.`
-      : pt ? "Aprende com cada vitória usando isso." : "Learns from each victory with it in hand."
+      : isArm(picked) ? (pt ? "Toda a experiência que você ganha nesta trilha conta aqui. Nas outras trilhas, não." : "All the experience you earn on this trail counts here. On the other trails it does not.") : pt ? "Aprende com cada vitória usando isso." : "Learns from each victory with it in hand."
     : isCraft(picked) ? (pt ? `Treina na oficina: ${CRAFTS[picked].makes.pt}.` : `Trains in the workshop: ${CRAFTS[picked].makes.en}.`)
     : picked === "hunting" ? (pt ? "Treina cumprindo tarefas do Mestre de Caça." : "Trains by doing the Hunt Master's tasks.")
     : picked === "skinning" ? (pt ? "Treina a cada fera derrubada." : "Trains with every beast that falls.")

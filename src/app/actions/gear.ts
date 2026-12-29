@@ -1,9 +1,10 @@
 import { crawl } from "./travel";
 import { dungeonOf } from "../../game/adventure/crawl";
-import { battleOf } from "../../game/battle/state";
+import { battleOf, fighting } from "../../game/battle/state";
 import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, potionWait, removeInventoryItem, slotForItem } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
-import { playBlockedSfx, playHealSfx, playUiSfx } from "../../game/audio/sfx";
+import { readBook } from "../../game/player/scribe";
+import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx } from "../../game/audio/sfx";
 import type { GameState, MaterialId, PlayerState } from "../../game/types";
 import { equipBlock } from "../../game/combat/weapons";
 
@@ -144,6 +145,13 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
   }
   // One bottle at a time, and the finer ones go down sooner.
   const sip = battleOf(prev).sip - Date.now();
+  if (found.item.book) {
+    const read = readBook(prev.player, found.item, fighting(prev), curLang);
+    ctx.spoken = read.message;
+    queueSfx(read.ok ? playSkillUpSfx : playBlockedSfx);
+    if (read.ok) pushCombatFx("heal_sparkles", prev.player.x, prev.player.y, prev.player.x, prev.player.y);
+    return { ...prev, player: read.player, logs: addLog(prev.logs, read.ok ? "loot" : "blocked", read.message), nextLogId: ctx.logId };
+  }
   if (found.item.kind === "consumable" && !found.item.light && sip > 0) {
     ctx.spoken = curLang === "pt" ? "Espere um instante para beber outra." : "Wait a moment before the next one.";
     queueSfx(playBlockedSfx);

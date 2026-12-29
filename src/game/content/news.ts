@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-mastery",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "Maestria: quem fica, fica forte", en: "Mastery: who stays grows strong" },
+    groups: [
+      {
+        title: { pt: "Barra de maestria", en: "The bar of mastery" },
+        lines: {
+          pt: ["Cada trilha tem a sua maestria, de 1 a 100. Toda a experiência que você ganha nela conta. A barra fica logo abaixo da de XP.", "Trocar de trilha continua grátis, mas a maestria não vai junto. Longe do seu nível, você chega a perder 40% do dano e das curas e a apanhar um terço a mais.", "Voltar para a trilha antiga devolve tudo: nada se perde.", "Personagens de antes começam com a maestria no próprio nível, na trilha que estavam usando. As outras duas começam do 1."],
+          en: ["Each trail has a mastery of its own, from 1 to 100. All the experience you earn on it counts. The bar is right under the one for XP.", "Changing trails is still free, but the mastery does not come along. Far from your level, you can lose 40% of your damage and heals and take a third more.", "Going back to the old trail gives it all back: nothing is lost.", "Characters from before begin with a mastery equal to their level, on the trail they were using. The other two begin at 1."],
+        },
+      },
+      {
+        title: { pt: "Armas, escudos e magias", en: "Weapons, shields and spells" },
+        lines: {
+          pt: ["Armas e escudos agora pedem maestria: uma clava de nível 22 só serve para quem tem maestria 22 na trilha.", "As magias da trilha também abrem com a maestria, não mais com o nível.", "Magias novas viram livro: junte o que falta, vá até Tomás, na Oficina, crie o livro e use-o para aprender. Elias ainda vende o livro pronto, mais caro."],
+          en: ["Weapons and shields now ask for mastery: a club of level 22 is only for somebody with mastery 22 on the trail.", "The spells of the trail open with the mastery too, no longer with the level.", "New spells come as a book: gather what is missing, go to Tomás, at the Workshop, make the book and use it to learn. Elias still sells the book ready, for more."],
+        },
+      },
+      {
+        title: { pt: "Asas", en: "Wings" },
+        lines: {
+          pt: ["Tomás também faz asas: quatro pares por classe, com maestria 10, 22, 40 e 70. Dão dano, defesa e velocidade.", "Não pesam e não se perdem ao morrer. Em uma trilha que você ainda não domina, as grandes ficam fechadas."],
+          en: ["Tomás also makes wings: four pairs for each calling, at mastery 10, 22, 40 and 70. They give damage, defence and speed.", "They weigh nothing and are not lost on death. On a trail you have yet to master, the great ones stay folded."],
+        },
+      },
+      {
+        title: { pt: "Consertos", en: "Fixes" },
+        lines: {
+          pt: ["Ao entrar, você volta para onde deixou o personagem, com 8 segundos sem ser notado. Quem saiu de dentro de uma masmorra volta à porta dela; quem morreu, à cidade.", "A coleta AFK mostra também o próximo material de cada ofício e diz o que falta: o nível ou a ferramenta."],
+          en: ["When you enter, you are back where you left the character, unnoticed for 8 seconds. Whoever left from inside a dungeon is back at its door; whoever had died, in the city.", "AFK gathering also shows the next material of each craft and says what is missing: the level or the tool."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-road",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "Mais tempo para cada nível", en: "More time for each level" },

@@ -3,16 +3,18 @@ import { ARTS, FORGED_SLOT, LEGEND_SLOT, PRICE, SOLD_SLOT, SPECIALS, textOf, var
 import { shapeName } from "../battle/look";
 import { hasGateKey, npcName, questById, questParts, questStatus } from "../adventure/story";
 import { ArtIcon } from "../art/spellIcons";
+import { ITEMS } from "../content/data";
+import { bookId } from "../content/books";
 import { goldFromStacks } from "../player/coins";
 import { barOf, keyLabel } from "../player/hotbar";
-import { REAGENTS, REWRITES, recipesFor, rewriteOf, type ReagentId } from "../player/scribe";
+import { REAGENTS, REWRITES, hasBook, recipesFor, rewriteOf, type ReagentId } from "../player/scribe";
 import { grown } from "../battle/arts";
 import { rankOf } from "../battle/state";
 import { SpellNeeds, type Wanted } from "./SpellNeeds";
 import type { Lang, PlayerState } from "../types";
 
 /** The spells of no trail: what Elias sells, what only a quest teaches, and what a character writes by itself. One of each kind sits on a key. */
-export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "wear" | "write") => void }) {
+export function SpecialBook({ player, lang, fighting, inVillage, onSpecial, onRead }: { player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "wear" | "write") => void; onRead: (item: string) => void }) {
   const pt = lang === "pt";
   const gold = goldFromStacks(player.inventory);
   const { owned = [], worn = [] } = player.progress;
@@ -71,7 +73,8 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial }: { 
   };
   const recipes = recipesFor(player.branch);
   const writing = ({ art, level }: Special) => {
-    return needs(art.id, recipes.find(({ id }) => id === art.id)!, level, pt ? "Escrever a magia" : "Write the spell");
+    if (hasBook(player, art.id)) return <button type="button" className="btn btn-primary btn-compact" data-testid={`read-${art.id}`} disabled={fighting} onClick={() => onRead(ITEMS[bookId(art.id)].name)}>{pt ? "Ler o livro e aprender" : "Read the book and learn"}</button>;
+    return needs(art.id, recipes.find(({ id }) => id === art.id)!, level, pt ? "Escrever o livro" : "Write the book");
   };
   /** Written once, it can be written again with the essence of each realm. */
   function again(id: string): ReactNode {

@@ -1,3 +1,4 @@
+import { callingLevel, forceOf, trailName } from "../../game/player/calling";
 import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
@@ -62,6 +63,7 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   if (art.branch && art.branch !== prev.player.branch) return no(ctx, `${art.name} é de outra classe.`, `${art.name} belongs to another calling.`);
   // The spells of a beast come all at once with its body, whatever the level.
   const beastly = prev.player.shape !== undefined && kit(prev.player).some((entry) => entry?.id === id);
+  if (!beastly && art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && callingLevel(prev.player) < opensAt(art)) return no(ctx, `${art.name} abre com maestria ${opensAt(art)} em ${trailName(prev.player, "pt")}. A sua é ${callingLevel(prev.player)}.`, `${art.name} opens at mastery ${opensAt(art)} in ${trailName(prev.player, "en")}. Yours is ${callingLevel(prev.player)}.`);
   if (!beastly && prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
   if (!beastly && art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && !knowsArt(prev.player, art)) return no(ctx, `Você ainda não tem ${art.name}. Crie ou compre em Magias (K), na cidade.`, `You do not have ${art.name} yet. Make it or buy it in Spells (K), in a city.`);
   if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
@@ -88,6 +90,8 @@ export function setArts(ctx: ActionContext, action: ActionOf<"set_arts">): GameS
   const name = STYLES[player.branch][ctx.curLang][trail];
   ctx.spoken = ctx.curLang === "pt" ? `Trilha: ${name}.${left > 0 ? ` Você tem ${left} ${left === 1 ? "ponto" : "pontos"} para usar.` : ""}` : `Trail: ${name}.${left > 0 ? ` You have ${left} ${left === 1 ? "point" : "points"} to use.` : ""}`;
   ctx.spoken += hands;
+  const { damage, hurt } = forceOf(player);
+  if (hurt > 0) ctx.spoken += pt ? ` Maestria ${callingLevel(player)}: você luta com ${damage}% da força e apanha ${hurt}% a mais até ela alcançar o seu nível.` : ` Mastery ${callingLevel(player)}: you fight with ${damage}% of your strength and take ${hurt}% more until it catches up with your level.`;
   ctx.queueSfx(playUiSfx);
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }

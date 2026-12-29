@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { gains, levelsOf, type Gain, type GrowId } from "../player/growth";
+import { armOfTrail } from "../player/mastery";
 import type { Lang, PlayerState } from "../types";
 import { OpeningIcon } from "./GrowthRoad";
 
@@ -9,7 +10,7 @@ export function GrowthToast({ player, who, lang, onOpen }: { player: PlayerState
   const pt = lang === "pt";
   const seen = useRef<{ who: string; levels: Record<string, number> } | null>(null);
   const [queue, setQueue] = useState<Gain[]>([]);
-  const { mastery, trades, crafts, craftXp } = player.progress;
+  const { callings, mastery, trades, crafts, craftXp } = player.progress;
   useEffect(() => {
     const levels = levelsOf(player);
     const before = seen.current;
@@ -21,7 +22,7 @@ export function GrowthToast({ player, who, lang, onOpen }: { player: PlayerState
     if (fresh.length > 0 && fresh.length <= 4) setQueue((now) => [...now.filter((entry) => !fresh.some(({ id }) => id === entry.id)), ...fresh].slice(-4));
     // Only what is made of levels matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [who, lang, mastery, trades, crafts, craftXp, player.skills]);
+  }, [who, lang, callings, mastery, trades, crafts, craftXp, player.skills]);
   const first = queue[0];
   const key = first ? `${first.id}${first.level}` : "";
   useEffect(() => {
@@ -31,7 +32,7 @@ export function GrowthToast({ player, who, lang, onOpen }: { player: PlayerState
   }, [key]);
   if (!first) return null;
   return (
-    <button key={key} type="button" className="growth-toast" data-testid="growth-toast" onClick={() => { setQueue((now) => now.slice(1)); onOpen(first.id.startsWith("skill:") ? null : (first.id as GrowId)); }}>
+    <button key={key} type="button" className="growth-toast" data-testid="growth-toast" onClick={() => { setQueue((now) => now.slice(1)); onOpen(first.id.startsWith("skill:") ? null : first.id.startsWith("calling:") ? armOfTrail(player) : (first.id as GrowId)); }}>
       <strong>{first.name} <b>{first.level}</b></strong>
       <span className="growth-each">{first.each}</span>
       {first.opens.slice(0, 4).map((opening) => <span key={opening.text} className="growth-open"><OpeningIcon opening={opening} size={24} />{pt ? "Novo: " : "New: "}{opening.text}</span>)}

@@ -9,7 +9,8 @@ import { sit } from "./cast/studio";
 export type { Body, Pose };
 
 const characters = new Map<string, HTMLCanvasElement>();
-export function characterSprite(equipment: EquipmentState, facing: Direction, pose: Pose, cape = 0, body: Body = {}): HTMLCanvasElement {
+export function characterSprite(equipment: EquipmentState, facing: Direction, pose: Pose, worn = 0, body: Body = {}): HTMLCanvasElement {
+  const cape = worn % 10;
   if (cast.on) return sit(heroSitting(equipment, facing, pose, cape, body));
   const { head, armor, legs, boots, shield, weapon, amulet } = equipment;
   const key = [head, armor, legs, boots, shield, weapon, amulet].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}|${cape}|${body.branch ?? ""}|${body.girl ? "f" : "m"}`;

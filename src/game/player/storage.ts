@@ -4,6 +4,9 @@ import { at } from "../content/world";
 import { ownsTab } from "./tab";
 import { rearmed, retailor, shielded, twinned } from "./retailor";
 import { keepArts } from "./scribe";
+import { keepCallings } from "./calling";
+import { CALM } from "../battle/state";
+import { CRAWL_LIST, outsideOf } from "../adventure/crawl";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
 import { createProgress, sanitizeProgress } from "./progress";
@@ -11,7 +14,7 @@ import { toNewWorld } from "../adventure/explore";
 import { convertCoinStacks, ensureBackpackCoins, goldFromStacks } from "./coins";
 import { ITEMS, TILE_GRID, VOCATIONS, createInitialQuests } from "../content/data";
 import { statsForLevel } from "./death";
-import { createInitialState, unequipBerserkerShield, isWalkable } from "../helpers";
+import { createInitialState, getZoneAt, unequipBerserkerShield, isWalkable } from "../helpers";
 import { ensureGuardianClub, unequipIllegalWeapon } from "../combat/weapons";
 import { migrateBranchId, migrateVocationId } from "../combat/vocations";
 import type { LightState,
@@ -95,6 +98,8 @@ export interface SavedProfile {
   learnedSpells: string[];
   quests: SavedQuest[];
   progress: ProgressState;
+  /** Where the character stood, and on which map. Without it, or if the map has changed, the day begins at home. */
+  place?: { x: number; y: number; map: string };
   light?: LightState | null;
   /** Turns left for each spell, so that reloading the page is no shortcut. */
   cooldowns?: Record<string, number>;
@@ -442,11 +447,31 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     learnedSpells: inShape(branch, raw.progress, sanitizeLearnedSpells(wasSniper ? sniperSpells(raw.learnedSpells) : branch === "curse" ? curseSpells(raw.learnedSpells) : raw.learnedSpells)),
     quests: serializeQuests(deserializeQuests(raw.quests)),
     progress: sanitizeProgress(raw.progress),
+    ...(sanitizePlace(raw.place) ? { place: sanitizePlace(raw.place) } : {}),
     light: sanitizeLight(raw.light),
     cooldowns: sanitizeCooldowns(raw.cooldowns),
     gearApart: true,
   };
 }
+
+/** The shape of the land: a place is only worth something on the map it was written on. */
+const MAP_MARK = `${SEASON}:${TILE_GRID[0].length}x${TILE_GRID.length}`;
+let inside: Set<string> | null = null;
+/** The floors of the dungeons with a key: nobody begins the day locked in one. */
+const isInside = (x: number, y: number): boolean => (inside ??= new Set(CRAWL_LIST.map((def) => getZoneAt(def.inside.x, def.inside.y)))).has(getZoneAt(x, y));
+function sanitizePlace(raw: unknown): SavedProfile["place"] | undefined {
+  const { x, y, map } = (raw && typeof raw === "object" ? raw : {}) as { x?: number; y?: number; map?: string };
+  if (map !== MAP_MARK || !Number.isInteger(x) || !Number.isInteger(y)) return undefined;
+  const tile = TILE_GRID[y!]?.[x!];
+  if (tile === undefined || !isWalkable(tile) || isInside(x!, y!)) return undefined;
+  return { x: x!, y: y!, map };
+}
+/** Where the character is to be found next time: here, or at the door of the dungeon it is in. Whoever is dead wakes up at home. */
+function placeOf(player: GameState["player"]): SavedProfile["place"] | undefined {
+  return player.dead ? undefined : sanitizePlace({ ...(player.run ? outsideOf(player) : { x: player.x, y: player.y }), map: MAP_MARK });
+}
+/** Nothing notices whoever has just arrived for this long. */
+const ARRIVING_MS = 8000;
 
 const LONGEST_WAIT = 20;
 function sanitizeCooldowns(raw: unknown): Record<string, number> {
@@ -476,6 +501,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     learnedSpells: sanitizeLearnedSpells(state.player.learnedSpells),
     quests: serializeQuests(state.quests),
     progress: sanitizeProgress(state.player.progress),
+    ...(placeOf(state.player) ? { place: placeOf(state.player) } : {}),
     light: sanitizeLight(state.player.light),
     cooldowns: sanitizeCooldowns(state.effects.cooldowns),
     gearApart: true,
@@ -635,7 +661,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     equippedWeapon: restored.equipment.weapon,
     equippedRing: restored.ring,
     dead: false,
-    ...homeOf({ progress: sanitizeProgress(profile.progress) }).start,
+    ...(profile.place ? { x: profile.place.x, y: profile.place.y } : homeOf({ progress: sanitizeProgress(profile.progress) }).start),
     skills: sanitizeSkills(profile.skills),
     learnedSpells: sanitizeLearnedSpells(profile.learnedSpells),
     progress: toNewWorld(sanitizeProgress(profile.progress)),
@@ -652,10 +678,11 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     hunt: profile.hunt,
     huntReport: profile.huntReport,
     gravestones: deserializeGravestones(profile.gravestones),
+    ...(profile.place ? { battle: { ...CALM, buffs: { hide: Date.now() + ARRIVING_MS } } } : {}),
     effects: { ...fresh.effects, cooldowns: sanitizeCooldowns(profile.cooldowns) },
     quests: deserializeQuests(profile.quests),
     player: (() => {
-      const ready = keepArts(shielded(twinned(retailor(ensureGuardianClub(cleaned.player)))));
+      const ready = keepCallings(keepArts(shielded(twinned(retailor(ensureGuardianClub(cleaned.player))))));
       return { ...ready, gold: goldFromStacks(ready.inventory) };
     })(),
   };

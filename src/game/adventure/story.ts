@@ -1,3 +1,4 @@
+import { trainCalling } from "../player/calling";
 import { pieceFor } from "../player/prizes";
 import { REALMS, payAt } from "../content/realms";
 import { potionFor } from "../content/realmGear";
@@ -769,8 +770,9 @@ export function npcMark(player: PlayerState, npcId: NpcId): "?" | "!" | null {
 // ---------------------------------------------------------------- taking and delivering
 
 /** Experience from anything that is not a fight, with the same level-ups as a victory. */
-export function gainXp(player: PlayerState, amount: number, lang: Lang): { player: PlayerState; lines: string[] } {
-  let next = { ...player, xp: player.xp + amount };
+export function gainXp(player: PlayerState, amount: number, lang: Lang, teaches = true): { player: PlayerState; lines: string[] } {
+  const taught = teaches ? trainCalling(player, amount) : player;
+  let next = { ...taught, xp: player.xp + amount };
   const lines: string[] = [];
   while (next.xp >= next.nextXp && next.level < MAX_LEVEL) {
     const level = next.level + 1;
