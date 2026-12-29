@@ -91,6 +91,8 @@ function shieldArm(shield: ItemDef): ItemDef {
 /** What the character strikes with: the weapon in hand, or the shield. */
 export const armOf = (player: PlayerState): ItemDef | null => (wayOf(player)?.id === "counter" && player.equipment.shield ? shieldArm(player.equipment.shield) : player.equippedWeapon ?? null);
 
+/** The club stuns, weakens and cracks the guard, and whoever holds it hardly bleeds: its blows are the price of it. */
+const CLUB_ARM = 0.76;
 const strengths = new WeakMap<PlayerState, number>();
 /** One second of plain work. */
 export function unitOf(player: PlayerState): number {
@@ -100,7 +102,8 @@ export function unitOf(player: PlayerState): number {
     const strength = spellPowerBonus(player, weapon) + ((weapon?.minDmg ?? 1) + (weapon?.maxDmg ?? 3)) / 2;
     const ratio = Math.min(2, Math.max(0.3, strength / (between(DRESSED[player.branch], player.level) + (player.branch === "guardian" && weapon?.weaponFamily === "sword" ? between(USUAL.blade, player.level) - between(USUAL.club, player.level) : 0))));
     // A guardian with a sword hits for more than one with a club, and still for less than whoever lives by it.
-    const guard = wayOf(player)?.id === "oath" ? 0.85 : 1;
+    const way = wayOf(player)?.id;
+    const guard = way === "oath" ? 0.85 : way === "stagger" ? CLUB_ARM : 1;
     unit = guard * (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
     strengths.set(player, unit);
   }

@@ -26,8 +26,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Equilíbrio", en: "Balance" },
         lines: {
-          pt: ["Mais dano: Fogo, Praga, a luz do Curandeiro (Luz) e a primeira magia do Pacto.", "O Lobisomem bate um pouco menos: 15% a mais, no lugar de 30%.", "Os monstros dos níveis 1 e 2 batem mais fraco. Dois ao mesmo tempo não são mais uma sentença."],
-          en: ["More damage: Fire, Plague, the light of the Healer (Light) and the first spell of the Pact.", "The Werewolf hits a little less: 15% more, instead of 30%.", "The monsters of levels 1 and 2 hit softer. Two at a time are no longer a sentence."],
+          pt: ["Mais dano: Fogo, Praga, a luz do Curandeiro (Luz) e a primeira magia do Pacto.", "O Lobisomem bate um pouco menos: 15% a mais, no lugar de 30%.", "A Clava do Guardião causa menos dano. A defesa e o atordoamento continuam iguais.", "Os monstros dos níveis 1 e 2 batem mais fraco. Dois ao mesmo tempo não são mais uma sentença."],
+          en: ["More damage: Fire, Plague, the light of the Healer (Light) and the first spell of the Pact.", "The Werewolf hits a little less: 15% more, instead of 30%.", "The Club of the Guardian does less damage. Its defence and its stuns stay the same.", "The monsters of levels 1 and 2 hit softer. Two at a time are no longer a sentence."],
         },
       },
       {
