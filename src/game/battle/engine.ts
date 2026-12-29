@@ -1,4 +1,5 @@
 import { daylight } from "../player/light";
+import { DARK, NIGHT, inTheDark, nightHunt } from "../player/night";
 import { realmOfZone } from "../content/realms";
 import { ACT_AT, ACT_MS, ACT_WORDS, CHANT_SHARE, LAST_ACT_FROM, SHELL_BLOWS, actAt } from "./acts";
 import { GIFTS_OF, GIFT_MS, SPOKEN_DOTS, dotsOf } from "./gifts";
@@ -17,7 +18,7 @@ import { stepMs } from "../player/pace";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { FORMS, ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type GiftKind } from "./arts";
 import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf } from "./might";
-import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
+import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, petGrowth, petStage, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { CRIT, holdOf, OFF_HAND, wayOf, type Grip, type WayId } from "./ways";
 import { stunChance } from "../combat/vocations";
 import { lineOf, natureOf } from "./temper";
@@ -64,7 +65,7 @@ export interface Env {
 export const TURN = 2000;
 export const BREATH = TURN;
 /** With one spell a turn, each has to weigh more than when they came every second. */
-const SPELL_WEIGHT = 1.85;
+export const SPELL_WEIGHT = 1.85;
 /** Monsters are quicker on their feet at high levels and spend less time walking, so each blow is lighter. */
 const FOE_WEIGHT = 0.73;
 /** Allies at the same time. */
@@ -83,7 +84,7 @@ const KIN = 0.07;
 const MOST_PETS = 4;
 /** They fight beside their master, not instead of him. */
 const PET_WORK = 0.78;
-const petHealth = (player: PlayerState, look: string, share = 1): number => Math.round(player.maxHp * (BODIES[look] ?? 0.4) * share * (1 + perkSum(player, "stay") / 100));
+const petHealth = (player: PlayerState, look: string, share = 1): number => Math.round(player.maxHp * (BODIES[look] ?? 0.4) * share * petGrowth(player).life * (1 + perkSum(player, "stay") / 100));
 const FORGET = 8000;
 /** The most health one can steal in a turn. */
 const SIPS = 0.08;
@@ -196,7 +197,7 @@ class Round {
     const act = mind.act;
     const crust = act?.kind === "shell" ? 0.2 : act?.kind === "brood" && this.brood(uid) > 0 ? 0.25 : act?.kind === "open" ? 1.4 : 1;
     if (act?.kind === "shell" && !venom) act.left -= 1;
-    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1))));
+    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1) * (inTheDark(this.p, this.now) ? DARK.gives : 1) / (nightHunt(this.p, this.now) ? NIGHT.hide : 1))));
     const hp = Math.max(0, monster.hp - much);
     this.number(monster, crit ? `${much}!` : much, plain ? "#ffd9a0" : COLORS[element], crit ? "crit" : ally ? "pet" : venom ? "venom" : guard < 1 ? "miss" : "hit");
     this.set(uid, { hp });
@@ -423,6 +424,8 @@ class Round {
     }
     const element = trick?.magic ? tpl?.magic?.element : undefined;
     let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(monster ? levelOf(monster) : tpl.level) : foeArm(monster ? levelOf(monster) : tpl?.level ?? 1)) * (monster ? strengthOf(monster) : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
+    if (uid && inTheDark(p, now)) much *= DARK.takes;
+    if (uid && nightHunt(p, now)) much *= NIGHT.atk;
     if (uid && this.ails(uid, "weak")) much *= 0.65;
     if (monster && natureOf(monster.templateId).has("rage") && monster.hp < monster.maxHp * 0.4) much *= 1.3;
     if (monster && !tpl?.boss && hasRule(p, "fury") && monster.hp < monster.maxHp * 0.4) much *= 1.4;
@@ -765,8 +768,12 @@ function own(r: Round, art: Art, focus?: string): void {
   if (fx.form) {
     const staff = fx.form === "wolf" && r.way === "beast" ? r.p.equippedWeapon?.beast : undefined;
     const marks = staff ? r.marks() : 0;
-    r.b.form = { id: staff ?? fx.form, until: r.now + (staff ? 7 + marks * 1.5 : fx.lasts ?? 10) * 1000 * longer(r), ...(marks > 0 ? { more: marks * 0.05 } : {}) };
+    r.b.form = { id: staff ?? fx.form, until: r.now + (staff ? 20 + marks * 3 : fx.lasts ?? 20) * 1000 * longer(r), ...(marks > 0 ? { more: marks * 0.05 } : {}) };
+    // Every spell of the new body is ready at once.
+    r.b.ready = Object.fromEntries(Object.entries(r.b.ready).filter(([id]) => !id.startsWith("beast_")));
+    r.hero({ shape: r.b.form.id });
     if (staff) { r.b.way = { n: 0, until: 0, since: r.now, x: 0, y: 0 }; r.number(r.p, FORMS[staff].names[r.env.lang], "#ffa85a"); } r.tell({ kind: "burst", x: r.p.x, y: r.p.y, element: "earth", color: art.color, size: 2 }); }
+  if (fx.human) { r.b.form = undefined; r.b.bites = 0; r.hero({ shape: undefined }); r.tell({ kind: "burst", x: r.p.x, y: r.p.y, element: "earth", color: art.color, size: 2 }); }
   if (fx.vow) r.b.vow = { until: r.now + fx.vow * 1000, hurt: 0 };
   if (fx.rewind) { const best = Math.max(r.p.hp, ...(r.b.past ?? [])); const got = best - r.p.hp; if (got > 0) r.hero({ hp: Math.min(r.p.maxHp, best) }); r.number(r.p, Math.max(0, got), "#6fe08a", "heal"); }
   if (fx.renew) r.b.ready = Object.fromEntries(Object.entries(r.b.ready).filter(([id]) => ARTS[id]?.slot > HEAL_SLOT));
@@ -785,7 +792,9 @@ const manaOf = (p: PlayerState): number => Math.round((Object.values(p.equipment
 const quiet = (b: Battle, now: number) => Object.keys(b.foes).length === 0 && b.zones.length === 0 && b.coming.length === 0 && !b.wanted && !b.chase && !lasts(b.buffs.regen, now) && !lasts(b.buffs.flow, now) && !b.dot;
 
 /** Everything that happened since the last time: some ten times a second. Returns the same state when nothing did. */
-export function pulse(prev: GameState, now: number, env: Env): { state: GameState; out: Happening[] } {
+export function pulse(before: GameState, now: number, env: Env): { state: GameState; out: Happening[] } {
+  // The body wears off, and the bar goes back to what it was.
+  const prev = before.player.shape && !formOf(battleOf(before), now) ? { ...before, player: { ...before.player, shape: undefined } } : before;
   const { player } = prev;
   const b0 = battleOf(prev);
   if (player.dead || prev.hunt || player.progress.toil) return { state: prev, out: [] };
@@ -1086,7 +1095,13 @@ function runPet(r: Round, pet: Pet): void {
     pet.bit = { at: now, x: foe.x, y: foe.y };
     const leaps = (pet.leap ?? 0) > now;
     pet.leap = undefined;
-    r.strike(foe.uid, art, (leaps ? 2 : 1) * (pet.young ? YOUNG : 1));
+    const stage = petStage(r.p);
+    const bite = (leaps ? 2 : 1) * (pet.young ? YOUNG : 1) * petGrowth(r.p).bite;
+    pet.bites = ((pet.bites ?? 0) + 1) % 3;
+    r.strike(foe.uid, art, bite);
+    if (stage >= 1) { const mind = r.b.foes[foe.uid]; if (mind) mind.dot = { until: now + 3200, next: mind.dot?.next ?? now + 1000, each: Math.max(mind.dot?.each ?? 0, unitOf(r.p) * 0.08), color: "#ff6a5a" }; }
+    if (stage >= 2 && pet.bites === 0) { r.tell({ kind: "ground", shape: "around", x: pet.x, y: pet.y, reach: 2, angle: 0, color: "#e8b87a", ms: 240 }); for (const m of r.around(pet, 2.2)) if (m.uid !== foe.uid && r.b.foes[m.uid]) r.strike(m.uid, art, bite * 0.7); }
+    if (stage >= 3) r.gulp(r.p.maxHp * 0.01);
     // A bear holds what it bites.
     if (pet.look === "bear" || pet.look === "quarry_golem") lure(r, foe, pet, 4500, 1);
     // The others are bitten back now and then, and the great ones are harder to fool.

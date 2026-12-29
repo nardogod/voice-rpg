@@ -2958,3 +2958,10 @@ input {
 .first-steps.is-small { font-size: 11.5px; padding: 6px 8px; gap: 4px; width: 236px; pointer-events: auto; }
 .first-steps.is-small .prize-row { font-size: 11px; }
 .goal-text .goal-prize { color: #ffd84a; }
+
+.art-changes { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 12.5px; line-height: 1.4; color: #cdd8ea; }
+.art-changes > b { flex: 1 0 100%; color: #9fb4d0; font-weight: 600; }
+.art-changes s { text-decoration: none; opacity: 0.75; }
+.art-changes strong { color: #7be08a; font-size: inherit; }
+.art-changes.is-done { padding: 5px 8px; border-left: 3px solid #7be08a; background: rgba(70, 170, 90, 0.16); }
+.art-changes.is-done > b { color: #7be08a; }

@@ -56,7 +56,7 @@ export const VARIANTS: Art[] = Object.entries(SOLD).flatMap(([base, rows], pick)
 const FORGED_ROWS: Record<BranchId, [Row, Row, Row]> = {
   guardian: [
     ["Juramento", "self", 0, 0, 40, { vow: 5, shield: 5 }, "#ffd98a", "holy", "Por 5 segundos você sofre metade. No fim, tudo o que doeu volta em dobro contra quem está em volta.", "For 5 seconds you take half. Then all that hurt goes back twofold to whoever is around."],
-    ["Golias", "self", 0, 0, 70, { form: "colossus", lasts: 14, heal: 0.2 }, "#c8b8a0", "earth", "Você vira pedra viva por 14 segundos: sofre a metade e cada soco pega três.", "You become living stone for 14 seconds: you take half, and each punch catches several."],
+    ["Golias", "self", 0, 0, 70, { form: "colossus", lasts: 22, heal: 0.2 }, "#c8b8a0", "earth", "Você vira pedra viva por 22 segundos, com golpes próprios: sofre a metade e cada soco pega três.", "You become living stone for 22 seconds, with blows of its own: you take half, and each punch catches several."],
     ["Cidadela", "zone", 4.6, 0.7, 80, { hold: 9, guard: 1, bless: 1.6, stun: 0.35, glory: 1 }, "#fff0b8", "holy", "Um castelo de luz por 9 segundos. Dentro dele o grupo se cura e bate mais, e inimigo não anda direito.", "A castle of light for 9 seconds. Inside, the party heals and hits harder, and no foe walks straight."],
   ],
   berserker: [

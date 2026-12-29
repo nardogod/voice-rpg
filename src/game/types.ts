@@ -800,6 +800,8 @@ export interface PlayerState {
   shieldTurns: number;
   /** Grey life above full health. It is never saved. See overheal.ts. */
   overheal?: number;
+  /** The body worn for the moment, whose spells take the bar (battle/beastArts.ts). Never saved. */
+  shape?: string;
   dead: boolean;
   inventory: InventoryEntry[];
   skills: SkillsState;

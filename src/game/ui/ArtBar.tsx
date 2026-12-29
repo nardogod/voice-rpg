@@ -33,6 +33,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
         const key = KEYS[slot] ?? String(slot + 1);
         // The two rare places only show once there is something to put there.
         if (!art && slot > HEAL_SLOT) return null;
+        if (!art && game.player.shape) return <span key={slot} className="art-slot is-shut"><kbd>{key}</kbd></span>;
         if (!art) return <span key={slot} className="art-slot is-shut"><kbd>{key}</kbd><small>{pt ? "Nível" : "Level"} {OPENS[PLACES[slot]]}</small></span>;
         const cost = Math.max(1, Math.round(game.player.maxMana * PRICE[art.slot]));
         const rest = Math.max(0, (ready[art.id] ?? 0) - now);

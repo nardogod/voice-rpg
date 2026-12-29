@@ -22,7 +22,7 @@ const CELL = 8;
 type Rgb = [number, number, number];
 const NOON: Rgb = [255, 253, 246];
 const DUSK: Rgb = [255, 172, 128];
-const MIDNIGHT: Rgb = [108, 124, 192];
+const MIDNIGHT: Rgb = [40, 48, 88];
 /** The other side has no hours: it is always just after the sun went. */
 const BEYOND: Rgb = [196, 176, 236];
 /** A town under low cloud: grey by day, so its lamps are never put out. */
@@ -30,7 +30,7 @@ const OVERCAST: Rgb = [170, 170, 178];
 let grim: (x: number, y: number) => { cloud: number; lamps: boolean } | null = () => null;
 /** Who says where the land is grim. Only the 2.5D picture asks for it. */
 export function showGrim(where: typeof grim): void { grim = where; }
-const CAVERN: Rgb = [122, 110, 156];
+const CAVERN: Rgb = [58, 52, 80];
 
 const blend = (a: Rgb, b: Rgb, t: number) => a.map((value, i) => Math.round(value + (b[i] - value) * t)) as Rgb;
 

@@ -88,7 +88,7 @@ export function castNew(m: Magic, art: Art, x: number, z: number, to: Vec | null
     case "naturalist_70": m.quake(0.45); shapes.mark("vines", x, z, reach * 1.1, "#6ac24a", 3.4, { from: 0.04, power: 1.3 }); shapes.spikes(x, z, reach, 90, "#3f8a34", 3, { dark: true, high: 1.7, lean: 0.3, delay: (far) => far * 0.08 }); for (let i = 0; i < 3; i += 1) shapes.after(i * 0.12, () => shapes.ring(x, z, reach * (0.5 + i * 0.25), "#a8e060", 0.6, 1.4)); spread(26, reach, 0.5, (px, pz) => m.spray({ look: "petal", n: 5, at: [px, 0.6, pz], up: 2, out: 0.8, fall: 1.6, life: 1.4, size: 0.3, spin: 5, color: "#ffc0d8", color2: "#ff5a8a" })); break;
     case "naturalist_72": m.quake(0.3); shapes.mark("vines", x, z, 2.6, "#e8b87a", 2, { spin: 0.5 }); shapes.beam(x, z, 2.6, 7, "#ffd8a0", 0.9, 1); m.dust(x, z, 30, 2.2); spray("leaf", 60, { wide: 1.8, up: 3, swirl: 6, life: 1.2, size: 0.34, spin: 6, color: "#e8d08a", color2: "#8a5a2c", solid: true }); break;
     // A body gives way to another: smoke, runes, and the colour of the beast.
-    case "naturalist_41": case "naturalist_21": case "naturalist_61": case "naturalist_71": {
+    case "beast_human": case "naturalist_41": case "naturalist_21": case "naturalist_61": case "naturalist_71": {
       const grand = art.slot === 7;
       m.quake(grand ? 0.45 : 0.15);
       spray("smoke", grand ? 70 : 34, { wide: 0.7, out: 1.2, up: 1.2, swirl: 5, life: 0.9, size: 1.3, to: 1.7, color: grand ? "#2a1838" : "#4a5a3a", solid: true });

@@ -2,6 +2,7 @@ import { nearestTarget } from "../../game/battle/engine";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CrawlBar } from "../../game/ui/CrawlBar";
 import { GatherBar } from "../../game/ui/GatherBar";
+import { firstStep } from "../../game/player/firstSteps";
 import { FirstSteps } from "../../game/ui/FirstSteps";
 import { GoalCard } from "../../game/ui/Journey";
 import { HuntCard } from "../../game/ui/DungeonWindow";
@@ -283,7 +284,7 @@ export function HandScreen({ app }: { app: App }) {
       <div className="hand-left">
         <Plate app={app} />
         {fight ? null : <FirstSteps player={game.player} lang={lang} small onDone={() => runAction({ type: "first_step" })} onSkip={() => runAction({ type: "first_step", skip: true })} onOpen={(door) => app.openStep(door)} />}
-        {fight ? null : <GoalCard player={player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />}
+        {fight || firstStep(game.player) ? null : <GoalCard player={player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />}
       </div>
       <div className="hand-mid">
         {fight ? <SituationBar app={app} /> : null}

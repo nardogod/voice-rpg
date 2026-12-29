@@ -158,6 +158,7 @@ export class World3 {
     if (body && (body.key !== plan.key || (body.fallen >= 0 && !look.down))) { this.scene.remove(body.group); body.drop(); body = undefined; }
     if (!body) { body = new Body3(plan); this.bodies.set(look.key, body); this.scene.add(body.group); }
     body.stamp = this.frame;
+    body.group.scale.setScalar(look.size ?? 1);
     if (look.down) { body.fall(Math.min(dt, Math.max(0, 1.7 - body.fallen))); return; }
     body.step({ x: look.x, y: look.y, face: look.face ?? null, strike: look.strike ?? -1, cast: look.cast, flash: look.flash ?? 0, gold: Boolean(look.gold), alpha: look.alpha ?? 1, lift: look.lift }, dt);
   }

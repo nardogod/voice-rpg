@@ -35,7 +35,7 @@ export function armourOf(player: PlayerState): number {
   return between(BARE, player.level) ** Math.max(-0.5, 1 - share) * (1 - Math.min(40, perkSum(player, "guard") * 1.6) / 100);
 }
 /** How much of a hit each calling feels, dressed alike: plate stops most, leather little, cloth nothing. Measured with scripts/test-battle.ts. */
-export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 1.3, elemental: 1.4, curse: 1.4, classic: 1.4, naturalist: 1.3, assassin: 1.08, hunter: 1.1 };
+export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 1.2, elemental: 1.4, curse: 1.4, classic: 1.4, naturalist: 1.3, assassin: 1, hunter: 1 };
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1.1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */

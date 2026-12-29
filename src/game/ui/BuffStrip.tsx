@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SpellIcon } from "../art/spellIcons";
 import { FORMS } from "../battle/arts";
+import { inTheDark, nightHunt } from "../player/night";
 import { battleOf } from "../battle/state";
 import type { GameState, Lang } from "../types";
 
@@ -22,6 +23,8 @@ export function buffsOf(game: GameState, now = Date.now()): Buff[] {
       ["haste", b.haste, "quick_hands", "Mais rápido", "Faster"], ["undying", b.undying, "last_breath", "Não morre", "Cannot die"], ["regen", b.regen, "renew", "Regeneração", "Regeneration"],
       ["hide", b.hide, "vanish", "Escondido", "Hidden"], ["next", b.next, "steady_aim", "Próximo golpe forte", "Next blow is heavy"],
     ], now),
+    ...(inTheDark(game.player, now) ? [{ id: "dark", icon: "blind", pt: "No escuro: você bate 30% menos e sofre 25% mais. Acenda uma tocha ou use Utevo Lux", en: "In the dark: you hit 30% less and take 25% more. Light a torch or cast Utevo Lux", left: "!", bad: true }] : []),
+    ...(nightHunt(game.player, now) ? [{ id: "night", icon: "vanish", pt: "Noite: monstros 20% mais fortes, e valem 35% mais XP", en: "Night: monsters 20% stronger, and worth 35% more XP", left: "XP+" }] : []),
     ...(light && light.until > now ? [{ id: "light", icon: "utevo_lux", pt: "Luz", en: "Light", left: `${Math.ceil((light.until - now) / 60_000)}m` }] : []),
     ...rows([
       ["dot", dot?.until, "poison", "Ferido", "Wounded", true], ["root", c.root, "shackles", "Preso", "Caught", true], ["slow", c.slow, "frostbite", "Lento", "Slowed", true],

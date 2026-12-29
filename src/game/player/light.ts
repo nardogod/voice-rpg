@@ -31,7 +31,7 @@ export const isUnderground = (tile: TileType) => UNDERGROUND.includes(tile);
 
 /** How well one can see on a tile that no lamp reaches, from 0 to 1. */
 export function ambientLight(tile: TileType, now: number): number {
-  return isUnderground(tile) ? 0.3 : 0.32 + 0.68 * daylight(now);
+  return isUnderground(tile) ? 0.2 : 0.14 + 0.86 * daylight(now);
 }
 
 export const DARK_BELOW = 0.55;

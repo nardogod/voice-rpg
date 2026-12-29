@@ -9,6 +9,12 @@ import { BEAST_IDS } from "../src/game/content/twins.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";
 import type { BranchId, GameState } from "../src/game/types.ts";
 import { twinned } from "../src/game/player/retailor.ts";
+import { BEAST_ARTS, BEAST_ICONS, HUMAN } from "../src/game/battle/beastArts.ts";
+import { canCast, fresh, kit, petGrowth, petStage } from "../src/game/battle/state.ts";
+import { barOf, stavesAtHand } from "../src/game/player/hotbar.ts";
+import { PAINTED } from "../src/game/art/artIcons.ts";
+import { hearArt } from "../src/game/voice/hearArt.ts";
+import { soundKey } from "../src/game/voice/powerWords.ts";
 import { hero } from "./balance-sim.ts";
 import { FIELD } from "./battle-sim.ts";
 
@@ -35,7 +41,7 @@ for (const beast of BEAST_IDS) {
   const marks = wayMarks(s, 10_000)?.n ?? 0;
   const turned = cast(s, "naturalist_41", 10_000, env);
   const form = battleOf(turned.state).form;
-  check(marks >= 3 && form?.id === beast && form.until - 10_000 > 11_000 && (form.more ?? 0) >= 0.15 && wayMarks(turned.state, 10_050)?.n === 0, `${beast}: the marks are spent on its body`, [marks, form]);
+  check(marks >= 3 && form?.id === beast && form.until - 10_000 >= 29_000 && (form.more ?? 0) >= 0.15 && wayMarks(turned.state, 10_050)?.n === 0, `${beast}: the marks are spent on its body`, [marks, form]);
   const bit = run(turned.state, 8000, 10_050);
   const mind = battleOf(bit.s).foes.f0;
   if (FORMS[beast].third === "maul") check((mind?.stun ?? 0) > 10_050, "the bear stuns");
@@ -49,6 +55,37 @@ const woken = aimAt(scene("naturalist", 0, "ancient_rod"), "f1", 1000, env).stat
 const seeds = run(run(woken, 2500).s.monsters.length ? aimAt((() => { let s = woken; for (let now = 1000; now < 3000; now += 100) s = pulse(s, now, env).state; return s; })(), "f0", 3000, env).state : woken, 9000, 3000);
 const before = 8_999_990;
 check((battleOf(seeds.s).foes.f0?.root ?? 0) > 1000 && seeds.s.monsters[1].hp < before - 60, "three seeds bloom, and hurt whoever stands near");
+
+// Another body, another bar
+for (const [form, spell] of [["werewolf", "naturalist_41"], ["bear", "naturalist_41"], ["panther", "naturalist_41"], ["ent", "naturalist_41"], ["stag", "naturalist_61"], ["chimera", "naturalist_71"]] as const) {
+  const base = scene("naturalist", 1, `ancient_${form === "stag" || form === "chimera" ? "bear" : form}_staff`);
+  const human = kit(base.player).map((art) => art?.id ?? "").join();
+  const turned = cast(aimAt(base, "f0", 1000, env).state, spell, 1000, env).state;
+  const bar = kit(turned.player);
+  const own = bar.filter((art) => art?.id.startsWith("beast_") && art.id !== HUMAN);
+  check(own.length >= 3 && own.every((art) => art!.id.includes(form)) && bar[7]?.id === HUMAN && bar[8]?.id === "vita" && !canCast(turned.player, "naturalist_01"), `${form}: its spells take the bar`, bar.map((art) => art?.id));
+  const idle = own.filter((art) => { const out = cast({ ...turned, battle: { ...battleOf(turned), breath: 0 } }, art!.id, 1500, env); return !out.ok; });
+  check(idle.length === 0, `${form}: all of them open and ready`, idle.map((art) => art?.id));
+  const back = cast(turned, HUMAN, 2000, env).state;
+  check(!back.player.shape && kit(back.player).map((art) => art?.id ?? "").join() === human && battleOf(back).form === undefined, `${form}: and back by one's own will`);
+  const over = pulse(turned, 1000 + 60_000, env).state;
+  check(!over.player.shape && kit(over.player).map((art) => art?.id ?? "").join() === human, `${form}: or when the time is over`);
+}
+check(BEAST_ARTS.every((art) => PAINTED.includes(BEAST_ICONS[art.id])) && new Set(BEAST_ARTS.map(({ name }) => soundKey(name))).size === BEAST_ARTS.length && BEAST_ARTS.every((art) => hearArt(art.name, "naturalist")?.id === art.id), "each has a picture, and can be said", BEAST_ARTS.filter((art) => !PAINTED.includes(BEAST_ICONS[art.id]) || hearArt(art.name, "naturalist")?.id !== art.id).map((art) => art.name));
+{
+  const p = scene("naturalist", 1, "ancient_bear_staff").player;
+  const many = { ...p, inventory: ["ancient_ent_staff", "wolf_ent_staff", "ancient_panther_staff"].map((id) => ({ item: ITEMS[id], qty: 1 })) };
+  check(stavesAtHand(many).map(({ id }) => id).join() === "ancient_ent_staff,ancient_panther_staff" && barOf(many).slots.includes("staff:ent") && barOf(p).slots.every((entry) => !entry?.startsWith("staff:")), "the other staves wait on the bar", barOf(many).slots);
+}
+
+// Beasts that grow with their master
+{
+  const packAt = (level: number) => { const base = scene("naturalist", 2, "ancient_rod"); const player = { ...base.player, level }; let w = aimAt({ ...base, player }, "f1", 0, env).state; for (let now = 0; now < 900; now += 100) w = pulse(w, now, env).state; w = { ...w, battle: { ...battleOf(w), foes: { ...battleOf(w).foes, f1: battleOf(w).foes.f1 ?? fresh(900) } }, monsters: w.monsters.map((m) => ({ ...m, hp: 9e6 })) }; let s = cast(aimAt(w, "f0", 900, env).state, "naturalist_32", 1000, env).state; const { maxHp } = battleOf(s).pets[0]; for (let now = 1100; now < 6000; now += 100) s = pulse(s, now, env).state; return { maxHp, bled: Boolean(battleOf(s).foes.f0?.dot), beside: 9e6 - s.monsters[1].hp, stage: petStage(player) }; };
+  const [young, grown, alpha, old] = [12, 20, 35, 60].map(packAt);
+  check(young.maxHp < grown.maxHp && grown.maxHp < alpha.maxHp && alpha.maxHp < old.maxHp && [young, grown, alpha, old].map(({ stage }) => stage).join() === "0,1,2,3", "health and habits come with the levels", [young, grown, alpha, old]);
+  check(!young.bled && grown.bled && alpha.beside > grown.beside, "at fifteen the bite bleeds, at thirty it catches those around", [young, grown, alpha]);
+  check(petGrowth({ branch: "naturalist", level: 40 }).bite > 1.25 && petGrowth({ branch: "curse", level: 40 }).bite === 1, "only the Naturalist raises them");
+}
 
 // The bows
 const long = scene("hunter", 0, "ancient_bow").player, short = scene("hunter", 2, "ancient_shortbow").player;

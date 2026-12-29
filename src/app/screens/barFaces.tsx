@@ -1,3 +1,5 @@
+import { BEASTS } from "../../game/content/twins";
+import { BEST_FOR } from "../../game/battle/beastArts";
 import { trailArts } from "../../game/battle/arts";
 import { trailOf } from "../../game/battle/state";
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,7 +16,7 @@ import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/co
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
 import { PARTY_SPELLS } from "../../game/content/partySpells";
 import { inventoryQty, potionWait, quickPotion } from "../../game/helpers";
-import { artOf } from "../../game/player/hotbar";
+import { artOf, stavesAtHand } from "../../game/player/hotbar";
 import { activeLight, minutesLeft } from "../../game/player/light";
 import { POWER_WORDS, wordsFor } from "../../game/voice/powerWords";
 import { mouseSpot } from "../pointer";
@@ -52,6 +54,7 @@ export function useFaces(app: App) {
     if (kind === "art" || kind === "rare") {
       const art = artOf(player, entry);
       const due = kind === "art" ? trailArts(player.branch, trailOf(player))[Number(id)] : undefined;
+      if (!art && player.shape) return { name: "", icon: null, hint: [pt ? "Esta fera não tem magia aqui." : "This beast has no spell here."], shut: true, use: () => undefined };
       if (!art && due && player.level >= OPENS[PLACES[Number(id)]]) return { name: pt ? "Criar" : "Make", icon: null, hint: [due.name, pt ? "O nível você já tem. Crie ou compre esta magia em Magias (K)." : "You have the level already. Make or buy this spell in Spells (K)."], shut: true, use: () => app.openSkills("spells") };
       if (!art) return { name: `${pt ? "Nível" : "Level"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
       const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
@@ -65,6 +68,11 @@ export function useFaces(app: App) {
         hint: [textOf(art, lang), ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],
         use: (byKey) => { unlockAudio(); runAction({ type: "art", id: art.id, ...(byKey ? { at: mouseSpot() } : {}) }); },
       };
+    }
+    if (kind === "staff") {
+      const staff = stavesAtHand(player).find(({ beast }) => beast === id);
+      if (!staff) return null;
+      return { name: BEASTS[staff.beast!][lang], icon: <ItemIcon item={staff} size={36} />, dim: Boolean(player.shape), note: pt ? "cajado" : "staff", hint: [`${pt ? staff.namePt : staff.name}: ${BEST_FOR[staff.beast!]![lang]}.`, pt ? "Troca o cajado da mão. A próxima Lupus vira esta fera." : "Changes the staff in hand. The next Lupus is this beast."], use: () => runAction({ type: "equip_item", itemQuery: staff.name }) };
     }
     if (kind === "tool") {
       const potion = id === "hp" ? "healHp" : id === "mp" ? "healMana" : null;

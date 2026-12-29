@@ -1,3 +1,4 @@
+import { BEAST_ARTS, HUMAN } from "../src/game/battle/beastArts.ts";
 import { wayOf } from "../src/game/battle/ways.ts";
 import { armOf } from "../src/game/battle/might.ts";
 import { ARTS, FORMS, MAX_RANK, SPECIALS, variantOf, PLACES, STYLES, VITA, artsOf, grown, trailArts } from "../src/game/battle/arts.ts";
@@ -28,7 +29,7 @@ const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed +=
 const CLASSES = Object.keys(BRANCHES) as BranchId[];
 
 // The book
-check(Object.keys(ARTS).length === 200 + 28 + 24 && SPECIALS.length === 7 + 24 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
+check(Object.keys(ARTS).length === 200 + 28 + 24 + BEAST_ARTS.length && SPECIALS.length === 7 + 24 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
 check(CLASSES.every((id) => STYLES[id].pt.length === 3 && artsOf(id).every((art) => PAINTED.includes(art.id))) && [...SPECIALS.map(({ art }) => art.id), "vita"].every((id) => PAINTED.includes(id)), "every spell has a painted picture of its own", CLASSES.flatMap((id) => artsOf(id)).filter((art) => !PAINTED.includes(art.id)).map((art) => art.id));
 const at1 = hero("elemental", 1, 0, false);
 check(kit(at1).map((art) => art?.name ?? "").join() === "Flama,,,,,,,,Vita" && kit({ ...at1, level: 16 }).every(Boolean) && kit({ ...at1, level: 2 }).filter(Boolean).length === 3, "the places open with the levels, the bar in order", kit(at1).map((art) => art?.name));
@@ -106,7 +107,7 @@ for (const branch of CLASSES) {
   check(formOf(battleOf(wolf), 1500)?.look === "wolf" && formOf(battleOf(wolf), 99999) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf for a while, and quicker");
   const bitten = run(aimAt(wolf, "f0", 1000, env).state, 1000, 3000);
   check(Math.max(Math.abs(bitten.s.player.x - bitten.s.monsters[0].x), Math.abs(bitten.s.player.y - bitten.s.monsters[0].y)) <= 1, "a beast goes up to its prey");
-  check(battleOf(cast(wolf, "naturalist_61", 1200, env).state).form?.id === "stag" && Object.keys(FORMS).length === 8, "one body at a time");
+  check(!cast(wolf, "naturalist_61", 1200, env).ok && battleOf(cast(cast(wolf, HUMAN, 1200, env).state, "naturalist_61", 1300, env).state).form?.id === "stag" && Object.keys(FORMS).length === 8, "one body at a time");
   let pack = cast(wild(2), "naturalist_42", 1000, env).state;
   pack = cast(pack, "naturalist_32", 3000, env).state;
   check(battleOf(pack).pets.length === 4 && battleOf(cast(cast({ ...pack, player: { ...pack.player } }, "naturalist_72", 5000, env).state, "naturalist_62", 7000, env).state).pets.length === 4, "the pack grows, up to four", battleOf(pack).pets.length);

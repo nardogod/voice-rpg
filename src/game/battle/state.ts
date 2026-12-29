@@ -1,9 +1,10 @@
+import { beastBar, parentOf } from "./beastArts";
 import type { Act } from "./acts";
 import type { GiftDots } from "./gifts";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
 import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
-import type { GameState, PlayerState } from "../types";
+import type { GameState, Lang, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
 export interface Wound { until: number; next: number; each: number; color: string }
@@ -41,7 +42,7 @@ export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen"
 export const LASTING: Buff[] = ["might", "aegis", "flow"];
 export type Curse = "root" | "mute" | "sap" | "slow";
 export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number; /** Laid by a friend: only to be looked at. */ far?: boolean }
-export interface Pet { id: string; art: string; look: string; x: number; y: number; step: number; blow: number; west?: boolean; /** It stays until this is gone. */ hp: number; maxHp: number; /** Still growing: it bites softer. */ young?: boolean; /** Its last bite: when and where. */ bit?: { at: number; x: number; y: number }; /** Until then its next bite is a leap, and twice as strong. */ leap?: number; /** A reflection goes back to its mirror at this time, and stayed this long in all. Beasts and ghosts have none. */ until?: number; span?: number }
+export interface Pet { id: string; art: string; look: string; x: number; y: number; step: number; blow: number; west?: boolean; /** It stays until this is gone. */ hp: number; maxHp: number; /** Still growing: it bites softer. */ young?: boolean; /** Its last bite: when and where. */ bit?: { at: number; x: number; y: number }; /** Until then its next bite is a leap, and twice as strong. */ leap?: number; /** Bites so far, for the third one of an alpha. */ bites?: number; /** A reflection goes back to its mirror at this time, and stayed this long in all. Beasts and ghosts have none. */ until?: number; span?: number }
 /** Something already on its way: a spell that falls, a jump of a chain, or the trick of a monster. */
 export type Coming =
   | { id: number; at: number; kind: "land"; art: string; x: number; y: number }
@@ -116,7 +117,7 @@ export const lasts = (moment: number | undefined, now: number): boolean => momen
 
 /** The trail the character follows: 0, 1 or 2. */
 export const trailOf = (player: PlayerState): number => player.progress?.arts?.[0] ?? 0;
-export const rankOf = (player: PlayerState, id: string): number => Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[id] ?? 1));
+export const rankOf = (player: PlayerState, id: string): number => Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[parentOf(id) ?? id] ?? 1));
 /** A spell as this character casts it, with the points put into it. */
 export const artFor = (player: PlayerState, id: string): Art => grown(id === "vita" ? vitaOf(player.branch) : ARTS[id], rankOf(player, id));
 /** The first three places of each trail come with the calling; the others are written or bought (player/scribe.ts). */
@@ -124,6 +125,8 @@ const GIVEN = [0, 4, 1];
 export const knowsArt = (player: PlayerState, art: Art): boolean => art.slot >= HEAL_SLOT || GIVEN.includes(art.slot) || !player.progress?.known || player.progress.known.includes(art.id);
 /** The nine keys of the bar, or null while the place is still shut or the spell not made yet. */
 export function kit(player: PlayerState): (Art | null)[] {
+  // In another body: its own spells, all of them open, and Vita where it always is.
+  if (player.shape && player.shape in FORMS) return [...beastBar(player.shape as FormId), "vita"].map((id) => (id ? artFor(player, id) : null));
   return [...trailArts(player.branch, trailOf(player)), VITA].map((art) => (player.level >= opensAt(art) && knowsArt(player, art) ? artFor(player, art.id) : null));
 }
 /** The spells of no trail: what was bought, and what a quest taught. */
@@ -146,6 +149,18 @@ export function artPoints(player: PlayerState): { all: number; spent: number; le
   const spent = [...trailArts(player.branch, trailOf(player)), VITA].reduce((sum, art) => sum + RANK_COST.slice(0, rankOf(player, art.id)).reduce<number>((a, b) => a + b, 0), 0);
   return { all, spent, left: Math.max(0, all - spent) };
 }
+/** The beasts of a Naturalist grow with their master: a bit with every level past the tenth, and a new habit at each stage. */
+export const PET_STAGES: { from: number; names: Record<Lang, string>; gains: Record<Lang, string> }[] = [
+  { from: 1, names: { pt: "jovens", en: "young" }, gains: { pt: "mordem e distraem", en: "bite and distract" } },
+  { from: 15, names: { pt: "adultas", en: "grown" }, gains: { pt: "cada mordida sangra", en: "every bite draws blood" } },
+  { from: 30, names: { pt: "alfas", en: "alphas" }, gains: { pt: "cada terceira mordida pega todos em volta", en: "every third bite catches everybody around" } },
+  { from: 50, names: { pt: "ancestrais", en: "ancient" }, gains: { pt: "cada mordida devolve 1% da sua vida", en: "every bite gives back 1% of your health" } },
+];
+export const petStage = (player: Pick<PlayerState, "branch" | "level">): number => (player.branch === "naturalist" ? PET_STAGES.filter(({ from }) => player.level >= from).length - 1 : 0);
+export const petGrowth = (player: Pick<PlayerState, "branch" | "level">): { life: number; bite: number } => {
+  const up = player.branch === "naturalist" ? Math.max(0, player.level - 10) : 0;
+  return { life: 1 + Math.min(0.8, up * 0.02), bite: 1 + Math.min(0.4, up * 0.01) };
+};
 /** Behind the shield: more blows are stopped, one's own are softer, and the shield is learned three times as fast. */
 export const guarding = (player: PlayerState): boolean => player.progress?.guard === true && Boolean(player.equipment?.shield);
 /** The row of marks over the character: how many are lit, for the way of its trail (ways.ts). */

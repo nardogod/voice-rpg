@@ -2,6 +2,7 @@ import { setAimMode, useAimMode } from "../pointer";
 import { deepAble, setPicture, usePicture } from "../look";
 import { goldFromStacks } from "../../game/player/coins";
 import { getZoneName } from "../../game/helpers";
+import { isNight } from "../../game/player/night";
 import { skyName } from "../../game/player/light";
 import { inviteUrlForWorld } from "../../game/online/multiplayer";
 import { setSfxEnabled, unlockAudio } from "../../game/audio/sfx";
@@ -31,7 +32,7 @@ export function Header({ app }: { app: App }) {
             {game.player.level}
           </div>
           <div className="muted">
-            {getZoneName(currentZone, lang)} · {skyName(Date.now(), lang)} ·{" "}
+            {getZoneName(currentZone, lang)} · {skyName(Date.now(), lang)}{isNight(Date.now()) ? (lang === "pt" ? " (+35% XP)" : " (+35% XP)") : ""} ·{" "}
             {game.player.equippedWeapon
               ? lang === "pt"
                 ? game.player.equippedWeapon.namePt

@@ -38,6 +38,27 @@ export const NEWS: NewsEntry[] = [
         },
       },
       {
+        title: { pt: "Naturalista: transformações", en: "Naturalist: transformations" },
+        lines: {
+          pt: ["A fera dura muito mais: de 20 a 35 segundos. Enquanto dura, a barra troca pelas magias dela, todas abertas de uma vez. A tecla 8 volta ao seu corpo.", "Lobisomem: um inimigo forte ou chefe. Pantera: matar rápido quem está longe ou ferido. Urso: cercado por vários. Ente: prender um grupo e aguentar.", "Os outros cajados de fera que estiverem na bolsa aparecem na barra: um toque troca o cajado, e a próxima Lupus é outra fera.", "Cervo, Quimera e Golias também duram mais e têm magias próprias.", "Feras invocadas crescem com você: tamanho, vida e força a cada nível. No 15 a mordida sangra, no 30 pega vários, no 50 cura você."],
+          en: ["The beast lasts far longer: 20 to 35 seconds. Meanwhile the bar changes to its spells, all open at once. Key 8 brings you back to your body.", "Werewolf: one strong enemy or a boss. Panther: a quick death for who is far or wounded. Bear: surrounded by many. Ent: holding a group and enduring.", "The other beast staves in your bag show on the bar: one press changes the staff, and the next Lupus is another beast.", "Stag, Chimera and Goliath also last longer and have spells of their own.", "Summoned beasts grow with you: size, health and strength with every level. At 15 their bite bleeds, at 30 it catches several, at 50 it heals you."],
+        },
+      },
+      {
+        title: { pt: "Noite e escuridão", en: "Night and darkness" },
+        lines: {
+          pt: ["A noite e as cavernas estão bem mais escuras. Sem luz, você bate 30% menos e sofre 25% mais.", "Tocha e magias de luz (Utevo Lux) resolvem. Nas cidades e nas masmorras há luz própria.", "À noite todos os monstros ficam 20% mais fortes e valem 35% mais experiência."],
+          en: ["Night and caves are much darker. Without a light you hit 30% less and take 25% more.", "A torch or a light spell (Utevo Lux) solves it. Cities and dungeons have light of their own.", "At night every monster is 20% stronger and worth 35% more experience."],
+        },
+      },
+      {
+        title: { pt: "Pontos nas magias", en: "Points in spells" },
+        lines: {
+          pt: ["Antes de gastar o ponto você vê os números de agora e os de depois: dano, cura, espera, alcance e duração. Ao gastar, o que mudou aparece em verde."],
+          en: ["Before spending a point you see the numbers now and after: damage, heal, wait, reach and length. When you spend it, what changed shows in green."],
+        },
+      },
+      {
         title: { pt: "Mundo", en: "World" },
         lines: {
           pt: ["Equipamento raro ou melhor cai com metade da frequência, também dos chefes.", "Do nível 31 em diante os monstros aguentam mais e batem mais, e ainda mais perto do nível 60. Eles também pagam 25% mais.", "As feras e os fantasmas não seguram mais um monstro para sempre: depois de um tempo ele volta a olhar para você."],

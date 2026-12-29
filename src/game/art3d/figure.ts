@@ -51,6 +51,7 @@ export interface Look {
   /** The tile it stands on, with parts of a tile while it walks. */
   x: number;
   y: number;
+  /** Bigger or smaller than its kind. */
   size?: number;
   /** 0 to 1: how white it flashes from a blow, or how gold it shines. */
   flash?: number;

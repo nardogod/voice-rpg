@@ -29,7 +29,7 @@ const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Obje
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
@@ -75,7 +75,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   let felled = 0;
   const env: Env = { lang: "pt", random, fell: (s, m) => { felled += 1; return { ...s, monsters: s.monsters.filter((o) => o.uid !== m.uid) }; } };
   let s = { player, monsters, activeMonsterUid: monsters[0]?.uid ?? null, quests: [], logs: [], nextLogId: 1, hunt: null } as unknown as GameState;
-  let now = 1_000_000;
+  let now = night ? 1_000_000 : 1_440_000;
   let sips = potions, sipAt = 0, walkAt = 0;
   const start = now;
   while (now - start < limit * 1000) {
@@ -120,7 +120,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const choose = usable.find((a) => a?.shape === "ally" && !b.pets.some((pet) => pet.art === a.id) && b.pets.length < 3) ?? usable.find((a) => {
       if (!a) return false;
       const e = a.fx;
-      if (a.shape === "ally") return false;
+      if (a.shape === "ally" || e.human) return false;
       if (clever && e.form) return !b.form || b.form.until <= now ? e.form !== "wolf" || !p.equippedWeapon?.beast || (b.way?.n ?? 0) >= 4 : false;
       if (clever && e.rouse) return (b.way?.n ?? 0) <= 2 && !(b.form && b.form.until > now) && near > 0;
       if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);

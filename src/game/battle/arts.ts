@@ -1,3 +1,4 @@
+import { BEAST_ARTS } from "./beastArts";
 import { FORGED, FORGED_LEVELS, FORGED_SLOT, VARIANTS } from "./forged";
 import type { BranchId, DamageElement, Lang } from "../types";
 
@@ -20,9 +21,9 @@ export interface Form { look: string; /** The drawing that stands for it where t
 export const FORMS: Record<FormId, Form> = {
   wolf: { look: "wolf", size: 1.2, gives: 1.25, takes: 1.05, pace: 1.35, swing: 0.7, bite: 1.2, reach: 1.5, names: { pt: "Lobo", en: "Wolf" } },
   bear: { look: "bear", size: 1.3, gives: 1.1, takes: 0.7, pace: 1, swing: 1, bite: 1.6, reach: 1.5, third: "maul", names: { pt: "Urso", en: "Bear" } },
-  werewolf: { look: "shape_werewolf", flat: "wolf", size: 1.35, gives: 1.2, takes: 0.95, pace: 1.3, swing: 0.68, bite: 1.2, reach: 1.6, third: "rend", names: { pt: "Lobisomem", en: "Werewolf" } },
-  panther: { look: "shape_panther", flat: "void_hound", size: 1.25, gives: 1.2, takes: 1.05, pace: 1.5, swing: 0.58, bite: 1, reach: 1.6, crit: 18, third: "pounce", names: { pt: "Pantera", en: "Panther" } },
-  ent: { look: "shape_ent", flat: "sap_golem", size: 1.5, gives: 1, takes: 0.62, pace: 0.9, swing: 1.15, bite: 1.6, reach: 2.2, sweep: true, third: "bind", names: { pt: "Ente", en: "Ent" } },
+  werewolf: { look: "shape_werewolf", flat: "wolf", size: 1.35, gives: 1.3, takes: 0.95, pace: 1.3, swing: 0.68, bite: 1.2, reach: 1.6, third: "rend", names: { pt: "Lobisomem", en: "Werewolf" } },
+  panther: { look: "shape_panther", flat: "void_hound", size: 1.25, gives: 1.25, takes: 1, pace: 1.5, swing: 0.58, bite: 1, reach: 1.6, crit: 18, third: "pounce", names: { pt: "Pantera", en: "Panther" } },
+  ent: { look: "shape_ent", flat: "sap_golem", size: 1.5, gives: 0.85, takes: 0.66, pace: 0.9, swing: 1.2, bite: 1.5, reach: 2.2, sweep: true, third: "bind", names: { pt: "Ente", en: "Ent" } },
   stag: { look: "glass_stag", size: 1.15, gives: 1, takes: 0.85, pace: 1.4, swing: 1, bite: 1, names: { pt: "Cervo", en: "Stag" } },
   chimera: { look: "void_hound", size: 1.6, gives: 1.4, takes: 0.7, pace: 1.35, swing: 0.8, bite: 2.2, reach: 2, sweep: true, names: { pt: "Quimera", en: "Chimera" } },
   colossus: { look: "quarry_golem", size: 1.45, gives: 1.1, takes: 0.5, pace: 0.9, swing: 1.1, bite: 2.5, reach: 2, sweep: true, names: { pt: "Colosso", en: "Colossus" } },
@@ -58,6 +59,8 @@ export interface ArtEffects {
   reap?: number;
   /** Health goes back to its best of the last seconds. */
   rewind?: number;
+  /** Back to one's own body. */
+  human?: number;
 }
 export interface Art {
   id: string;
@@ -251,16 +254,16 @@ const LIST: Art[] = [
   art("classic", 7, 1, "Templo", "zone", 4, 0.15, 50, { hold: 8, bless: 1, guard: 1, glory: 1 }, "#ffe0a0", "holy", "Por 8 segundos, dentro dele o grupo se cura, sofre metade e bate 50% mais forte.", "For 8 seconds, inside it the party heals, takes half damage and hits 50% harder."),
   art("classic", 7, 2, "Redenção", "rain", 4.2, 4.2, 48, { late: 0.9 }, "#ffb02a", "holy", "Espadas de luz caem do céu.", "Swords of light fall from the sky."),
   art("naturalist", 4, 0, "Acúleo", "line", 6.5, 1.2, 5, { dot: 1 }, "#8ad05a", "earth", "Espinhos saem do chão em linha.", "Thorns come out of the ground in a line."),
-  art("naturalist", 4, 1, "Lupus", "self", 0, 0, 24, { form: "wolf", lasts: 10 }, "#b8c4d8", "earth", "Vira a fera do seu cajado: Lobisomem, Urso, Pantera ou Ente. Cada marca de instinto dá mais tempo e mais força. Com um cajado comum, vira um lobo por 10 segundos.", "Turns into the beast of your staff: Werewolf, Bear, Panther or Ent. Each mark of instinct gives more time and strength. With a common rod, a wolf for 10 seconds."),
+  art("naturalist", 4, 1, "Lupus", "self", 0, 0, 40, { form: "wolf", lasts: 20 }, "#b8c4d8", "earth", "Vira a fera do seu cajado, com as magias dela no lugar das suas. Lobisomem: um inimigo forte. Pantera: matar rápido quem está longe ou ferido. Urso: cercado por vários. Ente: prender um grupo. Com um cajado comum, um lobo por 20 segundos.", "Turns into the beast of your staff, with its spells in place of yours. Werewolf: one strong enemy. Panther: quick death to who is far or wounded. Bear: surrounded by many. Ent: holding a group. With a common rod, a wolf for 20 seconds."),
   art("naturalist", 4, 2, "Lobo", "ally", 0, 0.12, 14, { pet: "wolf", n: 1 }, "#b0b8c8", "earth", "Um lobo luta ao seu lado até cair. Dá para ter dois.", "A wolf fights at your side until it falls. You can have two."),
   art("naturalist", 5, 0, "Roseira", "zone", 2.6, 0.3, 9, { hold: 5, aim: 1, dot: 1 }, "#ff7a9a", "earth", "Um roseiral que corta quem passa.", "A rose bush that cuts whoever passes."),
   art("naturalist", 5, 1, "Salto", "rush", 6.5, 1.3, 9, { splash: 1, stun: 0.6 }, "#d8e08a", "earth", "Salta como fera e cai batendo em volta.", "Leaps like a beast and lands striking around."),
   art("naturalist", 5, 2, "Manada", "line", 7, 1.25, 9, { kin: 1, push: 1 }, "#c89a6a", "earth", "Uma manada passa por cima de todos. Cada fera sua ao lado deixa mais forte.", "A herd runs over everybody. Every beast of yours makes it stronger."),
   art("naturalist", 6, 0, "Seiva", "self", 0, 0, 15, { regen: 5, reflect: 4 }, "#b0f07a", "earth", "Vida volta e a pele se enche de espinhos.", "Health comes back and the skin grows thorns."),
-  art("naturalist", 6, 1, "Cervo", "self", 0, 0, 30, { form: "stag", lasts: 7, regen: 4, haste: 3 }, "#a8f0ff", "earth", "Vira cervo por 7 segundos: a vida volta e ninguém o alcança.", "Turns into a stag for 7 seconds: health comes back and nobody catches it."),
+  art("naturalist", 6, 1, "Cervo", "self", 0, 0, 30, { form: "stag", lasts: 14, regen: 4, haste: 3 }, "#a8f0ff", "earth", "Vira cervo por 14 segundos: a vida volta e ninguém o alcança.", "Turns into a stag for 14 seconds: health comes back and nobody catches it."),
   art("naturalist", 6, 2, "Laço", "self", 0, 0, 16, { bond: 0.4, rage: 5, heal: 0.08 }, "#ffd06a", "earth", "Você e as feras viram um só: cura, todos batem 50% mais, e elas recuperam 40% da vida.", "You and the beasts are one: heals, all hit 50% harder, and they get 40% of their health back."),
   art("naturalist", 7, 0, "Espinheiro", "around", 4.4, 3.4, 48, { dot: 2, root: 1.5 }, "#5aa83a", "earth", "Um mar de espinhos em volta de você.", "A sea of thorns around you."),
-  art("naturalist", 7, 1, "Quimera", "self", 0, 0, 60, { form: "chimera", lasts: 14 }, "#b06aff", "earth", "Vira a fera de todas as feras por 14 segundos: bate 40% mais, sofre 30% menos e cada mordida pega todos em volta.", "Turns into the beast of all beasts for 14 seconds: hits 40% harder, suffers 30% less, and each bite takes everybody around."),
+  art("naturalist", 7, 1, "Quimera", "self", 0, 0, 60, { form: "chimera", lasts: 24 }, "#b06aff", "earth", "Vira a fera de todas as feras por 24 segundos, com magias próprias: bate 40% mais, sofre 30% menos e cada mordida pega todos em volta.", "Turns into the beast of all beasts for 24 seconds, with spells of its own: hits 40% harder, suffers 30% less, and each bite takes everybody around."),
   art("naturalist", 7, 2, "Alfa", "ally", 0, 0.15, 50, { pet: "bear", n: 3 }, "#e8b87a", "earth", "Três ursos enormes atendem ao chamado e ficam até cair.", "Three huge bears answer the call and stay until they fall."),
   art("assassin", 4, 0, "Víbora", "chain", 6, 0.6, 5, { n: 3, dot: 1.5 }, "#8ade3a", "earth", "Uma cobra de veneno morde três.", "A snake of poison bites three."),
   art("assassin", 4, 1, "Cutilada", "one", 1.7, 1.4, 5, { blind: 1 }, "#b080ff", "death", "Corte nos olhos: ele erra por um instante.", "A cut at the eyes: it misses for a moment."),
@@ -321,7 +324,7 @@ export const baseOf = (id: string): string => wordOf.get(id) ?? id;
 export const variantOf = (id: string, branch: BranchId): string => (wordOf.has(`${id}_${branch}`) ? `${id}_${branch}` : id);
 export const specialOf = (id: string): Special | undefined => byId.get(baseOf(id));
 
-export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, VITA, ...VARIANTS, ...SPECIALS.map(({ art }) => art)].map((entry) => [entry.id, entry]));
+export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, ...BEAST_ARTS, VITA, ...VARIANTS, ...SPECIALS.map(({ art }) => art)].map((entry) => [entry.id, entry]));
 export const artsOf = (branch: BranchId): Art[] => LIST.filter((entry) => entry.branch === branch);
 
 /** The order of the bar, by the level at which each place opens. */

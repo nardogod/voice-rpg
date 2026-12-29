@@ -1,3 +1,4 @@
+import { nightPay } from "../../game/player/night";
 import { WORLD_LORDS } from "../../game/content/depths";
 import { celebrate, champions, surpriseOf, worthOf } from "../../game/battle/wonders";
 import { spendRest } from "../../game/player/daily";
@@ -71,7 +72,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       partyMembers,
       monster,
     );
-    const xpGain = partyXpWithBonus(tpl.xp * payOf(monster), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
+    const xpGain = partyXpWithBonus(tpl.xp * payOf(monster) * nightPay(player, Date.now()), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
     const before = player.progress.materials;
     const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
     // A rare one always leaves the best it has.

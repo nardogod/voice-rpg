@@ -2,9 +2,9 @@ import { LIGHT_SPELLS } from "../content/data";
 import { PARTY_SPELLS } from "../content/partySpells";
 import { canCastExetaRes, canCastExuraSio } from "../combat/coop";
 import { RECALL_ID } from "../combat/escape";
-import { kit, specials } from "../battle/state";
+import { kit, specials, trailOf } from "../battle/state";
 import type { Art } from "../battle/arts";
-import type { BarPlan, PlayerState } from "../types";
+import type { BarPlan, ItemDef, PlayerState } from "../types";
 import { DEFAULT_KEYS, ROW, TAKEN } from "./barPlan";
 import { hasLearnedSpell, stillTaught } from "./spells";
 
@@ -28,6 +28,13 @@ export function keyName(event: { key: string; code?: string; shiftKey?: boolean 
 const KEY_NAMES: Record<string, string> = { delete: "Del", insert: "Ins", backspace: "⌫", pageup: "PgUp", pagedown: "PgDn", home: "Home", end: "End" };
 export const keyLabel = (key: string): string => { const plain = key.replace("shift+", ""); return `${key === plain ? "" : "⇧"}${KEY_NAMES[plain] ?? plain.toUpperCase()}`; };
 
+/** The other beast staves in the bag, the best of each beast: one press and the next body is another. */
+export function stavesAtHand(player: PlayerState): ItemDef[] {
+  if (player.branch !== "naturalist" || trailOf(player) !== 1) return [];
+  const best = new Map<string, ItemDef>();
+  for (const { item } of player.inventory) if (item.beast && item.beast !== player.equippedWeapon?.beast && (item.minLevel ?? 1) <= player.level && (item.maxDmg ?? 0) > (best.get(item.beast)?.maxDmg ?? 0)) best.set(item.beast, item);
+  return [...best.values()];
+}
 /** All that this character could put on the bar now. */
 export function barEntries(player: PlayerState): string[] {
   const [sold, legend, written] = specials(player);
@@ -38,6 +45,7 @@ export function barEntries(player: PlayerState): string[] {
   ];
   return [
     ...Array.from({ length: KIT_SIZE }, (_, i) => `art:${i}`), ...(sold ? ["rare:0"] : []), ...(legend ? ["rare:1"] : []), ...(written ? ["rare:2"] : []),
+    ...stavesAtHand(player).map(({ beast }) => `staff:${beast}`),
     "tool:hp", "tool:mp", "tool:torch", "tool:chase", "tool:guard", "tool:aim", `cast:${RECALL_ID}`, ...casts.map((id) => `cast:${id}`),
   ];
 }

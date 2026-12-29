@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { goldFromStacks } from "../player/coins";
 import { trailRecipe } from "../player/scribe";
 import { SpellNeeds } from "./SpellNeeds";
-import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
+import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art, type ArtEffects } from "../battle/arts";
 import { armed, wayFor } from "../battle/ways";
 import { GIFTS_OF } from "../battle/gifts";
-import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
+import { MAGIC_STEP, foeHide, healForce, spellForce, unitOf, vitaShare } from "../battle/might";
+import { SPELL_WEIGHT } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { artPoints, knowsArt, rankOf, trailOf } from "../battle/state";
 import { ArtIcon } from "../art/spellIcons";
@@ -12,24 +14,42 @@ import { magicSkillBonus } from "../player/skills";
 import type { Lang, PlayerState } from "../types";
 
 const seconds = (n: number, pt: boolean) => `${n.toLocaleString(pt ? "pt-BR" : "en")} s`;
-/** What the next step brings, in a few words. */
-function nextStep(art: Art, rank: number, lang: Lang): string {
+interface Change { label: string; now: string; then: string }
+/** Seconds of each effect, by the name a player knows it. */
+const LASTS: [keyof ArtEffects, string, string][] = [["shield", "Proteção", "Guard"], ["reflect", "Devolve dano", "Reflects"], ["rage", "Força", "Strength"], ["haste", "Pressa", "Haste"], ["undying", "Não morre", "Cannot die"], ["regen", "Regeneração", "Regeneration"], ["hide", "Escondido", "Hidden"], ["hold", "Fica no chão", "Stays"], ["root", "Prende", "Holds"], ["stun", "Atordoa", "Stuns"], ["blind", "Cega", "Blinds"], ["lasts", "Transformação", "Shape"]];
+/** Everything that differs between two ranks of a spell, in numbers for this character. */
+export function changesOf(player: PlayerState, base: Art, from: number, to: number, lang: Lang): Change[] {
   const pt = lang === "pt";
-  const [now, then] = [grown(art, rank), grown(art, rank + 1)];
-  const parts: string[] = [];
-  if (art.power > 0) parts.push(pt ? "+12% de força" : "+12% strength");
-  parts.push(`${seconds(now.wait, pt)} → ${seconds(then.wait, pt)}`);
-  if (then.reach > now.reach) parts.push(pt ? "área maior" : "larger area");
-  if ((then.fx.n ?? 0) > (now.fx.n ?? 0)) parts.push(pt ? "+1 alvo ou aliado" : "+1 target or ally");
-  const long = LONG.find((kind) => now.fx[kind]);
-  if (long) parts.push(`${pt ? "dura" : "lasts"} ${lengthText(now.fx[long]!, lang)} → ${lengthText(then.fx[long]!, lang)}`);
-  else if (art.power === 0) parts.push(pt ? "dura ou cura mais" : "lasts or heals more");
-  return parts.join(", ");
+  const [now, then] = [grown(base, from), grown(base, to)];
+  const fine = (n: number) => (Math.round(n * 10) / 10).toLocaleString(pt ? "pt-BR" : "en");
+  const out: Change[] = [];
+  const add = (label: string, a: string, b: string) => { if (a !== b) out.push({ label, now: a, then: b }); };
+  const hit = unitOf(player) * spellForce(player) * SPELL_WEIGHT * foeHide(player.level);
+  if (now.power > 0) add(pt ? "Dano" : "Damage", String(Math.max(1, Math.round(hit * now.power))), String(Math.max(1, Math.round(hit * then.power))));
+  const heals = (art: Art) => (base.id === "vita" ? vitaShare(player, art) : art.fx.heal ?? 0) * player.maxHp * healForce(player);
+  if (now.fx.heal) add(pt ? "Cura" : "Heal", `${Math.round(heals(now))} HP`, `${Math.round(heals(then))} HP`);
+  if (now.fx.dot) { const each = (art: Art) => Math.max(1, Math.round(unitOf(player) * spellForce(player) * 0.2 * art.fx.dot! * foeHide(player.level))); add(pt ? "Dano por segundo" : "Damage a second", String(each(now)), String(each(then))); }
+  add(pt ? "Espera" : "Wait", seconds(now.wait, pt), seconds(then.wait, pt));
+  if (then.reach !== now.reach) add(pt ? "Alcance" : "Reach", fine(now.reach), fine(then.reach));
+  if (now.fx.n) add(base.shape === "ally" ? (pt ? "Aliados" : "Allies") : pt ? "Alvos" : "Targets", String(now.fx.n), String(then.fx.n));
+  for (const [key, ptName, enName] of LASTS) if (typeof now.fx[key] === "number") add(pt ? ptName : enName, `${fine(now.fx[key] as number)} s`, `${fine(then.fx[key] as number)} s`);
+  if (now.fx.bond) add(pt ? "Cura das feras" : "Heals beasts", `${Math.round(now.fx.bond * 100)}%`, `${Math.round(then.fx.bond! * 100)}%`);
+  for (const key of LONG) if (now.fx[key]) add(pt ? "Duração" : "Length", lengthText(now.fx[key]!, lang), lengthText(then.fx[key]!, lang));
+  return out;
+}
+function ChangeList({ list, title, done }: { list: Change[]; title: string; done?: boolean }) {
+  return (
+    <span className={`art-changes${done ? " is-done" : ""}`}>
+      <b>{title}</b>
+      {list.map(({ label, now, then }) => <span key={label}>{label} <s>{now}</s> → <strong>{then}</strong></span>)}
+    </span>
+  );
 }
 
 /** The trail of the character: which of the three, and where its points go. */
 export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset }: { player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
   const gift = GIFTS_OF[player.branch];
+  const [last, setLast] = useState<{ id: string; from: number } | null>(null);
   const pt = lang === "pt";
   const trail = trailOf(player);
   const { all, left } = artPoints(player);
@@ -74,9 +94,10 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
                 {recipe && !shut ? <button type="button" className="btn btn-compact" data-testid={`buy-${base.id}`} disabled={!inVillage || fighting || gold < recipe.price} onClick={() => onSpecial(base.id, "buy")}>{inVillage ? (pt ? "Ou comprar pronta" : "Or buy it ready") : pt ? "Comprar só na cidade" : "Buy in a city only"} · {recipe.price.toLocaleString(pt ? "pt-BR" : "en")}g</button> : null}
                 {made ? <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
                   <i>{Array.from({ length: Math.max(5, rank, RANK_OPENS.filter((from) => player.level >= from).length) }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
-                  {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost || player.level < RANK_OPENS[rank]} title={nextStep(base, rank, lang)} onClick={() => onRank(art.id)}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
+                  {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost || player.level < RANK_OPENS[rank]} onClick={() => { setLast({ id: base.id, from: rank }); onRank(art.id); }}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
                 </span> : null}
-                {rank < MAX_RANK && !shut && made ? <small>{player.level < RANK_OPENS[rank] ? `${pt ? "Abre no nível" : "Opens at level"} ${RANK_OPENS[rank]}: ` : pt ? "Próximo: " : "Next: "}{nextStep(base, rank, lang)}</small> : null}
+                {last?.id === base.id && rank > last.from ? <span role="status" data-testid={`changed-${base.id}`}><ChangeList done title={pt ? `Subiu para o grau ${rank}!` : `Now rank ${rank}!`} list={changesOf(player, base, last.from, rank, lang)} /></span> : null}
+                {rank < MAX_RANK && !shut && made ? <span data-testid={`next-${base.id}`}><ChangeList title={`${pt ? "Com o grau" : "At rank"} ${rank + 1}${player.level < RANK_OPENS[rank] ? ` (${pt ? "nível" : "level"} ${RANK_OPENS[rank]})` : ""}:`} list={changesOf(player, base, rank, rank + 1, lang)} /></span> : null}
               </span>
             </div>
           );
