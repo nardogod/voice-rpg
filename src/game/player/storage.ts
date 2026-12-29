@@ -2,7 +2,7 @@ import { learnedInForm } from "../combat/paths";
 import { homeOf } from "../adventure/home";
 import { at } from "../content/world";
 import { ownsTab } from "./tab";
-import { retailor, twinned } from "./retailor";
+import { rearmed, retailor, twinned } from "./retailor";
 import { keepArts } from "./scribe";
 import { DUNGEONS, HUNT_STYLES, HUNT_HOURS, HUNT_ROUTES, MAX_HOURS, dungeonById, tripLevel } from "../adventure/dungeons";
 import { sanitizeLight } from "./light";
@@ -641,7 +641,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     progress: toNewWorld(sanitizeProgress(profile.progress)),
     light: sanitizeLight(profile.light),
   });
-  const cleaned = unequipIllegalWeapon(restoredPlayer, depot.length > 0 ? depot : fresh.depot);
+  const cleaned = unequipIllegalWeapon(rearmed(restoredPlayer), depot.length > 0 ? depot : fresh.depot);
   return {
     ...fresh,
     started: state.started,

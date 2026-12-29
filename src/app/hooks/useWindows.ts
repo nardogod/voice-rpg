@@ -1,3 +1,4 @@
+import type { StepDoor } from "../../game/player/firstSteps";
 import { useCallback, useEffect } from "react";
 import { markNewsSeen, newsSeen } from "../../game/content/news";
 import { SERVICE_TAB, SHOPS, type Service } from "../../game/content/shops";
@@ -33,6 +34,13 @@ export function useWindows(app: State & Feedback) {
     setSkillsNotice(notice);
     setSkillsTab(tab);
   }, []);
+  /** Where a step of the tutorial is done. */
+  const openStep = (door: StepDoor) => {
+    if ("journey" in door) openJourney(door.journey);
+    else if ("spells" in door) openSkills("spells");
+    else if ("map" in door) setShowMap(true);
+    else { app.setPackOpen(true); setHudContainer("bag"); bagOpenRef.current = true; setBagOpen(true); }
+  };
   /** Whoever keeps a shop goes straight to business. */
   const openShop = (id: NpcId, service: Service) => {
     const tab = SERVICE_TAB[service];
@@ -89,6 +97,7 @@ export function useWindows(app: State & Feedback) {
     openJourney,
     openSkills,
     openTalk,
+    openStep,
     openShop,
     closeJourney,
     closeTalk,

@@ -1,3 +1,4 @@
+import { pieceFor } from "../player/prizes";
 import { REALMS, payAt } from "../content/realms";
 import { potionFor } from "../content/realmGear";
 import type { ElderId } from "../content/world";
@@ -107,7 +108,10 @@ const ARM_OF: Record<BranchId, WeaponFamily> = { guardian: "club", berserker: "s
 /** What a quest hands to this character: its items, and gear cut for the class. */
 export function rewardItems(player: PlayerState, quest: QuestDef): Record<string, number> {
   const gifts = (quest.reward.gear ?? []).map((kind) => (kind === "weapon" ? WAYFARER_ARMS[ARM_OF[player.branch]][0] : WAYFARER[makesOf(player)[0]][kind]));
-  return { ...quest.reward.items, ...Object.fromEntries(gifts.map((id) => [id, 1])) };
+  // Work that brings nothing of its own brings a piece for the calling, of the level of the quest.
+  const unique = quest.reward.art || gifts.length > 0 || Object.keys(quest.reward.items ?? {}).some((id) => ITEMS[id].kind !== "consumable");
+  const piece = unique || quest.level < 4 ? null : pieceFor(player, quest.level, QUESTS.indexOf(quest));
+  return { ...quest.reward.items, ...(piece ? { [piece]: 1 } : {}), ...Object.fromEntries(gifts.map((id) => [id, 1])) };
 }
 
 export interface QuestDef {
@@ -787,12 +791,13 @@ export function gainXp(player: PlayerState, amount: number, lang: Lang): { playe
 }
 
 /** Written for the old, shorter road: grows with the level the quest is for. */
-export const questXp = (quest: QuestDef): number => Math.round((quest.reward.xp * xpPace(quest.level)) / 10) * 10;
+export const questXp = (quest: QuestDef): number => Math.round((quest.reward.xp * 1.4 * xpPace(quest.level)) / 10) * 10;
+export const questGold = (quest: QuestDef): number => Math.round((quest.reward.gold * 1.5) / 10) * 10;
 
 export function rewardText(quest: QuestDef, lang: Lang, player: PlayerState): string {
   const pt = lang === "pt";
   const items = Object.entries(rewardItems(player, quest)).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
-  return [`${quest.reward.gold}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : [])].join(" · ");
+  return [`${questGold(quest)}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : [])].join(" · ");
 }
 
 export function applyQuestAction(player: PlayerState, action: QuestAction, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
@@ -841,7 +846,7 @@ export function applyQuestAction(player: PlayerState, action: QuestAction, lang:
     },
   };
   if (quest.reward.art) next = withSpecial(next, quest.reward.art);
-  next = addGoldValue(next, quest.reward.gold + (chosen?.gold ?? 0));
+  next = addGoldValue(next, questGold(quest) + (chosen?.gold ?? 0));
   const grown = gainXp(next, questXp(quest) + Math.round(((chosen?.xp ?? 0) * xpPace(quest.level)) / 10) * 10, lang);
   const done = pt ? `Missão concluída: ${quest.title.pt}! +${rewardText(quest, lang, player)}.` : `Quest complete: ${quest.title.en}! +${rewardText(quest, lang, player)}.`;
   // The end of the quest is what one came to hear: it goes first, and stays in the journal.

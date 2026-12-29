@@ -1,5 +1,5 @@
 import type { Act } from "./acts";
-import type { Tempo } from "./tempo";
+import type { GiftDots } from "./gifts";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
 import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
@@ -33,6 +33,8 @@ export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison o
   reap?: { art: string; until: number };
   /** An ally that holds its attention. */
   bait?: { id: string; until: number };
+  /** Until then no ally fools it again. */
+  wise?: number;
 }
 export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next" | "might" | "aegis" | "flow";
 /** The long ones: they outlive a fight, a door and a journey, but not a death. */
@@ -62,9 +64,8 @@ export interface Battle {
   breath: number;
   /** Seconds counted towards the next cure of a mastery. */
   mend?: number;
-  /** The chain of spells on the beat (tempo.ts), and whether the one asked for ahead of time was on it. */
-  tempo?: Tempo;
-  onBeat?: boolean;
+  /** The dots of the gift of the calling (gifts.ts). */
+  dots?: GiftDots;
   spoken?: boolean;
   /** The next star of a broken sky. */
   sky?: number;

@@ -3,6 +3,7 @@ import { trailRecipe } from "../player/scribe";
 import { SpellNeeds } from "./SpellNeeds";
 import { LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art } from "../battle/arts";
 import { armed, wayFor } from "../battle/ways";
+import { GIFTS_OF } from "../battle/gifts";
 import { MAGIC_STEP, healForce, spellForce } from "../battle/might";
 import { shapeName } from "../battle/look";
 import { artPoints, knowsArt, rankOf, trailOf } from "../battle/state";
@@ -28,6 +29,7 @@ function nextStep(art: Art, rank: number, lang: Lang): string {
 
 /** The trail of the character: which of the three, and where its points go. */
 export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset }: { player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
+  const gift = GIFTS_OF[player.branch];
   const pt = lang === "pt";
   const trail = trailOf(player);
   const { all, left } = artPoints(player);
@@ -45,6 +47,7 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
         ))}
       </div>
       {wayFor(player.branch, trail) ? <div className="journey-row trait-way" data-testid="way-rule" style={{ borderLeftColor: wayFor(player.branch, trail)!.color }}><div className="journey-copy"><strong style={{ color: wayFor(player.branch, trail)!.color }}>{wayFor(player.branch, trail)!.names[lang]}</strong>{wayFor(player.branch, trail)!.needs ? <em data-testid="way-needs" className={armed(player, wayFor(player.branch, trail)!) ? "" : "is-missing"}>{pt ? "Pede" : "Asks for"} {wayFor(player.branch, trail)!.needs!.tells[lang]}{armed(player, wayFor(player.branch, trail)!) ? "." : pt ? ". Sem isso a regra abaixo não vale." : ". Without it the rule below does not work."}</em> : null}<span>{wayFor(player.branch, trail)!.rule[lang]}</span></div></div> : null}
+      <div className="journey-row trait-way" data-testid="gift-rule" style={{ borderLeftColor: gift.color }}><div className="journey-copy"><strong style={{ color: gift.color }}>{pt ? "Passiva" : "Passive"}: {gift.names[lang]}</strong><span>{pt ? `A cada ${gift.need} magias lançadas ela dispara sozinha. ` : `Every ${gift.need} spells cast it goes off by itself. `}{gift.rule[lang]}</span><span className="muted">{pt ? "Vita não conta. Magia falada acende duas bolinhas." : "Vita does not count. A spoken spell lights two dots."}</span></div></div>
       <div className="art-points">
         <strong data-testid="art-points">{pt ? `Pontos: ${left} de ${all}` : `Points: ${left} of ${all}`}</strong>
         <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível vale ${MAGIC_STEP * 100}%.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each level is worth ${MAGIC_STEP * 100}%.`}</span>

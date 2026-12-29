@@ -116,7 +116,7 @@ const memory = new Map<string, string>();
 const old = { ...loadAccount().profiles[0], id: "old", name: "Velho", vocation: "archer", branch: "sniper", level: 6, gearApart: true, inventory: [], learnedSpells: ["exura", "precision_shot", "crippling_shot"], equipment: { head: null, armor: null, legs: null, boots: null, weapon: "sniper_bow", shield: null, ring: null } };
 memory.set(SAVE_KEY, JSON.stringify({ season: 2, ...loadAccount(), profiles: [old], activeProfileId: "old" }));
 const moved = applyProfileById(createInitialState("archer", true, "pt"), "old")?.player;
-assert(moved?.branch === "assassin" && moved.level === 6 && moved.equipment.weapon?.id === "sniper_bow", "an old Sniper loads as an Assassin with the same gear", moved?.branch);
+assert(moved?.branch === "assassin" && moved.level === 6 && moved.equipment.weapon?.weaponFamily === "dagger", "an old Sniper loads as an Assassin, with a dagger", moved?.branch);
 assert(Boolean(moved?.learnedSpells.includes("shadow_strike") && moved.learnedSpells.includes("smoke_bomb") && moved.inventory.some((row) => row.item.id === "assassin_dagger")), "paid spells are swapped and a dagger waits in the bag", moved?.learnedSpells);
 
 if (failed > 0) process.exit(1);

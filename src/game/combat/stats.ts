@@ -64,7 +64,7 @@ const BRANCH_POOL: Record<BranchId, { hp: number; mp: number }> = {
   hunter: { hp: 0, mp: 0 },
 };
 
-function gearStats(player: PlayerState): CombatStats {
+export function gearStats(player: PlayerState): CombatStats {
   const weapon = player.equipment.weapon;
   const family = weapon?.weaponFamily;
   const melee = family === "sword" || family === "axe" || family === "club";

@@ -1,73 +1,32 @@
 import { freeCap } from "../player/capacity";
 import { ITEMS } from "../content/data";
 import { addInventoryItem, applyEquip, applyUnequip, removeInventoryItem } from "../helpers";
-import type { BranchId, EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState, VocationId } from "../types";
+import type { BranchId, EquipSlot, InventoryEntry, ItemDef, Lang, PlayerState, WeaponFamily } from "../types";
 
-const VOCATION_WEAPON_MESSAGE: Record<VocationId, { pt: string; en: string }> = {
-  mage: {
-    pt: "Mago só pode equipar varinhas (wands).",
-    en: "Mage can only equip wands.",
-  },
-  healer: {
-    pt: "Curandeiro só pode equipar cajados (rods).",
-    en: "Healer can only equip rods.",
-  },
-  knight: {
-    pt: "Cavaleiro só pode equipar armas corpo a corpo (espadas, machados e clavas).",
-    en: "Knight can only equip melee weapons (swords, axes, and clubs).",
-  },
-  archer: {
-    pt: "Arqueiro só pode equipar armas de longo alcance (arcos e lanças). Adagas são do Assassino.",
-    en: "Archer can only equip ranged weapons (bows and spears). Daggers belong to the Assassin.",
-  },
+/** Each calling has weapons of its own, and no other. */
+const WIELDS: Record<BranchId, WeaponFamily[]> = {
+  guardian: ["club", "sword"], berserker: ["sword", "axe"], elemental: ["wand"], curse: ["wand"],
+  classic: ["rod"], naturalist: ["rod"], hunter: ["bow", "spear"], assassin: ["dagger"],
+};
+export const wieldsOf = (branch: BranchId): WeaponFamily[] => WIELDS[branch];
+const ARMS: Record<WeaponFamily, Record<Lang, string>> = {
+  sword: { pt: "espadas", en: "swords" }, axe: { pt: "machados", en: "axes" }, club: { pt: "clavas", en: "clubs" }, bow: { pt: "arcos", en: "bows" },
+  spear: { pt: "lanças", en: "spears" }, dagger: { pt: "adagas", en: "daggers" }, wand: { pt: "varinhas", en: "wands" }, rod: { pt: "cajados", en: "rods" },
+};
+const CALLING: Record<BranchId, Record<Lang, string>> = {
+  guardian: { pt: "Guardião", en: "Guardian" }, berserker: { pt: "Berserker", en: "Berserker" }, elemental: { pt: "Elementalista", en: "Elementalist" }, curse: { pt: "Mago da Maldição", en: "Curse mage" },
+  classic: { pt: "Curandeiro", en: "Healer" }, naturalist: { pt: "Naturalista", en: "Naturalist" }, hunter: { pt: "Caçador", en: "Hunter" }, assassin: { pt: "Assassino", en: "Assassin" },
 };
 
-const GUARDIAN_WEAPON_MESSAGE = {
-  pt: "Guardião só pode equipar clavas e espadas.",
-  en: "Guardian can only equip clubs and swords.",
-};
-
-const BERSERKER_WEAPON_MESSAGE = {
-  pt: "Berserker só pode equipar espadas, machados e clavas.",
-  en: "Berserker can only equip swords, axes, and clubs.",
-};
-
-export function weaponAllowedFor(player: PlayerState, item: ItemDef): boolean {
+export function weaponAllowedFor(player: Pick<PlayerState, "branch" | "vocation">, item: ItemDef): boolean {
   if (item.kind !== "weapon") return true;
-  if (player.vocation === "knight" && player.branch === "guardian") {
-    return item.weaponFamily === "club" || item.weaponFamily === "sword";
-  }
+  if (!item.weaponFamily || !WIELDS[player.branch].includes(item.weaponFamily)) return false;
   if (item.beast) return player.branch === "naturalist";
-  if (item.weaponFamily === "dagger") return player.branch === "assassin";
-  if (item.allowedVocations && item.allowedVocations.length > 0) {
-    return item.allowedVocations.includes(player.vocation);
-  }
-  if (item.weaponFamily === "wand") return player.vocation === "mage";
-  if (item.weaponFamily === "rod") return player.vocation === "healer";
-  if (item.weaponFamily === "bow" || item.weaponFamily === "spear") return player.vocation === "archer";
-  if (item.weaponFamily === "club") {
-    return player.vocation === "knight";
-  }
-  if (item.weaponFamily === "sword" || item.weaponFamily === "axe") {
-    return player.vocation === "knight" && (item.weaponFamily === "sword" || player.branch !== "guardian");
-  }
-  return false;
+  return !item.allowedVocations?.length || item.allowedVocations.includes(player.vocation);
 }
-
-export function weaponRestrictionMessage(
-  vocationOrPlayer: VocationId | PlayerState,
-  lang: Lang,
-  branch?: BranchId,
-): string {
-  const vocation = typeof vocationOrPlayer === "string" ? vocationOrPlayer : vocationOrPlayer.vocation;
-  const resolvedBranch = typeof vocationOrPlayer === "string" ? branch : vocationOrPlayer.branch;
-  if (vocation === "knight" && resolvedBranch === "guardian") {
-    return lang === "pt" ? GUARDIAN_WEAPON_MESSAGE.pt : GUARDIAN_WEAPON_MESSAGE.en;
-  }
-  if (vocation === "knight" && resolvedBranch === "berserker") {
-    return lang === "pt" ? BERSERKER_WEAPON_MESSAGE.pt : BERSERKER_WEAPON_MESSAGE.en;
-  }
-  return lang === "pt" ? VOCATION_WEAPON_MESSAGE[vocation].pt : VOCATION_WEAPON_MESSAGE[vocation].en;
+export function weaponRestrictionMessage(branch: BranchId, lang: Lang): string {
+  const arms = WIELDS[branch].map((family) => ARMS[family][lang]).join(lang === "pt" ? " e " : " and ");
+  return lang === "pt" ? `${CALLING[branch].pt} só usa ${arms}.` : `The ${CALLING[branch].en} only wields ${arms}.`;
 }
 
 /** Clothes come in three makes, and each class wears its own. The Elementalist wears two. */
@@ -89,7 +48,7 @@ export function gearFits(player: PlayerState, item: ItemDef): boolean {
 
 /** Why this character cannot wear the item, or null when they can. */
 export function equipBlock(player: PlayerState, item: ItemDef, lang: Lang): string | null {
-  if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return weaponRestrictionMessage(player, lang);
+  if (item.kind === "weapon" && !weaponAllowedFor(player, item)) return weaponRestrictionMessage(player.branch, lang);
   if (item.make && !WEARS[player.branch].includes(item.make)) {
     const makes = WEARS[player.branch].map((make) => MAKE_NAMES[make][lang].toLowerCase()).join(lang === "pt" ? " e " : " and ");
     return lang === "pt" ? `${item.namePt} é de ${MAKE_NAMES[item.make].pt.toLowerCase()}. A sua classe usa ${makes}.` : `${item.name} is ${MAKE_NAMES[item.make].en.toLowerCase()}. Your class wears ${makes}.`;

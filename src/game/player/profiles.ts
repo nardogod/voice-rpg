@@ -1,5 +1,6 @@
 import type { PlayerState } from "../types";
 import { knowCity } from "../adventure/explore";
+import { starterKit } from "./firstSteps";
 import { BRANCHES, VOCATIONS } from "../content/data";
 import { createInitialState } from "../helpers";
 import {
@@ -32,7 +33,7 @@ function nextProfileId(accountProfiles: SavedProfile[]): string {
 }
 
 /** Whoever is born now makes the spells of the trail, and has none made yet. */
-const newborn = (player: PlayerState): PlayerState => ({ ...player, progress: { ...player.progress, known: [] } });
+const newborn = (player: PlayerState): PlayerState => starterKit({ ...player, progress: { ...player.progress, known: [] } }, "pt");
 
 export function listProfiles(): ProfileSummary[] {
   const account = loadAccount();

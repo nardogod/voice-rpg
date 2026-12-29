@@ -79,8 +79,8 @@ function potion(id: string, [name, namePt]: Names, restores: Partial<ItemDef>, p
 }
 
 export const CRAFTED_ITEMS: Record<string, ItemDef> = Object.fromEntries([
-  potion("strong_health_potion", ["Strong Health Potion", "Poção Forte de Vida"], { healHp: 40 }, { primary: "#ff5a8c", secondary: "#8e0040", accent: "#ffd0e0" }),
-  potion("strong_mana_potion", ["Strong Mana Potion", "Poção Forte de Mana"], { healMana: 50 }, { primary: "#7d5cff", secondary: "#2c1a8e", accent: "#dcd0ff" }),
+  potion("strong_health_potion", ["Strong Health Potion", "Poção Forte de Vida"], { healHp: 130 }, { primary: "#ff5a8c", secondary: "#8e0040", accent: "#ffd0e0" }),
+  potion("strong_mana_potion", ["Strong Mana Potion", "Poção Forte de Mana"], { healMana: 90 }, { primary: "#7d5cff", secondary: "#2c1a8e", accent: "#dcd0ff" }),
 
   weapon("wolf_mace", ["Wolfbone Mace", "Maça de Osso"], 3, "club", "knight", [5, 8, 8], HUNT, { defense: 11, stun: 18, weight: 38 }),
   weapon("wolf_blade", ["Wolf Blade", "Lâmina do Lobo"], 3, "sword", "knight", [9, 14, 16], HUNT, { defense: 9, weight: 36 }),

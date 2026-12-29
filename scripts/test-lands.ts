@@ -99,14 +99,14 @@ check(hours > 15 && hours < 45, `from 30 to 100 there are some ${Math.round(hour
 for (const { id, level } of beasts) {
   const boss = level % 10 === 0;
   const lord = id !== REALMS.find((realm) => realm.boss.id === id)?.boss.id && boss;
-  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { potions: boss ? 4 : 1, limit: 240, grown: { traits: buildTraits(buildsFor(branch)[0], level - 1), awake: Object.fromEntries(AWAKENINGS.filter((entry) => entry.level <= level).map((entry) => [entry.level, seed % 3])) } }).won).length);
+  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { clever: true, potions: boss ? 4 : 1, limit: 240, grown: { traits: buildTraits(buildsFor(branch)[0], level - 1), awake: Object.fromEntries(AWAKENINGS.filter((entry) => entry.level <= level).map((entry) => [entry.level, seed % 3])) } }).won).length);
   const all = wins.reduce((sum, won) => sum + won, 0);
   check(lord ? all >= 3 : boss ? all >= 10 : all >= 18 && wins.every((won) => won > 0), `${id} (${level}): ${lord ? "a world lord can be beaten alone, by the best" : boss ? "a lord of a hall can be beaten" : "every calling can hunt it"} (${wins.join(" ")})`);
 }
 
 // How hard they are, met at their own level with the gear of that stage and one potion, or three for a lord
 for (const { id, level, boss } of NEW_ENTRIES) {
-  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { potions: boss ? 3 : 1, limit: 240 }).won).length);
+  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { clever: !boss, potions: boss ? 3 : 1, limit: 240 }).won).length);
   const all = wins.reduce((sum, won) => sum + won, 0);
   check(boss ? all >= 6 && all <= 21 : all >= 18 && wins.every((won) => won > 0), `${id}: ${boss ? "a lord is hard, and can be beaten" : "every calling can hunt it"} (${wins.join(" ")})`);
 }

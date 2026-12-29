@@ -33,8 +33,8 @@ export function createInitialQuests(): QuestState[] {
       targetIds: ["rat", "wolf"],
       required: 3,
       progress: 0,
-      rewardGold: 25,
-      rewardXp: 35,
+      rewardGold: 60,
+      rewardXp: 60,
       completed: false,
     },
     {
@@ -44,8 +44,8 @@ export function createInitialQuests(): QuestState[] {
       targetIds: ["dwarf", "dwarf_soldier"],
       required: 2,
       progress: 0,
-      rewardGold: 45,
-      rewardXp: 60,
+      rewardGold: 120,
+      rewardXp: 110,
       completed: false,
     },
     {
@@ -55,8 +55,8 @@ export function createInitialQuests(): QuestState[] {
       targetIds: ["orc", "giant_spider"],
       required: 1,
       progress: 0,
-      rewardGold: 75,
-      rewardXp: 100,
+      rewardGold: 220,
+      rewardXp: 220,
       completed: false,
     },
   ];

@@ -5,6 +5,48 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-gifts",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "Uma passiva para cada classe", en: "A passive for each calling" },
+    groups: [
+      {
+        title: { pt: "Adeus, combo", en: "Goodbye, combo" },
+        lines: {
+          pt: ["Não existe mais ritmo para acertar. Cada magia acende uma bolinha, e a última dispara a passiva da sua classe sozinha.", "Guardião: Muralha. Berserker: Banquete. Elementalista: Sobrecarga. Maldição: Colheita.", "Curandeiro: Milagre. Naturalista: Primavera Interior. Assassino: Golpe Fantasma. Caçador: Flecha Mestra.", "Vita não conta. Magia falada acende duas bolinhas. O que cada passiva faz está em Magias (K)."],
+          en: ["There is no beat to keep any more. Each spell lights a dot, and the last one sets off the passive of your calling by itself.", "Guardian: Rampart. Berserker: Feast. Elementalist: Overload. Curse: Reaping.", "Healer: Miracle. Naturalist: Inner Spring. Assassin: Phantom Blow. Hunter: Master Arrow.", "Vita does not count. A spoken spell lights two dots. What each passive does is in Spells (K)."],
+        },
+      },
+      {
+        title: { pt: "Defesa e equipamento", en: "Defence and gear" },
+        lines: {
+          pt: ["Magos, Berserker, Caçador e Assassino sofrem mais dano. Só o Guardião continua difícil de derrubar.", "A armadura pesa muito mais: sem ela, no nível 20 você sofre o dobro. Peça criada, forjada e do seu nível faz diferença de verdade."],
+          en: ["Mages, the Berserker, the Hunter and the Assassin take more damage. Only the Guardian is still hard to bring down.", "Armour weighs far more: without it, at level 20 you take twice as much. A crafted, forged piece of your level truly matters."],
+        },
+      },
+      {
+        title: { pt: "Recompensas e começo", en: "Rewards and first steps" },
+        lines: {
+          pt: ["Caçadas e missões pagam mais ouro e experiência, e o prêmio aparece com desenho antes de você aceitar.", "Toda tarefa de caça dá poções do seu nível, e a cada 5 vem uma peça para a sua classe. Muitas missões também dão uma peça.", "Personagem novo começa com um kit e um tutorial curto: vestir, lutar, criar poção e arma, forjar, magias, caçada e missão. Cada passo dá um prêmio, e dá para pular."],
+          en: ["Hunts and quests pay more gold and experience, and the prize is drawn before you accept.", "Every hunting task gives potions of your level, and every fifth brings a piece for your calling. Many quests give a piece as well.", "A new character starts with a kit and a short tutorial: dress, fight, brew a potion, make a weapon, forge, spells, hunt and quest. Each step has a prize, and it can be skipped."],
+        },
+      },
+      {
+        title: { pt: "Ferramentas, armas e poções", en: "Tools, weapons and potions" },
+        lines: {
+          pt: ["Material melhor agora exige ferramenta melhor: picareta, machadinha, foice e faca de esfola. O primeiro degrau se faz sem nenhuma.", "Cada classe só usa as suas armas. Guardião: clava e espada. Berserker: espada e machado. Caçador: arco e lança. Assassino: adaga. Magos: varinha. Curandeiros: cajado. Quem segurava outra recebe uma da sua, com a forja.", "Poções curam muito mais: a menor dá 75 de vida ou 50 de mana, e as seguintes crescem até 400 e 440."],
+          en: ["Better material now takes a better tool: pickaxe, hatchet, sickle and skinning knife. The first step needs none.", "Each calling only wields its own weapons. Guardian: club and sword. Berserker: sword and axe. Hunter: bow and spear. Assassin: dagger. Mages: wand. Healers: rod. Whoever held another gets one of theirs, with its forge.", "Potions heal far more: the smallest gives 75 health or 50 mana, and the next ones grow up to 400 and 440."],
+        },
+      },
+      {
+        title: { pt: "Mundo", en: "World" },
+        lines: {
+          pt: ["Equipamento raro ou melhor cai com metade da frequência, também dos chefes.", "Do nível 31 em diante os monstros aguentam mais e batem mais, e ainda mais perto do nível 60. Eles também pagam 25% mais.", "As feras e os fantasmas não seguram mais um monstro para sempre: depois de um tempo ele volta a olhar para você."],
+          en: ["Rare gear or better falls half as often, from bosses too.", "From level 31 on monsters last longer and hit harder, and more so towards level 60. They also pay 25% more.", "Beasts and ghosts no longer hold a monster for ever: after a while it turns to you again."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-erase",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "Apagar personagem", en: "Delete a character" },

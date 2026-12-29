@@ -3,7 +3,6 @@ import { GLORY, RULES, bestGrade, gloryOf, gloryTier, gradeFor, markGrade, openG
 import { ACT_AT, ACT_WORDS, CHANT_SHARE, SHELL_BLOWS, actsOf, type ActKind } from "../src/game/battle/acts.ts";
 import { BREATH, cast, pulse, sheltered, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, fresh, kit } from "../src/game/battle/state.ts";
-import { CLIMAX, nextTempo } from "../src/game/battle/tempo.ts";
 import { disband, fullHealth, strengthOf } from "../src/game/combat/might.ts";
 import { ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { createInitialState } from "../src/game/helpers.ts";
@@ -65,26 +64,15 @@ const seen = parseMessage(JSON.stringify(presenceFromPlayer(at(30, { den: 46 }),
 check(seen?.type === "presence" && seen.glory === 46, "and friends see it");
 check(JSON.stringify(sanitizeProgress({ grades: { den: 4, maze: 2, nowhere: 5, belly: -3, hold: "x" } }).grades) === JSON.stringify({ den: 4, maze: 2 }), "saved, and only what is real");
 
-// ---- the beat
-let tempo = nextTempo(undefined, 0, false);
-check(tempo.n === 1 && tempo.gives === 1, "the first spell is only a spell");
-for (let i = 1; i < CLIMAX - 1; i += 1) tempo = nextTempo(tempo, i * 2000, true);
-check(tempo.n === CLIMAX - 1 && tempo.gives > 1.2 && nextTempo(tempo, 20_000, true).peak === true && nextTempo(tempo, 20_000, true).gives === 1.6 && nextTempo(tempo, 20_000, false).n === 4, "it grows, peaks, and a slip halves it");
-check(nextTempo(tempo, 60_000, true).n === 1 && nextTempo(undefined, 0, false, true).n === 2 && nextTempo({ n: 3, until: 9000, gives: 1 }, 0, false, true).n === 5, "it goes out alone; a spoken one counts for two");
-
+// ---- the bosses, moment by moment
 const env: Env = { lang: "pt", random: () => 0.5, fell: (s, m) => ({ ...s, monsters: s.monsters.filter(({ uid }) => uid !== m.uid) }) };
 const strong = { ...at(24), x: FIELD.x, y: FIELD.y, hp: 9000, maxHp: 9000, mana: 9000, maxMana: 9000 };
 const stage = (templateId: string, share: number, change: Partial<MapMonster> = {}): GameState => { const { maxHp } = MONSTERS[templateId]; return { ...base, player: strong, monsters: [{ uid: "b", templateId, x: FIELD.x + 3, y: FIELD.y, hp: Math.floor(maxHp * share), maxHp, ...change }], activeMonsterUid: "b", battle: { ...battleOf({}), foes: { b: fresh(1000) } } } as unknown as GameState; };
 const spell = kit(strong)[0]!.id;
-const press = (state: GameState, now: number, spoken = false) => cast(state, spell, now, env, undefined, undefined, spoken).state;
+const press = (state: GameState, now: number) => cast(state, spell, now, env).state;
 const s = press(stage("nameless_king", 1), 1000);
 const free = battleOf(s).breath;
-check(free === 1000 + BREATH && battleOf(s).tempo!.n === 1, "one spell");
-const again = { ...s, battle: { ...battleOf(s), ready: {} } };
-const early = press(again, free - 200);
-check(battleOf(early).onBeat === true && battleOf(press(press(again, free - 600), free - 200)).onBeat === false, "just ahead is on the beat; hammering is not");
-check(battleOf(pulse(early, free + 20, env).state).tempo!.n === 2, "what was asked for on the beat keeps it when it comes out");
-check(battleOf(press(again, free + 300)).tempo!.n === 2 && battleOf(press(again, free + 1500)).tempo!.n === 1 && battleOf(press(again, free + 1500, true)).tempo!.n === 3, "a little late still counts, much later does not, and the voice always does");
+check(free === 1000 + BREATH, "a spell takes a breath");
 
 // ---- the moments of the bosses
 for (const { id, boss } of Object.values(MONSTERS)) if (boss) check(actsOf(id).length === 2 && actsOf(id)[0] !== actsOf(id)[1], `${id}: two moments of its own`);

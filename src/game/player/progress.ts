@@ -1,6 +1,6 @@
 import { sanitizeGrades, treasureWorth } from "../adventure/grades";
 import { MAX_LEVEL } from "../content/config";
-import { advanceDaily, dailyText, sanitizeDaily } from "./daily";
+import { advanceDaily, dailyPay, dailyText, sanitizeDaily } from "./daily";
 import { DEPTHS, LORDS } from "../content/depths";
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
 import { sanitizeTraits } from "./traits";
@@ -12,7 +12,7 @@ import { sanitizeTales } from "../adventure/lore";
 import { sanitizeSecrets } from "../adventure/mysteries";
 import { sanitizePortal } from "../adventure/portal";
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
-import { canCarry, overweightMessage } from "./capacity";
+import { canCarry, overweightMessage, tryAddItem } from "./capacity";
 import { CRAFT_IDS, MAX_QUALITY, craftItem, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
 import { HIDE_LEVELS, LINES, LINE_IDS, TIERS, TIER_NEEDS, lineOf, tierOf } from "../content/tiers";
 import { ITEMS, MONSTERS } from "../content/data";
@@ -20,7 +20,9 @@ import { hasMaterials, spendMaterials } from "./materials";
 import { sanitizeBar } from "./barPlan";
 import { sanitizeMastery, trainMastery } from "./mastery";
 import { tradeSkill, trainTrade } from "./gathering";
-import { canMeet, questDrops, sanitizeStory, storyGoals } from "../adventure/story";
+import { QUESTS, canMeet, questDrops, rewardText, sanitizeStory, storyGoals } from "../adventure/story";
+import { pieceFor, potionOf } from "./prizes";
+import { putOnGround } from "./ground";
 import type { ItemDef, JourneyAction, JourneyTab, Lang, LineId, MaterialId, PlayerState, ProgressState, QuestState } from "../types";
 
 /**
@@ -302,6 +304,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeArts(source),
     ...sanitizeSpecials(source),
     ...filled("reagents", pick(source.reagents, isReagentName, 99)),
+    ...(source.first !== undefined ? { first: count(source.first, 99) } : {}),
     ...(source.twinned === true ? { twinned: true } : {}),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
@@ -359,18 +362,29 @@ export interface ContractOffer {
   elite?: boolean;
   /** Experience in Hunting. */
   hunting: number;
+  /** Things that come along: potions, and every fifth time a piece for the calling. */
+  items: Record<string, number>;
+}
+/** Every so many finished tasks the Hunt Master adds a piece of gear. */
+export const BIG_PRIZE = 5;
+/** What the big prize will be for this character, and how many tasks are missing for it. */
+export function bigPrize(player: PlayerState): { itemId: string | null; left: number } {
+  const done = player.progress.contractsDone;
+  return { itemId: pieceFor(player, player.level, Math.floor(done / BIG_PRIZE)), left: BIG_PRIZE - (done % BIG_PRIZE) };
 }
 
-export function contractFor(templateId: string, required: number, elite = false): ContractOffer {
+export function contractFor(templateId: string, required: number, elite = false, player?: PlayerState): ContractOffer {
   const tpl = MONSTERS[templateId];
   const [material] = MATERIAL_DROPS[templateId];
+  const big = player ? bigPrize(player) : null;
   return {
     templateId,
     required,
     ...(elite ? { elite } : {}),
     hunting: Math.round(tpl.level * (tpl.boss ? 6 : 1) * required * (elite ? 24 : 12)),
-    gold: Math.round(((tpl.minGold + tpl.maxGold) / 2) * required * (elite ? 2 : 1)),
-    xp: Math.round(tpl.xp * required * (elite ? 1 : 0.5)),
+    gold: 20 + Math.round(((tpl.minGold + tpl.maxGold) / 2) * required * (elite ? 3 : 1.6)),
+    xp: Math.round(tpl.xp * required * (elite ? 1.6 : 0.9)),
+    items: player ? { [potionOf(player, player.level)]: elite ? 5 : 2, ...(big?.left === 1 && big.itemId ? { [big.itemId]: 1 } : {}) } : {},
     material,
     materialQty: Math.ceil(required / 2) * (elite ? 2 : 1),
   };
@@ -383,7 +397,7 @@ export function contractOffers(player: PlayerState): ContractOffer[] {
   const recent = ids.slice(-5);
   const offers = Array.from({ length: Math.min(3, recent.length) }, (_, i) => {
     const templateId = recent[(done + i) % recent.length];
-    return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 3 + ((done + i) % 3));
+    return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 3 + ((done + i) % 3), false, player);
   });
   const elite = eliteFor(player, offers.map((offer) => offer.templateId));
   return elite ? [...offers, elite] : offers;
@@ -397,7 +411,7 @@ function eliteFor(player: PlayerState, taken: string[]): ContractOffer | null {
   const reach = player.level + 1 + Math.floor(level / 10);
   const prey = Object.keys(MONSTER_LEVEL).filter((id) => MONSTER_LEVEL[id] <= reach && canMeet(player, id) && !taken.includes(id)).slice(-4);
   const templateId = prey[player.progress.contractsDone % prey.length];
-  return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 6 + (player.progress.contractsDone % 4), true);
+  return contractFor(templateId, MONSTERS[templateId].boss ? 1 : 6 + (player.progress.contractsDone % 4), true, player);
 }
 
 export function recordKill(
@@ -436,13 +450,15 @@ export function recordKill(
   }
 
   let hunted = 0;
+  let prizes: Record<string, number> = {};
   let { contract, contractsDone } = progress;
   if (contract?.templateId === templateId) {
     contract = { ...contract, progress: contract.progress + 1 };
     if (contract.progress >= contract.required) {
-      const reward = contractFor(templateId, contract.required, contract.elite);
+      const reward = contractFor(templateId, contract.required, contract.elite, player);
+      prizes = reward.items;
       hunted = reward.hunting;
-      if (reward.elite) give("dust", 5);
+      if (reward.elite) give("dust", 8);
       gold += reward.gold;
       xp += reward.xp;
       lines.push(
@@ -457,10 +473,15 @@ export function recordKill(
   }
   const found = questDrops({ ...player, progress: { ...progress, kills: { ...progress.kills, [templateId]: kills } } }, templateId, lang);
   lines.push(...found.lines);
-  const paid: PlayerState = {
+  let paid: PlayerState = {
     ...found.player,
     progress: { ...found.player.progress, kills: { ...progress.kills, [templateId]: kills }, materials, contract, contractsDone },
   };
+  for (const [id, qty] of Object.entries(prizes)) {
+    const got = tryAddItem(paid, ITEMS[id], qty, lang);
+    paid = got.taken >= qty ? got.player : putOnGround(got.player, id, qty - got.taken, got.player);
+    lines.push(pt ? `Prêmio da caçada: ${qty}x ${ITEMS[id].namePt}.` : `Prize of the hunt: ${qty}x ${ITEMS[id].name}.`);
+  }
   const trained = hunted > 0 ? trainTrade(paid, "hunting", hunted, lang) : { player: paid, line: null };
   if (trained.line) lines.push(trained.line);
   const learned = trainMastery(trained.player, MONSTERS[templateId].xp, lang);
@@ -659,6 +680,8 @@ export interface Goal {
   follow?: string;
   /** The item that a click on the goal uses. */
   use?: string;
+  /** What it pays, in one line. */
+  prize?: string;
 }
 
 /** Everything worth doing now, the most useful first. There is always at least one. */
@@ -672,12 +695,13 @@ export function goalsOf(player: PlayerState, quests: QuestState[], lang: Lang): 
   const forgeable = Object.values(player.equipment).filter((item): item is ItemDef => canForge(item)).find((item) => canAffordForge(player, item));
   if (forgeable) goals.push({ id: "forge", title: `${pt ? "Forje" : "Forge"} ${nameOf(forgeable)} +${forgeLevel(player, forgeable) + 1}`, detail: pt ? "Você já tem o material. Volte à vila." : "You have the materials. Head back to the village.", value: 0, max: 0, tab: "forge", ready: true });
   const today = player.progress.daily;
-  const days = (today?.tasks ?? []).flatMap((task, i): Goal[] => (task.progress >= task.required ? [] : [{ id: `daily:${i}`, title: `${pt ? "Hoje" : "Today"}: ${dailyText(task, lang)}${task.required > 1 ? ` ${task.progress}/${task.required}` : ""}`, detail: pt ? "Paga sozinha ao completar. As três dão uma chave de masmorra." : "Pays by itself when done. All three bring a dungeon key.", value: task.progress, max: task.required > 1 ? task.required : 0, tab: "contracts", ready: false }]));
-  const story = storyGoals(player, lang).map(({ quest, later, ...goal }): Goal => ({ ...goal, id: quest, tab: "story", ...(later ? {} : { follow: quest }) }));
+  const days = (today?.tasks ?? []).flatMap((task, i): Goal[] => (task.progress >= task.required ? [] : [{ prize: `${dailyPay(player).gold}g · ${dailyPay(player).xp} XP`, id: `daily:${i}`, title: `${pt ? "Hoje" : "Today"}: ${dailyText(task, lang)}${task.required > 1 ? ` ${task.progress}/${task.required}` : ""}`, detail: pt ? "Paga sozinha ao completar. As três dão uma chave de masmorra." : "Pays by itself when done. All three bring a dungeon key.", value: task.progress, max: task.required > 1 ? task.required : 0, tab: "contracts", ready: false }]));
+  const story = storyGoals(player, lang).map(({ quest, later, ...goal }): Goal => ({ ...goal, prize: rewardText(QUESTS.find(({ id }) => id === quest)!, lang, player), id: quest, tab: "story", ...(later ? {} : { follow: quest }) }));
   const hunt: Goal[] = [];
   if (contract) {
     const monster = MONSTERS[contract.templateId];
-    hunt.push({ id: "contract", title: `${pt ? "Contrato" : "Contract"}: ${pt ? monster.namePt : monster.name} ${contract.progress}/${contract.required}`, detail: pt ? "Entregue sozinho ao completar." : "Pays by itself when complete.", value: contract.progress, max: contract.required, tab: "contracts", ready: false, follow: "contract" });
+    const pays = contractFor(contract.templateId, contract.required, contract.elite, player);
+    hunt.push({ prize: [`${pays.gold}g`, `${pays.xp} XP`, ...Object.entries(pays.items).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`)].join(" · "), id: "contract", title: `${pt ? "Contrato" : "Contract"}: ${pt ? monster.namePt : monster.name} ${contract.progress}/${contract.required}`, detail: pt ? "Entregue sozinho ao completar." : "Pays by itself when complete.", value: contract.progress, max: contract.required, tab: "contracts", ready: false, follow: "contract" });
   }
   // A task in hand goes before the story, and what is ready to deliver before everything.
   goals.push(...(contract ? [...hunt, ...story] : story));

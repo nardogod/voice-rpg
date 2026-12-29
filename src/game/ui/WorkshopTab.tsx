@@ -154,6 +154,7 @@ export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { play
         const now = toolTier(player, trade);
         const next = nextTool(player, trade);
         const { level } = tradeSkill(player, trade);
+        const line = LINES[LINE_IDS.find((id) => LINES[id].trade === trade)!];
         const palette = LINES.metal.made[Math.max(0, now - (next ? 0 : 1))].palette;
         const wood = LINES.wood.made[Math.max(0, now - (next ? 0 : 1))].palette;
         const gain = trade === "skinning" ? (pt ? `+${Math.round(TOOL_HIDE * 100)}% de chance de mais pele por degrau` : `+${Math.round(TOOL_HIDE * 100)}% chance of more hide each step`) : pt ? `+${Math.round(TOOL_SPEED * 100)}% de velocidade por degrau` : `+${Math.round(TOOL_SPEED * 100)}% speed each step`;
@@ -163,6 +164,7 @@ export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { play
           next ? toolName(trade, next.tier, lang) : toolName(trade, now, lang),
           <>
             <span className="journey-reward">{now > 0 ? `${pt ? "Em uso" : "In use"}: ${toolName(trade, now, lang)} · ` : ""}{gain}</span>
+            {next && next.tier < line.raw.length ? <span className="journey-reward">{pt ? "Só com ela dá para" : "Only with it can one"} {trade === "skinning" ? (pt ? "tirar" : "take") : pt ? "coletar" : "gather"}: <b>{line.raw[next.tier][lang]}</b></span> : null}
             {next ? <Price player={player} lang={lang} cost={next} /> : <span className="journey-reward">{pt ? "A melhor de todas" : "The best there is"}</span>}
             {next && level < next.needs ? <span className="journey-reward"><span className="is-missing">{TRADES[trade][lang]} {level}/{next.needs}</span></span> : null}
           </>,

@@ -4,7 +4,7 @@ import { advanceDaily } from "./daily";
 import { MONSTERS } from "../content/data";
 import type { Lang, MaterialId, PlayerState, TradeId, ZoneId } from "../types";
 import { GROUND_GRID, INITIAL_SPAWNS, MAP_W, NPCS, TILE_GRID, WORLD_H, at, dice, isWild, stairsAt, zoneAt } from "../content/world";
-import { masteredWorkshop, toolTier } from "./crafting";
+import { masteredWorkshop, toolName, toolTier } from "./crafting";
 import type { LineId } from "../types";
 import { MAX_TRADE_SKILL, HIDE_LEVELS, LINES, LINE_IDS, TIER_NEEDS, TOOL_HIDE, TOOL_SPEED } from "../content/tiers";
 export { MAX_TRADE_SKILL };
@@ -127,6 +127,16 @@ export const capeName = (tier: number, lang: Lang): string =>
 
 // ---------------------------------------------------------------- gathering
 
+/**
+ * Each step of a trade asks for the tool of that step, besides the skill: iron for the second, silver for the third, and
+ * so on. The first is done with what one is born with, and what the first step gives is enough for the first tool.
+ */
+export const lacksTool = (player: PlayerState, trade: TradeId, step: number): string | null => (toolTier(player, trade) >= step ? null : trade);
+export function toolNote(player: PlayerState, trade: TradeId, step: number, lang: Lang): string | null {
+  if (!lacksTool(player, trade, step)) return null;
+  const name = toolName(trade, step, lang);
+  return lang === "pt" ? `Precisa de ${name}. Faça em Jornada (J) > Criar, na cidade.` : `Needs a ${name}. Make it in Journey (J) > Craft, in a city.`;
+}
 /** Milliseconds for one unit: a trained hand is up to twice as fast, a good tool half as fast again, and capes help a little. */
 export function unitMs(player: PlayerState, node: GatherNode): number {
   const { level } = tradeSkill(player, node.trade);
@@ -148,6 +158,8 @@ export function startGathering(player: PlayerState, inFight: boolean, lang: Lang
   if (!node) return no("Não há nada para coletar aqui. Procure veios, troncos e linho no mapa.", "There is nothing to gather here. Look for veins, logs and flax on the map.");
   const trade = TRADES[node.trade];
   if (tradeSkill(player, node.trade).level < node.needs) return no(`${MATERIALS[node.material].namePt} exige ${trade.pt} ${node.needs}. A sua é ${tradeSkill(player, node.trade).level}.`, `${MATERIALS[node.material].name} needs ${trade.en} ${node.needs}. Yours is ${tradeSkill(player, node.trade).level}.`);
+  const note = toolNote(player, node.trade, TIER_NEEDS.indexOf(node.needs), lang);
+  if (note) return no(note, note);
   if (!nodeReady(player, node, now)) return no("Este ponto acabou. Ele volta em até dois minutos.", "This spot is spent. It comes back within two minutes.");
   return {
     ok: true,
@@ -214,7 +226,7 @@ export const TOIL_SHARE = 0.2;
 export const TOIL_MAX_MS = 10 * 3_600_000;
 const stepOf = (material: MaterialId): { trade: TradeId; step: number } | null => { for (const line of LINE_IDS) { const step = LINES[line].raw.findIndex((entry) => entry.id === material); if (step >= 0 && line !== "leather") return { trade: LINES[line].trade, step }; } return null; };
 export const TOILS: MaterialId[] = LINE_IDS.filter((line) => line !== "leather").flatMap((line) => LINES[line].raw.map((entry) => entry.id));
-export const canToil = (player: PlayerState, material: MaterialId): boolean => { const kind = stepOf(material); return kind !== null && tradeSkill(player, kind.trade).level >= TIER_NEEDS[kind.step]; };
+export const canToil = (player: PlayerState, material: MaterialId): boolean => { const kind = stepOf(material); return kind !== null && tradeSkill(player, kind.trade).level >= TIER_NEEDS[kind.step] && !lacksTool(player, kind.trade, kind.step); };
 /** Units in an hour of working alone. */
 export function toilRate(player: PlayerState, material: MaterialId): number {
   const node = GATHER_NODES.find((entry) => entry.material === material);
@@ -227,7 +239,7 @@ export function startToil(player: PlayerState, material: MaterialId, inTown: boo
   const no = (ptText: string, enText: string): Result => ({ ok: false, player, message: pt ? ptText : enText });
   if (player.progress.toil) return no("Você já está coletando sozinho.", "You are already working alone.");
   if (!inTown) return no("Comece a coleta AFK na cidade: é de lá que o personagem sai e para lá que ele volta.", "Start AFK gathering in a city: that is where the character leaves from and comes back to.");
-  if (!canToil(player, material)) { const kind = stepOf(material); return no(kind ? `Exige ${TRADES[kind.trade].pt} ${TIER_NEEDS[kind.step]}.` : "Isso não se coleta assim.", kind ? `Needs ${TRADES[kind.trade].en} ${TIER_NEEDS[kind.step]}.` : "That is not gathered this way."); }
+  if (!canToil(player, material)) { const kind = stepOf(material); const note = kind && tradeSkill(player, kind.trade).level >= TIER_NEEDS[kind.step] ? toolNote(player, kind.trade, kind.step, lang) : null; if (note) return no(note, note); return no(kind ? `Exige ${TRADES[kind.trade].pt} ${TIER_NEEDS[kind.step]}.` : "Isso não se coleta assim.", kind ? `Needs ${TRADES[kind.trade].en} ${TIER_NEEDS[kind.step]}.` : "That is not gathered this way."); }
   const { dig: _dig, ...still } = player;
   const name = MATERIALS[material][pt ? "namePt" : "name"];
   return { ok: true, player: { ...still, progress: { ...still.progress, toil: { material, since: now } } }, message: pt ? `Seu personagem saiu para coletar ${name}: cerca de ${toilRate(player, material)} por hora, até ${TOIL_MAX_MS / 3_600_000} horas. Pode fechar o jogo.` : `Your character went out for ${name}: about ${toilRate(player, material)} an hour, up to ${TOIL_MAX_MS / 3_600_000} hours. You can close the game.` };
@@ -251,13 +263,15 @@ export function endToil(player: PlayerState, lang: Lang, now = Date.now()): Resu
 const HIDES = new Set(["wolf", "bear", "snake", "rat", "gravel_mole", "mire_toad", "reed_stalker", "vault_bat", "dune_harpy", "sand_ray", "ember_newt", "ash_hound", "frost_hydra", "minotaur", "dragon", "tide_serpent", "jade_frog", "mirror_eel", "angler", "abyss_ray", "storm_ram", "bolt_raptor", "amber_bear", "marrow_hound", "unfinished_dragon", "glass_stag", "void_hound", ...REALM_BEASTS.filter(({ type }) => type === "beast" || type === "reptile" || type === "dragon").map(({ id }) => id)]);
 
 export const hasHide = (templateId: string): boolean => HIDES.has(templateId);
+/** The step of the hide this hand would take from this beast: as good as the beast and the skill allow. */
+export const hideStep = (player: PlayerState, templateId: string): number => { const { level } = tradeSkill(player, "skinning"); return HIDE_LEVELS.filter((from, i) => MONSTERS[templateId].level >= from && level >= TIER_NEEDS[i]).length - 1; };
 /** Every beast that is skinned teaches a little. The stronger it was, the better the hide, for a hand that knows how to take it. */
 export function skin(player: PlayerState, templateId: string, lang: Lang, random: () => number = Math.random): { player: PlayerState; lines: string[]; got: [MaterialId, number] | null } {
   if (!HIDES.has(templateId)) return { player, lines: [], got: null };
   const monster = MONSTERS[templateId];
   const { level } = tradeSkill(player, "skinning");
   const trained = trainTrade(player, "skinning", 6 + monster.level * 3, lang);
-  const tier = HIDE_LEVELS.filter((from, i) => monster.level >= from && level >= TIER_NEEDS[i]).length - 1;
+  const tier = hideStep(player, templateId);
   const sure = tier === 0 ? 0 : 2 + Math.floor((level - TIER_NEEDS[tier]) / 10);
   const luck = random() < 0.2 + level * 0.02 + toolTier(player, "skinning") * TOOL_HIDE ? 1 + Math.floor(level / 20) : 0;
   // The knife never comes back empty: the work was done by hand.

@@ -1,3 +1,4 @@
+import { ITEMS } from "./items";
 import { shortOf, stavesOf } from "./twins";
 import { DEPTHS, WORLD_LORDS } from "./depths";
 import { charmOf, piecesOf, potionFor } from "./realmGear";
@@ -173,11 +174,16 @@ for (const realm of REALMS) {
 const HOARD: Partial<Record<string, Row[]>> = { missing_name: [["rib_plate", 0.1], ["amber_coat", 0.1], ["named_robe", 0.1], ["turned_sword", 0.06], ["turned_wand", 0.06], ["turned_bow", 0.06]] };
 for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = LEFT[id] ? [...LEFT[id]!, [treasure.id, 0.2]] : [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
 
-/** Where a bow or a rod falls, its twins may fall as well: the short bow, and each of the four staves. */
-for (const rows of Object.values(TABLE)) for (const [id, chance] of [...rows]) {
-  const short = shortOf(id);
-  if (short) rows.push([short, chance * 0.6]);
-  for (const staff of stavesOf(id)) rows.push([staff, chance * 0.25]);
+/** Good gear is a find, not the pay of the day: from rare on it falls half as often, and the bosses are no longer a shop. */
+const SCARCE = 0.5;
+const GEAR = new Set(["weapon", "helmet", "armor", "legs", "boots", "shield", "ring", "amulet"]);
+for (const rows of Object.values(TABLE)) for (const row of rows) if (GEAR.has(ITEMS[row[0]]?.kind) && row[1] < UNCOMMON + 0.001) row[1] *= SCARCE;
+/** A bow or a rod shares its chance with its twins: the short bow, and the four staves. */
+for (const rows of Object.values(TABLE)) for (const row of [...rows]) {
+  const [id, chance] = row;
+  const short = shortOf(id), staves = stavesOf(id);
+  if (short) { row[1] = chance * 0.6; rows.push([short, chance * 0.4]); }
+  if (staves.length) { row[1] = chance * 0.5; for (const staff of staves) rows.push([staff, chance * 0.125]); }
 }
 
 export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
@@ -186,7 +192,7 @@ export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
 
 /** How a player speaks of a chance. The names and the colours go together all over the game. */
 export type DropGrade = "common" | "uncommon" | "rare" | "veryRare";
-export const gradeOf = (chance: number): DropGrade => (chance >= 0.15 ? "common" : chance >= 0.06 ? "uncommon" : chance > VERY_RARE * 2 ? "rare" : "veryRare");
+export const gradeOf = (chance: number): DropGrade => (chance >= 0.15 ? "common" : chance >= 0.06 ? "uncommon" : chance > VERY_RARE ? "rare" : "veryRare");
 export const GRADES: Record<DropGrade, { pt: string; en: string; color: string }> = {
   common: { pt: "comum", en: "common", color: "#d8d0e4" },
   uncommon: { pt: "incomum", en: "uncommon", color: "#7be08a" },

@@ -6,9 +6,10 @@ import {
 } from "../player/gathering";
 import { ownedMaterial } from "../player/materials";
 import { MATERIALS } from "../player/progress";
+import { toolName, toolTier } from "../player/crafting";
 import { HIDE_LEVELS, LINES, LINE_IDS, TIER_NEEDS } from "../content/tiers";
 import { getZoneAt, isCityZone, getZoneName } from "../helpers";
-import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
+import type { TradeId, GameAction, Lang, MaterialId, PlayerState } from "../types";
 
 /** The crafts, bundles for friends and the cape. */
 export function GatherTab({ player, lang, onAction }: { player: PlayerState; lang: Lang; onAction: (action: GameAction) => void }) {
@@ -17,8 +18,9 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
   const inTown = isCityZone(player.x, player.y);
   const have = (id: MaterialId) => (inTown ? ownedMaterial(player, id) : (player.progress.materials[id] ?? 0));
   const places = (trade: string, needs: number) => [...new Set(GATHER_NODES.filter((node) => node.trade === trade && node.needs === needs).map((node) => getZoneName(getZoneAt(node.x, node.y), lang)))].join(", ");
+  const tool = (trade: TradeId, step: number) => (step > 0 ? ` · ${toolName(trade, step, lang)}${toolTier(player, trade) >= step ? " ✓" : ""}` : "");
   const hint: Record<string, string[]> = {
-    skinning: [pt ? "Treina a cada fera derrubada. Feras mais fortes dão peles melhores:" : "Trains with every beast that falls. Stronger beasts leave better hides:", ...LINES.leather.raw.map((entry, i) => `${entry[lang]}: ${pt ? "fera de nível" : "beast of level"} ${HIDE_LEVELS[i]}+, ${pt ? "Esfola" : "Skinning"} ${TIER_NEEDS[i]}`)],
+    skinning: [pt ? "Treina a cada fera derrubada. Feras mais fortes dão peles melhores:" : "Trains with every beast that falls. Stronger beasts leave better hides:", ...LINES.leather.raw.map((entry, i) => `${entry[lang]}: ${pt ? "fera de nível" : "beast of level"} ${HIDE_LEVELS[i]}+, ${pt ? "Esfola" : "Skinning"} ${TIER_NEEDS[i]}${tool("skinning", i)}`)],
     hunting: [pt ? "Treina cumprindo as tarefas do Mestre de Caça." : "Trains by doing the Hunt Master's tasks."],
   };
   return (
@@ -48,7 +50,7 @@ export function GatherTab({ player, lang, onAction }: { player: PlayerState; lan
                 <div className="bar-fill bar-xp" style={{ width: `${next ? (xp / next) * 100 : 100}%` }} />
               </div>
               <span className="journey-reward">{next ? `${xp}/${next} XP` : pt ? "Dominado" : "Mastered"}</span>
-              {(hint[trade] ?? LINES[LINE_IDS.find((line) => LINES[line].trade === trade)!].raw.map((entry, i) => `${TIER_NEEDS[i]} · ${entry[lang]}: ${places(trade, TIER_NEEDS[i])}`)).map((text, i) => (
+              {(hint[trade] ?? LINES[LINE_IDS.find((line) => LINES[line].trade === trade)!].raw.map((entry, i) => `${TIER_NEEDS[i]} · ${entry[lang]}: ${places(trade, TIER_NEEDS[i])}${tool(trade, i)}`)).map((text, i) => (
                 <span key={text} className={`journey-reward${trade !== "hunting" && level < TIER_NEEDS[Math.max(0, trade === "skinning" ? i - 1 : i)] ? " is-locked-step" : ""}`}>{text}</span>
               ))}
             </div>

@@ -1,10 +1,10 @@
 import { daylight } from "../player/light";
 import { realmOfZone } from "../content/realms";
 import { ACT_AT, ACT_MS, ACT_WORDS, CHANT_SHARE, LAST_ACT_FROM, SHELL_BLOWS, actAt } from "./acts";
-import { BEAT_EARLY, BEAT_LATE, nextTempo } from "./tempo";
+import { GIFTS_OF, GIFT_MS, SPOKEN_DOTS, dotsOf } from "./gifts";
 import { hasRule } from "../adventure/grades";
 import { grow, growthOf, levelFor, levelOf, strengthOf } from "../combat/might";
-import { MONSTERS, TILE_GRID } from "../content/data";
+import { MONSTERS, fierceAt, TILE_GRID } from "../content/data";
 import { inSight, stairsAt } from "../content/world";
 import { chebyshev, stepMonsterToward } from "../combat/combat";
 import { elementFactor } from "../combat/elements";
@@ -363,7 +363,6 @@ class Round {
     const crit = own && raw > 0 && this.env.random() * 100 < gift("crit") * 0.6;
     raw *= (1 + extra / 100) * (fx.kin ? 1 + KIN * b.pets.length : 1) * (own ? this.wayGives(monster, true) : 1) * (crit ? CRIT : 1);
     if (!own) raw *= PET_WORK * (this.way === "pack" ? (0.86 + 0.07 * b.pets.length) * (this.hot ? 1.4 : 1) : this.way === "souls" ? 0.9 * (1 + this.marks() * 0.06) : 1);
-    if (own) raw *= b.tempo && b.tempo.until > this.now ? b.tempo.gives : 1;
     const held = 1 + gift("hold") / 100;
     const ill = 1 + gift("dot") / 100;
     if (fx.exec && monster.hp < monster.maxHp * 0.35) raw *= 2;
@@ -431,7 +430,7 @@ class Round {
     if (this.on("shield")) much *= 0.5;
     if (this.on("aegis")) much *= this.alone ? 0.9 : 0.8;
     if (this.way === "wind" && (this.b.walk?.at ?? 0) > this.now - 600) much *= 0.85;
-    if (this.way === "oath") much *= 1 - this.marks() * 0.04;
+    if (this.way === "oath") much *= 1 - this.marks() * 0.07;
     if (this.way === "counter") this.mark(1, 8000, 5);
     if (guard) much *= GUARD_TAKES;
     much *= this.form?.takes ?? 1;
@@ -542,8 +541,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   // Between two turns the next spell can be chosen already; it comes out when the turn does.
   if (wait > 700 && (b.ready[artId] ?? 0) - now > 700) return refuse(prev, `${art.name}: espere ${Math.ceil(wait / 1000)} s.`, `${art.name}: wait ${Math.ceil(wait / 1000)} s.`, env.lang);
   const strikes = art.slot !== HEAL_SLOT && art.shape !== "self";
-  // Asked for ahead of time: on the beat only when it is nearly due, and hammering the keys does not help.
-  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point, wantedFor: friend, onBeat: strikes && wait <= BEAT_EARLY && (b.wanted === undefined || b.onBeat === true), spoken } }, out: [] };
+  if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point, wantedFor: friend, spoken } }, out: [] };
   if (lasts(b.curses.mute, now) && art.slot !== HEAL_SLOT) return refuse(prev, "Você está em silêncio por um instante.", "You are silenced for a moment.", env.lang);
   const gift = friend ? giftOf(ARTS[artId], player.branch, rankOf(player, artId)) : null;
   if (gift && friend && far(friend, player) > TEAM_REACH + 0.5) return refuse(prev, `${friend.name} está longe demais.`, `${friend.name} is too far away.`, env.lang);
@@ -597,15 +595,9 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     if (art.wait < 40) r.b.ready[artId] = now;
     r.number(player, env.lang === "pt" ? "Eco!" : "Echo!", "#ffe08a");
   }
-  if (strikes) {
-    if (art.power > 0) {
-      const late = now - b.breath;
-      r.b.tempo = nextTempo(b.tempo, now, b.onBeat === true || (b.breath > 0 && late >= 0 && late <= BEAT_LATE), spoken || b.spoken === true);
-      if (r.b.tempo.peak) { r.tell({ kind: "burst", x: player.x, y: player.y, element: "holy", color: "#ffd45a", size: 2 }); r.number(player, pt ? "Clímax!" : "Climax!", "#ffd45a"); }
-    }
-    r.b.breath = now + BREATH;
-  }
-  r.b.onBeat = r.b.spoken = undefined;
+  if (strikes) r.b.breath = now + BREATH;
+  const lit = art.slot === HEAL_SLOT ? 0 : spoken || b.spoken === true ? SPOKEN_DOTS : 1;
+  r.b.spoken = undefined;
   r.b.buffs.hide = 0;
   const trained = trainMagic({ ...player, mana: player.mana - (echoes ? 0 : cost) }, cost, env.lang);
   r.s.player = trained.player;
@@ -620,6 +612,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     r.tell({ kind: "bolt", from: { x: player.x, y: player.y }, to: { x: friend.x, y: friend.y }, element: art.branch === "naturalist" ? "earth" : "holy", color: art.color, ms: 160 });
     const gifts = GIFTS.flatMap((aid) => (gift[aid] ? [[aid, gift[aid]! * longer(r) * (way === "shared" ? 1.5 : 1)] as [GiftKind, number]] : []));
     r.tell({ kind: "aid", art, share: (gift.heal ?? 0) * r.graced * healForce(r.p) * kindness(r.p), reach: TEAM_REACH, to: friend.id, gifts });
+    light(r, lit, art);
     return { ...done(r), ok: true };
   }
   r.tell({ kind: "log", tone: "combat", text: pt ? `Você lançou ${art.name}.` : `You cast ${art.name}.` });
@@ -676,7 +669,77 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     r.b.pets = r.b.pets.slice(-MOST_PETS);
   }
   own(r, art, friend?.id);
+  light(r, lit, art);
   return { ...done(r), ok: true };
+}
+
+/** Lights the dots of the gift, and sets it off with the last one. */
+function light(r: Round, by: number, art: Art): void {
+  if (by === 0) return;
+  const { need, color, names } = GIFTS_OF[r.p.branch];
+  const n = dotsOf(r.b.dots, r.now) + by;
+  if (n < need) { r.b.dots = { ...r.b.dots, n, until: r.now + GIFT_MS }; return; }
+  // Nobody to receive it yet: it waits, full, for the next spell.
+  const foe = r.get(r.s.activeMonsterUid) ?? r.around(r.p, 7).find((m) => r.b.foes[m.uid]);
+  if (!foe || far(foe, r.p) > 12) { r.b.dots = { ...r.b.dots, n: need, until: r.now + GIFT_MS }; return; }
+  r.b.dots = { n: n - need, until: r.now + GIFT_MS, at: r.now };
+  r.number(r.p, `${names[r.env.lang]}!`, color);
+  r.tell({ kind: "burst", x: r.p.x, y: r.p.y, element: "holy", color, size: 2 });
+  bestow(r, foe, color, art);
+}
+/** What the gift of each calling does. */
+function bestow(r: Round, foe: MapMonster, color: string, art: Art): void {
+  const { p, now } = r;
+  const blow = unitOf(p) * spellForce(p) * SPELL_WEIGHT;
+  const ring = (x: number, y: number, reach: number) => r.tell({ kind: "ground", shape: "around", x, y, reach, angle: 0, color, ms: 320 });
+  const near = (at: Spot, reach: number) => r.around(at, reach).filter((m) => sees(at.x, at.y, m.x, m.y));
+  switch (p.branch) {
+    case "guardian":
+      ring(p.x, p.y, 2.2);
+      r.hero({ overheal: Math.max(p.overheal ?? 0, Math.round(p.maxHp * 0.15)) });
+      for (const m of near(p, 2.2)) { r.rouse(m); const mind = r.b.foes[m.uid]; if (mind) mind.stun = Math.max(mind.stun ?? 0, now + (MONSTERS[m.templateId].boss ? 250 : 900)); r.harm(m.uid, blow * 0.6, "physical"); }
+      return;
+    case "berserker":
+      ring(p.x, p.y, 2.4);
+      for (const m of near(p, 2.4)) { r.rouse(m); r.harm(m.uid, blow * 1.3, "physical"); }
+      r.heal(0.06 + 0.12 * (1 - r.p.hp / p.maxHp));
+      return;
+    case "elemental":
+      ring(foe.x, foe.y, 2.6);
+      r.tell({ kind: "burst", x: foe.x, y: foe.y, element: art.element, color, size: 3 });
+      for (const m of near(foe, 2.6)) { r.rouse(m); r.harm(m.uid, blow * (m.uid === foe.uid ? 2.2 : 1.4), art.element); }
+      return;
+    case "curse":
+      for (const m of [foe, ...near(p, 7).filter((o) => o.uid !== foe.uid && r.b.foes[o.uid])].slice(0, 5)) {
+        r.tell({ kind: "bolt", from: { x: m.x, y: m.y }, to: { x: p.x, y: p.y }, element: "death", color, ms: 220 });
+        r.harm(m.uid, blow * 1.1, "death");
+        r.heal(0.03);
+      }
+      return;
+    case "classic":
+      ring(p.x, p.y, 3.2);
+      r.heal(0.1);
+      r.b.curses = {}; r.b.dot = undefined;
+      r.tell({ kind: "aid", art, share: 0.1 * healForce(p) * kindness(p), reach: TEAM_REACH, gifts: [["cleanse", 1]] });
+      for (const m of near(p, 3.2).filter((o) => r.b.foes[o.uid])) r.harm(m.uid, blow * 1.1, "holy");
+      return;
+    case "naturalist":
+      r.b.buffs.regen = Math.max(r.b.buffs.regen ?? 0, now + 4000);
+      for (const pet of r.b.pets) { pet.hp = Math.min(pet.maxHp, pet.hp + Math.round(pet.maxHp * 0.3)); pet.leap = now + 4000; }
+      return;
+    case "assassin":
+      r.tell({ kind: "bolt", from: { x: p.x, y: p.y }, to: { x: foe.x, y: foe.y }, element: "death", color, ms: 120 });
+      r.tell({ kind: "burst", x: foe.x, y: foe.y, element: "death", color, size: 2, uid: foe.uid });
+      r.rouse(foe);
+      r.harm(foe.uid, blow * (foe.hp < foe.maxHp * 0.35 ? 2.8 : 1.4), "physical");
+      return;
+    case "hunter": {
+      const angle = angleOf(p, foe);
+      r.tell({ kind: "ground", shape: "line", x: p.x, y: p.y, reach: 9, angle, color, ms: 320 });
+      for (const m of near(p, 9.6).filter((o) => o.uid === foe.uid || covers("line", p, 9, angle, o))) { r.rouse(m); r.harm(m.uid, blow * 1.4, "physical"); }
+      r.b.buffs.haste = Math.max(r.b.buffs.haste ?? 0, now + 2000);
+    }
+  }
 }
 
 /** How far the light of a healer reaches the party. */
@@ -982,6 +1045,16 @@ function petStep(r: Round, pet: Pet, goal: Spot): Spot {
   return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: pet.x + dx, y: pet.y + dy })).filter((t) => r.free(t.x, t.y)).sort((s, t) => far(s, goal) - far(t, goal))[0] ?? pet;
 }
 
+/** An ally draws the monster to itself. It does not last: afterwards it remembers who sent the ally. */
+function lure(r: Round, foe: MapMonster, pet: Pet, ms: number, odds: number): void {
+  const mind = r.b.foes[foe.uid];
+  if (!mind) return;
+  if (mind.bait && mind.bait.until <= r.now) mind.bait = undefined;
+  if (mind.bait || (mind.wise ?? 0) > r.now || r.env.random() >= odds) return;
+  mind.bait = { id: pet.id, until: r.now + ms };
+  mind.wise = r.now + ms + 2000;
+}
+
 function runPet(r: Round, pet: Pet): void {
   const { now } = r;
   // It follows one trail of spells, like whoever called it.
@@ -1015,9 +1088,9 @@ function runPet(r: Round, pet: Pet): void {
     pet.leap = undefined;
     r.strike(foe.uid, art, (leaps ? 2 : 1) * (pet.young ? YOUNG : 1));
     // A bear holds what it bites.
-    if (pet.look === "bear" || pet.look === "quarry_golem") { const mind = r.b.foes[foe.uid]; if (mind) mind.bait = { id: pet.id, until: now + 3000 }; }
+    if (pet.look === "bear" || pet.look === "quarry_golem") lure(r, foe, pet, 4500, 1);
     // The others are bitten back now and then, and the great ones are harder to fool.
-    else { const mind = r.b.foes[foe.uid]; if (mind && !mind.bait && r.env.random() < (MONSTERS[foe.templateId].boss ? 0.08 : 0.2)) mind.bait = { id: pet.id, until: now + 2500 }; else if (mind?.bait && mind.bait.until <= now) mind.bait = undefined; }
+    else lure(r, foe, pet, 2500, MONSTERS[foe.templateId].boss ? 0.08 : 0.2);
   } else if (pet.step <= now) {
     const goal = foe ?? (far(pet, r.p) > 2.5 ? r.p : null);
     if (!goal) return;
@@ -1232,7 +1305,7 @@ function live(r: Round, uid: string): void {
     if (mind.blow > now) return false;
     mind.blow = now + TURN * crowd * (r.ails(uid, "slow") ? 1.4 : 1) * (hasRule(r.p, "haste") ? 0.8 : 1);
     r.tell({ kind: "bolt", from: { x: m.x, y: m.y }, to: { x: goal.x, y: goal.y }, element: "physical", color: "", ms: 0 });
-    if (bait) hurtPet(r, bait, BITE); else r.wound(uid, TURN / nature.every);
+    if (bait) hurtPet(r, bait, BITE * fierceAt(levelOf(m))); else r.wound(uid, TURN / nature.every);
     return true;
   };
   switch (nature.temper) {
@@ -1243,7 +1316,7 @@ function live(r: Round, uid: string): void {
         mind.blow = now + TURN * crowd;
         const element = nature.has("caster") ? (tpl.magic?.element ?? "energy") : "physical";
         r.tell({ kind: "bolt", from: { x: m.x, y: m.y }, to: { x: goal.x, y: goal.y }, element, color: COLORS[element], ms: 90 + apart * 40 });
-        if (bait) hurtPet(r, bait, BITE * 0.7); else r.wound(uid, (0.75 / 1.15) * (TURN / nature.every), nature.has("caster") ? { shape: "line", reach: 7, power: 1, magic: true } : undefined);
+        if (bait) hurtPet(r, bait, BITE * 0.7 * fierceAt(levelOf(m))); else r.wound(uid, (0.75 / 1.15) * (TURN / nature.every), nature.has("caster") ? { shape: "line", reach: 7, power: 1, magic: true } : undefined);
       }
       return;
     case "raider":

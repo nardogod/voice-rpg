@@ -3,11 +3,12 @@ import { Likeness } from "../art/Likeness";
 import { useEffect } from "react";
 import { ITEMS, type NpcId } from "../content/data";
 import { SHOPS } from "../content/shops";
-import { ItemIcon, MaterialIcon, PixImage } from "../art/icons";
+import { PrizeRow } from "./PrizeRow";
+import { ItemIcon, PixImage } from "../art/icons";
 import { buildItemIcon } from "../art/itemIcons";
 import { npcSprite, npcWho } from "../art/npcArt";
-import { QUEST_ITEMS, npcName, questParts, rewardText, fateOptions, isGone, smallTalk, talkEntries } from "../adventure/story";
-import type { Lang, MaterialId, GameAction, PlayerState } from "../types";
+import { QUEST_ITEMS, npcName, questParts, questGold, questXp, rewardItems, fateOptions, isGone, smallTalk, talkEntries } from "../adventure/story";
+import type { Lang, GameAction, PlayerState } from "../types";
 
 export function QuestPartIcon({ id, size }: { id: string; size: number }) {
   const item = QUEST_ITEMS[id];
@@ -84,14 +85,7 @@ export function TalkWindow({
                 </span>
               ))}
             </div>
-            <div className="journey-reward">
-              {pt ? "Recompensa" : "Reward"}: {rewardText(quest, lang, player)}
-              {Object.entries(quest.reward.materials ?? {}).map(([id, qty]) => (
-                <span key={id}>
-                  <MaterialIcon id={id as MaterialId} size={18} /> x{qty}
-                </span>
-              ))}
-            </div>
+            <PrizeRow prize={{ gold: questGold(quest), xp: questXp(quest), items: rewardItems(player, quest), materials: quest.reward.materials, art: quest.reward.art }} lang={lang} />
             {status === "ready" && fateOptions(player, quest.id).length > 0 ? (
               <div className="fate-options">
                 {fateOptions(player, quest.id).map((option, i) => (

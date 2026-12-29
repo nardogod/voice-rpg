@@ -4,6 +4,7 @@ import { GRADES, gradeOf } from "../content/drops";
 import { TROPHY_CHANCE, trophyOf } from "../content/trophies";
 import { stunChance } from "../combat/vocations";
 import { useEffect, useState } from "react";
+import { PrizeRow } from "./PrizeRow";
 import { ItemIcon, MaterialIcon, MonsterPicture } from "../art/icons";
 import { goldFromStacks } from "../player/coins";
 import { CLASS_NAMES, LORE } from "../content/creatures";
@@ -18,7 +19,7 @@ import { ELEMENT_NAMES, elementTips } from "../combat/elements";
 import { getZoneAt, getZoneName, potionWait } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
 import { FOLLOW_CONTRACT, FOLLOW_OFF, followed } from "../adventure/guide";
-import { QUESTS, STORY_TITLE, npcName, questParts, questStatus, rewardText, type QuestDef } from "../adventure/story";
+import { QUESTS, STORY_TITLE, npcName, questGold, questParts, questStatus, questXp, rewardItems, type QuestDef } from "../adventure/story";
 import { TRADES, tradeSkill } from "../player/gathering";
 import { GatherTab } from "./GatherTab";
 import { QuestPartIcon } from "./TalkWindow";
@@ -45,6 +46,7 @@ import {
   sellableQty,
   almostDone,
   goalsOf,
+  bigPrize,
 } from "../player/progress";
 import { QUEST_ITEMS } from "../adventure/story";
 import { ChronicleTab } from "./ChronicleTab";
@@ -120,6 +122,7 @@ export function GoalCard({ player, quests, lang, onOpen, onFollow, onUse }: { on
         <span className="goal-text">
           <strong>{goal.title}</strong>
           <small>{goal.detail}</small>
+          {goal.prize ? <small className="goal-prize">{pt ? "Prêmio" : "Prize"}: {goal.prize}</small> : null}
         </span>
         {goal.max > 0 ? <Meter value={goal.value} max={goal.max} /> : null}
       </button>
@@ -212,9 +215,9 @@ export function JourneyModal({
                 <span className="journey-reward">
                   {status === "ready" ? `${pt ? "Entregue a" : "Deliver to"} ${npcName(quest.receiver ?? quest.giver, lang)}` : quest.hint[lang]}
                 </span>
-                <span className="journey-reward">{rewardText(quest, lang, player)}</span>
               </>
             ) : null}
+            {status === "done" ? null : <PrizeRow prize={{ gold: questGold(quest), xp: questXp(quest), items: rewardItems(player, quest), materials: quest.reward.materials, art: quest.reward.art }} lang={lang} />}
           </div>
           {running ? followButton(quest.id) : null}
         </div>
@@ -242,13 +245,17 @@ export function JourneyModal({
   const contracts = () => {
     const active = progress.contract;
     const reward = (templateId: string, required: number, elite?: boolean) => {
-      const offer = contractFor(templateId, required, elite);
+      const offer = contractFor(templateId, required, elite, player);
       return (
+        <>
+        <PrizeRow prize={{ gold: offer.gold, xp: offer.xp, items: offer.items, materials: { [offer.material]: offer.materialQty, ...(offer.elite ? { dust: 8 + (offer.material === "dust" ? offer.materialQty : 0) } : {}) } }} lang={lang} />
         <span className="journey-reward">
-          {offer.gold}g · {offer.xp} XP · {TRADES.hunting[lang]} +{offer.hunting}{offer.elite ? (pt ? " · 5 poeiras" : " · 5 dust") : ""} · <MaterialIcon id={offer.material} size={18} /> x{offer.materialQty}
+          {TRADES.hunting[lang]} +{offer.hunting}
         </span>
+        </>
       );
     };
+    const big = bigPrize(player);
     const hunting = tradeSkill(player, "hunting");
     const today = progress.daily;
     const pay = dailyPay(player);
@@ -279,6 +286,12 @@ export function JourneyModal({
             </span>
           </div>
         </div>
+        {big.itemId ? (
+          <div className="journey-row is-slim" data-testid="big-prize">
+            <ItemIcon item={ITEMS[big.itemId]} size={34} />
+            <div className="journey-copy"><strong>{pt ? "Prêmio maior" : "Big prize"}: {pt ? ITEMS[big.itemId].namePt : ITEMS[big.itemId].name}</strong><span className="journey-reward">{big.left === 1 ? (pt ? "Vem com a próxima tarefa cumprida." : "It comes with the next finished task.") : pt ? `Faltam ${big.left} tarefas de caça.` : `${big.left} hunting tasks to go.`}</span></div>
+          </div>
+        ) : null}
         {active ? (
           <div className="journey-row is-active">
             <MonsterPortrait id={active.templateId} />
@@ -324,7 +337,7 @@ export function JourneyModal({
           <div key={quest.id} className="quest-row">
             <span className={quest.completed ? "quest-done" : undefined}>{pt ? quest.titlePt : quest.title}</span>
             <span className="muted">
-              {quest.completed ? (pt ? "Concluída" : "Done") : `${quest.progress}/${quest.required} (+${quest.rewardGold}g)`}
+              {quest.completed ? (pt ? "Concluída" : "Done") : `${quest.progress}/${quest.required} (+${quest.rewardGold}g, +${quest.rewardXp} XP)`}
             </span>
           </div>
         ))}

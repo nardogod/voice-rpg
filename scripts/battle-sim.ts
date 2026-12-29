@@ -29,7 +29,7 @@ const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Obje
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, rhythm = false, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
@@ -137,7 +137,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
       if (["around", "zone"].includes(a.shape) && !e.aim) return near >= 1;
       return !needsFoe(a) || !target || farBetween(target, p) <= spanOf(a) + 1.5;
     });
-    if (choose && b.breath <= now) { s = cast(s, choose.id, now, env).state; if (!rhythm && s.battle) s = { ...s, battle: { ...s.battle, tempo: undefined } }; }
+    if (choose && b.breath <= now) { s = cast(s, choose.id, now, env).state; }
   }
   return { won: false, seconds: limit, left: s.player.hp / s.player.maxHp, felled };
 }

@@ -36,16 +36,17 @@ for (const branch of BRANCH_IDS) {
   assert(wornItems(player).every((item) => inventoryQty(player.inventory, item.id) === 0), `${branch} starts with worn gear out of the bag`);
 }
 
-const knight = start("berserker").player;
+const born = start("berserker").player;
+const knight = { ...born, inventory: [...born.inventory, { item: ITEMS.iron_sword, qty: 1 }] };
 const total = owned(knight);
 const weight = carriedWeight(knight);
-const swapped = applyEquip(knight, ITEMS.club);
-assert(inventoryQty(swapped.inventory, "club") === 0, "equipping takes the item out of the bag");
+const swapped = applyEquip(knight, ITEMS.iron_sword);
+assert(inventoryQty(swapped.inventory, "iron_sword") === 0, "equipping takes the item out of the bag");
 assert(inventoryQty(swapped.inventory, knight.equipment.weapon!.id) === 1, "the weapon it replaces goes back to the bag");
 assert(owned(swapped) === total && carriedWeight(swapped) === weight, "swapping neither creates nor loses anything", [total, owned(swapped)]);
-assert(applyEquip(swapped, ITEMS.club) === swapped, "equipping what is already worn changes nothing");
+assert(applyEquip(swapped, ITEMS.iron_sword) === swapped, "equipping what is already worn changes nothing");
 const bare = applyUnequip(swapped, "weapon");
-assert(bare.equippedWeapon === null && inventoryQty(bare.inventory, "club") === 1, "taking a weapon off puts it in the bag");
+assert(bare.equippedWeapon === null && inventoryQty(bare.inventory, "iron_sword") === 1, "taking a weapon off puts it in the bag");
 assert(owned(bare) === total && applyUnequip(bare, "weapon") === bare, "taking off an empty slot adds nothing");
 const ringed = applyEquip({ ...knight, inventory: addInventoryItem(knight.inventory, ITEMS.dwarf_ring, 2) }, ITEMS.dwarf_ring);
 assert(ringed.equippedRing?.id === "dwarf_ring" && inventoryQty(ringed.inventory, "dwarf_ring") === 1, "a second copy stays in the bag");

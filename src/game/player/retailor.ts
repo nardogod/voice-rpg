@@ -1,6 +1,6 @@
 import { ITEMS } from "../content/data";
 import type { EquipSlot, ItemDef, PlayerState } from "../types";
-import { type Make, gearFits, makesOf } from "../combat/weapons";
+import { type Make, gearFits, makesOf, weaponAllowedFor } from "../combat/weapons";
 
 /** The same piece in each make. Whoever wears the wrong one gets theirs, with its forge and stars. */
 const SETS: Record<Make, string>[] = [
@@ -65,4 +65,16 @@ export function twinned(player: PlayerState): PlayerState {
   if (!twin) return done;
   const carry = (rows: Record<string, number>) => (rows[item.id] ? { ...rows, [twin.id]: Math.max(rows[twin.id] ?? 0, rows[item.id]) } : rows);
   return { ...done, equippedWeapon: twin, equipment: { ...player.equipment, weapon: twin }, progress: { ...done.progress, forge: carry(done.progress.forge), quality: carry(done.progress.quality) } };
+}
+
+/** Since each calling has weapons of its own, whoever held another kind gets one of theirs, as good and with the same forge. */
+export function rearmed(player: PlayerState): PlayerState {
+  const item = player.equipment.weapon;
+  if (!item || weaponAllowedFor(player, item) || !item.allowedVocations?.includes(player.vocation)) return player;
+  const twin = Object.values(ITEMS)
+    .filter((entry) => entry.kind === "weapon" && !entry.short && !entry.beast && weaponAllowedFor(player, entry) && (entry.minLevel ?? 1) <= Math.max(1, Math.min(player.level, item.minLevel ?? 1)))
+    .sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (b.attack ?? 0) - (a.attack ?? 0))[0];
+  if (!twin) return player;
+  const carry = (rows: Record<string, number>) => (rows[item.id] ? { ...rows, [twin.id]: Math.max(rows[twin.id] ?? 0, rows[item.id]) } : rows);
+  return { ...player, equippedWeapon: twin, equipment: { ...player.equipment, weapon: twin }, progress: { ...player.progress, forge: carry(player.progress.forge), quality: carry(player.progress.quality) } };
 }

@@ -60,7 +60,7 @@ assert(questDrops(player, "wolf", "pt", () => 0).lines.length === 0 && questDrop
 for (let i = 0; i < 6; i += 1) player = questDrops(player, "rat", "pt", () => 0).player;
 assert(player.progress.questItems.rat_tail === 4 && npcMark(player, "rurik") === "?", "collecting stops at what was asked", player.progress.questItems);
 const paid = applyQuestAction(player, { type: "quest_deliver", questId: "barn" }, "pt");
-assert(paid.ok && goldFromStacks(paid.player.inventory) === goldFromStacks(player.inventory) + 35 && paid.player.progress.questItems.rat_tail === undefined, "delivering pays and takes the items");
+assert(paid.ok && goldFromStacks(paid.player.inventory) === goldFromStacks(player.inventory) + 50 && paid.player.progress.questItems.rat_tail === undefined, "delivering pays and takes the items");
 assert(!applyQuestAction(paid.player, { type: "quest_deliver", questId: "barn" }, "pt").ok, "it pays only once");
 assert(paid.player.inventory.some((entry) => entry.item.id === "torch" && entry.qty === 2), "the reward is in the bag");
 

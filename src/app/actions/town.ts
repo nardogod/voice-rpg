@@ -9,6 +9,7 @@ import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
 import { ITEMS } from "../../game/content/data";
 import { depositAllToDepot, depositCoinsToDepot, depositToDepot, withdrawCoinsFromDepot, withdrawFromDepot } from "../../game/player/depot";
 import { addInventoryItem, findOwnedItemByQuery, isCityZone, isNearTile } from "../../game/helpers";
+import { nextStep } from "../../game/player/firstSteps";
 import { applyJourneyAction } from "../../game/player/progress";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx, playVictorySfx } from "../../game/audio/sfx";
 import { solveCase } from "../../game/adventure/cases";
@@ -72,6 +73,15 @@ export function workInTown(ctx: ActionContext, action: ActionOf<"contract_take" 
     logs: addLog(prev.logs, result.ok ? "loot" : "blocked", result.message),
     nextLogId: ctx.logId,
   };
+}
+
+export function takeStep(ctx: ActionContext, action: ActionOf<"first_step">): GameState {
+  const { prev, curLang, queueSfx, addLog } = ctx;
+  const { player, message, done } = nextStep(prev.player, action.skip === true, curLang);
+  if (!done) return prev;
+  ctx.spoken = message;
+  queueSfx(action.skip ? playUiSfx : playSkillUpSfx);
+  return { ...prev, player, logs: addLog(prev.logs, "loot", message), nextLogId: ctx.logId };
 }
 
 export function answerQuest(ctx: ActionContext, action: ActionOf<"quest_accept" | "quest_deliver">): GameState {

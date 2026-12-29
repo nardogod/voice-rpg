@@ -4,6 +4,7 @@ import { WorldTales } from "./WorldTales";
 import { RiddleBar, ToilBar } from "../../game/ui/WanderBar";
 import { GatherBar } from "../../game/ui/GatherBar";
 import { CrawlBar } from "../../game/ui/CrawlBar";
+import { FirstSteps } from "../../game/ui/FirstSteps";
 import { GoalCard } from "../../game/ui/Journey";
 import { LootBar, PortalBar } from "../../game/ui/LootBar";
 import { portalMinutes, portalOpen, portalToDungeon } from "../../game/adventure/portal";
@@ -85,6 +86,7 @@ export function GameScreen({ app }: { app: App }) {
           {wide ? (
             <div className="corner-map">
               <MiniMap game={game} peers={Object.values(peers)} lang={lang} onOpen={() => setShowMap(true)} />
+              <FirstSteps player={game.player} lang={lang} onDone={() => runAction({ type: "first_step" })} onSkip={() => runAction({ type: "first_step", skip: true })} onOpen={(door) => app.openStep(door)} />
               <GoalCard player={game.player} quests={game.quests} lang={lang} onOpen={openJourney} onUse={(itemQuery) => runAction({ type: "use_item", itemQuery })} onFollow={(quest) => runAction({ type: "follow", quest, quiet: true })} />
               <HuntPanel player={game.player} lang={lang} />
             </div>

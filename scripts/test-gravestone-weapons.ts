@@ -55,7 +55,7 @@ for (const weapon of weapons) {
 const vocationWeapons: Record<VocationId, string[]> = {
   mage: ["wand"],
   healer: ["rod"],
-  knight: ["sword", "axe", "club"],
+  knight: ["sword", "axe"],
   archer: ["bow", "spear"],
 };
 for (const weapon of weapons) {
@@ -114,6 +114,7 @@ assert(
 );
 assert(applyEquip(mage.player, ITEMS.wand_of_vortex).equipment.weapon?.id === "wand_of_vortex", "mage can equip a wand");
 assert(applyEquip(healer.player, ITEMS.moonlight_rod).equipment.weapon?.id === "moonlight_rod", "healer can equip a rod");
+assert(applyEquip(berserker.player, ITEMS.club).equipment.weapon?.id !== "club", "berserker cannot equip a club");
 assert(applyEquip(berserker.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "berserker can equip a sword");
 assert(applyEquip(knight.player, ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "guardian can equip a sword");
 assert(applyEquip(knight.player, ITEMS.hand_axe).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip an axe");
@@ -122,23 +123,23 @@ assert(applyEquip(archer.player, ITEMS.training_spear).equipment.weapon?.id === 
 assert(applyEquip(berserker.player, ITEMS.brass_shield).equipment.shield == null, "berserker still cannot equip a shield");
 
 assert(
-  weaponRestrictionMessage("mage", "pt") === "Mago só pode equipar varinhas (wands).",
+  weaponRestrictionMessage("elemental", "pt") === "Elementalista só usa varinhas.",
   "mage restriction message is explicit",
 );
 assert(
-  weaponRestrictionMessage(knight.player, "pt") === "Guardião só pode equipar clavas e espadas.",
+  weaponRestrictionMessage("guardian", "pt") === "Guardião só usa clavas e espadas.",
   "guardian restriction message is explicit",
 );
 assert(
-  weaponRestrictionMessage(berserker.player, "pt").includes("espadas"),
-  "berserker restriction message still allows melee weapons",
+  weaponRestrictionMessage("berserker", "pt") === "Berserker só usa espadas e machados.",
+  "a Berserker has no clubs",
 );
 assert(
-  weaponRestrictionMessage("healer", "pt").includes("cajados"),
+  weaponRestrictionMessage("classic", "pt").includes("cajados"),
   "healer restriction message mentions rods",
 );
 assert(
-  weaponRestrictionMessage("archer", "pt").includes("longo alcance"),
+  weaponRestrictionMessage("hunter", "pt").includes("arcos e lanças") && weaponRestrictionMessage("assassin", "pt").includes("adagas"),
   "archer restriction message mentions ranged weapons",
 );
 

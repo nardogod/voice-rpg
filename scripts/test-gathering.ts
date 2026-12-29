@@ -15,14 +15,15 @@ import { TROPHIES, trophyFrom, trophyOf } from "../src/game/content/trophies.ts"
 import { FOUND_ITEMS } from "../src/game/content/foundItems.ts";
 import { createInitialState } from "./kitted.ts";
 import { isWalkable } from "../src/game/helpers.ts";
-import { RECIPES, recipesFor } from "../src/game/player/crafting.ts";
+import { RECIPES, recipesFor, toolName } from "../src/game/player/crafting.ts";
 import { applyDeathPenalty, formatDeathReport } from "../src/game/player/death.ts";
-import { BUNDLED, GATHER_NODES, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, UNIT_XP, bundleId, capeTier, gatherOnce, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs } from "../src/game/player/gathering.ts";
+import { BUNDLED, GATHER_NODES, canToil, hideStep, MASTERIES, MAX_TRADE_SKILL, TRADE_IDS, UNIT_XP, bundleId, capeTier, gatherOnce, skin, startGathering, tradeSkill, tradeSkillXp, trainTrade, unitMs } from "../src/game/player/gathering.ts";
 import { ELITE_HUNTING, contractOffers, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import { retailor } from "../src/game/player/retailor.ts";
 import { hasLearnedSpell, trainerCatalogFor } from "../src/game/player/spells.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
-import type { BranchId, MaterialId, PlayerState } from "../src/game/types.ts";
+import { startFlay } from "../src/game/player/carcass.ts";
+import type { BranchId, MaterialId, PlayerState, TradeId } from "../src/game/types.ts";
 import { hero, strength } from "./balance-sim.ts";
 
 let failed = 0;
@@ -61,9 +62,17 @@ check(spent.progress.materials.ore === 0 && spent.progress.stored.ore === 38 && 
 const reloaded = sanitizeProgress(JSON.parse(JSON.stringify(risked.progress)));
 check(reloaded.materials.ore === 5 && reloaded.stored.ore === 45, "both places are saved");
 check(gatherOnce({ ...begun.player, x: 1 }, false, "pt").done !== null && gatherOnce(begun.player, true, "pt").done !== null, "moving or fighting stops the work");
+const tooled = (player: PlayerState, trade: TradeId, tier: number): PlayerState => ({ ...player, progress: { ...player.progress, tools: { ...player.progress.tools, [trade]: tier } } });
 const dark = GATHER_NODES.find((entry) => entry.needs === 15)!;
 const at15 = { ...someone(), x: dark.x, y: dark.y };
-check(!startGathering(at15, false, "pt", 0).ok && startGathering(master(at15, dark.trade), false, "pt", 0).ok, "the far lands ask for a trained hand");
+check(!startGathering(at15, false, "pt", 0).ok && !startGathering(master(at15, dark.trade), false, "pt", 0).ok && startGathering(tooled(master(at15, dark.trade), dark.trade, 2), false, "pt", 0).ok, "the far lands ask for a trained hand and the tool of their step");
+check(startGathering(master(at15, dark.trade), false, "pt", 0).message.includes(toolName(dark.trade, 2, "pt")) && !startGathering(tooled(master(at15, dark.trade), dark.trade, 1), false, "pt", 0).ok, "and says which tool is missing");
+{
+  const bear = (player: PlayerState) => startFlay({ ...player, carcasses: [{ uid: "c", templateId: "dragon", x: player.x, y: player.y, until: 9e15 }] } as never, "c", false, "pt", 0);
+  const hand = master(someone(), "skinning");
+  check(!bear(hand).ok && bear(hand).message.includes("Faca de Esfola") && bear(tooled(hand, "skinning", hideStep(hand, "dragon"))).ok && bear(someone()).ok, "a trained hand needs the knife of the hide, and a new one takes the plain hide", bear(hand).message);
+  check(!canToil(master(someone(), dark.trade), dark.material) && canToil(tooled(master(someone(), dark.trade), dark.trade, 2), dark.material), "the same goes for working alone");
+}
 check(unitMs(master(miner, "mining"), node) < unitMs(miner, node) * 0.6, "training makes it faster");
 let hours = 0;
 for (let level = 1; level < MAX_TRADE_SKILL; level += 1) hours += (tradeSkillXp(level) / UNIT_XP[TIER_NEEDS.filter((needs) => level >= needs).length - 1]) * (2600 / (1 + level / 50 / 2)) / 3_600_000;

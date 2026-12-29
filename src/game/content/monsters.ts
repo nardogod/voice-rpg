@@ -130,14 +130,19 @@ const DRAFT: Record<string, MonsterDraft> = {
   },
 };
 
+const between = (level: number, from: number, to: number): number => Math.max(0, Math.min(1, (level - from) / (to - from)));
+/** Past the Brink nothing is tame: whoever goes there has every spell, and the realms bite accordingly. */
+export const fierceAt = (level: number): number => 1 + between(level, 30, 34) * 0.15 + between(level, 50, 60) * 0.45;
 /** From level 12 on the wild asks for the gear of its own level. Bosses have numbers of their own. */
 export function hardship(level: number): { hp: number; atk: number } {
   const deep = Math.max(0, Math.min(1, (level - 11) / 4));
-  return { hp: 1 + deep * 0.2, atk: 1 + deep * 0.1 };
+  return { hp: (1 + deep * 0.2) * (1 + between(level, 30, 34) * 0.2), atk: (1 + deep * 0.1) * fierceAt(level) };
 }
 export const MONSTERS: Record<string, MonsterTemplate> = Object.fromEntries(
   Object.entries(DRAFT).map(([id, tpl]) => {
     const { hp, atk } = hardship(tpl.boss ? 0 : tpl.level);
-    return [id, { ...tpl, drops: DROPS[id], maxHp: Math.round(tpl.maxHp * hp), minAtk: Math.round(tpl.minAtk * atk), maxAtk: Math.round(tpl.maxAtk * atk) }];
+    // Harder prey pays better.
+    const worth = tpl.boss ? 1 : 1 + between(tpl.level, 30, 34) * 0.25;
+    return [id, { ...tpl, drops: DROPS[id], maxHp: Math.round(tpl.maxHp * hp), xp: Math.round(tpl.xp * worth), minGold: Math.round(tpl.minGold * worth), maxGold: Math.round(tpl.maxGold * worth), minAtk: Math.round(tpl.minAtk * atk), maxAtk: Math.round(tpl.maxAtk * atk) }];
   }),
 );

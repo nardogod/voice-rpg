@@ -653,6 +653,8 @@ export interface ProgressState {
   owned?: string[];
   /** Spells of the trails this character has made or bought, besides the first three. Without it everything is known: characters from before the craft. */
   known?: string[];
+  /** How far the tutorial has come (player/firstSteps.ts). Without it there is none. */
+  first?: number;
   /** The weapon has already been changed for the twin its trail asks for (player/retailor.ts). Only once. */
   twinned?: boolean;
   /** Ingredients gathered for the spells this character writes (player/scribe.ts). */
@@ -701,6 +703,9 @@ export type JourneyAction =
   | { type: "shop_sell"; itemId: string }
   /** Everything in the bag of spoils at once. */
   | { type: "sell_spoils" };
+
+/** The tutorial (player/firstSteps.ts): the step in hand is done, or all of it is skipped. */
+export type FirstAction = { type: "first_step"; skip?: boolean };
 
 export type QuestAction = { type: "quest_accept"; questId: string } | { type: "quest_deliver"; questId: string; /** What was decided, when it asks for a decision. */ pick?: string };
 
@@ -913,6 +918,7 @@ export interface GameState {
 
 export type GameAction =
   | JourneyAction
+  | FirstAction
   | QuestAction
   | { type: "case_solve"; id: string; answers: Record<string, string> }
   | { type: "move"; dir: Direction; steps: number; /** Middle of a held walk: nothing to say or log. */ quiet?: boolean }

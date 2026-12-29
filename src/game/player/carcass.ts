@@ -3,7 +3,7 @@ import { MONSTERS } from "../content/data";
 import { LINES } from "../content/tiers";
 import { MATERIAL_DROPS } from "./progress";
 import { toolTier } from "./crafting";
-import { hasHide, skin, tradeSkill } from "./gathering";
+import { hasHide, hideStep, skin, toolNote, tradeSkill } from "./gathering";
 import type { Lang, MapMonster, MaterialId, PlayerState } from "../types";
 
 /** The body of a beast stays on the ground for a while, and its hide is taken by hand. Nobody else can take it again. */
@@ -41,6 +41,8 @@ export function startFlay(player: PlayerState, uid: string | undefined, inFight:
   const body = uid ? lyingOf(player, now).find((entry) => entry.uid === uid) : carcassNear(player, now);
   if (!body || chebyshev(body.x, body.y, player.x, player.y) > 1) return { ok: false, player, message: pt ? "Não há animal para esfolar ao seu lado." : "There is no animal to skin beside you." };
   if (inFight) return { ok: false, player, message: pt ? "Termine a luta antes de esfolar." : "Finish the fight before skinning." };
+  const note = toolNote(player, "skinning", hideStep(player, body.templateId), lang);
+  if (note) return { ok: false, player, message: note };
   if (player.flay?.uid === body.uid) return { ok: false, player, message: "" };
   return { ok: true, player: { ...player, flay: { uid: body.uid, from: now, until: now + flayMs(player, body.templateId), x: player.x, y: player.y }, facing: body.x > player.x ? "east" : body.x < player.x ? "west" : body.y > player.y ? "south" : body.y < player.y ? "north" : player.facing }, message: "" };
 }

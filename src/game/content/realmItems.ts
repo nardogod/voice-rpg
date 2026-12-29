@@ -252,6 +252,6 @@ export const REALM_ITEMS: Record<string, ItemDef> = Object.fromEntries([
 
 const potion = (id: string, [name, namePt]: Names, restores: Partial<ItemDef>, palette: ItemPalette): [string, ItemDef] => [id, { id, name, namePt, kind: "consumable", weight: 3.6, visual: { shape: "potion", palette }, value: 110, aliases: [name.toLowerCase(), namePt.toLowerCase()], ...restores }];
 for (const [id, item] of [
-  potion("great_health_potion", ["Great Health Potion", "Poção Suprema de Vida"], { healHp: 75 }, p("#ff3a6a", "#5a0024", "#ffe0a0")),
-  potion("great_mana_potion", ["Great Mana Potion", "Poção Suprema de Mana"], { healMana: 120 }, p("#5a4dff", "#140a5a", "#a0fff0")),
+  potion("great_health_potion", ["Great Health Potion", "Poção Suprema de Vida"], { healHp: 200 }, p("#ff3a6a", "#5a0024", "#ffe0a0")),
+  potion("great_mana_potion", ["Great Mana Potion", "Poção Suprema de Mana"], { healMana: 150 }, p("#5a4dff", "#140a5a", "#a0fff0")),
 ]) REALM_ITEMS[id] = item;

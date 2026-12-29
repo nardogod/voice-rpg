@@ -1,5 +1,5 @@
 import { MAX_LEVEL } from "../content/config";
-import { MONSTERS, zoneAt } from "../content/data";
+import { MONSTERS, fierceAt, zoneAt } from "../content/data";
 import type { MapMonster, ZoneId } from "../types";
 
 /**
@@ -46,7 +46,7 @@ export const levelFor = (playerLevel: number, monster: MapMonster): number => MO
 /** The boss of a dungeon stays a boss in the high grades: past thirty it grows more than its guards. */
 const late = ({ templateId, grown = 0 }: Pick<Might, "templateId" | "grown">): number => (MONSTERS[templateId].boss ? Math.max(1, Math.min(MAX_LEVEL, MONSTERS[templateId].level + grown) / 30) : 1);
 const far = (monster: Might): number => Math.min(1, (late(monster) - 1) * 3);
-export const strengthOf = ({ templateId, grown = 0 }: Pick<MapMonster, "templateId" | "grown">): number => (grown > 0 ? rise(FORCE, MONSTERS[templateId].level, grown) * late({ templateId, grown }) ** 0.35 : 1);
+export const strengthOf = ({ templateId, grown = 0 }: Pick<MapMonster, "templateId" | "grown">): number => (grown > 0 ? (MONSTERS[templateId].boss ? 1 : fierceAt(MONSTERS[templateId].level + grown) / fierceAt(MONSTERS[templateId].level)) * rise(FORCE, MONSTERS[templateId].level, grown) * late({ templateId, grown }) ** 0.35 : 1);
 
 export const fullHealth = (monster: Might): number => Math.round(MONSTERS[monster.templateId].maxHp * (monster.grown ? rise(LIFE, MONSTERS[monster.templateId].level, monster.grown) ** (0.85 + 0.15 * far(monster)) * late(monster) ** 0.6 : 1) * row(monster).hp * (monster.rare ? RARE.hp : 1));
 export const mightOf = (monster: Might): number => strengthOf(monster) * row(monster).atk * (monster.rare ? RARE.atk : 1);

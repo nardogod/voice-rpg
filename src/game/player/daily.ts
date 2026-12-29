@@ -49,7 +49,7 @@ export function openDay(player: PlayerState, now = Date.now()): PlayerState {
 }
 
 /** What each task pays: a tenth of the level in hand, and some gold. */
-export const dailyPay = (player: PlayerState): { gold: number; xp: number } => ({ gold: 40 + player.level * 30, xp: Math.round(player.nextXp * 0.1) });
+export const dailyPay = (player: PlayerState): { gold: number; xp: number } => ({ gold: 60 + player.level * 45, xp: Math.round(player.nextXp * 0.14) });
 /** The key that the third task of a day brings. */
 export function dailyKey(player: PlayerState): string {
   const near = [...DEPTHS.map(({ id, level }) => ({ id: `${id}_key`, level })), { id: "ringer_key", level: 8 }, { id: "maze_key", level: 12 }].filter(({ level }) => level <= player.level + 2).sort((a, b) => b.level - a.level).slice(0, 2);

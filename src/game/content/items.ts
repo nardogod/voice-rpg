@@ -457,7 +457,7 @@ const BASE: Record<string, ItemDef> = {
     namePt: "Poção de Vida",
     kind: "consumable",
     weight: 2.7,
-    healHp: 18,
+    healHp: 75,
     visual: { shape: "potion", palette: { primary: "#e53935", secondary: "#8e0000", accent: "#ffcdd2" } },
     value: 15,
     aliases: [
@@ -478,7 +478,7 @@ const BASE: Record<string, ItemDef> = {
     namePt: "Poção de Mana",
     kind: "consumable",
     weight: 2.7,
-    healMana: 18,
+    healMana: 50,
     visual: { shape: "potion", palette: { primary: "#1e88e5", secondary: "#0d47a1", accent: "#bbdefb" } },
     value: 15,
     aliases: ["mana potion", "mp potion", "pocao de mana", "poção de mana", "mana"],

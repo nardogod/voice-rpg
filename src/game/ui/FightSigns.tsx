@@ -1,10 +1,10 @@
 import { ACT_WORDS, SHELL_BLOWS, CHANT_SHARE } from "../battle/acts";
-import { BREATH } from "../battle/engine";
+import type { CSSProperties } from "react";
 import { battleOf } from "../battle/state";
-import { BEAT_EARLY, BEAT_LATE, CHAIN_MS, CLIMAX, chainOf } from "../battle/tempo";
+import { GIFTS_OF, dotsOf } from "../battle/gifts";
 import type { GameState, Lang } from "../types";
 
-/** What the boss is up to and what to do about it, and the chain of spells on the beat. */
+/** What the boss is up to and what to do about it, and the dots that lead to the gift of the calling. */
 export function FightSigns({ game, lang }: { game: GameState; lang: Lang }) {
   const pt = lang === "pt";
   const now = Date.now();
@@ -19,8 +19,9 @@ export function FightSigns({ game, lang }: { game: GameState; lang: Lang }) {
     : act.kind === "chant" ? 1 - (act.left - boss.hp) / (boss.maxHp * CHANT_SHARE)
     : (act.until - now) / Math.max(1, act.until - act.from);
   const time = act ? Math.max(0, Math.ceil((act.until - now) / 1000)) : 0;
-  const n = chainOf(battle.tempo, now);
-  const whole = BREATH + BEAT_LATE;
+  const gift = GIFTS_OF[game.player.branch];
+  const n = dotsOf(battle.dots, now);
+  const fired = (battle.dots?.at ?? 0) > now - 1200;
   return (
     <>
       {act && boss && words ? (
@@ -31,14 +32,10 @@ export function FightSigns({ game, lang }: { game: GameState; lang: Lang }) {
           <small>{act.kind === "shell" ? (pt ? `Faltam ${Math.max(0, act.left)} golpes · ${time} s` : `${Math.max(0, act.left)} blows left · ${time} s`) : `${time} s`}</small>
         </div>
       ) : null}
-      {n >= 1 ? (
-        <div className={`beat${battle.tempo?.peak ? " is-peak" : ""}`} data-testid="beat" title={pt ? "Lance a próxima magia quando a luz chegar na parte dourada" : "Cast the next spell when the light reaches the golden part"}>
-          <b>{battle.tempo?.peak && battle.tempo.until - CHAIN_MS + 1500 > now ? (pt ? "CLÍMAX" : "CLIMAX") : `x${n}`}</b>
-          <div className="beat-track">
-            <u style={{ left: `${((BREATH - BEAT_EARLY) / whole) * 100}%` }} />
-            <i key={battle.breath} style={{ animationDuration: `${whole}ms`, animationDelay: `${Math.min(0, battle.breath - BREATH - now)}ms` }} />
-          </div>
-          <span className="beat-pips">{Array.from({ length: CLIMAX }, (_, i) => <em key={i} className={i < n ? "is-lit" : ""} />)}</span>
+      {n >= 1 || fired ? (
+        <div className={`beat${fired ? " is-peak" : ""}`} data-testid="gift" title={`${gift.names[lang]}: ${gift.rule[lang]}`} style={{ "--gift": gift.color } as CSSProperties}>
+          <b>{fired ? `${gift.names[lang]}!` : gift.names[lang]}</b>
+          <span className="beat-pips">{Array.from({ length: gift.need }, (_, i) => <em key={i} className={fired || i < n ? "is-lit" : ""} />)}</span>
         </div>
       ) : null}
     </>

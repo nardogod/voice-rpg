@@ -1,4 +1,4 @@
-import { gearResist, incomingDamage, spellPowerBonus } from "../combat/stats";
+import { gearResist, gearStats, spellPowerBonus } from "../combat/stats";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
 import { forgeLevel } from "../player/progress";
 import { wayOf } from "./ways";
@@ -10,8 +10,6 @@ import type { BranchId, DamageElement, ItemDef, PlayerState } from "../types";
  * level down in some fifteen seconds of plain work, and better or worse gear moves that up or down.
  */
 const LEVELS = [1, 4, 7, 10, 14, 18, 22, 26, 30, 45, 60, 80, 100];
-/** In the realms the measure of a blow grows with the level, or armour would stop everything. */
-const BLOW_AT = (level: number): number => 60 * Math.max(1, level / 30);
 const between = (table: readonly number[], level: number, at: readonly number[] = LEVELS): number => {
   const i = Math.max(1, at.findIndex((step) => step >= level));
   if (level >= at[at.length - 1]) return table[table.length - 1];
@@ -21,17 +19,23 @@ const between = (table: readonly number[], level: number, at: readonly number[] 
 /** Health and blow of an ordinary monster of each level. */
 const HEALTH = [18, 85, 200, 330, 690, 1050, 1356, 1710, 2150, 3720, 5480, 8080, 10_920];
 const BLOW = [5, 16, 27, 37, 46, 56, 64, 69, 72, 92, 109, 130, 148];
-/** What somebody well dressed for the level has: strength of weapon and stats, and what is left of a blow of 60. */
+/** What somebody well dressed for the level has: strength of weapon and stats. */
 const DRESSED: Record<BranchId, number[]> = {
   guardian: [6, 7, 16, 49, 78, 85, 104, 118, 122, 162, 196, 239, 283], berserker: [15, 17, 33, 73, 111, 120, 146, 165, 171, 238, 297, 372, 447], elemental: [8, 10, 35, 78, 129, 139, 168, 192, 198, 276, 342, 426, 510], curse: [8, 9, 33, 75, 125, 134, 163, 186, 191, 265, 327, 406, 485],
   classic: [16, 17, 33, 86, 129, 138, 168, 192, 197, 273, 338, 420, 501], naturalist: [15, 17, 32, 85, 129, 137, 167, 191, 196, 273, 338, 420, 501], assassin: [17, 19, 30, 73, 112, 121, 147, 166, 171, 238, 297, 372, 447], hunter: [12, 13, 34, 73, 108, 116, 141, 160, 164, 227, 282, 352, 422],
 };
-const ARMOURED: Record<BranchId, number[]> = {
-  guardian: [57, 56, 51, 45, 40, 37, 32, 28, 27, 47, 69, 98, 128], berserker: [71, 70, 64, 59, 53, 49, 44, 41, 38, 64, 90, 126, 162], elemental: [59, 59, 55, 53, 48, 46, 43, 41, 40, 65, 91, 125, 160], curse: [59, 59, 55, 53, 48, 46, 43, 41, 40, 65, 91, 125, 160],
-  classic: [59, 58, 55, 52, 47, 45, 43, 40, 40, 64, 90, 125, 160], naturalist: [59, 59, 55, 52, 48, 45, 43, 40, 40, 65, 90, 125, 160], assassin: [60, 59, 55, 50, 45, 43, 39, 35, 34, 55, 77, 106, 137], hunter: [59, 58, 53, 49, 44, 41, 37, 34, 32, 53, 75, 105, 135],
-};
-/** How much of a hit each calling feels, and how hard its work is: measured with scripts/test-battle.ts. */
-export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 1.02, elemental: 1, curse: 1, classic: 1.1, naturalist: 0.95, assassin: 0.84, hunter: 0.86 };
+/** The defence that the pieces of somebody well dressed add up to, at each of the LEVELS. */
+const PLATE = [7, 9, 40, 67, 94, 94, 124, 138, 145, 182, 207, 237, 263], LEATHER = [5, 5, 26, 47, 69, 69, 94, 107, 107, 132, 149, 171, 190], CLOTH = [5, 5, 24, 37, 61, 61, 82, 92, 92, 108, 118, 130, 141];
+const WARDROBE: Record<BranchId, number[]> = { guardian: PLATE, berserker: LEATHER, assassin: LEATHER, hunter: LEATHER, elemental: CLOTH, curse: CLOTH, classic: CLOTH, naturalist: CLOTH };
+/** How much more a blow is worth on somebody with nothing on: that is what the workshop sells. */
+const BARE = [1.15, 1.3, 1.6, 1.75, 1.85, 1.9, 2, 2.1, 2.2, 2.2, 2.2, 2.2, 2.2];
+/** What is left of a blow for the gear: 1 for somebody dressed for the level, more for whoever is behind, less for finer pieces. */
+export function armourOf(player: PlayerState): number {
+  const share = gearStats(player).def / between(WARDROBE[player.branch], player.level);
+  return between(BARE, player.level) ** Math.max(-0.5, 1 - share) * (1 - Math.min(40, perkSum(player, "guard") * 1.6) / 100);
+}
+/** How much of a hit each calling feels, dressed alike: plate stops most, leather little, cloth nothing. Measured with scripts/test-battle.ts. */
+export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 1.3, elemental: 1.4, curse: 1.4, classic: 1.4, naturalist: 1.3, assassin: 1.08, hunter: 1.1 };
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1.1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */
@@ -136,7 +140,6 @@ export const SPARK = 0.35;
 export function blowOn(player: PlayerState, attack: number, element?: DamageElement): number {
   const usual = 40 + player.level * 3.2;
   const size = player.maxHp ** 0.65 * usual ** 0.35;
-  const armour = incomingDamage({ ...player, shieldTurns: 0 }, BLOW_AT(player.level)) / between(ARMOURED[player.branch], player.level);
   const held = element ? 1 - gearResist(player, element) / 100 : 1;
-  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armour ** 1.8 * held * TOUGH[player.branch] * (player.branch === "guardian" ? between([1, 1.35, 1.6, 1.6, 1.6], player.level, REALM_STEPS) : 1));
+  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armourOf(player) * held * TOUGH[player.branch] * (player.branch === "guardian" ? between([1, 1.35, 1.6, 1.6, 1.6], player.level, REALM_STEPS) : 1));
 }
