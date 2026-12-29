@@ -37,6 +37,7 @@ export function weaponAllowedFor(player: PlayerState, item: ItemDef): boolean {
   if (player.vocation === "knight" && player.branch === "guardian") {
     return item.weaponFamily === "club" || item.weaponFamily === "sword";
   }
+  if (item.beast) return player.branch === "naturalist";
   if (item.weaponFamily === "dagger") return player.branch === "assassin";
   if (item.allowedVocations && item.allowedVocations.length > 0) {
     return item.allowedVocations.includes(player.vocation);

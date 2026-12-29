@@ -47,3 +47,22 @@ function learnedLeather(player: PlayerState): PlayerState {
   const { plate, ...rest } = mastery;
   return { ...player, progress: { ...player.progress, mastery: { ...rest, leather: plate } } };
 }
+
+/**
+ * The day the short bow and the beast staves came, two trails began to ask for them. Whoever was already on one of
+ * these trails gets the twin of the weapon in hand, forge and all. It happens once: after that the choice is theirs.
+ */
+export function twinned(player: PlayerState): PlayerState {
+  if (player.progress.twinned) return player;
+  const done = { ...player, progress: { ...player.progress, twinned: true } };
+  const item = player.equipment.weapon, trail = player.progress.arts?.[0] ?? 0;
+  const archer = player.branch === "hunter" && trail === 2 && item?.weaponFamily === "bow" && !item.short;
+  const wild = player.branch === "naturalist" && trail === 1 && item && !item.beast;
+  if (!item || !(archer || wild)) return done;
+  const twin = Object.values(ITEMS)
+    .filter((entry) => (archer ? entry.short : entry.beast === "werewolf") && (entry.minLevel ?? 1) <= Math.max(1, Math.min(player.level, item.minLevel ?? 1)))
+    .sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (b.attack ?? 0) - (a.attack ?? 0))[0];
+  if (!twin) return done;
+  const carry = (rows: Record<string, number>) => (rows[item.id] ? { ...rows, [twin.id]: Math.max(rows[twin.id] ?? 0, rows[item.id]) } : rows);
+  return { ...done, equippedWeapon: twin, equipment: { ...player.equipment, weapon: twin }, progress: { ...done.progress, forge: carry(done.progress.forge), quality: carry(done.progress.quality) } };
+}

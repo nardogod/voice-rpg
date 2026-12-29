@@ -6,7 +6,7 @@ import type { BranchId } from "../types";
 const HEARD: Record<string, string[]> = {
   Vita: ["vida", "fita", "evita", "cura", "curar", "heal"], Titan: ["titã", "titans"], Lumen: ["lume", "lúmen", "human"], Égide: ["egidio", "agile", "e gide"], Rubra: ["rubro", "ruby"],
   Flama: ["fama", "chama", "flame", "bola de fogo", "fireball"], Fulgor: ["fulgo", "vulgar"], Vórtex: ["vortice", "vortex"], Cicuta: ["sicuta", "secuta"], Umbra: ["ombra", "um bra", "sombra"], Anátema: ["anatema", "ana tema"],
-  Gêmeo: ["gemeos", "gemea"], Cronos: ["chronos", "quronos"], Leviatã: ["leviata", "leviathan"], Draco: ["drago", "dragon"], Lupus: ["lupos", "lopes"], Ursa: ["urso", "bolsa"], Quimera: ["quimeira", "chimera"], Corvos: ["corvo"],
+  Gêmeo: ["gemeos", "gemea"], Cronos: ["chronos", "quronos"], Leviatã: ["leviata", "leviathan"], Draco: ["drago", "dragon"], Lupus: ["lupos", "lopes"], Instinto: ["instintos", "extinto", "distinto"], Quimera: ["quimeira", "chimera"], Corvos: ["corvo"],
   Nexus: ["nexo", "lexus"], Sagita: ["sagitta", "sagitario", "sagita"], Trinca: ["trinta"], Presa: ["pressa"], Bote: ["bot", "boti"], Leque: ["lek", "leck"], Zênite: ["zenit", "senite"],
   Oráculo: ["oracle"], Faísca: ["fa isca"], Juízo: ["juizo"], Fênix: ["fenix", "phoenix"], Ceifa: ["seifa", "safe"], Flora: ["flor"], Gume: ["gumes", "gome", "volume"], Fenda: ["fendas", "tenda", "venda"], Pacto: ["impacto"],
 };

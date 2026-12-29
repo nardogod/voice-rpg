@@ -1,3 +1,4 @@
+import { shortOf, stavesOf } from "../content/twins";
 import { canCarry, overweightMessage } from "./capacity";
 import { goldFromStacks, spendGoldValue } from "./coins";
 import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
@@ -49,7 +50,7 @@ const gear = (ids: string[], gold: number, extra: Pile = {}): Recipe[] =>
 
 /** The trophy each realm asks of the workshop. */
 const TROPHY_OF = ["bone", "claw", "gem", "venom", "horn"] as const;
-export const RECIPES: Recipe[] = [
+const MADE: Recipe[] = [
   brew("health_potion", 1, 12, 8, { fiber: 1, hide: 1 }, 3),
   brew("mana_potion", 1, 12, 8, { fiber: 2 }, 3),
   ...gear(["wolf_axe"], 40),
@@ -142,6 +143,11 @@ export const RECIPES: Recipe[] = [
   brew("nectar_mana", 36, 420, 240, { ashfiber: 3, bone: 3 }, 3),
   charm("dawn_ring", 30, 3000, 7000, { blackore: 60, gem: 24, bone: 24, crest: 12 }),
 ];
+/** The twins ask for the same as the one they come from; the beast staves, for claws besides. */
+export const RECIPES: Recipe[] = MADE.flatMap((recipe) => {
+  const short = shortOf(recipe.itemId);
+  return [recipe, ...(short ? [{ ...recipe, itemId: short }] : []), ...stavesOf(recipe.itemId).map((itemId): Recipe => ({ ...recipe, itemId, materials: { ...recipe.materials, claw: (recipe.materials.claw ?? 0) + 2 + tierOf(ITEMS[itemId]) * 2 } }))];
+});
 
 // ---------------------------------------------------------------- crafts
 
@@ -367,6 +373,10 @@ export function craftItem(
 export function craftableUpgrade(player: PlayerState): ItemDef | null {
   const better = (item: ItemDef) => {
     if (!hasQuality(item) || player.level < (item.minLevel ?? 1) || player.inventory.some((row) => row.item.id === item.id)) return false;
+    // A twin is only worth the trip for the trail that fights with it.
+    const trail = player.progress.arts?.[0] ?? 0;
+    if (item.kind === "weapon" && (player.branch === "hunter" ? Boolean(item.short) !== (trail === 2) : player.branch === "naturalist" && Boolean(item.beast) !== (trail === 1))) return false;
+    if (item.beast && player.equipment.weapon?.beast && item.beast !== player.equipment.weapon.beast) return false;
     if (item.kind === "weapon") return (item.attack ?? 0) > (player.equipment.weapon?.attack ?? 0);
     if (item.kind === "amulet") return (item.power ?? 0) > (player.equipment.amulet?.power ?? 0);
     if (item.kind === "ring") return (item.defBonus ?? 0) + (item.power ?? 0) > (player.equippedRing?.defBonus ?? 0) + (player.equippedRing?.atkBonus ?? 0) + (player.equippedRing?.power ?? 0);

@@ -281,7 +281,7 @@ function heroSprite(state: GameState, player: PlayerState, moving: boolean, now:
   const form = formNow(state, Date.now());
   if (player.facing === "west" || player.facing === "east") lastWest = player.facing === "west";
   if (!form) return { sprite: playerSprite(player, moving, now, blow), size: 1 };
-  return { sprite: monsterSprite(form.look, blow >= 0 && blow < 1 ? 2 : frameOf(0, moving, now), lastWest), size: form.size };
+  return { sprite: monsterSprite(form.flat ?? form.look, blow >= 0 && blow < 1 ? 2 : frameOf(0, moving, now), lastWest), size: form.size };
 }
 const strollerSprite = ({ x, gear, body, facing, walks }: Passer, wall: number) => characterSprite(gear, facing, walks ? (["stepA", "idle", "stepB", "idle"] as const)[Math.floor(wall / 115 + x) % 4] : Math.floor(wall / 900) % 2 ? "breathe" : "idle", 0, body);
 const petSprite = (state: GameState, pet: { look: string; west?: boolean; id: string }, moving: boolean, now: number) =>

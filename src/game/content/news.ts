@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-beasts",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "Feras, arcos e sombras", en: "Beasts, bows and shadows" },
+    groups: [
+      {
+        title: { pt: "Naturalista", en: "Naturalist" },
+        lines: {
+          pt: ["Metamorfose: agora existem cajados de fera, e o cajado decide no que você vira. O Lobisomem sangra o alvo e se cura, o Urso atordoa, a Pantera é rápida e crítica, o Ente aguenta tudo e prende.", "Como humano, cada golpe enche o Instinto. Lupus gasta as marcas: quanto mais marcas, mais tempo e mais força como fera.", "Ursa virou Instinto: dá 3 marcas na hora. O urso agora vem do cajado.", "As outras trilhas também mudaram: as plantas semeiam o alvo e florescem, e as feras lutam melhor juntas."],
+          en: ["Metamorphosis: there are now beast staves, and the staff decides what you turn into. The Werewolf bleeds its target and heals, the Bear stuns, the Panther is quick and critical, the Ent endures it all and holds.", "As a human, each blow fills your Instinct. Lupus spends the marks: the more marks, the longer and stronger the beast.", "Ursa became Instinct: it gives 3 marks at once. The bear now comes from the staff.", "The other trails changed too: plants seed the target and bloom, and beasts fight better together."],
+        },
+      },
+      {
+        title: { pt: "Caçador", en: "Hunter" },
+        lines: {
+          pt: ["Arco longo: para parar, mirar e bater forte de longe. É o arco da trilha Precisão.", "Arco curto: atira rápido e andando. É o arco da trilha Tempestade."],
+          en: ["Longbow: stop, aim and hit hard from afar. It is the bow of the Precision trail.", "Short bow: shoots fast and on the move. It is the bow of the Tempest trail."],
+        },
+      },
+      {
+        title: { pt: "Assassino e Maldição", en: "Assassin and Curse" },
+        lines: {
+          pt: ["Assassino mais forte: bate mais em quem ainda não o viu, o ritmo também aumenta o dano, e cinco doses de veneno deixam o alvo lento e fraco.", "Maldição: a praga passa para os vizinhos, roubar vida enche uma dívida que a próxima magia cobra, e cada morte deixa uma alma que fortalece você e os fantasmas."],
+          en: ["A stronger Assassin: hits harder whoever has not seen him yet, rhythm raises the damage too, and five doses of poison leave the target slow and weak.", "Curse: the plague passes on to neighbours, stealing health fills a debt that the next spell calls in, and each death leaves a soul that strengthens you and your ghosts."],
+        },
+      },
+      {
+        title: { pt: "Onde achar", en: "Where to find them" },
+        lines: {
+          pt: ["O arco curto e o primeiro cajado de fera estão na loja da vila. Os melhores você cria ou acha onde já caíam arcos e cajados.", "Quem já usava Tempestade ou Metamorfose recebe a versão certa da arma que tinha, com a forja."],
+          en: ["The short bow and the first beast staff are in the village shop. The better ones are made, or found where bows and rods already fell.", "Whoever was already on Tempest or Metamorphosis gets the right version of the weapon they had, with its forge."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-28-spellcraft",
     date: { pt: "28 de dezembro de 2026", en: "December 28, 2026" },
     title: { pt: "Crie as suas magias", en: "Make your spells" },

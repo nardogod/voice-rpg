@@ -206,6 +206,17 @@ const DRAW: Record<Exclude<ItemShape, "gold_coin" | "platinum_coin" | "crystal_c
       .solid(line(18.6, 11.8, 20.6, 13.6, 1.8), c.accent, 0.9);
   },
   bow(p, c, _metal, { build }) {
+    if (build === "light") {
+      // The short bow: a small arc, with an arrow already on the string.
+      for (let i = 0; i <= 24; i += 1) p.pix.set(Math.round(10 + (i / 24) * 11), Math.round(11 + (i / 24) * 11), "#d9d2be");
+      const arc = both(ring(10.5, 21.5, 10.8, 10.8, 2.7), poly([9, 7], [27, 7], [27, 23.5], [20, 23.5], [9, 12]));
+      p.solid(arc, c.primary, 1.4)
+        .texture(arc, grain)
+        .solid(line(9, 23, 23, 9, 1.4), c.secondary, 0.8)
+        .solid(poly([22, 7.6], [26.4, 5.6], [24.4, 10]), c.accent, 1.2, "metal")
+        .solid(line(7.4, 21.6, 10.4, 24.6, 1.7), c.accent, 0.8);
+      return;
+    }
     for (let i = 0; i <= 30; i += 1) p.pix.set(Math.round(9 + (i / 30) * 14), Math.round(8 + (i / 30) * 14), "#d9d2be");
     const limb = both(ring(9.5, 21.5, 13.6, 13.6, build === "heavy" ? 2.7 : 2.2), poly([8, 5], [28, 5], [28, 23], [21, 23], [8, 10]));
     p.solid(limb, c.primary, 1.2)

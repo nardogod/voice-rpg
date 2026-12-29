@@ -15,11 +15,14 @@ export type Shape =
   | "self" | "ally";
 
 /** A body the character can take: what it does to blows given and taken, to the legs and to the bite. */
-export type FormId = "wolf" | "bear" | "stag" | "chimera" | "colossus";
-export interface Form { look: string; size: number; gives: number; takes: number; pace: number; /** Wait between two bites, their strength beside a plain attack, and their reach. */ swing: number; bite: number; reach?: number; sweep?: boolean; names: Record<Lang, string> }
+export type FormId = "wolf" | "bear" | "stag" | "chimera" | "colossus" | "werewolf" | "panther" | "ent";
+export interface Form { look: string; /** The drawing that stands for it where there is no body in three dimensions. */ flat?: string; /** What the third bite in a row does. */ third?: "rend" | "pounce" | "maul" | "bind"; crit?: number; size: number; gives: number; takes: number; pace: number; /** Wait between two bites, their strength beside a plain attack, and their reach. */ swing: number; bite: number; reach?: number; sweep?: boolean; names: Record<Lang, string> }
 export const FORMS: Record<FormId, Form> = {
   wolf: { look: "wolf", size: 1.2, gives: 1.25, takes: 1.05, pace: 1.35, swing: 0.7, bite: 1.2, reach: 1.5, names: { pt: "Lobo", en: "Wolf" } },
-  bear: { look: "bear", size: 1.3, gives: 1.1, takes: 0.7, pace: 1, swing: 1, bite: 1.6, reach: 1.5, names: { pt: "Urso", en: "Bear" } },
+  bear: { look: "bear", size: 1.3, gives: 1.1, takes: 0.7, pace: 1, swing: 1, bite: 1.6, reach: 1.5, third: "maul", names: { pt: "Urso", en: "Bear" } },
+  werewolf: { look: "shape_werewolf", flat: "wolf", size: 1.35, gives: 1.2, takes: 0.95, pace: 1.3, swing: 0.68, bite: 1.2, reach: 1.6, third: "rend", names: { pt: "Lobisomem", en: "Werewolf" } },
+  panther: { look: "shape_panther", flat: "void_hound", size: 1.25, gives: 1.2, takes: 1.05, pace: 1.5, swing: 0.58, bite: 1, reach: 1.6, crit: 18, third: "pounce", names: { pt: "Pantera", en: "Panther" } },
+  ent: { look: "shape_ent", flat: "sap_golem", size: 1.5, gives: 1, takes: 0.62, pace: 0.9, swing: 1.15, bite: 1.6, reach: 2.2, sweep: true, third: "bind", names: { pt: "Ente", en: "Ent" } },
   stag: { look: "glass_stag", size: 1.15, gives: 1, takes: 0.85, pace: 1.4, swing: 1, bite: 1, names: { pt: "Cervo", en: "Stag" } },
   chimera: { look: "void_hound", size: 1.6, gives: 1.4, takes: 0.7, pace: 1.35, swing: 0.8, bite: 2.2, reach: 2, sweep: true, names: { pt: "Quimera", en: "Chimera" } },
   colossus: { look: "quarry_golem", size: 1.45, gives: 1.1, takes: 0.5, pace: 0.9, swing: 1.1, bite: 2.5, reach: 2, sweep: true, names: { pt: "Colosso", en: "Colossus" } },
@@ -46,7 +49,7 @@ export interface ArtEffects {
   bond?: number; sic?: number;
   /** Stronger with every ally of one's own on the ground. */ kin?: number;
   /** The body the character takes, and for how many seconds. */
-  form?: FormId; lasts?: number;
+  form?: FormId; lasts?: number; /** Marks of the wild, all at once. */ rouse?: number;
   /** Every other spell is ready again. */
   renew?: number;
   /** Seconds in which every wound is kept, to be given back around at the end. */
@@ -157,7 +160,7 @@ const LIST: Art[] = [
   art("naturalist", 1, 1, "Bramido", "around", 3.2, 1.1, 7, { weak: 1 }, "#e0a050", "earth", "Um urro que fere e enfraquece quem está em volta.", "A roar that wounds and weakens everybody around."),
   art("naturalist", 1, 2, "Corvos", "zone", 2.2, 0.24, 9, { kin: 1, hold: 6, aim: 1, roam: 2.4 }, "#8a7ab8", "earth", "Um bando de corvos persegue e bica por 6 segundos. Cada fera sua ao lado deixa mais forte.", "A flock of ravens hunts and pecks for 6 seconds. Every beast of yours makes it stronger."),
   art("naturalist", 2, 0, "Casca", "self", 0, 0, 11, { reflect: 5 }, "#a87446", "earth", "Casca de espinhos: quem bate se fura.", "Bark of thorns: whoever hits you is pricked."),
-  art("naturalist", 2, 1, "Ursa", "self", 0, 0, 26, { form: "bear", lasts: 9 }, "#c08a52", "earth", "Vira urso por 9 segundos: sofre 30% menos e a patada é pesada.", "Turns into a bear for 9 seconds: suffers 30% less and the paw is heavy."),
+  art("naturalist", 2, 1, "Instinto", "self", 0, 0, 18, { shield: 2.5, rouse: 3 }, "#c08a52", "earth", "Acorda a fera: ganha 3 marcas de instinto e sofre metade do dano por 2,5 segundos.", "Wakes the beast: gives 3 marks of instinct and halves the damage for 2.5 seconds."),
   art("naturalist", 2, 2, "Totem", "ally", 0, 0.15, 26, { pet: "bear", n: 1 }, "#d8a86a", "earth", "Um urso fica na frente e segura os monstros até cair. É o aliado com mais vida.", "A bear stands ahead and holds the monsters until it falls. No ally has more health."),
   art("naturalist", 3, 0, "Primavera", "around", 4.2, 1.8, 32, { heal: 0.35 }, "#ff8fa8", "earth", "Tudo floresce: fere eles e cura você.", "Everything blooms: hurts them and heals you."),
   art("naturalist", 3, 1, "Estouro", "line", 7, 2.7, 28, { stun: 1.2 }, "#c89a6a", "earth", "Uma manada inteira passa por cima de tudo à frente.", "A whole herd runs over everything ahead."),
@@ -248,7 +251,7 @@ const LIST: Art[] = [
   art("classic", 7, 1, "Templo", "zone", 4, 0.15, 50, { hold: 8, bless: 1, guard: 1, glory: 1 }, "#ffe0a0", "holy", "Por 8 segundos, dentro dele o grupo se cura, sofre metade e bate 50% mais forte.", "For 8 seconds, inside it the party heals, takes half damage and hits 50% harder."),
   art("classic", 7, 2, "Redenção", "rain", 4.2, 4.2, 48, { late: 0.9 }, "#ffb02a", "holy", "Espadas de luz caem do céu.", "Swords of light fall from the sky."),
   art("naturalist", 4, 0, "Acúleo", "line", 6.5, 1.2, 5, { dot: 1 }, "#8ad05a", "earth", "Espinhos saem do chão em linha.", "Thorns come out of the ground in a line."),
-  art("naturalist", 4, 1, "Lupus", "self", 0, 0, 24, { form: "wolf", lasts: 10 }, "#b8c4d8", "earth", "Vira lobo por 10 segundos: corre, morde rápido e bate 25% mais forte.", "Turns into a wolf for 10 seconds: runs, bites quickly and hits 25% harder."),
+  art("naturalist", 4, 1, "Lupus", "self", 0, 0, 24, { form: "wolf", lasts: 10 }, "#b8c4d8", "earth", "Vira a fera do seu cajado: Lobisomem, Urso, Pantera ou Ente. Cada marca de instinto dá mais tempo e mais força. Com um cajado comum, vira um lobo por 10 segundos.", "Turns into the beast of your staff: Werewolf, Bear, Panther or Ent. Each mark of instinct gives more time and strength. With a common rod, a wolf for 10 seconds."),
   art("naturalist", 4, 2, "Lobo", "ally", 0, 0.12, 14, { pet: "wolf", n: 1 }, "#b0b8c8", "earth", "Um lobo luta ao seu lado até cair. Dá para ter dois.", "A wolf fights at your side until it falls. You can have two."),
   art("naturalist", 5, 0, "Roseira", "zone", 2.6, 0.3, 9, { hold: 5, aim: 1, dot: 1 }, "#ff7a9a", "earth", "Um roseiral que corta quem passa.", "A rose bush that cuts whoever passes."),
   art("naturalist", 5, 1, "Salto", "rush", 6.5, 1.3, 9, { splash: 1, stun: 0.6 }, "#d8e08a", "earth", "Salta como fera e cai batendo em volta.", "Leaps like a beast and lands striking around."),

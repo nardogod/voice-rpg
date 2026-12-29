@@ -85,7 +85,10 @@ export interface Battle {
   coming: Coming[];
   pets: Pet[];
   /** The body the character has taken. */
-  form?: { id: FormId; until: number };
+  form?: { id: FormId; until: number; /** Stronger by this much, for the marks it was paid with. */ more?: number };
+  /** Bites in a row in the body of a beast, and the last tile walked on. */
+  bites?: number;
+  walk?: { x: number; y: number; at: number };
   /** How far the way of the trail has come (ways.ts): marks, until when they last, since when and where one stands still, and for how long a spent one still counts. */
   way?: { n: number; until: number; since: number; x: number; y: number; hot?: number; /** The last spell of a combo. */ last?: string };
   /** Health stolen in this turn: how much more may still come. */
@@ -151,7 +154,7 @@ export function wayMarks(state: Pick<GameState, "player" | "battle" | "activeMon
   const { way: come, foes } = battleOf(state);
   const target = state.activeMonsterUid ? foes[state.activeMonsterUid] : undefined;
   const held = () => Object.values(foes).filter((mind) => [mind.root, mind.slow, mind.stun].some((until) => lasts(until, now))).length;
-  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : way.id === "blood" ? Math.floor((1 - state.player.hp / state.player.maxHp) / 0.15) : way.id === "burn" ? Object.values(foes).filter((mind) => mind.dot).length : way.id === "stagger" || way.id === "charge" || way.id === "chill" || way.id === "verdict" ? ((target?.laidUntil ?? 0) > now ? target?.laid ?? 0 : 0) : way.id === "shared" ? (["aegis", "might", "flow"] as const).filter((buff) => lasts(battleOf(state).buffs[buff], now)).length : way.id === "fury" && (come?.hot ?? 0) > now ? way.most : come && come.until > now ? come.n : 0;
+  const n = way.id === "shade" ? Number(now >= (come?.until ?? 0)) : way.id === "doses" ? (target?.dot ? target.doses ?? 0 : 0) : way.id === "ground" ? held() : way.id === "blood" ? Math.floor((1 - state.player.hp / state.player.maxHp) / 0.15) : way.id === "burn" ? Object.values(foes).filter((mind) => mind.dot).length : way.id === "stagger" || way.id === "charge" || way.id === "chill" || way.id === "verdict" || way.id === "seeds" ? ((target?.laidUntil ?? 0) > now ? target?.laid ?? 0 : 0) : way.id === "pack" ? battleOf(state).pets.length : way.id === "plague" ? [target?.slow, target?.weak, target?.mark, target?.blind, target?.root, target?.dot?.until].filter((until) => lasts(until, now)).length : way.id === "shared" ? (["aegis", "might", "flow"] as const).filter((buff) => lasts(battleOf(state).buffs[buff], now)).length : way.id === "fury" && (come?.hot ?? 0) > now ? way.most : come && come.until > now ? come.n : 0;
   return { way, n: Math.min(way.most, n) };
 }
 /** In a fight: something is after the player, or was a moment ago. */

@@ -106,7 +106,7 @@ for (const branch of CLASSES) {
   check(formOf(battleOf(wolf), 1500)?.look === "wolf" && formOf(battleOf(wolf), 99999) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf for a while, and quicker");
   const bitten = run(aimAt(wolf, "f0", 1000, env).state, 1000, 3000);
   check(Math.max(Math.abs(bitten.s.player.x - bitten.s.monsters[0].x), Math.abs(bitten.s.player.y - bitten.s.monsters[0].y)) <= 1, "a beast goes up to its prey");
-  check(battleOf(cast(wolf, "naturalist_21", 1200, env).state).form?.id === "bear" && Object.keys(FORMS).length === 5, "one body at a time");
+  check(battleOf(cast(wolf, "naturalist_61", 1200, env).state).form?.id === "stag" && Object.keys(FORMS).length === 8, "one body at a time");
   let pack = cast(wild(2), "naturalist_42", 1000, env).state;
   pack = cast(pack, "naturalist_32", 3000, env).state;
   check(battleOf(pack).pets.length === 4 && battleOf(cast(cast({ ...pack, player: { ...pack.player } }, "naturalist_72", 5000, env).state, "naturalist_62", 7000, env).state).pets.length === 4, "the pack grows, up to four", battleOf(pack).pets.length);

@@ -2,6 +2,7 @@ import { PRODUCTS } from "./products";
 import { CRAFTED_ITEMS } from "./craftItems";
 import { FOUND_ITEMS } from "./foundItems";
 import { REALM_GEAR } from "./realmGear";
+import { twinsOf } from "./twins";
 import { REALM_ITEMS } from "./realmItems";
 import type { ItemDef } from "../types";
 
@@ -9,7 +10,7 @@ import type { ItemDef } from "../types";
 const attuned = (items: Record<string, ItemDef>): Record<string, ItemDef> =>
   Object.fromEntries(Object.entries(items).map(([id, item]) => [id, item.kind === "weapon" && /^(ancient|eclipse|tidal|dawn|turned)_/.test(id) ? { ...item, attuned: true } : item]));
 
-export const ITEMS: Record<string, ItemDef> = {
+const BASE: Record<string, ItemDef> = {
   ...attuned(CRAFTED_ITEMS),
   ...attuned(FOUND_ITEMS),
   ...attuned(REALM_ITEMS),
@@ -939,3 +940,6 @@ export const ITEMS: Record<string, ItemDef> = {
     aliases: ["warlord ring", "anel do senhor da guerra"],
   },
 };
+
+/** Everything there is, with the twins of the bows and of the rods. */
+export const ITEMS: Record<string, ItemDef> = { ...BASE, ...twinsOf(BASE) };

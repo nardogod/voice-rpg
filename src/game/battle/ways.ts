@@ -4,8 +4,8 @@ import type { BranchId, ItemDef, Lang, PlayerState, WeaponFamily } from "../type
  * How a trail is played, not only what it casts: each one of these has a rule of its own, and a row of
  * marks over the head of the character that shows how far it has come.
  */
-export type WayId = "focus" | "ground" | "wind" | "doses" | "shade" | "rhythm" | "counter" | "oath" | "stagger" | "blood" | "combo" | "fury" | "burn" | "charge" | "chill" | "grace" | "shared" | "verdict";
-export interface Way { id: WayId; most: number; color: string; names: Record<Lang, string>; rule: Record<Lang, string>; /** What has to be in hand for the rule to work. */ needs?: { arms: (WeaponFamily | "shield")[]; tells: Record<Lang, string> } }
+export type WayId = "focus" | "ground" | "wind" | "doses" | "shade" | "rhythm" | "counter" | "oath" | "stagger" | "blood" | "combo" | "fury" | "burn" | "charge" | "chill" | "grace" | "shared" | "verdict" | "seeds" | "beast" | "pack" | "plague" | "blooded" | "souls";
+export interface Way { id: WayId; most: number; color: string; names: Record<Lang, string>; rule: Record<Lang, string>; /** What has to be in hand for the rule to work. */ needs?: { arms: (WeaponFamily | "shield" | "short" | "long" | "beast")[]; tells: Record<Lang, string> } }
 const t = (pt: string, en: string): Record<Lang, string> => ({ pt, en });
 export const WAYS: Partial<Record<BranchId, [Way, Way, Way]>> = {
   classic: [
@@ -28,21 +28,31 @@ export const WAYS: Partial<Record<BranchId, [Way, Way, Way]>> = {
     { id: "charge", most: 3, color: "#c8a8ff", names: t("Carga", "Charge"), rule: t("Cada raio e cada tiro deixa uma carga no alvo. Na terceira ela descarrega: fere, trava por um instante e salta para até 4 monstros perto. Cada salto bate mais forte que o anterior.", "Each bolt and each shot leaves a charge in the target. At the third it goes off: it wounds, holds for a moment and leaps to up to 4 monsters nearby. Each leap hits harder than the one before.") },
     { id: "chill", most: 4, color: "#a8e8ff", names: t("Frio", "Cold"), rule: t("Cada magia de gelo esfria o alvo. Na quarta ele congela por 1,5 segundo, e congelado sofre 40% mais.", "Each spell of ice chills the target. At the fourth it freezes for 1.5 seconds, and frozen it takes 40% more.") },
   ],
+  naturalist: [
+    { id: "seeds", most: 3, color: "#8ae05a", names: t("Semente", "Seed"), rule: t("Cada golpe e cada magia planta uma semente no alvo. A terceira floresce: fere em volta, prende por um instante e devolve 4% da sua vida.", "Each blow and each spell plants a seed in the target. The third one blooms: it wounds around, holds for a moment and gives back 4% of your health.") },
+    { id: "beast", most: 5, color: "#ffa85a", needs: { arms: ["beast"], tells: t("um cajado de fera", "a beast staff") }, names: t("Instinto", "Instinct"), rule: t("Como humano, cada golpe e cada magia que acerta dá uma marca. Lupus gasta todas e vira a fera do cajado: 7 segundos, mais 1,5 e mais 5% de força por marca. A cada terceira mordida, o Lobisomem sangra e recupera vida, o Urso atordoa em volta, a Pantera bate em dobro e o Ente prende e se cura. À noite o Lobisomem bate 15% mais.", "As a human, each blow and each spell that lands gives a mark. Lupus spends them all and turns you into the beast of the staff: 7 seconds, plus 1.5 and 5% strength for each mark. Every third bite, the Werewolf draws blood and drinks, the Bear stuns around, the Panther hits twice as hard and the Ent holds and heals. At night the Werewolf hits 15% harder.") },
+    { id: "pack", most: 4, color: "#e8b87a", names: t("Matilha", "Pack"), rule: t("Cada fera viva deixa todas 7% mais fortes. Quando uma cai, as outras ficam furiosas e mordem 40% mais por 5 segundos.", "Each living beast makes all of them 7% stronger. When one falls the others go mad and bite 40% harder for 5 seconds.") },
+  ],
+  curse: [
+    { id: "plague", most: 5, color: "#a8d84a", names: t("Contágio", "Contagion"), rule: t("Cada mal no alvo, como veneno, lentidão, fraqueza, marca ou cegueira, faz suas magias baterem 8% mais. Quem morre envenenado passa a doença para dois ao lado.", "Each ill on the target, such as poison, slowness, weakness, a mark or blindness, makes your spells hit 8% harder. Whoever dies poisoned passes the disease on to two others nearby.") },
+    { id: "blooded", most: 5, color: "#ff4a7a", names: t("Dívida de Sangue", "Blood Debt"), rule: t("Cada vez que você rouba vida ganha uma marca. Com 5, a próxima magia de ataque cobra a dívida: bate 60% mais e gasta todas.", "Each time you steal health you gain a mark. With 5, the next attack spell calls in the debt: it hits 60% harder and spends them all.") },
+    { id: "souls", most: 5, color: "#a8c8ff", names: t("Almas", "Souls"), rule: t("Cada monstro que cai deixa uma alma por 40 segundos, até 5. Cada alma deixa você e os seus fantasmas 6% mais fortes.", "Each monster that falls leaves a soul for 40 seconds, up to 5. Each soul makes you and your ghosts 6% stronger.") },
+  ],
   hunter: [
-    { id: "focus", most: 5, color: "#ffd84a", names: t("Olho Firme", "Steady Eye"), rule: t("Fique parado para mirar: cada marca dá 7% de dano, e cada passo de distância do alvo dá mais 3%. Com 5 marcas, a próxima magia sai 50% mais forte e gasta todas. Andar perde a mira.", "Stand still to aim: each mark gives 7% damage, and each step away from the target 3% more. With 5 marks the next spell is 50% stronger and spends them all. Walking loses the aim.") },
+    { id: "focus", most: 5, color: "#ffd84a", needs: { arms: ["long"], tells: t("um arco longo (qualquer arco que não seja curto)", "a long bow (any bow that is not a short one)") }, names: t("Olho Firme", "Steady Eye"), rule: t("Arco longo: tiros lentos, pesados e de mais longe. Fique parado para mirar: cada marca dá 7% de dano, e cada passo de distância do alvo dá mais 3%. Com 5 marcas, a próxima magia sai 50% mais forte e gasta todas. Andar perde a mira.", "Long bow: slow, heavy shots from further away. Stand still to aim: each mark gives 7% damage, and each step away from the target 3% more. With 5 marks the next spell is 50% stronger and spends them all. Walking loses the aim.") },
     { id: "ground", most: 5, color: "#ff9a5a", names: t("Terreno Preparado", "Prepared Ground"), rule: t("Quem está preso, lento ou atordoado sofre 35% mais, e as flechas nele sangram. Suas armadilhas duram o dobro. Uma presa que morre presa devolve a Armadilha na hora.", "Whoever is caught, slowed or stunned takes 35% more, and arrows make them bleed. Your traps last twice as long. Prey that dies caught gives the Trap back at once.") },
-    { id: "wind", most: 6, color: "#8fe0ff", names: t("Vento a Favor", "Tailwind"), rule: t("Cada flecha que acerta acelera as próximas em 6%, até 6 vezes. A partir de 4, cada tiro acerta mais dois inimigos que estejam na luta. O vento passa se você parar de atirar por 3 segundos.", "Every arrow that lands makes the next ones 6% faster, up to 6 times. From 4 on, each shot hits two more enemies already in the fight. The wind dies if you stop shooting for 3 seconds.") },
+    { id: "wind", most: 6, color: "#8fe0ff", needs: { arms: ["short"], tells: t("um arco curto", "a short bow") }, names: t("Vento a Favor", "Tailwind"), rule: t("Arco curto: tiros rápidos, bons de perto e andando. Em movimento você sofre 15% menos. Cada flecha que acerta acelera as próximas em 6%, até 6 vezes. A partir de 4, cada tiro acerta mais dois inimigos que estejam na luta. O vento passa se você parar de atirar por 3 segundos.", "Short bow: quick shots, good up close and on the move. While moving you take 15% less. Every arrow that lands makes the next ones 6% faster, up to 6 times. From 4 on, each shot hits two more enemies already in the fight. The wind dies if you stop shooting for 3 seconds.") },
   ],
   assassin: [
-    { id: "doses", most: 5, color: "#9fe04a", names: t("Doses", "Doses"), rule: t("Cada golpe põe uma dose de veneno no alvo, até 5, e o veneno fica mais forte a cada uma. Quem morre envenenado passa o veneno para dois ao lado.", "Each blow puts a dose of poison in the target, up to 5, and every dose makes the poison stronger. Whoever dies poisoned passes it on to two others nearby.") },
-    { id: "shade", most: 1, color: "#b48aff", names: t("Emboscada", "Ambush"), rule: t("A cada 6 segundos o próximo golpe vem das sombras e dá 65% mais dano. Sumir ou surgir pelas costas arma a emboscada na hora. Matar com ela arma outra e devolve a Sombra.", "Every 6 seconds the next blow comes from the shadows and deals 65% more. Vanishing or appearing behind somebody readies it at once. A kill with it readies another and gives Sombra back.") },
-    { id: "rhythm", most: 5, color: "#ff8ad8", names: t("Ritmo", "Rhythm"), rule: t("Cada golpe e cada magia sobe o ritmo: 5% mais rápido por marca. Com 5, a próxima magia não gasta mana, bate 30% mais e volta na metade do tempo. O ritmo se perde em 4 segundos parado.", "Each blow and each spell raises the rhythm: 5% faster for each mark. With 5, the next spell costs no mana, hits 30% harder and comes back in half the time. The rhythm is lost after 4 idle seconds.") },
+    { id: "doses", most: 5, color: "#9fe04a", names: t("Doses", "Doses"), rule: t("Cada golpe põe uma dose de veneno no alvo, até 5, e o veneno fica mais forte a cada uma. Com 5, ele fica lento e fraco. Quem morre envenenado passa o veneno para dois ao lado.", "Each blow puts a dose of poison in the target, up to 5, and every dose makes the poison stronger. With 5 it is slow and weak. Whoever dies poisoned passes it on to two others nearby.") },
+    { id: "shade", most: 1, color: "#b48aff", names: t("Emboscada", "Ambush"), rule: t("Quem não está olhando para você (atordoado, cego, fugindo, preparando um golpe ou lutando com outro) sofre 30% mais. A cada 6 segundos o próximo golpe vem das sombras e dá 75% mais dano. Sumir ou surgir pelas costas arma a emboscada na hora. Matar com ela arma outra e devolve a Sombra.", "Whoever is not looking at you (stunned, blind, fleeing, readying a blow or fighting somebody else) takes 30% more. Every 6 seconds the next blow comes from the shadows and deals 75% more. Vanishing or appearing behind somebody readies it at once. A kill with it readies another and gives Sombra back.") },
+    { id: "rhythm", most: 5, color: "#ff8ad8", names: t("Ritmo", "Rhythm"), rule: t("Cada golpe e cada magia sobe o ritmo: 5% mais rápido e 3% mais forte por marca. Com 5, a próxima magia não gasta mana, bate 50% mais e volta na metade do tempo. O ritmo se perde em 4 segundos parado.", "Each blow and each spell raises the rhythm: 5% faster and 3% stronger for each mark. With 5, the next spell costs no mana, hits 50% harder and comes back in half the time. The rhythm is lost after 4 idle seconds.") },
   ],
 };
 export const wayFor = (branch: BranchId, trail: number): Way | null => WAYS[branch]?.[trail] ?? null;
 /** The way at work, or null while what it asks for is not in hand. */
 export const wayOf = (player: PlayerState): Way | null => { const way = wayFor(player.branch, player.progress?.arts?.[0] ?? 0); return way && armed(player, way) ? way : null; };
-export const armed = (player: PlayerState, way: Way): boolean => !way.needs || way.needs.arms.some((arm) => (arm === "shield" ? Boolean(player.equipment?.shield) : player.equippedWeapon?.weaponFamily === arm));
+export const armed = (player: PlayerState, way: Way): boolean => !way.needs || way.needs.arms.some((arm) => (arm === "shield" ? Boolean(player.equipment?.shield) : arm === "beast" ? Boolean(player.equippedWeapon?.beast) : arm === "short" ? player.equippedWeapon?.short === true : arm === "long" ? player.equippedWeapon?.weaponFamily === "bow" && !player.equippedWeapon.short : player.equippedWeapon?.weaponFamily === arm));
 
 /** The hand of each kind of weapon: how long between blows, how much each one weighs, and what it does besides. */
 export interface Grip { wait: number; blow: number; crit?: number; /** Goes on through the target, or beside it. */ pierce?: number; sweep?: number; /** Weaker with somebody at arm's length. */ shy?: number; tells: Record<Lang, string> }
@@ -57,15 +67,18 @@ export const GRIPS: Record<WeaponFamily, Grip> = {
   rod: { wait: 1, blow: 1, tells: t("Tiros firmes, gasta mana", "Steady shots, drinks mana") },
 };
 const FISTS: Grip = { wait: 1, blow: 1, tells: t("", "") };
-export const gripOf = (weapon: ItemDef | null | undefined): Grip => (weapon?.weaponFamily ? GRIPS[weapon.weaponFamily] : FISTS);
+/** A short bow is drawn quickly, and does not mind who is close. */
+const SHORT: Grip = { wait: 0.72, blow: 0.86, crit: 5, tells: t("Rápido e leve, bom de perto e andando", "Quick and light, good up close and on the move") };
+export const gripOf = (weapon: ItemDef | null | undefined): Grip => (weapon?.short ? SHORT : weapon?.weaponFamily ? GRIPS[weapon.weaponFamily] : FISTS);
 /** A shield in the hand of who fights with it, a sword held in both hands, and one weapon in each. */
-const SPECIAL: Partial<Record<WayId, Partial<Grip>>> = { counter: { wait: 1, blow: 1.1, crit: 4 }, combo: { wait: 1.25, blow: 1.35, sweep: 0.45, crit: 6 }, fury: { wait: 0.85, blow: 0.7, crit: 6 } };
+const SPECIAL: Partial<Record<WayId, Partial<Grip>>> = { counter: { wait: 1, blow: 1.1, crit: 4 }, combo: { wait: 1.25, blow: 1.55, sweep: 0.45, crit: 6 }, fury: { wait: 0.85, blow: 0.8, crit: 6 }, focus: { wait: 1.2, blow: 1.45, crit: 5 } };
 /** The second blow of who fights with two weapons, against the first. */
 export const OFF_HAND = 0.6;
 /** How this character holds what is in hand. */
 export function holdOf(player: PlayerState, weapon: ItemDef | null | undefined): Grip {
   const grip = gripOf(weapon);
-  const own = SPECIAL[wayOf(player)?.id ?? "focus"];
+  const id = wayOf(player)?.id;
+  const own = id && SPECIAL[id];
   return own ? { ...grip, sweep: undefined, ...own } : grip;
 }
 /** How it shows on the body: the shield in the right hand, the sword made long, or a weapon in each hand. */

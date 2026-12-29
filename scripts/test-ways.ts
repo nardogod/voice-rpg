@@ -24,14 +24,14 @@ const start = (state: GameState) => aimAt(state.monsters.slice(1).reduce((s, m) 
 const marks = (state: GameState, now: number) => wayMarks(state, now)?.n ?? -1;
 
 // Each trail of the archers is played in its own way
-check(new Set(Object.values(WAYS).flatMap((ways) => ways!.map(({ id }) => id))).size === 18, "eighteen trails, eighteen rules");
+check(new Set(Object.values(WAYS).flatMap((ways) => ways!.map(({ id }) => id))).size === 24, "twenty-four trails, twenty-four rules");
 const still = run(start(field("hunter", 0, [[6, 0]])), 1000, 4500);
 check(marks(still.s, 5500) === 5, "standing still fills the aim", marks(still.s, 5500));
 const shot = cast(still.s, "hunter_00", 5500, env);
 check(shot.ok && marks(shot.state, 5600) === 0, "a spell with full aim spends it");
 const stepped = pulse({ ...still.s, player: { ...still.s.player, x: still.s.player.x - 1 } }, 5600, env).state;
 check(marks(stepped, 5600) === 0, "and walking loses it");
-const wind = run(start(field("hunter", 2, [[5, 0], [5, 2], [4, -2]])), 1000, 12_000);
+const wind = run(start(field("hunter", 2, [[5, 0], [5, 2], [4, -2]], { equippedWeapon: ITEMS.ancient_shortbow, equipment: { ...hero("hunter", 18, 0, true).equipment, weapon: ITEMS.ancient_shortbow } })), 1000, 12_000);
 check(marks(wind.s, 13_000) >= 4 && wind.s.monsters.filter((m) => m.hp < m.maxHp).length === 3, "arrows call the wind, and the wind sends them to others", marks(wind.s, 13_000));
 const caught = cast(start(field("hunter", 1, [[3, 0]])), "hunter_41", 1000, env).state;
 check(marks(run(caught, 1100, 900).s, 2000) === 1, "who is in the net counts as caught");

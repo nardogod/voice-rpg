@@ -67,7 +67,7 @@ function weaponOf(item: ItemDef): Piece[] {
     case "club": return [arm(item.visual.shape === "club" ? "w_club" : "w_hammer", primary, secondary, item.visual.shape === "club" ? 1.1 : 1)];
     case "dagger": return [arm("w_dagger", primary, secondary, 1.1), arm("w_dagger", primary, secondary, 1.1, "handslot.l")];
     case "spear": return [arm("w_spear", primary, secondary)];
-    case "bow": return [{ ...arm("w_bow", primary, secondary, 1, "handslot.l") }];
+    case "bow": return [{ ...arm("w_bow", primary, secondary, item.short ? 0.7 : 1.12, "handslot.l") }];
     case "wand": return staff(secondary, glow ?? primary, false);
     case "rod": return staff(secondary, glow ?? mix(primary, accent, 0.3), true);
     default: return [arm("w_club", primary, secondary)];
@@ -194,8 +194,13 @@ const lantern = (key: string, iron: string, fire: string, tall: number): Plan =>
   ...[-1, 1].flatMap((s) => [[rod(0.03, 0.03, 0.5, 5), iron, 0, s * 0.52, 0.62, 0.05, 0, 0, s * 0.8], [ball(0.075, 0), dim(iron, 1.3), 0, s * 0.72, 0.44, 0.08]] as Lumps), [cone(0.13, 0.36, 6), iron, 0, 0, 0.14, 0, 3.14],
 ]), lump(`${key}fire`, () => [[ball(0.24, 1), fire, 0, 0, 0.72, 0, 0, 0, 0, 1, 1.35, 1], [ball(0.14, 1), "#fff4d0", 0, 0, 0.68, 0.14], [box(0.09, 0.05, 0.02), "#2a1408", 0, -0.09, 0.82, 0.25, 0, 0, -0.3], [box(0.09, 0.05, 0.02), "#2a1408", 0, 0.09, 0.82, 0.25, 0, 0, 0.3]]));
 
+const claws = (color: string, bone: Piece["bone"]): Piece => ({ bone, shape: lump(`claws${color}`, () => [-1, 0, 1].map((i) => [cone(0.035, 0.3, 4), color, 0, i * 0.09, 0.14, 0.04, 0.25, 0, i * -0.15] as Lumps[number])) });
 type Maker = () => Plan;
 const PLANS: Record<string, Maker> = {
+  // The bodies of a Naturalist.
+  shape_werewolf: () => ({ key: "shape_werewolf", model: "barbarian", tall: 1.95, broad: 1.2, dye: hide("#4a4c5c", "#3a3c4a", "#2c2a34", "#6c7084"), attack: "1H_Melee_Attack_Slice_Diagonal", pieces: [snout("#6c7084"), eyes("#ffd84a", 0.56, 0.5, 0.17), { bone: "head", shape: lump("lycan", () => [...[-1, 1].map((s) => [cone(0.15, 0.42, 4), "#3c3e4c", 0, s * 0.34, 1.02, -0.02, 0, 0, s * -0.25, 1, 1, 0.6] as Lumps[number]), ...[-1, 0, 1].map((i) => [cone(0.16, 0.5, 5), "#5a5c6e", 0, i * 0.22, 0.62, -0.52, -2.1] as Lumps[number])]) }, claws("#e8e4d8", "handslot.r"), claws("#e8e4d8", "handslot.l")] }),
+  shape_panther: () => beast("shape_panther", "wolf", 1.18, { Main: "#17141f", Main_Light: "#2c2638", Eyes_Black: "#8aff6a", Nose: "#0a080c" }, { broad: 0.92, long: 1.2, bones: { Ear1L: 0.62, Ear1R: 0.62, Head: 0.92 } }),
+  shape_ent: () => ({ key: "shape_ent", model: "barbarian", tall: 2.3, broad: 1.24, dye: whole("#5a4028", "#46301c"), pieces: [eyes("#c8ff6a", 0.5, 0.52, 0.17), { bone: "head", shape: lump("entcrown", () => [...[-1, 0, 1].map((i) => [rod(0.04, 0.09, 0.7, 5), "#5a4028", 0, i * 0.34, 1.1, -0.05, 0, 0, i * -0.5] as Lumps[number]), ...[[-0.5, 1.35, 0], [0.5, 1.35, 0], [0, 1.6, -0.1], [-0.2, 1.3, -0.35], [0.25, 1.25, 0.25]].map(([x, y, z], i) => [ball(0.32, 1), i % 2 ? "#4e8a34" : "#6aa844", 0, x, y, z] as Lumps[number])]) }, { bone: "chest", shape: lump("entbark", () => [[ball(0.3, 1), "#4e8a34", 0, -0.55, 0.45, -0.05], [ball(0.3, 1), "#6aa844", 0, 0.55, 0.45, -0.05], [ball(0.22, 0), "#6b4c30", 0, 0, 0.3, 0.42]]) }], attack: "2H_Melee_Attack_Chop" }),
   rat: () => beast("rat", "rat", 0.72, { Grey: "#5c5048", Pink: "#b07a6c" }, { broad: 1.15 }),
   snake: () => beast("snake", "snake", 0.95, { DarkGreen: "#4a5a2c", LightGreen: "#8a8a48", Yellow: "#d8a83c", Purple: "#2a1c24" }),
   wolf: () => beast("wolf", "wolf", 1.02, { Main: "#55524e", Main_Light: "#8f887c", Eyes_Black: "#e0a83c" }),

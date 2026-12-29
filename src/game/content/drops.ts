@@ -1,3 +1,4 @@
+import { shortOf, stavesOf } from "./twins";
 import { DEPTHS, WORLD_LORDS } from "./depths";
 import { charmOf, piecesOf, potionFor } from "./realmGear";
 import { REALMS } from "./realms";
@@ -171,6 +172,13 @@ for (const realm of REALMS) {
 /** Six sets of the end of the road wait with the lord of the fifth isle, besides what its kind leaves. */
 const HOARD: Partial<Record<string, Row[]>> = { missing_name: [["rib_plate", 0.1], ["amber_coat", 0.1], ["named_robe", 0.1], ["turned_sword", 0.06], ["turned_wand", 0.06], ["turned_bow", 0.06]] };
 for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = LEFT[id] ? [...LEFT[id]!, [treasure.id, 0.2]] : [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];
+
+/** Where a bow or a rod falls, its twins may fall as well: the short bow, and each of the four staves. */
+for (const rows of Object.values(TABLE)) for (const [id, chance] of [...rows]) {
+  const short = shortOf(id);
+  if (short) rows.push([short, chance * 0.6]);
+  for (const staff of stavesOf(id)) rows.push([staff, chance * 0.25]);
+}
 
 export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
   Object.entries(TABLE).map(([id, rows]) => [id, rows.map(([itemId, chance, most]) => ({ itemId, chance, ...(most ? { most } : {}) }))]),

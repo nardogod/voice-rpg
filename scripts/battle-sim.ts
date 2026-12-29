@@ -6,6 +6,7 @@ import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
 import { RANK_COST, RANK_OPENS } from "../src/game/battle/arts.ts";
+import { BEAST_IDS, shortOf, stavesOf } from "../src/game/content/twins.ts";
 import type { BranchId, Direction, GameState, ItemDef, MapMonster } from "../src/game/types.ts";
 import { ANCIENT, FAR, ZENITH, realmDress, hero, type Gear } from "./balance-sim.ts";
 
@@ -23,10 +24,12 @@ export const FIELD = (() => {
 })();
 export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : level < 35 ? [6, ZENITH[branch]] : [6, realmDress(branch, level)]);
 
+/** The best of its kind for a level, when what the others carry has no twin. */
+const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Object.values(ITEMS).filter((item) => is(item) && (item.minLevel ?? 1) <= level).sort((a, b) => (b.maxDmg ?? 0) - (a.maxDmg ?? 0))[0]?.id ?? "wild_staff";
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, kite = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, rhythm = false, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, rhythm = false, grade = 0 } = {}): Result {
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;
@@ -40,6 +43,13 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     player.equipment = { ...player.equipment, weapon: same };
     player.equippedWeapon = same;
     player.progress = { ...player.progress, forge: { ...player.progress.forge, [same.id]: forge } };
+  }
+  // The staff of a beast and the short bow, twins of what the others carry.
+  const twin = now0 && (branch === "naturalist" && picks[0] === 1 ? stavesOf(now0.id)[beast ?? 0] ?? nearTwin((item) => item.beast === BEAST_IDS[beast ?? 0], level) : branch === "hunter" && picks[0] === 2 ? shortOf(now0.id) ?? nearTwin((item) => item.short === true, level) : null);
+  if (twin) {
+    player.equipment = { ...player.equipment, weapon: ITEMS[twin] };
+    player.equippedWeapon = ITEMS[twin];
+    player.progress = { ...player.progress, forge: { ...player.progress.forge, [twin]: forge } };
   }
   if (branch === "guardian") {
     const shield = Object.values(ITEMS).filter((item) => item.kind === "shield" && (item.minLevel ?? 1) <= level && !item.thorns && !/^(briar|front)/.test(item.id)).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (a.defense ?? 0) - (b.defense ?? 0))[0];
@@ -106,10 +116,13 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     if (target && b.chase !== target.uid && (["guardian", "berserker", "assassin"].includes(branch) || farBetween(target, p) > 6)) s = aimAt(s, target.uid, now, env).state;
     const bar = kit(p);
     const usable = bar.filter((a) => a && (b.ready[a.id] ?? 0) <= now && p.mana >= p.maxMana * 0.14);
+    if (clever) usable.sort((u, v) => v!.wait - u!.wait);
     const choose = usable.find((a) => a?.shape === "ally" && !b.pets.some((pet) => pet.art === a.id) && b.pets.length < 3) ?? usable.find((a) => {
       if (!a) return false;
       const e = a.fx;
       if (a.shape === "ally") return false;
+      if (clever && e.form) return !b.form || b.form.until <= now ? e.form !== "wolf" || !p.equippedWeapon?.beast || (b.way?.n ?? 0) >= 4 : false;
+      if (clever && e.rouse) return (b.way?.n ?? 0) <= 2 && !(b.form && b.form.until > now) && near > 0;
       if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);
       if (a.shape === "back") return near > 0 && p.hp < p.maxHp * 0.6;
       if (e.undying) return p.hp < p.maxHp * 0.3;

@@ -78,6 +78,7 @@ export type ItemKind =
   | "coin"
   /** Only good for selling (content/products.ts). */
   | "product";
+export type BeastId = "werewolf" | "bear" | "panther" | "ent";
 export type WeaponFamily = "wand" | "rod" | "axe" | "club" | "sword" | "spear" | "bow" | "dagger";
 /** Crafts trained outside fights, and hunting to order. */
 export type TradeId = "mining" | "woodcutting" | "harvesting" | "skinning" | "hunting";
@@ -330,6 +331,10 @@ export interface ItemDef {
   range?: number;
   weight: number;
   weaponFamily?: WeaponFamily;
+  /** A short bow: quicker, closer, and good on the move. */
+  short?: boolean;
+  /** The body this staff gives to a Naturalist. */
+  beast?: BeastId;
   allowedVocations?: VocationId[];
   /** Clothes: plate, leather or cloth. Each class wears its own. Without one, anybody can. */
   make?: "plate" | "leather" | "cloth";
@@ -648,6 +653,8 @@ export interface ProgressState {
   owned?: string[];
   /** Spells of the trails this character has made or bought, besides the first three. Without it everything is known: characters from before the craft. */
   known?: string[];
+  /** The weapon has already been changed for the twin its trail asks for (player/retailor.ts). Only once. */
+  twinned?: boolean;
   /** Ingredients gathered for the spells this character writes (player/scribe.ts). */
   reagents?: Partial<Record<string, number>>;
   worn?: string[];

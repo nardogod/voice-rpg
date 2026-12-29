@@ -211,6 +211,8 @@ export const SHOP_ITEMS = [
   "steel_sword",
   "elven_bow",
   "iron_sword",
+  "short_bow",
+  "wild_staff",
 ];
 
 /** Raised whenever the land is laid out anew: older characters wake up in their city with a dark map. */
@@ -300,6 +302,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeArts(source),
     ...sanitizeSpecials(source),
     ...filled("reagents", pick(source.reagents, isReagentName, 99)),
+    ...(source.twinned === true ? { twinned: true } : {}),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
     ...(sanitizeBar(source.bar) ? { bar: sanitizeBar(source.bar) } : {}),

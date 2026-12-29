@@ -60,7 +60,7 @@ const vocationWeapons: Record<VocationId, string[]> = {
 };
 for (const weapon of weapons) {
   for (const vocation of Object.keys(vocationWeapons) as VocationId[]) {
-    const allowed = vocationWeapons[vocation].includes(weapon.weaponFamily ?? "");
+    const allowed = vocationWeapons[vocation].includes(weapon.weaponFamily ?? "") && !(weapon.beast && vocation === "healer");
     const player = createInitialState(vocation, true, "pt", vocation === "knight" ? "berserker" : undefined).player;
     assert(
       weaponAllowedFor(player, weapon) === allowed,
