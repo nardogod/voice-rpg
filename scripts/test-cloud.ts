@@ -88,6 +88,16 @@ make("Novo");
 await laptop.pushSave();
 phone = await open("phone");
 check(levels() === "Novo 1", "a character of this season reaches every device", levels());
+make("Extra");
+await phone.pushSave();
+{
+  const { eraseProfile, listProfiles } = await import("../src/game/player/profiles.ts");
+  eraseProfile(listProfiles().find(({ name }) => name === "Extra")!.id);
+}
+await phone.pushSave();
+laptop = await open("laptop");
+check(levels() === "Novo 1", "an erased character does not come back from the server", levels());
+phone = await open("phone");
 laptop = await open("tablet");
 make("Cedo");
 await laptop.createAccount("Cedo", "1234");

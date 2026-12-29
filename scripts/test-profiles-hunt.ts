@@ -1,6 +1,6 @@
 import { createInitialState } from "./kitted.ts";
 import { claimHunt, startHunt } from "../src/game/adventure/dungeons.ts";
-import { createCharacterProfile, listProfiles, switchCharacterProfile } from "../src/game/player/profiles.ts";
+import { createCharacterProfile, eraseProfile, listProfiles, mustSpell, sameName, switchCharacterProfile } from "../src/game/player/profiles.ts";
 import {
   applyPersistedProgress,
   loadAccount,
@@ -133,6 +133,19 @@ delete active.progress.shards;
 localStorage.setItem(SAVE_KEY, JSON.stringify(account));
 const old = applyPersistedProgress(createInitialState("knight", true, "pt"));
 assert(old.hunt === null && old.huntReport === null && old.player.level === home.player.level && Object.keys(old.player.progress.dungeons).length === 0, "a save from before the dungeons still opens");
+
+// Erasing
+const before = listProfiles();
+assert(before.length >= 2, "there is more than one to choose from", before);
+const [other] = before.filter((entry) => !entry.active);
+const mine = before.find((entry) => entry.active)!;
+assert(eraseProfile(other.id) && !listProfiles().some((entry) => entry.id === other.id) && listProfiles().find((entry) => entry.active)?.id === mine.id, "a character is erased and the one in play stays");
+saveGameProgress(old);
+assert(!listProfiles().some((entry) => entry.id === other.id), "and the next save does not bring it back");
+assert(!eraseProfile("nobody"), "nobody to erase");
+for (const { id } of listProfiles()) eraseProfile(id);
+assert(listProfiles().length === 0 && loadAccount().activeProfileId === "", "the last one may go as well");
+assert(mustSpell({ level: 10 }) && !mustSpell({ level: 9 }) && sameName(" nardo ", "Nardo") && !sameName("", "Nardo"), "whoever came far asks for the name");
 
 if (failed > 0) {
   console.error(`\n${failed} profile/hunt test(s) failed`);

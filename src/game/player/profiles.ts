@@ -46,6 +46,19 @@ export function listProfiles(): ProfileSummary[] {
   }));
 }
 
+/** From this level on, erasing asks for the name. */
+export const mustSpell = ({ level }: Pick<ProfileSummary, "level">): boolean => level >= 10;
+export const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Takes a character out of the account for good. Whoever erases the one in play has to freeze the saves and reload. */
+export function eraseProfile(profileId: string): boolean {
+  const account = loadAccount();
+  const profiles = account.profiles.filter((profile) => profile.id !== profileId);
+  if (profiles.length === account.profiles.length) return false;
+  saveAccount({ ...account, profiles, activeProfileId: account.activeProfileId === profileId ? (profiles[0]?.id ?? "") : account.activeProfileId });
+  return !loadAccount().profiles.some((profile) => profile.id === profileId);
+}
+
 export function renameAccount(state: GameState, accountName: string): GameState {
   const name = accountName.trim().slice(0, 24) || state.accountName;
   const next = { ...state, accountName: name };

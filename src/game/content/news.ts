@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-erase",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "Apagar personagem", en: "Delete a character" },
+    groups: [
+      {
+        title: { pt: "Conta", en: "Account" },
+        lines: {
+          pt: ["Agora dá para apagar um personagem, na tela inicial ou em Conta. Não dá para desfazer.", "A partir do nível 10, o jogo pede o nome dele para confirmar."],
+          en: ["A character can now be deleted, on the first screen or in Account. It cannot be undone.", "From level 10 on, the game asks for its name to confirm."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-beasts",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "Feras, arcos e sombras", en: "Beasts, bows and shadows" },

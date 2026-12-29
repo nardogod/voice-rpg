@@ -15,6 +15,7 @@ import type { BranchId, GameState, Lang, VocationDef, VocationId } from "../../g
 import { VoiceDiagnostic } from "../../game/ui/VoiceDiagnostic";
 import { useCloud } from "../hooks/useCloud";
 import { AccountDoor } from "./AccountDoor";
+import { EraseCharacter } from "./EraseCharacter";
 import type { App } from "../useGame";
 
 /** Choosing or creating a character. */
@@ -68,6 +69,7 @@ export function StartScreen({ app }: { app: App }) {
 
   const cloud = useCloud();
   const [girl, setGirl] = useState(false);
+  const [, redraw] = useState(0);
   const profiles = listProfiles();
   const screenMode = rosterScreenMode(profiles.length, showCreateForm);
 
@@ -131,6 +133,7 @@ export function StartScreen({ app }: { app: App }) {
               >
                 {lang === "pt" ? "Jogar" : "Play"}
               </button>
+              <EraseCharacter profile={profile} lang={lang} onErased={() => redraw((n) => n + 1)} />
             </div>
           ))}
           <button

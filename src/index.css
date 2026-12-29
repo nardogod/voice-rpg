@@ -2939,3 +2939,11 @@ input {
 
 .trait-way em { font-style: normal; font-weight: 700; color: #a8d8a0; }
 .trait-way em.is-missing { color: #ff9a7c; }
+
+/* Erasing a character */
+.roster-card { flex-wrap: wrap; }
+.roster-acts { display: flex; gap: 8px; align-items: center; }
+.erase-ask { flex: 1 0 100%; display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.erase-row { display: flex; justify-content: flex-end; gap: 8px; }
+.btn.btn-erase { background: #a3262b; border-color: #d8585c; color: #fff; }
+.btn.btn-erase:disabled { opacity: 0.45; }

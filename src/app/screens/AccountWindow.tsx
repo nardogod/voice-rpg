@@ -5,9 +5,10 @@ import { createCharacterProfile, listProfiles, renameAccount, renameProfile, swi
 import { freezeSaves } from "../../game/player/storage";
 import { exportCurrentSaveCode, importSaveCode } from "../../game/player/saveCode";
 import type { BranchId, VocationId } from "../../game/types";
-import { cloudReady, leaveAccount } from "../../game/online/cloud";
+import { cloudReady, leaveAccount, pushSave } from "../../game/online/cloud";
 import { BodyPick } from "../../game/ui/BodyPick";
 import { useCloud } from "../hooks/useCloud";
+import { EraseCharacter } from "./EraseCharacter";
 import type { App } from "../useGame";
 
 /** Account, characters and the save code. */
@@ -20,6 +21,7 @@ export function AccountWindow({ app }: { app: App }) {
 
   const cloud = useCloud();
   const [girl, setGirl] = useState(false);
+  const [, redraw] = useState(0);
 
   return showAccount && (
     <div className="map-overlay">
@@ -134,6 +136,16 @@ export function AccountWindow({ app }: { app: App }) {
               >
                 {lang === "pt" ? "Selecionar" : "Select"}
               </button>
+              <EraseCharacter
+                profile={profile}
+                lang={lang}
+                onErased={() => {
+                  if (profile.id !== gameRef.current.profileId) return redraw((n) => n + 1);
+                  // The one in play is gone: nothing may write it back before the page opens anew.
+                  freezeSaves();
+                  void pushSave().finally(() => window.location.reload());
+                }}
+              />
             </div>
           ))}
         </div>
