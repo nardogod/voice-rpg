@@ -69,7 +69,7 @@ const start = createInitialState("knight", true, "pt");
 assert(isCityZone(start.player.x, start.player.y), "starts in Safe Village");
 assert(start.player.equipment.head?.id === "leather_helmet", "knight starts with leather helmet");
 assert(start.player.equipment.armor?.id === "leather_armor", "knight starts with leather armor");
-assert(start.player.equipment.weapon?.id === "club", "knight starts with Club");
+assert(start.player.equipment.weapon === null && start.player.equipment.shield?.kind === "shield", "the Guardian of the shield starts with it and no weapon");
 assert(equipmentDefense(start.player) === 16, "starter guardian DEF includes vocation, branch, leather, and shield", equipmentDefense(start.player));
 assert(start.depot.some((entry) => entry.item.id === "wand_of_decay"), "starter depot seeds Wand of Decay");
 assert(start.player.inventory.some((entry) => entry.item.id === "hand_axe"), "knight backpack seeds Hand Axe");
@@ -100,7 +100,7 @@ assert(
 const missing = depositToDepot(deposited.state, "dwarven axe", 1, "pt");
 assert(!missing.ok, "cannot deposit an unowned item", missing.message);
 
-const worn = depositToDepot(city, "club", 1, "pt");
+const worn = depositToDepot(city, "wooden shield", 1, "pt");
 assert(!worn.ok, "cannot deposit equipped unique gear", worn.message);
 
 const shieldState: GameState = { ...city, player: applyUnequip(city.player, "shield") };
@@ -173,7 +173,7 @@ assert(
 const dump = depositAllToDepot(createInitialState("knight", true, "pt"), "pt");
 assert(dump.ok, "deposit all moves free backpack items", dump.message);
 assert(
-  dump.state.player.inventory.length === 0 && dump.state.player.equipment.weapon !== null,
+  dump.state.player.inventory.length === 0 && dump.state.player.equipment.shield !== null,
   "deposit all empties the bag and leaves worn gear on",
   dump.state.player.inventory,
 );

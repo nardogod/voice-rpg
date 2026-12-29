@@ -238,7 +238,9 @@ export function createInitialState(
   const voc = VOCATIONS[vocId];
   const branch = branchId && BRANCHES[branchId]?.vocation === vocId ? branchId : voc.defaultBranch;
   const branchDef = BRANCHES[branch];
-  const weapon = branchDef.starterWeapon;
+  // A Guardian is born on the Shield trail, and there the shield is the weapon.
+  const shield = branch === "guardian" ? ITEMS.wooden_shield : null;
+  const weapon = shield ? null : branchDef.starterWeapon;
   const branchName = lang === "pt" ? branchDef.namePt : branchDef.name;
   const pools = vocationPools({ vocation: vocId, branch, level: 1 } as PlayerState, 1);
   const intro =
@@ -263,7 +265,7 @@ export function createInitialState(
       equippedWeapon: weapon,
       equippedRing: null,
       // Nobody is given anything but the weapon of the calling: the rest is won, bought or made.
-      equipment: { head: null, armor: null, legs: null, boots: null, weapon, shield: null },
+      equipment: { head: null, armor: null, legs: null, boots: null, weapon, shield },
       shieldTurns: 0,
       dead: false,
       inventory: [],

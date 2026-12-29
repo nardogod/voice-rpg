@@ -1,3 +1,4 @@
+import { SURGES } from "../content/surges";
 import { STYLES } from "../battle/arts";
 import { hearArt } from "./hearArt";
 import { MATERIALS } from "../player/progress";
@@ -406,6 +407,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (grow && ctx.branch) { const art = hearArt(grow, ctx.branch); if (art) return { type: "art_rank", id: art.id }; }
   if (/^(?:vender|vende|sell)(?: todos?| tudo| all)?(?: os| the| meus| my)? (?:espolios|spoils|loot)$/.test(norm)) return { type: "sell_spoils" };
   if (/^(?:seguir|perseguir|parar de seguir|nao seguir)(?: o)? ?(?:alvo|monstro|inimigo)?$|^(?:follow|chase)(?: the)?(?: target| monster)?$/.test(norm) && !/missao|quest/.test(norm)) return { type: "chase_mode" };
+  if (/^(?:escudo de mana|mana shield|utamo vita)$/.test(norm)) return { type: "veil" };
+  if (ctx.branch && (/^(?:modo super|super|super mode)$/.test(norm) || [SURGES[ctx.branch].name.pt, SURGES[ctx.branch].name.en].some((name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() === norm))) return { type: "surge" };
+  if (/^(?:mana automatica|pocao automatica|auto mana|automatic mana)$/.test(norm)) return { type: "auto_mana" };
   const style = ctx.branch ? styleSaid(norm, ctx.branch) : null;
   if (style !== null) return { type: "set_arts", picks: [style, style, style, style] };
   if (/^(?:mestre de magias|ver magias|spell trainer|trainer|magias)$/.test(norm)) {

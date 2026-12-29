@@ -1,7 +1,7 @@
 import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES } from "../src/game/content/data.ts";
 import { addGoldValue } from "../src/game/player/coins.ts";
-import { createInitialState } from "./kitted.ts";
+import { createInitialState, withClub } from "./kitted.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { createCharacterProfile } from "../src/game/player/profiles.ts";
 import {
@@ -108,7 +108,7 @@ for (const entry of branches) {
 }
 assert(loadAccount().profiles.length === 9, "account stores the original plus all 8 created branches", loadAccount().profiles.length);
 
-const knight = createInitialState("knight", true, "pt", "guardian");
+const knight = withClub(createInitialState("knight", true, "pt", "guardian"));
 assert(knight.player.skills.club.level === 10, "melee skills start at 10");
 assert(knight.player.skills.magic.level === 0, "magic level starts at 0");
 assert(skillRate("knight", "club") < skillRate("mage", "club"), "knights train club faster than mages");

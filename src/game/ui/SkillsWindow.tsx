@@ -1,3 +1,4 @@
+import { armInHand } from "../combat/shieldArm";
 import { TraitsTab } from "./TraitsTab";
 import { awakeLeft } from "../player/awaken";
 import { traitsLeft, type Traits } from "../player/traits";
@@ -17,7 +18,7 @@ import { goldFromStacks } from "../player/coins";
 import { ITEMS } from "../content/data";
 import { ItemIcon } from "../art/icons";
 import { PixelText } from "../art/pixelSvg";
-import { SKILL_IDS, SKILL_LABELS, skillProgressPct, triesForNextSkill, weaponSkillId } from "../player/skills";
+import { SKILL_IDS, SKILL_LABELS, skillProgressPct, triesForNextSkill, armSkill } from "../player/skills";
 import { blockChance } from "../battle/might";
 import { SkillIcon, SpellIcon } from "../art/spellIcons";
 import { spellBlurb, spellBook, type SpellBookEntry } from "../player/skillTree";
@@ -47,7 +48,7 @@ function effect(player: PlayerState, spell: SpellDef, pt: boolean): string {
   }
   if (spell.light) return pt ? `Luz por ${spell.light.minutes} minutos` : `Light for ${spell.light.minutes} minutes`;
   if (spell.kind !== "damage" || spell.effect === "blind") return "";
-  const bonus = spellPowerBonus(player, player.equipment.weapon);
+  const bonus = spellPowerBonus(player, armInHand(player));
   const low = spellHitDamage(spell, spell.minVal, bonus);
   const high = spellHitDamage(spell, spell.maxVal, bonus);
   const range = low === high ? `${low}` : `${low}–${high}`;
@@ -100,7 +101,7 @@ export function SkillsWindow({
   }, [onClose]);
 
   const skills = () => {
-    const weaponSkill = weaponSkillId(player.equipment.weapon);
+    const weaponSkill = armSkill(player);
     const inUse = SKILL_IDS.filter(
       (id) => id === weaponSkill || id === "magic" || (id === "shielding" && player.equipment.shield),
     );

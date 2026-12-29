@@ -1,3 +1,4 @@
+import { inHand } from "../combat/shieldArm";
 import { SellSpoils } from "./SellSpoils";
 import { isSpoil } from "../player/progress";
 import { capTone, carriedWeight, freeCap, maxCap } from "../player/capacity";
@@ -174,7 +175,7 @@ export function TibiaHud({
         : null;
 
   if (minimized) {
-    const weapon = player.equipment.weapon;
+    const weapon = inHand(player);
     return (
       <div className="tibia-hud tibia-hud-min">
         <div className="tibia-min-bar">

@@ -19,7 +19,7 @@ import { ELEMENT_NAMES, elementTips } from "../combat/elements";
 import { getZoneAt, getZoneName, potionWait } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
 import { FOLLOW_CONTRACT, FOLLOW_OFF, followed } from "../adventure/guide";
-import { QUESTS, STORY_TITLE, npcName, questGold, questParts, questStatus, questXp, rewardItems, type QuestDef } from "../adventure/story";
+import { QUESTS, STORY_TITLE, isFor, npcName, questGold, questParts, questStatus, questXp, rewardItems, type QuestDef } from "../adventure/story";
 import { TRADES, tradeSkill } from "../player/gathering";
 import { GatherTab } from "./GatherTab";
 import { QuestPartIcon } from "./TalkWindow";
@@ -223,7 +223,7 @@ export function JourneyModal({
         </div>
       );
     };
-    const side = QUESTS.filter((quest) => !quest.chapter);
+    const side = QUESTS.filter((quest) => !quest.chapter && isFor(player, quest));
     const rank = { ready: 0, active: 1, offer: 2, locked: 3, done: 4 };
     side.sort((a, b) => rank[questStatus(player, a)] - rank[questStatus(player, b)] || a.level - b.level);
     return (

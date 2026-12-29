@@ -1,6 +1,6 @@
 import { CURSE_DIRECT } from "../src/game/combat/vocations.ts";
 import { BRANCHES, ITEMS } from "../src/game/content/data.ts";
-import { createInitialState } from "./kitted.ts";
+import { createInitialState, withClub } from "./kitted.ts";
 import { applyEquip } from "../src/game/helpers.ts";
 import {
   BRANCH_GROWTH,
@@ -59,7 +59,7 @@ for (const { vocation, branch } of branches) {
   }
 }
 
-const guardian = createInitialState("knight", true, "pt", "guardian").player;
+const guardian = withClub(createInitialState("knight", true, "pt", "guardian")).player;
 const withPlate = applyEquip(guardian, ITEMS.chain_armor);
 assert(combatStats(withPlate).def > combatStats(guardian).def, "equipping Chain Armor raises live DEF", {
   before: combatStats(guardian).def,

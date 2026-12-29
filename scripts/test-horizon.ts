@@ -91,7 +91,7 @@ check(almostDone(goalsOf({ ...at(9), xp: 900 }, [], "pt"))?.id === "level" && al
 check(titleOf(at(3)) === undefined && new Set(TITLES.map(({ id }) => id)).size === TITLES.length, "nobody begins with a title");
 const wolfish: PlayerState = { ...at(9), progress: { ...at(9).progress, kills: { rat: 100, pack_mother: 1 } } };
 check(titleOf(wolfish)?.id === "pack_mother" && titleOf({ ...wolfish, progress: { ...wolfish.progress, title: "hunter100" } })?.id === "hunter100" && !titleOf({ ...wolfish, progress: { ...wolfish.progress, title: "none" } }), "the greatest one won, or the chosen one");
-const forged: PlayerState = { ...wolfish, progress: { ...wolfish.progress, forge: { [wolfish.equipment.weapon!.id]: 6 } } };
+const forged: PlayerState = { ...wolfish, progress: { ...wolfish.progress, forge: { [wolfish.equipment.shield!.id]: 6 } } };
 const heard = parseMessage(JSON.stringify(presenceFromPlayer(forged, { id: "a", name: "Ana" })));
 check(heard?.type === "presence" && heard.title === titleOf(forged)!.id && heard.shine === 6, "friends see title and forge", heard);
 

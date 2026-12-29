@@ -28,6 +28,8 @@ export interface Plan {
   /** For what has no bones. */
   gait?: "hop" | "float" | "roll" | "waddle";
   attack?: string;
+  /** Fights with the shield in both hands: a rush behind it, and every third blow from above. */
+  bash?: boolean;
   idle?: string;
   walk?: string;
   /** Bones made larger or smaller than they came: a smaller head makes a grown man. */
@@ -310,6 +312,11 @@ export class Body3 {
     this.now = act;
   }
 
+  /** Seconds since the last blow began, and how many there were. */
+  private struck = 9;
+  private blows = 0;
+  private get slams(): boolean { return this.blows % 3 === 0; }
+
   /** From the feet to over the head as the camera sees it, in tiles. */
   get high(): number { const { plan } = this; return ((plan.tall * (plan.model && PEOPLE.includes(plan.model) ? 1.12 : 1) + (plan.lift ?? 0)) * SQUASH) + 0.12; }
 
@@ -333,11 +340,12 @@ export class Body3 {
 
     this.busy = Math.max(0, this.busy - dt);
     const strikes = act.strike >= 0 && (this.wasStriking < 0 || act.strike < this.wasStriking);
-    if (strikes) { this.busy = 0.46; this.blow = 1; this.play(act.cast ? this.clip("cast") ?? this.clip("strike") : this.clip("strike"), 0.5); }
+    if (strikes) { this.busy = 0.46; this.blow = 1; this.struck = 0; this.blows += 1; if (plan.bash && !act.cast) this.play(this.slams ? "2H_Melee_Attack_Chop" : "Block", this.slams ? 0.5 : 0.6); else this.play(act.cast ? this.clip("cast") ?? this.clip("strike") : this.clip("strike"), 0.5); }
     else if (act.flash > this.wasFlash + 0.2 && this.busy <= 0 && !walks) { this.busy = 0.26; this.play(this.clip("hurt"), 0.32); }
     this.wasStriking = act.strike;
     this.wasFlash = act.flash;
     this.blow = Math.max(0, this.blow - dt * 2.6);
+    this.struck += dt;
     if (this.busy <= 0) {
       if (act.sits) this.play(this.clip("sit"));
       else if (!walks) this.play(this.clip("idle"));
@@ -356,6 +364,15 @@ export class Body3 {
     else if (plan.gait === "roll") inner.rotation.z = walks ? Math.sin(beat) * 0.2 : Math.sin(beat) * 0.02;
     else if (plan.gait === "waddle") { inner.rotation.z = walks ? Math.sin(beat) * 0.13 : 0; high += walks ? Math.abs(Math.cos(beat)) * 0.06 : 0; }
     if (plan.gait || !this.clip("strike")) { const lunge = Math.sin(Math.min(1, this.blow) * Math.PI); inner.rotation.x = lunge * 0.42; inner.position.z = lunge * 0.25; }
+    // The whole body goes behind the shield: it leans back, throws itself forward, and stops against whoever is there.
+    if (plan.bash) {
+      const t = Math.min(1, this.struck / 0.5);
+      const push = t < 0.26 ? -0.2 * Math.sin((t / 0.26) * Math.PI * 0.5) : t < 0.44 ? -0.2 + 0.78 * (1 - (1 - (t - 0.26) / 0.18) ** 2) : 0.58 * (1 - (t - 0.44) / 0.56) ** 1.6;
+      inner.position.z = push;
+      inner.rotation.x = push * (this.slams ? 0.75 : 0.42);
+      inner.rotation.y = this.slams ? 0 : -push * 0.9;
+      if (this.slams && t < 0.44) high += Math.sin((t / 0.44) * Math.PI) * 0.34;
+    }
     this.standing += ((act.sits ? 0.25 : 1) - this.standing) * Math.min(1, dt * 6);
     inner.position.y = high + this.rise * this.standing;
     this.wear(act.flash, act.gold, act.alpha);

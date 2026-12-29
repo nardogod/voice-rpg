@@ -1,3 +1,4 @@
+import { armInHand } from "../combat/shieldArm";
 import { treasureWorth } from "../adventure/grades";
 import { traitSum } from "./traits";
 import { familiesOf, greenPerk, standing, trailIn, trailName } from "./calling";
@@ -139,7 +140,8 @@ export function piecesOn(player: PlayerState): Record<Make, number> {
 
 /** Three pieces of one make are a style; fewer teach, but give nothing yet. */
 export function wornMasteries(player: PlayerState): MasteryId[] {
-  const { weapon, shield } = player.equipment ?? {};
+  const { shield } = player.equipment ?? {};
+  const weapon = armInHand(player);
   const pieces = piecesOn(player);
   const style = MAKES.find((make) => pieces[make] >= STYLE_PIECES);
   return [...(weapon?.weaponFamily ? [weapon.weaponFamily as WeaponFamily] : []), ...(style ? [style] : []), ...(shield && player.branch === "guardian" ? (["shield"] as const) : [])];
@@ -203,7 +205,8 @@ export function choosePerk(player: PlayerState, id: MasteryId, tier: number, pic
 /** What a victory teaches: the weapon in full, the shield half, and each piece worn a sixth, up to half. */
 export function lessons(player: PlayerState, xp: number): { id: MasteryId; gained: number }[] {
   const pieces = piecesOn(player);
-  const { weapon, shield } = player.equipment ?? {};
+  const { shield } = player.equipment ?? {};
+  const weapon = armInHand(player);
   // A hand that has mastered one learns the others faster, up to twice as fast.
   const best = Math.max(...masteriesFor(player.branch).filter((id) => !player.progress?.callings || !isArm(id)).map((id) => masteryOf(player, id).level));
   const quick = (id: MasteryId, gained: number) => ({ id, gained: Math.round(gained * (1 + Math.min(1, Math.max(0, best - masteryOf(player, id).level) / 25))) });

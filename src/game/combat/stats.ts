@@ -1,3 +1,4 @@
+import { armInHand } from "./shieldArm";
 import { perkSum } from "../player/mastery";
 import { maxCap } from "../player/capacity";
 import { xpForLevel } from "../content/config";
@@ -65,7 +66,7 @@ const BRANCH_POOL: Record<BranchId, { hp: number; mp: number }> = {
 };
 
 export function gearStats(player: PlayerState): CombatStats {
-  const weapon = player.equipment.weapon;
+  const weapon = armInHand(player);
   const family = weapon?.weaponFamily;
   const melee = family === "sword" || family === "axe" || family === "club";
   const ranged = family === "bow" || family === "spear" || family === "dagger";
@@ -192,8 +193,8 @@ export function gearResist(player: PlayerState, element: DamageElement): number 
 
 export function basicAttackBonus(player: PlayerState): number {
   const stats = combatStats(player);
-  const family = player.equipment.weapon?.weaponFamily;
-  const forged = gearBonus(player, player.equipment.weapon);
+  const family = armInHand(player)?.weaponFamily;
+  const forged = gearBonus(player, armInHand(player));
   if (family === "bow" || family === "spear" || family === "dagger") return forged + Math.floor(stats.arq / 4);
   if (family === "wand" || family === "rod") return forged + Math.floor(stats.mag / 5);
   return forged + Math.floor(stats.atk / 4);

@@ -67,7 +67,7 @@ for (const branch of CLASSES) {
     const helped = later.s.player.hp > ready.player.hp || Object.values(b.buffs).some((until) => lasts(until, 1000)) || b.pets.length > 0 || shot.state.player.x !== ready.player.x || shot.state.player.y !== ready.player.y;
     if (!hurt && !helped) wrong.push(`${art.id} does nothing`);
     if (cast(shot.state, art.id, 1500, env).ok) wrong.push(`${art.id} has no wait`);
-    if (shot.state.player.mana >= 999) wrong.push(`${art.id} is free`);
+    if (shot.state.player.mana >= 999 && !art.fx.tap) wrong.push(`${art.id} is free`);
   }
   check(wrong.length === 0, `${branch}: all twenty-four spells and the heal work, cost and wait`, wrong);
 }
@@ -106,7 +106,7 @@ for (const branch of CLASSES) {
 {
   const wild = (trail: number) => { const s = scene("naturalist", [["orc", 2, 0]], 20); return { ...s, player: rightHands({ ...s.player, mana: 999, maxMana: 999, hp: 9999, maxHp: 9999, progress: { ...s.player.progress, arts: [trail] } }) }; };
   const wolf = cast(wild(1), "naturalist_41", 1000, env).state;
-  check(formOf(battleOf(wolf), 1500)?.look === "shape_werewolf" && formOf(battleOf(wolf), 99999) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf for a while, and quicker");
+  check(formOf(battleOf(wolf), 1500)?.look === "shape_werewolf" && formOf(battleOf(run({ ...wolf, player: { ...wolf.player, mana: 60, progress: { ...wolf.player.progress, autoMana: false } } }, 1100, 60_000).s), 61_100) === null && stepMs(wolf, 1500) < stepMs(wild(1), 1500), "a wolf while there is mana, and quicker");
   const bitten = run(aimAt(wolf, "f0", 1000, env).state, 1000, 3000);
   check(Math.max(Math.abs(bitten.s.player.x - bitten.s.monsters[0].x), Math.abs(bitten.s.player.y - bitten.s.monsters[0].y)) <= 1, "a beast goes up to its prey");
   check(!cast(wolf, "naturalist_61", 1200, env).ok && battleOf(cast(cast(wolf, HUMAN, 1200, env).state, "naturalist_61", 1300, env).state).form?.id === "stag" && Object.keys(FORMS).length === 8, "one body at a time");
@@ -147,7 +147,7 @@ for (const branch of CLASSES) {
     return { ...s, monsters: s.monsters.map((m) => ({ ...m, hp: 9e6, maxHp: 9e6 })), player: { ...s.player, hp: 99999, maxHp: 99999, mana: 9999, maxMana: 9999, equippedWeapon: item, equipment: { ...s.player.equipment, weapon: item }, progress: { ...s.player.progress, arts: [trail] } } };
   };
   const plain = (state: GameState, ms = 8000) => { let s = aimAt(state, "f0", 1000, env).state; const out = []; for (let now = 1000; now < 1000 + ms; now += 100) { const step = pulse(s, now, env); s = step.state; out.push(...step.out); } return { s, out }; };
-  check(wayOf(arm("guardian", 1, "mace").player) === null && wayOf(arm("guardian", 1, "steel_sword").player)?.id === "oath" && wayOf(arm("guardian", 2, "mace").player)?.id === "stagger" && wayOf(arm("berserker", 0, "steel_sword").player) === null, "a way needs its weapon");
+  check(wayOf(arm("guardian", 1, "mace").player) === null && wayOf(arm("guardian", 1, "steel_sword").player)?.id === "arcane" && wayOf(arm("guardian", 2, "mace").player)?.id === "stagger" && wayOf(arm("berserker", 0, "steel_sword").player) === null, "a way needs its weapon");
   check(armOf(arm("guardian", 0, null).player)?.kind === "weapon" && wayOf(arm("guardian", 0, null).player)?.id === "counter", "a shield is a weapon for who fights with it");
   const said = (r: { out: { kind: string }[] }, text: string) => r.out.some((e) => (e as { text?: string }).text === text);
   check(said(plain(arm("guardian", 2, "mace")), "Abalado!"), "three blows of a club stagger");
@@ -165,7 +165,7 @@ for (const branch of CLASSES) {
 }
 // The weapon counts from the first day.
 for (const branch of CLASSES) {
-  const at = (level: number, armed: boolean) => { const base = hero(branch, level, ...dressedFor(branch, level)); const who = branch === "guardian" ? { ...base, progress: { ...base.progress, arts: [2] } } : base; const p = armed ? who : { ...who, equippedWeapon: null, equipment: { ...who.equipment, weapon: null } }; return handOf(p, 0.5); };
+  const at = (level: number, armed: boolean) => { const base = hero(branch, level, ...dressedFor(branch, level)); const club = base.equippedWeapon ?? ITEMS.club; const who = branch === "guardian" ? { ...base, equippedWeapon: club, equipment: { ...base.equipment, weapon: club }, progress: { ...base.progress, arts: [2] } } : base; const p = armed ? who : { ...who, equippedWeapon: null, equipment: { ...who.equipment, weapon: null } }; return handOf(p, 0.5); };
   const least = Math.min(...[1, 3, 5, 10, 20].map((level) => at(level, true) / at(level, false)));
   check(least >= 2, `${branch}: an armed hand strikes at least twice as hard as a bare one`, least);
 }

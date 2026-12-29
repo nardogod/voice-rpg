@@ -3,7 +3,7 @@ import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
-import { aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
+import { toggleVeil, unleash, aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
 import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, knowsArt, rankOf, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
@@ -71,6 +71,23 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point), spoken);
   if (why) return no(ctx, why, why);
   return finish(ctx, state, out, lines);
+}
+
+/** The Mana Shield, the great state of the calling, and the bottles that open by themselves. */
+export const manaShield = (ctx: ActionContext): GameState => special(ctx, toggleVeil);
+export const greatState = (ctx: ActionContext): GameState => special(ctx, unleash);
+function special(ctx: ActionContext, does: typeof unleash): GameState {
+  const lines: string[] = [];
+  const { state, out, why } = does(ctx.prev, Date.now(), ctx.app.battleEnv(lines));
+  return why ? no(ctx, why, why) : finish(ctx, state, out, lines);
+}
+export function autoMana(ctx: ActionContext): GameState {
+  const { prev } = ctx;
+  const { autoMana: _old, ...rest } = prev.player.progress;
+  const on = prev.player.progress.autoMana === false;
+  ctx.spoken = ctx.curLang === "pt" ? (on ? "Poção de mana automática ligada: na luta, com menos de 30% de mana, você bebe sozinho." : "Poção de mana automática desligada.") : on ? "Automatic mana potions on: in a fight, below 30% of mana, you drink by yourself." : "Automatic mana potions off.";
+  ctx.queueSfx(playUiSfx);
+  return { ...prev, player: { ...prev.player, progress: on ? rest : { ...rest, autoMana: false } }, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
 
 /** Takes another trail: any time but in the middle of a fight. The points of the old one wait there. */
@@ -226,4 +243,4 @@ export function castOther(ctx: ActionContext, action: ActionOf<"spell">): GameSt
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
 /** Nothing of a fight goes along to the next life or the next place, but for the allies: they follow as long as they and the player live. */
-export const atPeace = (state: GameState): GameState => ({ ...state, activeMonsterUid: null, battle: { ...CALM, pets: state.player.dead ? [] : battleOf(state).pets, ready: battleOf(state).ready, buffs: state.player.dead ? {} : Object.fromEntries(LASTING.flatMap((buff) => (battleOf(state).buffs[buff] ? [[buff, battleOf(state).buffs[buff]]] : []))) } });
+export const atPeace = (state: GameState): GameState => ({ ...state, activeMonsterUid: null, battle: { ...CALM, sp: battleOf(state).sp, veil: battleOf(state).veil, veilRest: battleOf(state).veilRest, sipMana: battleOf(state).sipMana, pets: state.player.dead ? [] : battleOf(state).pets, ready: battleOf(state).ready, buffs: state.player.dead ? {} : Object.fromEntries(LASTING.flatMap((buff) => (battleOf(state).buffs[buff] ? [[buff, battleOf(state).buffs[buff]]] : []))) } });

@@ -238,3 +238,4 @@
 .arc-next { bottom: calc(var(--u) * 56); border-color: #ff9a7c; }
 .arc-next > .hand-icon { width: 52%; height: 52%; margin: 0 0 8px; }
 .arc-next > small { position: absolute; bottom: 3px; font-size: calc(var(--u) * 9.5); font-weight: 700; text-shadow: 0 1px 2px #000; }
+.arc-surge { border-color: #ffd45a !important; box-shadow: 0 0 14px #ffd45a99; }

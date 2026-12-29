@@ -16,6 +16,7 @@ import { parseCommand } from "../src/game/voice/parser.ts";
 import { contractOffers, goalsOf, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
 import {
   fateOptions, fatesMade, isGone, smallTalk, GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoals, talkEntries, visibleSpots,
+  echoDrop,
 } from "../src/game/adventure/story.ts";
 import type { PlayerState } from "../src/game/types.ts";
 
@@ -40,7 +41,8 @@ const asked = new Set(QUESTS.flatMap((quest) => Object.keys(quest.items)));
 assert(asked.size === Object.keys(QUEST_ITEMS).length && [...asked].every((id) => QUEST_ITEMS[id]), "every quest item is asked for by some quest", [...asked].filter((id) => !QUEST_ITEMS[id]));
 for (const quest of QUESTS) {
   for (const [id, need] of Object.entries(quest.items)) {
-    const { from } = QUEST_ITEMS[id];
+    const { from, echo } = QUEST_ITEMS[id];
+    if (echo) continue;
     const spots = GATHER_SPOTS.filter((spot) => spot.itemId === id).length;
     assert(from ? from.monsters.every((monster) => INITIAL_SPAWNS.some((spawn) => spawn.templateId === monster)) : spots >= need, `${quest.id}: ${need}x ${id} can be found`, spots);
   }
@@ -81,13 +83,15 @@ TILE_GRID.forEach((row, y) => row.forEach((tile, x) => tile === "gate" && Object
 let hero = fresh(14);
 assert(!canStepOn(hero, gate.x, gate.y) && Boolean(blockedBy(hero, gate.x, gate.y, "pt")) && !contractOffers(hero).some((offer) => ["orc_warlord", "dragon"].includes(offer.templateId)), "the gate is shut, and nobody hires you for what lies behind it");
 for (const quest of QUESTS) {
-  hero = { ...hero, level: Math.max(hero.level, quest.level) };
+  // The great state is asked for by each calling in its turn (test-surge.ts has the rest).
+  hero = { ...hero, branch: quest.branch ?? hero.branch, level: Math.max(hero.level, quest.level) };
   assert(questStatus(hero, quest) === "offer", `${quest.id} is on offer when its turn comes`, questStatus(hero, quest));
   assert(talkEntries(hero, quest.giver, "pt").some((entry) => entry.quest.id === quest.id && entry.status === "offer"), `${quest.id}: the giver tells it`);
   hero = applyQuestAction(beside(hero, quest.giver), { type: "quest_accept", questId: quest.id }, "pt").player;
   assert(storyGoals(hero, "pt").length > 0 && !applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt").ok, `${quest.id} cannot be delivered empty-handed`);
   for (let round = 0; round < 40; round += 1) {
     for (const id of Object.keys(quest.items)) for (const monster of QUEST_ITEMS[id].from?.monsters ?? []) hero = questDrops(hero, monster, "pt", () => 0).player;
+    hero = echoDrop(hero, 99, "pt")?.player ?? hero;
     const spot = visibleSpots(hero)[0];
     if (spot) hero = pickUpAt(hero, spot.x, spot.y, "pt")!.player;
   }

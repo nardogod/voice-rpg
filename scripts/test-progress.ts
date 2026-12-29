@@ -1,7 +1,8 @@
 import { fromOldMap as old } from "./old-map.ts";
 import { addGoldValue, goldFromStacks } from "../src/game/player/coins.ts";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
-import { createInitialState, createStarterDepot } from "./kitted.ts";
+import { armInHand } from "../src/game/combat/shieldArm.ts";
+import { createInitialState, createStarterDepot, withClub } from "./kitted.ts";
 import { isWalkable } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import {
@@ -60,7 +61,7 @@ assert(
 assert(!applyJourneyAction(fresh(), { type: "contract_take", templateId: "orc_warlord" }, "pt").ok, "the boss is not offered to a beginner");
 
 // Forge
-player = fresh();
+player = withClub(createInitialState("knight", true, "pt", "guardian")).player;
 const sword = player.equipment.weapon!;
 assert(!applyJourneyAction(player, { type: "forge", itemId: sword.id }, "pt").ok, "forging needs materials");
 player = addGoldValue(kill(player, "rat", 6), 100);
@@ -125,7 +126,7 @@ function winRate([vocation, branch, armor, weapon]: (typeof BUILDS)[number], lev
   }
   for (const item of Object.values(base.equipment)) if (item) base.progress.forge[item.id] = forge;
   const { maxHp } = vocationPools(base, level);
-  const arm = base.equipment.weapon!;
+  const arm = armInHand(base)!;
   let wins = 0;
   for (let n = 0; n < 200; n += 1) {
     let hero: PlayerState = { ...base, hp: maxHp, maxHp, ...old(5, 5) };

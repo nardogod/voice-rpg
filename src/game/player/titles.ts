@@ -1,3 +1,4 @@
+import { inHand, shieldTrail } from "../combat/shieldArm";
 import { REALMS } from "../content/realms";
 import { MASTERIES, masteryOf } from "./mastery";
 import { DEPTHS, WORLD_LORDS } from "../content/depths";
@@ -18,13 +19,13 @@ const NAMES: Record<string, Record<Lang, string>> = {
   lord_vale: t("Derruba-Serras", "Hill Feller"), lord_mirage: t("Guarda do Sol", "Keeper of the Sun"), lord_eclipse: t("Último Convidado", "The Last Guest"), lord_broken: t("Dono da Maré", "Master of the Tide"), lord_fifth: t("Quatrocentos e Treze", "Four Hundred and Thirteen"),
 };
 const ARMS = MASTERIES.filter(({ id }) => !["plate", "leather", "cloth"].includes(id));
-const master = (level: number, pt: string, en: string): Title[] => ARMS.map((arm) => ({ id: `${arm.id}${level}`, name: t(`${pt} em ${arm.pt}`, `${en} of ${arm.en}`), how: t(`${arm.pt} no nível ${level}`, `${arm.en} at level ${level}`), won: (p) => masteryOf(p, arm.id).level >= level }));
+const master = (level: number, pt: string, en: string): Title[] => ARMS.map((arm) => ({ id: `${arm.id}${level}`, name: t(`${pt} em ${arm.pt}`, `${en} of ${arm.en}`), how: t(`${arm.pt} no nível ${level}`, `${arm.en} at level ${level}`), won: (p) => !(arm.id === "club" && shieldTrail(p)) && masteryOf(p, arm.id).level >= level }));
 /** From the smallest deed to the greatest. */
 export const TITLES: Title[] = [
   { id: "hunter100", name: t("Caçador", "Hunter"), how: t("Derrote 100 criaturas", "Defeat 100 creatures"), won: (p) => slain(p) >= 100 },
   beat("pack_mother", NAMES.den),
   beat("bell_ringer", t("Ouvinte do Sino", "Bell Listener")),
-  { id: "forged5", name: t("Mão de Ferro", "Iron Hand"), how: t("Use uma arma forjada em +5", "Wield a weapon forged to +5"), won: (p) => forgeLevel(p, p.equipment.weapon) >= 5 },
+  { id: "forged5", name: t("Mão de Ferro", "Iron Hand"), how: t("Use uma arma forjada em +5", "Wield a weapon forged to +5"), won: (p) => forgeLevel(p, inHand(p)) >= 5 },
   beat("old_hill", NAMES.lord_vale),
   beat("architect", t("Achou a Saída", "Found the Way Out")),
   beat("dragon", t("Matador de Dragão", "Dragon Slayer")),
@@ -41,7 +42,7 @@ export const TITLES: Title[] = [
   beat("clockmaker", NAMES.clocks),
   beat("blind_astronomer", NAMES.observatory),
   { id: "grade5", name: t("Desafiante", "Challenger"), how: t("Vença o grau 5 de uma masmorra", "Win grade 5 of a dungeon"), won: (p) => topGrade(p) >= 5 },
-  { id: "forged8", name: t("Lâmina Viva", "Living Blade"), how: t("Use uma arma forjada em +8", "Wield a weapon forged to +8"), won: (p) => forgeLevel(p, p.equipment.weapon) >= 8 },
+  { id: "forged8", name: t("Lâmina Viva", "Living Blade"), how: t("Use uma arma forjada em +8", "Wield a weapon forged to +8"), won: (p) => forgeLevel(p, inHand(p)) >= 8 },
   { id: "all_depths", name: t("Senhor das Masmorras", "Lord of the Dungeons"), how: t("Vença o chefe de todas as masmorras", "Beat the boss of every dungeon"), won: (p) => ["bell_ringer", "architect", ...DEPTHS.map(({ lord }) => lord.id)].every((id) => killed(id)(p)) },
   { id: "all_lords", name: t("Quebra-Mundos", "World Breaker"), how: t("Vença os cinco chefes de mundo", "Beat the five world bosses"), won: (p) => WORLD_LORDS.filter(({ place }) => !place.endsWith("_land")).every(({ id }) => killed(id)(p)) },
   beat("hunger", NAMES.belly),

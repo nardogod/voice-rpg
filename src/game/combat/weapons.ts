@@ -26,15 +26,17 @@ export function weaponAllowedFor(player: Pick<PlayerState, "branch" | "vocation"
   return !item.allowedVocations?.length || item.allowedVocations.includes(player.vocation);
 }
 /**
- * And each trail, one of them. A Guardian of the shield fights with a club, and only that trail may wear a shield with
+ * And each trail, one of them. A Guardian of the shield fights with it in both hands and holds no weapon, and only that trail may wear one with
  * thorns; the one of the sword holds a sword; and so on for whoever has more than one kind.
  */
 type Hand = { fits: (item: ItemDef) => boolean; tells: Record<Lang, string> };
 const family = (...kinds: WeaponFamily[]) => (item: ItemDef) => kinds.includes(item.weaponFamily!);
 const CLUB: Hand = { fits: family("club"), tells: { pt: "clavas", en: "clubs" } };
+/** Both hands are on the shield. */
+const NOTHING: Hand = { fits: () => false, tells: { pt: "o escudo", en: "the shield" } };
 const ROD: Hand = { fits: (item) => family("rod")(item) && !item.beast, tells: { pt: "cajados comuns", en: "common rods" } };
 const HANDS: Partial<Record<BranchId, [Hand, Hand, Hand]>> = {
-  guardian: [CLUB, { fits: family("sword"), tells: { pt: "espadas", en: "swords" } }, CLUB],
+  guardian: [NOTHING, { fits: family("sword"), tells: { pt: "espadas", en: "swords" } }, CLUB],
   berserker: [{ fits: family("axe"), tells: { pt: "machados", en: "axes" } }, { fits: family("sword"), tells: { pt: "espadas, com as duas mãos", en: "swords, in both hands" } }, { fits: family("sword", "axe"), tells: { pt: "espadas e machados", en: "swords and axes" } }],
   hunter: [{ fits: (item) => family("bow")(item) && !item.short, tells: { pt: "arcos longos", en: "long bows" } }, { fits: family("bow", "spear"), tells: { pt: "arcos e lanças", en: "bows and spears" } }, { fits: (item) => family("bow")(item) && item.short === true, tells: { pt: "arcos curtos", en: "short bows" } }],
   naturalist: [ROD, { fits: (item) => Boolean(item.beast), tells: { pt: "cajados de fera", en: "beast staves" } }, ROD],
@@ -46,6 +48,7 @@ export function trailBlock(player: PlayerState, item: ItemDef, lang: Lang): stri
   if (item.kind === "shield") return item.thorns && trailIn(player) !== 0 ? (pt ? "Escudo com espinhos é só da trilha Escudo." : "A shield with thorns is only for the Shield trail.") : null;
   if (item.kind !== "weapon") return null;
   const hand = HANDS[player.branch]?.[trailIn(player)];
+  if (hand === NOTHING) return pt ? "Na trilha Escudo, o escudo é a sua arma, com as duas mãos. Para usar esta, troque de trilha em Magias (K)." : "On the Shield trail the shield is your weapon, in both hands. To use this one, change trails in Spells (K).";
   return !hand || hand.fits(item) ? null : pt ? `A sua trilha só usa ${hand.tells.pt}. Troque de trilha em Magias (K) para usar ${item.namePt}.` : `Your trail only wields ${hand.tells.en}. Change trails in Spells (K) to use ${item.name}.`;
 }
 export function weaponRestrictionMessage(branch: BranchId, lang: Lang): string {
@@ -92,8 +95,17 @@ export function masteryBlock(player: PlayerState, item: ItemDef, lang: Lang): st
   return lang === "pt" ? `${item.namePt} exige maestria ${item.minLevel} em ${trailName(player, "pt")}. A sua é ${mine}. Lute nesta trilha para subir.` : `${item.name} needs mastery ${item.minLevel} in ${trailName(player, "en")}. Yours is ${mine}. Fight on this trail to raise it.`;
 }
 
+/** Whoever fights with the shield puts the weapon away, and never goes without a shield: a plain one of wood is always at hand. */
+function shieldOnly(player: PlayerState): PlayerState {
+  let next = player.equipment.weapon ? applyUnequip(player, "weapon") : player;
+  if (next.equipment.shield) return next;
+  const own = next.inventory.map(({ item }) => item).filter((item) => item.kind === "shield" && equipBlock(next, item, "en") === null).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (b.defBonus ?? 0) - (a.defBonus ?? 0))[0];
+  if (!own) next = { ...next, inventory: addInventoryItem(next.inventory, ITEMS.wooden_shield, 1) };
+  return applyEquip(next, own ?? ITEMS.wooden_shield);
+}
 export function ensureGuardianClub(player: PlayerState): PlayerState {
   if (player.branch !== "guardian") return player;
+  if (trailIn(player) === 0) return shieldOnly(player);
   if (player.equipment.weapon && weaponAllowedFor(player, player.equipment.weapon)) return player;
   const ownedClub = player.inventory.find((entry) => entry.item.kind === "weapon" && equipBlock(player, entry.item, "en") === null)?.item;
   const club = ownedClub ?? (trailIn(player) === 1 ? ITEMS.iron_sword : ITEMS.club);
@@ -145,15 +157,15 @@ export function fitHands(player: PlayerState): { player: PlayerState; took: Item
     if (item) { next = applyEquip(next, item); took.push(item); }
   }
   const hand = HANDS[player.branch]?.[trailIn(player)];
-  return { player: next, took, missing: next.equipment.weapon ? (player.branch === "guardian" && trailIn(player) === 0 && !next.equipment.shield ? "shield" : null) : hand?.tells.pt ?? "weapon" };
+  return { player: next, took, missing: hand === NOTHING ? (next.equipment.shield ? null : "shield") : next.equipment.weapon ? null : hand?.tells.pt ?? "weapon" };
 }
 /** The plainest weapon of a trail, handed over once to whoever walks into it with empty hands. */
-const FIRST_ARM: Partial<Record<BranchId, [string, string, string]>> = { guardian: ["wooden_club", "iron_sword", "wooden_club"], berserker: ["hand_axe", "iron_sword", "hand_axe"], hunter: ["training_bow", "training_bow", "short_bow"], naturalist: ["snakebite_rod", "wild_staff", "snakebite_rod"],
+const FIRST_ARM: Partial<Record<BranchId, [string, string, string]>> = { guardian: ["wooden_shield", "iron_sword", "wooden_club"], berserker: ["hand_axe", "iron_sword", "hand_axe"], hunter: ["training_bow", "training_bow", "short_bow"], naturalist: ["snakebite_rod", "wild_staff", "snakebite_rod"],
   elemental: ["apprentice_wand", "apprentice_wand", "apprentice_wand"], curse: ["apprentice_wand", "apprentice_wand", "apprentice_wand"], classic: ["snakebite_rod", "snakebite_rod", "snakebite_rod"], assassin: ["assassin_dagger", "assassin_dagger", "assassin_dagger"] };
 export function lendArm(player: PlayerState): PlayerState {
   const trail = trailIn(player);
   const id = FIRST_ARM[player.branch]?.[trail];
-  if (!id || player.equipment.weapon || player.progress.lent?.includes(trail) || equipBlock(player, ITEMS[id], "en")) return player;
+  if (!id || (ITEMS[id].kind === "shield" ? player.equipment.shield : player.equipment.weapon) || player.progress.lent?.includes(trail) || equipBlock(player, ITEMS[id], "en")) return player;
   return { ...player, inventory: [...player.inventory, { item: ITEMS[id], qty: 1 }], progress: { ...player.progress, lent: [...(player.progress.lent ?? []), trail] } };
 }
 export const handTells = (player: PlayerState, lang: Lang): string => HANDS[player.branch]?.[trailIn(player)].tells[lang] ?? WIELDS[player.branch].map((kind) => ARMS[kind][lang]).join(", ");

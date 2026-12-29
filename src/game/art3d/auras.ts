@@ -8,7 +8,7 @@ import type { Magic } from "./magic";
  * The light a blessing leaves on whoever wears it, and the moment it comes over them. Every blessing has its own colour,
  * its own sign on the ground and its own movement, so that one look at a friend tells what is on them.
  */
-export interface Folk { x: number; z: number; auras: ReadonlySet<Buff>; /** How far the weapon in hand is forged. */ shine?: number; /** What the grades of the dungeons come to, and where it looks. */ glory?: number; face?: number }
+export interface Folk { x: number; z: number; auras: ReadonlySet<Buff>; /** How far the weapon in hand is forged. */ shine?: number; /** What the grades of the dungeons come to, and where it looks. */ glory?: number; face?: number; /** The colour of the great state of the calling. */ tint?: string; /** Fights with the shield in both hands. */ bash?: boolean }
 const FORCE = "#ff8a3c", GUARD = "#6ab4ff", LIFE = "#5ae08a", GOLD = "#ffd45a";
 const TAU = Math.PI * 2;
 type Dot = readonly [x: number, y: number];
@@ -72,5 +72,8 @@ export function worn(m: Magic, key: string, who: Folk, now: number, dt: number):
   if (auras.has("rage")) { some(34, { look: "flame", at, wide: 0.5, rim: true, up: 1.9, life: 0.5, size: 0.42, color: "#ffb05a", color2: "#d01c1c" }); m.light(who.x, who.z, 2.4, "#ff5a3c", 90, 0.5); }
   if (auras.has("haste")) some(26, { look: "streak", at: [who.x, 0.2, who.z], wide: 0.55, tall: 0.9, up: 1.4, swirl: 9, life: 0.35, size: 0.4, aim: true, color: "#fff6c0", color2: "#ffd84a" });
   if (auras.has("undying")) { some(30, { look: "flame", at, wide: 0.7, rim: true, up: 2.6, swirl: 3, life: 0.6, size: 0.6, color: "#ffd24a", color2: "#ff5a1c" }); m.light(who.x, who.z, 3, "#ff8a3c", 90, 0.7); }
+  // The great state: a column that roars, a sun under the feet and three lights that chase each other.
+  if (auras.has("surge")) { const tint = who.tint ?? GOLD; ground("surge", "sun", 1.5, tint, 1.8); some(46, { look: "flame", at, wide: 0.75, rim: true, up: 3.4, swirl: 4, life: 0.7, size: 0.62, color: "#ffffff", color2: tint }); some(10, { look: "streak", at, wide: 0.9, rim: true, up: 5, life: 0.5, size: 0.5, aim: true, color: "#ffffff", color2: tint }); round(3, 0.95, 0.9, 5, tint, 0.42); m.light(who.x, who.z, 4, tint, 90, 0.9); }
+  if (auras.has("veil")) { if (!m.domes.has(`${key}veil`)) { m.domes.add(`${key}veil`); shapes.dome(who, 0.8, "#5a9aff", 60, () => m.domes.has(`${key}veil`)); } round(2, 0.6, 0.55, 1.5, "#8fc4ff", 0.2); }
   if (auras.has("regen")) { ground("regen", "sun", 0.7, GOLD, 0.6); some(12, { look: "cross", at, wide: 0.5, up: 1.6, life: 0.8, size: 0.2, color: "#d8ffd8", color2: "#4ad070" }); }
 }

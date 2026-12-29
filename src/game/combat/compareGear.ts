@@ -1,3 +1,4 @@
+import { armInHand, shieldTrail } from "./shieldArm";
 import { ELEMENT_NAMES } from "./elements";
 import { slotForItem } from "../helpers";
 import { gearMagicLevel } from "../player/skills";
@@ -33,7 +34,7 @@ function dressed(player: PlayerState, slot: EquipSlot | "ring", item: ItemDef | 
 }
 
 function hit(player: PlayerState): [low: number, high: number] {
-  const weapon = player.equipment.weapon;
+  const weapon = armInHand(player);
   const deal = (rolled: number) => basicAttackDamage(player, rolled, 0, basicAttackBonus(player));
   return [deal(weapon?.minDmg ?? 1), deal(weapon?.maxDmg ?? 3)];
 }
@@ -56,7 +57,7 @@ export function compareGear(player: PlayerState, item: ItemDef, lang: Lang): Gea
   const row = (label: string, before: number, after: number, unit = "", always = false) => {
     if (before !== after || always) rows.push({ label, before: `${before}${unit}`, after: `${after}${unit}`, change: after - before });
   };
-  if (slot === "weapon") {
+  if (slot === "weapon" || (slot === "shield" && shieldTrail(player))) {
     const [a, b] = [hit(from), hit(to)];
     rows.push({ label: pt ? "Golpe" : "Hit", before: `${a[0]}–${a[1]}`, after: `${b[0]}–${b[1]}`, change: (b[0] + b[1] - a[0] - a[1]) / 2 });
   }
@@ -65,7 +66,7 @@ export function compareGear(player: PlayerState, item: ItemDef, lang: Lang): Gea
   row("ATK", was.atk, will.atk);
   row("ARQ", was.arq, will.arq);
   row("MAG", was.mag, will.mag);
-  row(pt ? "Força das magias" : "Spell power", spellPowerBonus(from, from.equipment.weapon), spellPowerBonus(to, to.equipment.weapon));
+  row(pt ? "Força das magias" : "Spell power", spellPowerBonus(from, armInHand(from)), spellPowerBonus(to, armInHand(to)));
   if (player.vocation === "healer") row(pt ? "Força da cura" : "Healing power", healPowerBonus(from), healPowerBonus(to));
   row("Magic Level", gearMagicLevel(from), gearMagicLevel(to));
   const mana = (who: PlayerState) => Object.values(who.equipment).reduce((sum: number, piece) => sum + (piece?.manaRegen ?? 0), 0);

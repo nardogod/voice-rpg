@@ -1,3 +1,4 @@
+import { inHand } from "../../game/combat/shieldArm";
 import { missingArm } from "../../game/battle/ways";
 import { BEASTS } from "../../game/content/twins";
 import { BEST_FOR } from "../../game/battle/beastArts";
@@ -8,10 +9,11 @@ import { ArtIcon, SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import { ItemIcon } from "../../game/art/icons";
 import { unlockAudio } from "../../game/audio/sfx";
 import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE, giftOf, giftText, type Art } from "../../game/battle/arts";
-import { BREATH } from "../../game/battle/engine";
+import { BREATH, VEIL_REST } from "../../game/battle/engine";
+import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../../game/content/surges";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
-import { artPoints, battleOf, guarding, rankOf } from "../../game/battle/state";
+import { artPoints, battleOf, lasts, guarding, rankOf } from "../../game/battle/state";
 import { TAUNT_MANA_COST } from "../../game/combat/coop";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
@@ -25,7 +27,7 @@ import { mouseSpot } from "../pointer";
 import type { App } from "../useGame";
 
 const KINDS = { strike: { pt: "Ataque", en: "Attack" }, heal: { pt: "Cura", en: "Heal" }, guard: { pt: "Defesa", en: "Defence" }, boost: { pt: "Reforço", en: "Boost" } } as const;
-const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.aegis || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || fx.flow || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
+const sortOf = ({ fx, power }: Art): keyof typeof KINDS => (fx.guard || fx.dodge || fx.aegis || fx.shield || fx.reflect || fx.undying ? "guard" : fx.bless || fx.regen || fx.flow || fx.feast || (fx.heal && power === 0) ? "heal" : power === 0 ? "boost" : "strike");
 export interface Face {
   name: string; icon: ReactNode; note?: string; hint: string[];
   /** How much of the wait is left, from 0 to 1, and in seconds. */
@@ -45,7 +47,7 @@ export function useFaces(app: App) {
   const { ready, breath, wanted, sip } = battleOf(game);
   const points = artPoints(player).left;
 
-  const running = breath > now || sip > now || Object.values(ready).some((at) => at > now);
+  const running = lasts(battleOf(game).buffs.surge, now) || (battleOf(game).veilRest ?? 0) > now || breath > now || sip > now || Object.values(ready).some((at) => at > now);
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => tick((n) => n + 1), 100);
@@ -82,7 +84,7 @@ export function useFaces(app: App) {
       if (potion) {
         const { item, qty } = quickPotion(player, potion);
         const left = Math.max(0, sip - now);
-        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / (battleOf(game).sipWait ?? 4000), hint: [pt ? item.namePt : item.name, `${pt ? "Você tem" : "You have"} ${qty} · ${pt ? "espera" : "wait"} ${(potionWait(item) / 1000).toLocaleString(pt ? "pt-BR" : "en")} s`], use: () => drink(potion) };
+        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / (battleOf(game).sipWait ?? 4000), hint: [pt ? item.namePt : item.name, ...(potion === "healMana" ? [player.progress.autoMana === false ? (pt ? "Uso automático desligado (Menu)" : "Automatic use is off (Menu)") : pt ? "Na luta, abaixo de 30% de mana, você bebe sozinho." : "In a fight, below 30% of mana, you drink by yourself."] : []), `${pt ? "Você tem" : "You have"} ${qty} · ${pt ? "espera" : "wait"} ${(potionWait(item) / 1000).toLocaleString(pt ? "pt-BR" : "en")} s`], use: () => drink(potion) };
       }
       if (id === "torch") {
         const light = activeLight(player, now);
@@ -91,12 +93,28 @@ export function useFaces(app: App) {
         return { name: pt ? "Tocha" : "Torch", icon: <ItemIcon item={ITEMS.torch} size={36} />, note: lit ? `${minutesLeft(light, now)}m` : String(qty), count: true, on: lit, dim: !lit && qty === 0, hint: [pt ? "Ilumina cavernas e a noite." : "Lights caves and the night."], use: () => runAction({ type: "use_item", itemQuery: "torch" }) };
       }
       if (id === "chase") return { name: pt ? "Seguir" : "Follow", icon: <ItemIcon item={ITEMS.leather_boots} size={36} />, on: !player.progress.stand, note: player.progress.stand ? (pt ? "parado" : "standing") : pt ? "ligado" : "on", hint: [pt ? "Anda atrás do alvo, ou luta parado." : "Walks after the target, or stands and fights."], use: () => runAction({ type: "chase_mode" }) };
+      if (id === "veil") {
+        const rest = Math.max(0, (battleOf(game).veilRest ?? 0) - now);
+        const wants = player.progress.veil !== false;
+        return { name: pt ? "Escudo de Mana" : "Mana Shield", icon: <SpellIcon spellId="ward" size={36} />, kind: "guard", on: wants && rest === 0, note: !wants ? (pt ? "desligado" : "off") : rest > 0 ? (pt ? "quebrado" : "broken") : pt ? "ligado" : "on", share: rest / VEIL_REST, rest,
+          hint: [pt ? "Só o mago da Maldição tem. A mana paga 75% de cada golpe que você leva." : "The Curse mage alone has it. Mana pays for 75% of every blow you take.", pt ? "Sem mana ele quebra e volta depois de 14 s. Desligue para gastar tudo em ataque." : "With no mana it breaks, and is back after 14 s. Turn it off to spend everything on attack."], use: () => { unlockAudio(); runAction({ type: "veil" }); } };
+      }
+      if (id === "surge") {
+        const { name, does, icon } = SURGES[player.branch];
+        const degree = surgeDegree(player.branch, player.progress.story);
+        const { sp = 0, buffs } = battleOf(game);
+        const left = Math.max(0, (buffs.surge ?? 0) - now);
+        return { name: name[lang], icon: <SpellIcon spellId={icon} size={36} />, rare: true, on: left > 0, wanted: degree > 0 && sp >= 100, dim: degree === 0 || (sp < 100 && left === 0), share: degree === 0 || left > 0 ? 0 : 1 - sp / 100, note: left > 0 ? `${Math.ceil(left / 1000)} s` : degree === 0 ? (pt ? "missão" : "quest") : `${Math.floor(sp)}%`,
+          hint: degree === 0 ? [pt ? "O estado máximo da sua classe. Uma missão da cidade, no nível 10, libera: veja na Jornada." : "The great state of your calling. A quest of the city, at level 10, opens it: see the Journey."]
+            : [pt ? `Por ${SURGE_SECONDS[degree]} s você bate ${Math.round(SURGE_FORCE[degree] * 100)}% mais forte e ${does.pt}.` : `For ${SURGE_SECONDS[degree]} s you hit ${Math.round(SURGE_FORCE[degree] * 100)}% harder, and it ${does.en}.`, pt ? `Grau ${degree} de 3. Lutar enche a barra. Vencer monstros com ele ligado abre a próxima missão.` : `Degree ${degree} of 3. Fighting fills the gauge. Beating monsters while it is on opens the next quest.`],
+          use: () => { unlockAudio(); runAction({ type: "surge" }); } };
+      }
       if (id === "guard") {
         const up = guarding(player);
         const block = Math.round(blockChance(player, true) * 100);
         return { name: pt ? "Guarda" : "Guard", icon: <ItemIcon item={player.equipment.shield ?? ITEMS.wooden_shield} size={36} />, on: up, dim: !player.equipment.shield, note: up ? (pt ? "ligada" : "on") : pt ? "baixa" : "off", hint: [pt ? `Bloqueia ${block}% dos golpes, sofre 20% menos e bate 40% menos. Treina escudo 3 vezes mais rápido.` : `Blocks ${block}% of blows, takes 20% less, hits 40% softer. The shield is learned 3 times faster.`], use: () => runAction({ type: "guard_mode" }) };
       }
-      return { name: app.activeMonster ? (pt ? "Outro alvo" : "Next target") : pt ? "Atacar" : "Attack", icon: player.equipment.weapon ? <ItemIcon item={player.equipment.weapon} size={36} /> : <SkillIcon skillId="sword" size={36} />, hint: [pt ? "Ataca o mais perto. De novo, troca de alvo." : "Attacks the nearest. Again, it changes target.", pt ? "Tab também faz isso." : "Tab does it too."], use: () => { unlockAudio(); runAction({ type: "aim", next: Boolean(app.activeMonster) }); } };
+      return { name: app.activeMonster ? (pt ? "Outro alvo" : "Next target") : pt ? "Atacar" : "Attack", icon: inHand(player) ? <ItemIcon item={inHand(player)!} size={36} /> : <SkillIcon skillId="sword" size={36} />, hint: [pt ? "Ataca o mais perto. De novo, troca de alvo." : "Attacks the nearest. Again, it changes target.", pt ? "Tab também faz isso." : "Tab does it too."], use: () => { unlockAudio(); runAction({ type: "aim", next: Boolean(app.activeMonster) }); } };
     }
     if (id === RECALL_ID) {
       const minutes = recallMinutes(player, now);

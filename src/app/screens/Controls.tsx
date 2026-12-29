@@ -1,3 +1,4 @@
+import { inHand } from "../../game/combat/shieldArm";
 import { ITEMS } from "../../game/content/data";
 import { inventoryQty, quickPotion } from "../../game/helpers";
 import { ItemIcon } from "../../game/art/icons";
@@ -37,7 +38,7 @@ export function Controls({ app }: { app: App }) {
           }}
         >
           <kbd>Tab</kbd>
-          {game.player.equipment.weapon ? <ItemIcon item={game.player.equipment.weapon} size={24} /> : <SkillIcon skillId="sword" size={24} />}
+          {inHand(game.player) ? <ItemIcon item={inHand(game.player)!} size={24} /> : <SkillIcon skillId="sword" size={24} />}
           <span>{activeMonster ? (lang === "pt" ? "Outro alvo" : "Next target") : lang === "pt" ? "Atacar" : "Attack"}</span>
         </button>
         <button

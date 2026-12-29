@@ -17,7 +17,7 @@ export function sanitizeBar(raw: unknown): BarPlan | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const { slots, keys, off } = raw as Partial<Record<keyof BarPlan, unknown>>;
   if (!Array.isArray(slots) || slots.length !== SLOTS || !Array.isArray(keys) || keys.length !== SLOTS) return undefined;
-  const known = (entry: unknown): entry is string => typeof entry === "string" && /^(?:art:[0-8]|rare:[0-2]|staff:[a-z]{1,12}|tool:(?:hp|mp|torch|chase|guard|aim)|cast:[a-z0-9_]{1,30})$/.test(entry);
+  const known = (entry: unknown): entry is string => typeof entry === "string" && /^(?:art:[0-8]|rare:[0-2]|staff:[a-z]{1,12}|tool:(?:hp|mp|torch|chase|guard|aim|veil|surge)|cast:[a-z0-9_]{1,30})$/.test(entry);
   const seen = new Set<string>();
   const once = (entry: unknown): entry is string => known(entry) && !seen.has(entry) && Boolean(seen.add(entry));
   const good = keys.every((key) => typeof key === "string" && key.length > 0 && key.length < 20 && !(key.replace("shift+", "") in TAKEN)) && new Set(keys).size === SLOTS;

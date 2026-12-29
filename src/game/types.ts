@@ -675,6 +675,10 @@ export interface ProgressState {
   worn?: string[];
   /** The character stands still in a fight and does not walk after the target. */
   stand?: boolean;
+  /** Set to false by whoever does not want bottles of mana opened by themselves. */
+  autoMana?: boolean;
+  /** Set to false by a curse mage who keeps the Mana Shield down. */
+  veil?: boolean;
   /** Which map this character knows. The world was laid out anew for the second one. */
   world?: number;
   /** The two rows of buttons on a computer (player/hotbar.ts). Unset, the usual ones. */
@@ -952,6 +956,10 @@ export type GameAction =
   | { type: "traits"; traits: Traits }
   | { type: "awaken"; level: number; pick: number }
   | { type: "chase_mode" }
+  /** The Mana Shield of the curse mages, the great state of the calling, and the bottles that open by themselves. */
+  | { type: "veil" }
+  | { type: "surge" }
+  | { type: "auto_mana" }
   | { type: "guard_mode"; up?: boolean }
   /** A target: this one, the next one, or without either the nearest. */
   | { type: "aim"; uid?: string; next?: boolean; /** Whatever stands closest, whoever was the target. */ near?: boolean }

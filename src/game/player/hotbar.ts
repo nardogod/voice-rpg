@@ -3,6 +3,7 @@ import { PARTY_SPELLS } from "../content/partySpells";
 import { canCastExetaRes, canCastExuraSio } from "../combat/coop";
 import { RECALL_ID } from "../combat/escape";
 import { kit, specials, trailOf } from "../battle/state";
+import { SURGE_LEVELS } from "../content/surges";
 import type { Art } from "../battle/arts";
 import type { BarPlan, ItemDef, PlayerState } from "../types";
 import { DEFAULT_KEYS, ROW, TAKEN } from "./barPlan";
@@ -14,7 +15,7 @@ import { hasLearnedSpell, stillTaught } from "./spells";
  */
 const DEFAULT_SLOTS: (string | null)[] = [
   "tool:hp", "tool:mp", "tool:torch", `cast:${RECALL_ID}`, "tool:chase", "tool:guard", "tool:aim", "rare:0", "rare:1", "rare:2",
-  "art:0", "art:1", "art:2", "art:3", "art:4", "art:5", "art:6", "art:7", "art:8", null,
+  "art:0", "art:1", "art:2", "art:3", "art:4", "art:5", "art:6", "art:7", "art:8", "tool:surge",
 ];
 const KIT_SIZE = 9;
 const MODIFIERS = new Set(["shift", "control", "alt", "meta", "altgraph", "capslock", "dead", "unidentified", "process", "fn"]);
@@ -46,7 +47,7 @@ export function barEntries(player: PlayerState): string[] {
   return [
     ...Array.from({ length: KIT_SIZE }, (_, i) => `art:${i}`), ...(sold ? ["rare:0"] : []), ...(legend ? ["rare:1"] : []), ...(written ? ["rare:2"] : []),
     ...stavesAtHand(player).map(({ beast }) => `staff:${beast}`),
-    "tool:hp", "tool:mp", "tool:torch", "tool:chase", "tool:guard", "tool:aim", `cast:${RECALL_ID}`, ...casts.map((id) => `cast:${id}`),
+    "tool:hp", "tool:mp", "tool:torch", "tool:chase", "tool:guard", "tool:aim", ...(player.branch === "curse" ? ["tool:veil"] : []), ...(player.level >= SURGE_LEVELS[0] ? ["tool:surge"] : []), `cast:${RECALL_ID}`, ...casts.map((id) => `cast:${id}`),
   ];
 }
 /** The spell in an entry, or null while its place is shut. */

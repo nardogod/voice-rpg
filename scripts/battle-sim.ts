@@ -9,7 +9,7 @@ import { RANK_COST, RANK_OPENS } from "../src/game/battle/arts.ts";
 import { BREEDS, KINDS } from "../src/game/battle/breeds.ts";
 import { BEAST_IDS, shortOf, stavesOf } from "../src/game/content/twins.ts";
 import type { BranchId, Direction, GameState, ItemDef, MapMonster } from "../src/game/types.ts";
-import { ANCIENT, FAR, ZENITH, realmDress, hero, type Gear } from "./balance-sim.ts";
+import { ANCIENT, FAR, ZENITH, realmDress, hero, shieldFor, type Gear } from "./balance-sim.ts";
 
 /** Plays the free combat with the real engine and a player who thinks a little: the yardstick for every calling and style. */
 const open = (x: number, y: number) => isWalkable(TILE_GRID[y]?.[x]) && !stairsAt(x, y) && !isCityZone(x, y);
@@ -36,8 +36,9 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const [forge, gear] = dress;
   const player = { ...hero(branch, level, forge, gear), x: FIELD.x, y: FIELD.y };
   // The weapon each trail asks for, as good as the one the others carry; and a shield, for who may wear one.
-  const wants = branch === "guardian" ? ["club", "sword", "club"][picks[0]] : branch === "berserker" ? ["axe", "sword", "sword"][picks[0]] : null;
-  const now0 = player.equippedWeapon;
+  const wants = branch === "guardian" ? [null, "sword", "club"][picks[0]] : branch === "berserker" ? ["axe", "sword", "sword"][picks[0]] : null;
+  const now0 = player.equippedWeapon ?? (branch === "guardian" ? ITEMS.club : null);
+  if (branch === "guardian") { const arm = picks[0] === 0 ? null : now0; player.equipment = { ...player.equipment, weapon: arm }; player.equippedWeapon = arm; }
   if (wants && now0 && now0.weaponFamily !== wants) {
     const least = (item: ItemDef) => item.minLevel ?? 1;
     const same = Object.values(ITEMS).filter((item) => item.weaponFamily === wants && least(item) <= level && item.id.split("_")[0] === now0.id.split("_")[0])[0] ?? Object.values(ITEMS).filter((item) => item.weaponFamily === wants && least(item) <= Math.max(1, least(now0))).sort((a, b) => Math.abs(least(b) - 0) - Math.abs(least(a) - 0) || (level < 7 ? 1 : -1) * ((a.maxDmg ?? 0) - (b.maxDmg ?? 0)))[0];
@@ -53,8 +54,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     player.progress = { ...player.progress, forge: { ...player.progress.forge, [twin]: forge } };
   }
   if (branch === "guardian") {
-    const shield = Object.values(ITEMS).filter((item) => item.kind === "shield" && (item.minLevel ?? 1) <= level && !item.thorns && !/^(briar|front)/.test(item.id)).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (a.defense ?? 0) - (b.defense ?? 0))[0];
-    const worn = level < 3 ? ITEMS.wooden_shield : shield;
+    const worn = shieldFor(level);
     if (level > 1 || picks[0] === 0) { player.equipment = { ...player.equipment, shield: worn }; player.progress = { ...player.progress, forge: { ...player.progress.forge, [worn.id]: forge } }; }
   }
   const { shield: held } = player.equipment;
@@ -79,6 +79,8 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   let now = night ? 1_000_000 : 1_440_000;
   let sips = potions, sipAt = 0, walkAt = 0;
   const start = now;
+  // Bottles of mana are on a clock of their own.
+  let gulpAt = 0;
   while (now - start < limit * 1000) {
     now += 100;
     s = pulse(s, now, env).state;
@@ -95,6 +97,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const servant = lords.length > 0 && !s.activeMonsterUid?.includes("~") ? s.monsters.find((m) => m.hp > 0 && m.uid.includes("~")) : undefined;
     if (servant) s = aimAt(s, servant.uid, now, env).state;
     const target = s.monsters.find((m) => m.uid === s.activeMonsterUid);
+    if (potions > 0 && p.mana < p.maxMana * 0.3 && p.hp > p.maxHp * 0.45 && now > gulpAt) { gulpAt = now + 5000; s = { ...s, player: { ...s.player, mana: Math.min(p.maxMana, p.mana + p.maxMana * 0.3) } }; continue; }
     if (sips > 0 && p.hp < p.maxHp * 0.4 && now > sipAt) { sips -= 1; sipAt = now + 4000; s = { ...s, player: { ...p, hp: Math.min(p.maxHp, p.hp + p.maxHp * 0.3) } }; }
     // Steps out of the red ground.
     const b = battleOf(s);
@@ -121,7 +124,9 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const choose = usable.find((a) => a?.shape === "ally" && !b.pets.some((pet) => pet.art === a.id) && b.pets.length < 3) ?? usable.find((a) => {
       if (!a) return false;
       const e = a.fx;
-      if (a.shape === "ally" || e.human) return false;
+      if (e.human) return b.form?.id === "stag" && p.hp > p.maxHp * 0.9;
+      if (a.shape === "ally") return false;
+      if (e.form === "stag") return p.hp < p.maxHp * 0.45 && !b.form;
       if (clever && e.form) return !b.form || b.form.until <= now ? e.form !== "wolf" || !p.equippedWeapon?.beast || (b.way?.n ?? 0) >= 4 : false;
       if (clever && e.rouse) return (b.way?.n ?? 0) <= 2 && !(b.form && b.form.until > now) && near > 0;
       if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);
@@ -132,12 +137,15 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
       if (e.shield || e.reflect || e.regen) return p.hp < p.maxHp * 0.8 && near > 0;
       if (e.hide) return p.hp < p.maxHp * 0.3;
       if (e.pay) return p.hp > p.maxHp * 0.6;
+      if (e.feast) return (p.hp < p.maxHp * 0.7 || p.mana < p.maxMana * 0.5) && Object.values(b.foes).some((mind) => mind.dot);
+      if (e.dodge) return near > 0;
       if (e.exec && (a.slot === 3 || a.slot === 7)) return Boolean(target && target.hp < target.maxHp * 0.35);
       if ((a.slot === 3 || a.slot === 7) && alive.length > 1 && ["around", "cone"].includes(a.shape)) return near >= Math.min(2, alive.length);
       if (needsFoe(a) && !target) return false;
       if (["around", "zone"].includes(a.shape) && !e.aim) return near >= 1;
       return !needsFoe(a) || !target || farBetween(target, p) <= spanOf(a) + 1.5;
     });
+    if (process.env.SAY && choose && b.breath <= now) console.log(((now - start) / 1000).toFixed(1), choose.name, Math.round((p.mana / p.maxMana) * 100), b.form?.id, b.way?.n);
     if (choose && b.breath <= now) { s = cast(s, choose.id, now, env).state; }
   }
   return { won: false, seconds: limit, left: s.player.hp / s.player.maxHp, felled };

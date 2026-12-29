@@ -1,3 +1,4 @@
+import { armInHand } from "./shieldArm";
 import { at } from "../content/world";
 import { actionsPerTurn, shootsFromAfar, weaponRange } from "./combat";
 import { BRANCHES, MONSTERS, STARTER_SPELL } from "../content/data";
@@ -46,7 +47,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
   let health = plan.healthPotions;
   let manaLeft = plan.manaPotions ?? 0;
   const maxHp = Math.round(MONSTERS[monsterId].maxHp * scale * bulk);
-  let m: MapMonster = { uid: "t", templateId: monsterId, x: h.x + (afar ? Math.min(4, weaponRange(start.equippedWeapon)) : 1), y: h.y, hp: maxHp, maxHp };
+  let m: MapMonster = { uid: "t", templateId: monsterId, x: h.x + (afar ? Math.min(4, weaponRange(armInHand(start))) : 1), y: h.y, hp: maxHp, maxHp };
   let fx: CombatEffects = EMPTY_EFFECTS;
   const known = [STARTER_SPELL, ...BRANCHES[h.branch].spells].filter((spell) => hasLearnedSpell(h, spell.id));
   const thirsty = Math.max(0, ...known.filter((spell) => spell.kind === "damage").map((spell) => spell.manaCost));
@@ -58,7 +59,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
     let spelled = false;
     // The extra action is a plain shot, whatever the other two were.
     const shoot = () => {
-      const weapon = h.equippedWeapon;
+      const weapon = armInHand(h);
       const hit = basicHit(fx, basicAttackDamage(h, roll(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3), 0, basicAttackBonus(h)), weapon?.element, monsterId);
       fx = spendFocus(fx);
       m = { ...m, hp: Math.max(0, m.hp - Math.max(1, Math.round(hit * dealt))) };
@@ -113,7 +114,7 @@ export function autoFight(start: PlayerState, monsterId: string, plan: AutoFight
         h = { ...h, mana: h.mana + manaPerPotion };
         continue;
       }
-      const weapon = h.equippedWeapon;
+      const weapon = armInHand(h);
       const power = spellPowerBonus(h, weapon);
       const basic = basicHit(fx, basicAttackDamage(h, roll(weapon?.minDmg ?? 1, weapon?.maxDmg ?? 3), 0, basicAttackBonus(h)), weapon?.element, monsterId);
       const worth = (spell: (typeof known)[number]) =>

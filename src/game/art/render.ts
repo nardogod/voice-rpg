@@ -1,3 +1,5 @@
+import { inHand } from "../combat/shieldArm";
+import { SURGES } from "../content/surges";
 import { breedOf, coatOf, plainLook } from "../battle/breeds";
 import { holdLook } from "../battle/ways";
 import { drawGlory } from "./glory";
@@ -293,7 +295,7 @@ function playerPose(moving: boolean, now: number): Pose {
   return Math.floor(now / 560) % 2 === 0 ? "idle" : "breathe";
 }
 
-const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl, shine: player.shine ?? forgeLevel(player, player.equipment.weapon), hold: player.hold ?? holdLook(player) });
+const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl, shine: player.shine ?? forgeLevel(player, inHand(player)), hold: player.hold ?? holdLook(player) });
 const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
@@ -1450,7 +1452,7 @@ export function renderDeep(
   if (riddle && onScreen(riddle) && Math.hypot(riddle.x - state.player.x, riddle.y - state.player.y) < 5) blocks.push({ key: "riddle", shape: build3.current?.pit() as Block["shape"], x: riddle.x, y: riddle.y });
   for (const stone of state.gravestones ?? []) if (onScreen(stone) && stone.items.length > 0) looks.push({ key: `g${stone.x},${stone.y}`, thing: things.grave(1), x: stone.x, y: stone.y });
   const target = monstersAt.find(({ m }) => m.uid === state.activeMonsterUid)?.at ?? null;
-  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, state.player.equipment.weapon), glory: form || state.player.dead ? 0 : gloryOf(state.player), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing] }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0, glory: peer.form || peer.hp <= 0 ? 0 : peer.glory ?? 0, face: WAYS_TO[peer.facing] }))];
+  world.folk = [{ key: "me", ...playerAt, auras: blessingsOf(battleOf(state), wall), shine: forgeLevel(state.player, inHand(state.player)), glory: form || state.player.dead ? 0 : gloryOf(state.player), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], tint: SURGES[state.player.branch].color, bash: holdLook(state.player) === "shield" }, ...peersAt.map(({ peer, at }) => ({ key: `p${peer.id}`, x: at.x, y: at.y, auras: peer.auras ?? [], shine: peer.shine ?? 0, glory: peer.form || peer.hp <= 0 ? 0 : peer.glory ?? 0, face: WAYS_TO[peer.facing], tint: peer.branch ? SURGES[peer.branch].color : undefined, bash: peer.hold === "shield" }))];
   world.mateAt = peersAt.find(({ peer }) => peer.id === chosen().friend)?.at ?? null;
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));

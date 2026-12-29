@@ -315,6 +315,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.twinned === true ? { twinned: true } : {}),
     ...(source.stand === true ? { stand: true } : {}),
     ...(source.guard === true ? { guard: true } : {}),
+    ...(source.autoMana === false ? { autoMana: false } : {}),
+    ...(source.veil === false ? { veil: false } : {}),
     ...(sanitizeBar(source.bar) ? { bar: sanitizeBar(source.bar) } : {}),
     ...(typeof source.charted === "string" && /^[\w-]{0,2600}$/.test(source.charted) ? { charted: source.charted } : {}),
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),

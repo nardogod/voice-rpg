@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-29-surge",
+    date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
+    title: { pt: "Modo super, Escudo de Mana e trilhas refeitas", en: "Super mode, Mana Shield and trails made anew" },
+    groups: [
+      {
+        title: { pt: "Modo super", en: "Super mode" },
+        lines: {
+          pt: ["Cada classe tem o seu: Muralha Viva, Frenesi Rubro, Boca do Temporal, Eclipse Interior, Sexta Vigília, Coração Selvagem, Mil Sombras e Chuva de Flechas.", "Uma missão só da sua classe libera no nível 10. Outras duas, nos níveis 25 e 42, deixam mais forte e mais longo: de 20% de dano por 15 segundos até 45% por 26.", "Lutar enche a barra. Quando ela enche, aperte U, a casa 0 da barra, ou diga o nome dele."],
+          en: ["Each calling has its own: Living Wall, Red Frenzy, Mouth of the Storm, Inner Eclipse, Sixth Vigil, Wild Heart, Thousand Shadows and Rain of Arrows.", "A quest for your calling alone opens it at level 10. Two more, at levels 25 and 42, make it stronger and longer: from 20% damage for 15 seconds to 45% for 26.", "Fighting fills the gauge. When it is full, press U, slot 0 of the bar, or say its name."],
+        },
+      },
+      {
+        title: { pt: "Mago da Maldição", en: "Curse mage" },
+        lines: {
+          pt: ["Escudo de Mana, que só ele tem: a mana paga 75% de cada golpe. Sem mana ele quebra e volta depois de 14 segundos. Liga e desliga com Y.", "Praga virou a trilha de caçar muitos de uma vez: cargas que se acumulam, passam para quem está ao lado e ficam piores quanto mais inimigos juntos.", "Pacto transforma em mana a vida roubada que sobra. Espectro ganha mana a cada monstro que cai."],
+          en: ["The Mana Shield, which no other has: mana pays for 75% of each blow. With none it breaks, and is back after 14 seconds. Y raises and lowers it.", "Plague is now the trail for hunting many at once: charges that pile up, pass on to those beside and grow worse the more enemies there are together.", "Pact turns the stolen health you cannot hold into mana. Spectre gains mana with each monster that falls."],
+        },
+      },
+      {
+        title: { pt: "Guardião e Assassino", en: "Guardian and Assassin" },
+        lines: {
+          pt: ["Escudo: agora ele é a arma, com as duas mãos, e não se usa outra. O golpe ganhou investida, salto e impacto. A sua clava foi para a bolsa.", "Espada Arcana: cada magia deixa luz, fogo, gelo ou raio na lâmina, e os três golpes seguintes ferem com isso.", "Duelista, no lugar de Lâminas: duas lâminas, muita esquiva, e cada esquiva prepara um golpe crítico."],
+          en: ["Shield: it is now the weapon, in both hands, and no other is used. Its blow has a rush, a leap and an impact. Your club went to the bag.", "Arcane Sword: each spell leaves light, fire, ice or lightning on the blade, and the next three blows wound with it.", "Duelist, in place of Blades: two blades, a lot of dodging, and each dodge readies a critical blow."],
+        },
+      },
+      {
+        title: { pt: "Mana", en: "Mana" },
+        lines: {
+          pt: ["As transformações não têm mais tempo certo: gastam mana a cada segundo, mais quanto maior o seu nível, e acabam quando ela acaba.", "Cada mordida das feras invocadas gasta mana. Sem mana, elas mordem pela metade.", "Na luta, com menos de 30% de mana, você bebe a poção sozinho. Dá para desligar no Menu."],
+          en: ["Shapes no longer have a set time: they take mana every second, more so the higher your level, and end when it does.", "Each bite of the beasts you call takes mana. Without it, they bite at half strength.", "In a fight, below 30% of mana, you drink the potion by yourself. It can be turned off in the Menu."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-mastery",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "Maestria: quem fica, fica forte", en: "Mastery: who stays grows strong" },

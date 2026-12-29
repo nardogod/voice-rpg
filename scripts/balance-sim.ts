@@ -6,7 +6,7 @@ import { trainerCatalogFor } from "../src/game/player/spells.ts";
 import { vocationPools } from "../src/game/combat/stats.ts";
 import { stepLevel } from "../src/game/content/realmGear.ts";
 import { REALMS } from "../src/game/content/realms.ts";
-import type { BranchId, PathId, PlayerState } from "../src/game/types.ts";
+import type { BranchId, ItemDef, PathId, PlayerState } from "../src/game/types.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
 const FIGHTS = 100;
@@ -80,6 +80,7 @@ function random(): number {
 }
 
 /** `spells` false is a player who never visits the Spell Trainer. */
+export const shieldFor = (level: number): ItemDef => (level < 3 ? ITEMS.wooden_shield : Object.values(ITEMS).filter((item) => item.kind === "shield" && (item.minLevel ?? 1) <= level && !item.thorns && !/^(briar|front)/.test(item.id)).sort((a, b) => (b.minLevel ?? 1) - (a.minLevel ?? 1) || (a.defense ?? 0) - (b.defense ?? 0))[0]);
 export function hero(branch: BranchId, level: number, forge: number, geared: Gear, spells = true, path: PathId = "fire"): PlayerState {
   const p: PlayerState = { ...createInitialState(BRANCHES[branch].vocation, true, "pt", branch).player, level, ...old(5, 5) };
   if (geared) {
@@ -87,6 +88,8 @@ export function hero(branch: BranchId, level: number, forge: number, geared: Gea
     const [head, armor, legs, boots, weapon] = ids.map((id) => ITEMS[id]);
     p.equipment = { ...p.equipment, head, armor, legs, boots, weapon };
     p.equippedWeapon = weapon;
+    // On the first trail of the Guardian the shield is the arm: it has to be as good as the weapon beside it.
+    if (branch === "guardian") p.equipment.shield = Array.isArray(geared) || geared === "crafted" || level > 9 ? shieldFor(level) : ITEMS.tower_shield;
   }
   const worn = Object.values(p.equipment).flatMap((item) => (item ? [[item.id, forge] as const] : []));
   p.progress = { ...p.progress, forge: Object.fromEntries(worn), ...(branch === "elemental" && level >= 5 ? { path } : {}) };

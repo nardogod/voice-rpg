@@ -49,7 +49,7 @@ for (const beast of BEAST_IDS) {
   const marks = wayMarks(s, 10_000)?.n ?? 0;
   const turned = cast(s, "naturalist_41", 10_000, env);
   const form = battleOf(turned.state).form;
-  check(marks >= 3 && form?.id === beast && form.until - 10_000 >= 29_000 && (form.more ?? 0) >= 0.15 && wayMarks(turned.state, 10_050)?.n === 0, `${beast}: the marks are spent on its body`, [marks, form]);
+  check(marks >= 3 && form?.id === beast && (form.keep ?? 0) > 0 && form.keep! < 0.036 && (form.more ?? 0) >= 0.15 && wayMarks(turned.state, 10_050)?.n === 0, `${beast}: the marks are spent on its body`, [marks, form]);
   const bit = run(turned.state, 8000, 10_050);
   const mind = battleOf(bit.s).foes.f0;
   if (FORMS[beast].third === "maul") check((mind?.stun ?? 0) > 10_050, "the bear stuns");
@@ -76,8 +76,8 @@ for (const [form, spell] of [["werewolf", "naturalist_41"], ["bear", "naturalist
   check(idle.length === 0, `${form}: all of them open and ready`, idle.map((art) => art?.id));
   const back = cast(turned, HUMAN, 2000, env).state;
   check(!back.player.shape && kit(back.player).map((art) => art?.id ?? "").join() === human && battleOf(back).form === undefined, `${form}: and back by one's own will`);
-  const over = pulse(turned, 1000 + 60_000, env).state;
-  check(!over.player.shape && kit(over.player).map((art) => art?.id ?? "").join() === human, `${form}: or when the time is over`);
+  let over = { ...turned, player: { ...turned.player, mana: 9, progress: { ...turned.player.progress, autoMana: false } }, monsters: [] } as typeof turned; for (let now = 1100; now < 60_000; now += 100) over = pulse(over, now, env).state;
+  check(!over.player.shape && kit(over.player).map((art) => art?.id ?? "").join() === human, `${form}: or when the mana is over`);
 }
 check(BEAST_ARTS.every((art) => PAINTED.includes(BEAST_ICONS[art.id])) && new Set(BEAST_ARTS.map(({ name }) => soundKey(name))).size === BEAST_ARTS.length && BEAST_ARTS.every((art) => hearArt(art.name, "naturalist")?.id === art.id), "each has a picture, and can be said", BEAST_ARTS.filter((art) => !PAINTED.includes(BEAST_ICONS[art.id]) || hearArt(art.name, "naturalist")?.id !== art.id).map((art) => art.name));
 {
@@ -149,7 +149,7 @@ check(old("hunter", 0, "ancient_bow").equippedWeapon?.id === "ancient_bow" && tw
 {
   const with_ = (branch: BranchId, trail: number, weapon: string, shield?: string) => { const p = hero(branch, 30, 0, true); return { ...p, inventory: [], equippedWeapon: ITEMS[weapon], equipment: { ...p.equipment, weapon: ITEMS[weapon], shield: shield ? ITEMS[shield] : null }, progress: { ...p.progress, arts: [trail] } } as PlayerState; };
   const takes = (branch: BranchId, trail: number, id: string) => equipBlock(with_(branch, trail, id), ITEMS[id], "pt") === null;
-  const table: [BranchId, number, string, string[]][] = [["guardian", 0, "dawn_mace", ["dawn_sword", "dawn_axe"]], ["guardian", 1, "dawn_sword", ["dawn_mace"]], ["guardian", 2, "dawn_mace", ["dawn_sword"]], ["berserker", 0, "dawn_axe", ["dawn_sword", "dawn_mace"]], ["berserker", 1, "dawn_sword", ["dawn_axe", "dawn_mace"]], ["berserker", 2, "dawn_axe", ["dawn_mace"]], ["hunter", 0, "dawn_bow", ["dawn_shortbow", "dawn_dagger"]], ["hunter", 2, "dawn_shortbow", ["dawn_bow"]], ["naturalist", 1, "dawn_bear_staff", ["dawn_rod"]], ["naturalist", 2, "dawn_rod", ["dawn_bear_staff"]], ["assassin", 0, "dawn_dagger", ["dawn_bow", "dawn_spear"]], ["curse", 0, "dawn_wand", ["dawn_rod"]], ["classic", 0, "dawn_rod", ["dawn_wand", "dawn_bear_staff"]]];
+  const table: [BranchId, number, string, string[]][] = [["guardian", 1, "dawn_sword", ["dawn_mace"]], ["guardian", 2, "dawn_mace", ["dawn_sword"]], ["berserker", 0, "dawn_axe", ["dawn_sword", "dawn_mace"]], ["berserker", 1, "dawn_sword", ["dawn_axe", "dawn_mace"]], ["berserker", 2, "dawn_axe", ["dawn_mace"]], ["hunter", 0, "dawn_bow", ["dawn_shortbow", "dawn_dagger"]], ["hunter", 2, "dawn_shortbow", ["dawn_bow"]], ["naturalist", 1, "dawn_bear_staff", ["dawn_rod"]], ["naturalist", 2, "dawn_rod", ["dawn_bear_staff"]], ["assassin", 0, "dawn_dagger", ["dawn_bow", "dawn_spear"]], ["curse", 0, "dawn_wand", ["dawn_rod"]], ["classic", 0, "dawn_rod", ["dawn_wand", "dawn_bear_staff"]]];
   const off = table.filter(([branch, trail, yes, no]) => !takes(branch, trail, yes) || no.some((id) => takes(branch, trail, id))).map(([branch, trail]) => `${branch}${trail}`);
   check(off.length === 0, "each trail takes its weapon and no other", off);
   const thorny = Object.values(ITEMS).find((item) => item.kind === "shield" && item.thorns && (item.minLevel ?? 1) <= 30)!;

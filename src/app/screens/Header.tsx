@@ -1,3 +1,4 @@
+import { inHand } from "../../game/combat/shieldArm";
 import { setAimMode, useAimMode } from "../pointer";
 import { deepAble, setPicture, usePicture } from "../look";
 import { goldFromStacks } from "../../game/player/coins";
@@ -18,6 +19,7 @@ export function Header({ app }: { app: App }) {
     setShowAccount, setShowHunt, setLang, setTtsEnabled, ttsEnabled, setSfxEnabledState, sfxEnabled, musicEnabled,
     setOnlineEnabled, setWorldDraft, worldId, setShowWorldPicker, setShowOnlineList, peers, setInviteToast, voc, branch,
     currentZone, switchMusic, openJourney, openSkills,
+    runAction,
   } = app;
   const wide = useWide();
   const picture = usePicture();
@@ -33,10 +35,10 @@ export function Header({ app }: { app: App }) {
           </div>
           <div className="muted">
             {getZoneName(currentZone, lang)} · {skyName(Date.now(), lang)}{isNight(Date.now()) ? (lang === "pt" ? " (+35% XP)" : " (+35% XP)") : ""} ·{" "}
-            {game.player.equippedWeapon
+            {inHand(game.player)
               ? lang === "pt"
-                ? game.player.equippedWeapon.namePt
-                : game.player.equippedWeapon.name
+                ? inHand(game.player)!.namePt
+                : inHand(game.player)!.name
               : lang === "pt"
                 ? "Mãos"
                 : "Fists"}
@@ -169,6 +171,9 @@ export function Header({ app }: { app: App }) {
           ) : null}
           <button type="button" className="btn btn-compact" data-testid="aim-toggle" onClick={() => setAimMode(aim === "mouse" ? "target" : "mouse")}>
             {lang === "pt" ? "Mira" : "Aim"}: {aim === "mouse" ? "mouse" : lang === "pt" ? "alvo" : "target"}
+          </button>
+          <button type="button" className="btn btn-compact" data-testid="automana-toggle" onClick={() => runAction({ type: "auto_mana" })}>
+            {lang === "pt" ? "Mana automática" : "Auto mana"}: {game.player.progress.autoMana === false ? "OFF" : "ON"}
           </button>
           <button type="button" className="btn btn-compact" data-testid="music-toggle" onClick={() => switchMusic(!musicEnabled)}>
             {lang === "pt" ? "Música" : "Music"}: {musicEnabled ? "ON" : "OFF"}

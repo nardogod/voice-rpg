@@ -385,7 +385,7 @@ export class Magic {
     const [x, z] = [this.hero.x, this.hero.z];
     const at: [number, number, number] = [x, 0.05, z];
     for (const [key, who] of this.folk) worn(this, key, who, now, dt);
-    for (const id of this.domes) { if (id.includes("wings")) { const [who, tier] = id.split("wings"); if (gloryTier(this.folk.get(who)?.glory ?? 0) !== Number(tier)) this.domes.delete(id); continue; } const buff = id.endsWith("shield") ? "shield" : "reflect"; if (!this.folk.get(id.slice(0, -buff.length))?.auras.has(buff)) this.domes.delete(id); }
+    for (const id of this.domes) { if (id.includes("wings")) { const [who, tier] = id.split("wings"); if (gloryTier(this.folk.get(who)?.glory ?? 0) !== Number(tier)) this.domes.delete(id); continue; } const buff = id.endsWith("shield") ? "shield" : id.endsWith("veil") ? "veil" : "reflect"; if (!this.folk.get(id.slice(0, -buff.length))?.auras.has(buff)) this.domes.delete(id); }
     if (on(buffs.next)) some(18, { look: "star", at: [x, HAND, z], wide: 0.3, life: 0.35, size: 0.3, spin: 3, color: "#ffffff", color2: "#ffd45a" });
     if (on(buffs.hide)) some(16, { look: "smoke", at, wide: 0.5, up: 0.8, life: 0.8, size: 0.7, color: "#2a1c40", solid: true });
     if (on(battle.curses.root)) some(16, { look: "leaf", at, wide: 0.5, rim: true, up: 0.4, life: 0.5, size: 0.24, color: "#5a8a3c", solid: true });
@@ -433,7 +433,7 @@ export class Magic {
       else if (e.kind === "bolt") { if (e.ms > 0) this.shot(e.from, e.to, e.ms, e.element, e.color || PALE[e.element][0], e.art ? ARTS[e.art] : undefined); else if (e.color === "") { const a = Math.atan2(e.to.x - e.from.x, e.to.y - e.from.y); this.shapes.after(0.08, () => this.shapes.cut(e.to.x - Math.sin(a) * 0.35, 0.8, e.to.y - Math.cos(a) * 0.35, a, 0.8, 2.2, "#ffd8c8", 0.2, 1.3, 0.5)); } }
       else if (e.kind === "work") this.work(e);
       else if (e.kind === "boon") boon(this, this.folk.get(!e.to || e.to === "me" ? "me" : `p${e.to}`) ?? { x: e.x, z: e.y }, e.gifts, Boolean(e.heal));
-      else if (e.kind === "swing") { const { x, z } = e.from ? { x: e.from.x, z: e.from.y } : this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
+      else if (e.kind === "swing") { const { x, z } = e.from ? { x: e.from.x, z: e.from.y } : this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (this.folk.get(e.by ? `p${e.by}` : "me")?.bash) this.bash(x, z, a, Math.hypot(e.to.x - x, e.to.y - z)); else if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
       else if (e.kind === "ground") {
         if (e.foe && e.ms > 300) this.shapes.warn(e.shape, e.x, e.y, e.angle, e.reach, e.ms, e.color);
         else if (e.foe) { this.shapes.ring(e.x, e.y, e.reach, e.color, 0.35, 1.2); this.dust(e.x, e.y, 8, e.reach * 0.5); }
@@ -443,6 +443,21 @@ export class Magic {
         else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art && (ARTS[e.art].slot > 3 || CHANGED.has(e.art))) strikeNew(this, ARTS[e.art], e.x, e.y); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
       }
     }
+  }
+
+  /** The shield lands: the air is pushed aside, the ground jumps and sparks fly off the rim. */
+  private bash(x: number, z: number, angle: number, apart: number): void {
+    const reach = Math.min(1.5, Math.max(0.8, apart - 0.35));
+    const [sx, sz] = [Math.sin(angle), Math.cos(angle)];
+    const [hx, hz] = [x + sx * reach, z + sz * reach];
+    this.spray({ look: "streak", n: 7, at: [x - sx * 0.3, 0.5, z - sz * 0.3], wide: 0.35, up: 0.1, life: 0.22, size: 0.5, aim: true, color: "#ffffff", color2: "#8fd0ff" });
+    this.shapes.after(0.19, () => {
+      this.shapes.cut(hx - sx * 0.55, 0.62, hz - sz * 0.55, angle, 1.05, 2.3, "#bfe6ff", 0.26, 1.5, 0.15);
+      this.shapes.ring(hx, hz, 1.15, "#8fd0ff", 0.34, 1.5);
+      this.dust(hx, hz, 7, 0.5);
+      this.spray({ look: "star", n: 12, at: [hx, 0.75, hz], wide: 0.2, up: 1.9, life: 0.4, size: 0.24, spin: 5, color: "#ffffff", color2: "#ffd45a" });
+      this.light(hx, hz, 2.4, "#bfe6ff", 160, 0.9);
+    });
   }
 
   step(state: GameState, dt: number, unit: number): void {

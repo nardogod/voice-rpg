@@ -46,8 +46,9 @@ assert(basicHit(guard.effects, 40) === 20 && foeFactor(guard.effects, "energy") 
 assert(turn(monster("dwarf_soldier", 0.4), guard.effects).actions[0].effects.foeGuard === 0, "the guard drops on its next turn");
 const fury = turn(monster("orc", 0.3));
 assert(fury.actions[1].kind === "rage" && turn(monster("orc", 0.3), fury.effects).actions[0].dmg > turn(monster("orc")).actions[0].dmg, "a wounded orc fights harder");
-const alone = lost(turn(monster("wolf")));
-assert(lost(turn(monster("wolf"), {}, tough(), [monster("wolf", 1, 7, "w2")])) > alone && lost(turn(monster("wolf"), {}, tough(), [monster("wolf", 1, 12, "w2")])) === alone, "wolves bite harder next to their pack");
+const thin = tough("berserker");
+const alone = lost(turn(monster("wolf"), {}, thin), thin);
+assert(lost(turn(monster("wolf"), {}, thin, [monster("wolf", 1, 7, "w2")]), thin) > alone && lost(turn(monster("wolf"), {}, thin, [monster("wolf", 1, 12, "w2")]), thin) === alone, "wolves bite harder next to their pack");
 const far = turn(monster("dwarf_soldier", 1, 8));
 assert(far.actions[0].kind === "special" && far.actions[0].dmg > 0 && chebyshev(far.monster.x, far.monster.y, old(5, 5).x, old(5, 5).y) === 3, "a soldier throws hatchets at whoever keeps away");
 const web = turn(monster("giant_spider", 1, 8), {}, tough("hunter"));

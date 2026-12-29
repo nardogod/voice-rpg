@@ -156,8 +156,8 @@ export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?
   if (body.skin) dye["0,0"] = `#${(body.skin[1] ?? 0xe0a880).toString(16).padStart(6, "0")}`;
   const pieces: Piece[] = [];
   const { hold } = body;
-  // Who fights with the shield alone holds it in the good hand, and nothing in the other.
-  if (hold === "shield" && gear.shield) pieces.push({ ...shieldOf(gear.shield), bone: "handslot.r" });
+  // Who fights with the shield alone holds a great one in both hands, and nothing else.
+  if (hold === "shield" && gear.shield) { const wide = shieldOf(gear.shield); pieces.push({ ...wide, size: (typeof wide.size === "number" ? wide.size : 0.3) * 1.95, at: [0, 0.02, 0.18] }); }
   else if (gear.weapon) {
     const { primary, secondary } = gear.weapon.visual.palette;
     const main = hold === "great" ? [arm("w_big", primary, secondary, 1.3)] : weaponOf(gear.weapon);
@@ -171,7 +171,7 @@ export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?
   // Its own hat or helmet when the body has one, or else the one of a body that does.
   const borrow = headwear === "hat" && model !== "mage" ? pointed(h) : headwear === "helmet" && model !== "knight" ? helm(h.primary, h.secondary) : headwear === "hood" && model !== "hooded" ? { model: "hooded", part: "Rogue_Head_Hooded", dye: { "1,1": h.primary, "1,0": hair, ...(dye["0,0"] ? { "0,0": dye["0,0"] } : {}) } } : undefined;
   const shows = [headwear === "hat" && model === "mage" ? "Hat" : headwear === "helmet" && model === "knight" ? "Helmet" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
-  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, attack: hold === "shield" ? "1H_Melee_Attack_Stab" : hold === "great" ? "2H_Melee_Attack_Chop" : swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
+  const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, bash: hold === "shield", attack: hold === "shield" ? "Block" : hold === "great" ? "2H_Melee_Attack_Chop" : swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
   heroes.set(key, plan);
   return plan;
 }

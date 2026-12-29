@@ -119,7 +119,7 @@ assert(applyEquip(berserker.player, ITEMS.club).equipment.weapon?.id !== "club",
 assert(applyEquip(onTrail(berserker.player, 1), ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "berserker can equip a sword");
 assert(applyEquip(onTrail(knight.player, 1), ITEMS.iron_sword).equipment.weapon?.id === "iron_sword", "guardian can equip a sword");
 assert(applyEquip(knight.player, ITEMS.hand_axe).equipment.weapon?.id === knight.player.equipment.weapon?.id, "guardian cannot equip an axe");
-assert(applyEquip(knight.player, ITEMS.mace).equipment.weapon?.id === "mace", "guardian can equip a mace");
+assert(applyEquip(onTrail(knight.player, 2), ITEMS.mace).equipment.weapon?.id === "mace", "guardian can equip a mace");
 assert(applyEquip(onTrail(archer.player, 1), ITEMS.training_spear).equipment.weapon?.id === "training_spear", "archer can equip a spear");
 assert(applyEquip(berserker.player, ITEMS.brass_shield).equipment.shield == null, "berserker still cannot equip a shield");
 
@@ -192,7 +192,7 @@ assert(
 );
 
 const guardianCreated = createInitialState("knight", true, "pt", "guardian");
-assert(guardianCreated.player.equipment.weapon?.weaponFamily === "club", "new guardian characters start with a club", guardianCreated.player.equipment.weapon?.id);
+assert(guardianCreated.player.equipment.weapon === null && guardianCreated.player.equipment.shield !== null, "new guardian characters start with a shield and no weapon", guardianCreated.player.equipment.weapon?.id);
 assert(
   !switchClass(berserker, "knight", "guardian", "pt", false).ok,
   "berserker cannot switch into guardian when the test flag is off",
@@ -207,12 +207,12 @@ const strippedGuardian = unequipIllegalWeapon(
   },
   knight.depot,
 );
-assert(strippedGuardian.player.equipment.weapon?.weaponFamily === "club", "reload-style cleanup re-equips a club for guardian");
+assert(strippedGuardian.player.equipment.weapon === null && strippedGuardian.player.equipment.shield !== null, "reload-style cleanup leaves the shield alone in hand");
 assert(
   strippedGuardian.player.inventory.some((entry) => entry.item.id === "hand_axe"),
   "guardian axe returns to the backpack",
 );
-assert(ensureGuardianClub({ ...knight.player, equipment: { ...knight.player.equipment, weapon: null }, equippedWeapon: null }).equipment.weapon?.weaponFamily === "club", "guardian with no weapon receives a starter club");
+assert(ensureGuardianClub(onTrail({ ...knight.player, equipment: { ...knight.player.equipment, weapon: null }, equippedWeapon: null }, 2)).equipment.weapon?.weaponFamily === "club", "guardian with no weapon receives a starter club");
 
 const doomed: GameState = {
   ...knight,

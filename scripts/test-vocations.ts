@@ -91,7 +91,7 @@ for (const vocation of vocations) {
     assert(state.player.vocation === vocation, `${vocation}/${branch} keeps vocation`);
     assert(state.player.branch === branch, `${vocation}/${branch} keeps branch`);
     assert(
-      state.player.equippedWeapon?.id === BRANCHES[branch].starterWeapon.id,
+      (branch === "guardian" ? state.player.equippedWeapon === null && state.player.equipment.shield !== null : state.player.equippedWeapon?.id === BRANCHES[branch].starterWeapon.id),
       `${vocation}/${branch} equips the branch starter weapon`,
       state.player.equippedWeapon?.id,
     );

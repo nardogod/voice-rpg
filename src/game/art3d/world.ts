@@ -36,7 +36,7 @@ export class World3 {
   /** Under the friend the player has chosen. */
   private readonly mate = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.57, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#5af0a0", transparent: true, opacity: 0.95, depthWrite: false }));
   /** Everybody whose blessings show. */
-  folk: { key: string; x: number; y: number; auras: readonly Buff[]; shine?: number; glory?: number; face?: number }[] = [];
+  folk: { key: string; x: number; y: number; auras: readonly Buff[]; shine?: number; glory?: number; face?: number; tint?: string; bash?: boolean }[] = [];
   mateAt: { x: number; y: number } | null = null;
   /** The turn: it fills while the arm gets ready for the next blow. */
   private readonly turn = new THREE.Mesh(new THREE.RingGeometry(0.57, 0.67, 48, 1, Math.PI / 2, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd060", transparent: true, opacity: 0.95, depthWrite: false }));
@@ -258,7 +258,7 @@ export class World3 {
     const seen = new Set(this.folk.map(({ key }) => key));
     for (const key of magic.folk.keys()) if (!seen.has(key)) magic.folk.delete(key);
     // The same object stays with everybody, because what lies under their feet walks along with it.
-    for (const { key, x, y, auras, shine, glory, face } of this.folk) { const known = magic.folk.get(key); if (known) Object.assign(known, { x, z: y, auras: new Set(auras), shine, glory, face }); else magic.folk.set(key, { x, z: y, auras: new Set(auras), shine, glory, face }); }
+    for (const { key, x, y, auras, shine, glory, face, tint, bash } of this.folk) { const known = magic.folk.get(key); if (known) Object.assign(known, { x, z: y, auras: new Set(auras), shine, glory, face, tint, bash }); else magic.folk.set(key, { x, z: y, auras: new Set(auras), shine, glory, face, tint, bash }); }
     magic.show(fresh);
     magic.step(state, dt, this.renderer.domElement.width / lens.w);
     const bright = [...magic.lights].sort((a, b) => b.power * (b.until - wall) - a.power * (a.until - wall));

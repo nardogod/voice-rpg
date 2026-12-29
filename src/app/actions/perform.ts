@@ -8,7 +8,7 @@ import { isCityZone } from "../../game/helpers";
 import { playBlockedSfx } from "../../game/audio/sfx";
 import type { GameAction, GameState, MapMonster } from "../../game/types";
 import { recoverGrave, refuse, respawn, switchVocation, pickPerk, putTraits, pickAwakening } from "./character";
-import { aim, atPeace, buySpecial, writeSpecial, wearSpecial, castArt, chaseMode, guardMode, rankArt, resetArts, castOther, kite, letGo, setArts } from "./battle";
+import { aim, greatState, manaShield, autoMana, atPeace, buySpecial, writeSpecial, wearSpecial, castArt, chaseMode, guardMode, rankArt, resetArts, castOther, kite, letGo, setArts } from "./battle";
 import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
 import { equip, unequip, useItem } from "./gear";
@@ -111,6 +111,12 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return wearSpecial(ctx, action.id);
     case "art_reset":
       return resetArts(ctx);
+    case "veil":
+      return manaShield(ctx);
+    case "surge":
+      return greatState(ctx);
+    case "auto_mana":
+      return autoMana(ctx);
     case "chase_mode":
       return chaseMode(ctx);
     case "guard_mode":

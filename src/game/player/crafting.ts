@@ -1,3 +1,4 @@
+import { shieldTrail } from "../combat/shieldArm";
 import { shortOf, stavesOf } from "../content/twins";
 import { canCarry, overweightMessage } from "./capacity";
 import { goldFromStacks, spendGoldValue } from "./coins";
@@ -379,6 +380,7 @@ export function craftableUpgrade(player: PlayerState): ItemDef | null {
     const trail = player.progress.arts?.[0] ?? 0;
     if (item.kind === "weapon" && (player.branch === "hunter" ? Boolean(item.short) !== (trail === 2) : player.branch === "naturalist" && Boolean(item.beast) !== (trail === 1))) return false;
     if (item.beast && player.equipment.weapon?.beast && item.beast !== player.equipment.weapon.beast) return false;
+    if (item.kind === "weapon" && shieldTrail(player)) return false;
     if (item.kind === "weapon") return (item.attack ?? 0) > (player.equipment.weapon?.attack ?? 0);
     if (item.kind === "amulet") return (item.power ?? 0) > (player.equipment.amulet?.power ?? 0);
     if (item.kind === "ring") return (item.defBonus ?? 0) + (item.power ?? 0) > (player.equippedRing?.defBonus ?? 0) + (player.equippedRing?.atkBonus ?? 0) + (player.equippedRing?.power ?? 0);
@@ -388,6 +390,6 @@ export function craftableUpgrade(player: PlayerState): ItemDef | null {
   };
   // The weapon is what every spell leans on: it goes first.
   const could = recipesFor(player).reverse().filter((row) => canCraft(player, row) && better(ITEMS[row.itemId]));
-  const entry = could.find((row) => ITEMS[row.itemId].kind === "weapon") ?? could[0];
+  const entry = could.find((row) => ITEMS[row.itemId].kind === (shieldTrail(player) ? "shield" : "weapon")) ?? could[0];
   return entry ? ITEMS[entry.itemId] : null;
 }

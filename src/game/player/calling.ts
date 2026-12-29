@@ -9,13 +9,13 @@ import type { BranchId, Lang, PerkKind, PlayerState, WeaponFamily } from "../typ
  */
 type Progress = Pick<PlayerState, "level" | "branch" | "progress">;
 export const TRAIL_NAMES: Record<BranchId, Record<Lang, [string, string, string]>> = {
-  guardian: { pt: ["Escudo", "Espada", "Clava"], en: ["Shield", "Sword", "Club"] },
+  guardian: { pt: ["Escudo", "Espada Arcana", "Clava"], en: ["Shield", "Arcane Sword", "Club"] },
   berserker: { pt: ["Machado", "Espadão", "Duas Armas"], en: ["Axe", "Greatsword", "Two Weapons"] },
   elemental: { pt: ["Fogo", "Raio", "Gelo"], en: ["Fire", "Lightning", "Ice"] },
   curse: { pt: ["Praga", "Pacto", "Espectro"], en: ["Plague", "Pact", "Spectre"] },
   classic: { pt: ["Luz", "Proteção", "Julgamento"], en: ["Light", "Protection", "Judgement"] },
   naturalist: { pt: ["Espinhos", "Metamorfose", "Invocação"], en: ["Thorns", "Metamorphosis", "Summoning"] },
-  assassin: { pt: ["Veneno", "Sombra", "Lâminas"], en: ["Poison", "Shadow", "Blades"] },
+  assassin: { pt: ["Veneno", "Sombra", "Duelista"], en: ["Poison", "Shadow", "Duelist"] },
   hunter: { pt: ["Precisão", "Armadilha", "Tempestade"], en: ["Precision", "Trap", "Tempest"] },
 };
 /** What each trail holds in its hands, the first one being its own. */

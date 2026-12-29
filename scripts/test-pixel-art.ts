@@ -44,7 +44,7 @@ for (const item of Object.values(ITEMS)) {
 }
 assert(invisible.length === 0, "every wearable item shows on the character in all four directions", invisible);
 
-const gear = createInitialState("knight", true, "pt", "guardian").player.equipment;
+const gear = { ...createInitialState("knight", true, "pt", "guardian").player.equipment, weapon: ITEMS.club };
 for (const facing of directions) {
   assert(
     look(gear, facing, "stepA") !== look(gear, facing, "idle"),

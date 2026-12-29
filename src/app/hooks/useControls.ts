@@ -55,6 +55,8 @@ export function useControls(app: State & Actions & Walking & Windows) {
           q: () => drink("healHp"),
           e: () => drink("healMana"),
           f: () => runAction({ type: "chase_mode" }),
+          u: () => runAction({ type: "surge" }),
+          y: () => { if (player.branch === "curse") runAction({ type: "veil" }); },
           g: () => runAction({ type: "guard_mode" }),
           t: () => runAction({ type: "use_item", itemQuery: "torch" }),
           // The same key closes the window it opened.

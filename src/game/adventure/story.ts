@@ -1,3 +1,5 @@
+import { shieldTrail } from "../combat/shieldArm";
+import { SURGES, SURGE_FORCE, SURGE_ITEMS, SURGE_QUESTS, SURGE_SECONDS, echoFor } from "../content/surges";
 import { trainCalling } from "../player/calling";
 import { pieceFor } from "../player/prizes";
 import { REALMS, payAt } from "../content/realms";
@@ -34,6 +36,8 @@ export interface QuestItemDef {
   name: string;
   namePt: string;
   visual: ItemVisual;
+  /** Counted by victories in the great state of the calling. */
+  echo?: boolean;
   /** Monsters that carry it, and the chance of each one doing so. */
   from?: { monsters: string[]; chance: number };
 }
@@ -42,6 +46,7 @@ const look = (shape: ItemVisual["shape"], primary: string, secondary: string, ac
 
 const SHAPES: ItemVisual["shape"][] = ["gem", "scroll", "tusk", "eye", "potion", "seal"];
 export const QUEST_ITEMS: Record<string, QuestItemDef> = {
+  ...SURGE_ITEMS,
   // Of the seven realms (content/realms.ts): the more it takes, the oftener it falls.
   ...Object.fromEntries(REALMS.flatMap(({ quests, palette }) => quests.flatMap(({ items }) => items.map(({ id, names, from, need }, i): [string, QuestItemDef] => [id, { name: names[1], namePt: names[0], visual: look(SHAPES[(id.length + i) % SHAPES.length], ...palette[i % 2]), from: { monsters: from, chance: need === 1 ? 1 : 0.6 } }])))),
   rat_tail: { name: "Rat Tail", namePt: "Rabo de Rato", visual: look("tail", "#d99a92", "#8c7566", "#f0c0b8"), from: { monsters: ["rat"], chance: 0.8 } },
@@ -109,7 +114,7 @@ const ARM_OF: Record<BranchId, WeaponFamily> = { guardian: "club", berserker: "s
 const armFor = (player: PlayerState): WeaponFamily => { const trail = player.progress.arts?.[0] ?? 0; return player.branch === "guardian" && trail === 1 ? "sword" : player.branch === "berserker" && trail === 0 ? "axe" : ARM_OF[player.branch]; };
 /** What a quest hands to this character: its items, and gear cut for the class. */
 export function rewardItems(player: PlayerState, quest: QuestDef): Record<string, number> {
-  const gifts = (quest.reward.gear ?? []).map((kind) => (kind === "weapon" ? WAYFARER_ARMS[armFor(player)][0] : WAYFARER[makesOf(player)[0]][kind]));
+  const gifts = (quest.reward.gear ?? []).map((kind) => (kind === "weapon" && shieldTrail(player) ? "rib_shield" : kind === "weapon" ? WAYFARER_ARMS[armFor(player)][0] : WAYFARER[makesOf(player)[0]][kind]));
   // Work that brings nothing of its own brings a piece for the calling, of the level of the quest.
   const unique = quest.reward.art || gifts.length > 0 || Object.keys(quest.reward.items ?? {}).some((id) => ITEMS[id].kind !== "consumable");
   const piece = unique || quest.level < 4 ? null : pieceFor(player, quest.level, QUESTS.indexOf(quest));
@@ -129,6 +134,9 @@ export interface QuestDef {
   items: Record<string, number>;
   /** Kinds of creature with at least five kills in the bestiary. */
   study?: number;
+  /** Only for one calling, and the degree of the great state it opens (content/surges.ts). */
+  branch?: BranchId;
+  surge?: number;
   /** Something that has to be done in the world itself (`progress.secrets`). */
   secret?: string;
   /** Doing this counts as having brought everything. */
@@ -590,6 +598,10 @@ const SMALL_TALK: Record<NpcId, Text> = {
   ...(Object.fromEntries(Object.entries(SHOPS).map(([id, shop]) => [id, shop.says])) as Record<ShopId, Text>),
 };
 
+QUESTS.push(...SURGE_QUESTS);
+/** Whether this errand is for this character at all. */
+export const isFor = (player: Pick<PlayerState, "branch">, quest: QuestDef): boolean => !quest.branch || quest.branch === player.branch;
+
 export const questById = (id: string): QuestDef | undefined => QUESTS.find((quest) => quest.id === id);
 export const receiverOf = (quest: QuestDef): NpcId => quest.receiver ?? quest.giver;
 const npcById = (id: NpcId): NpcDef => NPCS.find((npc) => npc.id === id)!;
@@ -607,7 +619,7 @@ export function questStatus(player: PlayerState, quest: QuestDef): QuestStatus {
     const complete = done(quest.or) || (Object.entries(quest.items).every(([id, qty]) => (questItems[id] ?? 0) >= qty) && studied(player) >= (quest.study ?? 0) && (!quest.secret || done(quest.secret)));
     return complete ? "ready" : "active";
   }
-  return player.level < quest.level || (quest.after && story[quest.after] !== "done") ? "locked" : "offer";
+  return !isFor(player, quest) || player.level < quest.level || (quest.after && story[quest.after] !== "done") ? "locked" : "offer";
 }
 
 /** Everything a quest counts, with how much of it is done. */
@@ -663,6 +675,12 @@ export function questDrops(player: PlayerState, templateId: string, lang: Lang, 
     lines.push(`+1 ${got.line}`);
   }
   return { player, lines };
+}
+
+/** A victory in the great state, over somebody worth the trouble. */
+export function echoDrop(player: PlayerState, level: number, lang: Lang): { player: PlayerState; line: string } | null {
+  const id = echoFor(player.branch, player.progress.story);
+  return id && level >= player.level - 6 && wantedItems(player).has(id) ? collect(player, id, lang) : null;
 }
 
 /** Spots this character can see and pick up right now. */
@@ -800,7 +818,7 @@ export const questGold = (quest: QuestDef): number => Math.round((quest.reward.g
 export function rewardText(quest: QuestDef, lang: Lang, player: PlayerState): string {
   const pt = lang === "pt";
   const items = Object.entries(rewardItems(player, quest)).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
-  return [`${questGold(quest)}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : [])].join(" · ");
+  return [`${questGold(quest)}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : []), ...(quest.surge ? [`${SURGES[quest.branch!].name[lang]} ${quest.surge}/3 (+${Math.round(SURGE_FORCE[quest.surge] * 100)}% ${pt ? "de dano por" : "damage for"} ${SURGE_SECONDS[quest.surge]} s)`] : [])].join(" · ");
 }
 
 export function applyQuestAction(player: PlayerState, action: QuestAction, lang: Lang): { ok: boolean; player: PlayerState; message: string } {

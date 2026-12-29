@@ -5,12 +5,12 @@ import type { GiftDots } from "./gifts";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
 import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
-import type { GameState, PlayerState } from "../types";
+import type { DamageElement, GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
 export interface Wound { until: number; next: number; each: number; color: string }
 export type Ail = "slow" | "weak" | "mark" | "stun" | "root" | "blind" | "fear" | "guard";
-export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison of an assassin. */ doses?: number;
+export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison of an assassin, or charges of plague; and until when a full one does not spill again. */ doses?: number; spill?: number; /** How grown the spell was that left them. */ sting?: number;
   /** Cracks, charges or cold left by the ways of the trails, until when they last, and until when it stands firm against more. */
   laid?: number;
   laidUntil?: number;
@@ -38,9 +38,9 @@ export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison o
   /** Until then no ally fools it again. */
   wise?: number;
 }
-export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next" | "might" | "aegis" | "flow";
+export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next" | "might" | "aegis" | "flow" | "dodge" | /** The great state of the calling (content/surges.ts). */ "surge" | /** The Mana Shield, for those who look. */ "veil";
 /** The long ones: they outlive a fight, a door and a journey, but not a death. */
-export const LASTING: Buff[] = ["might", "aegis", "flow"];
+export const LASTING: Buff[] = ["might", "aegis", "flow", "surge"];
 export type Curse = "root" | "mute" | "sap" | "slow";
 export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number; /** Laid by a friend: only to be looked at. */ far?: boolean }
 export interface Pet { id: string; art: string; look: string; x: number; y: number; step: number; blow: number; west?: boolean; /** It stays until this is gone. */ hp: number; maxHp: number; /** Still growing: it bites softer. */ young?: boolean; /** Its last bite: when and where. */ bit?: { at: number; x: number; y: number }; /** Until then its next bite is a leap, and twice as strong. */ leap?: number; /** Bites so far, for the third one of an alpha. */ bites?: number; /** A reflection goes back to its mirror at this time, and stayed this long in all. Beasts and ghosts have none. */ until?: number; span?: number }
@@ -88,7 +88,18 @@ export interface Battle {
   coming: Coming[];
   pets: Pet[];
   /** The body the character has taken. */
-  form?: { id: FormId; until: number; /** Stronger by this much, for the marks it was paid with. */ more?: number };
+  form?: { id: FormId; until: number; /** Stronger by this much, for the marks it was paid with. */ more?: number; /** The spell that called it, and the share of the mana it takes each second. */ art?: string; keep?: number };
+  /** The Mana Shield is up; and until then a broken one cannot be raised. */
+  veil?: boolean;
+  veilRest?: number;
+  /** How full the gauge of the great state is, from 0 to 100. */
+  sp?: number;
+  /** The element left on an arcane blade, and how many blows it still has. */
+  blade?: { element: DamageElement; color: string; n: number };
+  /** After a dodge, the next blow until then is a critical. */
+  riposte?: number;
+  /** When the next bottle of mana may be drunk by itself. */
+  sipMana?: number;
   /** Bites in a row in the body of a beast, and the last tile walked on. */
   bites?: number;
   walk?: { x: number; y: number; at: number };
@@ -173,6 +184,6 @@ export function withAid(battle: Battle, aid: AidKind | null, now: number, second
   return { ...battle, buffs: { ...battle.buffs, [buff]: Math.max(battle.buffs[buff] ?? 0, now + long * 1000) } };
 }
 /** What shows around the body: the names of everything at work on it. */
-export const blessingsOf = (battle: Battle, now: number): Buff[] => (["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow"] as const).filter((buff) => lasts(battle.buffs[buff], now));
+export const blessingsOf = (battle: Battle, now: number): Buff[] => (["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow", "surge", "veil"] as const).filter((buff) => (buff === "veil" ? battle.veil === true : lasts(battle.buffs[buff], now)));
 /** A monster that has just noticed the player. */
 export const fresh = (now: number): Mind => ({ mad: now + 9000, step: now + 250, blow: now + 900, trick: now + 3500 });

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { SpellIcon } from "../art/spellIcons";
 import { FORMS } from "../battle/arts";
 import { inTheDark, nightHunt } from "../player/night";
+import { SURGES } from "../content/surges";
+import { keepOf } from "../battle/engine";
 import { battleOf } from "../battle/state";
 import type { GameState, Lang } from "../types";
 
@@ -13,16 +15,21 @@ const rows = (list: Row[], now: number): Buff[] => list.flatMap(([id, until, ico
 
 /** Everything working on the character right now, with the seconds left. */
 export function buffsOf(game: GameState, now = Date.now()): Buff[] {
-  const { buffs: b, curses: c, dot, form } = battleOf(game);
+  const { buffs: b, curses: c, dot, form, veil, blade } = battleOf(game);
+  const cost = (keep: number) => Math.max(1, Math.round(game.player.maxMana * keepOf(game.player, keep)));
   const light = game.player.light;
   return [
     ...rows([
-      ["form", form?.until, "grove_beast", form ? `Forma: ${FORMS[form.id].names.pt}` : "", form ? `Form: ${FORMS[form.id].names.en}` : ""],
+      ["surge", b.surge, SURGES[game.player.branch].icon, SURGES[game.player.branch].name.pt, SURGES[game.player.branch].name.en],
+      ["form", form && form.until < now + 9e8 ? form.until : undefined, "grove_beast", form ? `Forma: ${FORMS[form.id].names.pt}` : "", form ? `Form: ${FORMS[form.id].names.en}` : ""],
       ["might", b.might, "glory", "Força: 20% mais dano", "Strength: 20% more damage"], ["aegis", b.aegis, "bastion", "Defesa: 20% menos dano", "Defence: 20% less damage"], ["flow", b.flow, "renew", "A vida volta aos poucos", "Health keeps coming back"],
       ["shield", b.shield, "guard", "Proteção", "Guard"], ["reflect", b.reflect, "mirror_wall", "Devolve dano", "Reflects damage"], ["rage", b.rage, "battle_cry", "Dano maior", "More damage"],
       ["haste", b.haste, "quick_hands", "Mais rápido", "Faster"], ["undying", b.undying, "last_breath", "Não morre", "Cannot die"], ["regen", b.regen, "renew", "Regeneração", "Regeneration"],
-      ["hide", b.hide, "vanish", "Escondido", "Hidden"], ["next", b.next, "steady_aim", "Próximo golpe forte", "Next blow is heavy"],
+      ["dodge", b.dodge, "quick_hands", "Esquiva", "Dodging"], ["hide", b.hide, "vanish", "Escondido", "Hidden"], ["next", b.next, "steady_aim", "Próximo golpe forte", "Next blow is heavy"],
     ], now),
+    ...(form?.keep ? [{ id: "shape", icon: "grove_beast", pt: `${FORMS[form.id].names.pt}: gasta ${cost(form.keep)} de mana por segundo. Acaba quando a mana acabar`, en: `${FORMS[form.id].names.en}: takes ${cost(form.keep)} mana a second. It ends when the mana does`, left: `-${cost(form.keep)}` }] : []),
+    ...(veil ? [{ id: "veil", icon: "ward", pt: "Escudo de Mana: a mana paga 75% de cada golpe", en: "Mana Shield: mana pays for 75% of each blow", left: "MP" }] : []),
+    ...(blade && blade.n > 0 ? [{ id: "blade", icon: "holy_strike", pt: `Lâmina encantada: ${blade.n} golpes`, en: `Enchanted blade: ${blade.n} blows`, left: String(blade.n) }] : []),
     ...(inTheDark(game.player, now) ? [{ id: "dark", icon: "blind", pt: "No escuro: você bate 30% menos e sofre 25% mais. Acenda uma tocha ou use Utevo Lux", en: "In the dark: you hit 30% less and take 25% more. Light a torch or cast Utevo Lux", left: "!", bad: true }] : []),
     ...(nightHunt(game.player, now) ? [{ id: "night", icon: "vanish", pt: "Noite: monstros 20% mais fortes, e valem 35% mais XP", en: "Night: monsters 20% stronger, and worth 35% more XP", left: "XP+" }] : []),
     ...(light && light.until > now ? [{ id: "light", icon: "utevo_lux", pt: "Luz", en: "Light", left: `${Math.ceil((light.until - now) / 60_000)}m` }] : []),
@@ -37,10 +44,11 @@ export function buffsOf(game: GameState, now = Date.now()): Buff[] {
 export function foeBuffsOf(game: GameState, now = Date.now()): Buff[] {
   const mind = game.activeMonsterUid ? battleOf(game).foes[game.activeMonsterUid] : undefined;
   if (!mind) return [];
-  return rows([
-    ["dot", mind.dot?.until, "bleed", "Ferida aberta", "Open wound"], ["stun", mind.stun, "blind", "Atordoado", "Stunned"], ["root", mind.root, "snare", "Preso", "Rooted"], ["slow", mind.slow, "frostbite", "Lento", "Slowed"],
+  const charged = mind.dot && mind.dot.until > now && mind.doses ? [{ id: "charges", icon: "poison", pt: `${mind.doses} cargas`, en: `${mind.doses} charges`, left: `×${mind.doses}` }] : [];
+  return [...charged, ...rows([
+    ["dot", charged.length > 0 ? undefined : mind.dot?.until, "bleed", "Ferida aberta", "Open wound"], ["stun", mind.stun, "blind", "Atordoado", "Stunned"], ["root", mind.root, "snare", "Preso", "Rooted"], ["slow", mind.slow, "frostbite", "Lento", "Slowed"],
     ["weak", mind.weak, "hex", "Bate mais fraco", "Hits softer"], ["mark", mind.mark, "prey_mark", "Sofre mais dano", "Takes more damage"], ["blind", mind.blind, "blind", "Cego", "Blind"], ["fear", mind.fear, "vanish", "Com medo", "Afraid"],
-  ], now);
+  ], now)];
 }
 
 /** Over the corners of the map: the character's on the left, the monster's on the right. A tap shows the names. */

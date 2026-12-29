@@ -1,3 +1,4 @@
+import { armInHand } from "../combat/shieldArm";
 import { gearResist, gearStats, spellPowerBonus } from "../combat/stats";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
 import { forgeLevel } from "../player/progress";
@@ -76,20 +77,8 @@ export const vitaShare = (player: PlayerState, art: { fx: { heal?: number } }): 
 const USUAL: Record<"magic" | "blade" | "club", number[]> = {
   magic: [4.5, 12, 19, 28, 37, 41, 45, 50, 54.5, 78.5, 101.7, 131.7, 161], blade: [9, 13, 22, 28, 36.5, 40, 44, 49, 53.5, 77, 99.8, 129.3, 158], club: [4, 6.5, 9, 12, 16, 18.5, 20, 22.5, 24.5, 35.3, 45.7, 59.2, 72.4],
 };
-const arms = new WeakMap<ItemDef, ItemDef>();
-/** A shield as the weapon of who fights with nothing else: as heavy as a club of its own level. */
-function shieldArm(shield: ItemDef): ItemDef {
-  let arm = arms.get(shield);
-  if (!arm) {
-    // The first shields ask for no level: how thick they are says how good they are.
-    const weight = between(USUAL.club, Math.max(shield.minLevel ?? 1, Math.min(8, (shield.defense ?? shield.defBonus ?? 1) - 1)));
-    arm = { ...shield, kind: "weapon", weaponFamily: "club", minDmg: weight * 0.85, maxDmg: weight * 1.15, range: 1 };
-    arms.set(shield, arm);
-  }
-  return arm;
-}
 /** What the character strikes with: the weapon in hand, or the shield. */
-export const armOf = (player: PlayerState): ItemDef | null => (wayOf(player)?.id === "counter" && player.equipment.shield ? shieldArm(player.equipment.shield) : player.equippedWeapon ?? null);
+export const armOf = armInHand;
 
 /** The club stuns, weakens and cracks the guard, and whoever holds it hardly bleeds: its blows are the price of it. */
 const CLUB_ARM = 0.76;
@@ -103,7 +92,7 @@ export function unitOf(player: PlayerState): number {
     const ratio = Math.min(2, Math.max(0.3, strength / (between(DRESSED[player.branch], player.level) + (player.branch === "guardian" && weapon?.weaponFamily === "sword" ? between(USUAL.blade, player.level) - between(USUAL.club, player.level) : 0))));
     // A guardian with a sword hits for more than one with a club, and still for less than whoever lives by it.
     const way = wayOf(player)?.id;
-    const guard = way === "oath" ? 0.85 : way === "stagger" ? CLUB_ARM : 1;
+    const guard = way === "arcane" ? 0.85 : way === "stagger" ? CLUB_ARM : 1;
     unit = guard * (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
     strengths.set(player, unit);
   }

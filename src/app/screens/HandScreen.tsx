@@ -1,3 +1,4 @@
+import { inHand } from "../../game/combat/shieldArm";
 import { forceOf, standing, trailName } from "../../game/player/calling";
 import { nearestTarget } from "../../game/battle/engine";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -161,7 +162,7 @@ function Arc({ app }: { app: App }) {
   const node = !player.run && nodeNear(player);
   // A monster right there goes before the tree behind it.
   const beside = game.monsters.some((m) => m.uid === nearestTarget(game) && Math.hypot(m.x - player.x, m.y - player.y) < 3.6);
-  const blade = player.equipment.weapon ? <ItemIcon item={player.equipment.weapon} size={42} /> : <SkillIcon skillId="sword" size={42} />;
+  const blade = inHand(player) ? <ItemIcon item={inHand(player)!} size={42} /> : <SkillIcon skillId="sword" size={42} />;
   const main: { icon: ReactNode; text: string; go: () => void } = player.dead ? { icon: <HandIcon id="swap" />, text: pt ? "Reviver" : "Respawn", go: () => runAction({ type: "respawn" }) }
     : player.dig ? { icon: <HandIcon id="hand" />, text: pt ? "Golpe" : "Strike", go: () => runAction({ type: "strike" }) }
     : inFight || activeMonster || beside ? { icon: blade, text: pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim", near: true }) }
@@ -171,6 +172,8 @@ function Arc({ app }: { app: App }) {
     : node ? { icon: <HandIcon id="hand" />, text: pt ? "Coletar" : "Gather", go: () => runAction({ type: "gather" }) }
     : { icon: blade, text: pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim", near: true }) };
   const [hp, mp] = [faceOf("tool:hp"), faceOf("tool:mp")];
+  // The great state shows itself when it is ready, whatever page is open.
+  const surge = player.level >= 10 ? faceOf("tool:surge") : null;
   return (
     <div className="hand-arc" data-testid="hand-arc">
       {shown.map((entry, i) => {
@@ -193,6 +196,7 @@ function Arc({ app }: { app: App }) {
       <Thumb className={`arc-main${activeMonster ? " is-fight" : ""}`} testid="hand-main" label={main.text} onTap={main.go}>{main.icon}<small>{main.text}</small></Thumb>
       {activeMonster && !player.dead ? <Thumb className="arc-page arc-next" testid="hand-next" label={pt ? "Trocar de alvo" : "Next target"} onTap={() => runAction({ type: "aim", next: true })}><HandIcon id="target" /><small>{pt ? "Trocar" : "Next"}</small></Thumb> : null}
       <Thumb className={`arc-page${page ? " is-on" : ""}`} testid="hand-page" label={pt ? "Outros botões" : "Other buttons"} onTap={() => { setPage(1 - page); setHeld(null); }}><HandIcon id="swap" /></Thumb>
+      {surge?.wanted || surge?.on ? <Thumb className={`arc-sip arc-surge${surge.on ? " is-on" : ""}`} testid="hand-surge" label={surge.name} onTap={() => surge.use(false)} style={{ right: u(420) }}>{surge.icon}<small>{surge.on ? surge.note : "Super"}</small></Thumb> : null}
       {[hp, mp].map((face, i) => face ? (
         <Thumb key={i} className={`arc-sip${face.dim ? " is-dry" : ""}`} testid={i ? "hand-mp" : "hand-hp"} label={face.name} onTap={() => face.use(false)} style={{ right: u(i ? 312 : 366) }}>
           {face.icon}{(face.share ?? 0) > 0 ? <i style={{ height: `${Math.min(1, face.share!) * 100}%` }} /> : null}<small>{face.note}</small>

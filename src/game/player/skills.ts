@@ -1,3 +1,4 @@
+import { shieldTrail } from "../combat/shieldArm";
 import type { ItemDef, Lang, PlayerState, SkillId, SkillProgress, SkillsState, VocationId } from "../types";
 
 export const SKILL_IDS: SkillId[] = ["sword", "axe", "club", "distance", "shielding", "magic"];
@@ -113,11 +114,13 @@ export function trainSkill(
   };
 }
 
+/** What this character learns by striking: the kind of weapon in hand, or the shield of who fights with one. */
+export const armSkill = (player: PlayerState): SkillId | null => (shieldTrail(player) && player.equipment?.shield ? "shielding" : weaponSkillId(player.equippedWeapon ?? player.equipment?.weapon));
 export function trainWeaponSkill(
   player: PlayerState,
   lang: Lang,
 ): { player: PlayerState; messages: string[]; advanced: boolean } {
-  const skill = weaponSkillId(player.equippedWeapon ?? player.equipment.weapon);
+  const skill = armSkill(player);
   if (!skill) return { player, messages: [], advanced: false };
   return trainSkill(player, skill, 1, lang);
 }
@@ -144,7 +147,7 @@ function skillsOf(player: PlayerState): SkillsState {
 }
 
 export function meleeSkillBonus(player: PlayerState): number {
-  const skill = weaponSkillId(player.equipment.weapon);
+  const skill = armSkill(player);
   if (!skill || skill === "distance") return 0;
   return Math.max(0, skillsOf(player)[skill].level - 10);
 }

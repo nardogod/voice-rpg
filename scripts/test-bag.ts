@@ -37,12 +37,12 @@ for (const branch of BRANCH_IDS) {
 }
 
 const born = start("berserker").player;
-const knight = { ...born, progress: { ...born.progress, arts: [2] }, inventory: [...born.inventory, { item: ITEMS.iron_sword, qty: 1 }] };
+const knight = { ...born, equippedWeapon: ITEMS.club, equipment: { ...born.equipment, weapon: ITEMS.club }, progress: { ...born.progress, arts: [2] }, inventory: [...born.inventory, { item: ITEMS.iron_sword, qty: 1 }] };
 const total = owned(knight);
 const weight = carriedWeight(knight);
 const swapped = applyEquip(knight, ITEMS.iron_sword);
 assert(inventoryQty(swapped.inventory, "iron_sword") === 0, "equipping takes the item out of the bag");
-assert(inventoryQty(swapped.inventory, knight.equipment.weapon!.id) === 1, "the weapon it replaces goes back to the bag");
+assert(inventoryQty(swapped.inventory, knight.equipment.weapon!.id) === inventoryQty(knight.inventory, knight.equipment.weapon!.id) + 1, "the weapon it replaces goes back to the bag");
 assert(owned(swapped) === total && carriedWeight(swapped) === weight, "swapping neither creates nor loses anything", [total, owned(swapped)]);
 assert(applyEquip(swapped, ITEMS.iron_sword) === swapped, "equipping what is already worn changes nothing");
 const bare = applyUnequip(swapped, "weapon");
@@ -53,8 +53,8 @@ assert(ringed.equippedRing?.id === "dwarf_ring" && inventoryQty(ringed.inventory
 assert(carriedWeight(ringed) === carriedWeight({ ...knight, inventory: addInventoryItem(knight.inventory, ITEMS.dwarf_ring, 2) }), "both copies still weigh");
 
 const town = start("guardian");
-const wornId = town.player.equipment.weapon!.id;
-assert(depositToDepot(town, "club", 1, "pt").message.includes("está equipado"), "worn gear cannot be deposited");
+const wornId = town.player.equipment.shield!.id;
+assert(depositToDepot(town, wornId, 1, "pt").message.includes("está equipado"), "worn gear cannot be deposited");
 const emptied = depositAllToDepot(town, "pt").state;
 assert(emptied.player.inventory.length === 0 && wornItems(emptied.player).length === wornItems(town.player).length, "deposit all empties the bag and leaves worn gear on");
 assert(!applyJourneyAction(town.player, { type: "sell", itemId: wornId }, "pt").ok, "worn gear cannot be sold");
