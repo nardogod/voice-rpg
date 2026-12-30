@@ -5,7 +5,7 @@ import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
-import { RANK_COST, RANK_OPENS } from "../src/game/battle/arts.ts";
+import { spellReached } from "../src/game/battle/practice.ts";
 import { BREEDS, KINDS } from "../src/game/battle/breeds.ts";
 import { BEAST_IDS, shortOf, stavesOf } from "../src/game/content/twins.ts";
 import type { BranchId, Direction, GameState, ItemDef, MapMonster } from "../src/game/types.ts";
@@ -33,7 +33,7 @@ export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (
 const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Object.values(ITEMS).filter((item) => is(item) && (item.minLevel ?? 1) <= level).sort((a, b) => (b.maxDmg ?? 0) - (a.maxDmg ?? 0))[0]?.id ?? "wild_staff";
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
-export interface Result { won: boolean; seconds: number; left: number; felled: number }
+export interface Result { won: boolean; seconds: number; left: number; felled: number; /** How often each spell was cast. */ casts: Record<string, number> }
 export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { /** On the wild side of the sea. */ past = false, /** In a dungeon, where the grades say how hard it is. */ hall = false, moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
   const FIELD = past ? FAR_FIELD : HOME_FIELD;
   let state = (seed * 2654435761) >>> 0;
@@ -65,11 +65,9 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const { shield: held } = player.equipment;
   if (bare) player.equipment = { ...player.equipment, head: null, armor: null, legs: null, boots: null, shield: held };
   // Points and skills as somebody of that level has them.
-  const ranks: Record<string, number> = {};
-  let points = level - 1;
-  const order = [0, 1, 8, 4, 5, 2, 3, 6, 7].map((slot) => (slot === 8 ? "vita" : `${branch}_${slot}${picks[0]}`));
-  for (const top of [3, 5, ...[6, 7, 8, 9, 10].filter((rank) => level >= RANK_OPENS[rank - 1])]) for (const id of order) while ((ranks[id] ?? 1) < top && points >= RANK_COST[ranks[id] ?? 1]) { points -= RANK_COST[ranks[id] ?? 1]; ranks[id] = (ranks[id] ?? 1) + 1; }
-  player.progress = { ...player.progress, arts: picks, ranks, ...(branch === "naturalist" ? { breeds: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, BREEDS[kind].filter((breed) => breed.level <= level).length - 1)])) } : {}), ...grown };
+  // Every spell in steady use is as high as whoever casts it.
+  const spells = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((slot) => [`${branch}_${slot}${picks[0]}`, spellReached(level)]).concat([["vita", spellReached(level)]]));
+  player.progress = { ...player.progress, arts: picks, spells, ...(branch === "naturalist" ? { breeds: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, BREEDS[kind].filter((breed) => breed.level <= level).length - 1)])) } : {}), ...grown };
   const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
   player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };
   if (magicLevel) player.skills.magic = { level: magicLevel, tries: 0 };
@@ -86,12 +84,14 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const start = now;
   // Bottles of mana are on a clock of their own.
   let gulpAt = 0;
+  const casts: Record<string, number> = {};
+  let readied: Record<string, number> = {};
   while (now - start < limit * 1000) {
     now += 100;
-    s = pulse(s, now, env).state;
-    if (s.player.dead) return { won: false, seconds: (now - start) / 1000, left: 0, felled };
+    const was = readied; s = pulse(s, now, env).state; readied = battleOf(s).ready; for (const id in readied) if ((readied[id] ?? 0) > now && readied[id] !== was[id]) casts[id] = (casts[id] ?? 0) + 1;
+    if (s.player.dead) return { won: false, seconds: (now - start) / 1000, left: 0, felled, casts };
     const alive = s.monsters.filter((m) => !m.uid.includes("~"));
-    if (alive.length === 0) return { won: true, seconds: (now - start) / 1000, left: s.player.hp / s.player.maxHp, felled };
+    if (alive.length === 0) return { won: true, seconds: (now - start) / 1000, left: s.player.hp / s.player.maxHp, felled, casts };
     if (Math.floor(now / 100) % 3) continue; // Nobody presses ten keys a second.
     if (idle) { if (battleOf(s).chase !== s.activeMonsterUid || !s.monsters.some((m) => m.uid === s.activeMonsterUid)) s = aimAt(s, alive[0].uid, now, env).state; continue; }
     const p = s.player;
@@ -153,6 +153,6 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     if (process.env.SAY && choose && b.breath <= now) console.log(((now - start) / 1000).toFixed(1), choose.name, Math.round((p.mana / p.maxMana) * 100), b.form?.id, b.way?.n);
     if (choose && b.breath <= now) { s = cast(s, choose.id, now, env).state; }
   }
-  return { won: false, seconds: limit, left: s.player.hp / s.player.maxHp, felled };
+  return { won: false, seconds: limit, left: s.player.hp / s.player.maxHp, felled, casts };
 }
 export const usual = (level: number): string[] => Object.values(MONSTERS).filter((m) => !m.boss && m.level === level && !m.id.startsWith("echo_")).map((m) => m.id);

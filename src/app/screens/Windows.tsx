@@ -1,3 +1,4 @@
+import { wayToQuest } from "../../game/adventure/guide";
 import { SHOPS } from "../../game/content/shops";
 import type { ChangeEvent } from "react";
 import { claimHunt, startHunt } from "../../game/adventure/dungeons";
@@ -43,6 +44,7 @@ export function Windows({ app }: { app: App }) {
           onTab={openJourney}
           onClose={closeJourney}
           onAction={(action) => setJourneyNotice(runAction(action))}
+          onHunt={() => { const way = wayToQuest(game.player, game.monsters); if (way && walkTo(way.target.x, way.target.y)) closeJourney(); else setJourneyNotice(lang === "pt" ? "Não há caminho até lá agora. Saia da luta ou da masmorra e tente de novo." : "There is no way there now. Leave the fight or the dungeon and try again."); }}
         />
       ) : null}
       {talkTo ? (
@@ -112,9 +114,7 @@ export function Windows({ app }: { app: App }) {
           onArts={(picks) => setSkillsNotice(runAction({ type: "set_arts", picks }))}
           onSpecial={(id, how) => setSkillsNotice(runAction({ type: `special_${how}`, id }))}
           onEvolve={(kind) => setSkillsNotice(runAction({ type: "evolve", kind }))}
-          onRank={(id) => setSkillsNotice(runAction({ type: "art_rank", id }))}
           onRead={(itemQuery) => setSkillsNotice(runAction({ type: "use_item", itemQuery }))}
-          onReset={() => setSkillsNotice(runAction({ type: "art_reset" }))}
           onLearn={(spell) => {
             const result = tryLearnSpell(gameRef.current, spell.id, lang);
             gameRef.current = result.state;

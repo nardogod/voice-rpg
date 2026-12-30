@@ -24,10 +24,10 @@
   .game-main { position: absolute; bottom: 8px; left: calc(50% - var(--bar) / 2); width: var(--bar); --bar: 572px; display: flex; flex-direction: column; gap: 5px; }
   .game-main > * { z-index: 6; }
   .action-bar { justify-content: space-between; }
-  .corner-map { position: absolute; z-index: 6; top: 48px; right: 12px; width: 216px; display: grid; gap: 6px; }
+  .corner-map { position: absolute; z-index: 6; top: 48px; right: 12px; width: 216px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .corner-talk { position: absolute; z-index: 6; left: 12px; bottom: 8px; width: min(340px, calc(50vw - 302px)); display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
   .corner-talk > * { pointer-events: auto; }
-  .corner-target { position: fixed; top: 48px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 500px)); display: grid; gap: 6px; justify-items: center; pointer-events: none; }
+  .corner-target { position: fixed; top: 48px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 500px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; justify-items: center; pointer-events: none; }
   .corner-target > * { pointer-events: auto; }
   .game-side-left { position: absolute; z-index: 7; right: 12px; bottom: 8px; width: 292px; max-height: calc(100dvh - 296px); display: flex; flex-direction: column; gap: 5px; animation: rise-in 0.14s ease-out; }
   .game-side-left.is-shut { display: none; }

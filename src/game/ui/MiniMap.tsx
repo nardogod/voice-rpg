@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { SHOPS } from "../content/shops";
 import { signIcon } from "../art/signs";
 import { keep, keptNumber } from "./mapZoom";
-import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isFar, isKeep, isTurned } from "../content/data";
+import { MAP_W, NPCS, WORLD_H, floorBounds, isDeep, isFar, isTurned } from "../content/data";
 import { inSight } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
-import { questPrey, wayToQuest } from "../adventure/guide";
+import { guideWay, questPrey } from "../adventure/guide";
 import { isGone, npcMark, visibleSpots } from "../adventure/story";
 import { fogOver } from "../art/fog";
 import { isSeen } from "../adventure/explore";
@@ -68,7 +68,8 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     const prey = questPrey(player, quests);
     for (const m of monsters) if (m.hp > 0 && inSight(m.x, m.y, player.x, player.y)) dot(m.x, m.y, prey.get(m.templateId) === "quest" ? "#ffb52e" : "#ff5252", prey.get(m.templateId) === "quest" ? 6 : 4);
     // The end of the way, held at the border while it is out of sight.
-    const goal = isKeep(player.y) ? null : under ? wayToQuest(player, monsters)?.path.at(-1) : wayToQuest(player, monsters)?.target;
+    const way = guideWay(player, monsters, game.profileId ?? "");
+    const goal = under ? way?.path.at(-1) : way?.target;
     if (goal) dot(Math.max(left, Math.min(left + SPAN_X - 1, goal.x)), Math.max(top, Math.min(top + SPAN_Y - 1, goal.y)), "#ffb52e", 10);
     for (const peer of peers) if (!under || inSight(peer.x, peer.y, player.x, player.y)) dot(peer.x, peer.y, "#5ad0ff", 6);
     dot(player.x, player.y, "#ffd84a", 8);

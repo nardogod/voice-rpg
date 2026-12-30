@@ -16,7 +16,7 @@ import { isNews, isSpent, stoneDoorOpen, thingAt } from "../adventure/mysteries"
 import { THINGS, type Thing } from "../content/mysteries";
 import { carcassNear, lyingOf } from "../player/carcass";
 import { homeOf } from "../adventure/home";
-import { questPrey, wayToQuest, type Way } from "../adventure/guide";
+import { guideWay, questPrey, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
@@ -896,15 +896,6 @@ function drawQuestMark(ctx: CanvasRenderingContext2D, x: number, y: number, now:
   }
 }
 
-let way: { at: number; key: string; way: Way | null } | null = null;
-/** The way is worked out again after each step, or twice a second. */
-function questWay(state: GameState, now: number): Way | null {
-  const { player } = state;
-  const key = `${player.x},${player.y},${player.progress.follow},${state.profileId}`;
-  if (!way || way.key !== key || now - way.at > 500 || now < way.at) way = { at: now, key, way: wayToQuest(player, state.monsters) };
-  return way.way;
-}
-
 /** Beside the character, an arrow turned to where the road goes; farther on, the place it leads to. */
 function drawQuestWay(ctx: CanvasRenderingContext2D, from: Shift, { path, steps, exit }: Way, onTarget: boolean, now: number): void {
   if (path.length === 0 && steps === 0) return;
@@ -1255,7 +1246,7 @@ export function renderWorld(
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
   if (state.effects.webTicks > 0 && state.activeMonsterUid) drawAura(ctx, "web", snap(playerAt.x * TILE_PX), snap(playerAt.y * TILE_PX), now);
-  const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
+  const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : guideWay(state.player, state.monsters, state.profileId ?? "");
   if (quest) drawQuestWay(ctx, playerAt, quest, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   const overlayNow = Date.now();
   for (const { peer, at } of peersAt) {
@@ -1516,7 +1507,7 @@ export function renderDeep(
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));
   }
   for (const { pet, at: spot } of petsAt) { const at = flat(spot); const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)]; drawPetBar(ctx, px, Math.min(py, py + 26 - world.highOf(pet.id) * petSize(state.player, pet.look) * TILE_PX) - 8, pet, breedOf(state.player, pet.look)?.color); }
-  const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : questWay(state, now);
+  const quest = state.activeMonsterUid || state.player.run || state.player.dead || state.hunt ? null : guideWay(state.player, state.monsters, state.profileId ?? "");
   if (quest) drawQuestWay(ctx, flat(playerAt), { ...quest, path: quest.path.map(lying), exit: quest.exit && lying(quest.exit) }, monstersAt.some(({ m }) => m.x === quest.target.x && m.y === quest.target.y) || people.some((npc) => npc.x === quest.target.x && npc.y === quest.target.y), now);
   for (const { peer, at } of peersAt) {
     const spot = flat(at);

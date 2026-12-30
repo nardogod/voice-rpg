@@ -1,10 +1,11 @@
 import { callingLevel } from "../player/calling";
 import { beastBar, parentOf } from "./beastArts";
+import { practised, rankAt, spellStanding } from "./practice";
 import type { Act } from "./acts";
 import type { GiftDots } from "./gifts";
 import { wayOf, type Way } from "./ways";
 import type { AidKind } from "../content/partySpells";
-import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, RANK_COST, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
+import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, SOLD_SLOT, VITA, grown, opensAt, trailArts, variantOf, vitaOf, type Art, type Form, type FormId } from "./arts";
 import type { DamageElement, GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
@@ -129,8 +130,9 @@ export const lasts = (moment: number | undefined, now: number): boolean => momen
 
 /** The trail the character follows: 0, 1 or 2. */
 export const trailOf = (player: PlayerState): number => player.progress?.arts?.[0] ?? 0;
-export const rankOf = (player: PlayerState, id: string): number => Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[parentOf(id) ?? id] ?? 1));
-/** A spell as this character casts it, with the points put into it. */
+/** How far a spell has grown, from 1 to 10: by use for those of the trail and Vita, by rewriting for the others. */
+export const rankOf = (player: PlayerState, id: string): number => (player.progress?.spells && practised(id) ? rankAt(spellStanding(player, id).level) : Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[parentOf(id) ?? id] ?? 1)));
+/** A spell as this character casts it, with what its use has made of it. */
 export const artFor = (player: PlayerState, id: string): Art => grown(id === "vita" ? vitaOf(player.branch) : ARTS[id], rankOf(player, id));
 /** The first three places of each trail come with the calling; the others are written or bought (player/scribe.ts). */
 const GIVEN = [0, 4, 1];
@@ -155,12 +157,6 @@ export function withSpecial(player: PlayerState, id: string): PlayerState {
 export const canCast = (player: PlayerState, id: string): boolean => [...kit(player), ...specials(player)].some((art) => art?.id === id);
 /** The body the character is in now, if it is not its own. */
 export const formOf = (battle: Battle, now: number): Form | null => (battle.form && battle.form.until > now ? FORMS[battle.form.id] : null);
-/** One point a level from the second on. What was put into another trail is waiting there and does not count. */
-export function artPoints(player: PlayerState): { all: number; spent: number; left: number } {
-  const all = Math.max(0, player.level - 1);
-  const spent = [...trailArts(player.branch, trailOf(player)), VITA].reduce((sum, art) => sum + RANK_COST.slice(0, rankOf(player, art.id)).reduce<number>((a, b) => a + b, 0), 0);
-  return { all, spent, left: Math.max(0, all - spent) };
-}
 /** Behind the shield: more blows are stopped, one's own are softer, and the shield is learned three times as fast. */
 export const guarding = (player: PlayerState): boolean => player.progress?.guard === true && Boolean(player.equipment?.shield);
 /** The row of marks over the character: how many are lit, for the way of its trail (ways.ts). */

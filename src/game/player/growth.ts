@@ -104,7 +104,7 @@ export function levelRoad(player: PlayerState, lang: Lang): { each: string; step
   const pt = lang === "pt";
   const g = BRANCH_GROWTH[player.branch];
   return {
-    each: `+${g.hp} HP, +${g.mp} MP, +${g.atk} ATK, +${g.def} DEF, +${g.mag} MAG, +${g.arq} ARQ, +${g.cap} ${pt ? "de peso" : "capacity"}${pt ? " e 1 ponto de magia" : " and 1 spell point"}`,
+    each: `+${g.hp} HP, +${g.mp} MP, +${g.atk} ATK, +${g.def} DEF, +${g.mag} MAG, +${g.arq} ARQ, +${g.cap} ${pt ? "de peso" : "capacity"}`,
     steps: gather([...trailArts(player.branch, trailOf(player)), VITA].map((art) => [opensAt(art), { icon: { art: art.id }, text: knowsArt(player, art) ? art.name : `${art.name} (${pt ? "crie em Magias" : "make it in Spells"})` }])),
   };
 }

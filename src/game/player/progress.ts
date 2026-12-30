@@ -4,6 +4,7 @@ import { MAX_LEVEL } from "../content/config";
 import { advanceDaily, dailyPay, dailyText, sanitizeDaily } from "./daily";
 import { DEPTHS, LORDS } from "../content/depths";
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
+import { sanitizeSpells } from "../battle/practice";
 import { sanitizeTraits } from "./traits";
 import { sanitizeAwake } from "./awaken";
 import { sanitizeGround } from "./ground";
@@ -14,7 +15,7 @@ import { sanitizeSecrets } from "../adventure/mysteries";
 import { sanitizePortal } from "../adventure/portal";
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
 import { canCarry, overweightMessage, tryAddItem } from "./capacity";
-import { CRAFT_IDS, MAX_QUALITY, craftItem, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
+import { CRAFT_IDS, MAX_QUALITY, craftMany, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
 import { HIDE_LEVELS, LINES, LINE_IDS, TIERS, TIER_NEEDS, lineOf, tierOf } from "../content/tiers";
 import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
@@ -311,6 +312,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.recallAt ? { recallAt: count(source.recallAt, Date.now()) } : {}),
     ...(["fire", "lightning", "ice"].includes(source.path ?? "") ? { path: source.path } : {}),
     ...sanitizeArts(source),
+    ...(sanitizeSpells(source.spells) ? { spells: sanitizeSpells(source.spells) } : {}),
     ...sanitizeSpecials(source),
     ...filled("reagents", pick(source.reagents, isReagentName, 99)),
     ...(source.shielded === true ? { shielded: true } : {}),
@@ -635,7 +637,7 @@ export function applyJourneyAction(
     const paid = addGoldValue({ ...player, inventory: player.inventory.filter(({ item }) => !isSpoil(item)) }, gold);
     return { ok: true, player: paid, message: pt ? `Vendeu ${qty} ${qty === 1 ? "espólio" : "espólios"} por ${gold}g.` : `Sold ${qty} ${qty === 1 ? "spoil" : "spoils"} for ${gold}g.` };
   }
-  if (action.type === "craft") return craftItem(player, action.itemId, lang);
+  if (action.type === "craft") return craftMany(player, action.itemId, action.times ?? 1, lang);
   if (action.type === "refine") return refine(player, action.material ?? null, action.all === true, lang);
   if (action.type === "tool") return makeTool(player, action.trade, lang);
   if (action.type === "wings") return makeWings(player, wingsFor(player), isCityZone(player.x, player.y), lang);
@@ -673,14 +675,15 @@ export function applyJourneyAction(
     };
   }
   if (sellableQty(player, item) <= 0) return fail(`Você não tem ${name} livre para vender.`, `You have no spare ${name} to sell.`);
-  const price = sellPrice(item);
+  const sold = action.type === "shop_sell" && action.all ? sellableQty(player, item) : 1;
+  const price = sellPrice(item) * sold;
   const inventory = player.inventory
-    .map((entry) => (entry.item.id === item.id ? { ...entry, qty: entry.qty - 1 } : entry))
+    .map((entry) => (entry.item.id === item.id ? { ...entry, qty: entry.qty - sold } : entry))
     .filter((entry) => entry.qty > 0);
   return {
     ok: true,
     player: addGoldValue({ ...player, inventory }, price),
-    message: pt ? `Vendeu ${name} por ${price}g.` : `Sold ${name} for ${price}g.`,
+    message: pt ? `Vendeu ${name}${sold > 1 ? ` x${sold}` : ""} por ${price}g.` : `Sold ${name}${sold > 1 ? ` x${sold}` : ""} for ${price}g.`,
   };
 }
 

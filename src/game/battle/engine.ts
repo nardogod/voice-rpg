@@ -20,6 +20,7 @@ import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { FORMS, ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type FormId, type GiftKind } from "./arts";
 import { GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf, beastUnit } from "./might";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../content/surges";
+import { BITE_WORTH, castWorth, practise, rootOf } from "./practice";
 import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { CRIT, holdOf, missingArm, OFF_HAND, wayOf, type Grip, type WayId } from "./ways";
 import { stunChance } from "../combat/vocations";
@@ -140,6 +141,17 @@ class Round {
   get p(): PlayerState { return this.s.player; }
   hero(change: Partial<PlayerState>): void { this.s.player = { ...this.s.player, ...change }; }
   tell(event: Happening): void { this.out.push(event); }
+  /** A use of a spell teaches it. */
+  learn(id: string, worth: number): void {
+    const { player, level } = practise(this.p, id, worth);
+    this.s.player = player;
+    if (level === null) return;
+    const { name } = ARTS[rootOf(id)];
+    const pt = this.env.lang === "pt";
+    this.number(player, `${name} ${level}`, "#ffe08a");
+    this.tell({ kind: "log", tone: "system", text: pt ? `${name} subiu para o nível ${level}.` : `${name} rose to level ${level}.` });
+    this.tell({ kind: "sound", what: "skill" });
+  }
   number(at: Spot, text: string | number, color: string, splat?: Splat): void { this.tell({ kind: "number", x: at.x, y: at.y, text: String(text), color, ...(splat ? { splat } : {}) }); }
   get(uid: string | undefined | null): MapMonster | undefined { return uid ? this.s.monsters.find((m) => m.uid === uid) : undefined; }
   set(uid: string, change: Partial<MapMonster>): void {
@@ -682,6 +694,8 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   r.s.player = trained.player;
   for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
   if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
+  // Only what is done in a fight, or for a friend, teaches anything.
+  if (needsFoe(art) || gift || Object.keys(b.foes).length > 0) r.learn(artId, castWorth(ARTS[artId]));
   const drop = placed && (art.shape === "rain" || art.shape === "zone") && !fx.follow ? within(r, placed, art.shape === "rain" || fx.aim ? 7.5 : 4.5) : undefined;
   const look: Spot | undefined = gift ? friend : drop ?? placed ?? foe;
   if (look) r.hero({ facing: turnOf(player, look) });
@@ -1267,6 +1281,7 @@ function runPet(r: Round, pet: Pet): void {
     const fed = pet.young || (r.peak > 0 && r.p.branch === "naturalist") || r.pay(keepOf(r.p, PET_KEEP * (r.p.branch === "naturalist" ? 1 : 0.5)));
     if (!fed && pet.bites === 0) r.number(pet, r.env.lang === "pt" ? "sem mana" : "no mana", "#7ab8ff");
     r.strike(foe.uid, art, bite * (fed ? 1 : 0.5));
+    if (!pet.young) r.learn(pet.art, BITE_WORTH);
     const bitten = r.get(foe.uid) ? r.b.foes[foe.uid] : undefined;
     if (bitten) {
       if (does("bleed")) bitten.dot = { until: now + 3200, next: bitten.dot?.next ?? now + 1000, each: Math.max(bitten.dot?.each ?? 0, beastUnit(r.p) * 0.12), color: "#ff6a5a" };

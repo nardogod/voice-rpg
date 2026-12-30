@@ -17,7 +17,7 @@ export function ActionBar({ app }: { app: App }) {
   const [binding, setBinding] = useState(false);
   const [note, setNote] = useState("");
   const [over, setOver] = useState<number | null>(null);
-  const { faceOf, points } = useFaces(app);
+  const { faceOf } = useFaces(app);
 
   /** The page of one spell, in the window of all of them. */
   const openArt = (id: string) => {
@@ -122,7 +122,7 @@ export function ActionBar({ app }: { app: App }) {
       <div className="bar-rows">{slots.map(slotButton)}</div>
       <div className="bar-end">
         <button type="button" className="btn btn-compact" data-testid="art-book" title={pt ? "Trilha de magias (K)" : "Trail of spells (K)"} onClick={() => app.openSkills("spells")}>
-          <SpellIcon spellId="inner_well" size={22} /><span>{pt ? "Magias" : "Spells"}</span>{points > 0 ? <b>{points}</b> : null}
+          <SpellIcon spellId="inner_well" size={22} /><span>{pt ? "Magias" : "Spells"}</span>
         </button>
         <button type="button" className={`btn btn-compact${editing ? " is-active" : ""}`} data-testid="bar-edit" title={pt ? "Mudar a ordem e as teclas" : "Change the order and the keys"} onClick={() => (editing ? stop() : setEditing(true))}>
           <span>{editing ? (pt ? "Pronto" : "Done") : pt ? "Organizar" : "Arrange"}</span>{!editing && out.length > 0 ? <b title={pt ? "Fora da barra" : "Off the bar"}>+{out.length}</b> : null}

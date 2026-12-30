@@ -14,7 +14,7 @@ import { BREATH, VEIL_REST } from "../../game/battle/engine";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../../game/content/surges";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
-import { artPoints, battleOf, lasts, guarding, rankOf } from "../../game/battle/state";
+import { battleOf, lasts, guarding, rankOf } from "../../game/battle/state";
 import { TAUNT_MANA_COST } from "../../game/combat/coop";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
@@ -46,7 +46,6 @@ export function useFaces(app: App) {
   const [, tick] = useState(0);
   const now = Date.now();
   const { ready, breath, wanted, sip } = battleOf(game);
-  const points = artPoints(player).left;
 
   const running = lasts(battleOf(game).buffs.surge, now) || (battleOf(game).veilRest ?? 0) > now || breath > now || sip > now || Object.values(ready).some((at) => at > now);
   useEffect(() => {
@@ -131,5 +130,5 @@ export function useFaces(app: App) {
     return { name: wordsFor(lamp, pt), icon: <SpellIcon spellId={id} size={36} />, note: left ? `${left} min` : `${lamp.manaCost} MP`, on: left > 0, dim: player.mana < lamp.manaCost, hint: [pt ? "Ilumina em volta de você." : "Lights the ground around you."], use: () => { unlockAudio(); runAction({ type: "spell", spell: lamp }); } };
   };
 
-  return { faceOf, points };
+  return { faceOf };
 }

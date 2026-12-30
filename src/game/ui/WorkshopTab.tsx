@@ -4,7 +4,7 @@ import { ITEMS } from "../content/data";
 import { LINES, LINE_IDS, TIER_NEEDS, TOOLS, TOOL_HIDE, TOOL_SPEED } from "../content/tiers";
 import { goldFromStacks } from "../player/coins";
 import {
-  CRAFTS, CRAFT_IDS, REFINE_XP, canCraft, canMakeTool, canRefine, craftSkill, hasQuality, nextTool, qualityOdds, recipesFor, refining, salvage, toolName, toolTier,
+  CRAFTS, CRAFT_IDS, REFINE_XP, canCraft, craftTimes, canMakeTool, canRefine, craftSkill, hasQuality, nextTool, qualityOdds, recipesFor, refining, salvage, toolName, toolTier, type Recipe,
 } from "../player/crafting";
 import { TRADES, tradeSkill } from "../player/gathering";
 import { ownedMaterial } from "../player/materials";
@@ -34,6 +34,28 @@ export function Price({ player, lang, cost }: { player: PlayerState; lang: Lang;
   );
 }
 
+/** How many times to make it: one at a time with the buttons, by hand, or all there is material for. */
+function Batch({ entry, most, times, lang, onTimes, onOk, onCancel }: { entry: Recipe; most: number; times: number; lang: Lang; onTimes: (times: number) => void; onOk: (times: number) => void; onCancel: () => void }) {
+  const pt = lang === "pt";
+  const set = (value: number) => onTimes(Math.max(1, Math.min(most, Math.floor(value) || 1)));
+  return (
+    <form className="batch" data-testid="batch" ref={(form) => { if (form && !form.dataset.shown) { form.dataset.shown = "1"; form.scrollIntoView({ block: "nearest" }); } }} onSubmit={(event) => { event.preventDefault(); onOk(times); }}>
+      <span>{pt ? `Quantas vezes? (até ${most})` : `How many times? (up to ${most})`}</span>
+      <span className="batch-row">
+        <button type="button" className="btn btn-compact" aria-label={pt ? "Menos" : "Less"} disabled={times <= 1} onClick={() => set(times - 1)}>−</button>
+        <input type="number" inputMode="numeric" min={1} max={most} value={times} data-testid="batch-times" aria-label={pt ? "Quantidade" : "Quantity"} autoFocus onFocus={(event) => event.target.select()} onKeyDown={(event) => event.stopPropagation()} onChange={(event) => set(Number(event.target.value))} />
+        <button type="button" className="btn btn-compact" aria-label={pt ? "Mais" : "More"} data-testid="batch-more" disabled={times >= most} onClick={() => set(times + 1)}>+</button>
+        <button type="button" className="btn btn-compact" data-testid="batch-most" onClick={() => set(most)}>{pt ? "Máximo" : "Most"}</button>
+      </span>
+      <span className="journey-reward">{pt ? "Faz" : "Makes"} {entry.qty * times} · {entry.gold * times}g{(Object.entries(entry.materials) as [MaterialId, number][]).map(([id, qty]) => ` · ${qty * times} ${MATERIALS[id][pt ? "namePt" : "name"]}`).join("")} · +{entry.xp * times} XP</span>
+      <span className="batch-row">
+        <button type="submit" className="btn btn-primary btn-compact" data-testid="batch-ok">OK</button>
+        <button type="button" className="btn btn-compact" onClick={onCancel}>{pt ? "Cancelar" : "Cancel"}</button>
+      </span>
+    </form>
+  );
+}
+
 type Bench = "refine" | "make" | "books" | "wings" | "tools" | "apart";
 const BENCHES: { id: Bench; pt: string; en: string }[] = [
   { id: "make", pt: "Peças", en: "Pieces" },
@@ -50,6 +72,7 @@ export const startAt: { craft: CraftId | null } = { craft: null };
 export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { player: PlayerState; lang: Lang; inVillage: boolean; stats: (item: ItemDef) => string; onAction: (action: GameAction) => void }) {
   const pt = lang === "pt";
   const [bench, setBench] = useState<Bench>("make");
+  const [batch, setBatch] = useState<{ id: string; times: number } | null>(null);
   const recipes = recipesFor(player);
   const mine = new Set(recipes.map((entry) => entry.craft));
   const [craft, setCraft] = useState<CraftId>(() => { const { craft: wanted } = startAt; startAt.craft = null; return wanted ?? recipes.find((entry) => ITEMS[entry.itemId].kind === "weapon")?.craft ?? "enchanting"; });
@@ -88,6 +111,9 @@ export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { play
         const item = ITEMS[entry.itemId];
         const far = craftSkill(player, entry.craft).level < entry.needs;
         const odds = qualityOdds(player, entry);
+        // Potions, scrolls and the like are wanted by the dozen; of a piece of armour one is enough.
+        const most = item.kind === "consumable" ? craftTimes(player, entry) : 0;
+        const many = most > 1;
         return row(
           `recipe-${item.id}`,
           <ItemIcon item={item} size={40} />,
@@ -98,9 +124,10 @@ export function WorkshopTab({ player, lang, inVillage, stats, onAction }: { play
               {item.minLevel ? (item.kind === "weapon" || item.kind === "shield") ? <span className={masteryBlock(player, item, lang) || player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Maestria em" : "Mastery in"} {trailName(player, lang)} {item.minLevel}</span> : <span className={player.level < item.minLevel ? "is-missing" : undefined}>{pt ? "Nível" : "Level"} {item.minLevel}</span> : null}
             </span>
             <Price player={player} lang={lang} cost={entry} />
+            {batch?.id === item.id && inVillage && most > 0 ? <Batch entry={entry} most={most} times={Math.min(batch.times, most)} lang={lang} onTimes={(times) => setBatch({ id: item.id, times })} onOk={(times) => { onAction({ type: "craft", itemId: item.id, times }); setBatch(null); }} onCancel={() => setBatch(null)} /> : null}
             {hasQuality(item) && !far ? <span className="journey-reward">★ {odds[2]}% · ★★ {odds[1]}% · ★★★ {odds[0]}%</span> : null}
           </>,
-          <button type="button" className="btn btn-primary btn-compact" data-testid={`craft-${item.id}`} disabled={!inVillage || !canCraft(player, entry)} onClick={() => onAction({ type: "craft", itemId: item.id })}>
+          batch?.id === item.id && many ? null : <button type="button" className="btn btn-primary btn-compact" data-testid={`craft-${item.id}`} disabled={!inVillage || !canCraft(player, entry)} onClick={() => (many ? setBatch({ id: item.id, times: 1 }) : onAction({ type: "craft", itemId: item.id }))}>
             {far ? `${pt ? "Nível" : "Level"} ${entry.needs}` : pt ? "Criar" : "Craft"}
             <small>+{entry.xp} XP</small>
           </button>,

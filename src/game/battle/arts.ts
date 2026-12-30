@@ -343,15 +343,12 @@ export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.09, 0.16
 /** The two spells of each trail that shake the screen. */
 export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7 || entry.slot >= SOLD_SLOT;
 
-// ---------------------------------------------------------------- the trail and its points
+// ---------------------------------------------------------------- the trail and how its spells grow
 
 /** The eight spells of a trail in the order of the bar. */
 export const trailArts = (branch: BranchId, trail: number): Art[] => PLACES.map((slot) => ARTS[`${branch}_${slot}${trail}`]);
-/** What each step of a spell costs in points: the last ones are dear, so nobody has everything. */
-export const RANK_COST = [0, 1, 1, 2, 2, 2, 2, 2, 2, 2] as const;
-/** The first five steps are open from the start; the others wait for the realms. */
-export const RANK_OPENS = [1, 1, 1, 1, 1, 33, 43, 53, 63, 73] as const;
-export const MAX_RANK = RANK_COST.length;
+/** The top of the scale a spell grows on: its hundredth level (practice.ts). */
+export const MAX_RANK = 10;
 export const LONG = ["might", "aegis", "flow"] as const;
 /** Seconds as people say them. */
 export function lengthText(seconds: number, lang: Lang): string {
@@ -362,7 +359,7 @@ export function lengthText(seconds: number, lang: Lang): string {
 /** What a spell does, with the times it has now. */
 export const textOf = (art: Art, lang: Lang): string => art.text[lang].replace(/\{(\w+)\}/g, (_, k: string) => lengthText((art.fx as Record<string, number>)[k] ?? 0, lang));
 const ranked = new Map<string, Art>();
-/** The same spell grown by its points: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
+/** The same spell grown by its use, whole ranks or parts of one: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
 export function grown(art: Art, rank: number): Art {
   if (rank <= 1) return art;
   const key = `${art.id}:${rank}:${art.wait}`;
@@ -373,7 +370,7 @@ export function grown(art: Art, rank: number): Art {
     const soon = Math.min(4, rank - 1);
     const fx: ArtEffects = { ...art.fx };
     for (const k of ["shield", "reflect", "rage", "haste", "undying", "regen", "hide", "dodge", "hold", "root", "stun", "blind", "heal", "dot", "lasts", "bond"] as const) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.07 * up) * 1000) / 1000;
-    // Blessings live by their length: each point put into them is half as long again.
+    // Blessings live by their length: each rank is half as long again.
     for (const k of LONG) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.5 * up));
     if (art.branch === "classic") for (const k of ["shield", "rage", "haste", "regen"] as const) if (fx[k]) fx[k] = Math.round(art.fx[k]! * (1 + 0.2 * up) * 10) / 10;
     const wide = ["cone", "around", "rain", "zone"].includes(art.shape) ? (rank >= 5 ? 0.8 : rank >= 3 ? 0.4 : 0) : 0;

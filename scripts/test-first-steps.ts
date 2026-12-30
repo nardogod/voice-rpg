@@ -33,7 +33,7 @@ for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const own = ownedEntries(p).find(({ item }) => item.id === arm)!.item;
   pass("forge", (s) => act({ ...s, level: 3, equippedWeapon: own, equipment: { ...s.equipment, weapon: own } }, { type: "forge", itemId: arm }));
   pass("tool", (s) => act(s, { type: "tool", trade: "skinning" }));
-  pass("spell", (s) => ({ ...s, progress: { ...s.progress, ranks: { [`${branch}_00`]: 2 } } }));
+  pass("spell", (s) => ({ ...s, progress: { ...s.progress, spells: { [`${branch}_00`]: 20 } } }));
   pass("task", (s) => act(s, { type: "contract_take", templateId: contractOffers(s)[0].templateId }));
   pass("tale", (s) => ({ ...s, progress: { ...s.progress, story: { ...s.progress.story, [QUESTS[0].id]: "active" } } }));
   check(firstStep(p) === null && p.progress.first === FIRST_STEPS.length, `${branch}: all nine steps, with what each one gave`);

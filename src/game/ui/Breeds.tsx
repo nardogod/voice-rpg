@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BREEDS, KINDS, breedAt, petBite, petLife, type Kind } from "../battle/breeds";
+import { BREEDS, KINDS, breedAt, callNeeds, petBite, petLife, type Kind } from "../battle/breeds";
 import { beastUnit, foeHide, spellForce } from "../battle/might";
 import { SPELL_WEIGHT, PET_WORK } from "../battle/engine";
 import { ARTS } from "../battle/arts";
@@ -23,7 +23,7 @@ export function Breeds({ player, lang, onEvolve }: { player: PlayerState; lang: 
   return (
     <div className="breeds" data-testid="breeds">
       <strong>{pt ? "Suas feras" : "Your beasts"}</strong>
-      <span className="muted">{pt ? "Com a magia no grau 5, a espécie evolui: nome, cor, vida, força e um poder novo. Ela guarda tudo o que já aprendeu." : "With the spell at rank 5 the kind evolves: name, coat, health, strength and a new power. It keeps all it has learned."}</span>
+      <span className="muted">{pt ? "Cada mordida faz subir a magia que chama a fera. No nível pedido, a espécie evolui: nome, cor, vida, força e um poder novo. Ela guarda tudo o que já aprendeu." : "Every bite raises the spell that calls the beast. At the level asked, the kind evolves: name, coat, health, strength and a new power. It keeps all it has learned."}</span>
       {KINDS.map((kind) => {
         const at = breedAt(player, kind);
         const now = BREEDS[kind][at];
@@ -49,7 +49,7 @@ export function Breeds({ player, lang, onEvolve }: { player: PlayerState; lang: 
                 </div>
                 <div className="breed-price">
                   {miss(ahead.level, `${pt ? "Nível" : "Level"} ${ahead.breed.level}`)}
-                  {miss(ahead.rank, `${ARTS[CALL[kind]].name} ${pt ? "ou" : "or"} ${ARTS[kind === "wolf" ? "naturalist_32" : "naturalist_72"].name}: ${pt ? "grau" : "rank"} 5`)}
+                  {miss(ahead.rank, `${ARTS[CALL[kind]].name} ${pt ? "ou" : "or"} ${ARTS[kind === "wolf" ? "naturalist_32" : "naturalist_72"].name}: ${pt ? "nível" : "level"} ${callNeeds(ahead.breed)}`)}
                   <span className={hasMaterials(player, ahead.breed.materials) && goldFromStacks(player.inventory) >= ahead.breed.gold ? "is-met" : "is-missing"}><PrizeRow title={pt ? "Custo" : "Cost"} prize={{ gold: ahead.breed.gold, materials: ahead.breed.materials }} lang={lang} /></span>
                   <button type="button" className="btn btn-primary btn-compact" data-testid={`evolve-${kind}`} disabled={!ahead.ready} onClick={() => onEvolve(kind)}>{pt ? "Evoluir" : "Evolve"}</button>
                 </div>

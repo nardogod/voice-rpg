@@ -372,6 +372,26 @@ export function craftItem(
   return { ok: true, player: trained.player, message: (pt ? `Você criou ${made}.` : `You crafted ${made}.`) + trained.line };
 }
 
+/** How many times in a row there is gold, material and room in the bag for it. */
+export function craftTimes(player: PlayerState, entry: Recipe): number {
+  if (!canCraft(player, entry)) return 0;
+  const piles = (Object.entries(entry.materials) as [MaterialId, number][]).filter(([, need]) => need > 0).map(([id, need]) => ownedMaterial(player, id) / need);
+  let times = Math.floor(Math.min(999, entry.gold > 0 ? goldFromStacks(player.inventory) / entry.gold : 999, ...piles));
+  while (times > 1 && !canCarry(player, ITEMS[entry.itemId], entry.qty * times)) times -= 1;
+  return times;
+}
+/** The same recipe over and over: it stops where something runs out, and what was made is kept. */
+export function craftMany(player: PlayerState, itemId: string, times: number, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
+  const entry = RECIPES.find((row) => row.itemId === itemId);
+  let result = craftItem(player, itemId, lang);
+  if (!result.ok || !entry || !(times > 1)) return result;
+  let made = 1;
+  for (; made < Math.min(999, Math.floor(times)); made += 1) { const next = craftItem(result.player, itemId, lang); if (!next.ok) break; result = next; }
+  const [before, { level }] = [craftSkill(player, entry.craft).level, craftSkill(result.player, entry.craft)];
+  const name = ITEMS[itemId][lang === "pt" ? "namePt" : "name"];
+  return { ok: true, player: result.player, message: `${lang === "pt" ? "Você criou" : "You crafted"} ${name} x${made * entry.qty}.${level > before ? (lang === "pt" ? ` ${CRAFTS[entry.craft].pt} subiu para ${level}!` : ` ${CRAFTS[entry.craft].en} is now ${level}!`) : ""}` };
+}
+
 /** A piece worth making now: affordable, wearable and better than what is worn in its place. */
 export function craftableUpgrade(player: PlayerState): ItemDef | null {
   const better = (item: ItemDef) => {

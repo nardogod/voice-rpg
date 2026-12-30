@@ -77,12 +77,17 @@ export { QUAD };
 export const SUNWARD = -1.16;
 
 export interface Live { tile: TileType; x: number; y: number }
-export interface Parcel { group: THREE.Group; /** Grass, which an old machine does without. */ lawn: THREE.Object3D[]; live: Live[]; fires: Live[]; wells: { x: number; y: number }[]; panes: THREE.Mesh[]; smokes: { x: number; y: number; z: number }[]; grim: boolean; drop: () => void }
+export interface Parcel { group: THREE.Group; /** The painted ground, to be handed to the graphics card ahead of time. */ sheets: readonly THREE.Texture[]; /** Grass, which an old machine does without. */ lawn: THREE.Object3D[]; live: Live[]; fires: Live[]; wells: { x: number; y: number }[]; panes: THREE.Mesh[]; smokes: { x: number; y: number; z: number }[]; grim: boolean; drop: () => void }
 
 const lava = liquid("lava");
 const honey = liquid("honey");
-/** One piece of the land, as wide as the classic screen: ground, cliffs, buildings and what grows on it. */
-export function parcel(col: number, row: number): Parcel {
+/** One piece of the land, all at once. */
+export function parcel(col: number, row: number): Parcel { const work = parcelInSteps(col, row); for (;;) { const step = work.next(); if (step.done) return step.value; } }
+/**
+ * One piece of the land, as wide as the classic screen: ground, cliffs, buildings and what grows on it. It stops for
+ * breath at every `yield`, so that the piece ahead can be made while one walks, without a frame that takes too long.
+ */
+export function* parcelInSteps(col: number, row: number): Generator<void, Parcel> {
   const group = new THREE.Group();
   const [left, top] = [col * VIEW_W, row * VIEW_H];
   const tile = seer(col, row);
@@ -147,8 +152,10 @@ export function parcel(col: number, row: number): Parcel {
       const up = roof && peak >= 0.2 ? 1.15 - 0.95 * Math.min(1, Math.max(0, (p[1] - 0.45) / 0.55)) : 1;
       col3.push(color.r * wide * up, color.g * wide * up, color.b * wide * up); kin.push(peak >= 0.2 ? ROCK : EARTH); }
   };
-  const grid = Array.from({ length: VIEW_H * N + 1 }, (_, j) => Array.from({ length: VIEW_W * N + 1 }, (_, i) => spot(i, j)));
+  const grid: P[][] = [];
+  for (let j = 0; j <= VIEW_H * N; j += 1) { grid.push(Array.from({ length: VIEW_W * N + 1 }, (_, i) => spot(i, j))); if (j % 4 === 3) yield; }
   for (let j = 0; j < VIEW_H * N; j += 1) for (let i = 0; i < VIEW_W * N; i += 1) {
+    if (i === 0 && j % 3 === 2) yield;
     const [a, b, c, d] = [grid[j][i], grid[j][i + 1], grid[j + 1][i], grid[j + 1][i + 1]];
     // The floor runs on under the rocks, so that they stand on it instead of being cut out of it.
     const dry = [a, b, c, d].map((_, k) => heights(i + (k % 2), j + (k > 1 ? 1 : 0)));
@@ -161,7 +168,9 @@ export function parcel(col: number, row: number): Parcel {
   }
   const owned: THREE.BufferGeometry[] = [];
   if (pos.length > 0) { const g = finish(pos, col3, kin); owned.push(g); const m = new THREE.Mesh(g, PAINT); m.receiveShadow = m.castShadow = true; group.add(m); }
+  yield;
   const floor = floorOf3(left, top, climate);
+  yield;
   if (level.length > 0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(level, 3));
@@ -189,6 +198,7 @@ export function parcel(col: number, row: number): Parcel {
   const stone = dye(beyond ? "#8a6ab8" : side, under || !hasSky(left + 9, top + 6) ? 4.2 : 2.6);
   const wood = beyond ? dye("#a888d0") : undefined;
   for (let y = top; y < top + VIEW_H; y += 1) for (let x = left; x < left + VIEW_W; x += 1) {
+    if (x === left && (y - top) % 3 === 0) yield;
     const t = tile(x, y);
     const [r, s] = [hash(x, y, 5), hash(x, y, 6)];
     const same = (i: number, j: number) => tile(x + i, y + j) === t;
@@ -270,9 +280,11 @@ export function parcel(col: number, row: number): Parcel {
       }
     }
   }
+  yield;
   const shape = plant(built, wet ? weather : grim ? sunbaked : undefined);
   if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
   const lit: THREE.Mesh[] = [];
+  yield;
   const windows = plant(glows);
   if (windows) { owned.push(windows); const m = new THREE.Mesh(windows, GLOW); lit.push(m); group.add(m); }
   if (wells.length > 0) for (const { x, y } of wells) { const g = new THREE.CylinderGeometry(0.86, 0.86, 0.04, 14); owned.push(g); const m = new THREE.Mesh(g, POND); m.position.set(x, 0.35, y); group.add(m); }
@@ -286,11 +298,15 @@ export function parcel(col: number, row: number): Parcel {
   const dark = footings(feet);
   if (dark) group.add(dark);
 
+  yield;
   const lawn = sow(grass, false, 0.05);
-  const many = [...sow(trees, true), ...lawn, ...put(puts, MODEL)];
+  yield;
+  const wood3 = sow(trees, true);
+  yield;
+  const many = [...wood3, ...lawn, ...put(puts, MODEL)];
   for (const mesh of many) group.add(mesh);
   return {
-    group, lawn, live, fires, wells, panes: lit, smokes, grim,
+    group, sheets: floor.sheets, lawn, live, fires, wells, panes: lit, smokes, grim,
     drop: () => { for (const g of owned) g.dispose(); for (const m of many) m.dispose(); for (const map of floor.sheets) map.dispose(); for (const m of [air, dark]) if (m) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); m.dispose(); } floor.dispose(); },
   };
 }

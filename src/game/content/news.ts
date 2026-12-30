@@ -5,6 +5,41 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-30-practice",
+    date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
+    title: { pt: "Magia sobe com o uso, até o nível 100", en: "Spells rise with use, up to level 100" },
+    groups: [
+      {
+        title: { pt: "Acabaram os pontos de magia", en: "No more spell points" },
+        lines: {
+          pt: ["Cada magia da trilha, e a Vita, tem nível próprio, de 1 a 100. Ele sobe sozinho quando você usa a magia na luta.", "Magia de espera longa aprende mais por uso. Nas invocações, cada mordida da fera conta.", "Acima do seu nível, a magia aprende um quarto. Quem usa tudo mantém as magias perto do próprio nível.", "Em Magias (K) você vê o nível, quantos usos faltam e o que muda."],
+          en: ["Each spell of the trail, and Vita, has a level of its own, from 1 to 100. It rises by itself when you use the spell in a fight.", "Spells with a long wait learn more from each use. For those that call beasts, every bite counts.", "Past your own level a spell learns a quarter. Whoever uses them all keeps them near their own level.", "Spells (K) shows the level, how many uses are left and what changes."],
+        },
+      },
+      {
+        title: { pt: "Rastrear um monstro", en: "Tracking a monster" },
+        lines: {
+          pt: ["No Bestiário ou na Caça, clique no monstro: a seta dourada leva até o mais próximo e ele fica marcado no mapa.", "O botão Ir até lá caminha sozinho, e para se alguém atacar. Clique de novo para deixar de rastrear."],
+          en: ["In the Bestiary or the Hunts, click a monster: the golden arrow leads to the nearest one, and it is marked on the map.", "Walk there goes by itself, and stops if somebody attacks. Click again to stop tracking."],
+        },
+      },
+      {
+        title: { pt: "Mercado, alquimia e tela", en: "Market, alchemy and screen" },
+        lines: {
+          pt: ["No Mercador, quando você tem mais de um do mesmo item, aparece o botão Todos, com o valor da pilha.", "Ao criar poções e outros consumíveis, você escolhe quantas vezes fazer e confirma com OK.", "O painel de objetivos não sai mais da tela no PC.", "Andar ficou mais leve: o caminho da seta e o terreno à frente são calculados aos poucos, e não de uma vez a cada passo."],
+          en: ["At the Merchant, with more than one of the same item there is an All button, with the worth of the pile.", "When making potions and other consumables you choose how many times and confirm with OK.", "The goal panel no longer runs off the screen on a computer.", "Walking is lighter: the way of the arrow and the land ahead are worked out little by little, not all at once at each step."],
+        },
+      },
+      {
+        title: { pt: "Quem já jogava", en: "For those already playing" },
+        lines: {
+          pt: ["Nenhuma magia ficou mais fraca. Grau 2 virou nível 12, grau 3 virou 23, grau 4 virou 34 e grau 5 virou 45.", "Magias com poucos pontos ganharam o nível de quem usou até aqui, calculado pela sua maestria na trilha e pela mana que você já gastou.", "Feras do Naturalista evoluem quando a magia chega ao nível pedido, e não mais no grau 5."],
+          en: ["No spell became weaker. Rank 2 became level 12, rank 3 became 23, rank 4 became 34 and rank 5 became 45.", "Spells with few points got the level of whoever had used them until now, worked out from your mastery of the trail and the mana you have spent.", "The beasts of the Naturalist evolve when the spell reaches the level asked, and no longer at rank 5."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-30-training",
     date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
     title: { pt: "Área de Treino, com barco de graça", en: "The Training Yard, and a free boat to it" },

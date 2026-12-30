@@ -658,6 +658,8 @@ export interface ProgressState {
   arts?: number[];
   /** How far each spell has grown, by its id. Every trail keeps its own. */
   ranks?: Record<string, number>;
+  /** What each spell has learned from being cast, by its id (battle/practice.ts). */
+  spells?: Record<string, number>;
   /** Spells of no trail: those the character has, and the one on each of the two keys. */
   owned?: string[];
   /** Spells of the trails this character has made or bought, besides the first three. Without it everything is known: characters from before the craft. */
@@ -717,7 +719,7 @@ export type JourneyAction =
   | { type: "contract_take"; templateId: string }
   | { type: "contract_drop" }
   | { type: "forge"; itemId: string }
-  | { type: "craft"; itemId: string }
+  | { type: "craft"; itemId: string; /** How many times, one after the other. */ times?: number }
   /** Refines one material, or everything that can be refined when none is named. */
   | { type: "refine"; material?: MaterialId; all?: boolean }
   | { type: "tool"; trade: TradeId }
@@ -725,7 +727,7 @@ export type JourneyAction =
   | { type: "wings" }
   | { type: "dismantle"; itemId: string }
   | { type: "shop_buy"; itemId: string }
-  | { type: "shop_sell"; itemId: string }
+  | { type: "shop_sell"; itemId: string; /** The whole pile. */ all?: boolean }
   /** Everything in the bag of spoils at once. */
   | { type: "sell_spoils" };
 
@@ -953,12 +955,10 @@ export type GameAction =
   | { type: "spell"; spell: SpellDef }
   /** A spell of the bar, by its id. */
   | { type: "art"; id: string; at?: { x: number; y: number }; /** Said out loud. */ spoken?: boolean }
-  | { type: "art_rank"; id: string }
   | { type: "evolve"; kind: "wolf" | "bear" }
   | { type: "special_buy"; id: string }
   | { type: "special_write"; id: string }
   | { type: "special_wear"; id: string }
-  | { type: "art_reset" }
   | { type: "traits"; traits: Traits }
   | { type: "awaken"; level: number; pick: number }
   | { type: "chase_mode" }

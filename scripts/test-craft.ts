@@ -120,3 +120,21 @@ assert(moved?.branch === "assassin" && moved.level === 6 && moved.equipment.weap
 assert(Boolean(moved?.learnedSpells.includes("shadow_strike") && moved.learnedSpells.includes("smoke_bomb") && moved.inventory.some((row) => row.item.id === "assassin_dagger")), "paid spells are swapped and a dagger waits in the bag", moved?.learnedSpells);
 
 if (failed > 0) process.exit(1);
+{
+  const { applyJourneyAction, sellPrice } = await import("../src/game/player/progress.ts");
+  const { craftTimes, RECIPES } = await import("../src/game/player/crafting.ts");
+  const { createInitialState, addGoldValue, inventoryQty } = await import("../src/game/helpers.ts").then(async (h) => ({ ...h, addGoldValue: (await import("../src/game/player/coins.ts")).addGoldValue }));
+  const { ITEMS } = await import("../src/game/content/data.ts");
+  const born = createInitialState("knight", true, "pt", "guardian").player;
+  const rich = addGoldValue({ ...born, inventory: [], progress: { ...born.progress, stored: { fiber: 21 } } }, 1000);
+  const recipe = RECIPES.find((entry) => entry.itemId === "mana_potion")!;
+  const most = craftTimes(rich, recipe);
+  const seven = applyJourneyAction(rich, { type: "craft", itemId: "mana_potion", times: 7 }, "pt");
+  const all = applyJourneyAction(rich, { type: "craft", itemId: "mana_potion", times: 99 }, "pt");
+  const pile = applyJourneyAction(seven.player, { type: "shop_sell", itemId: "mana_potion", all: true }, "pt");
+  const one = applyJourneyAction(seven.player, { type: "shop_sell", itemId: "mana_potion" }, "pt");
+  const ok = most === 10 && inventoryQty(seven.player.inventory, "mana_potion") === 21 && seven.player.progress.stored.fiber === 7 && inventoryQty(all.player.inventory, "mana_potion") === 30
+    && pile.ok && inventoryQty(pile.player.inventory, "mana_potion") === 0 && pile.message.includes(`x21 por ${sellPrice(ITEMS.mana_potion) * 21}g`) && inventoryQty(one.player.inventory, "mana_potion") === 20;
+  console.log(`${ok ? "PASS" : "FAIL"}  many at once: seven times, as far as the material goes, and the whole pile sold`);
+  if (!ok) { console.log(most, seven.message, all.message, pile.message, one.message); process.exit(1); }
+}

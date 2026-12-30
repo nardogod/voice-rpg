@@ -4,6 +4,7 @@ import { at } from "../content/world";
 import { ownsTab } from "./tab";
 import { rearmed, retailor, shielded, twinned } from "./retailor";
 import { keepArts } from "./scribe";
+import { keepSpells } from "../battle/practice";
 import { keepCallings } from "./calling";
 import { CALM } from "../battle/state";
 import { CRAWL_LIST, outsideOf } from "../adventure/crawl";
@@ -682,7 +683,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     effects: { ...fresh.effects, cooldowns: sanitizeCooldowns(profile.cooldowns) },
     quests: deserializeQuests(profile.quests),
     player: (() => {
-      const ready = keepCallings(keepArts(shielded(twinned(retailor(ensureGuardianClub(cleaned.player))))));
+      const ready = keepSpells(keepCallings(keepArts(shielded(twinned(retailor(ensureGuardianClub(cleaned.player)))))));
       return { ...ready, gold: goldFromStacks(ready.inventory) };
     })(),
   };

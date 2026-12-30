@@ -7,9 +7,9 @@ import { createContext } from "../src/app/actions/context.ts";
 import { performAction } from "../src/app/actions/perform.ts";
 import { BRANCHES, INITIAL_SPAWNS, ITEMS, MONSTERS, npcAt, stairsAt } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, NPCS } from "../src/game/content/world.ts";
-import { STYLES, HEAL_SLOT, RANK_COST, RANK_OPENS, trailArts } from "../src/game/battle/arts.ts";
+import { STYLES, HEAL_SLOT, trailArts } from "../src/game/battle/arts.ts";
 import { aimAt, covers, farBetween, needsFoe, pulse, sheltered, spanOf, type Env, type Happening } from "../src/game/battle/engine.ts";
-import { artPoints, battleOf, fighting, kit, lasts, rankOf } from "../src/game/battle/state.ts";
+import { battleOf, fighting, kit, lasts } from "../src/game/battle/state.ts";
 import { armourOf, unitOf } from "../src/game/battle/might.ts";
 import { QUESTS, QUEST_ITEMS, questXp, canStepOn, fateOptions, questStatus, receiverOf, studied, visibleSpots, wantedItems } from "../src/game/adventure/story.ts";
 import { applyEquip, createInitialState, isCityZone, slotForItem, inventoryQty } from "../src/game/helpers.ts";
@@ -353,8 +353,7 @@ function bench(player: PlayerState, foes: number, level: number): [number, numbe
 }
 function grew(was: number): void {
   for (let level = was + 1; level <= s.player.level; level += 1) life.at[level] = (now - START) / 1000;
-  points();
-}
+  }
 let measured = 0;
 function measure(): void {
   const { player } = s;
@@ -364,13 +363,6 @@ function measure(): void {
   life.craft[player.level] = Math.max(...CRAFT_IDS.map((id) => craftSkill(player, id).level));
   life.gear[player.level] = Object.values(player.equipment).flatMap((item) => (item ? [`${item.namePt}${forgeLevel(player, item) ? ` +${forgeLevel(player, item)}` : ""}`] : []));
 }
-/** The points go first to the spell most used, then around. */
-function points(): void {
-  const order = [...trailArts(s.player.branch, life.trail).filter((art) => kit(s.player).some((mine) => mine?.id === art.id)).sort((a, b) => a.slot - b.slot).map((art) => art.id)];
-  order.splice(2, 0, "vita");
-  for (const top of [3, 5]) for (const id of order) while (rankOf(s.player, id) < top && s.player.level >= RANK_OPENS[rankOf(s.player, id)] && artPoints(s.player).left >= RANK_COST[rankOf(s.player, id)]) { const was = rankOf(s.player, id); act({ type: "art_rank", id } as GameAction); if (rankOf(s.player, id) === was) return; }
-}
-
 // ---------------------------------------------------------------- the town
 const gold = () => goldFromStacks(s.player.inventory);
 const click = (action: GameAction, ms = 2500): string => { const said = act(action); tick(ms); return said; };
@@ -506,7 +498,7 @@ function town(): void {
   }
   // Spells of the trail that nobody gives.
   for (const recipe of toMake(s.player)) { if (s.player.level < recipe.level) continue; if (canWrite(s.player, recipe)) { click({ type: "special_write", id: recipe.id } as GameAction); life.crafts.push(`magia ${recipe.id}`); } else if (gold() >= recipe.price + 60) { click({ type: "special_buy", id: recipe.id } as GameAction); life.bought.push(`magia ${recipe.id}`); } const book = s.player.inventory.find(({ item }) => item.book === recipe.id)?.item; if (book) click({ type: "use_item", itemQuery: book.name } as GameAction); }
-  points(); steps();
+  steps();
   { const { contract } = s.player.progress; if (contract && MONSTERS[contract.templateId].level < s.player.level - 2) click({ type: "contract_drop" } as GameAction, 1500); }
   if (!s.player.progress.contract) {
     const offers = contractOffers(s.player).filter((offer) => !MONSTERS[offer.templateId].boss).sort((a, b) => Math.abs(MONSTERS[a.templateId].level - bold()) - Math.abs(MONSTERS[b.templateId].level - bold()));
@@ -652,7 +644,7 @@ export function live(branch: BranchId, trail: number, run: number, to = 10): Lif
   world.clear(); sleeping = []; feared.clear();
   const born = createInitialState(BRANCHES[branch].vocation, true, "pt", branch);
   for (const m of born.monsters) world.set(m.uid, m);
-  const player = starterKit({ ...born.player, progress: { ...born.player.progress, known: [], callings: {}, arts: [trail] } }, "pt");
+  const player = starterKit({ ...born.player, progress: { ...born.player.progress, known: [], spells: {}, callings: {}, arts: [trail] } }, "pt");
   s = { ...born, started: true, player, monsters: [] };
   life = { branch, trail, name: STYLES[branch].pt[trail], seed: run, at: [0, 0], time: { fight: 0, walk: 0, town: 0, gather: 0, rest: 0, dead: 0 }, perLevel: [], kills: 0, deaths: [], hp: 0, mp: 0, fled: 0, stuck: 0, xp: { hunt: 0, task: 0, quest: 0 }, quests: [], tasks: 0, crafts: [], forged: 0, bought: [], gold: 0, fights: [], power: [], gear: {}, craft: {} };
   // The beast staff costs more than a newborn has. `loan` hands it over, to see the trail itself.

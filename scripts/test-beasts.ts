@@ -105,7 +105,7 @@ check(BEAST_ARTS.every((art) => PAINTED.includes(BEAST_ICONS[art.id])) && new Se
   const [low, full] = [fight(at(20, 0, 1)), fight(at(20, 0, 5))];
   check(full.maxHp > low.maxHp * 1.35 && full.given > low.given * 1.4, "points in the spell are felt", [low, full]);
   const rich = (level: number, rank: number): PlayerState => { const p = at(level, 0, rank).player; return { ...p, inventory: addGoldValue(p, 9999).inventory, progress: { ...p.progress, materials: { hide: 40, claw: 40 } } }; };
-  check(!evolve(rich(20, 4), "wolf", "pt").ok && !evolve(rich(7, 5), "wolf", "pt").ok && !evolve({ ...rich(20, 5), progress: { ...rich(20, 5).progress, materials: {} } }, "wolf", "pt").ok, "it asks for the rank, the level and the price");
+  check(!evolve(rich(20, 1), "wolf", "pt").ok && !evolve(rich(7, 5), "wolf", "pt").ok && !evolve({ ...rich(20, 5), progress: { ...rich(20, 5).progress, materials: {} } }, "wolf", "pt").ok, "it asks for the rank, the level and the price");
   const done = evolve(rich(20, 5), "wolf", "pt");
   check(done.ok && done.player.progress.breeds?.wolf === 1 && done.player.progress.materials.hide === 30 && done.player.progress.ranks?.naturalist_42 === 5 && done.message.includes("Lobo Atroz") && sanitizeProgress(JSON.parse(JSON.stringify(done.player.progress))).breeds?.wolf === 1, "it is paid once, saved, and the points stay", done.message);
   check((["wolf", "bear"] as const).every((kind) => BREEDS[kind].every((_, i) => i === 0 || monsterPlan(`pet_${kind}_${i}`))) && new Set(BREEDS.wolf.map(({ color }) => color)).size === 7, "every form has a coat of its own");

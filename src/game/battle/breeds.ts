@@ -3,8 +3,8 @@ import type { Art } from "./arts";
 
 /**
  * The beasts of a Naturalist. They are most of what this calling hits with, so they do not lean on the weapon as spells
- * do: they have a strength of their own for the level, points in the spell make them grow, and a spell filled to the
- * fifth rank lets the whole kind evolve. A new breed has another name, another coat, and keeps what the last one learned.
+ * do: they have a strength of their own for the level, the spell that calls them makes them grow with use, and once
+ * it is as high as the breed asks it lets the whole kind evolve. A new breed has another name, another coat, and keeps what the last one learned.
  */
 export type Kind = "wolf" | "bear";
 export type Habit = "bleed" | "slow" | "crit" | "blast" | "drink" | "lord" | "weak" | "stone" | "thorns" | "stun";
@@ -39,9 +39,10 @@ export const hasHabit = (player: PlayerState, look: string, habit: Habit): boole
 /** The body to draw: `pet_wolf_3` for an evolved one. */
 export const coatOf = (player: PlayerState, look: string): string => { const kind = player.branch === "naturalist" ? kindOf(look) : null; const at = kind ? breedAt(player, kind) : 0; return at > 0 ? `pet_${look}_${at}` : look; };
 export const plainLook = (look: string): string => /^pet_(wolf|bear)_\d$/.exec(look)?.[1] ?? look;
-/** The spells that call each kind: any of them at the fifth rank opens the next breed. */
+/** The spells that call each kind: one of them has to be as high as the breed, up to this level. */
 export const CALLS: Record<Kind, string[]> = { wolf: ["naturalist_42", "naturalist_32"], bear: ["naturalist_22", "naturalist_72"] };
-export const FULL_RANK = 5;
+const ENOUGH = 45;
+export const callNeeds = (breed: Breed): number => Math.min(ENOUGH, breed.level);
 
 /** Share of the master's health that each body has. */
 const BODIES: Record<string, number> = { bear: 0.58, dragon: 1.2, me: 0.7, mute_wraith: 0.34, vault_bat: 0.35, wolf: 0.36, quarry_golem: 1.2, skeleton: 0.4, living_lantern: 0.5, glass_stag: 0.65, dune_harpy: 0.65, reed_stalker: 0.55 };
@@ -61,9 +62,9 @@ const WILD_BITE = 1.85;
 export const petName = (player: PlayerState, look: string, art: Art, young: boolean | undefined, lang: Lang): string => { const breed = breedOf(player, look); return breed ? `${breed.name[lang]}${young ? (lang === "pt" ? " (filhote)" : " (cub)") : ""}` : art.name; };
 
 /** What is missing for the next breed, or null at the end of the road. */
-export function nextBreed(player: PlayerState, kind: Kind, ranks: Record<string, number>, owns: (materials: Breed["materials"]) => boolean, gold: number): { breed: Breed; rank: boolean; level: boolean; things: boolean; gold: boolean; ready: boolean } | null {
+export function nextBreed(player: PlayerState, kind: Kind, levelOf: (id: string) => number, owns: (materials: Breed["materials"]) => boolean, gold: number): { breed: Breed; rank: boolean; level: boolean; things: boolean; gold: boolean; ready: boolean } | null {
   const breed = BREEDS[kind][breedAt(player, kind) + 1];
   if (!breed) return null;
-  const has = { rank: CALLS[kind].some((id) => (ranks[id] ?? 1) >= FULL_RANK), level: player.level >= breed.level, things: owns(breed.materials), gold: gold >= breed.gold };
+  const has = { rank: CALLS[kind].some((id) => levelOf(id) >= callNeeds(breed)), level: player.level >= breed.level, things: owns(breed.materials), gold: gold >= breed.gold };
   return { breed, ...has, ready: has.rank && has.level && has.things && has.gold };
 }

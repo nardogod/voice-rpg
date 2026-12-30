@@ -18,7 +18,7 @@ import { ItemsTab } from "./ItemsTab";
 import { ELEMENT_NAMES, elementTips } from "../combat/elements";
 import { getZoneAt, getZoneName, potionGives, potionWait } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
-import { FOLLOW_CONTRACT, FOLLOW_OFF, followed } from "../adventure/guide";
+import { FOLLOW_CONTRACT, FOLLOW_OFF, followed, hauntsOf, trackOf, trackedBeast } from "../adventure/guide";
 import { QUESTS, STORY_TITLE, isFor, npcName, questGold, questParts, questStatus, questXp, rewardItems, type QuestDef } from "../adventure/story";
 import { TRADES, tradeSkill } from "../player/gathering";
 import { GatherTab } from "./GatherTab";
@@ -104,8 +104,11 @@ function Meter({ value, max }: { value: number; max: number }) {
 /** Always answers "what do I do next?", and lets one look at everything else there is to do. */
 export function GoalCard({ player, quests, lang, onOpen, onFollow, onUse }: { onUse: (item: string) => void; player: PlayerState; quests: QuestState[]; lang: Lang; onOpen: (tab: JourneyTab) => void; onFollow: (quest: string) => void }) {
   const pt = lang === "pt";
-  const goals = goalsOf(player, quests, lang);
+  const tracked = trackedBeast(player);
+  const goals = [...(tracked ? [{ id: trackOf(tracked), follow: trackOf(tracked), title: `${pt ? "Rastreando" : "Tracking"}: ${player.progress.kills[tracked] ? MONSTERS[tracked][pt ? "namePt" : "name"] : "???"}`, detail: `${pt ? "Nível" : "Level"} ${MONSTERS[tracked].level} · ${[...new Set(hauntsOf(tracked).map(({ x, y }) => getZoneName(getZoneAt(x, y), lang)))].slice(0, 2).join(", ")}`, value: 0, max: 0, tab: "bestiary" as JourneyTab, ready: false }] : []), ...goalsOf(player, quests, lang)];
   const [picked, setPicked] = useState<string | null>(player.progress.follow ?? null);
+  // What is picked elsewhere comes to the front here as well.
+  useEffect(() => { if (player.progress.follow && player.progress.follow !== FOLLOW_OFF) setPicked(player.progress.follow); }, [player.progress.follow]);
   const seat = Math.max(0, goals.findIndex((goal) => goal.id === picked || goal.follow === picked));
   const goal = goals[seat];
   const near = almostDone(goals);
@@ -151,8 +154,10 @@ export function JourneyModal({
   notice,
   onTab,
   onClose,
-  onAction,
+  onAction, onHunt,
 }: {
+  /** Walks to the nearest of the creature that is being tracked. */
+  onHunt: () => void;
   tab: JourneyTab;
   lang: Lang;
   player: PlayerState;
@@ -182,6 +187,20 @@ export function JourneyModal({
       {following === id ? (pt ? "Seguindo" : "Following") : pt ? "Seguir" : "Follow"}
     </button>
   );
+
+  /** Any picture of a creature can be touched: from then on the arrow leads to it. */
+  const track = (id: string) => onAction({ type: "follow", quest: following === trackOf(id) ? null : trackOf(id) });
+  const face = (id: string, size?: number) => <button type="button" className="beast-face" data-testid={`face-${id}`} title={pt ? "Rastrear esta criatura" : "Track this creature"} aria-label={`${pt ? "Rastrear" : "Track"} ${progress.kills[id] ? monsterName(id) : "???"}`} disabled={hauntsOf(id).length === 0} onClick={() => track(id)}><MonsterPortrait id={id} size={size} /></button>;
+  const trackButton = (id: string) => {
+    const on = following === trackOf(id);
+    if (hauntsOf(id).length === 0) return null;
+    return (
+      <span className="track">
+        <button type="button" className={`btn btn-compact${on ? " is-active" : ""}`} aria-pressed={on} data-testid={`track-${id}`} onClick={() => track(id)}>{on ? (pt ? "Rastreando" : "Tracking") : pt ? "Rastrear" : "Track"}</button>
+        {on ? <button type="button" className="btn btn-primary btn-compact" data-testid={`walk-${id}`} onClick={onHunt}>{pt ? "Ir até lá" : "Walk there"}</button> : null}
+      </span>
+    );
+  };
 
   const [toldQuest, setToldQuest] = useState<string | null>(null);
   const story = () => {
@@ -266,11 +285,12 @@ export function JourneyModal({
             <div className="log-title">{pt ? "HOJE" : "TODAY"}{today.more > 0 ? (pt ? ` · mais ${today.more} ${today.more === 1 ? "dia guardado" : "dias guardados"}` : ` · ${today.more} more ${today.more === 1 ? "day" : "days"} kept`) : ""}</div>
             {today.tasks.map((task, i) => (
               <div key={i} className={`journey-row is-slim${task.progress >= task.required ? " is-done" : ""}`} data-testid={`daily-${i}`}>
-                {task.templateId ? <MonsterPortrait id={task.templateId} size={34} /> : null}
+                {task.templateId ? face(task.templateId, 34) : null}
                 <div className="journey-copy">
                   <strong>{task.progress >= task.required ? "✓ " : ""}{dailyText(task, lang)}</strong>
                   <Meter value={task.progress} max={task.required} />
                   <span className="journey-reward">{task.progress}/{task.required} · {pay.gold}g · {pay.xp} XP</span>
+                  {task.templateId && task.progress < task.required ? trackButton(task.templateId) : null}
                 </div>
               </div>
             ))}
@@ -294,7 +314,7 @@ export function JourneyModal({
         ) : null}
         {active ? (
           <div className="journey-row is-active">
-            <MonsterPortrait id={active.templateId} />
+            {face(active.templateId)}
             <div className="journey-copy">
               <strong>
                 {monsterName(active.templateId)} {active.progress}/{active.required}
@@ -303,6 +323,7 @@ export function JourneyModal({
               {reward(active.templateId, active.required, active.elite)}
             </div>
             {followButton(FOLLOW_CONTRACT)}
+            {following === FOLLOW_CONTRACT ? <button type="button" className="btn btn-primary btn-compact" data-testid="walk-contract" onClick={onHunt}>{pt ? "Ir até lá" : "Walk there"}</button> : null}
             <button type="button" className="btn btn-compact" onClick={() => onAction({ type: "contract_drop" })}>
               {pt ? "Largar" : "Drop"}
             </button>
@@ -310,12 +331,13 @@ export function JourneyModal({
         ) : (
           contractOffers(player).map((offer) => (
             <div key={offer.templateId} className="journey-row">
-              <MonsterPortrait id={offer.templateId} />
+              {face(offer.templateId)}
               <div className="journey-copy">
                 <strong>
                   {offer.elite ? "★ " : ""}{pt ? "Derrotar" : "Defeat"} {offer.required}x {monsterName(offer.templateId)}
                 </strong>
                 {reward(offer.templateId, offer.required, offer.elite)}
+                {trackButton(offer.templateId)}
               </div>
               <button
                 type="button"
@@ -426,6 +448,11 @@ export function JourneyModal({
             >
               +{sellPrice(item)}g
             </button>
+            {sellableQty(player, item) > 1 ? (
+              <button type="button" className="btn btn-compact" data-testid={`sell-all-${item.id}`} disabled={!inVillage} onClick={() => onAction({ type: "shop_sell", itemId: item.id, all: true })}>
+                {pt ? "Todos" : "All"} +{sellPrice(item) * sellableQty(player, item)}g
+              </button>
+            ) : null}
           </div>
         ))}
     </>
@@ -448,9 +475,10 @@ export function JourneyModal({
           const places = [...new Set([...INITIAL_SPAWNS, ...CRAWL_LIST.flatMap((entry) => entry.spawns)].filter((spawn) => spawn.templateId === id).map((spawn) => getZoneName(getZoneAt(spawn.x, spawn.y), lang)))];
           return (
             <div key={id} className={`journey-row bestiary-row${known ? "" : " is-unknown"}`} data-testid={`beast-${id}`}>
-              <MonsterPortrait id={id} />
+              {face(id)}
               <div className="journey-copy">
                 <strong>{known ? monsterName(id) : "???"}</strong>
+                {trackButton(id)}
                 <span className="journey-reward">
                   {CLASS_NAMES[LORE[id].type][lang]} · {places.join(", ")}
                 </span>

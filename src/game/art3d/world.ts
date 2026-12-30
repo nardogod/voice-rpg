@@ -12,7 +12,7 @@ import { Figure3, type Block, type Look } from "./figure";
 import { dressPlan, monsterPlan } from "./plans";
 import { Stand3 } from "./stand";
 import { thingOf } from "./things";
-import { BEYOND, SEA, parcel, seaOf, type Parcel } from "./land";
+import { BEYOND, SEA, parcelInSteps, seaOf, type Parcel } from "./land";
 import { Magic } from "./magic";
 import { climateAt } from "../art/grim";
 import { PAINT, clock, heroAt, rimOf } from "./materials";
@@ -114,6 +114,45 @@ export class World3 {
     this.width = 0;
   }
 
+  /** The pieces of land still being made. */
+  private readonly coming = new Map<string, Generator<void, Parcel>>();
+  /** Goes on with a piece for so many milliseconds; gives it back once it is whole. */
+  private made(key: string, col: number, row: number, now: number, ms: number): (Parcel & { used: number }) | null {
+    let work = this.coming.get(key);
+    if (!work) this.coming.set(key, (work = parcelInSteps(col, row)));
+    const until = performance.now() + ms;
+    do {
+      const step = work.next();
+      if (!step.done) continue;
+      this.coming.delete(key);
+      const piece = { ...step.value, used: now };
+      this.parcels.set(key, piece);
+      this.scene.add(piece.group);
+      return piece;
+    } while (performance.now() < until);
+    return null;
+  }
+  /** What lies just past the picture is made before anybody gets there, a little in every frame. */
+  private ahead(now: number, west: number, east: number, north: number, south: number, middle: number): void {
+    if (isRoom(middle) || this.frame < 30) return;
+    const [cx, cy] = [view.x + lens.w / 2, view.y + rowsSeen() / 2];
+    let next: { key: string; col: number; row: number; far: number } | null = null;
+    for (let row = north - 1; row <= south + 1; row += 1) for (let col = west - 1; col <= east + 1; col += 1) {
+      const top = row * VIEW_H;
+      if (col < 0 || row < 0 || col * VIEW_W >= MAP_W || top >= MAP_H || sheetOf(top) !== sheetOf(middle)) continue;
+      const key = `${col},${row}`;
+      const known = this.parcels.get(key);
+      if (known) { if (known.used !== now) known.used = Math.max(known.used, now - 1); continue; }
+      const far = Math.max(Math.abs((col + 0.5) * VIEW_W - cx) / VIEW_W, Math.abs((row + 0.5) * VIEW_H - cy) / VIEW_H);
+      if (!next || far < next.far) next = { key, col, row, far };
+    }
+    if (this.coming.size > 12) for (const key of [...this.coming.keys()].slice(0, 6)) if (key !== next?.key) this.coming.delete(key);
+    if (!next) return;
+    const piece = this.made(next.key, next.col, next.row, now, Math.min(10, Math.max(2, this.slow * 0.12)));
+    if (!piece) return;
+    piece.group.visible = false;
+    for (const sheet of piece.sheets) this.renderer.initTexture(sheet);
+  }
   private land(now: number): Parcel[] {
     const rows = rowsSeen();
     const [west, east] = [Math.floor(Math.max(0, view.x - 1) / VIEW_W), Math.floor(Math.min(MAP_W - 1, view.x + lens.w + 1) / VIEW_W)];
@@ -130,19 +169,19 @@ export class World3 {
         // The first picture needs all of them; while walking, one a frame is enough.
         if (made > 0 && this.frame > 3) continue;
         made += 1;
-        piece = { ...parcel(col, row), used: now };
-        this.parcels.set(key, piece);
-        this.scene.add(piece.group);
+        // It was being made already: what is left of it, now.
+        piece = this.made(key, col, row, now, Infinity)!;
       }
       piece.used = now;
       piece.group.visible = true;
       for (const tuft of piece.lawn) tuft.visible = this.grade < 2;
       seen.push(piece);
     }
+    if (made === 0) this.ahead(now, west, east, north, south, middle);
     for (const [key, piece] of this.parcels) {
       if (piece.used === now) continue;
       piece.group.visible = false;
-      if (this.parcels.size > 26 && now - piece.used > 4000) { this.scene.remove(piece.group); piece.drop(); this.parcels.delete(key); }
+      if (this.parcels.size > 34 && now - piece.used > 4000) { this.scene.remove(piece.group); piece.drop(); this.parcels.delete(key); }
     }
     return seen;
   }

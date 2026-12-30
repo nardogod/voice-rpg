@@ -177,7 +177,7 @@ state.player = { ...state.player, progress: { ...state.player.progress, callings
 state.player = kill(applyJourneyAction(state.player, { type: "contract_take", templateId: offer.templateId }, "pt").player, "wolf", 6);
 saveGameProgress(state);
 const loaded = applyProfileById(createInitialState("knight", true, "pt", "guardian"), state.profileId);
-assert(JSON.stringify({ ...loaded.player.progress, known: undefined, twinned: undefined, shielded: undefined, callings: undefined }) === JSON.stringify({ ...state.player.progress, callings: undefined }) && Array.isArray(loaded.player.progress.known), "progress survives a reload", loaded.player.progress);
+assert(JSON.stringify({ ...loaded.player.progress, known: undefined, twinned: undefined, shielded: undefined, callings: undefined, spells: undefined }) === JSON.stringify({ ...state.player.progress, callings: undefined }) && Array.isArray(loaded.player.progress.known), "progress survives a reload", loaded.player.progress);
 
 // World and voice
 assert(INITIAL_SPAWNS.every((spawn) => isWalkable(TILE_GRID[spawn.y][spawn.x])), "every monster stands on free ground");

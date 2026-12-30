@@ -1,3 +1,4 @@
+import { spellReached } from "../battle/practice";
 import { ITEMS } from "../content/data";
 import { equipBlock } from "../combat/weapons";
 import { addGoldValue } from "./coins";
@@ -72,9 +73,9 @@ export const FIRST_STEPS: Step[] = [
   },
   {
     id: "spell", open: { spells: true }, door: t("Abrir as magias", "Open the spells"),
-    title: () => t("Coloque 1 ponto em uma magia", "Put 1 point into a spell"),
-    how: t("Abra Magias (K). Cada nível dá um ponto. Ali você também escolhe a sua trilha: cada uma luta de um jeito.", "Open Spells (K). Each level gives a point. There you also choose your trail: each one fights in its own way."),
-    done: ({ progress }) => Object.values(progress.ranks ?? {}).some((rank) => rank > 1),
+    title: () => t("Suba uma magia de nível", "Raise a spell a level"),
+    how: t("Magia sobe sozinha, de tanto ser usada na luta. Use a tecla 1 algumas vezes contra monstros. Em Magias (K) você vê quanto falta, e também escolhe a sua trilha: cada uma luta de um jeito.", "Spells rise by themselves, from being used in a fight. Use key 1 a few times on monsters. Spells (K) shows what is left, and there you also choose your trail: each one fights in its own way."),
+    done: ({ progress }) => Object.values(progress.spells ?? {}).some((xp) => xp >= spellReached(2)),
     prize: () => prize(80, { health_potion: 3, mana_potion: 3 }),
   },
   {

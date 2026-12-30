@@ -2525,9 +2525,11 @@ input {
 .art-choice small { font-size: 12px; color: var(--text-secondary); }
 .art-grand { margin-left: 6px; padding: 0 5px; font-size: 11px; color: #16191e; background: #ff9a5a; }
 .art-rank { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 3px 0; }
-.art-rank i { display: inline-flex; gap: 3px; }
-.art-rank u { width: 13px; height: 9px; background: #16191e; border: 1px solid var(--bronze); }
-.art-rank u.is-full { background: var(--gold); border-color: #fff0b0; }
+.art-level { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 3px 0; }
+.art-level b { color: var(--gold); white-space: nowrap; }
+.art-level i { flex: 1 1 100%; max-width: 240px; order: 3; height: 7px; background: #16191e; border: 1px solid var(--bronze); border-radius: 4px; overflow: hidden; }
+.art-level u { display: block; height: 100%; background: var(--gold); }
+.art-level small { white-space: nowrap; }
 .art-points { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .art-points strong { font-size: 15px; color: var(--gold); }
 .art-points .muted { flex: 1 1 220px; }
@@ -2785,7 +2787,7 @@ input {
 .wonder-copy em { font-size: 13px; font-style: normal; }
 @keyframes wonder-in { from { opacity: 0; transform: translate(-50%, -10px) scale(0.8); } }
 .goal-card { flex-wrap: wrap; }
-.goal-near { order: 3; flex: 1 0 100%; display: flex; gap: 6px; align-items: baseline; padding: 5px 10px; font: inherit; font-size: 12px; color: var(--text); text-align: left; background: rgba(240, 196, 90, 0.14); border: 0; border-top: 1px solid var(--border); cursor: pointer; animation: near-pulse 1.4s ease-in-out infinite; }
+.goal-near { order: 3; flex: 1 1 100%; min-width: 0; display: flex; gap: 6px; align-items: baseline; padding: 5px 10px; font: inherit; font-size: 12px; color: var(--text); text-align: left; background: rgba(240, 196, 90, 0.14); border: 0; border-top: 1px solid var(--border); cursor: pointer; animation: near-pulse 1.4s ease-in-out infinite; }
 .goal-near b { color: var(--gold); white-space: nowrap; }
 .goal-near span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-near i { font-style: normal; font-weight: 700; }

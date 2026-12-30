@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { goldFromStacks } from "../player/coins";
 import { hasBook, trailRecipe } from "../player/scribe";
 import { callingLevel, forceOf, standing } from "../player/calling";
 import { ITEMS } from "../content/data";
 import { bookId } from "../content/books";
 import { SpellNeeds } from "./SpellNeeds";
-import { ARTS, LONG, lengthText, textOf, MAX_RANK, PLACES, PRICE, RANK_COST, RANK_OPENS, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art, type ArtEffects } from "../battle/arts";
+import { ARTS, LONG, lengthText, textOf, PLACES, PRICE, STYLES, vitaOf, giftOf, giftText, grown, opensAt, trailArts, type Art, type ArtEffects } from "../battle/arts";
 import { armed, wayFor } from "../battle/ways";
 import type { Kind } from "../battle/breeds";
 import { Breeds, beastNumbers } from "./Breeds";
@@ -13,7 +12,8 @@ import { GIFTS_OF } from "../battle/gifts";
 import { MAGIC_STEP, foeHide, healForce, spellForce, unitOf, vitaShare } from "../battle/might";
 import { SPELL_WEIGHT } from "../battle/engine";
 import { shapeName } from "../battle/look";
-import { artPoints, knowsArt, rankOf, trailOf } from "../battle/state";
+import { knowsArt, rankOf, trailOf } from "../battle/state";
+import { LEVELS_A_RANK, MAX_SPELL, rankAt, spellStanding, usesLeft } from "../battle/practice";
 import { ArtIcon } from "../art/spellIcons";
 import { gearMagicLevel } from "../player/skills";
 import type { Lang, PlayerState } from "../types";
@@ -48,9 +48,14 @@ export function changesOf(player: PlayerState, base: Art, from: number, to: numb
   for (const key of LONG) if (now.fx[key]) add(pt ? "Duração" : "Length", lengthText(now.fx[key]!, lang), lengthText(then.fx[key]!, lang));
   return out;
 }
-function ChangeList({ list, title, done }: { list: Change[]; title: string; done?: boolean }) {
+/** The next level that shows in the numbers, and what it brings. */
+function stepAhead(player: PlayerState, base: Art, level: number, lang: Lang): { level: number; list: Change[] } | null {
+  for (let to = level + 1; to <= MAX_SPELL; to += 1) { const list = changesOf(player, base, rankAt(level), rankAt(to), lang); if (list.length > 0) return { level: to, list }; }
+  return null;
+}
+function ChangeList({ list, title }: { list: Change[]; title: string }) {
   return (
-    <span className={`art-changes${done ? " is-done" : ""}`}>
+    <span className={"art-changes"}>
       <b>{title}</b>
       {list.map(({ label, now, then }) => <span key={label}>{label} <s>{now}</s> → <strong>{then}</strong></span>)}
     </span>
@@ -71,13 +76,11 @@ export function TrailStanding({ player, trail, lang }: { player: PlayerState; tr
   );
 }
 
-/** The trail of the character: which of the three, and where its points go. */
-export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onRank, onReset, onEvolve, onRead }: { onEvolve: (kind: Kind) => void; player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onRead: (item: string) => void; onPick: (picks: (number | undefined)[]) => void; onRank: (id: string) => void; onReset: () => void }) {
+/** The trail of the character: which of the three, and how far its spells have come. */
+export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, onEvolve, onRead }: { onEvolve: (kind: Kind) => void; player: PlayerState; lang: Lang; fighting: boolean; inVillage: boolean; onSpecial: (id: string, how: "buy" | "write") => void; onRead: (item: string) => void; onPick: (picks: (number | undefined)[]) => void; }) {
   const gift = GIFTS_OF[player.branch];
-  const [last, setLast] = useState<{ id: string; from: number } | null>(null);
   const pt = lang === "pt";
   const trail = trailOf(player);
-  const { all, left } = artPoints(player);
   const gold = goldFromStacks(player.inventory);
   const magic = player.skills.magic.level + gearMagicLevel(player);
   return (
@@ -96,9 +99,9 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
       <div className="journey-row trait-way" data-testid="gift-rule" style={{ borderLeftColor: gift.color }}><div className="journey-copy"><strong style={{ color: gift.color }}>{pt ? "Passiva" : "Passive"}: {gift.names[lang]}</strong><span>{pt ? `A cada ${gift.need} magias lançadas ela dispara sozinha. ` : `Every ${gift.need} spells cast it goes off by itself. `}{gift.rule[lang]}</span><span className="muted">{pt ? "Vita não conta. Magia falada acende duas bolinhas." : "Vita does not count. A spoken spell lights two dots."}</span></div></div>
       {player.branch === "naturalist" && trail === 2 ? <Breeds player={player} lang={lang} onEvolve={onEvolve} /> : null}
       <div className="art-points">
-        <strong data-testid="art-points">{pt ? `Pontos: ${left} de ${all}` : `Points: ${left} of ${all}`}</strong>
+        <strong data-testid="art-use">{pt ? "Magia sobe com o uso" : "Spells rise with use"}</strong>
+        <span className="muted">{pt ? "Cada magia lançada na luta aprende sozinha, até o nível 100. As de espera longa aprendem mais por uso. Acima do seu nível, aprende um quarto." : "Every spell cast in a fight learns by itself, up to level 100. Those with a long wait learn more from each use. Past your own level it learns a quarter."}</span>
         <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível vale ${MAGIC_STEP * 100}%.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each level is worth ${MAGIC_STEP * 100}%.`}</span>
-        <button type="button" className="btn btn-compact" data-testid="art-reset" disabled={fighting || left === all} onClick={onReset}>{pt ? "Devolver pontos" : "Take points back"}</button>
       </div>
       <div className="art-choices">
         {[...trailArts(player.branch, trail), vitaOf(player.branch)].map((base, i) => {
@@ -108,7 +111,10 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
           const book = hasBook(player, base.id) ? ITEMS[bookId(base.id)] : null;
           const made = knowsArt(player, base);
           const recipe = made ? null : trailRecipe(base.id);
-          const cost = rank < MAX_RANK ? RANK_COST[rank] : 0;
+          const { level, xp, next } = spellStanding(player, base.id);
+          const ahead = made && !shut ? stepAhead(player, base, level, lang) : null;
+          const mark = [2, 4].map((ranks) => 1 + ranks * LEVELS_A_RANK).find((at) => at > level);
+          const uses = usesLeft(player, base);
           const slot = PLACES[i] ?? base.slot;
           return (
             <div key={art.id} className={`art-choice${shut ? " is-shut" : ""}${rank > 1 ? " is-on" : ""}`} data-testid={`spell-${art.id}`}>
@@ -121,12 +127,13 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
                 {book && !made ? <button type="button" className="btn btn-primary btn-compact" data-testid={`read-${base.id}`} disabled={fighting} onClick={() => onRead(book.name)}>{pt ? "Ler o livro e aprender" : "Read the book and learn"}</button> : null}
                 {recipe && !book ? <SpellNeeds id={base.id} recipe={recipe} level={recipe.level} verb={pt ? "Escrever o livro" : "Write the book"} player={player} lang={lang} fighting={fighting} inVillage={inVillage} onWrite={() => onSpecial(base.id, "write")} /> : null}
                 {recipe && !shut && !book ? <button type="button" className="btn btn-compact" data-testid={`buy-${base.id}`} disabled={!inVillage || fighting || gold < recipe.price} onClick={() => onSpecial(base.id, "buy")}>{inVillage ? (pt ? "Ou comprar o livro" : "Or buy the book") : pt ? "Comprar só na cidade" : "Buy in a city only"} · {recipe.price.toLocaleString(pt ? "pt-BR" : "en")}g</button> : null}
-                {made ? <span className="art-rank" aria-label={pt ? `Grau ${rank} de ${MAX_RANK}` : `Rank ${rank} of ${MAX_RANK}`}>
-                  <i>{Array.from({ length: Math.max(5, rank, RANK_OPENS.filter((from) => player.level >= from).length) }, (_, n) => <u key={n} className={n < rank ? "is-full" : ""} />)}</i>
-                  {rank < MAX_RANK && !shut ? <button type="button" className={`btn btn-compact${left >= cost ? " btn-primary" : ""}`} data-testid={`rank-${art.id}`} disabled={left < cost || player.level < RANK_OPENS[rank]} onClick={() => { setLast({ id: base.id, from: rank }); onRank(art.id); }}>+ {cost} {cost === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}</button> : null}
+                {made && !shut ? <span className="art-level" data-testid={`level-${base.id}`}>
+                  <b>{pt ? "Nível" : "Level"} {level}</b>
+                  <i><u style={{ width: `${next ? Math.floor((xp / next) * 100) : 100}%` }} /></i>
+                  <small>{level >= MAX_SPELL ? (pt ? "no máximo" : "at its best") : base.shape === "ally" ? (pt ? `faltam ${uses} mordidas` : `${uses} bites to go`) : pt ? `${uses === 1 ? "falta 1 uso" : `faltam ${uses} usos`}` : `${uses} ${uses === 1 ? "use" : "uses"} to go`}</small>
                 </span> : null}
-                {last?.id === base.id && rank > last.from ? <span role="status" data-testid={`changed-${base.id}`}><ChangeList done title={pt ? `Subiu para o grau ${rank}!` : `Now rank ${rank}!`} list={changesOf(player, base, last.from, rank, lang)} /></span> : null}
-                {rank < MAX_RANK && !shut && made ? <span data-testid={`next-${base.id}`}><ChangeList title={`${pt ? "Com o grau" : "At rank"} ${rank + 1}${player.level < RANK_OPENS[rank] ? ` (${pt ? "nível" : "level"} ${RANK_OPENS[rank]})` : ""}:`} list={changesOf(player, base, rank, rank + 1, lang)} /></span> : null}
+                {ahead ? <span data-testid={`next-${base.id}`}><ChangeList title={`${pt ? "No nível" : "At level"} ${ahead.level}:`} list={ahead.list} /></span> : null}
+                {ahead && mark && (["cone", "around", "rain", "zone"].includes(base.shape) || base.fx.n) && ahead.level !== mark ? <small className="muted">{base.fx.n ? (base.shape === "ally" ? (mark === 45 ? (pt ? "No nível 45: mais um aliado" : "At level 45: one more ally") : "") : pt ? `No nível ${mark}: mais um alvo` : `At level ${mark}: one more target`) : pt ? `No nível ${mark}: alcance maior` : `At level ${mark}: longer reach`}</small> : null}
               </span>
             </div>
           );

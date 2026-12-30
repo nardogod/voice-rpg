@@ -7,6 +7,8 @@ import { seededRandom } from "../player/death";
 import { isCityZone, inventoryQty, removeInventoryItem } from "../helpers";
 import { MATERIALS, MONSTER_LEVEL } from "../player/progress";
 import { MAX_LEVEL } from "../content/config";
+import { practise } from "../battle/practice";
+import { kit } from "../battle/state";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { gainXp } from "./story";
 import type { AfkHunt, DungeonId, DungeonOdds, GameState, HuntReport, HuntRoute, HuntStyle, Lang, MaterialId, PlayerState } from "../types";
@@ -97,6 +99,8 @@ export const RARE_CHANCE = 0.03;
 export const SHARDS_PER_RARE = 25;
 /** A lost dungeon still pays this share of its gold and experience. */
 export const DEFEAT_SHARE = 0.2;
+/** What a run without the player teaches each spell of the bar. */
+const RUN_TEACHES = 24;
 const GOLD_SHARE = 0.35;
 const XP_SHARE = 0.05;
 const TRIALS = 80;
@@ -300,6 +304,7 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
     }
     for (let hit = 0; hit < 8; hit += 1) player = trainWeaponSkill(player, lang).player;
     for (let hit = 0; hit < 6; hit += 1) player = trainShielding(player, lang).player;
+    for (const art of kit(player)) if (art) player = practise(player, art.id, RUN_TEACHES).player;
     player = trainMagic(player, player.vocation === "mage" || player.vocation === "healer" ? 60 : 15, lang).player;
   }
   const skillsUp = (Object.keys(player.skills) as (keyof PlayerState["skills"])[])

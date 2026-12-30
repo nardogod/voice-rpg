@@ -166,3 +166,15 @@ body {
 .train-bar .bar-track { flex: 1 1 100%; order: 9; height: 6px; }
 .train-bar .bar-fill { display: block; }
 .yard-go { flex: 1 1 100%; border-color: #7be08a; color: #b8f4c4; }
+
+/* A creature one can touch to have the arrow lead there. */
+.beast-face { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
+.beast-face:hover:not(:disabled), .beast-face:focus-visible { outline: 2px solid var(--gold); }
+.beast-face:disabled { cursor: default; }
+.track { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+/* How many to make. */
+.batch { display: grid; gap: 6px; margin: 6px 0; padding: 8px; border: 1px solid var(--gold); border-radius: 8px; }
+.batch-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.batch-row .btn { padding-inline: 10px; min-width: 32px; }
+.batch input { width: 52px; min-height: 32px; font: inherit; font-size: 16px; text-align: center; color: var(--text); background: #10141b; border: 1px solid var(--border); border-radius: 6px; }

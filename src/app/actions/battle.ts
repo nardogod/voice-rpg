@@ -4,9 +4,9 @@ import { callingLevel, forceOf, trailName } from "../../game/player/calling";
 import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
-import { ARTS, baseOf, variantOf, MAX_RANK, RANK_COST, RANK_OPENS, STYLES, specialOf, trailArts } from "../../game/battle/arts";
+import { ARTS, baseOf, variantOf, STYLES, specialOf } from "../../game/battle/arts";
 import { toggleVeil, unleash, aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
-import { artPoints, battleOf, CALM, LASTING, canCast, fighting, kit, knowsArt, rankOf, trailOf } from "../../game/battle/state";
+import { battleOf, CALM, LASTING, canCast, fighting, kit, knowsArt, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
 import { MONSTERS, STARTER_SPELL } from "../../game/content/data";
@@ -103,7 +103,7 @@ export function autoMana(ctx: ActionContext): GameState {
   return { ...prev, player: { ...prev.player, progress: on ? rest : { ...rest, autoMana: false } }, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }
 
-/** Takes another trail: any time but in the middle of a fight. The points of the old one wait there. */
+/** Takes another trail: any time but in the middle of a fight. The spells of the old one wait there as they were. */
 export function setArts(ctx: ActionContext, action: ActionOf<"set_arts">): GameState {
   const { prev } = ctx;
   const trail = action.picks.find((pick) => pick !== undefined);
@@ -116,40 +116,11 @@ export function setArts(ctx: ActionContext, action: ActionOf<"set_arts">): GameS
   const { player } = fitted;
   const pt = ctx.curLang === "pt";
   const hands = `${fitted.took.length > 0 ? ` ${pt ? "Na mão" : "In hand"}: ${fitted.took.map((item) => (pt ? item.namePt : item.name)).join(", ")}.` : ""}${fitted.missing === null ? "" : fitted.missing === "shield" ? (pt ? " Falta um escudo: compre no Mercador ou crie." : " A shield is missing: buy one from the Merchant or make it.") : pt ? ` Falta a arma: esta trilha usa ${handTells(player, "pt")}. Compre no Mercador ou crie.` : ` The weapon is missing: this trail wields ${handTells(player, "en")}. Buy one from the Merchant or make it.`}`;
-  const { left } = artPoints(player);
   const name = STYLES[player.branch][ctx.curLang][trail];
-  ctx.spoken = ctx.curLang === "pt" ? `Trilha: ${name}.${left > 0 ? ` Você tem ${left} ${left === 1 ? "ponto" : "pontos"} para usar.` : ""}` : `Trail: ${name}.${left > 0 ? ` You have ${left} ${left === 1 ? "point" : "points"} to use.` : ""}`;
+  ctx.spoken = ctx.curLang === "pt" ? `Trilha: ${name}.` : `Trail: ${name}.`;
   ctx.spoken += hands;
   const { damage, hurt } = forceOf(player);
   if (hurt > 0) ctx.spoken += pt ? ` Maestria ${callingLevel(player)}: você luta com ${damage}% da força e apanha ${hurt}% a mais até ela alcançar o seu nível.` : ` Mastery ${callingLevel(player)}: you fight with ${damage}% of your strength and take ${hurt}% more until it catches up with your level.`;
-  ctx.queueSfx(playUiSfx);
-  return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
-}
-
-/** Puts points into a spell of the trail. */
-export function rankArt(ctx: ActionContext, id: string): GameState {
-  const { prev } = ctx;
-  const art = ARTS[id];
-  if (!art || !kit(prev.player).some((entry) => entry?.id === id)) return no(ctx, "Essa magia ainda não é sua.", "That spell is not yours yet.");
-  const rank = rankOf(prev.player, id);
-  if (rank >= MAX_RANK) return no(ctx, `${art.name} já está no máximo.`, `${art.name} is already at its best.`);
-  if (prev.player.level < RANK_OPENS[rank]) return no(ctx, `O grau ${rank + 1} abre no nível ${RANK_OPENS[rank]}.`, `Rank ${rank + 1} opens at level ${RANK_OPENS[rank]}.`);
-  const cost = RANK_COST[rank];
-  if (artPoints(prev.player).left < cost) return no(ctx, cost > 1 ? `Este passo custa ${cost} pontos. Suba de nível para ganhar mais.` : "Sem pontos. Você ganha um por nível.", cost > 1 ? `This step costs ${cost} points. Level up to earn more.` : "No points left. You earn one a level.");
-  const player = { ...prev.player, progress: { ...prev.player.progress, ranks: { ...prev.player.progress.ranks, [id]: rank + 1 } } };
-  ctx.spoken = ctx.curLang === "pt" ? `${art.name} subiu para ${rank + 1}.` : `${art.name} is now ${rank + 1}.`;
-  ctx.queueSfx(playSkillUpSfx);
-  return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
-}
-
-/** Takes back every point of the trail, to put them somewhere else. */
-export function resetArts(ctx: ActionContext): GameState {
-  const { prev } = ctx;
-  if (fighting(prev)) return no(ctx, "Termine a luta antes.", "Finish the fight first.");
-  const mine = new Set([...trailArts(prev.player.branch, trailOf(prev.player)).map((art) => art.id), "vita"]);
-  const ranks = Object.fromEntries(Object.entries(prev.player.progress.ranks ?? {}).filter(([id]) => !mine.has(id)));
-  const player = { ...prev.player, progress: { ...prev.player.progress, ranks } };
-  ctx.spoken = ctx.curLang === "pt" ? "Pontos de volta. Distribua de novo." : "Points are back. Put them where you like.";
   ctx.queueSfx(playUiSfx);
   return { ...prev, player, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }

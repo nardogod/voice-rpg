@@ -3,7 +3,7 @@ import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { blockChance } from "../battle/might";
-import { artPoints, battleOf, guarding, specials } from "../battle/state";
+import { battleOf, guarding, specials } from "../battle/state";
 import { ITEMS } from "../content/data";
 import { spokenKit } from "../player/hotbar";
 import { ItemIcon } from "../art/icons";
@@ -20,7 +20,6 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
   const { stand } = game.player.progress;
   const guard = guarding(game.player);
   const { shield } = game.player.equipment;
-  const points = artPoints(game.player).left;
   const running = breath > now || Object.values(ready).some((at) => at > now);
   useEffect(() => {
     if (!running) return;
@@ -57,7 +56,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
         <kbd>K</kbd>
         <span className="art-face"><SpellIcon spellId="inner_well" size={40} /></span>
         <strong>{pt ? "Trilha" : "Trail"}</strong>
-        <small className={points > 0 ? "has-points" : ""}>{points > 0 ? `${points} ${points === 1 ? (pt ? "ponto" : "point") : pt ? "pontos" : "points"}` : pt ? "magias" : "spells"}</small>
+        <small>{pt ? "magias" : "spells"}</small>
       </button>
       <div className="art-modes">
         <button type="button" className={`art-mode${stand ? "" : " is-on"}`} data-testid="chase-mode" aria-pressed={!stand} title={pt ? "Seguir o alvo ou lutar parado (F)" : "Follow the target or stand and fight (F)"} onClick={onChase}>
