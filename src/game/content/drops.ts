@@ -178,6 +178,13 @@ for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = LEFT[id] ? [.
 const SCARCE = 0.5;
 const GEAR = new Set(["weapon", "helmet", "armor", "legs", "boots", "shield", "ring", "amulet"]);
 for (const rows of Object.values(TABLE)) for (const row of rows) if (GEAR.has(ITEMS[row[0]]?.kind) && row[1] < UNCOMMON + 0.001) row[1] *= SCARCE;
+/**
+ * Most of those that fall leave only their gold: a thing on the ground has to be news. Bosses and lords keep what they
+ * have, and so do keys, which already open a longer road.
+ */
+const THIN = { gear: 0.5, rest: 0.33 };
+const GREAT = new Set([...REALMS.flatMap(({ boss, lord }) => [boss.id, lord.id]), ...DEPTHS.map(({ lord }) => lord.id), ...WORLD_LORDS.map(({ id }) => id as string)]);
+for (const [id, rows] of Object.entries(TABLE)) if (!GREAT.has(id) && !rows.some(([, chance]) => chance === 1)) for (const row of rows) if (!/_key$/.test(row[0])) row[1] *= GEAR.has(ITEMS[row[0]]?.kind) ? THIN.gear : THIN.rest;
 /** A bow or a rod shares its chance with its twins: the short bow, and the four staves. */
 for (const rows of Object.values(TABLE)) for (const row of [...rows]) {
   const [id, chance] = row;
@@ -192,7 +199,7 @@ export const DROPS: Record<string, DropDef[]> = Object.fromEntries(
 
 /** How a player speaks of a chance. The names and the colours go together all over the game. */
 export type DropGrade = "common" | "uncommon" | "rare" | "veryRare";
-export const gradeOf = (chance: number): DropGrade => (chance >= 0.15 ? "common" : chance >= 0.06 ? "uncommon" : chance > VERY_RARE ? "rare" : "veryRare");
+export const gradeOf = (chance: number): DropGrade => (chance >= 0.08 ? "common" : chance >= 0.024 ? "uncommon" : chance > VERY_RARE / 2.5 ? "rare" : "veryRare");
 export const GRADES: Record<DropGrade, { pt: string; en: string; color: string }> = {
   common: { pt: "comum", en: "common", color: "#d8d0e4" },
   uncommon: { pt: "incomum", en: "uncommon", color: "#7be08a" },

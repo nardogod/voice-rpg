@@ -1,4 +1,4 @@
-import { grow, growthOf } from "../src/game/combat/might.ts";
+import { grow, growthOf, landOf } from "../src/game/combat/might.ts";
 import { at } from "../src/game/content/atlas.ts";
 import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
@@ -13,16 +13,20 @@ import { ANCIENT, FAR, ZENITH, realmDress, hero, shieldFor, type Gear } from "./
 
 /** Plays the free combat with the real engine and a player who thinks a little: the yardstick for every calling and style. */
 const open = (x: number, y: number) => isWalkable(TILE_GRID[y]?.[x]) && !stairsAt(x, y) && !isCityZone(x, y);
-export const FIELD = (() => {
+const field = (past: boolean) => {
   let best = { x: 0, y: 0, free: 0 };
   for (let y = 8; y < Math.min(MAP_H, 156) - 8; y += 1) for (let x = 10; x < MAP_W - 10; x += 1) {
-    if (!open(x, y)) continue;
+    if (!open(x, y) || (past && landOf({ uid: "x", templateId: "wolf", x, y }).atk === 1)) continue;
     let free = 0;
     for (let j = -6; j <= 6; j += 1) for (let i = -8; i <= 8; i += 1) if (open(x + i, y + j)) free += 1;
     if (free > best.free) best = { x, y, free };
   }
   return best;
-})();
+};
+const HOME_FIELD = field(false);
+export const FIELD = HOME_FIELD;
+/** And one past the first isle, where the wild means it. */
+export const FAR_FIELD = field(true);
 export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (level < 7 ? [0, false] : level < 10 ? [1, true] : level < 14 ? [2, "crafted"] : level < 20 ? [4, ANCIENT[branch]] : level < 25 ? [5, FAR[branch]] : level < 35 ? [6, ZENITH[branch]] : [6, realmDress(branch, level)]);
 
 /** The best of its kind for a level, when what the others carry has no twin. */
@@ -30,7 +34,8 @@ const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Obje
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { /** On the wild side of the sea. */ past = false, moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
+  const FIELD = past ? FAR_FIELD : HOME_FIELD;
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
   const [forge, gear] = dress;

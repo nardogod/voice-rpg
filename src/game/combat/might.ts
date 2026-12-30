@@ -29,15 +29,35 @@ const BEYOND = { life: 1.07, force: 1.045 };
 const rise = (curve: number[], from: number, by: number): number => (curve[Math.min(29, from - 1 + by)] / curve[Math.min(29, from - 1)]) * (Math.max(30, Math.min(MAX_LEVEL, from + by)) / Math.max(30, from)) ** (curve === LIFE ? REALMS_GROW.life : REALMS_GROW.force) * (curve === LIFE ? BEYOND.life ** (1 / 0.85) : BEYOND.force) ** Math.max(0, from + by - MAX_LEVEL);
 /**
  * Past the first isle the land knows how far one has come: whatever wakes there grows towards the level of the player,
- * and stops four short of it. It has a limit, so that an old land does get easier in the end.
+ * and stops one short of it. It has a limit, so that an old land does get easier in the end.
  */
-const GROWS = { common: 8, boss: 5, behind: 4 };
+const GROWS = { common: 12, boss: 7, behind: 1 };
 const FIRST_ISLE = new Set<ZoneId>(["village", "meadows", "farms", "lake", "forest", "hills", "caves", "mine", "deepmine", "sewers", "swamp", "crypt", "barrow", "havoc", "warroad", "fortress", "lair"]);
 export function growthOf(playerLevel: number, { uid, templateId, x, y }: Pick<MapMonster, "uid" | "templateId" | "x" | "y">): number {
   if (uid.startsWith("crawl_") || uid.startsWith("lord_") || uid.includes("~")) return 0;
   const { level, boss } = MONSTERS[templateId];
   const more = Math.min(boss ? GROWS.boss : GROWS.common, playerLevel - GROWS.behind - level, 30 - level);
   return more > 0 && !FIRST_ISLE.has(zoneAt(x, y)) ? more : 0;
+}
+/**
+ * The first isle is where one learns, and forgives. Everywhere else the wild means it: blows weigh more, hides are
+ * thicker, and it pays for the trouble. Past level thirty the realms bring their own teeth, and this fades away.
+ * The dungeons have grades of their own.
+ */
+const HARSH = { atk: 0.6, hide: 0.3, pay: 0.3 };
+/** The callings are at their strongest for their level around twenty, and that is where the wild has to push most. */
+const BITE: [level: number, share: number][] = [[8, 0.8], [14, 0.85], [17, 1.4], [25, 1.35], [30, 0.9], [45, 0.4], [60, 0]];
+const bite = (level: number): number => {
+  const i = BITE.findIndex(([at]) => at >= level);
+  if (i <= 0) return i === 0 ? BITE[0][1] : 0;
+  const [[from, low], [to, high]] = [BITE[i - 1], BITE[i]];
+  return low + ((high - low) * (level - from)) / (to - from);
+};
+const TAME = { atk: 1, hide: 1, pay: 1 };
+export function landOf(monster: Pick<MapMonster, "uid" | "templateId" | "x" | "y" | "grown">): { atk: number; hide: number; pay: number } {
+  if (monster.uid.startsWith("crawl_") || FIRST_ISLE.has(zoneAt(Math.round(monster.x), Math.round(monster.y)))) return TAME;
+  const share = bite(levelOf(monster)) * (MONSTERS[monster.templateId].boss ? 0.4 : 1);
+  return { atk: 1 + HARSH.atk * share, hide: 1 + HARSH.hide * share, pay: 1 + HARSH.pay * share };
 }
 /** The level it fights at. */
 export const levelOf = ({ templateId, grown = 0 }: Pick<MapMonster, "templateId" | "grown">): number => MONSTERS[templateId].level + grown;

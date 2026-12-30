@@ -8,7 +8,7 @@ import { noteKill } from "../../game/player/ledger";
 import { leaveCarcass, underSkin } from "../../game/player/carcass";
 import { addPiece } from "../../game/adventure/explore";
 import { useCallback } from "react";
-import { RARE, canBeRare, luckOf, payOf } from "../../game/combat/might";
+import { RARE, canBeRare, luckOf, payOf, landOf } from "../../game/combat/might";
 import { tryAddGold, tryAddItem } from "../../game/player/capacity";
 import { MAX_LEVEL } from "../../game/content/config";
 import { addThreat } from "../../game/adventure/groupLoot";
@@ -27,7 +27,7 @@ import { hasHide } from "../../game/player/gathering";
 import { trophyFrom } from "../../game/content/trophies";
 import { dustFrom } from "../../game/combat/paths";
 import { lessonText } from "../../game/player/mastery";
-import { MATERIALS, MATERIAL_DROPS, recordKill, studiedLuck } from "../../game/player/progress";
+import { MATERIALS, MATERIAL_CHANCE, MATERIAL_DROPS, recordKill, studiedLuck } from "../../game/player/progress";
 import { formatLevelUpSummary, levelUpDelta } from "../../game/combat/stats";
 import type { ItemDef, Lang, MapMonster, MaterialId, PlayerState, QuestState, Haul } from "../../game/types";
 import type { State } from "./useGameState";
@@ -73,7 +73,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       partyMembers,
       monster,
     );
-    const xpGain = partyXpWithBonus(tpl.xp * payOf(monster) * nightPay(player, Date.now()), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
+    const xpGain = partyXpWithBonus(tpl.xp * payOf(monster) * landOf(monster).pay * nightPay(player, Date.now()), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
     const before = player.progress.materials;
     const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
     // A rare one always leaves the best it has.
@@ -82,11 +82,11 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     if (!player.run) player = leaveCarcass(player, monster);
     let mine: Pool;
     let split = "";
-    if (byFriend) mine = honest(byFriend, tpl.id, payOf(monster));
+    if (byFriend) mine = honest(byFriend, tpl.id, payOf(monster) * landOf(monster).pay);
     else {
       const stuff = MATERIAL_DROPS[tpl.id];
-      const materials = [...(player.run || !stuff || underSkin(tpl.id) ? [] : [stuff]), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)] as [MaterialId, number][];
-      mine = { gold: shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster), items: shared ? [] : rollDrops(tpl.id, luck, Math.random, best), materials };
+      const materials = [...(player.run || !stuff || underSkin(tpl.id) || (!tpl.boss && !monster.rare && Math.random() >= MATERIAL_CHANCE) ? [] : [stuff]), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)] as [MaterialId, number][];
+      mine = { gold: shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster) * landOf(monster).pay, items: shared ? [] : rollDrops(tpl.id, luck, Math.random, best), materials };
       // Everybody of the party who stood by or struck it has a part. Nothing is there twice.
       const sharers = player.run ? [] : partyMembers.filter((peer) => peer.hp > 0 && !peer.afk && (chebyshev(peer.x, peer.y, monster.x, monster.y) <= SPOILS_RADIUS || contributorsRef.current[monster.uid]?.has(peer.id)));
       if (sharers.length > 0) {

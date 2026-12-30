@@ -4,7 +4,7 @@ import { answerRoll, fallenFor } from "../../game/adventure/groupChest";
 import { applySharedXp } from "../../game/online/multiplayer";
 import { reagentDrops } from "../../game/player/scribe";
 import { gradeFor, openGrade } from "../../game/adventure/grades";
-import { payOf } from "../../game/combat/might";
+import { payOf, landOf } from "../../game/combat/might";
 import { doorBeside, dungeonOf, enterCrawl, quitCrawl, sealCrawl } from "../../game/adventure/crawl";
 import { INITIAL_SPAWNS, MONSTERS } from "../../game/content/data";
 import { openPortal } from "../../game/adventure/portal";
@@ -68,7 +68,7 @@ export function friendStruck(ctx: ActionContext, action: ActionOf<"crawl_fallen"
   const monster = prev.monsters.find((entry) => entry.uid === action.uid);
   if (!monster || !prev.player.run?.group) return prev;
   const tpl = MONSTERS[monster.templateId];
-  const xp = Math.round(tpl.xp * payOf(monster));
+  const xp = Math.round(tpl.xp * payOf(monster) * landOf(monster).pay);
   const shared = applySharedXp(prev.player, xp);
   const reagents = reagentDrops(shared.player, monster.templateId, curLang);
   const fallen = fallenFor(reagents.player, monster, curLang);

@@ -1,3 +1,4 @@
+import { isleAt } from "../content/atlas";
 import { sanitizeGrades, treasureWorth } from "../adventure/grades";
 import { MAX_LEVEL } from "../content/config";
 import { advanceDaily, dailyPay, dailyText, sanitizeDaily } from "./daily";
@@ -68,6 +69,8 @@ export const MATERIALS = {
 } as Record<MaterialId, MaterialInfo>;
 const DUNGEON_IDS = ["den", "mine", "tomb", "warcamp", "nest", "abyss"];
 
+/** How often a common creature leaves its material; hides are taken by hand, and a boss always leaves its own. */
+export const MATERIAL_CHANCE = 0.33;
 export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   rat: ["hide", 1],
   wolf: ["hide", 2],
@@ -720,6 +723,11 @@ export function goalsOf(player: PlayerState, quests: QuestState[], lang: Lang): 
   // A key in the bag is a promise: right after the first thing to do.
   for (const { item } of player.inventory.filter((entry) => entry.item.visual.shape === "key")) goals.splice(1, 0, { id: item.id, title: `${pt ? "Use a" : "Use the"} ${nameOf(item)}`, detail: pt ? "Clique aqui e vá direto para a masmorra." : "Click here and go straight to the dungeon.", value: 0, max: 0, tab: "items", ready: true, use: item.name });
   for (const quest of quests.filter((entry) => !entry.completed).slice(0, 2)) goals.push({ id: `village:${quest.id}`, title: `${pt ? quest.titlePt : quest.title} ${quest.progress}/${quest.required}`, detail: pt ? "Pegue também um contrato e ganhe em dobro." : "Take a contract too and get paid twice.", value: quest.progress, max: quest.required, tab: "contracts", ready: false });
+  // Whoever has outgrown the first isle is told so: there is nothing left there to be afraid of.
+  if (player.level >= 13 && isleAt(player.x, player.y) === "vale") {
+    const to = player.level < 18 ? { pt: "Miragem", en: "Mirage" } : player.level < 23 ? { pt: "Eclipse", en: "Eclipse" } : { pt: "a Ilha Partida", en: "the Broken Isle" };
+    goals.splice(Math.min(1, goals.length), 0, { id: "sail", title: pt ? `O Vale ficou pequeno: vá para ${to.pt}` : `The Vale has grown small: go to ${to.en}`, detail: pt ? "Barco com a Capitã Brisa, a oeste da Vila. Lá os monstros acompanham o seu nível e batem bem mais forte. Leve poções." : "Boat with Captain Brisa, west of the Village. There the monsters keep up with your level and hit much harder. Bring potions.", value: 0, max: 0, tab: "story", ready: true });
+  }
   if (!contract) goals.push({ id: "pick", title: pt ? "Escolha um contrato na vila" : "Pick a contract in the village", detail: pt ? "Sempre há uma criatura dando trabalho." : "There is always a creature causing trouble.", value: 0, max: 0, tab: "contracts", ready: true });
   goals.splice(Math.min(2, goals.length), 0, ...days);
   if (player.level < MAX_LEVEL) goals.push({ id: "level", title: `${pt ? "Nível" : "Level"} ${player.level + 1}`, detail: pt ? `Faltam ${player.nextXp - player.xp} XP.` : `${player.nextXp - player.xp} XP to go.`, value: player.xp, max: player.nextXp, tab: "contracts", ready: false });

@@ -123,6 +123,8 @@ const MASTERS: Record<Giver, Text> = {
   rurik: t("Rurik, o vigia", "Rurik, the watchman"), dalva: t("Dalva, da forja", "Dalva, of the forge"), elias: t("Elias, mestre de magias", "Elias, the spell master"), ines: t("Inês, a professora", "Ines, the scholar"),
   aurora: t("Aurora, a sacerdotisa", "Aurora, the priestess"), joana: t("Joana, da coleta", "Joana, the gatherer"), otto: t("Otto, do depot", "Otto, of the depot"), greta: t("Greta, da caça", "Greta, the huntress"),
 };
+/** Half a dozen of these in the whole world: each has to be worth the wait. */
+const FEW = new Set(["amber_bear", "giant_spider", "abyss_ray", "mirror_twin", "sun_moth", "jade_frog"]);
 const NEED = [6, 10, 14], ECHOES = [0, 8, 15];
 const GOLD = [180, 700, 2600], XP = [160, 1500, 9000];
 const itemId = (branch: BranchId, i: number): string => `surge_${branch}_item${i + 1}`;
@@ -148,7 +150,7 @@ export const SURGE_QUESTS = BRANCHES.flatMap((branch) => LEGS[branch].legs.map((
 export const SURGE_ITEMS = Object.fromEntries(BRANCHES.flatMap((branch) => LEGS[branch].legs.flatMap((leg, i) => {
   const visual = (shape: ItemVisual["shape"], primary: string, secondary: string, accent: string): ItemVisual => ({ shape, palette: { primary, secondary, accent } });
   return [
-    [itemId(branch, i), { name: leg.item.en, namePt: leg.item.pt, visual: visual(...leg.look), from: { monsters: leg.from, chance: leg.sure ? 1 : 0.6 } }],
+    [itemId(branch, i), { name: leg.item.en, namePt: leg.item.pt, visual: visual(...leg.look), from: { monsters: leg.from, chance: leg.sure ? 1 : leg.from.some((id) => FEW.has(id)) ? 0.85 : 0.6 } }],
     ...(ECHOES[i] ? [[echoId(branch, i), { name: `Won in ${SURGES[branch].name.en}`, namePt: `Vencidos em ${SURGES[branch].name.pt}`, visual: visual("seal", SURGES[branch].color, "#2a2438", "#ffffff"), echo: true }]] : []),
   ] as [string, { name: string; namePt: string; visual: ItemVisual; from?: { monsters: string[]; chance: number }; echo?: boolean }][];
 })));

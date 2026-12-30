@@ -11,7 +11,7 @@ import { rollDrops } from "../content/drops";
 import { spawnGravestone } from "../player/gravestone";
 import { gearFits } from "../combat/weapons";
 import { isWalkable, removeInventoryItem } from "../helpers";
-import { MATERIALS, MATERIAL_DROPS } from "../player/progress";
+import { MATERIALS, MATERIAL_CHANCE, MATERIAL_DROPS } from "../player/progress";
 import type { DeathDrop, GameState, ItemDef, Lang, MapMonster, MaterialId, PlayerState } from "../types";
 import { TILE_GRID, WORLD_H, at, spawn, type Spawn } from "../content/world";
 import { KEEPS, type KeepId } from "../content/keeps";
@@ -322,7 +322,7 @@ export function recordCrawlKill(player: PlayerState, monster: MapMonster, gold: 
   const [material, qty] = MATERIAL_DROPS[monster.templateId];
   const next: PlayerState = {
     ...player,
-    run: { ...run, gold: run.gold + gold, loot, materials: { ...run.materials, [material]: (run.materials[material] ?? 0) + qty }, alive: run.alive.filter((uid) => uid !== monster.uid), ...(baseUid(monster.uid) === bossOf(defOf(player)) ? { wonAt: at } : {}) },
+    run: { ...run, gold: run.gold + gold, loot, materials: MONSTERS[monster.templateId].boss || seededFor(`${monster.uid}:stuff`)() < MATERIAL_CHANCE ? { ...run.materials, [material]: (run.materials[material] ?? 0) + qty } : run.materials, alive: run.alive.filter((uid) => uid !== monster.uid), ...(baseUid(monster.uid) === bossOf(defOf(player)) ? { wonAt: at } : {}) },
   };
   const lines = items.map((item) => (pt ? `${item.namePt} foi para o baú.` : `${item.name} went to the chest.`));
   const [before, now] = [beaten(player), beaten(next)];

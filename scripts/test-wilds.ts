@@ -1,13 +1,14 @@
+import { goalsOf } from "../src/game/player/progress.ts";
 import { at } from "../src/game/content/atlas.ts";
 import { INITIAL_SPAWNS, MONSTERS } from "../src/game/content/data.ts";
 import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
-import { disband, fullHealth, grow, growthOf, levelFor, levelOf, payOf, rally } from "../src/game/combat/might.ts";
+import { disband, fullHealth, grow, growthOf, levelFor, landOf, levelOf, payOf, rally } from "../src/game/combat/might.ts";
 import { battleOf } from "../src/game/battle/state.ts";
 import { pulse, type Env } from "../src/game/battle/engine.ts";
 import { applyRemoteMonsterHit, newsOf } from "../src/game/online/multiplayer.ts";
 import { readShared, takeScene } from "../src/game/online/sharedWorld.ts";
 import { wayToQuest } from "../src/game/adventure/guide.ts";
-import { storyGoals } from "../src/game/adventure/story.ts";
+import { QUEST_ITEMS, questChance, storyGoals } from "../src/game/adventure/story.ts";
 import { isSolved, leversDown, touch } from "../src/game/adventure/mysteries.ts";
 import { LEVERS } from "../src/game/content/mysteries.ts";
 import type { GameState, MapMonster, PlayerState } from "../src/game/types.ts";
@@ -19,19 +20,34 @@ const born = (templateId: string, zone: string): MapMonster => { const spawn = I
 
 // ---- the land past the first isle grows with the traveller
 const minotaur = born("minotaur", "desert");
-check(growthOf(9, minotaur) === 0 && growthOf(15, minotaur) === 3 && growthOf(22, minotaur) === 8 && growthOf(30, minotaur) === 8, "a minotaur grows, up to a limit", growthOf(22, minotaur));
+check(growthOf(9, minotaur) === 0 && growthOf(15, minotaur) === 6 && growthOf(22, minotaur) === 12 && growthOf(30, minotaur) === 12, "a minotaur grows, up to a limit", growthOf(22, minotaur));
 check(growthOf(30, born("wolf", "forest")) === 0 && growthOf(30, { ...minotaur, uid: "crawl_1a" }) === 0 && growthOf(30, { ...minotaur, uid: "lord_mirage" }) === 0, "not on the first isle, in a dungeon, nor a world boss");
 const strong = grow(minotaur, 8);
-check(strong.maxHp === fullHealth(strong) && strong.maxHp > minotaur.maxHp * 2 && levelOf(strong) === 16 && levelFor(22, minotaur) === 16 && payOf(strong) > 1.9, "more health, more pay, and the level it shows", strong.maxHp);
+check(strong.maxHp === fullHealth(strong) && strong.maxHp > minotaur.maxHp * 2 && levelOf(strong) === 16 && levelFor(22, minotaur) === 20 && payOf(strong) > 1.9, "more health, more pay, and the level it shows", strong.maxHp);
 check(grow(strong, 3) === strong && JSON.stringify(disband(strong)) === JSON.stringify(minotaur) && disband(minotaur) === minotaur, "never smaller in a fight, and itself again afterwards");
 check(rally(strong, 2).grown === 8 && rally(strong, 2).maxHp > strong.maxHp, "a party adds to it");
+
+// ---- and outside the first isle it means it
+const [bear, deep] = [born("bear", "forest"), { ...born("minotaur", "desert"), grown: 12 }];
+check(landOf(bear).atk === 1 && landOf(bear).hide === 1 && landOf(bear).pay === 1, "the first isle forgives", landOf(bear));
+check(landOf(minotaur).atk > 1.4 && landOf(deep).atk > landOf(minotaur).atk && landOf(deep).hide > 1.3 && landOf(deep).pay > 1.3, "past it blows weigh more, hides are thicker and it pays", [landOf(minotaur), landOf(deep)]);
+check(landOf({ ...deep, uid: "crawl_1a" }).atk === 1 && INITIAL_SPAWNS.filter((s) => MONSTERS[s.templateId].level >= 60).every((s) => landOf(s).atk === 1), "dungeons and the last realms keep their own measure");
+{
+  const plain = Object.values(MONSTERS).filter((tpl) => !tpl.boss && INITIAL_SPAWNS.some((s) => s.templateId === tpl.id));
+  const some = plain.reduce((sum, tpl) => sum + 1 - tpl.drops.reduce((none, drop) => none * (1 - drop.chance), 1), 0) / plain.length;
+  check(some > 0.12 && some < 0.35, "most of those that fall leave nothing in the bag", some);
+  const quest = Object.entries(QUEST_ITEMS).flatMap(([id, def]) => (def.from?.monsters ?? []).filter((m) => def.from!.chance < 0.9 && MONSTERS[m].level >= 6).map((m) => questChance(id, m)));
+  check(quest.every((chance) => chance >= 0.2 && chance <= 0.4), "and a quest item takes some three kills", [Math.min(...quest), Math.max(...quest)]);
+}
+const outgrown = (level: number, zone: string) => goalsOf({ ...base.player, level, x: born(zone === "forest" ? "wolf" : "minotaur", zone).x, y: born(zone === "forest" ? "wolf" : "minotaur", zone).y }, [], "pt").some((goal) => goal.id === "sail");
+check(outgrown(17, "forest") && !outgrown(9, "forest") && !outgrown(17, "desert"), "whoever outgrows the first isle is told where to go");
 
 // ---- and it comes at whoever is near
 const env = (mates: number[] = []): Env => ({ lang: "pt", random: () => 0.5, fell: (s) => s, mates: () => mates });
 const near = (level: number): GameState => ({ ...base, player: { ...base.player, level, hp: 300, maxHp: 300, x: minotaur.x + 2, y: minotaur.y }, monsters: [{ ...minotaur }], activeMonsterUid: null });
 const woken = pulse(near(22), 1000, env()).state;
-check(Boolean(battleOf(woken).foes[minotaur.uid]) && woken.monsters[0].grown === 8, "at level 22 the desert still attacks", woken.monsters[0]);
-check(pulse(near(22), 1000, env([12])).state.monsters[0].grown === undefined, "with a weaker friend beside, it stays within reach of both");
+check(Boolean(battleOf(woken).foes[minotaur.uid]) && woken.monsters[0].grown === 12, "at level 22 the desert still attacks", woken.monsters[0]);
+check(pulse(near(22), 1000, env([9])).state.monsters[0].grown === undefined, "with a weaker friend beside, it stays within reach of both");
 check(!battleOf(pulse({ ...near(30) }, 1000, env()).state).foes[minotaur.uid], "at level 30 it leaves one alone at last");
 
 // ---- friends see the same creature

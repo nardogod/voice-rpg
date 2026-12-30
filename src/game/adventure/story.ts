@@ -19,7 +19,7 @@ import { ARTS } from "../battle/arts";
 import { withSpecial } from "../battle/state";
 import { FATES, type FateOption } from "../content/fates";
 import { SHOPS } from "../content/shops";
-import { GATHER_SPOTS, ITEMS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
+import { GATHER_SPOTS, ITEMS, MONSTERS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
 import { statsForLevel } from "../player/death";
 import { addInventoryItem, isWalkable, normalizeText } from "../helpers";
 import { formatLevelUpSummary, levelUpDelta } from "../combat/stats";
@@ -665,12 +665,14 @@ function collect(player: PlayerState, itemId: string, lang: Lang): { player: Pla
   return { player: next, line };
 }
 
+/** An errand is a hunt, not a round of the neighbours: the numbers written in the list are cut to this much, less so for the first ones. */
+export const questChance = (itemId: string, templateId: string): number => { const chance = QUEST_ITEMS[itemId].from?.chance ?? 0; return chance >= 1 ? 1 : chance * (MONSTERS[templateId].level < 6 ? 0.65 : 0.42); };
 /** Quest items a defeated monster leaves, only while somebody asked for them. */
 export function questDrops(player: PlayerState, templateId: string, lang: Lang, random: () => number = Math.random): { player: PlayerState; lines: string[] } {
   const lines: string[] = [];
   for (const itemId of wantedItems(player)) {
     const from = QUEST_ITEMS[itemId].from;
-    if (!from?.monsters.includes(templateId) || random() >= from.chance) continue;
+    if (!from?.monsters.includes(templateId) || random() >= questChance(itemId, templateId)) continue;
     const got = collect(player, itemId, lang);
     player = got.player;
     lines.push(`+1 ${got.line}`);

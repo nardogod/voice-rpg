@@ -85,5 +85,5 @@ export function choosePath(player: PlayerState, path: PathId, lang: Lang): { ok:
 /** Dust falls from anything strong enough, for every class: friends can pass it on. */
 export function dustFrom(level: number, boss = false, random: () => number = Math.random): [MaterialId, number][] {
   if (boss) return [["dust", 3]];
-  return level >= 5 && random() < 0.15 ? [["dust", 1]] : [];
+  return level >= 5 && random() < 0.07 ? [["dust", 1]] : [];
 }

@@ -5,7 +5,7 @@ import { ACT_AT, ACT_MS, ACT_WORDS, CHANT_SHARE, LAST_ACT_FROM, SHELL_BLOWS, act
 import { breedOf, hasHabit, petBite, petLife, type Habit } from "./breeds";
 import { GIFTS_OF, GIFT_MS, SPOKEN_DOTS, dotsOf } from "./gifts";
 import { hasRule } from "../adventure/grades";
-import { grow, growthOf, levelFor, levelOf, strengthOf } from "../combat/might";
+import { grow, growthOf, landOf, levelFor, levelOf, strengthOf } from "../combat/might";
 import { MONSTERS, fierceAt, TILE_GRID } from "../content/data";
 import { inSight, stairsAt } from "../content/world";
 import { chebyshev, stepMonsterToward } from "../combat/combat";
@@ -209,7 +209,7 @@ class Round {
     const act = mind.act;
     const crust = act?.kind === "shell" ? 0.2 : act?.kind === "brood" && this.brood(uid) > 0 ? 0.25 : act?.kind === "open" ? 1.4 : 1;
     if (act?.kind === "shell" && !venom) act.left -= 1;
-    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1) * (inTheDark(this.p, this.now) ? DARK.gives : 1) / (nightHunt(this.p, this.now) ? NIGHT.hide : 1))));
+    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1) * (inTheDark(this.p, this.now) ? DARK.gives : 1) / (nightHunt(this.p, this.now) ? NIGHT.hide : 1) / landOf(monster).hide)));
     const hp = Math.max(0, monster.hp - much);
     this.number(monster, crit ? `${much}!` : much, plain ? "#ffd9a0" : COLORS[element], crit ? "crit" : ally ? "pet" : venom ? "venom" : guard < 1 ? "miss" : "hit");
     this.set(uid, { hp });
@@ -479,7 +479,7 @@ class Round {
       return;
     }
     const element = trick?.magic ? tpl?.magic?.element : undefined;
-    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(monster ? levelOf(monster) : tpl.level) : foeArm(monster ? levelOf(monster) : tpl?.level ?? 1)) * (monster ? strengthOf(monster) : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
+    let much = blowOn(p, tpl ? tpl.minAtk + (tpl.maxAtk - tpl.minAtk) * this.env.random() : 1, element) * share * FOE_WEIGHT * (monster?.rare ? 1.25 : 1) * (tpl?.boss ? bossArm(monster ? levelOf(monster) : tpl.level) : foeArm(monster ? levelOf(monster) : tpl?.level ?? 1)) * (monster ? strengthOf(monster) * landOf(monster).atk : 1) * (monster && (monster.pack ?? 1) > 1 ? 1.1 : 1);
     if (uid && inTheDark(p, now)) much *= DARK.takes;
     if (uid && nightHunt(p, now)) much *= NIGHT.atk;
     if (uid && this.ails(uid, "weak")) much *= 0.65;

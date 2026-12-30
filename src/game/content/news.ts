@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-30-harsh",
+    date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
+    title: { pt: "Menos itens no chão e um mundo que bate de volta", en: "Less on the ground, and a world that hits back" },
+    groups: [
+      {
+        title: { pt: "Drops mais raros", en: "Rarer drops" },
+        lines: {
+          pt: ["Antes, todo monstro deixava alguma coisa. Agora mais da metade deixa só ouro.", "Equipamento cai metade do que caía. Materiais, produtos, poções e troféus, cerca de um terço.", "Itens de missão também ficaram mais difíceis de achar.", "Chefes, chaves e couro tirado à mão continuam iguais. Monstro raro ainda deixa o melhor que tem."],
+          en: ["Every monster used to leave something. Now more than half leave only gold.", "Gear falls half as often. Materials, goods, potions and trophies, about a third.", "Quest items are harder to find as well.", "Bosses, keys and hides taken by hand are as they were. A rare monster still leaves the best it has."],
+        },
+      },
+      {
+        title: { pt: "Da segunda cidade em diante", en: "From the second city on" },
+        lines: {
+          pt: ["O Vale continua sendo o lugar de aprender. Fora dele, os monstros batem bem mais forte e aguentam mais.", "Eles acordam só um nível abaixo do seu, e antes ficavam quatro.", "Um de cada vez dá para vencer. Dois pedem atenção, três pedem poção, e cinco pedem um amigo.", "A caça lá fora dá até 40% mais experiência e ouro.", "A partir do nível 13, um objetivo avisa que o Vale ficou pequeno e diz para onde ir."],
+          en: ["The Vale is still the place to learn. Outside it the monsters hit much harder and last longer.", "They wake only one level below yours; it used to be four.", "One at a time can be beaten. Two ask for care, three for potions, and five for a friend.", "Hunting out there gives up to 40% more experience and gold.", "From level 13 on, a goal says that the Vale has grown small, and where to go."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-ildra",
     date: { pt: "29 de dezembro de 2026", en: "December 29, 2026" },
     title: { pt: "O modo super ficou fácil de achar", en: "The super mode is easy to find" },

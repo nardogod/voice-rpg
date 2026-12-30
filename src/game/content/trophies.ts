@@ -15,7 +15,7 @@ export const TROPHIES = {
 } as const satisfies Partial<Record<MaterialId, readonly string[]>>;
 
 export type TrophyId = keyof typeof TROPHIES;
-export const TROPHY_CHANCE = 0.25;
+export const TROPHY_CHANCE = 0.1;
 
 export function trophyOf(templateId: string): TrophyId | null {
   // An echo leaves what the creature would.
