@@ -1,5 +1,6 @@
 import { HuntPanel } from "../../game/ui/HuntPanel";
-import { canCastExetaRes, canCastExuraSio, TAUNT_MANA_COST } from "../../game/combat/coop";
+import { TAUNT } from "../../game/battle/engine";
+import { canCastExetaRes, canCastExuraSio } from "../../game/combat/coop";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { GoalCard } from "../../game/ui/Journey";
 import { PARTY_SPELLS } from "../../game/content/partySpells";
@@ -13,7 +14,7 @@ import type { App } from "../useGame";
 
 /** Spells and the next goal. What is active in the fight shows over the map (BuffStrip). */
 export function SpellPanel({ app }: { app: App }) {
-  const { game, lang, runAction, castPartySpell, castExetaRes, openJourney } = app;
+  const { game, lang, runAction, castPartySpell, openJourney } = app;
   const wide = useWide();
   const recallCost = lang === "pt" ? `Mana toda, ${recallPrice(game.player)} ouro` : `All mana, ${recallPrice(game.player)} gold`;
 
@@ -41,7 +42,7 @@ export function SpellPanel({ app }: { app: App }) {
                 id: spell.id, name: POWER_WORDS[spell.id], manaCost: spell.manaCost, cast: () => { castPartySpell(spell.id); },
               }))
             : []),
-          ...(canCastExetaRes(game.player) && hasLearnedSpell(game.player, "exeta_res") ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT_MANA_COST, cast: () => castExetaRes() }] : []),
+          ...(canCastExetaRes(game.player) && hasLearnedSpell(game.player, "exeta_res") ? [{ id: "exeta_res", name: "Exeta Res", manaCost: TAUNT.mana, cast: () => runAction({ type: "exeta_res" }) }] : []),
         ]}
         onCast={(spell) => {
           unlockAudio();

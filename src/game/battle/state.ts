@@ -9,7 +9,7 @@ import { ARTS, HEAL_SLOT, FORGED_SLOT, FORMS, LEGEND_SLOT, MAX_RANK, SOLD_SLOT, 
 import type { DamageElement, GameState, PlayerState } from "../types";
 
 /** All times are moments of the clock in milliseconds: something lasts while `now` is before it. */
-export interface Wound { until: number; next: number; each: number; color: string }
+export interface Wound { until: number; next: number; each: number; color: string; /** What it wounds with: a bleeding is of steel, a burn is of fire. */ element?: DamageElement }
 export type Ail = "slow" | "weak" | "mark" | "stun" | "root" | "blind" | "fear" | "guard";
 export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison of an assassin, or charges of plague; and until when a full one does not spill again. */ doses?: number; spill?: number; /** How grown the spell was that left them. */ sting?: number;
   /** Cracks, charges or cold left by the ways of the trails, until when they last, and until when it stands firm against more. */
@@ -36,6 +36,8 @@ export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison o
   reap?: { art: string; until: number };
   /** An ally that holds its attention. */
   bait?: { id: string; until: number };
+  /** Called by the guardian: until then it comes, whatever it likes to do. */
+  taunt?: number;
   /** Until then no ally fools it again. */
   wise?: number;
 }
@@ -97,6 +99,8 @@ export interface Battle {
   sp?: number;
   /** The element left on an arcane blade, and how many blows it still has. */
   blade?: { element: DamageElement; color: string; n: number };
+  /** The spell that is being doubled, all of it. */
+  twice?: { art: string; until: number };
   /** After a dodge, the next blow until then is a critical. */
   riposte?: number;
   /** When the next bottle of mana may be drunk by itself. */

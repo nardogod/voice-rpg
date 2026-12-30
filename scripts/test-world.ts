@@ -51,7 +51,7 @@ assert(inside.length > 0 && inside.every((zone) => zone === "fortress" || zone =
 assert(NPCS.filter((npc) => npc.id !== "menina").every((npc) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => locked.has(`${npc.x + dx},${npc.y + dy}`))), "everybody can be reached without the gate key");
 const BUILT = new Set(["inn", "temple", "keep", "smithy", "barn", "house", "merchant", "tent"]);
 const keepers = NPCS.filter((npc) => SHOPS[npc.id]);
-assert(keepers.length === 10 && new Set(keepers.map((npc) => SHOPS[npc.id]!.service)).size === 10 && keepers.every((npc) => BUILT.has(TILE_GRID[npc.y - 1][npc.x])), "each shopkeeper stands right before a building of the city", keepers.filter((npc) => !BUILT.has(TILE_GRID[npc.y - 1][npc.x])).map((npc) => npc.id));
+assert(keepers.length === 11 && new Set(keepers.map((npc) => SHOPS[npc.id]!.service)).size === 11 && keepers.every((npc) => BUILT.has(TILE_GRID[npc.y - 1][npc.x])), "each shopkeeper stands right before a building of the city", keepers.filter((npc) => !BUILT.has(TILE_GRID[npc.y - 1][npc.x])).map((npc) => npc.id));
 assert(GATHER_SPOTS.every((spot) => seen.has(`${spot.x},${spot.y}`)), "everything on the ground can be reached", GATHER_SPOTS.filter((spot) => !seen.has(`${spot.x},${spot.y}`)));
 assert(GATHER_NODES.every((node) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${node.x + dx},${node.y + dy}`))), "every vein, log and plant can be reached");
 const sealed = walkAll(["stone_door"]);

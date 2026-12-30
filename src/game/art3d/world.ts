@@ -187,7 +187,7 @@ export class World3 {
   }
 
   /** What somebody looks like. */
-  private planOf(who: NonNullable<Look["who"]>): Plan | null { return "beast" in who ? monsterPlan(who.beast) : dressPlan(who.gear, who.body, who.cape, who.ghost); }
+  private planOf(who: NonNullable<Look["who"]>): Plan | null { return "beast" in who ? monsterPlan(who.beast) : dressPlan(who.gear, who.body, who.cape, who.ghost, who.costume); }
   private move(look: Look, dt: number): void {
     const plan = this.planOf(look.who!);
     if (!plan || !isReady(plan)) return;

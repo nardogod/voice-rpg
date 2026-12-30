@@ -1,3 +1,4 @@
+import { fleshOf } from "../art/figures/tones";
 import { ArtIcon } from "../art/spellIcons";
 import { ItemIcon } from "../art/icons";
 import { ARTS, FORGED_SLOT, SPECIALS, textOf, trailArts } from "../battle/arts";
@@ -60,7 +61,7 @@ export function WingsBench({ player, lang, inVillage, onAction }: Bench) {
       <div className="faint">{pt ? `As asas ficam nas suas costas, não pesam e não se perdem ao morrer. Elas obedecem à maestria da trilha: a sua em ${trailName(player, "pt")} é ${mine}.` : `Wings stay on your back, weigh nothing and are not lost on death. They obey the mastery of the trail: yours in ${trailName(player, "en")} is ${mine}.`}</div>
       {WINGS.map(({ tier, needs }) => (
         <div key={tier} className={`journey-row${tier > made + 1 ? " is-far" : ""}`} data-testid={`wings-${tier}`}>
-          <Likeness who={{ gear: player.equipment, body: { branch: player.branch, girl: player.girl }, cape: capeTier(player) + tier * 10 }} face={2.7} old={() => characterSprite(player.equipment, "south", "idle", capeTier(player), { branch: player.branch, girl: player.girl })} width={64} height={64} className="monster-portrait" />
+          <Likeness who={{ gear: player.equipment, body: fleshOf(player), cape: capeTier(player) + tier * 10 }} face={2.7} old={() => characterSprite(player.equipment, "south", "idle", capeTier(player), fleshOf(player))} width={64} height={64} className="monster-portrait" />
           <div className="journey-copy">
             <strong>{wingName(player.branch, tier, lang)}{open === tier ? <b className="art-grand">{pt ? "em uso" : "in use"}</b> : null}</strong>
             <span className="journey-reward">{gives(tier)}</span>

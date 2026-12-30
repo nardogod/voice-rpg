@@ -575,7 +575,7 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-type ShopId = "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora";
+type ShopId = "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora" | "jacinto";
 /** What people say when they have no work to offer. */
 const SMALL_TALK: Record<NpcId, Text> = {
   ildra: { pt: "Oito mestres não têm tempo de ficar na praça. Eu tenho. Eles falam por mim quando alguém está pronto para o modo super: no nível 10, no 25 e no 42.", en: "Eight masters have no time to stand in a square. I have. They speak through me when somebody is ready for the super mode: at level 10, at 25 and at 42." },

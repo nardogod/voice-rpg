@@ -88,7 +88,7 @@ export const FIRST_STEPS: Step[] = [
   {
     id: "tale", open: { journey: "story" }, door: t("Ver as missões", "See the quests"),
     title: () => t("Aceite a primeira missão", "Accept the first quest"),
-    how: t("Fale com quem tem ! na cabeça. A seta dourada no mapa leva até lá. O prêmio aparece antes de você aceitar.", "Talk to whoever has a ! overhead. The golden arrow on the map leads there. The prize is shown before you accept."),
+    how: t("Fale com quem tem ! na cabeça. Os pontos dourados no chão levam até lá. O prêmio aparece antes de você aceitar.", "Talk to whoever has a ! overhead. The golden dots on the ground lead there. The prize is shown before you accept."),
     done: ({ progress }) => Object.keys(progress.story).length > 0,
     prize: (p) => { const cloth = Object.values(ITEMS).filter((item) => (item.kind === "armor" || item.kind === "legs") && (item.minLevel ?? 1) <= 5 && !equipBlock({ ...p, level: 5 }, item, "en")).sort((a, b) => Number(b.kind === "armor") - Number(a.kind === "armor") || (a.minLevel ?? 1) - (b.minLevel ?? 1))[0]; return prize(150, { ...(cloth ? { [cloth.id]: 1 } : {}), torch: 2 }); },
   },

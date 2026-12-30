@@ -180,11 +180,14 @@ const GEAR = new Set(["weapon", "helmet", "armor", "legs", "boots", "shield", "r
 for (const rows of Object.values(TABLE)) for (const row of rows) if (GEAR.has(ITEMS[row[0]]?.kind) && row[1] < UNCOMMON + 0.001) row[1] *= SCARCE;
 /**
  * Most of those that fall leave only their gold: a thing on the ground has to be news. Bosses and lords keep what they
- * have, and so do keys, which already open a longer road.
+ * have, and so do keys, which already open a longer road. Gear is thinner still, so that a wand found is worth keeping
+ * for a friend, the workshop is worth the wood, and the halls are where one goes for a blade; the first beasts are kinder.
  */
-const THIN = { gear: 0.5, rest: 0.33 };
+const THIN = { gear: 0.25, first: 0.4, rest: 0.33 };
 const GREAT = new Set([...REALMS.flatMap(({ boss, lord }) => [boss.id, lord.id]), ...DEPTHS.map(({ lord }) => lord.id), ...WORLD_LORDS.map(({ id }) => id as string)]);
-for (const [id, rows] of Object.entries(TABLE)) if (!GREAT.has(id) && !rows.some(([, chance]) => chance === 1)) for (const row of rows) if (!/_key$/.test(row[0])) row[1] *= GEAR.has(ITEMS[row[0]]?.kind) ? THIN.gear : THIN.rest;
+/** Those met before level six. The table is read before the monsters exist, so they are named here. */
+const EARLY = new Set(["rat", "snake", "thistle_imp", "goblin", "wolf", "mire_toad", "ditch_crab", "troll", "walking_cap", "bear", "rotworm", "dwarf", "vault_bat", "gravel_mole", "bog_candle", "skeleton", "reed_stalker"]);
+for (const [id, rows] of Object.entries(TABLE)) if (!GREAT.has(id) && !rows.some(([, chance]) => chance === 1)) for (const row of rows) if (!/_key$/.test(row[0])) row[1] *= GEAR.has(ITEMS[row[0]]?.kind) ? (EARLY.has(id) ? THIN.first : THIN.gear) : THIN.rest;
 /** A bow or a rod shares its chance with its twins: the short bow, and the four staves. */
 for (const rows of Object.values(TABLE)) for (const row of [...rows]) {
   const [id, chance] = row;

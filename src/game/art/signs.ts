@@ -16,6 +16,7 @@ const GLYPHS: Record<Service, string[]> = {
   gather: ["..........ooo.", ".......ooogGo.", ".....oogggGgo.", "....ogggGgggo.", "...ogggGggggo.", "..ogggGggggo..", "..oggGgggggo..", "..ogGgggggo...", "..oGgggggo....", "..nooooo......", ".n............", "nn............"],
   spells: ["......oo......", ".....oYYo.....", "....oyYYyo....", "oooooyYYyooooo", "oyyyyYYYYyyyyo", ".oyyyYYYYyyyo.", "..oyyYYYYyyo..", "...oyYYYYyo...", "...oyyyyyyo...", "..oyyyooyyyo..", "..oyyo..oyyo..", "..ooo....ooo.."],
   depot: ["..oooooooooo..", ".oNNNNNNNNNNo.", "onNnnnnnnnnnno", "onnnnnnnnnnnno", "oyyyyyooyyyyyo", "onnnnoYYonnnno", "onnnnoyyonnnno", "onnnnnoonnnnno", "onnnnnnnnnnnno", "onnnnnnnnnnnno", "oooooooooooooo"],
+  looks: ["......oo......", ".....o..o.....", "........o.....", ".......oo.....", "......oo......", ".....orro.....", "....orRRro....", "...orRrrRro...", "..orRrrrrRro..", ".orRrrYYrrRro.", "orRrrrYYrrrRro", "orrrrrrrrrrrro", "oooooooooooooo"],
   heal: ["..ooo....ooo..", ".orrro..orrro.", "orRRrroorrrrro", "orRrrrrrrrrrro", "orrrrrrrrrrrro", "orrrrrrrrrrrro", ".orrrrrrrrrro.", "..orrrrrrrro..", "...orrrrrro...", "....orrrro....", ".....orro.....", "......oo......"],
 };
 const SIDE = 20;

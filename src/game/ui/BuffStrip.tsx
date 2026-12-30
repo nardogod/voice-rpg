@@ -47,7 +47,7 @@ export function foeBuffsOf(game: GameState, now = Date.now()): Buff[] {
   const charged = mind.dot && mind.dot.until > now && mind.doses ? [{ id: "charges", icon: "poison", pt: `${mind.doses} cargas`, en: `${mind.doses} charges`, left: `×${mind.doses}` }] : [];
   return [...charged, ...rows([
     ["dot", charged.length > 0 ? undefined : mind.dot?.until, "bleed", "Ferida aberta", "Open wound"], ["stun", mind.stun, "blind", "Atordoado", "Stunned"], ["root", mind.root, "snare", "Preso", "Rooted"], ["slow", mind.slow, "frostbite", "Lento", "Slowed"],
-    ["weak", mind.weak, "hex", "Bate mais fraco", "Hits softer"], ["mark", mind.mark, "prey_mark", "Sofre mais dano", "Takes more damage"], ["blind", mind.blind, "blind", "Cego", "Blind"], ["fear", mind.fear, "vanish", "Com medo", "Afraid"],
+    ["weak", mind.weak, "hex", "Bate mais fraco", "Hits softer"], ["mark", mind.mark, "prey_mark", "Sofre mais dano", "Takes more damage"], ["blind", mind.blind, "blind", "Cego", "Blind"], ["fear", mind.fear, "vanish", "Com medo", "Afraid"], ["taunt", mind.taunt, "exeta_res", "Provocado", "Taunted"],
   ], now)];
 }
 

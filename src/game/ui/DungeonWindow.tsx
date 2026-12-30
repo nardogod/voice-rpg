@@ -1,3 +1,4 @@
+import { fleshOf } from "../art/figures/tones";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   DUNGEONS, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, SHARDS_PER_RARE, TOP_LEVEL, claimHunt, dungeonById, dungeonOdds, dungeonUnlocked, fitLevel,
@@ -28,7 +29,7 @@ const matName = (id: keyof typeof MATERIALS, pt: boolean) => (pt ? MATERIALS[id]
 function Arena({ player, dungeon, route, share }: { player: PlayerState; dungeon: DungeonId; route: HuntRoute; share: (() => number) | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<Omit<Scene, "share"> & { share: (() => number) | null }>(null!);
-  scene.current = { dungeon, route, gear: player.equipment, body: { branch: player.branch, girl: player.girl }, share };
+  scene.current = { dungeon, route, gear: player.equipment, body: fleshOf(player), share };
   useEffect(() => { if (cast.on) void openBooth().catch(() => undefined); }, []);
   useEffect(() => {
     const ctx = canvas.current?.getContext("2d");

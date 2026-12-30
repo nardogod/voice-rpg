@@ -19,7 +19,7 @@ const SPAWNS = new Map(INITIAL_SPAWNS.map((spawn) => [spawn.uid, spawn]));
 
 /** Keeps the monsters, the dead and the fights the same for everybody in the room. */
 export function useSharedWorld(app: State & Feedback) {
-  const { game, gameRef, setGame, peersRef, playerIdRef, publishMmo, nextPacketId, mmoStatus, claimsRef, goneRef, killsRef, blowsRef, sharedInboxRef, heldMonstersRef, toldRef, pushFx, pushGameLog, langRef } = app;
+  const { game, gameRef, setGame, peersRef, playerIdRef, publishMmo, nextPacketId, mmoStatus, claimsRef, calledRef, goneRef, killsRef, blowsRef, sharedInboxRef, heldMonstersRef, toldRef, pushFx, pushGameLog, langRef } = app;
   const showsRef = useRef<Happening[]>([]);
   const toldSceneRef = useRef(false);
   const remindedRef = useRef(new Map<string, number>());
@@ -148,6 +148,8 @@ export function useSharedWorld(app: State & Feedback) {
       // Dead here and still standing over there: the friend has not heard. It never gets up again for that.
       if (isGhost(goneRef.current, uid, now)) { lost.push(uid); return false; }
       if (!SPAWNS.has(uid)) return false;
+      // Called over here a moment ago: the friend will hear of it.
+      if ((calledRef.current.get(uid) ?? 0) > now) return false;
       if (mine[uid] && !isTheirs(uid) && !yieldsTo(me, packet.id)) return false;
       claimsRef.current.set(uid, { by: packet.id, until: now + CLAIM_MS });
       heldMonstersRef.current.set(uid, now + 2500);

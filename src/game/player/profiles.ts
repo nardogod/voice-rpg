@@ -98,7 +98,7 @@ export function rosterScreenMode(profileCount: number, showCreateForm: boolean):
 
 export function createNamedCharacter(
   state: GameState,
-  input: { name: string; vocation: VocationId; branch: BranchId; lang: Lang; girl?: boolean },
+  input: { name: string; vocation: VocationId; branch: BranchId; lang: Lang; girl?: boolean; tone?: number },
 ): { ok: boolean; state: GameState; message: string } {
   const checked = validateCharacterName(input.name, input.lang);
   if (!checked.ok) {
@@ -110,7 +110,7 @@ export function createNamedCharacter(
     const blank = createInitialState(input.vocation, true, input.lang, branch);
     const fresh = {
       ...blank,
-      player: { ...newborn(knowCity(blank.player)), girl: input.girl === true },
+      player: { ...newborn(knowCity(blank.player)), girl: input.girl === true, ...(input.tone !== undefined ? { tone: input.tone } : {}) },
       accountName: state.accountName || "Conta Local",
       profileId: "profile-1",
       profileName: checked.name,
@@ -164,7 +164,7 @@ export function playSavedProfile(profileId: string, lang: Lang): { ok: boolean; 
 
 export function createCharacterProfile(
   state: GameState,
-  input: { name: string; vocation: VocationId; branch: BranchId; lang: Lang; girl?: boolean },
+  input: { name: string; vocation: VocationId; branch: BranchId; lang: Lang; girl?: boolean; tone?: number },
 ): { ok: boolean; state: GameState; message: string } {
   const checked = validateCharacterName(input.name, input.lang);
   if (!checked.ok) {
@@ -189,7 +189,7 @@ export function createCharacterProfile(
   const profile = profileFromState(
     {
       ...fresh,
-      player: { ...newborn(knowCity(fresh.player)), girl: input.girl === true },
+      player: { ...newborn(knowCity(fresh.player)), girl: input.girl === true, ...(input.tone !== undefined ? { tone: input.tone } : {}) },
       accountName: state.accountName,
       profileId: id,
       profileName: name,

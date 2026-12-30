@@ -15,7 +15,7 @@ import { sanitizeSecrets } from "../adventure/mysteries";
 import { sanitizePortal } from "../adventure/portal";
 import { addGoldValue, goldFromStacks, isCoinItem, spendGoldValue } from "./coins";
 import { canCarry, overweightMessage, tryAddItem } from "./capacity";
-import { CRAFT_IDS, MAX_QUALITY, craftMany, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
+import { CRAFT_IDS, MAX_QUALITY, RECIPES, craftMany, craftableUpgrade, dismantle, makeTool, refine, trainCraft } from "./crafting";
 import { HIDE_LEVELS, LINES, LINE_IDS, TIERS, TIER_NEEDS, lineOf, tierOf } from "../content/tiers";
 import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
@@ -574,12 +574,18 @@ export function forgedName(player: PlayerState, item: ItemDef, lang: Lang): stri
 // ---------------------------------------------------------------- shop
 
 /** Every character starts with these in the depot, so they must not be a source of gold. */
+let fees: Map<string, number> | null = null;
 const HEIRLOOMS = ["wand_of_decay", "necrotic_rod"];
 
-/** Potions are for drinking, and the first wardrobe is for wearing, now that anyone can make it: whoever sells them back gets little. */
+/** What the Merchant pays: little falls, so what does is worth carrying home. Potions are for drinking, and the first wardrobe is for wearing, now that anyone can make it: whoever sells them back gets little. */
 export function sellPrice(item: ItemDef): number {
   if (isCoinItem(item)) return 0;
-  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * (/_potion$|^elixir_|^nectar_|^(steel|tanned|arcane)_(boots|legs|helmet|hood|hat|armor|coat|robe)$/.test(item.id) ? 0.15 : 0.4)));
+  // What anybody can make is paid by the work it asks for, or the workshop would be a mint.
+  fees ??= new Map(RECIPES.map((row) => [row.itemId, row.gold / row.qty]));
+  const fee = fees.get(item.id);
+  const old = Math.floor(item.value * (/_potion$|^elixir_|^nectar_|^(steel|tanned|arcane)_(boots|legs|helmet|hood|hat|armor|coat|robe)$/.test(item.id) ? 0.15 : 0.4));
+  if (fee !== undefined && !HEIRLOOMS.includes(item.id)) return Math.max(1, old, Math.min(Math.floor(item.value * 0.6), Math.floor(fee)));
+  return HEIRLOOMS.includes(item.id) ? 10 : Math.max(1, Math.floor(item.value * (/_potion$|^elixir_|^nectar_|^(steel|tanned|arcane)_(boots|legs|helmet|hood|hat|armor|coat|robe)$/.test(item.id) ? 0.15 : 0.6)));
 }
 
 /** Worn gear is not in the bag, so everything found there can be sold. */

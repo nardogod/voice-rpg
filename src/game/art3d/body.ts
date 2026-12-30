@@ -5,7 +5,7 @@ import { TILT } from "../art/lens";
 import { heroAt, PEEK_DECL } from "./materials";
 
 /** Something held in a hand or fixed to a bone. */
-export interface Piece { bone: "handslot.r" | "handslot.l" | "head" | "chest" | "hips" | "root"; shape: THREE.BufferGeometry; at?: [number, number, number]; turn?: [number, number, number]; size?: number | [number, number, number]; glow?: boolean }
+export interface Piece { bone: "handslot.r" | "handslot.l" | "head" | "chest" | "hips" | "root"; shape: THREE.BufferGeometry; at?: [number, number, number]; turn?: [number, number, number]; size?: number | [number, number, number]; glow?: boolean; /** How far down a tail it is: it follows the one before it. */ sway?: number }
 /** How somebody is put together. The same plan is worn by everybody who looks alike. */
 export interface Plan {
   key: string;
@@ -26,7 +26,7 @@ export interface Plan {
   long?: number;
   lift?: number;
   /** For what has no bones. */
-  gait?: "hop" | "float" | "roll" | "waddle";
+  gait?: "hop" | "float" | "roll" | "waddle" | /** Bones above, a tail below. */ "swim";
   attack?: string;
   /** Fights with the shield in both hands: a rush behind it, and every third blow from above. */
   bash?: boolean;
@@ -235,10 +235,11 @@ export class Body3 {
     // Carved as toys, they are drawn out to the build of grown people.
     if (human) for (const [bone, k] of Object.entries(LIMBS)) { const node = names.get(bone); if (node) { this.longer.push({ bone: node, k, raw: node.position.clone(), put: new THREE.Vector3(NaN) }); if (bone === "lowerlegl" || bone === "footl") this.rise += node.position.length() * (k - 1) * size; } }
     let own: THREE.MeshLambertMaterial | null = null;
-    for (const { bone, shape, at = [0, 0, 0], turn = [0, 0, 0], size: grow = 1, glow } of plan.pieces ?? []) {
+    for (const { bone, shape, at = [0, 0, 0], turn = [0, 0, 0], size: grow = 1, glow, sway } of plan.pieces ?? []) {
       if (!own && !glow) { own = alive(plan.ghost, true, null); this.wears.push(own); }
       const mesh = new THREE.Mesh(shape, glow ? GLOWS : own!);
       mesh.castShadow = !glow && !plan.ghost;
+      if (sway !== undefined) this.tail.push({ mesh, sway, at: [at[0], at[1], at[2]] });
       mesh.position.set(at[0], at[1], at[2]); mesh.rotation.set(turn[0], turn[1], turn[2]);
       if (typeof grow === "number") mesh.scale.setScalar(grow); else mesh.scale.set(...grow);
       (bone === "root" ? scene : names.get(PLAIN(bone)) ?? names.get("Head") ?? scene).add(mesh);
@@ -312,9 +313,12 @@ export class Body3 {
     this.now = act;
   }
 
+  private readonly tail: { mesh: THREE.Mesh; sway: number; at: [number, number, number] }[] = [];
   /** Seconds since the last blow began, and how many there were. */
   private struck = 9;
   private blows = 0;
+  private glide = 0;
+  private stroke = 0;
   private get slams(): boolean { return this.blows % 3 === 0; }
 
   /** From the feet to over the head as the camera sees it, in tiles. */
@@ -348,7 +352,7 @@ export class Body3 {
     this.struck += dt;
     if (this.busy <= 0) {
       if (act.sits) this.play(this.clip("sit"));
-      else if (!walks) this.play(this.clip("idle"));
+      else if (!walks || plan.gait === "swim") this.play(this.clip("idle"));
       else if (this.pace > 3.1) this.play(this.clip("run"), 0, Math.min(1.7, this.pace / 4.3));
       else this.play(this.clip("walk"), 0, Math.min(2, Math.max(0.7, this.pace / 1.7)));
     }
@@ -363,7 +367,20 @@ export class Body3 {
     else if (plan.gait === "float") { high += 0.18 + Math.sin(this.age * 2.1) * 0.08; inner.rotation.z = Math.sin(this.age * 1.6) * 0.06; }
     else if (plan.gait === "roll") inner.rotation.z = walks ? Math.sin(beat) * 0.2 : Math.sin(beat) * 0.02;
     else if (plan.gait === "waddle") { inner.rotation.z = walks ? Math.sin(beat) * 0.13 : 0; high += walks ? Math.abs(Math.cos(beat)) * 0.06 : 0; }
-    if (plan.gait || !this.clip("strike")) { const lunge = Math.sin(Math.min(1, this.blow) * Math.PI); inner.rotation.x = lunge * 0.42; inner.position.z = lunge * 0.25; }
+    else if (plan.gait === "swim") {
+      // Leaning into the current, with a wave that starts at the hips and ends in the fluke.
+      this.glide += (Math.min(1, this.pace / 2.2) - this.glide) * Math.min(1, dt * 5);
+      this.stroke += dt * (2.2 + this.glide * 5.2);
+      high += 0.16 + this.glide * 0.1 + Math.sin(this.age * 1.9) * 0.05;
+      inner.rotation.x = this.glide * 0.34;
+      inner.rotation.z = Math.sin(this.stroke * 0.5) * 0.035;
+      for (const { mesh, sway, at } of this.tail) {
+        const wave = Math.sin(this.stroke - sway * 0.75) * (0.035 + this.glide * 0.05) * sway;
+        mesh.position.set(at[0] + wave - this.glide * sway * 0.11, at[1] + this.glide * sway * 0.055, at[2] - this.glide * sway * 0.18);
+        mesh.rotation.y = wave * 0.9;
+      }
+    }
+    if ((plan.gait && plan.gait !== "swim") || !this.clip("strike")) { const lunge = Math.sin(Math.min(1, this.blow) * Math.PI); inner.rotation.x = lunge * 0.42; inner.position.z = lunge * 0.25; }
     // The whole body goes behind the shield: it leans back, throws itself forward, and stops against whoever is there.
     if (plan.bash) {
       const t = Math.min(1, this.struck / 0.5);

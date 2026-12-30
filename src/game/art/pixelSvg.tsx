@@ -35,6 +35,7 @@ export function PixelText({ text, color, scale = 2 }: { text: string; color?: st
 }
 
 export function CharacterPortrait({ equipment, body }: { equipment: EquipmentState; body?: Body }) {
-  const { branch, girl } = body ?? {};
-  return <Likeness who={{ gear: equipment, body: { branch, girl }, cape: 0 }} old={() => characterSprite(equipment, "south", "idle", 0, { branch, girl })} className="character-portrait" height={84} />;
+  const { branch, girl, skin } = body ?? {};
+  const who = { branch, girl, ...(skin ? { skin } : {}) };
+  return <Likeness who={{ gear: equipment, body: who, cape: 0 }} old={() => characterSprite(equipment, "south", "idle", 0, who)} className="character-portrait" height={84} />;
 }

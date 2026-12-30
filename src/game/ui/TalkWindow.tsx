@@ -4,6 +4,7 @@ import { Likeness } from "../art/Likeness";
 import { useEffect } from "react";
 import { ITEMS, type NpcId } from "../content/data";
 import { SHOPS } from "../content/shops";
+import { LookBook } from "./LookBook";
 import { PrizeRow } from "./PrizeRow";
 import { ItemIcon, PixImage } from "../art/icons";
 import { buildItemIcon } from "../art/itemIcons";
@@ -58,6 +59,7 @@ export function TalkWindow({
         </div>
         {notice ? <div className="talk-text is-told" role="status">{notice.replaceAll(" ⭐", "\n⭐")}</div> : null}
         {entries.length === 0 && !notice ? <p className="talk-text">{smallTalk(npcId, lang, player)}</p> : null}
+        {SHOPS[npcId]?.service === "looks" ? <LookBook lang={lang} girl={Boolean(player.girl)} tone={player.tone} /> : null}
         {SHOPS[npcId]?.service === "potions" ? (
           <div className="talk-wares">
             {(["health_potion", "mana_potion"] as const).map((id) => (
@@ -69,7 +71,7 @@ export function TalkWindow({
             <small className="muted">{pt ? "À venda, só a mais simples. As mais fortes se fazem com Alquimia." : "Only the plainest is for sale. The stronger ones are made with Alchemy."}</small>
           </div>
         ) : null}
-        {SHOPS[npcId] && !["potions", "heal", "depot"].includes(SHOPS[npcId]!.service) ? (
+        {SHOPS[npcId] && !["potions", "heal", "depot", "looks"].includes(SHOPS[npcId]!.service) ? (
           <button type="button" className="btn" data-testid="talk-shop" onClick={onShop}>{pt ? "Abrir" : "Open"}: {SHOPS[npcId]!.label[lang]}</button>
         ) : null}
         {entries.map(({ quest, status, text }) => (

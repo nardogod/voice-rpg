@@ -1,3 +1,4 @@
+import { toneOf } from "../art/figures/tones";
 import { inHand } from "../combat/shieldArm";
 import { HOLDS, holdLook, type Hold } from "../battle/ways";
 import { titleById, titleOf } from "../player/titles";
@@ -90,6 +91,7 @@ export interface PresencePacket {
   auras?: Buff[];
   /** Looks only. Older versions do not send it. */
   girl?: boolean;
+  tone?: number;
   /** Away in an AFK dungeon. Older versions do not send it. */
   afk?: boolean;
   updatedAt: number;
@@ -263,7 +265,8 @@ export interface TauntPacket {
   x: number;
   y: number;
   radius: number;
-  turns: number;
+  /** Who heard, and is after the guardian from now on. */
+  foes: string[];
   updatedAt: number;
 }
 
@@ -497,6 +500,7 @@ export function presenceFromPlayer(
     ...(holdLook(player) ? { hold: holdLook(player) } : {}),
     ...(gloryOf(player) > 0 ? { glory: gloryOf(player) } : {}),
     ...(player.girl ? { girl: true } : {}),
+    ...(player.tone !== undefined ? { tone: player.tone } : {}),
     ...(identity.afk ? { afk: true } : {}),
     ...(identity.form ? { form: identity.form } : {}),
     ...(identity.auras?.length ? { auras: identity.auras } : {}),
@@ -514,6 +518,7 @@ export function peerToPlayerState(peer: PresencePacket): PlayerState {
     ...(peer.hold ? { hold: peer.hold } : {}),
     glory: peer.glory ?? 0,
     girl: peer.girl === true,
+    ...(peer.tone !== undefined ? { tone: peer.tone } : {}),
     ...(peer.afk ? { afk: true } : {}),
     vocation: peer.vocation,
     branch: peer.branch,
@@ -626,7 +631,7 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       if (!name || x == null || y == null || !facing || !vocation || !branch || level == null || hp == null || maxHp == null || !equipment) {
         return null;
       }
-      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 46) ?? 0, ...(titleById(asString(row.title, 30) ?? undefined) ? { title: asString(row.title, 30)! } : {}), ...(asInt(row.shine, 1, 8) ? { shine: asInt(row.shine, 1, 8)! } : {}), ...(HOLDS.includes(row.hold as Hold) ? { hold: row.hold as Hold } : {}), ...(asInt(row.glory, 1, 9999) ? { glory: asInt(row.glory, 1, 9999)! } : {}), ...(row.girl === true ? { girl: true } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
+      return { type: "presence", packetId, id, name, x, y, facing, vocation, branch, level, hp, maxHp, equipment, light: sanitizeLight(row.light), cape: asInt(row.cape, 0, 46) ?? 0, ...(titleById(asString(row.title, 30) ?? undefined) ? { title: asString(row.title, 30)! } : {}), ...(asInt(row.shine, 1, 8) ? { shine: asInt(row.shine, 1, 8)! } : {}), ...(HOLDS.includes(row.hold as Hold) ? { hold: row.hold as Hold } : {}), ...(asInt(row.glory, 1, 9999) ? { glory: asInt(row.glory, 1, 9999)! } : {}), ...(row.girl === true ? { girl: true } : {}), ...(toneOf(row.tone) !== undefined ? { tone: toneOf(row.tone) } : {}), ...(row.afk === true ? { afk: true } : {}), ...(typeof row.form === "string" && row.form in FORMS ? { form: row.form as FormId } : {}), ...(asString(row.run, 40) ? { run: asString(row.run, 40)! } : {}), ...(Array.isArray(row.auras) ? { auras: AURAS.filter((buff) => (row.auras as unknown[]).includes(buff)) } : {}), updatedAt };
     }
 
     if (row.type === "chat") {
@@ -741,9 +746,9 @@ export function parseMessage(raw: string): MultiplayerMessage | null {
       const x = asInt(row.x, 0, MAP_W - 1);
       const y = asInt(row.y, 0, MAP_H - 1);
       const radius = asInt(row.radius, 1, 12);
-      const turns = asInt(row.turns, 1, 12);
-      if (x == null || y == null || radius == null || turns == null) return null;
-      return { type: "taunt", packetId, id, x, y, radius, turns, updatedAt };
+      const foes = Array.isArray(row.foes) ? row.foes.slice(0, 24).flatMap((uid) => asString(uid, 60) ?? []) : [];
+      if (x == null || y == null || radius == null) return null;
+      return { type: "taunt", packetId, id, x, y, radius, foes, updatedAt };
     }
 
     if (row.type === "trade_request") {

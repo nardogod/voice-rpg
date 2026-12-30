@@ -6,23 +6,10 @@ import { gainXp } from "../adventure/story";
 import { PARTY_SPELLS, partySpell, type AidKind, type PartySpellDef } from "../content/partySpells";
 import { magicSkillBonus } from "../player/skills";
 import { combatStats, healPowerBonus } from "./stats";
-import type { CombatEffects, DeathReport, MapMonster, PlayerState } from "../types";
+import type { CombatEffects, DeathReport, PlayerState } from "../types";
 import { EFFECT_TURNS, MADNESS_HEALING, inMadness, prismShare, raisePrism } from "./vocations";
 
 export const SIO_RANGE = PARTY_NEAR_RADIUS;
-export const TAUNT_MANA_COST = 8;
-export const TAUNT_RADIUS = 5;
-export const TAUNT_TURNS = 4;
-export const TAUNT_COOLDOWN_MS = 4000;
-
-export interface ActiveTaunt {
-  guardianId: string;
-  x: number;
-  y: number;
-  turnsLeft: number;
-  radius: number;
-}
-
 export function canCastExuraSio(player: PlayerState): boolean {
   return player.vocation === "healer" && (player.branch === "classic" || player.branch === "naturalist");
 }
@@ -30,9 +17,6 @@ export function canCastExuraSio(player: PlayerState): boolean {
 export function canCastExetaRes(player: PlayerState): boolean {
   return player.vocation === "knight" && player.branch === "guardian";
 }
-
-/** In a group dungeon a taunt holds the monster this long, whatever the others do. */
-export const TAUNT_HOLD_MS = 12_000;
 
 /** Each magic level adds this much to what a healer gives to others. */
 export const AID_PER_MAGIC_LEVEL = 0.03;
@@ -156,57 +140,4 @@ export function selectSioTarget(
   }
   // With a single friend around, a misheard name can only mean them.
   return findMemberByName(nearby, name) ?? (nearby.length === 1 ? nearby[0] : null);
-}
-
-export function tryCastExetaRes(
-  player: PlayerState,
-  now: number,
-  lastTauntAt: number,
-): { ok: true; player: PlayerState } | { ok: false; reason: "vocation" | "mana" | "cooldown" } {
-  if (!canCastExetaRes(player)) return { ok: false, reason: "vocation" };
-  if (now - lastTauntAt < TAUNT_COOLDOWN_MS) return { ok: false, reason: "cooldown" };
-  if (player.mana < TAUNT_MANA_COST) return { ok: false, reason: "mana" };
-  return { ok: true, player: { ...player, mana: player.mana - TAUNT_MANA_COST } };
-}
-
-export function monstersInTauntRange(monsters: MapMonster[], x: number, y: number, radius = TAUNT_RADIUS): MapMonster[] {
-  return monsters.filter((monster) => chebyshev(monster.x, monster.y, x, y) <= radius);
-}
-
-export function applyTaunt(taunts: ActiveTaunt[], next: ActiveTaunt): ActiveTaunt[] {
-  return [...taunts.filter((taunt) => taunt.guardianId !== next.guardianId), next];
-}
-
-export function tickTaunts(taunts: ActiveTaunt[]): ActiveTaunt[] {
-  return taunts
-    .map((taunt) => ({ ...taunt, turnsLeft: taunt.turnsLeft - 1 }))
-    .filter((taunt) => taunt.turnsLeft > 0);
-}
-
-export function activeTauntForMonster(monster: MapMonster, taunts: ActiveTaunt[]): ActiveTaunt | null {
-  const hits = taunts.filter((taunt) => chebyshev(monster.x, monster.y, taunt.x, taunt.y) <= taunt.radius);
-  return hits.sort((a, b) => b.turnsLeft - a.turnsLeft)[0] ?? null;
-}
-
-export function shouldSkipCounterattack(
-  localId: string,
-  monster: MapMonster,
-  taunts: ActiveTaunt[],
-): boolean {
-  const taunt = activeTauntForMonster(monster, taunts);
-  return Boolean(taunt && taunt.guardianId !== localId);
-}
-
-export function tauntAggroPoint(
-  local: PlayerState,
-  localId: string,
-  monster: MapMonster,
-  taunts: ActiveTaunt[],
-  guardianPeer?: { x: number; y: number } | null,
-): { x: number; y: number } {
-  const taunt = activeTauntForMonster(monster, taunts);
-  if (!taunt) return { x: local.x, y: local.y };
-  if (taunt.guardianId === localId) return { x: local.x, y: local.y };
-  if (guardianPeer) return { x: guardianPeer.x, y: guardianPeer.y };
-  return { x: taunt.x, y: taunt.y };
 }

@@ -213,6 +213,7 @@ export class Magic {
       // Berserker: blood, iron and wind
       case "berserker_00": slash("#ff4a5e", 2, 2.2, { tilt: -0.6, power: 2.2 }); if (to) this.blood(to.x, to.y, 16); break;
       case "berserker_02": slash("#ff8a5a", 2.7, 2.8, { life: 0.34, power: 2.2 }); this.shapes.after(0.07, () => slash("#ffe0c8", 2.3, 2.4, { back: true, y: 0.5 })); this.dust(x, z, 8); break;
+      case "berserker_01": slash("#ffffff", 2.4, 2.2, { power: 2.2, life: 0.34 }); along(11, (px, pz, t) => { this.shapes.cut(px - fx * 0.7, 0.65, pz - fz * 0.7, angle, 1.25 + t * 0.4, 1.9, t > 0.5 ? "#bfd4ea" : "#f4faff", 0.26, 2.1 - t * 0.7, 0.1); this.spray({ look: "streak", n: 3, at: [px, 0.6, pz], wide: 0.5, push: [fx * 6, 0.2, fz * 6], drag: 4, life: 0.25, size: 0.5, aim: true, color: "#ffffff", color2: "#9ab4d0" }); if (t > 0.15) this.shapes.mark("crack", px, pz, 0.45, "#c8d8ea", 0.9); }, 0.24); break;
       case "berserker_10": along(9, (px, pz, t) => { this.shapes.cut(px, 0.5, pz, angle + (t * 9) % 1 - 0.5, 1.1, 3, "#ff4a5e", 0.3, 1.8, 0.6); this.blood(px, pz, 5); this.shapes.mark("crack", px, pz, 0.7, "#a01828", 1.2); }, 0.28); break;
       case "berserker_11": for (let i = 0; i < 5; i += 1) this.shapes.after(i * 0.07, () => this.shapes.ring(me.x, me.z, reach * (0.6 + i * 0.15), i % 2 ? "#ffd48a" : color, 0.5, 1.5, 0.4 + i * 0.1)); this.dust(x, z, 30, reach); this.spray({ look: "streak", n: 50, at: [x, 0.8, z], out: 9, drag: 3, life: 0.45, size: 0.6, aim: true, color: "#fff0d0", color2: color }); this.quake(0.32); break;
       case "berserker_12": this.whirl(reach, color, 0.5); for (let i = 0; i < 8; i += 1) { const a = (i / 8) * 6.28; const [px, pz] = [x + Math.sin(a) * 1.15, z + Math.cos(a) * 1.15]; this.shapes.after(i * 0.025, () => { this.shapes.cut(px, 0.7, pz, a + 1.4, 0.75, 2.4, i % 2 ? "#ffffff" : "#ff8a6a", 0.3, 1.7, 0.15); this.spray({ look: "streak", n: 4, at: [px, 0.6, pz], push: [Math.sin(a) * 4, 0.6, Math.cos(a) * 4], drag: 4, life: 0.3, size: 0.5, aim: true, color: "#ffffff", color2: "#ff6a4a" }); }); } this.quake(0.12); break;
@@ -402,6 +403,7 @@ export class Magic {
       if (on(mind.slow)) some(9, { look: "snow", at: foot, wide: 0.4, tall: 0.6, up: 0.3, life: 0.6, size: 0.18, color: "#d8f4ff" });
       if (on(mind.weak)) some(5, { look: "smoke", at: [spot.x, 1.2, spot.y], wide: 0.3, up: -0.6, life: 0.8, size: 0.5, color: "#6a4a8a", solid: true });
       if (on(mind.mark) && this.every(`mark${uid}`, 1.1, now)) this.shapes.mark("eye", spot.x, spot.y, 0.7, "#c58aff", 1.1, { spin: 1 });
+      if (on(mind.taunt)) { some(10, { look: "ember", at: [spot.x, 1.5, spot.y], wide: 0.25, up: 1.1, life: 0.5, size: 0.13, color: "#ffd45a", color2: "#ff3a1c" }); if (this.every(`taunt${uid}`, 1, now)) this.shapes.ring(spot.x, spot.y, 0.75, "#ff6a2c", 0.8, 1.1); }
       if (on(mind.fear)) some(7, { look: "drop", at: [spot.x, 1.3, spot.y], wide: 0.3, out: 1, up: 1, fall: 5, life: 0.5, size: 0.16, color: "#bfe6ff" });
     }
     if (this.beats.size > 300) this.beats.clear();
@@ -435,6 +437,7 @@ export class Magic {
       }
       else if (e.kind === "bolt") { if (e.ms > 0) this.shot(e.from, e.to, e.ms, e.element, e.color || PALE[e.element][0], e.art ? ARTS[e.art] : undefined); else if (e.color === "") { const a = Math.atan2(e.to.x - e.from.x, e.to.y - e.from.y); this.shapes.after(0.08, () => this.shapes.cut(e.to.x - Math.sin(a) * 0.35, 0.8, e.to.y - Math.cos(a) * 0.35, a, 0.8, 2.2, "#ffd8c8", 0.2, 1.3, 0.5)); } }
       else if (e.kind === "work") this.work(e);
+      else if (e.kind === "taunt") this.roar(e.x, e.y, e.reach, e.foes);
       else if (e.kind === "boon") boon(this, this.folk.get(!e.to || e.to === "me" ? "me" : `p${e.to}`) ?? { x: e.x, z: e.y }, e.gifts, Boolean(e.heal));
       else if (e.kind === "swing") { const { x, z } = e.from ? { x: e.from.x, z: e.from.y } : this.hero; const a = Math.atan2(e.to.x - x, e.to.y - z); if (this.folk.get(e.by ? `p${e.by}` : "me")?.bash) this.bash(x, z, a, Math.hypot(e.to.x - x, e.to.y - z)); else if (Math.hypot(e.to.x - x, e.to.y - z) < 2.3) this.shapes.cut(x, 0.7, z, a, 1.35, 2, "#ffffff", 0.2, 1.1, (Math.random() - 0.5) * 1.2, Math.random() > 0.5); }
       else if (e.kind === "ground") {
@@ -446,6 +449,23 @@ export class Magic {
         else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art && (ARTS[e.art].slot > 3 || CHANGED.has(e.art))) strikeNew(this, ARTS[e.art], e.x, e.y); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
       }
     }
+  }
+
+  /** The guardian calls: a roar that rolls over the ground, and a golden line from each who heard. */
+  private roar(x: number, z: number, reach: number, foes: readonly { x: number; y: number }[]): void {
+    this.quake(0.4);
+    this.light(x, z, reach, "#ffcf4a", 900, 1.6);
+    this.shapes.mark("runes", x, z, 1.9, "#ffcf4a", 1.7, { spin: 2.2, power: 1.7, follow: this.hero });
+    this.shapes.beam(x, z, 1.5, 5, "#ffd86a", 0.7, 1.1);
+    for (let i = 0; i < 4; i += 1) this.shapes.after(i * 0.1, () => this.shapes.ring(x, z, reach * (0.55 + i * 0.15), i % 2 ? "#ff7a2c" : "#ffe08a", 0.6, 2.2 - i * 0.3));
+    this.spray({ look: "streak", n: 70, at: [x, HAND, z], wide: 0.4, rim: true, out: 11, drag: 2, life: 0.45, size: 0.75, aim: true, color: "#fff0b8", color2: "#ff9a2c" });
+    this.dust(x, z, 26, 1.6);
+    for (const foe of foes) this.shapes.after(0.1 + Math.hypot(foe.x - x, foe.y - z) * 0.045, () => {
+      this.shapes.bolt(new THREE.Vector3(foe.x, 0.9, foe.y), new THREE.Vector3(x, HAND, z), "#ffb83a", 0.55, 0.2, 0.06, 1.7);
+      this.shapes.ring(foe.x, foe.y, 1.1, "#ff4a2c", 0.5, 2);
+      this.shapes.mark("eye", foe.x, foe.y, 0.85, "#ff5a2c", 1, { spin: -1, power: 1.4 });
+      this.spray({ look: "ember", n: 14, at: [foe.x, 1.3, foe.y], out: 1.6, up: 1.8, life: 0.6, size: 0.14, color: "#ffe08a", color2: "#ff3a1c" });
+    });
   }
 
   /** The shield lands: the air is pushed aside, the ground jumps and sparks fly off the rim. */

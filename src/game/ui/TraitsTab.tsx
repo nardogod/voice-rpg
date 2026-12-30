@@ -1,6 +1,8 @@
 import { AWAKENINGS, awakeOf } from "../player/awaken";
 import { gripOf, wayOf } from "../battle/ways";
 import { perkText } from "../player/mastery";
+import { GRIT_STRIKES } from "../battle/might";
+import { shieldTrail } from "../combat/shieldArm";
 import { TRAITS, traitMost, buildTraits, buildsFor, suits, traitPoints, traitsLeft, traitsOf, type TraitId, type Traits } from "../player/traits";
 import type { Lang, PlayerState } from "../types";
 
@@ -43,8 +45,8 @@ export function TraitsTab({ player, lang, fighting, onSet, onAwaken }: { player:
           <div key={id} className="journey-row trait" data-testid={`trait-${id}`}>
             <div className="journey-copy">
               <strong>{names[lang]} <b>{n}</b></strong>
-              <span>{why[lang]}</span>
-              <small>{gives.map((gift) => perkText({ kind: gift.kind, value: Math.round(gift.value * Math.max(1, n) * 10) / 10 }, lang).replace(/(\d)\.(\d)/g, pt ? "$1,$2" : "$1.$2")).join(" · ")}{n === 0 ? (pt ? " (por ponto)" : " (each point)") : ""}</small>
+              <span>{why[lang]}{id === "grit" && shieldTrail(player) ? (pt ? " No Escudo, dá também um pouco de dano." : " With the Shield, a little damage too.") : ""}</span>
+              <small>{gives.map((gift) => perkText({ kind: gift.kind, value: Math.round(gift.value * Math.max(1, n) * 10) / 10 }, lang).replace(/(\d)\.(\d)/g, pt ? "$1,$2" : "$1.$2")).join(" · ")}{id === "grit" && shieldTrail(player) ? ` · +${(Math.max(1, n) * GRIT_STRIKES).toFixed(1).replace(".", pt ? "," : ".")}% ${pt ? "de dano" : "damage"}` : ""}{n === 0 ? (pt ? " (por ponto)" : " (each point)") : ""}</small>
             </div>
             <button type="button" className="btn btn-compact" aria-label={`${names[lang]} -1`} disabled={fighting || n === 0} onClick={() => put(id, -1)}>−</button>
             <button type="button" className={`btn btn-compact${left > 0 && n < most ? " btn-primary" : ""}`} data-testid={`trait-${id}-more`} aria-label={`${names[lang]} +1`} disabled={fighting || left === 0 || n >= most} onClick={() => put(id, 1)}>+</button>

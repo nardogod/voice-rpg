@@ -1,10 +1,12 @@
 import { SPELL_WEIGHT, TURN } from "../battle/engine";
 import { trailArts } from "../battle/arts";
-import { SWING_STEP, blockChance, blowOn, foeHide, handOf, healForce, spellForce, swingForce, unitOf, usualBlow, vitaShare } from "../battle/might";
+import { BLOCK_MOST, BLOCK_STEP, TAUGHT, blockChance, blowOn, foeHide, handOf, healForce, spellForce, swingForce, unitOf, usualBlow, vitaShare } from "../battle/might";
 import { artFor, knowsArt, trailOf } from "../battle/state";
 import { holdOf } from "../battle/ways";
 import { armInHand } from "../combat/shieldArm";
 import { combatStats, vocationPools } from "../combat/stats";
+import { xpForLevel } from "../content/config";
+import { trainCalling } from "./calling";
 import type { Lang, PlayerState, SkillId } from "../types";
 import { armSkill, skillCounted } from "./skills";
 
@@ -14,7 +16,8 @@ export interface Step { id: string; label: string; now: string; then: string }
 const raised = (player: PlayerState, what: SkillId | "level"): PlayerState => {
   if (what !== "level") return { ...player, skills: { ...player.skills, [what]: { level: player.skills[what].level + 1, tries: 0 } } };
   const [now, then] = [vocationPools(player), vocationPools(player, player.level + 1)];
-  return { ...player, level: player.level + 1, maxHp: player.maxHp + then.maxHp - now.maxHp, maxMana: player.maxMana + then.maxMana - now.maxMana };
+  // The experience that is missing teaches the trail in use as well.
+  return { ...trainCalling(player, Math.max(0, xpForLevel(player.level) - player.xp)), level: player.level + 1, maxHp: player.maxHp + then.maxHp - now.maxHp, maxMana: player.maxMana + then.maxMana - now.maxMana };
 };
 
 /** What is struck, healed and withstood, read from the rules of the fight themselves, against a monster of today's level. */
@@ -53,6 +56,6 @@ export function nextLevel(player: PlayerState, what: SkillId | "level", lang: La
   const held = armSkill(player) === what;
   // What is not in the hand is told as the share it adds to whoever holds it.
   const share = (label: string, each: number, base = 0, most = Infinity) => { const at = (level: number) => Math.min(most, base + skillCounted(level, player.level, 10) * each); const { level } = player.skills[what]; return step("share", label, at(level), at(level + 1), "%"); };
-  if (what === "shielding") return [...(held ? pick(["hit"]) : []), ...(player.equipment.shield ? pick(["block", "bears"]) : [share(pt ? "Bloqueio, com um escudo" : "Block, with a shield", 0.7, 5, 30)])];
-  return held ? pick(["hit"]) : [share(pt ? "Golpe, com essa arma na mão" : "Blow, with such a weapon in hand", SWING_STEP * 100, 100)];
+  if (what === "shielding") return [...(held ? pick(["hit", "spell"]) : []), ...(player.equipment.shield ? pick(["block", "bears"]) : [share(pt ? "Bloqueio, com um escudo" : "Block, with a shield", BLOCK_STEP, 5, BLOCK_MOST)])];
+  return held ? pick(["hit", ...(TAUGHT[player.branch].arm > 0 ? ["spell" as const] : [])]) : [share(pt ? "Golpe, com essa arma na mão" : "Blow, with such a weapon in hand", TAUGHT[player.branch].swing * 100, 100)];
 }

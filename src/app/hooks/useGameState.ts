@@ -2,7 +2,6 @@ import type { Shares, Turns } from "../../game/online/spoils";
 import type { MonsterKillPacket } from "../../game/online/multiplayer";
 import type { Claim, Rest, SharedPacket } from "../../game/online/sharedWorld";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { ActiveTaunt } from "../../game/combat/coop";
 import type { NpcId } from "../../game/content/data";
 import { createInitialState } from "../../game/helpers";
 import {
@@ -173,7 +172,8 @@ export function useGameState() {
   const packetSeqRef = useRef<number>(1);
   const partyRef = useRef<PartyState>(emptyPartyState());
   const tradeRef = useRef<TradeSession | null>(null);
-  const tauntsRef = useRef<ActiveTaunt[]>([]);
+  /** Monsters this guardian has called: until then no friend takes them back. */
+  const calledRef = useRef(new Map<string, number>());
   /** Group dungeon: who bothers each monster, who taunted last, and where its messages go. */
   const threatRef = useRef<Threat>({});
   const tauntedByRef = useRef<{ id: string; until: number } | null>(null);
@@ -181,7 +181,6 @@ export function useGameState() {
   const [openDoor, setOpenDoor] = useState<OpenDoor | null>(null);
   const openDoorRef = useRef<OpenDoor | null>(null);
   openDoorRef.current = openDoor;
-  const lastTauntAtRef = useRef<number>(0);
   const completedTradesRef = useRef<Set<string>>(new Set());
   const cancelTradeTimerRef = useRef<number | null>(null);
   partyRef.current = party;
@@ -265,7 +264,7 @@ export function useGameState() {
     setPeerCard,
     partyRef,
     setParty,
-    tauntsRef,
+    calledRef,
     threatRef,
     tauntedByRef,
     crawlInboxRef,
@@ -279,7 +278,6 @@ export function useGameState() {
     trade,
     autoWalkRef,
     aidReadyAtRef,
-    lastTauntAtRef,
     incomingTrade,
     setShowAccount,
     setShowHunt,

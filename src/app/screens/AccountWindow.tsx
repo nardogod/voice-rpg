@@ -1,3 +1,4 @@
+import { fleshOf } from "../../game/art/figures/tones";
 import { useState, type ChangeEvent } from "react";
 import { BRANCHES, VOCATIONS } from "../../game/content/data";
 import { CharacterPortrait, PixelText } from "../../game/art/pixelSvg";
@@ -21,6 +22,8 @@ export function AccountWindow({ app }: { app: App }) {
 
   const cloud = useCloud();
   const [girl, setGirl] = useState(false);
+  const [tone, setTone] = useState<number | undefined>(undefined);
+  const look = (change: { girl?: boolean; tone?: number }) => { const state = { ...gameRef.current, player: { ...gameRef.current.player, ...change } }; gameRef.current = state; setGame(state); };
   const [, redraw] = useState(0);
 
   return showAccount && (
@@ -100,15 +103,13 @@ export function AccountWindow({ app }: { app: App }) {
         </button>
         <div className="account-field" data-testid="account-looks">
           {lang === "pt" ? "Aparência" : "Looks"}
-          <CharacterPortrait equipment={gameRef.current.player.equipment} body={{ branch: gameRef.current.player.branch, girl: gameRef.current.player.girl }} />
+          <CharacterPortrait equipment={gameRef.current.player.equipment} body={fleshOf(gameRef.current.player)} />
           <BodyPick
             girl={gameRef.current.player.girl === true}
             lang={lang}
-            onPick={(next) => {
-              const state = { ...gameRef.current, player: { ...gameRef.current.player, girl: next } };
-              gameRef.current = state;
-              setGame(state);
-            }}
+            tone={gameRef.current.player.tone}
+            onPick={(next) => look({ girl: next })}
+            onTone={(next) => look({ tone: next })}
           />
         </div>
         <div className="character-roster" data-testid="account-roster">
@@ -168,7 +169,7 @@ export function AccountWindow({ app }: { app: App }) {
               value={newProfileName}
               onChange={(e: ChangeEvent<HTMLInputElement>) => setNewProfileName(e.target.value)}
             />
-            <BodyPick girl={girl} lang={lang} onPick={setGirl} />
+            <BodyPick girl={girl} tone={tone} lang={lang} onPick={setGirl} onTone={setTone} />
             <div className="account-picks" data-testid="create-branch-picks">
               {(
                 [
@@ -207,6 +208,7 @@ export function AccountWindow({ app }: { app: App }) {
                   branch: newProfileBranch,
                   lang,
                   girl,
+                  tone,
                 });
                 if (!result.ok) {
                   speak(result.message);

@@ -15,7 +15,7 @@ const POSES: Record<Pose, [step: number, breath: number, swing: number]> = { idl
 
 export function heroSitting(gear: EquipmentState, way: Direction, pose: Pose, cape = 0, body: Body = {}, wash?: "ghost"): Sitting {
   const { head, armor, legs, boots, shield, weapon, amulet } = gear;
-  const who = `hero|${[head, armor, legs, boots, shield, weapon, amulet].map((item) => (item ? `${item.id}${item.visual.palette.primary}` : "")).join("|")}|${cape}|${body.branch ?? ""}|${body.girl ? "f" : "m"}${body.beard ?? ""}${wash ?? ""}`;
+  const who = `hero|${[head, armor, legs, boots, shield, weapon, amulet].map((item) => (item ? `${item.id}${item.visual.palette.primary}` : "")).join("|")}|${cape}|${body.branch ?? ""}|${body.girl ? "f" : "m"}${body.beard ?? ""}${body.skin?.[2] ?? ""}${wash ?? ""}`;
   return {
     who, key: `${who}|${way}|${pose}`,
     order: () => { const [step, breath, swing] = POSES[pose]; return { kind: "hero", look: lookOf(gear, body, cape), way, step, breath, swing, branch: body.branch, wash }; },

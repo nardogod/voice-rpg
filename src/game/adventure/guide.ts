@@ -96,7 +96,7 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
   return beasts((beast) => (player.progress.kills[beast] ?? 0) < STUDY_KILLS && MONSTERS[beast].level <= player.level + 1 && canMeet(player, beast));
 }
 
-export interface Way { target: Spot; steps: number; /** The first tiles of the way, as far as one can see. */ path: Spot[]; /** The first tile out of sight. */ exit?: Spot }
+export interface Way { target: Spot; steps: number; /** The first tiles of the way, as far as one can see. */ path: Spot[]; /** The first tile out of sight. */ exit?: Spot; /** All of it, for the maps. */ all?: Spot[] }
 
 const PIERS = new Set(ISLES.map(({ pier }) => pier.y * MAP_W + pier.x));
 const keyOf = ({ x, y }: Spot) => y * MAP_W + x;
@@ -172,7 +172,7 @@ export function routeTo(player: PlayerState, spots: Spot[]): Spot[] | null {
 }
 const wayAlong = (player: PlayerState, all: Spot[]): Way => {
   const leaves = all.findIndex((spot) => !inSight(spot.x, spot.y, player.x, player.y));
-  return { target: all[all.length - 1] ?? { x: player.x, y: player.y }, steps: all.length, ...(leaves < 0 ? { path: all } : { path: all.slice(0, leaves), exit: all[leaves] }) };
+  return { target: all[all.length - 1] ?? { x: player.x, y: player.y }, steps: all.length, all, ...(leaves < 0 ? { path: all } : { path: all.slice(0, leaves), exit: all[leaves] }) };
 };
 
 /** The way to the next step of the followed quest, worked out on the spot. */
@@ -235,9 +235,9 @@ export function setFollow(player: PlayerState, follow: string | null, lang: Lang
   const next = { ...player, progress: follow ? { ...progress, follow } : progress };
   const quest = follow ? questById(follow) : undefined;
   const beast = trackedBeast(next);
-  const message = follow === FOLLOW_OFF ? (pt ? "Seta de missão desligada." : "Quest arrow off.")
-    : beast ? (pt ? `Rastreando: ${player.progress.kills[beast] ? MONSTERS[beast].namePt : "criatura desconhecida"}. Siga a seta dourada.` : `Tracking: ${player.progress.kills[beast] ? MONSTERS[beast].name : "unknown creature"}. Follow the golden arrow.`)
-    : quest ? (pt ? `A seta agora segue: ${quest.title.pt}.` : `The arrow now follows: ${quest.title.en}.`)
+  const message = follow === FOLLOW_OFF ? (pt ? "Trilha de pontos desligada." : "Dotted trail off.")
+    : beast ? (pt ? `Rastreando: ${player.progress.kills[beast] ? MONSTERS[beast].namePt : "criatura desconhecida"}. Siga os pontos dourados.` : `Tracking: ${player.progress.kills[beast] ? MONSTERS[beast].name : "unknown creature"}. Follow the golden dots.`)
+    : quest ? (pt ? `Os pontos no chão agora levam a: ${quest.title.pt}.` : `The dots on the ground now lead to: ${quest.title.en}.`)
     : follow === FOLLOW_CONTRACT ? (pt ? "A seta agora segue a tarefa de caça." : "The arrow now follows the hunt task.")
     : pt ? "Seta de missão ligada: ela segue o seu objetivo." : "Quest arrow on: it follows your goal.";
   return { player: next, message };

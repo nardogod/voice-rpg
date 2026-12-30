@@ -26,7 +26,7 @@ const TABLE: Partial<Record<FormId, Line[]>> = {
   panther: [
     ["Unha Negra", "one", 2, 1, 2, 0, {}, "#c8a0ff", "physical", "assassin_01", "Rápida como um piscar.", "Quick as a blink."],
     ["Vulto", "rush", 9, 1.7, 7, 4, { behind: 1, stun: 0.6 }, "#8a6af0", "physical", "assassin_41", "Some e aparece nas costas do alvo, mesmo longe.", "Vanishes and appears behind the target, even far away."],
-    ["Breu", "self", 0, 0, 16, 2, { hide: 3, next: 1 }, "#4a3f6a", "death", "assassin_22", "Some por 3 segundos, e o próximo golpe vale por dois.", "Vanishes for 3 seconds, and the next blow is worth two."],
+    ["Breu", "self", 0, 0, 16, 2, { hide: 3, next: 1 }, "#4a3f6a", "death", "assassin_22", "Some por 3 segundos, e a próxima magia de ataque vale por duas.", "Vanishes for 3 seconds, and the next attack spell is worth two."],
     ["Recuo", "back", 6, 0, 10, 6, { haste: 3, heal: 0.08 }, "#b0a0e8", "physical", "assassin_61", "Salta para longe, cura um pouco e acelera.", "Leaps away, heals a little and speeds up."],
     ["Degola", "one", 2, 3.6, 22, 3, { exec: 1, reap: 1 }, "#ff4af0", "physical", "assassin_31", "Dobro em quem está ferido. Se ele cair logo, fica pronta de novo.", "Double on the wounded. If it falls soon, it is ready again."],
   ],

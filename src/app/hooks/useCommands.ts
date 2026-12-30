@@ -26,7 +26,7 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
     voiceMinimizedRef, setVoiceMinimized, setHudMinimized, setBagOpen, setHudContainer, parseAndExecuteCommandRef,
     setLastHeard, setVoiceStatus, latestFullTranscriptRef, speechCursorRef, latestTailRef, speak, stopAutoWalk,
     scheduleAutoWalkStep, runAction, sendWorldChat, invitePartyByName, acceptParty, declineParty, leaveCurrentParty,
-    castPartySpell, castExetaRes, askToQuitCrawl, requestTrade, acceptTrade, cancelCurrentTrade, confirmCurrentTrade,
+    castPartySpell, askToQuitCrawl, requestTrade, acceptTrade, cancelCurrentTrade, confirmCurrentTrade,
     switchMusic, openJourney, openSkills,
   } = app;
 
@@ -119,7 +119,6 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       if (parsed.type === "party_decline") return declineParty();
       if (parsed.type === "party_leave") return leaveCurrentParty();
       if (parsed.type === "exura_sio") return castPartySpell(parsed.spellId, parsed.name);
-      if (parsed.type === "exeta_res") return castExetaRes();
       if (parsed.type === "crawl_quit") return askToQuitCrawl();
       if (parsed.type === "trade_request") return requestTrade(parsed.name);
       if (parsed.type === "trade_accept") return acceptTrade();
@@ -345,7 +344,6 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       declineParty,
       leaveCurrentParty,
       castPartySpell,
-      castExetaRes,
       askToQuitCrawl,
       requestTrade,
       acceptTrade,

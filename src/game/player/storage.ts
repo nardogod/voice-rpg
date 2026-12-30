@@ -1,3 +1,4 @@
+import { toneOf } from "../art/figures/tones";
 import { learnedInForm } from "../combat/paths";
 import { homeOf } from "../adventure/home";
 import { at } from "../content/world";
@@ -84,6 +85,7 @@ export interface SavedProfile {
   branch: BranchId;
   /** Looks only. Older saves have none and stay as they were. */
   girl?: boolean;
+  tone?: number;
   level: number;
   xp: number;
   hp: number;
@@ -425,6 +427,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
     vocation,
     branch,
     ...(raw.girl === true ? { girl: true } : {}),
+    ...(toneOf(raw.tone) !== undefined ? { tone: toneOf(raw.tone) } : {}),
     level,
     xp: Math.max(0, Math.floor(Number(raw.xp) || 0)),
     hp: Math.max(0, Math.floor(Number(raw.hp) || stats.maxHp)),
@@ -487,6 +490,7 @@ export function profileFromState(state: GameState, id = state.profileId, name = 
     vocation: state.player.vocation,
     branch: state.player.branch,
     ...(state.player.girl ? { girl: true } : {}),
+    ...(state.player.tone !== undefined ? { tone: state.player.tone } : {}),
     level: state.player.level,
     xp: state.player.xp,
     hp: state.player.hp,
@@ -649,6 +653,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
     vocation: profile.vocation,
     branch: profile.branch,
     girl: profile.girl === true,
+    ...(profile.tone !== undefined ? { tone: profile.tone } : {}),
     level: profile.level,
     xp: profile.xp,
     nextXp: stats.nextXp,

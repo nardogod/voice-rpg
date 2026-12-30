@@ -9,6 +9,7 @@ import { join } from "./materials";
 import { joined, props } from "./models";
 import type { Piece, Plan } from "./body";
 import { tone } from "./sparks";
+import { COSTUMES, sweetFace } from "./costumes";
 
 /** Who looks like what: heroes by what they wear, everybody else by who they are. */
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
@@ -133,10 +134,10 @@ function backWings(branch: BranchId, pair: number): Piece[] {
 }
 const heroes = new Map<string, Plan>();
 /** Anybody in clothes. The armour says which body, the items lend their colours. */
-export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?: string): Plan {
+export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?: string, costume?: string): Plan {
   const [cape, pair] = [worn % 10, Math.floor(worn / 10)];
   const branch = body.branch ?? "guardian";
-  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.hold ?? ""}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${worn}${ghost ?? ""}`;
+  const key = `h${[gear.head, gear.armor, gear.legs, gear.boots, gear.weapon, gear.shield].map((item) => (item ? item.id + item.visual.palette.primary + item.visual.palette.secondary : "")).join()}|${branch}${body.hold ?? ""}${body.girl ? "g" : ""}${body.beard ? "b" : ""}s${body.shine ?? 0}${worn}${ghost ?? ""}${costume ?? ""}|${body.skin?.[2] ?? ""}|${body.hair?.[1] ?? ""}`;
   const known = heroes.get(key);
   if (known) return known;
   const make = gear.armor?.make ?? (gear.armor?.visual.shape === "robe" ? "cloth" : gear.armor?.visual.shape === "armor" && gear.armor.visual.finish ? "plate" : gear.armor ? "leather" : branch === "guardian" ? "leather" : ["elemental", "curse", "classic", "naturalist"].includes(branch) ? "cloth" : "leather");
@@ -147,13 +148,14 @@ export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?
   const l = gear.legs?.visual.palette ?? (make === "cloth" ? { ...a, primary: a.secondary } : dull);
   const b = gear.boots?.visual.palette ?? dull;
   const hair = body.hair ? `#${(body.hair[1] ?? 0x4a3526).toString(16).padStart(6, "0")}` : HAIR[branch][body.girl ? 1 : 0];
-  const cloak = cape > 0 ? CAPES[Math.min(CAPES.length - 1, cape)] : null;
+  const special = costume ? COSTUMES[costume] : undefined;
+  const cloak = (body.girl ? special?.herCloak : undefined) ?? special?.cloak ?? (cape > 0 ? CAPES[Math.min(CAPES.length - 1, cape)] : null);
   const dye: Record<string, string> = { "1,0": hair, "7,1": b.primary, "3,2": l.primary };
   if (model === "knight") Object.assign(dye, { "3,0": mix(a.primary, "#9a9ca4", 0.4), "7,0": mix(a.primary, a.secondary, 0.5), "6,0": a.secondary, "4,0": dim(a.secondary, 0.8), "0,1": cloak ?? mix(a.accent, a.secondary, 0.35), "1,1": a.accent, "2,1": mix(a.primary, a.accent, 0.4), "7,1": b.primary });
   if (model === "barbarian") Object.assign(dye, { "6,0": a.secondary, "0,1": a.primary, "1,1": a.primary, "2,1": mix(a.accent, "#c8c0b0", 0.4), "7,0": gear.head ? h.primary : dim(a.secondary, 1.2), "3,0": mix(a.primary, "#b0b4bc", 0.4), "7,2": dim(a.primary, 0.75) });
   if (model === "mage") Object.assign(dye, { "0,1": a.primary, "1,1": h.primary, "2,1": cloak ?? a.secondary, "5,0": a.accent, "3,0": mix(a.accent, a.secondary, 0.5), "4,0": a.secondary, "7,1": b.primary });
   if (model === "rogue" || model === "hooded") Object.assign(dye, { "0,1": a.primary, "1,1": gear.head ? h.primary : cloak ?? a.secondary, "5,2": dim(a.primary, 0.85), "5,0": a.accent, "6,0": a.secondary, "3,0": mix(a.accent, "#8a8a92", 0.6) });
-  if (body.skin) dye["0,0"] = `#${(body.skin[1] ?? 0xe0a880).toString(16).padStart(6, "0")}`;
+  if (body.skin) dye["0,0"] = `#${(body.skin[2] ?? 0xe0a880).toString(16).padStart(6, "0")}`;
   const pieces: Piece[] = [];
   const { hold } = body;
   // Who fights with the shield alone holds a great one in both hands, and nothing else.
@@ -168,10 +170,13 @@ export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?
   if (body.beard || (model === "mage" && !body.girl && (branch === "elemental" || branch === "naturalist"))) pieces.push(beard(hair));
   if (headwear === "cap") pieces.push(cap(h));
   if (pair > 0) pieces.push(...backWings(branch, pair));
+  if (special) pieces.push(...special.pieces(Boolean(body.girl)), ...(body.girl && special.eyes ? sweetFace(special.eyes) : []));
   // Its own hat or helmet when the body has one, or else the one of a body that does.
   const borrow = headwear === "hat" && model !== "mage" ? pointed(h) : headwear === "helmet" && model !== "knight" ? helm(h.primary, h.secondary) : headwear === "hood" && model !== "hooded" ? { model: "hooded", part: "Rogue_Head_Hooded", dye: { "1,1": h.primary, "1,0": hair, ...(dye["0,0"] ? { "0,0": dye["0,0"] } : {}) } } : undefined;
   const shows = [headwear === "hat" && model === "mage" ? "Hat" : headwear === "helmet" && model === "knight" ? "Helmet" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
   const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, bash: hold === "shield", attack: hold === "shield" ? "Block" : hold === "great" ? "2H_Melee_Attack_Chop" : swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
+  if (special?.folds) plan.gait = "swim";
+  if (special?.folds) plan.bones = Object.fromEntries(special.folds.map((bone) => [bone, 0.01]));
   heroes.set(key, plan);
   return plan;
 }

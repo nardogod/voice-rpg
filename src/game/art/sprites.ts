@@ -13,7 +13,7 @@ export function characterSprite(equipment: EquipmentState, facing: Direction, po
   const cape = worn % 10;
   if (cast.on) return sit(heroSitting(equipment, facing, pose, cape, body));
   const { head, armor, legs, boots, shield, weapon, amulet } = equipment;
-  const key = [head, armor, legs, boots, shield, weapon, amulet].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}|${cape}|${body.branch ?? ""}|${body.girl ? "f" : "m"}`;
+  const key = [head, armor, legs, boots, shield, weapon, amulet].map((item) => item?.id ?? "").join("|") + `|${facing}|${pose}|${cape}|${body.branch ?? ""}|${body.girl ? "f" : "m"}${body.skin?.[2] ?? ""}`;
   let sprite = characters.get(key);
   if (!sprite) {
     if (characters.size > 400) characters.clear();

@@ -1,6 +1,6 @@
 import { knowsArt } from "../battle/state";
 import { opensAt, trailArts, VITA } from "../battle/arts";
-import { MAGIC_STEP, SWING_STEP } from "../battle/might";
+import { BLOCK_MOST, BLOCK_STEP, TAUGHT } from "../battle/might";
 import { trailOf } from "../battle/state";
 import { BRANCH_GROWTH } from "../combat/stats";
 import { ITEMS } from "../content/data";
@@ -13,7 +13,7 @@ import { forceOf, trailIn } from "./calling";
 import { WINGS, wingName } from "./wings";
 import { trailBlock } from "../combat/weapons";
 import { ELITE_HUNTING } from "./progress";
-import { SKILL_IDS, SKILL_LABELS, skillCounted } from "./skills";
+import { SKILL_IDS, SKILL_LABELS, armSkill, skillCounted } from "./skills";
 
 /**
  * The road of everything that grows: what one more level gives, and what each level opens. The windows and the
@@ -112,13 +112,17 @@ export function levelRoad(player: PlayerState, lang: Lang): { each: string; step
 /** What a level of a fighting skill is worth, now and with one more. */
 export function skillWorth(player: PlayerState, id: SkillId, lang: Lang): { now: string; each: string } {
   const pt = lang === "pt";
-  const step = MAGIC_STEP * 100;
+  const gives = TAUGHT[player.branch];
   const from = id === "magic" ? 0 : 10;
   const above = skillCounted(player.skills[id].level, player.level, from);
   const more = skillCounted(player.skills[id].level + 1, player.level, from) - above;
-  if (id === "magic") return { now: pt ? `Magias e curas +${pct(above * step, lang)}` : `Spells and heals +${pct(above * step, lang)}`, each: `+${pct(more * step, lang)}` };
-  if (id === "shielding") return { now: pt ? `Bloqueio +${pct(Math.min(25, above * 0.7), lang)}` : `Block +${pct(Math.min(25, above * 0.7), lang)}`, each: above * 0.7 >= 25 ? (pt ? "no máximo" : "at its most") : `+${pct(0.7 * more, lang)}` };
-  return { now: pt ? `Ataque básico +${pct(above * SWING_STEP * 100, lang)}` : `Basic attack +${pct(above * SWING_STEP * 100, lang)}`, each: `+${pct(more * SWING_STEP * 100, lang)}` };
+  if (id === "magic") return { now: pt ? `Magias +${pct(above * gives.magic * 100, lang)}, curas +${pct(above * gives.heal * 100, lang)}` : `Spells +${pct(above * gives.magic * 100, lang)}, heals +${pct(above * gives.heal * 100, lang)}`, each: `+${pct(more * gives.magic * 100, lang)}` };
+  const most = BLOCK_MOST - 5;
+  const own = armSkill(player) === id;
+  // For who fights with this very thing, the skill is in the spells as well.
+  const blows = (levels: number) => `${pt ? "Golpe" : "Blow"} +${pct(levels * gives.swing * 100, lang)}${own && gives.arm > 0 ? `, ${pt ? "magias" : "spells"} +${pct(levels * gives.arm * 100, lang)}` : ""}${own && gives.keen ? `, ${pt ? "crítico" : "critical"} +${pct(levels * gives.keen, lang)}` : ""}`;
+  if (id === "shielding") return { now: `${pt ? "Bloqueio" : "Block"} +${pct(Math.min(most, above * BLOCK_STEP), lang)}${own ? `, ${blows(above).toLowerCase()}` : ""}`, each: above * BLOCK_STEP >= most ? (own ? `+${pct(more * gives.swing * 100, lang)}` : pt ? "no máximo" : "at its most") : `+${pct(BLOCK_STEP * more, lang)}` };
+  return { now: blows(above), each: `+${pct(more * gives.swing * 100, lang)}` };
 }
 
 /** Every level a character has, in one row, to tell which one has just gone up. */

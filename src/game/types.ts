@@ -796,6 +796,8 @@ export interface PlayerState {
   spent?: Record<string, number>;
   /** Looks only: a woman when true. */
   girl?: boolean;
+  /** Colour of the skin, by its place in art/figures/tones.ts. */
+  tone?: number;
   /** Away in an AFK dungeon, for a friend whose hunt is not known here. */
   afk?: boolean;
   /** Mastered crafts, title and forge of the weapon, for a friend whose progress is not known here. */

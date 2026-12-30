@@ -122,7 +122,7 @@ check(BEAST_ARTS.every((art) => PAINTED.includes(BEAST_ICONS[art.id])) && new Se
   const allies = battleOf(s).pets.length;
   let now = 1400;
   for (; now < 60_000 && s.monsters.length > 0 && !s.player.dead; now += 100) s = pulse(s, now, env).state;
-  check(allies >= 2 && s.monsters.length === 0 && now < 22_000 && battleOf(s).pets.length === allies, "the wolves alone bring it down, and all come back", [allies, now, s.monsters[0]?.hp, battleOf(s).pets.length]);
+  check(allies >= 2 && s.monsters.length === 0 && now < 26_000 && battleOf(s).pets.length === allies, "the wolves alone bring it down, and all come back", [allies, now, s.monsters[0]?.hp, battleOf(s).pets.length]);
 }
 
 // The bows

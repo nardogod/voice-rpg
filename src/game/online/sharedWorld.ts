@@ -54,6 +54,7 @@ function readEvent(raw: unknown, by: string): Happening | null {
     case "bolt": { const [from, to, ms] = [spot(row.from), spot(row.to), num(row.ms, 0, 3000)]; return from && to && ms !== null ? { kind: "bolt", from, to, ms, element: element(row.element), color: row.color === "" ? "" : color(row.color), ...art(row.art) } : null; }
     case "burst": { const size = num(row.size, 0, 3); const uid = text(row.uid, 40); return at && size !== null ? { kind: "burst", ...at, size, element: element(row.element), color: color(row.color), ...(uid ? { uid } : {}), ...art(row.art) } : null; }
     case "boon": { const to = text(row.to, 64); return at ? { kind: "boon", ...at, ...(to ? { to } : {}), by, gifts: GIFTS.filter((gift) => Array.isArray(row.gifts) && row.gifts.includes(gift)), heal: row.heal === true } : null; }
+    case "taunt": { const reach = num(row.reach, 0, 12); return at && reach !== null ? { kind: "taunt", ...at, reach, by, foes: (Array.isArray(row.foes) ? row.foes.slice(0, 24) : []).flatMap((entry) => { const [uid, where] = [text((entry as Row | null)?.uid, 60), spot(entry)]; return uid && where ? [{ uid, ...where }] : []; }) } : null; }
     case "flay": { const uid = text(row.uid, 60); return at && uid ? { kind: "flay", uid, ...at } : null; }
     case "say": { const [uid, said] = [text(row.uid, 40), text(row.text, 60)]; return at && uid && said ? { kind: "say", uid, ...at, text: said } : null; }
     case "number": { const said = text(row.text, 12); const splat = row.splat === "miss" || row.splat === "pet" || row.splat === "venom" || row.splat === "heal" || row.splat === "hit" ? row.splat : row.splat === "mine" ? "hit" : undefined; return at && said ? { kind: "number", ...at, text: said, color: color(row.color), ...(splat ? { splat } : {}) } : null; }
@@ -81,7 +82,7 @@ export function toShow(out: readonly Happening[], from: { x: number; y: number }
   const kept = out.flatMap((event): unknown[] => {
     if (event.kind === "cast") return [{ ...event, art: event.art.id }];
     if (event.kind === "swing") return [{ ...event, from: { x: from.x, y: from.y } }];
-    return event.kind === "ground" || event.kind === "bolt" || event.kind === "burst" || event.kind === "say" || event.kind === "boon" || event.kind === "number" || event.kind === "flay" ? [event] : [];
+    return event.kind === "ground" || event.kind === "bolt" || event.kind === "burst" || event.kind === "say" || event.kind === "boon" || event.kind === "number" || event.kind === "flay" || event.kind === "taunt" ? [event] : [];
   });
   return kept.slice(-MOST_EVENTS) as Happening[];
 }

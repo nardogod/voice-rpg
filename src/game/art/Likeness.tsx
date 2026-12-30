@@ -8,7 +8,7 @@ const urls = new Map<string, string>();
 const EMPTY = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 /** Somebody's picture in a window: the body from the map when that look is on, the small drawing otherwise. */
 export function Likeness({ who, face, old, className, width, height }: { who: Who; face?: number; old: () => HTMLCanvasElement; className?: string; width?: number; height?: number }) {
-  const key = ("beast" in who ? who.beast : [who.gear.head, who.gear.armor, who.gear.legs, who.gear.boots, who.gear.weapon, who.gear.shield].map((item) => (item ? item.id + item.visual.palette.primary : "")).join() + JSON.stringify([who.body.branch, who.body.girl, who.body.beard, who.cape, who.ghost])) + (face ?? "");
+  const key = ("beast" in who ? who.beast : [who.gear.head, who.gear.armor, who.gear.legs, who.gear.boots, who.gear.weapon, who.gear.shield].map((item) => (item ? item.id + item.visual.palette.primary : "")).join() + (who.costume ?? "") + JSON.stringify([who.body.branch, who.body.girl, who.body.beard, who.body.skin?.[2], who.cape, who.ghost])) + (face ?? "");
   const [shown, setShown] = useState({ key: "", url: "" });
   const [failed, setFailed] = useState(false);
   const frame = useRef<HTMLImageElement>(null);

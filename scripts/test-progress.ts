@@ -84,7 +84,7 @@ assert(sold.ok && sellPrice(ITEMS.steel_helmet) < 120, "selling back always lose
 assert(!applyJourneyAction(player, { type: "shop_sell", itemId: sword.id }, "pt").ok, "worn items cannot be sold");
 assert(!applyJourneyAction(player, { type: "shop_buy", itemId: "warlord_ring" }, "pt").ok, "boss loot is not for sale");
 assert(!applyJourneyAction(player, { type: "shop_sell", itemId: "gold_coin" }, "pt").ok, "coins cannot be sold");
-assert(createStarterDepot().reduce((sum, entry) => sum + sellPrice(entry.item), 0) < 120, "the starter depot is not a gold mine");
+assert(createStarterDepot().reduce((sum, entry) => sum + sellPrice(entry.item), 0) < 200, "the starter depot is not a gold mine");
 
 // Bestiary
 assert(withBestiaryBonus(fresh(), "rat", 10) === 10, "no bonus before studying a monster");

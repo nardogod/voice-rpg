@@ -249,6 +249,17 @@ export function playSpellSfx(kind: SpellKind) {
   });
 }
 
+/** A roar from the chest, and the shield struck like a gong. */
+export function playTauntSfx() {
+  withAudio((ctx, dest, now) => {
+    noiseBurst(ctx, dest, now, 0.42, 0.3, 520, "bandpass");
+    tone(ctx, dest, "sawtooth", 130, now, 0.45, 0.34, 72);
+    tone(ctx, dest, "sawtooth", 196, now + 0.02, 0.38, 0.2, 98);
+    tone(ctx, dest, "triangle", 523.25, now + 0.12, 0.5, 0.16, 494);
+    tone(ctx, dest, "square", 262, now + 0.12, 0.3, 0.08);
+  });
+}
+
 export function playEnemyHitSfx() {
   withAudio((ctx, dest, now) => {
     noiseBurst(ctx, dest, now, 0.1, 0.26, 420, "lowpass");

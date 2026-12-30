@@ -72,8 +72,8 @@ const trained = settleTraining(begun, "pt", T0 + 12 * HOUR).player;
 const usual = { ...knight, skills: { ...knight.skills, axe: { level: 27, tries: 0 } } };
 const axe = (player: PlayerState) => swingForce({ ...player, equipment: { ...player.equipment, weapon: { ...player.equipment.weapon!, weaponFamily: "axe" } }, equippedWeapon: { ...player.equipment.weapon!, weaponFamily: "axe" } });
 console.log(`      twelve hours of axe at level 17: ${trained.skills.axe.level}, blows x${(axe(trained) / axe(usual)).toFixed(2)} of who hunts`);
-check(axe(trained) > axe(usual) * 1.05 && axe(trained) < axe(usual) * 1.2, "a night of training is felt, and does not break the game", axe(trained) / axe(usual));
-check(skillCounted(40, 30, 10) === 30 && skillCounted(44, 30, 10) === 31 && skillCounted(10, 5, 10) === 0, "past the level of the character a skill counts a quarter");
+check(axe(trained) > axe(usual) * 1.15 && axe(trained) < axe(usual) * 1.4, "a night of training is felt, and does not break the game", axe(trained) / axe(usual));
+check(skillCounted(40, 30, 10) === 30 && skillCounted(45, 30, 10) === 32 && skillCounted(10, 5, 10) === 0, "past the level of the character a skill counts two in five");
 
 // ---- now, and one level on
 const say = (text: string) => Number(text.replace(/[%]/g, "").replace(/\./g, "").replace(",", "."));

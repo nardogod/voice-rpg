@@ -3,12 +3,12 @@ import { shareAid } from "../../game/combat/coop";
 import { lookAround } from "../../game/adventure/explore";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { pulse, type Env, type Happening } from "../../game/battle/engine";
+import { TAUNT, pulse, type Env, type Happening } from "../../game/battle/engine";
 import { battleOf } from "../../game/battle/state";
 import { artFxKind, artPower } from "../../game/battle/look";
 import { show3d } from "../../game/battle/stage";
 import { markElement } from "../../game/art/elementFx";
-import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playShieldSfx, playDeathSfx, playEnemyHitSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
+import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playShieldSfx, playDeathSfx, playEnemyHitSfx, playSkillUpSfx, playStepSfx, playTauntSfx, playVictorySfx } from "../../game/audio/sfx";
 import { playArtSfx } from "../../game/audio/artSfx";
 import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
 import { isCrawlMonster } from "../../game/adventure/crawl";
@@ -27,7 +27,7 @@ const TELL_MS = 400;
 
 /** The free combat on the screen: its clock, what it shows, what it sounds like and what friends hear of it. */
 export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
-  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId, toldRef, contributorsRef, tellShow, isTheirs } = app;
+  const { game, gameRef, setGame, langRef, peersRef, partyRef, playerIdRef, handleVictory, presentLevelUp, pushFx, pushFlash, pushCombatFx, speak, publishMonsterChanges, publishMmo, nextPacketId, toldRef, contributorsRef, tellShow, isTheirs, tauntedByRef, calledRef, claimsRef } = app;
   const swungRef = useRef(0);
 
   /** The rules the engine asks the game about. `lines` collects what the victories have to say. */
@@ -91,6 +91,14 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
         pushCombatFx(artFxKind(art), player.x, player.y, at.x, at.y, artPower(art));
         pushFx(player.x, player.y - 1, art.name, "#ffe27a");
         ring("spell", () => playArtSfx(art));
+      } else if (event.kind === "taunt") {
+        pushCombatFx("shield_wave", player.x, player.y, player.x, player.y);
+        pushFx(player.x, player.y - 1, "EXETA RES", "#ffcf4a");
+        ring("spell", playTauntSfx);
+        const until = Date.now() + TAUNT.hold;
+        tauntedByRef.current = { id: playerIdRef.current, until };
+        for (const { uid } of event.foes) { claimsRef.current.delete(uid); calledRef.current.set(uid, until); }
+        publishMmo({ type: "taunt", packetId: nextPacketId(), id: playerIdRef.current, x: player.x, y: player.y, radius: event.reach, foes: event.foes.map(({ uid }) => uid).slice(0, 24), updatedAt: Date.now() });
       } else if (event.kind === "swing") { swungRef.current = performance.now(); ring("swing", playAttackSfx); }
       else if (event.kind === "sound") {
         if (event.what === "hurt") ring("hurt", playEnemyHitSfx);

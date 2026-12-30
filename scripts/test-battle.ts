@@ -211,7 +211,7 @@ for (const branch of CLASSES) {
   const fight = (s0: GameState) => { let s = s0; let blocks = 0; let taken = 0; for (let now = 1000; now < 41000; now += 100) { const step = pulse({ ...s, monsters: s.monsters.map((m) => ({ ...m, hp: m.maxHp })), player: { ...s.player, hp: 9999 } }, now, dice); s = step.state; blocks += step.out.filter((e) => e.kind === "sound" && e.what === "block").length; taken += 9999 - s.player.hp; } const { level, tries } = s.player.skills.shielding; return { blocks, taken, learned: level * 1000 + tries, dealt: 0 }; };
   const [a, b] = [fight(up), fight(low)];
   check(Boolean(up.player.equipment.shield) && a.blocks > 0 && a.taken < b.taken && a.learned > b.learned, "on guard more is stopped, less is felt and the shield is learned faster", [a, b]);
-  check(blockChance({ ...up.player, equipment: { ...up.player.equipment, shield: null } } as never, true) === 0 && blockChance({ ...up.player, level: 90, skills: { ...up.player.skills, shielding: { level: 90, tries: 0 } } }, true) === 0.5, "no shield stops nothing, and no shield stops everything");
+  check(blockChance({ ...up.player, equipment: { ...up.player.equipment, shield: null } } as never, true) === 0 && blockChance({ ...up.player, level: 90, skills: { ...up.player.skills, shielding: { level: 90, tries: 0 } } }, true) === 0.55, "no shield stops nothing, and no shield stops everything");
   check(sanitizeProgress({ guard: true } as never).guard === true, "the guard is saved");
   for (const [branch, id, trail] of [["elemental", "elemental_31", 1], ["berserker", "berserker_42", 2], ["hunter", "hunter_52", 2]] as const) {
     const s0 = scene(branch, [["orc", 1, 0], ["orc", 6, 0]], 20);

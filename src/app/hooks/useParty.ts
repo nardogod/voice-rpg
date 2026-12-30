@@ -2,7 +2,7 @@ import { healThreat } from "../../game/adventure/groupLoot";
 import { spellPower } from "../../game/art/fx";
 import { useCallback, useRef } from "react";
 import { battleOf, withAid } from "../../game/battle/state";
-import { applyTaunt, planAid, receiveAid, TAUNT_HOLD_MS, TAUNT_MANA_COST, TAUNT_RADIUS, TAUNT_TURNS, tryCastExetaRes } from "../../game/combat/coop";
+import { planAid, receiveAid } from "../../game/combat/coop";
 import { type ChatPacket, SPEECH_BUBBLE_MS } from "../../game/online/multiplayer";
 import {
   acceptPartyInvite, declinePartyInvite, emptyPartyState, findMemberByName, inviteToParty, partyViewsFromWorld,
@@ -11,7 +11,7 @@ import { partySpell } from "../../game/content/partySpells";
 import { POWER_WORDS } from "../../game/voice/powerWords";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx } from "../../game/audio/sfx";
 import { trainMagic } from "../../game/player/skills";
-import { EXTRA_TRAINER_SPELLS, hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells";
+import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells";
 import type { GameState } from "../../game/types";
 import type { State } from "./useGameState";
 import type { Feedback } from "./useFeedback";
@@ -20,9 +20,9 @@ import type { BattleHook } from "./useBattle";
 /** Chat, party and the spells cast on friends. */
 export function useParty(app: State & Feedback & BattleHook) {
   const {
-    tauntedByRef, threatRef,
+    threatRef,
     langRef, onlineEnabledRef, mmoStatus, gameRef, playerIdRef, seenPacketsRef, setChatMessages, setChatOpen,
-    localSpeechRef, peersRef, partyRef, setParty, aidReadyAtRef, setGame, runActionRef, lastTauntAtRef, tauntsRef,
+    localSpeechRef, peersRef, partyRef, setParty, aidReadyAtRef, setGame, runActionRef, 
     speak, notify, nextPacketId, publishMmo, pushGameLog, pushFx, pushCombatFx,
   } = app;
 
@@ -236,71 +236,6 @@ export function useParty(app: State & Feedback & BattleHook) {
     return runActionRef.current({ type: "crawl_quit" });
   }, [pushGameLog, speak]);
 
-  const castExetaRes = useCallback((): string => {
-    const curLang = langRef.current;
-    if (!hasLearnedSpell(gameRef.current.player, "exeta_res")) {
-      const tauntSpell = EXTRA_TRAINER_SPELLS.find((entry) => entry.spell.id === "exeta_res")!.spell;
-      const msg = unlearnedSpellMessage(tauntSpell, gameRef.current.player, curLang);
-      speak(msg);
-      pushGameLog("blocked", msg);
-      return msg;
-    }
-    const result = tryCastExetaRes(gameRef.current.player, Date.now(), lastTauntAtRef.current);
-    if (!result.ok) {
-      const msg =
-        result.reason === "vocation"
-          ? curLang === "pt"
-            ? "REGRA BLOQUEADA: Exeta Res é exclusiva do Guardião."
-            : "RULE BLOCKED: Exeta Res is Guardian-only."
-          : result.reason === "cooldown"
-            ? curLang === "pt"
-              ? "Exeta Res ainda está em recarga."
-              : "Exeta Res is still on cooldown."
-            : curLang === "pt"
-              ? `SEM MANA! Exeta Res precisa de ${TAUNT_MANA_COST} MP.`
-              : `NO MANA! Exeta Res needs ${TAUNT_MANA_COST} MP.`;
-      speak(msg);
-      pushGameLog("blocked", msg);
-      return msg;
-    }
-    lastTauntAtRef.current = Date.now();
-    const trainedTaunt = trainMagic(result.player, TAUNT_MANA_COST, curLang);
-    if (trainedTaunt.advanced) playSkillUpSfx();
-    const next: GameState = { ...gameRef.current, player: trainedTaunt.player };
-    gameRef.current = next;
-    setGame(next);
-    if (trainedTaunt.messages.length > 0) {
-      for (const line of trainedTaunt.messages) pushGameLog("system", line);
-    }
-    tauntedByRef.current = { id: playerIdRef.current, until: Date.now() + TAUNT_HOLD_MS };
-    tauntsRef.current = applyTaunt(tauntsRef.current, {
-      guardianId: playerIdRef.current,
-      x: result.player.x,
-      y: result.player.y,
-      turnsLeft: TAUNT_TURNS,
-      radius: TAUNT_RADIUS,
-    });
-    publishMmo({
-      type: "taunt",
-      packetId: nextPacketId(),
-      id: playerIdRef.current,
-      x: result.player.x,
-      y: result.player.y,
-      radius: TAUNT_RADIUS,
-      turns: TAUNT_TURNS,
-      updatedAt: Date.now(),
-    });
-    pushCombatFx("shield_wave", result.player.x, result.player.y, result.player.x, result.player.y);
-    pushFx(result.player.x, result.player.y, "EXETA RES", "#f5c542");
-    const msg =
-      curLang === "pt"
-        ? `Você provocou os monstros próximos com Exeta Res (-${TAUNT_MANA_COST} MP).`
-        : `You taunted nearby monsters with Exeta Res (-${TAUNT_MANA_COST} MP).`;
-    pushGameLog("combat", msg);
-    speak(msg);
-    return msg;
-  }, [nextPacketId, publishMmo, pushCombatFx, pushFx, pushGameLog, speak]);
-
   return {
     onlinePeers,
     sendWorldChat,
@@ -310,7 +245,6 @@ export function useParty(app: State & Feedback & BattleHook) {
     declineParty,
     leaveCurrentParty,
     castPartySpell,
-    castExetaRes,
     askToQuitCrawl,
   };
 }

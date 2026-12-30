@@ -9,7 +9,7 @@ import { armed, wayFor } from "../battle/ways";
 import type { Kind } from "../battle/breeds";
 import { Breeds, beastNumbers } from "./Breeds";
 import { GIFTS_OF } from "../battle/gifts";
-import { MAGIC_STEP, foeHide, healForce, spellForce, unitOf, vitaShare } from "../battle/might";
+import { TAUGHT, foeHide, healForce, spellForce, unitOf, vitaShare } from "../battle/might";
 import { SPELL_WEIGHT } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { knowsArt, rankOf, trailOf } from "../battle/state";
@@ -101,7 +101,7 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
       <div className="art-points">
         <strong data-testid="art-use">{pt ? "Magia sobe com o uso" : "Spells rise with use"}</strong>
         <span className="muted">{pt ? "Cada magia lançada na luta aprende sozinha, até o nível 100. As de espera longa aprendem mais por uso. Acima do seu nível, aprende um quarto." : "Every spell cast in a fight learns by itself, up to level 100. Those with a long wait learn more from each use. Past your own level it learns a quarter."}</span>
-        <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível vale ${MAGIC_STEP * 100}%.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each level is worth ${MAGIC_STEP * 100}%.`}</span>
+        <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível de magia vale ${(TAUGHT[player.branch].magic * 100).toFixed(1).replace(".", ",")}%${TAUGHT[player.branch].arm > 0 ? `, e cada nível com a arma ${(TAUGHT[player.branch].arm * 100).toFixed(1).replace(".", ",")}%` : ""}.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each magic level is worth ${(TAUGHT[player.branch].magic * 100).toFixed(1)}%${TAUGHT[player.branch].arm > 0 ? `, and each level with the weapon ${(TAUGHT[player.branch].arm * 100).toFixed(1)}%` : ""}.`}</span>
       </div>
       <div className="art-choices">
         {[...trailArts(player.branch, trail), vitaOf(player.branch)].map((base, i) => {

@@ -145,10 +145,10 @@ export function trainMagic(
 }
 
 /** What the straw man teaches ahead of the character: each level past what a character's own level can carry. */
-export const AHEAD = 0.25;
+export const AHEAD = 0.4;
 /**
- * How many levels of a skill count. Up to the level of the character they all do; past it a quarter, so that a
- * night of training is a head start, paid out as the character grows, and not a way around the monsters.
+ * How many levels of a skill count. Up to the level of the character they all do; past it two in five, so that a
+ * night of training is a real head start, paid out in full as the character grows, and not a way around the monsters.
  */
 export function skillCounted(level: number, own: number, from: number): number {
   const above = Math.max(0, level - from);

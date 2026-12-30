@@ -10,9 +10,10 @@ import { isCrawlMonster } from "../../game/adventure/crawl";
 import { useCloud } from "./useCloud";
 import { fxDuration } from "../../game/art/fx";
 import { addThreat, healThreat } from "../../game/adventure/groupLoot";
-import { TAUNT_HOLD_MS } from "../../game/combat/coop";
+import { TAUNT } from "../../game/battle/engine";
+import { CLAIM_MS } from "../../game/online/sharedWorld";
 import { useEffect } from "react";
-import { applyHealToPlayer, applyTaunt, receiveAid } from "../../game/combat/coop";
+import { applyHealToPlayer, receiveAid } from "../../game/combat/coop";
 import {
   applyRemoteMonsterHit, applySharedXp, createMqttTransport, heardNow, PRESENCE_HEARTBEAT_MS, pruneStalePeers, type RemotePeer,
   shouldAwardSharedXp, SPEECH_BUBBLE_MS,
@@ -30,7 +31,7 @@ export function useOnline(app: State & Feedback) {
     crawlInboxRef, sharedInboxRef, claimsRef, goneRef, turnsRef, threatRef, tauntedByRef, runActionRef,
     game, onlineEnabled, transportRef, setMmoStatus, setPeers, peersRef, playerIdRef, seenPacketsRef, pendingSpeechRef,
     setChatMessages, setChatOpen, localSpeechRef, combatFxRef, fxIdRef, fxRef, contributorsRef, heldMonstersRef,
-    setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, tauntsRef, setIncomingTrade, tradeRef, setTrade,
+    setGame, gameRef, creditedKillsRef, partyRef, langRef, setParty, calledRef, setIncomingTrade, tradeRef, setTrade,
     worldId, mmoStatus, peers, chatMessages, party, trade, presentLevelUp, pushCombatFx, pushFx, speak, publishMmo,
     nextPacketId, toldRef, felledRef, notify, closeTrade, finishTradeIfReady, publishPresence,
   } = app;
@@ -412,14 +413,9 @@ export function useOnline(app: State & Feedback) {
 
       if (message.type === "taunt") {
         if (message.id === playerIdRef.current) return;
-        tauntsRef.current = applyTaunt(tauntsRef.current, {
-          guardianId: message.id,
-          x: message.x,
-          y: message.y,
-          turnsLeft: message.turns,
-          radius: message.radius,
-        });
-        tauntedByRef.current = { id: message.id, until: Date.now() + TAUNT_HOLD_MS };
+        tauntedByRef.current = { id: message.id, until: Date.now() + TAUNT.hold };
+        // Out in the open the one a monster is after moves it: from now on that is the guardian.
+        for (const uid of message.foes) { calledRef.current.delete(uid); claimsRef.current.set(uid, { by: message.id, until: Date.now() + CLAIM_MS * 2 }); }
         pushCombatFx("shield_wave", message.x, message.y, message.x, message.y);
         pushFx(message.x, message.y, "EXETA RES", "#f5c542");
         return;

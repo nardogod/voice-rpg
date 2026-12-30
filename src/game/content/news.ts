@@ -5,6 +5,76 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-30-warriors",
+    date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
+    title: { pt: "Exeta Res de verdade, e guerreiros revisados", en: "Exeta Res for real, and warriors reviewed" },
+    groups: [
+      {
+        title: { pt: "Subir de nível", en: "Going up a level" },
+        lines: {
+          pt: ["Subir de nível não enfraquece mais ninguém. Antes, com a mesma arma, o golpe, a magia e a cura podiam cair.", "Vale para as 8 classes e todas as trilhas. Trocar de equipamento continua valendo muito."],
+          en: ["Going up a level no longer makes anybody weaker. With the same weapon, the blow, the spells and the heal could drop.", "It holds for all 8 callings and every trail. New gear is still well worth it."],
+        },
+      },
+      {
+        title: { pt: "Missão do modo super e caminho no chão", en: "The super mode quest, and the way on the ground" },
+        lines: {
+          pt: ["A primeira missão do modo super, no nível 10, agora se faz inteira na primeira ilha, a pé, com qualquer classe. Antes, quatro classes eram mandadas para o deserto ou para uma masmorra.", "No lugar da seta, pontos dourados mostram o caminho inteiro no chão, com uma luz correndo para onde você deve ir. Eles aparecem no minimapa também."],
+          en: ["The first quest of the super mode, at level 10, can now be done entirely on the first isle, on foot, with any calling. Four callings used to be sent to the desert or into a dungeon.", "Instead of the arrow, golden dots show the whole way on the ground, with a light running to where you should go. They are on the minimap as well."],
+        },
+      },
+      {
+        title: { pt: "Cor da pele", en: "Skin colour" },
+        lines: {
+          pt: ["Sete cores de pele para escolher ao criar o personagem. Quem já tem um muda em Conta, Aparência."],
+          en: ["Seven colours of skin to choose from when making a character. Whoever has one already changes it in Account, Looks."],
+        },
+      },
+      {
+        title: { pt: "Exeta Res", en: "Exeta Res" },
+        lines: {
+          pt: ["Agora funciona em qualquer lugar: os monstros a até 6 passos vêm lutar com você, de perto, por 8 segundos.", "Arqueiro larga a distância, voador pousa e quem fugia volta. Se eles estavam atrás de um amigo, passam a vir atrás de você.", "Ganhou rugido, onda dourada, um sinal em cada monstro que ouviu e a recarga no botão. Sem monstro perto, não gasta mana."],
+          en: ["It now works anywhere: monsters within 6 steps come and fight you, up close, for 8 seconds.", "Archers give up their distance, flyers land and those who fled turn back. If they were after a friend, they come after you.", "It has a roar, a golden wave, a sign on each monster that heard and its rest on the button. With no monster near, it costs no mana."],
+        },
+      },
+      {
+        title: { pt: "Treino que se sente", en: "Training you can feel" },
+        lines: {
+          pt: ["As habilidades pesam bem mais, e cada classe do seu jeito. O Berserker é quem mais ganha com a arma: +4% de golpe por nível (era 2%).", "Para quem luta com arma, a habilidade dela agora fortalece as magias também. Antes, só o nível de magia contava.", "Assassino ganha crítico com a adaga, Guardião bloqueia mais com o escudo, magos ganham 1,7% por nível de magia (era 1%).", "Treinar acima do seu nível vale 40% de cada nível (era 25%). Quem não treina fica para trás."],
+          en: ["Skills weigh much more, to each calling in its own way. The Berserker gains the most from the weapon: +4% to the blow for each level (it was 2%).", "For those who fight with a weapon, its skill now makes the spells stronger too. Only the magic level used to count.", "The Assassin gains criticals with the dagger, the Guardian blocks more with the shield, and mages gain 1.7% for each magic level (it was 1%).", "Training past your own level is worth 40% of each level (it was 25%). Who does not train falls behind."],
+        },
+      },
+      {
+        title: { pt: "Itens valem mais", en: "Things are worth more" },
+        lines: {
+          pt: ["Equipamento cai mais raramente dos monstros comuns: do nível 6 em diante, uma peça a cada cem, mais ou menos. Chefes e baús de masmorra continuam iguais.", "Por isso vale criar na Oficina, entrar em masmorra, e guardar aquela varinha para um amigo.", "O Mercador paga 60% do valor pelo que só se acha caçando (era 40%). O que sai da Oficina paga no máximo o que custou fazer."],
+          en: ["Gear falls more rarely from ordinary monsters: from level 6 on, about one piece in a hundred. Bosses and dungeon chests are as they were.", "So it pays to make things at the Workshop, to go into dungeons, and to keep that wand for a friend.", "The Merchant pays 60% of the worth of what is only found by hunting (it was 40%). What comes from the Workshop pays at most what it cost to make."],
+        },
+      },
+      {
+        title: { pt: "Jacinto, na Vila", en: "Jacinto, in the Village" },
+        lines: {
+          pt: ["Treze skins, cada uma em versão masculina e feminina, e dez montarias para ver de perto. Cada skin tem peças só dela: coroa de brasas, galhada, bico de médico da praga, papagaio no ombro, caveira com velas negras, cauda de sereia, relógio atrasado nas costas. Ainda não estão à venda."],
+          en: ["Thirteen skins, each for men and for women, and ten mounts to be seen up close. Each skin has pieces of its own: a crown of embers, antlers, the beak of a plague doctor, a parrot on the shoulder, a skull with black candles, a tail from the deep, a late watch on the back. Not for sale yet."],
+        },
+      },
+      {
+        title: { pt: "Berserker", en: "Berserker" },
+        lines: {
+          pt: ["O Espadão ficou mais lento e mais pesado: cada golpe pesa 13% mais e demora 12% mais. O remate do combo devolve 5% da sua vida.", "As três trilhas aguentam mais, sobretudo do nível 40 em diante. Assassino e Caçador também, depois do 30.", "Ragnarok e Ruína batem mais forte. Carnificina bate um pouco menos: valia por três magias grandes.", "Algoz dobra a próxima magia de ataque em todos que ela acertar, e não só no primeiro.", "Um sangramento leve não fecha mais um forte: ele o mantém aberto. Gume e Ímpeto ganharam desenho."],
+          en: ["The Greatsword is slower and heavier: each blow weighs 13% more and takes 12% longer. The finisher of the combo gives back 5% of your health.", "All three trails hold out longer, above all from level 40 on. So do the Assassin and the Hunter, past 30.", "Ragnarok and Ruína hit harder. Carnificina hits a little less: it was worth three great spells.", "Algoz doubles the next attack spell on everybody it lands on, and not only the first.", "A light bleeding no longer closes a deep one: it keeps it open. Gume and Ímpeto now have a picture."],
+        },
+      },
+      {
+        title: { pt: "Guardião e chefes", en: "Guardian and bosses" },
+        lines: {
+          pt: ["No Escudo, quanto mais defesa você tem, um pouco mais de dano você dá: uns 3% no nível 9 e 9% no nível 100. Cada ponto de Vigor soma 0,3%.", "As três trilhas do Guardião batem um pouco mais até o nível 45. Terremoto e Apocalipse ficaram mais fortes.", "Chefes que se curam recuperam menos por vez. O Velho da Serra podia curar mais do que a clava feria, e a luta não acabava.", "Sangue conta como dano físico e fogo como fogo, para as fraquezas dos monstros. Antes quase todo dano com o tempo contava como terra."],
+          en: ["With the Shield, the more defence you have the more damage you do, by a little: some 3% at level 9 and 9% at level 100. Each point of Grit adds 0.3%.", "All three Guardian trails hit a little harder up to level 45. Terremoto and Apocalipse are stronger.", "Bosses that heal get less back each time. The Old Man of the Hills could heal more than a club wounded, and the fight never ended.", "Bleeding counts as physical and burning as fire, against the weaknesses of monsters. Almost all damage over time used to count as earth."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-30-practice",
     date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
     title: { pt: "Magia sobe com o uso, até o nível 100", en: "Spells rise with use, up to level 100" },

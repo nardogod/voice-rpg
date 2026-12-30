@@ -1,3 +1,5 @@
+import { fleshOf } from "./figures/tones";
+import { tried } from "./tryOn";
 import { inHand } from "../combat/shieldArm";
 import { SURGES, SURGE_GIVER } from "../content/surges";
 import { breedOf, coatOf, plainLook } from "../battle/breeds";
@@ -296,7 +298,7 @@ function playerPose(moving: boolean, now: number): Pose {
   return Math.floor(now / 560) % 2 === 0 ? "idle" : "breathe";
 }
 
-const bodyOf = (player: PlayerState): Body => ({ branch: player.branch, girl: player.girl, shine: player.shine ?? forgeLevel(player, inHand(player)), hold: player.hold ?? holdLook(player) });
+const bodyOf = (player: PlayerState): Body => ({ ...fleshOf(player), shine: player.shine ?? forgeLevel(player, inHand(player)), hold: player.hold ?? holdLook(player) });
 const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
@@ -902,21 +904,40 @@ function drawQuestWay(ctx: CanvasRenderingContext2D, from: Shift, { path, steps,
   const last = path[path.length - 1];
   if (last && steps > 1 && !onTarget) drawQuestMark(ctx, last.x * TILE_PX + 16, last.y * TILE_PX + 14, now, true);
   if (steps <= 1) return;
-  // On the last tile of a screen the arrow keeps to the way out of it.
-  const next = path[Math.min(path.length - 1, 3)] ?? exit;
-  if (!next) return;
-  const angle = Math.atan2(next.y - from.y, next.x - from.x);
-  const reach = 25 + Math.sin(now / 240) * 3;
+  // The whole way in sight, dot by dot on the ground: two for each tile, and a light that runs along them to where one goes.
+  const way = [{ x: from.x, y: from.y }, ...path, ...(exit ? [exit] : [])];
+  const dots: Shift[] = [];
+  let over = 0.85;
+  for (let i = 1; i < way.length; i += 1) {
+    const [a, b] = [way[i - 1], way[i]];
+    const long = Math.hypot(b.x - a.x, b.y - a.y);
+    // Stairs and ships: the dots go on from the other side.
+    if (long > 2.5) { over = 0; continue; }
+    for (; over <= long; over += 0.55) {
+      const dot = { x: a.x + ((b.x - a.x) * over) / long, y: a.y + ((b.y - a.y) * over) / long };
+      // Not over the body of whoever walks.
+      if (Math.abs(dot.x - from.x) > 0.6 || dot.y > from.y + 0.45 || dot.y < from.y - 1.75) dots.push(dot);
+    }
+    over -= long;
+  }
+  const head = (now / 55) % 26;
   ctx.save();
-  ctx.translate(from.x * TILE_PX + 16 + Math.cos(angle) * reach, from.y * TILE_PX + 14 + Math.sin(angle) * reach);
-  ctx.rotate(angle);
-  for (const [color, line] of [["#1b1424", 5], [QUEST_GOLD, 0]] as const) {
-    ctx.beginPath();
-    ctx.moveTo(8, 0); ctx.lineTo(-5, -7); ctx.lineTo(-2, 0); ctx.lineTo(-5, 7);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (line) { ctx.strokeStyle = color; ctx.lineWidth = line; ctx.lineJoin = "round"; ctx.stroke(); }
+  dots.forEach((dot, i) => {
+    const behind = (head - (i % 26) + 26) % 26;
+    const lit = Math.max(0, 1 - behind / 6);
+    const [x, y, r] = [dot.x * TILE_PX + 16, dot.y * TILE_PX + 20, 3.1 + lit * 1.9];
+    ctx.beginPath(); ctx.ellipse(x, y + 0.8, r + 1.7, (r + 1.7) * 0.78, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(24,16,30,0.85)"; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.78, 0, 0, Math.PI * 2);
+    ctx.fillStyle = lit > 0.35 ? "#fff6cc" : QUEST_GOLD; ctx.fill();
+  });
+  // Where it leaves the screen, which way it goes on.
+  const [end, prior] = [dots[dots.length - 1], dots[dots.length - 3]];
+  if (exit && end && prior) {
+    ctx.translate(end.x * TILE_PX + 16, end.y * TILE_PX + 20);
+    ctx.rotate(Math.atan2(end.y - prior.y, end.x - prior.x));
+    ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-6, -9); ctx.lineTo(-2, 0); ctx.lineTo(-6, 9); ctx.closePath();
+    ctx.fillStyle = QUEST_GOLD; ctx.strokeStyle = "#1b1424"; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.stroke(); ctx.fill();
   }
   ctx.restore();
 }
@@ -1421,7 +1442,7 @@ export function renderDeep(
   const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player.progress.train ? inDrill(state.player) : state.player;
   const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
   const form = formNow(state, wall);
-  const wearing = (player: PlayerState): Look["who"] => ({ gear: player.equipment, body: bodyOf(player), cape: player.cape ?? backOf(player) });
+  const wearing = (player: PlayerState): Look["who"] => (player === state.player && tried(player)) || { gear: player.equipment, body: bodyOf(player), cape: player.cape ?? backOf(player) };
   /** From one spot to another, as an angle from the south. */
   const angle = (from: Shift, to: Shift) => Math.atan2(to.x - from.x, to.y - from.y);
   looks.push({ key: "me", who: form ? { beast: form.look } : wearing(me), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], strike: swing, cast: conjures, down: Boolean(state.player.dead), x: playerAt.x + (toward.x * 0.6) / TILE_PX + shake(pain), y: playerAt.y + (toward.y * 0.6) / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });

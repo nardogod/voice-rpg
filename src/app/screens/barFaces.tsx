@@ -15,7 +15,7 @@ import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../../game/cont
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
 import { battleOf, lasts, guarding, rankOf } from "../../game/battle/state";
-import { TAUNT_MANA_COST } from "../../game/combat/coop";
+import { TAUNT } from "../../game/battle/engine";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
 import { PARTY_SPELLS } from "../../game/content/partySpells";
@@ -40,7 +40,7 @@ export interface Face {
 
 /** What each entry of the bar looks like now and what it does, for the rows of the computer and the arc of the phone. */
 export function useFaces(app: App) {
-  const { game, lang, runAction, drink, castPartySpell, castExetaRes, inFight } = app;
+  const { game, lang, runAction, drink, castPartySpell, inFight } = app;
   const pt = lang === "pt";
   const { player } = game;
   const [, tick] = useState(0);
@@ -105,7 +105,7 @@ export function useFaces(app: App) {
         const { sp = 0, buffs } = battleOf(game);
         const left = Math.max(0, (buffs.surge ?? 0) - now);
         return { name: name[lang], icon: <SpellIcon spellId={icon} size={36} />, rare: true, on: left > 0, wanted: degree > 0 ? sp >= 100 : surgeErrand(player)?.status !== "active" && surgeErrand(player) !== null, dim: (sp < 100 && left === 0), share: degree === 0 || left > 0 ? 0 : 1 - sp / 100, note: left > 0 ? `${Math.ceil(left / 1000)} s` : degree === 0 ? (pt ? "missão" : "quest") : `${Math.floor(sp)}%`,
-          hint: degree === 0 ? [pt ? "O estado máximo da sua classe. Ildra, ao lado da fonte na praça da Vila, dá a missão no nível 10. Toque aqui e a seta leva você." : "The great state of your calling. Ildra, by the fountain in the square of the Village, gives the quest at level 10. Tap here and the arrow takes you."]
+          hint: degree === 0 ? [pt ? "O estado máximo da sua classe. Ildra, ao lado da fonte na praça da Vila, dá a missão no nível 10. Toque aqui e os pontos no chão levam você." : "The great state of your calling. Ildra, by the fountain in the square of the Village, gives the quest at level 10. Tap here and the dots on the ground take you."]
             : [pt ? `Por ${SURGE_SECONDS[degree]} s você bate ${Math.round(SURGE_FORCE[degree] * 100)}% mais forte e ${does.pt}.` : `For ${SURGE_SECONDS[degree]} s you hit ${Math.round(SURGE_FORCE[degree] * 100)}% harder, and it ${does.en}.`, pt ? `Grau ${degree} de 3. Lutar enche a barra. Vencer monstros com ele ligado abre a próxima missão.` : `Degree ${degree} of 3. Fighting fills the gauge. Beating monsters while it is on opens the next quest.`],
           use: () => { unlockAudio(); runAction({ type: "surge" }); } };
       }
@@ -120,7 +120,10 @@ export function useFaces(app: App) {
       const minutes = recallMinutes(player, now);
       return { name: POWER_WORDS.recall, icon: <SpellIcon spellId={RECALL_ID} size={36} />, note: minutes > 0 ? `${minutes} min` : `${recallPrice(player)}g`, dim: inFight || minutes > 0 || player.mana < recallMana(player), hint: [pt ? "Leva você para a cidade. Não funciona em luta." : "Takes you to the city. Not in a fight.", pt ? `Mana toda, ${recallPrice(player)} ouro` : `All mana, ${recallPrice(player)} gold`], use: () => runAction({ type: "recall" }) };
     }
-    if (id === "exeta_res") return { name: "Exeta Res", icon: <SpellIcon spellId={id} size={36} />, note: `${TAUNT_MANA_COST} MP`, dim: player.mana < TAUNT_MANA_COST, hint: [pt ? "Chama os monstros para você." : "Calls the monsters to you."], use: () => castExetaRes() };
+    if (id === TAUNT.id) {
+      const rest = Math.max(0, (ready[TAUNT.id] ?? 0) - now);
+      return { name: "Exeta Res", icon: <SpellIcon spellId={id} size={36} />, kind: "guard", note: `${TAUNT.mana} MP`, dim: player.mana < TAUNT.mana, share: rest / TAUNT.rest, rest, hint: [pt ? `Os monstros a até ${TAUNT.reach} passos vêm lutar com você, de perto, por ${TAUNT.hold / 1000} s: arqueiro larga a distância e ninguém ataca seus amigos.` : `Monsters within ${TAUNT.reach} steps come and fight you, up close, for ${TAUNT.hold / 1000} s: archers give up their distance and nobody attacks your friends.`, `${TAUNT.mana} MP · ${pt ? "espera" : "wait"} ${TAUNT.rest / 1000} s`], use: () => { unlockAudio(); runAction({ type: "exeta_res" }); } };
+    }
     const aid = PARTY_SPELLS.find(({ spell }) => spell.id === id)?.spell;
     if (aid) return { name: POWER_WORDS[id], icon: <SpellIcon spellId={id} size={36} />, note: `${aid.manaCost} MP`, dim: player.mana < aid.manaCost, hint: [pt ? "Ajuda quem está no seu grupo." : "Helps those in your group."], use: () => castPartySpell(id) };
     const lamp = LIGHT_SPELLS.find(({ spell }) => spell.id === id)?.spell;

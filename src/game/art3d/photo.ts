@@ -10,7 +10,7 @@ export interface Photo { canvas: HTMLCanvasElement; /** Tiles across; the pictur
 const PX = 224;
 let booth: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
 const taken = new Map<string, Photo>();
-const planOf = (who: Who) => ("beast" in who ? monsterPlan(who.beast) : dressPlan(who.gear, who.body, who.cape, who.ghost));
+const planOf = (who: Who) => ("beast" in who ? monsterPlan(who.beast) : dressPlan(who.gear, who.body, who.cape, who.ghost, who.costume));
 
 function open(): NonNullable<typeof booth> {
   if (booth) return booth;
@@ -36,8 +36,10 @@ export function snap({ who, face = 0.35, move = "idle", at = 0 }: Shot): Photo |
   body.pose(move, at, face);
   scene.add(body.group);
   body.group.updateMatrixWorld(true);
-  const span = Math.max(plan.tall * (plan.model ? 1.45 : 1.3), 1) + (plan.lift ?? 0);
-  const middle = plan.tall * 0.56 + (plan.lift ?? 0);
+  // Crowns, ears and antlers need room over the head.
+  const room = "costume" in who && who.costume ? 1.22 : 1;
+  const span = Math.max(plan.tall * (plan.model ? 1.45 : 1.3) * room, 1) + (plan.lift ?? 0);
+  const middle = plan.tall * (room > 1 ? 0.66 : 0.56) + (plan.lift ?? 0);
   Object.assign(camera, { left: -span / 2, right: span / 2, top: span / 2, bottom: -span / 2 });
   camera.position.set(0, middle + 4, 12);
   camera.lookAt(0, middle, 0);

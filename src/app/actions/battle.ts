@@ -5,7 +5,7 @@ import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, STYLES, specialOf } from "../../game/battle/arts";
-import { toggleVeil, unleash, aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
+import { TAUNT, taunt, toggleVeil, unleash, aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
 import { battleOf, CALM, LASTING, canCast, fighting, kit, knowsArt, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
@@ -14,7 +14,7 @@ import { canStepOn } from "../../game/adventure/story";
 import { spellFxKind, spellPower } from "../../game/art/fx";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { trainMagic } from "../../game/player/skills";
-import { hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells";
+import { EXTRA_TRAINER_SPELLS, hasLearnedSpell, unlearnedSpellMessage } from "../../game/player/spells";
 import { playBlockedSfx, playSkillUpSfx, playSpellSfx, playStepSfx, playUiSfx } from "../../game/audio/sfx";
 import { isCityZone } from "../../game/helpers";
 import { goldFromStacks, spendGoldValue } from "../../game/player/coins";
@@ -84,10 +84,22 @@ export function greatState(ctx: ActionContext): GameState {
   if (surgeDegree(player.branch, player.progress.story) > 0 || !errand) return special(ctx, unleash);
   const pt = ctx.curLang === "pt";
   const name = SURGES[player.branch].name[ctx.curLang];
-  ctx.spoken = errand.status === "active" ? (pt ? `${name}: falta completar a missão. ${errand.quest.hint.pt} A seta no chão leva você.` : `${name}: the quest is not done yet. ${errand.quest.hint.en} The arrow on the ground takes you there.`)
-    : pt ? `${name}: fale com Ildra, ao lado da fonte na praça da Vila. A seta no chão leva você até ela.` : `${name}: talk to Ildra, by the fountain in the square of the Village. The arrow on the ground takes you to her.`;
+  ctx.spoken = errand.status === "active" ? (pt ? `${name}: falta completar a missão. ${errand.quest.hint.pt} Os pontos no chão levam você.` : `${name}: the quest is not done yet. ${errand.quest.hint.en} The dots on the ground take you there.`)
+    : pt ? `${name}: fale com Ildra, ao lado da fonte na praça da Vila. Os pontos no chão levam você até ela.` : `${name}: talk to Ildra, by the fountain in the square of the Village. The dots on the ground take you to her.`;
   ctx.queueSfx(playUiSfx);
   return { ...ctx.prev, player: { ...player, progress: { ...player.progress, follow: errand.quest.id } }, logs: ctx.addLog(ctx.prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
+}
+/** Exeta Res, for the guardian who has learned it. */
+export function provoke(ctx: ActionContext): GameState {
+  const { prev, curLang } = ctx;
+  if (prev.player.branch === "guardian" && !hasLearnedSpell(prev.player, TAUNT.id)) { const text = unlearnedSpellMessage(EXTRA_TRAINER_SPELLS.find((entry) => entry.spell.id === TAUNT.id)!.spell, prev.player, curLang); return no(ctx, text, text); }
+  const lines: string[] = [];
+  const { state, out, why } = taunt(prev, Date.now(), ctx.app.battleEnv(lines));
+  if (why) return no(ctx, why, why);
+  if (out.length === 0) return prev;
+  const trained = trainMagic(state.player, TAUNT.mana, curLang);
+  if (trained.advanced) ctx.queueSfx(playSkillUpSfx);
+  return finish(ctx, { ...state, player: trained.player }, [...out, ...trained.messages.map((text): Happening => ({ kind: "log", tone: "system", text }))], lines);
 }
 function special(ctx: ActionContext, does: typeof unleash): GameState {
   const lines: string[] = [];

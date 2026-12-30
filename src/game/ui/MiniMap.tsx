@@ -69,6 +69,8 @@ export function MiniMap({ game, peers, lang, onOpen }: { game: GameState; peers:
     for (const m of monsters) if (m.hp > 0 && inSight(m.x, m.y, player.x, player.y)) dot(m.x, m.y, prey.get(m.templateId) === "quest" ? "#ffb52e" : "#ff5252", prey.get(m.templateId) === "quest" ? 6 : 4);
     // The end of the way, held at the border while it is out of sight.
     const way = guideWay(player, monsters, game.profileId ?? "");
+    // The way itself, dotted: only what is on this floor and in this window.
+    way?.all?.forEach((spot, i) => { if (i % (CELL >= 5 ? 1 : 3) === 0 && spot.x >= left && spot.x < left + SPAN_X && spot.y >= top && spot.y < top + SPAN_Y) { const [px, py] = [(spot.x + 0.5 - left) * CELL, (spot.y + 0.5 - top) * CELL]; ctx.fillStyle = "#1b1424"; ctx.fillRect(px - 2, py - 2, 4, 4); ctx.fillStyle = "#ffd84a"; ctx.fillRect(px - 1.25, py - 1.25, 2.5, 2.5); } });
     const goal = under ? way?.path.at(-1) : way?.target;
     if (goal) dot(Math.max(left, Math.min(left + SPAN_X - 1, goal.x)), Math.max(top, Math.min(top + SPAN_Y - 1, goal.y)), "#ffb52e", 10);
     for (const peer of peers) if (!under || inSight(peer.x, peer.y, player.x, player.y)) dot(peer.x, peer.y, "#5ad0ff", 6);

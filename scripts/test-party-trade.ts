@@ -16,8 +16,6 @@ import {
   canCastExuraSio,
   exuraSioHealAmount,
   selectSioTarget,
-  shouldSkipCounterattack,
-  tryCastExetaRes,
   planAid,
 } from "../src/game/combat/coop.ts";
 import {
@@ -95,22 +93,6 @@ assert(!noMana.ok && noMana.reason === "mana", "Exura Sio fails without enough M
 
 assert(canCastExetaRes(guardian.player), "guardian can cast Exeta Res");
 assert(!canCastExetaRes(mage.player), "mage cannot cast Exeta Res");
-const tauntCast = tryCastExetaRes(guardian.player, 10_000, 0);
-assert(tauntCast.ok && tauntCast.player.mana === guardian.player.mana - 8, "Exeta Res spends 8 MP");
-const cooldown = tryCastExetaRes(guardian.player, 11_000, 10_000);
-assert(!cooldown.ok && cooldown.reason === "cooldown", "Exeta Res respects the short cooldown");
-assert(
-  shouldSkipCounterattack("p_mage", guardian.monsters[0], [
-    { guardianId: "p_guard", x: guardian.monsters[0].x, y: guardian.monsters[0].y, turnsLeft: 3, radius: 5 },
-  ]),
-  "taunted monsters skip counterattacks against non-guardian party members",
-);
-assert(
-  !shouldSkipCounterattack("p_guard", guardian.monsters[0], [
-    { guardianId: "p_guard", x: guardian.monsters[0].x, y: guardian.monsters[0].y, turnsLeft: 3, radius: 5 },
-  ]),
-  "the taunting guardian still tanks the counterattack",
-);
 
 let trade = openTrade("t1", "p_b", "Nardo");
 trade = setLocalOffer(trade, { stacks: [{ itemId: "gold_coin", qty: 5 }] });

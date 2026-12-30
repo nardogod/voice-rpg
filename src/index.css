@@ -3006,3 +3006,17 @@ input {
 .book-face > :last-child { position: absolute; right: -5px; bottom: -5px; }
 
 .world-mark.is-super { z-index: 6; width: auto; height: auto; padding: 2px 7px; border-radius: 4px; border: 2px solid #ffd84a; background: #2a1a06ee; color: #ffe9a8; font-weight: 700; white-space: nowrap; box-shadow: 0 0 12px #ffd84a; }
+.look-book { display: grid; gap: 8px; }
+.look-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.look-card { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 6px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; background: rgba(8, 12, 24, 0.5); text-align: center; cursor: not-allowed; }
+.look-card img { filter: saturate(0.75) brightness(0.8); }
+.look-card strong { font-size: 13px; line-height: 1.2; }
+.look-card small { color: #ff9a8a; font-size: 12px; line-height: 1.25; }
+.look-who { display: flex; align-items: center; gap: 8px; }
+.look-who .log-title { margin-right: auto; }
+.body-pick { flex-wrap: wrap; }
+.tone-pick { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
+.tone { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, 0.45); cursor: pointer; padding: 0; }
+.tone.is-active { border-color: #ffd84a; box-shadow: 0 0 0 2px #1b1424; }
+.tone:focus-visible { outline: 2px solid #ffd84a; outline-offset: 2px; }
+@media (pointer: coarse) { .tone { width: 40px; height: 40px; } }

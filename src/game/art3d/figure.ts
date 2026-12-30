@@ -30,7 +30,7 @@ export function textureOf(sprite: HTMLCanvasElement, plain = false): THREE.Textu
 }
 
 /** Somebody with a body: a person by what they wear, or a creature by its name. */
-export type Who = { gear: EquipmentState; body: Body; cape: number; ghost?: string } | { beast: string };
+export type Who = { gear: EquipmentState; body: Body; cape: number; ghost?: string; /** One of the costumes of Jacinto (costumes.ts). */ costume?: string } | { beast: string };
 /** Something that grows, by the name of its model. */
 export interface Plant { name: string; size: number; turn: number; tint?: string; bark?: string }
 

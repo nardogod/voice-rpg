@@ -1,3 +1,4 @@
+import { fleshOf } from "../../game/art/figures/tones";
 import { fillScreen } from "../full";
 import { isTouch } from "../hooks/useWide";
 import { useState, type ChangeEvent } from "react";
@@ -56,6 +57,7 @@ export function StartScreen({ app }: { app: App }) {
       branch: branchId,
       lang,
       girl,
+      tone,
     });
     if (!result.ok) {
       setStarterError(result.message);
@@ -69,6 +71,7 @@ export function StartScreen({ app }: { app: App }) {
 
   const cloud = useCloud();
   const [girl, setGirl] = useState(false);
+  const [tone, setTone] = useState<number | undefined>(undefined);
   const [, redraw] = useState(0);
   const profiles = listProfiles();
   const screenMode = rosterScreenMode(profiles.length, showCreateForm);
@@ -170,7 +173,7 @@ export function StartScreen({ app }: { app: App }) {
               {lang === "pt" ? "Voltar ao roster" : "Back to roster"}
             </button>
           ) : null}
-          <BodyPick girl={girl} lang={lang} onPick={setGirl} />
+          <BodyPick girl={girl} tone={tone} lang={lang} onPick={setGirl} onTone={setTone} />
           <div className="voc-grid">
             {vocList.map((v: VocationDef) => (
               <div key={v.id} className="voc-card">
@@ -178,7 +181,7 @@ export function StartScreen({ app }: { app: App }) {
                   <div className="voc-faces">
                     {v.branches.map((branch) => {
                       const gear = createStarterEquipment(v, BRANCHES[branch].starterWeapon);
-                      return <CharacterPortrait key={branch} equipment={branch === "berserker" ? { ...gear, shield: null } : gear} body={{ branch, girl }} />;
+                      return <CharacterPortrait key={branch} equipment={branch === "berserker" ? { ...gear, shield: null } : gear} body={fleshOf({ branch, girl, tone })} />;
                     })}
                   </div>
                   <div className="voc-name">

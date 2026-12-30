@@ -40,7 +40,7 @@ export function lookOf(gear: EquipmentState, body: Body = {}, cape = 0): Look {
   const girl = body.girl ?? false;
   const hooded = head && (head.make === "leather" || /hood/.test(head.id));
   const look: Look = {
-    girl, hair: body.hair ?? (girl ? face.girl : face.boy), beard: !girl && (body.beard ?? face.beard ?? false), heavy: !girl && face.heavy, paint: face.paint, skin: body.skin,
+    girl, ...(body.skin ? { skin: body.skin } : {}), hair: body.hair ?? (girl ? face.girl : face.boy), beard: !girl && (body.beard ?? face.beard ?? false), heavy: !girl && face.heavy, paint: face.paint, skin: body.skin,
     cloth: armor ? (armor.make === "plate" ? second(armor) : main(armor)) : SHIRT, trim: armor ? (armor.visual.shape === "robe" ? gem(armor) : armor.make === "plate" ? gem(armor) : second(armor)) : TROUSERS,
     torso: !armor ? "tunic" : armor.visual.shape === "robe" ? "robe" : armor.make === "plate" ? "plate" : "tunic",
     metal: armor?.make === "plate" ? main(armor) : undefined, legs: legs ? main(legs) : TROUSERS, greaves: legs?.make === "plate" ? main(legs) : undefined, boots: boots ? main(boots) : BAREFOOT,

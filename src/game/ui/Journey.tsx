@@ -248,7 +248,7 @@ export function JourneyModal({
     return (
       <>
         <div className="journey-row is-slim">
-          <div className="journey-copy"><span className="journey-reward">{pt ? "A seta dourada no mapa leva até a missão que você seguir. Monstros dela têm uma seta sobre a cabeça; os das metas da vila, uma prateada." : "The golden arrow on the map leads to the quest you follow. Its monsters have an arrow overhead; those of the village goals, a silver one."}</span></div>
+          <div className="journey-copy"><span className="journey-reward">{pt ? "Os pontos dourados no chão levam até a missão que você seguir. Monstros dela têm uma seta sobre a cabeça; os das metas da vila, uma prateada." : "The golden dots on the ground lead to the quest you follow. Its monsters have an arrow overhead; those of the village goals, a silver one."}</span></div>
           <button type="button" className="btn btn-compact" data-testid="follow-toggle" onClick={() => onAction({ type: "follow", quest: progress.follow === FOLLOW_OFF ? null : FOLLOW_OFF })}>
             {progress.follow === FOLLOW_OFF ? (pt ? "Ligar seta" : "Arrow on") : pt ? "Desligar" : "Turn off"}
           </button>

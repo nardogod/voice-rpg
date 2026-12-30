@@ -52,7 +52,7 @@ export function useWindows(app: State & Feedback) {
     }
     else if (service === "charts") setShowMap(true);
     else if (service === "heal") { setTalkTo(id); setTalkNotice(runActionRef.current({ type: "rest" })); }
-    else if (service === "potions") setTalkTo(id);
+    else if (service === "potions" || service === "looks") setTalkTo(id);
     else if (service === "depot") {
       hudMinimizedRef.current = false;
       setHudMinimized(false);
