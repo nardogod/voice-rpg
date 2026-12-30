@@ -17,10 +17,10 @@ export const NEWS: NewsEntry[] = [
         },
       },
       {
-        title: { pt: "Guardião e Berserker", en: "Guardian and Berserker" },
+        title: { pt: "Guardião e Berserker mais lento", en: "Guardian, and a slower Berserker" },
         lines: {
-          pt: ["O dano base dos dois caiu 7%, nos golpes e nas magias de dano. O treino com a arma soma como antes."],
-          en: ["The base damage of both is 7% lower, for blows and damage spells. Training with the weapon adds as much as before."],
+          pt: ["Guardião: o dano base caiu 7%, nos golpes e nas magias de dano. O treino com a arma soma como antes.", "Berserker: com Machado ou Espadão, dá quase um golpe para cada dois de um monstro comum, e cada golpe pesa bem mais. Com Duas Armas também ficou mais lento, mas segue sendo o mais rápido dos três."],
+          en: ["Guardian: the base damage is 7% lower, for blows and damage spells. Training with the weapon adds as much as before.", "Berserker: with an Axe or the Greatsword, about one blow for every two of an ordinary monster, and each one weighs much more. Two Weapons are slower too, and still the quickest of the three."],
         },
       },
     ],

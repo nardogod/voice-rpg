@@ -82,7 +82,8 @@ const FISTS: Grip = { wait: 1, blow: 1, tells: t("", "") };
 const SHORT: Grip = { wait: 0.72, blow: 0.86, crit: 5, tells: t("Rápido e leve, bom de perto e andando", "Quick and light, good up close and on the move") };
 export const gripOf = (weapon: ItemDef | null | undefined): Grip => (weapon?.short ? SHORT : weapon?.weaponFamily ? GRIPS[weapon.weaponFamily] : FISTS);
 /** A shield in the hand of who fights with it, a sword held in both hands, and one weapon in each. */
-const SPECIAL: Partial<Record<WayId, Partial<Grip>>> = { counter: { wait: 1.1, blow: 1.25, sweep: 0.35, crit: 4 }, rhythm: { wait: 0.7, blow: 0.52, crit: 12 }, combo: { wait: 1.4, blow: 1.76, sweep: 0.45, crit: 6 }, fury: { wait: 0.85, blow: 0.8, crit: 6 }, focus: { wait: 1.2, blow: 1.45, crit: 5 } };
+/** The berserker strikes about once for every two blows of a beast, and each one is felt: a little less in all than what the slowness takes. */
+const SPECIAL: Partial<Record<WayId, Partial<Grip>>> = { counter: { wait: 1.1, blow: 1.25, sweep: 0.35, crit: 4 }, rhythm: { wait: 0.7, blow: 0.52, crit: 12 }, blood: { wait: 1.8, blow: 1.58, sweep: 0.45 }, combo: { wait: 1.85, blow: 2.24, sweep: 0.45, crit: 6 }, fury: { wait: 1.2, blow: 1.05, crit: 6 }, focus: { wait: 1.2, blow: 1.45, crit: 5 } };
 /** The second blow of who fights with two weapons, against the first. */
 export const OFF_HAND = 0.6;
 /** How this character holds what is in hand. */

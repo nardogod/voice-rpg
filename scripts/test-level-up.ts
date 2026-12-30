@@ -50,6 +50,6 @@ const all = { guardian: gain("guardian", 2, blow), berserker: gain("berserker", 
 check(Object.values(all).every((much) => much > 1.3) && all.berserker === Math.max(...Object.values(all)), "the arm makes a great difference to who fights with it, and most of all to the Berserker", all);
 check(gain("berserker", 1, cast) > 1.2 && gain("hunter", 0, cast) > 1.15 && gain("elemental", 0, cast, true) > 1.25 && gain("classic", 0, healForce, true) > 1.2, "it is in the spells as well, and magic makes the mage", [gain("berserker", 1, cast), gain("elemental", 0, cast, true)]);
 const great = holdOf(skilled("berserker", 1, 31, 9), { ...ITEMS.dawn_sword }), knife = holdOf(skilled("assassin", 0, 31, 9), ITEMS.dawn_dagger ?? ITEMS.wolf_dagger);
-check(great.wait === 1.4 && great.blow > 1.7 && great.wait > knife.wait * 1.8, "the greatsword is the slowest hand and the heaviest", [great, knife]);
+check(great.wait === 1.85 && great.blow > 2.1 && great.wait > knife.wait * 1.8, "the greatsword is the slowest hand and the heaviest", [great, knife]);
 if (failed > 0) { console.error(`\n${failed} level-up tests failed`); process.exit(1); }
 console.log("\nAll level-up tests passed");

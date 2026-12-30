@@ -72,8 +72,8 @@ const edgeOf = (player: PlayerState, side: 0 | 1, level = player.level): number 
   const share = Math.max(0, Math.min(1, (level - 8) / 3, WARDROBE[player.branch] === LEATHER ? 1 : (45 - level) / 15));
   return 1 + (EDGE[player.branch][player.progress?.arts?.[0] ?? 0][side] - 1) * share;
 };
-/** What each calling makes of the same strength. The two warriors start lower: what is missing comes back with the training of the arm. */
-export const DRIVE: Record<BranchId, number> = { guardian: 0.93, berserker: 1.02, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
+/** What each calling makes of the same strength. The guardian starts lower: what is missing comes back with the training of the arm. */
+export const DRIVE: Record<BranchId, number> = { guardian: 0.93, berserker: 1.1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */
 const REALM_STEPS = [30, 45, 60, 80, 100];

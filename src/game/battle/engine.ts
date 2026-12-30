@@ -349,7 +349,7 @@ class Round {
     const { way, now, b } = this;
     if (way === "arcane") return this.mark(1, 5000, 5);
     if (way === "beast") { if (!this.form) this.mark(1, 15000, 5); return; }
-    if (way === "blood" && this.p.hp < this.p.maxHp * 0.4) this.gulp(this.p.maxHp * (spell ? 0.03 : 0.02));
+    if (way === "blood" && this.p.hp < this.p.maxHp * 0.4) this.gulp(this.p.maxHp * 0.03);
     const mind = b.foes[uid];
     const monster = this.get(uid);
     if (!mind || !monster || (way !== "stagger" && way !== "charge" && way !== "chill" && way !== "verdict" && way !== "seeds") || (way === "chill" && !spell) || (mind.firm ?? 0) > now) return;
