@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-30-addons",
+    date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
+    title: { pt: "Addons nas skins, e uma versão feminina de verdade", en: "Addons for the skins, and hers are really hers" },
+    groups: [
+      {
+        title: { pt: "Jacinto, na Vila", en: "Jacinto, in the Village" },
+        lines: {
+          pt: ["Cada skin agora tem quatro formas: só a roupa, com o addon 1, com o addon 2 e completa. Os botões ficam no alto da janela, com um para virar de costas.", "As femininas foram refeitas: outra roupa, outro cabelo e outros addons, e não a masculina com cabelo comprido.", "Skin nova: Xamã das Três Vozes. Ele usa máscara e totens; ela, uma coruja na testa e um tambor.", "Continuam bloqueadas."],
+          en: ["Each skin now has four forms: the outfit alone, with addon 1, with addon 2, and complete. The buttons are at the top of the window, with one to turn around.", "Hers were made anew: other clothes, other hair and other addons, and not his with long hair.", "A new skin: Shaman of the Three Voices. He wears a mask and totems; she, an owl on the brow and a drum.", "They are still shut."],
+        },
+      },
+      {
+        title: { pt: "Guardião e Berserker", en: "Guardian and Berserker" },
+        lines: {
+          pt: ["O dano base dos dois caiu 7%, nos golpes e nas magias de dano. O treino com a arma soma como antes."],
+          en: ["The base damage of both is 7% lower, for blows and damage spells. Training with the weapon adds as much as before."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-30-warriors",
     date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
     title: { pt: "Exeta Res de verdade, e guerreiros revisados", en: "Exeta Res for real, and warriors reviewed" },
@@ -54,8 +75,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Jacinto, na Vila", en: "Jacinto, in the Village" },
         lines: {
-          pt: ["Treze skins, cada uma em versão masculina e feminina, e dez montarias para ver de perto. Cada skin tem peças só dela: coroa de brasas, galhada, bico de médico da praga, papagaio no ombro, caveira com velas negras, cauda de sereia, relógio atrasado nas costas. Ainda não estão à venda.", "As skins agora também existem no visual 2D, e a sereia e o tritão ficaram menores."],
-          en: ["Thirteen skins, each for men and for women, and ten mounts to be seen up close. Each skin has pieces of its own: a crown of embers, antlers, the beak of a plague doctor, a parrot on the shoulder, a skull with black candles, a tail from the deep, a late watch on the back. Not for sale yet.", "The skins now exist in the 2D look too, and the mermaid and the merman are smaller."],
+          pt: ["Skins, cada uma em versão masculina e feminina, e dez montarias para ver de perto. Cada skin tem peças só dela: coroa de brasas, galhada, bico de médico da praga, papagaio no ombro, caveira com velas negras, cauda de sereia, relógio atrasado nas costas. Ainda não estão à venda.", "As skins agora também existem no visual 2D, e a sereia e o tritão ficaram menores."],
+          en: ["Skins, each for men and for women, and ten mounts to be seen up close. Each skin has pieces of its own: a crown of embers, antlers, the beak of a plague doctor, a parrot on the shoulder, a skull with black candles, a tail from the deep, a late watch on the back. Not for sale yet.", "The skins now exist in the 2D look too, and the mermaid and the merman are smaller."],
         },
       },
       {

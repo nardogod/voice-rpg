@@ -13,7 +13,7 @@ import { sellPrice } from "../src/game/player/progress.ts";
 let failed = 0;
 const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)?.slice(0, 400)})`}`); };
 check(NPCS.filter((npc) => npc.id === "jacinto").length === 1 && SHOPS.jacinto?.service === "looks", "Jacinto is in the city, with his sign");
-check(SKINS.length === 13 && MOUNTS.length === 10 && new Set([...SKINS, ...MOUNTS].map(({ id }) => id)).size === 23, "thirteen skins and ten mounts to look at");
+check(SKINS.length === 14 && MOUNTS.length === 10 && new Set([...SKINS, ...MOUNTS].map(({ id }) => id)).size === 24, "fourteen skins and ten mounts to look at");
 check(SKINS.every(({ head, armor, weapon, shield }) => (!head || ITEMS[head]?.kind === "helmet") && ITEMS[armor]?.kind === "armor" && (!weapon || ITEMS[weapon]?.kind === "weapon") && (!shield || ITEMS[shield]?.kind === "shield")) && MOUNTS.every(({ beast }) => Boolean(MONSTERS[beast])), "each of them can be drawn", SKINS.map(({ id }) => id));
 check(LOOKS_SHUT.pt === "Quest Segredo do Poder incompleta" && [...SKINS, ...MOUNTS].every(({ id }) => !ITEMS[id]), "none of them can be had, and only one thing is said about it");
 
@@ -36,6 +36,6 @@ check(found.length > 20 && found.every((item) => sellPrice(item) === Math.floor(
 check([...fees].every(([id, fee]) => sellPrice(ITEMS[id]) <= Math.max(1, fee)), "and nobody makes gold out of the workshop", [...fees].filter(([id, fee]) => sellPrice(ITEMS[id]) > fee).map(([id]) => id));
 const sheet = (file: string) => { try { const png = readFileSync(new URL(`../public/skins/${file}.png`, import.meta.url)); return [png.readUInt32BE(16), png.readUInt32BE(20)].join("x"); } catch { return "none"; } };
 const drawn = SKINS.flatMap(({ id }) => [true, false].map((girl) => sheetName(id, girl))).flatMap((name) => [name, `${name}_skin`]);
-check(drawn.every((name) => sheet(name) === `${CELL * POSES.length}x${CELL * 3}`), "every skin has its sheets for the drawn world", drawn.filter((name) => sheet(name) !== `${CELL * POSES.length}x${CELL * 3}`));
+check(drawn.every((name) => sheet(name) === `${CELL * POSES.length}x${CELL * 4}`), "every skin has its sheets for the drawn world", drawn.filter((name) => sheet(name) !== `${CELL * POSES.length}x${CELL * 4}`));
 if (failed > 0) { console.error(`\n${failed} look tests failed`); process.exit(1); }
 console.log("\nAll look tests passed");

@@ -5,7 +5,7 @@ import { TILT } from "../art/lens";
 import { heroAt, PEEK_DECL } from "./materials";
 
 /** Something held in a hand or fixed to a bone. */
-export interface Piece { bone: "handslot.r" | "handslot.l" | "head" | "chest" | "hips" | "root"; shape: THREE.BufferGeometry; at?: [number, number, number]; turn?: [number, number, number]; size?: number | [number, number, number]; glow?: boolean; /** How far down a tail it is: it follows the one before it. */ sway?: number }
+export interface Piece { /** Which addon of a costume it is. */ addon?: 1 | 2; bone: "handslot.r" | "handslot.l" | "head" | "chest" | "hips" | "root"; shape: THREE.BufferGeometry; at?: [number, number, number]; turn?: [number, number, number]; size?: number | [number, number, number]; glow?: boolean; /** How far down a tail it is: it follows the one before it. */ sway?: number }
 /** How somebody is put together. The same plan is worn by everybody who looks alike. */
 export interface Plan {
   key: string;
