@@ -5,6 +5,27 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-30-training",
+    date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
+    title: { pt: "Área de Treino, com barco de graça", en: "The Training Yard, and a free boat to it" },
+    groups: [
+      {
+        title: { pt: "Treinar no boneco", en: "Training on a straw man" },
+        lines: {
+          pt: ["Fale com o capitão em qualquer píer e escolha Área de Treino. A viagem é grátis, e a volta deixa você no mesmo píer.", "Chegue perto de um boneco e escolha: espada, machado, clava, distância, escudo ou magia.", "Pode fechar o jogo. O treino segue por até 12 horas, e você vê o resultado quando voltar.", "A conta é a do Tibia, 3 vezes mais rápida: machado 50 leva 4 horas, 60 leva 11 e 80 leva 73."],
+          en: ["Talk to the captain at any pier and choose the Training Yard. The trip is free, and the way back leaves you at the same pier.", "Walk up to a straw man and choose: sword, axe, club, distance, shield or magic.", "You can close the game. It goes on for up to 12 hours, and you see what came of it when you return.", "The sums are Tibia's, 3 times as fast: axe 50 takes 4 hours, 60 takes 11 and 80 takes 73."],
+        },
+      },
+      {
+        title: { pt: "Agora e no próximo nível", en: "Now, and one level on" },
+        lines: {
+          pt: ["Em Habilidades, cada linha mostra quanto você bate, cura e defende agora e quanto vai ser no próximo nível. Vale para o nível do personagem também.", "Habilidade acima do seu nível vale um quarto por ponto. O treino adianta o personagem, mas não substitui a caça."],
+          en: ["In Skills, each row shows how much you hit, heal and defend now, and how much one level on. The level of the character has its own table.", "A skill past your own level counts a quarter for each point. Training is a head start and does not replace hunting."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-30-harsh",
     date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
     title: { pt: "Menos itens no chão e um mundo que bate de volta", en: "Less on the ground, and a world that hits back" },

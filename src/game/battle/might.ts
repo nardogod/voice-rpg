@@ -1,6 +1,6 @@
 import { armInHand } from "../combat/shieldArm";
 import { gearResist, gearStats, spellPowerBonus } from "../combat/stats";
-import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus } from "../player/skills";
+import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, skillCounted } from "../player/skills";
 import { forgeLevel } from "../player/progress";
 import { wayOf } from "./ways";
 import { perkSum } from "../player/mastery";
@@ -70,7 +70,7 @@ export const swingForce = (player: PlayerState): number => 1 + Math.max(meleeSki
 /** How often a shield stops a blow whole, from 0 to 1. */
 export function blockChance(player: PlayerState, guard: boolean): number {
   if (!player.equipment.shield) return 0;
-  return Math.min(guard ? 0.5 : 0.3, 0.05 + Math.max(0, (player.skills?.shielding.level ?? 10) - 10) * 0.007 + (guard ? 0.15 : 0)) + (wayOf(player)?.id === "counter" ? 0.1 : 0) + perkSum(player, "block") / 100;
+  return Math.min(guard ? 0.5 : 0.3, 0.05 + skillCounted(player.skills?.shielding.level ?? 10, player.level, 10) * 0.007 + (guard ? 0.15 : 0)) + (wayOf(player)?.id === "counter" ? 0.1 : 0) + perkSum(player, "block") / 100;
 }
 /** In guard: what is left of a blow taken, and of a blow given. */
 export const GUARD_TAKES = 0.8;
@@ -146,6 +146,8 @@ export const shotCost = (weapon: ItemDef | null | undefined): number => (weapon?
 /** What is left of a shot without mana: a spark, so that nobody stands there with nothing to do. */
 export const SPARK = 0.35;
 
+/** The blow of an ordinary monster of this level. */
+export const usualBlow = (level: number): number => between(BLOW, level);
 /** What a monster's blow takes from the player. */
 export function blowOn(player: PlayerState, attack: number, element?: DamageElement): number {
   const usual = 40 + player.level * 3.2;

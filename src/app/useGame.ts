@@ -4,6 +4,7 @@ import { useCommands } from "./hooks/useCommands";
 import { useControls } from "./hooks/useControls";
 import { useCrawlGroup } from "./hooks/useCrawlGroup";
 import { useFeedback } from "./hooks/useFeedback";
+import { useTraining } from "./hooks/useTraining";
 import { useFlaying, useGathering } from "./hooks/useGathering";
 import { useGameLoop } from "./hooks/useGameLoop";
 import { useGameState } from "./hooks/useGameState";
@@ -26,6 +27,7 @@ export function useGame() {
   const feedback = { ...state, ...loop, ...useFeedback(state) };
   useOnline(feedback);
   useGathering(feedback);
+  useTraining(feedback);
   const shared = { ...feedback, ...useSharedWorld(feedback) };
   useWonders(shared);
   const life = { ...shared, ...useMonsterLife(shared) };

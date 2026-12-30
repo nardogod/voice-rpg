@@ -11,6 +11,7 @@ import { HuntCard } from "../../game/ui/DungeonWindow";
 import { HuntPanel } from "../../game/ui/HuntPanel";
 import { LootBar, PortalBar } from "../../game/ui/LootBar";
 import { MiniMap } from "../../game/ui/MiniMap";
+import { TrainBar } from "../../game/ui/TrainBar";
 import { PierBar, ThingBar } from "../../game/ui/ThingBar";
 import { RiddleBar, ToilBar } from "../../game/ui/WanderBar";
 import { ItemIcon } from "../../game/art/icons";
@@ -315,6 +316,7 @@ export function HandScreen({ app }: { app: App }) {
         {portalOpen(game) && app.inVillage && !app.inFight ? <PortalBar minutes={portalMinutes(game)} dungeon={portalToDungeon(game)} lang={lang} onEnter={() => runAction({ type: "portal" })} /> : null}
         <CrawlBar onMenu={() => app.setShowCrawls(true)} openDoor={openDoor} friends={1 + Object.values(peers).filter((peer) => player.run?.group && peer.run === player.run.group).length} player={player} fighting={app.inFight} lang={lang} onEnter={(grade) => runAction({ type: "crawl_enter", grade })} onPutAway={() => runAction({ type: "crawl_put_away" })} onQuit={app.askToQuitCrawl} />
         <PierBar player={player} fighting={app.inFight} lang={lang} onAction={runAction} />
+            <TrainBar player={player} fighting={app.inFight} lang={lang} onAction={runAction} />
         <ThingBar player={player} fighting={app.inFight} lang={lang} onAction={runAction} />
         <ToilBar player={player} lang={lang} onAction={runAction} />
         <RiddleBar player={player} fighting={app.inFight} lang={lang} onAction={runAction} />

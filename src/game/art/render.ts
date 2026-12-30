@@ -9,7 +9,8 @@ import { titleById, titleOf, type Title } from "../player/titles";
 import { forgeLevel } from "../player/progress";
 import { SHINE, drawWonders } from "./wonders";
 import { ITEMS } from "../content/items";
-import type { GroundItem, ItemDef } from "../types";
+import type { GroundItem, ItemDef, SkillId } from "../types";
+import { armSkill } from "../player/skills";
 import { portalOpen } from "../adventure/portal";
 import { isNews, isSpent, stoneDoorOpen, thingAt } from "../adventure/mysteries";
 import { THINGS, type Thing } from "../content/mysteries";
@@ -785,6 +786,14 @@ const FALL_MS = 850;
 const struck = new Map<string, number>();
 /** What the hand holds while working. */
 const toolItem = (id: string, primary: string, accent: string): ItemDef => ({ id, name: "", namePt: "", kind: "weapon", weight: 0, value: 0, weaponFamily: "axe", visual: { shape: "axe", palette: { primary, secondary: "#7a4f33", accent } }, aliases: [] });
+/** Before the straw man everybody holds what is being learnt: their own, or one the yard lends. */
+const LENT: Partial<Record<SkillId, string>> = { sword: "iron_sword", axe: "hand_axe", club: "wooden_club", distance: "training_bow" };
+function inDrill(player: PlayerState): PlayerState {
+  const { skill } = player.progress.train!;
+  if (skill === "magic" || armSkill(player) === skill) return player;
+  if (skill === "shielding") return { ...player, hold: "shield", equipment: { ...player.equipment, weapon: null, shield: player.equipment.shield ?? ITEMS.wooden_shield } };
+  return { ...player, equipment: { ...player.equipment, weapon: ITEMS[LENT[skill]!] } };
+}
 const TOOLS: Record<string, ItemDef> = { woodcutting: toolItem("hand_hatchet", "#c8d2dc", "#ffffff"), mining: toolItem("hand_pick", "#8d95a3", "#d8dee8"), harvesting: toolItem("hand_sickle", "#e0c070", "#fff0b0"), skinning: toolItem("hand_knife", "#c8d2dc", "#ffffff") };
 /** The trees one can fell, and the plants one can cut, each in the colour of what it gives. */
 const FELLED: Record<string, Plant> = { wood: { name: "oak1", size: 0.46, turn: 0, tint: "#f4ffd8" }, oak: { name: "oak3", size: 0.5, turn: 0, tint: "#e89a4c", bark: "#c88a5a" }, ironwood: { name: "pine2", size: 0.5, turn: 0, tint: "#9ab0e8", bark: "#8a7c94" }, amberwood: { name: "birch2", size: 0.32, turn: 0, tint: "#ffc04a", bark: "#d8904c" }, glasswood: { name: "birch1", size: 0.28, turn: 0, tint: "#9cf4f4", bark: "#a0d8d8" } };
@@ -1418,7 +1427,7 @@ export function renderDeep(
   const pain = sting(`me:${state.profileId}`, state.player.hp, now);
   const shake = (hurt: number) => (hurt > 0 ? Math.sin(now / 14) * 0.12 * hurt : 0);
   const digging = state.player.dig ? GATHER_NODES.find((node) => node.id === state.player.dig!.node) : undefined;
-  const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player;
+  const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player.progress.train ? inDrill(state.player) : state.player;
   const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
   const form = formNow(state, wall);
   const wearing = (player: PlayerState): Look["who"] => ({ gear: player.equipment, body: bodyOf(player), cape: player.cape ?? backOf(player) });

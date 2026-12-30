@@ -23,7 +23,9 @@ import { sanitizeMastery, trainMastery } from "./mastery";
 import { sanitizeCallings } from "./calling";
 import { makeWings } from "./wings";
 import { wingsFor } from "./scribe";
+import { ISLES } from "../adventure/home";
 import { isCityZone } from "../helpers";
+import { sanitizeTrain } from "./training";
 import { tradeSkill, trainTrade } from "./gathering";
 import { QUESTS, canMeet, questDrops, rewardText, sanitizeStory, storyGoals } from "../adventure/story";
 import { pieceFor, potionOf } from "./prizes";
@@ -330,6 +332,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(typeof source.lastChest === "string" ? { lastChest: source.lastChest.slice(0, 40) } : {}),
     ...(source.chests ? { chests: count(source.chests, 1_000_000) } : {}),
     ...(source.toil && source.toil.material in MATERIALS && count(source.toil.since, Date.now()) > 0 ? { toil: { material: source.toil.material, since: count(source.toil.since, Date.now()) } } : {}),
+    ...(sanitizeTrain(source.train) ? { train: sanitizeTrain(source.train) } : {}),
+    ...(ISLES.some(({ id }) => id === source.yardFrom) ? { yardFrom: source.yardFrom } : {}),
     ...filled("trades", pick(source.trades, (id) => ["mining", "woodcutting", "harvesting", "skinning", "hunting"].includes(id), 10_000_000)),
     ...(typeof source.follow === "string" && source.follow.length < 40 ? { follow: source.follow } : {}),
     ...filled("crafts", pick(source.crafts, (id) => (CRAFT_IDS as string[]).includes(id), 10_000_000)),

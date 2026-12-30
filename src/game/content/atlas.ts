@@ -113,6 +113,8 @@ export const FLOORS: (Place & { zone: ZoneId })[] = [
   { id: "veins", x: 234, y: DEEP_Y + 36, zone: "veins" },
   { id: "trench", x: 302, y: DEEP_Y + 36, zone: "trench" },
   ...REALMS.map(({ id }, i): Place & { zone: ZoneId } => ({ id: `${id}_hall`, x: 6 + (i % 4) * 88, y: FAR_DEEP_Y + 5 + Math.floor(i / 4) * 34, zone: `${id}_hall` })),
+  // The one free berth under the realms: the shed where people train.
+  { id: "yard", x: 6 + 3 * 88, y: FAR_DEEP_Y + 5 + 34, zone: "yard" },
   ...(Object.keys(KEEP_LOOKS) as KeepId[]).map((id, i): Place & { zone: ZoneId } => ({ id: `${id}_keep`, x: (i % 4) * KEEP_SLOT_W + 11, y: KEEP_Y + Math.floor(i / 4) * KEEP_SLOT_H + 10, zone: id })),
 ];
 const REALM_LANDS: (Place & { zone: ZoneId })[] = REALMS.map(({ id }, i) => ({ id: `${id}_land`, x: (i % 3) * SLOT_W + 10, y: FAR_Y + Math.floor(i / 3) * SLOT_H + 4, zone: `${id}_one` }));
@@ -157,7 +159,7 @@ export function cameraAt(x: number, y: number): { x: number; y: number } {
 
 // ---------------------------------------------------------------- the land between
 
-const SOLID = new Set<TileType>(["cave_wall", "wall", "tree", "dead_tree", "water", "bog", "lava", "palisade", "tent", "tomb", "cactus", "house", "torch", "npc", "crawl_door", "crawl_gate", "chest", "gate", "lever", "altar", "bookshelf", "epitaph", "stone_door", "hoard", "bell", "brazier", "slab", "waystone", "rift", "ship", "temple", "keep", "inn", "smithy", "mill", "barn", "plot", "statue", "lamp", "crates"]);
+const SOLID = new Set<TileType>(["cave_wall", "wall", "tree", "dead_tree", "water", "bog", "lava", "palisade", "tent", "tomb", "dummy", "cactus", "house", "torch", "npc", "crawl_door", "crawl_gate", "chest", "gate", "lever", "altar", "bookshelf", "epitaph", "stone_door", "hoard", "bell", "brazier", "slab", "waystone", "rift", "ship", "temple", "keep", "inn", "smithy", "mill", "barn", "plot", "statue", "lamp", "crates"]);
 
 /** 0 to 1, the same for everybody. */
 export function dice(x: number, y: number, salt: number): number {
@@ -459,7 +461,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     const keep = place.id.endsWith("_keep") ? KEEP_LOOKS[place.zone as KeepId] : null;
     // Neither does what stands about in a dungeon have ground of its own.
     if (ch !== "T" && !(keep && ch === keep.decor && !"LC".includes(ch))) return;
-    const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", homeport: "cobble", hive: "sand", cistern: "crypt_floor", veins: "basalt", trench: "mud", lastport: "cobble", pyramid: "sand" };
+    const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", yard: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", homeport: "cobble", hive: "sand", cistern: "crypt_floor", veins: "basalt", trench: "mud", lastport: "cobble", pyramid: "sand" };
     const realm = realmOfZone(place.zone ?? "");
     if (realm) { ground[place.y + j][place.x + i] = charToTile(realm.soil.floor); return; }
     ground[place.y + j][place.x + i] = floor[place.id] ?? (keep ? charToTile(keep.floor) : place.id.startsWith("ruins") ? "crypt_floor" : place.id.startsWith("pyramid") ? "sand" : "cave_floor");

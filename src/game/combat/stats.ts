@@ -112,10 +112,10 @@ export function combatStats(player: PlayerState): CombatStats {
   const branch = BRANCH_BASE[player.branch];
   const gear = gearStats(player);
   return {
-    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk + meleeSkillBonus(player) + mastered),
+    atk: Math.max(1, base.atk + branch.atk + growth.atk * levels + gear.atk + Math.floor(meleeSkillBonus(player)) + mastered),
     def: Math.max(0, base.def + branch.def + growth.def * levels + gear.def + shieldingSkillBonus(player) + mastered),
-    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag + magicSkillBonus(player) + mastered),
-    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq + distanceSkillBonus(player) + mastered),
+    mag: Math.max(1, base.mag + branch.mag + growth.mag * levels + gear.mag + Math.floor(magicSkillBonus(player)) + mastered),
+    arq: Math.max(1, base.arq + branch.arq + growth.arq * levels + gear.arq + Math.floor(distanceSkillBonus(player)) + mastered),
   };
 }
 

@@ -21,6 +21,7 @@ import { findNpc } from "../adventure/story";
 import { parseClassSwitch } from "../combat/vocations";
 import type {
   MaterialId,
+  SkillId,
   BranchId,
   Direction,
   InventoryEntry,
@@ -327,6 +328,11 @@ function resolveNumberedOption(
   }
 }
 
+/** What a straw man can teach, the ways a player says it. */
+const DRILLS: [RegExp, SkillId][] = [
+  [/^(?:magia|magic|magic level|nivel de magia)$/, "magic"], [/^(?:machado|axe|axe fighting)$/, "axe"], [/^(?:clava|maca|porrete|club|club fighting)$/, "club"], [/^(?:espada|sword|sword fighting)$/, "sword"],
+  [/^(?:distancia|arco|adaga|lanca|distance|distance fighting|bow)$/, "distance"], [/^(?:escudo|defesa|shield|shielding)$/, "shielding"],
+];
 const JOURNEY_COMMANDS: [RegExp, JourneyTab][] = [
   [/^(?:abrir |ver )?(?:as )?(?:cronicas?|lore|chronicles?)$/, "chronicles"],
   [/^(?:abrir |ver )?(?:o |a )?(?:historia|diario|missoes|missao|story|journal|quests?|quest log)$/, "story"],
@@ -445,6 +451,12 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   const way = norm.match(/^(?:via|teleporte|teleportar|teletransporte|teleport)(?: (?:para|pra|to))?(?: (?:a|o|the))? (.+)$/)?.[1];
   const viaIsle = way ? hearIsle(way) : null;
   if (viaIsle) return { type: "via", to: viaIsle };
+  if (/^(?:(?:ir|vai|barco|sail|go) )?(?:(?:para|pra|a|ate|to) )?(?:(?:a|o|the) )?(?:area|campo|training) (?:de )?(?:treino|treinamento|yard|area)$/.test(norm)) return { type: "yard_go" };
+  if (/^(?:voltar (?:ao|pro|para o) (?:pier|barco)|sair do treino|sair da area de treino|back to the (?:pier|boat))$/.test(norm)) return { type: "yard_leave" };
+  if (/^(?:parar (?:de )?(?:treinar|treino)|parar o treino|stop training)$/.test(norm)) return { type: "train_end" };
+  const drill = norm.match(/^(?:treinar|treina|treino de|train) (.+)$/)?.[1];
+  const lesson = drill ? DRILLS.find(([said]) => said.test(drill))?.[1] : undefined;
+  if (lesson) return { type: "train", skill: lesson };
   const boat = norm.match(/^(?:navegar|viajar|velejar|pegar (?:o )?barco|barco|sail|travel|boat)(?: (?:para|pra|ate|to))?(?: (?:a|o|the))? (.+)$/)?.[1];
   const boatIsle = boat ? hearIsle(boat) : null;
   if (boatIsle) return { type: "sail", to: boatIsle };

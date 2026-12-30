@@ -6,7 +6,7 @@ import { chebyshev } from "./combat";
 import { joinStrike } from "./monsterTurn";
 
 /** Things a spell flies over even though nobody walks on them. */
-const LOW = new Set<string>(["water", "bog", "lava", "cactus", "torch", "tomb", "npc"]);
+const LOW = new Set<string>(["water", "bog", "lava", "cactus", "dummy", "torch", "tomb", "npc"]);
 const clear = (x: number, y: number): boolean => isWalkable(TILE_GRID[y]?.[x]) || LOW.has(TILE_GRID[y]?.[x]);
 
 /** Whether nothing solid stands between two tiles. */

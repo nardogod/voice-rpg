@@ -332,6 +332,9 @@ export class Magic {
       this.dust(at[0], at[2], 3, 0.2);
       this.light(x, z, 2.2, "#ffd08a", 140, 0.7);
       if (last) { this.debris(x, z, 26, "#7a7080"); this.dust(x, z, 14, 0.6); this.quake(0.14); }
+    } else if (trade === "straw") {
+      this.shapes.cut(this.hero.x, 0.75, this.hero.z, a + Math.PI, 1.05, 1.8, "#fff0c8", 0.2, 1.6, 1.1);
+      this.spray({ look: "leaf", n: 7, at: [at[0], 1, at[2]], wide: 0.2, out: 1.3, up: 1.4, fall: 3, life: 0.8, size: 0.16, spin: 7, color, color2: "#a8803a", solid: true });
     } else {
       this.shapes.cut(this.hero.x, 0.4, this.hero.z, a + Math.PI, 1.05, 2.2, "#fff6c0", 0.2, 1.5, 0.1);
       this.spray({ look: "leaf", n: 9 * n, at, wide: 0.3, out: 1, up: 1.7, fall: 2.4, life: 0.9, size: 0.2, spin: 6, color: "#a8d870", color2: "#4a8a34", solid: true });

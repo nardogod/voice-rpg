@@ -1,4 +1,5 @@
 import { sanitizeBar } from "../../game/player/barPlan";
+import { train, yard } from "./train";
 import { chart, digChest, noticed, strike, toil } from "./wander";
 import { settle } from "../../game/adventure/home";
 import { callKing, closeTale, travel, useThing, flay, sawPlace } from "./world";
@@ -199,6 +200,12 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return throughPortal(ctx);
     case "touch":
       return useThing(ctx, action);
+    case "yard_go":
+    case "yard_leave":
+      return yard(ctx, action);
+    case "train":
+    case "train_end":
+      return train(ctx, action);
     case "sail":
     case "via":
       return travel(ctx, action);

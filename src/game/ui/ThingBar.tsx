@@ -39,6 +39,7 @@ export function PierBar({ player, fighting, lang, onAction }: { player: PlayerSt
   if (!here || fighting || player.dead) return null;
   return (
     <div className="crawl-bar thing-bar" data-testid="pier-bar">
+      <button type="button" className="btn btn-compact yard-go" data-testid="yard-go" onClick={() => onAction({ type: "yard_go" })}>{lang === "pt" ? "Área de Treino · grátis" : "Training Yard · free"}</button>
       <strong>{lang === "pt" ? "Barco para" : "Boat to"}</strong>
       {ISLES.filter(({ id }) => id !== here.id).map(({ id, names, level }) => (
         <button key={id} type="button" className="btn btn-primary btn-compact" data-testid={`sail-${id}`} onClick={() => onAction({ type: "sail", to: id })}>

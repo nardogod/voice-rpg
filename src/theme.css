@@ -155,3 +155,14 @@ body {
 .title-front p { margin: 0.35em 0 0; }
 .art-slot, .thing-slot { border-radius: 8px; }
 .voc-card { overflow: hidden; }
+
+/* What the character does now, and one level on. */
+.next-level { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.35; }
+.next-level th { font-size: 11px; font-weight: 400; text-align: right; opacity: 0.7; white-space: nowrap; padding-left: 8px; }
+.next-level td { text-align: right; font-variant-numeric: tabular-nums; padding: 1px 0 1px 8px; white-space: nowrap; }
+.next-level td:first-child { width: 100%; text-align: left; padding-left: 0; white-space: normal; }
+.next-level strong { color: #7be08a; }
+.next-level .is-same strong { color: inherit; font-weight: 400; }
+.train-bar .bar-track { flex: 1 1 100%; order: 9; height: 6px; }
+.train-bar .bar-fill { display: block; }
+.yard-go { flex: 1 1 100%; border-color: #7be08a; color: #b8f4c4; }

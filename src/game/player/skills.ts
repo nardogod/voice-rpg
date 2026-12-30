@@ -67,6 +67,8 @@ export function skillProgressPct(player: PlayerState, skill: SkillId): number {
   return Math.max(0, Math.min(100, Math.floor((progress.tries / needed) * 100)));
 }
 
+/** The skill a kind of weapon belongs to; wands have none. */
+export const skillOfFamily = (family: ItemDef["weaponFamily"]): SkillId | null => weaponSkillId({ weaponFamily: family } as ItemDef);
 export function weaponSkillId(weapon: ItemDef | null | undefined): SkillId | null {
   const family = weapon?.weaponFamily;
   if (family === "sword") return "sword";
@@ -142,6 +144,17 @@ export function trainMagic(
   return trainSkill(player, "magic", Math.max(0, Math.floor(manaSpent)), lang);
 }
 
+/** What the straw man teaches ahead of the character: each level past what a character's own level can carry. */
+export const AHEAD = 0.25;
+/**
+ * How many levels of a skill count. Up to the level of the character they all do; past it a quarter, so that a
+ * night of training is a head start, paid out as the character grows, and not a way around the monsters.
+ */
+export function skillCounted(level: number, own: number, from: number): number {
+  const above = Math.max(0, level - from);
+  return Math.min(above, own) + Math.max(0, above - own) * AHEAD;
+}
+
 function skillsOf(player: PlayerState): SkillsState {
   return player.skills ?? starterSkills();
 }
@@ -149,13 +162,13 @@ function skillsOf(player: PlayerState): SkillsState {
 export function meleeSkillBonus(player: PlayerState): number {
   const skill = armSkill(player);
   if (!skill || skill === "distance") return 0;
-  return Math.max(0, skillsOf(player)[skill].level - 10);
+  return skillCounted(skillsOf(player)[skill].level, player.level, 10);
 }
 
 export function distanceSkillBonus(player: PlayerState): number {
   const family = player.equipment.weapon?.weaponFamily;
   if (family !== "bow" && family !== "spear" && family !== "dagger") return 0;
-  return Math.max(0, skillsOf(player).distance.level - 10);
+  return skillCounted(skillsOf(player).distance.level, player.level, 10);
 }
 
 /** Magic levels lent by what the character wears. */
@@ -164,10 +177,10 @@ export function gearMagicLevel(player: PlayerState): number {
 }
 
 export function magicSkillBonus(player: PlayerState): number {
-  return Math.max(0, skillsOf(player).magic.level) + gearMagicLevel(player);
+  return skillCounted(skillsOf(player).magic.level, player.level, 0) + gearMagicLevel(player);
 }
 
 export function shieldingSkillBonus(player: PlayerState): number {
   if (!player.equipment.shield) return 0;
-  return Math.max(0, Math.floor((skillsOf(player).shielding.level - 10) / 2));
+  return Math.floor(skillCounted(skillsOf(player).shielding.level, player.level, 10) / 2);
 }

@@ -166,8 +166,8 @@ export function useGameLoop(app: State) {
     if (!game.started) return;
     const look = () => setGame((prev) => {
       if (!prev.started) return prev;
-      // Hunting while away is no rest.
-      const woke = prev.hunt ? { player: { ...prev.player, progress: { ...prev.player.progress, seenAt: Date.now() } }, gained: 0 } : wakeUp(prev.player);
+      // Hunting while away is no rest, and neither is training.
+      const woke = prev.hunt || prev.player.progress.train ? { player: { ...prev.player, progress: { ...prev.player.progress, seenAt: Date.now() } }, gained: 0 } : wakeUp(prev.player);
       const player = openDay(woke.player);
       const pt = langRef.current === "pt";
       const said = woke.gained > 0 ? (pt ? `Você descansou: as próximas criaturas dão metade a mais de experiência, até ${player.progress.rested} XP.` : `You are rested: the next creatures give half as much experience again, up to ${player.progress.rested} XP.`) : "";

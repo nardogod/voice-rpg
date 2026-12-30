@@ -51,6 +51,7 @@ export const PLACES: Record<ZoneId, Record<Lang, string>> = {
   cistern: t("O deserto jura que perdeu a água. Ela desceu até aqui e ficou olhando para cima.", "The desert swears it lost its water. It came down here and stayed, looking up."),
   veins: t("O sol caiu na Cratera e continuou caindo. O que pinga nestas paredes é ele.", "The sun fell on the Crater and went on falling. What drips down these walls is him."),
   trench: t("Quando o mar foi embora, deixou o fundo para trás. Ninguém avisou quem morava nele.", "When the sea left, it left its bottom behind. Nobody told those who lived in it."),
+  yard: t("Um galpão sem dono, no meio da água. Os bonecos aguentam tudo e não contam a ninguém quantas vezes você errou.", "A shed that belongs to nobody, out on the water. The straw men take anything, and tell no one how often you missed."),
   homeport: t("A quinta ilha tinha sido apagada. Alguém se lembrou dela em voz alta, e ela está voltando aos pedaços.", "The fifth isle had been erased. Somebody remembered it out loud, and it is coming back in pieces."),
   thunder: t("A tempestade foi a primeira coisa a voltar. Ela não sabe que o resto sumiu.", "The storm was the first thing to come back. It does not know the rest was gone."),
   amber: t("A mata chorou no dia em que riscaram a ilha. Quem estava encostado nas árvores ainda está.", "The wood wept on the day the isle was struck out. Whoever was leaning on the trees still is."),

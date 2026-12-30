@@ -7,6 +7,7 @@ import { partySpell } from "../content/partySpells";
 import { POWER_WORDS } from "../voice/powerWords";
 import { useEffect } from "react";
 import { levelRoad, skillWorth } from "../player/growth";
+import { NextLevel } from "./NextLevel";
 import { GrowthRoad } from "./GrowthRoad";
 import { ArtBook } from "./ArtBook";
 import { SpecialBook } from "./SpecialBook";
@@ -116,7 +117,8 @@ export function SkillsWindow({
             </span>
             <strong>{player.skills[id].level}</strong>
           </div>
-          <div className="skill-label" data-testid={`worth-${id}`}><small className="growth-now">{skillWorth(player, id, lang).now}</small><small>{pt ? "próximo nível" : "next level"} {skillWorth(player, id, lang).each}</small></div>
+          <div className="skill-label" data-testid={`worth-${id}`}><small className="growth-now">{skillWorth(player, id, lang).now}</small></div>
+          <NextLevel player={player} what={id} lang={lang} />
           <div className="bar-track">
             <div className={`bar-fill ${id === "magic" ? "bar-mp" : "bar-skill"}`} style={{ width: `${pct}%` }} />
           </div>
@@ -143,6 +145,7 @@ export function SkillsWindow({
           </div>
         </div>
         <span className="growth-now"><b>{pt ? "Cada nível" : "Each level"}</b> {levelRoad(player, lang).each}</span>
+        <NextLevel player={player} what="level" lang={lang} />
         <h3 className="skill-section">{pt ? "Magias da sua trilha" : "Spells of your trail"}</h3>
         <GrowthRoad steps={levelRoad(player, lang).steps} level={player.level} lang={lang} />
         <div className="skill-totals">
@@ -152,6 +155,7 @@ export function SkillsWindow({
           <div><small>{pt ? "Máximo" : "Capacity"}</small>{maxCap(player)}</div>
         </div>
         <h3 className="skill-section">{pt ? "Treinando agora" : "Training now"}</h3>
+        <p className="muted">{pt ? "Para subir sem lutar, vá até o capitão, no píer, e pegue o barco para a Área de Treino." : "To rise without fighting, go to the captain at the pier and take the boat to the Training Yard."}</p>
         {inUse.map((id) => row(id, true))}
         <h3 className="skill-section">{pt ? "Exigem outro equipamento" : "Need other gear"}</h3>
         {SKILL_IDS.filter((id) => !inUse.includes(id)).map((id) => row(id, false))}

@@ -397,6 +397,10 @@ export function useCommands(app: State & Feedback & Actions & Walking & Party & 
       parsed.type === "portal" ||
       parsed.type === "touch" ||
       parsed.type === "sail" ||
+      parsed.type === "yard_go" ||
+      parsed.type === "yard_leave" ||
+      parsed.type === "train" ||
+      parsed.type === "train_end" ||
       parsed.type === "via" ||
       parsed.type === "speak_name" ||
       ((parsed.type === "loot_take" || parsed.type === "loot_leave") && /\b(?:tudo|all)$/.test(norm)) ||

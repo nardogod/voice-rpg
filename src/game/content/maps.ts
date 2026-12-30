@@ -18,6 +18,7 @@ import { REALM_MAPS, type RealmPlace } from "./realmLand";
  * I brazier     V slab with scratched letters      1 2 3 bells
  * U temple   J keep   n inn   y smithy   u mill   v barn: the middle of the front of a large building, on a plot of j
  * r statue   o lamp   q crates   w crops
+ * x dummy
  * l lever       A altar       S bookshelf  e epitaph     Q stone door   R chest of a mystery
  */
 const LEGEND: Record<string, TileType> = {
@@ -25,7 +26,7 @@ const LEGEND: Record<string, TileType> = {
   g: "grass", t: "tree", d: "dirt", W: "water", h: "dark_grass", X: "dead_tree",
   "#": "wall", ".": "cobble", H: "house", F: "fountain", M: "merchant", B: "board",
   i: "snow", a: "basalt",
-  m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", G: "gate",
+  m: "mud", b: "bog", s: "sand", c: "cactus", P: "palisade", E: "tent", x: "dummy", G: "gate",
   O: "crawl_door", D: "crawl_gate", $: "chest",
   "<": "stairs_up", ">": "stairs_down", l: "lever", A: "altar", S: "bookshelf", e: "epitaph", Q: "stone_door", R: "hoard",
   U: "temple", J: "keep", n: "inn", y: "smithy", u: "mill", v: "barn", j: "plot", r: "statue", o: "lamp", q: "crates", w: "crops",
@@ -763,6 +764,26 @@ export const DRAWN = {
     "WWWWWWWsss",
     "WWWWWWWscs",
     "WWWWWWWsss",
+  ],
+  /** The training yard: a ship, a shed full of lamps and straw men that hold no grudge. */
+  yard: [
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWPPPPPPPPPPPPPPPPPPWWWW",
+    "WWWWWWWWPT..o...T...o...TPWWWW",
+    "WWWWWWWWP.q............q.PWWWW",
+    "WWWWWWWWP..ssssssssssss..PWWWW",
+    "WWWWWWWWP..ssxsssxsssxs..PWWWW",
+    "WWWWWWWWW..ssssssssssss..PWWWW",
+    "WWWWWYppppp.sssossssoss.oPWWWW",
+    "WWWWWWWWW..ssssssssssss..PWWWW",
+    "WWWWWWWWP..ssxsssxsssxs..PWWWW",
+    "WWWWWWWWP..ssssssssssss..PWWWW",
+    "WWWWWWWWP.q............q.PWWWW",
+    "WWWWWWWWPT..o...T...o...TPWWWW",
+    "WWWWWWWWPPPPPPPPPPPPPPPPPPWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
   ],
   /** Greyport: the only lamps between the ice and the ash. */
   greyport: [

@@ -212,6 +212,7 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   cistern: ["Cisterna dos Espelhos", "The Cistern of Mirrors"],
   veins: ["Veias de Magma", "The Veins of Magma"],
   trench: ["Fossa sem Fundo", "The Bottomless Trench"],
+  yard: ["Área de Treino", "Training Yard"],
   homeport: ["Porto Lembrado", "Remembered Port"],
   thunder: ["Planalto do Trovão", "Thunder Tableland"],
   amber: ["Bosque de Âmbar", "The Amber Wood"],

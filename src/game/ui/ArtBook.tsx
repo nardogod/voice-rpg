@@ -15,7 +15,7 @@ import { SPELL_WEIGHT } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { artPoints, knowsArt, rankOf, trailOf } from "../battle/state";
 import { ArtIcon } from "../art/spellIcons";
-import { magicSkillBonus } from "../player/skills";
+import { gearMagicLevel } from "../player/skills";
 import type { Lang, PlayerState } from "../types";
 
 const seconds = (n: number, pt: boolean) => `${n.toLocaleString(pt ? "pt-BR" : "en")} s`;
@@ -79,7 +79,7 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
   const trail = trailOf(player);
   const { all, left } = artPoints(player);
   const gold = goldFromStacks(player.inventory);
-  const magic = magicSkillBonus(player);
+  const magic = player.skills.magic.level + gearMagicLevel(player);
   return (
     <div className="art-book" data-testid="art-book-window">
       <p className="muted">{fighting ? (pt ? "Termine a luta para trocar de trilha." : "Finish the fight to change trails.") : pt ? "Escolha uma trilha: você usa só as magias dela. As três primeiras vêm prontas; das outras, Tomás faz o livro na Oficina, e você usa o livro para aprender. Trocar é grátis, mas a maestria não vai junto: na trilha nova você começa fraco, com armas e magias de iniciante. A antiga fica guardada." : "Pick a trail: you only use its spells. The first three come ready; of the others Tomás makes the book, at the Workshop, and you use the book to learn. Changing is free, but the mastery does not come along: on a new trail you begin weak, with the weapons and spells of a beginner. The old one waits for you."}</p>

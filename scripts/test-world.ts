@@ -1,3 +1,4 @@
+import { YARD_STEP } from "../src/game/player/training";
 import { SHOPS } from "../src/game/content/shops.ts";
 import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isKeep, isTurned, turnSpot, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
 import { ISLES } from "../src/game/adventure/home.ts";
@@ -20,7 +21,7 @@ const inRooms = (y: number) => (y >= WORLD_H && y < DEEP_Y) || isKeep(y);
 const open = (x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && !inRooms(y) && (isWalkable(TILE_GRID[y][x]) || ["gate", "stone_door"].includes(TILE_GRID[y][x]));
 /** Everything that can be walked to from the village, stairs included. */
 function walkAll(shut: string[]): Set<string> {
-  const starts = [player, ...ISLES.map(({ pier }) => pier), ...(shut.length > 0 ? [] : [turnSpot(RIFTS[0].x - 1, RIFTS[0].y)])];
+  const starts = [player, ...ISLES.map(({ pier }) => pier), YARD_STEP, ...(shut.length > 0 ? [] : [turnSpot(RIFTS[0].x - 1, RIFTS[0].y)])];
   const seen = new Set(starts.map(({ x, y }) => `${x},${y}`));
   const queue = starts.map(({ x, y }) => [x, y]);
   while (queue.length > 0) {

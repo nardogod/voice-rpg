@@ -126,6 +126,7 @@ export function objectSprite(tile: TileType, x: number, y: number, now: number):
     case "cactus": if (homeOf(x, y) === "mirage") { const kind = (x * 7 + y) % 6; const sway = [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(now / 480 + x) % 8]; return cut(`palm${kind},${sway}`, 33, 80, () => land.palm(kind, sway)); }
       return standing(`cactus${(x * 7 + y) % 6}`, () => land.cactus((x * 7 + y) % 6));
     case "tomb": return standing("tomb", land.tomb);
+    case "dummy": return standing("dummy", land.dummy);
     case "tent": return cut("tent", 36, land.FLOOR, land.tent);
     case "gate": return standing(`gate${gateOpen}`, () => land.gate(gateOpen));
     case "crawl_door": return standing("stairs", () => land.arch("stairs"));

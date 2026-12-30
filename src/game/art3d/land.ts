@@ -12,7 +12,7 @@ import * as old from "./oldTown";
 import { floorOf3 } from "./floor";
 import { relicOf } from "./relics";
 import { realmOfZone, type RealmId } from "../content/realms";
-import { grave, shelf, tomb } from "./things";
+import { grave, shelf, dummy, tomb } from "./things";
 import { sow, put, type Put, type Seed } from "./wild";
 import { tone } from "./sparks";
 
@@ -209,6 +209,7 @@ export function parcel(col: number, row: number): Parcel {
       const name = palm ? `palm${kind}` : `cactus${kind}`;
       puts.push({ name, x: x + (r - 0.5) * 0.3, z: y, size: palm ? 0.72 + s * 0.2 : [1.25, 1, 0.8][kind - 1] * (0.85 + s * 0.35), turn: s * 6.283 });
     } else if ((t === "tomb" || (t === "crates" && zone === "homestead")) && relicOf(zone, 0)) { const { shape, glow } = relicOf(zone, Math.floor(r * 6))!; const at = { x: x + (s - 0.5) * 0.2, y: 0, z: y, turn: (s - 0.5) * 0.5 }; built.push({ shape, ...at }); if (glow) glows.push({ shape: glow, ...at }); }
+    else if (t === "dummy") built.push({ shape: dummy().shape, x, y: 0, z: y, turn: (r - 0.5) * 0.3 });
     else if (t === "tomb") built.push({ shape: tomb().shape, x, y: 0, z: y, turn: (r - 0.5) * 0.14 });
     else if (t === "epitaph") built.push({ shape: grave(Math.floor(r * 6)).shape, x, y: 0, z: y, turn: (s - 0.5) * 0.4 });
     else if (t === "bookshelf") { built.push({ shape: shelf().shape, x, y: 0, z: y });

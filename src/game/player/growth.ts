@@ -13,7 +13,7 @@ import { forceOf, trailIn } from "./calling";
 import { WINGS, wingName } from "./wings";
 import { trailBlock } from "../combat/weapons";
 import { ELITE_HUNTING } from "./progress";
-import { SKILL_IDS, SKILL_LABELS } from "./skills";
+import { SKILL_IDS, SKILL_LABELS, skillCounted } from "./skills";
 
 /**
  * The road of everything that grows: what one more level gives, and what each level opens. The windows and the
@@ -113,10 +113,12 @@ export function levelRoad(player: PlayerState, lang: Lang): { each: string; step
 export function skillWorth(player: PlayerState, id: SkillId, lang: Lang): { now: string; each: string } {
   const pt = lang === "pt";
   const step = MAGIC_STEP * 100;
-  const above = player.skills[id].level - (id === "magic" ? 0 : 10);
-  if (id === "magic") return { now: pt ? `Magias e curas +${pct(above * step, lang)}` : `Spells and heals +${pct(above * step, lang)}`, each: `+${step}%` };
-  if (id === "shielding") return { now: pt ? `Bloqueio +${pct(Math.min(25, above * 0.7), lang)}` : `Block +${pct(Math.min(25, above * 0.7), lang)}`, each: above * 0.7 >= 25 ? (pt ? "no máximo" : "at its most") : `+${pct(0.7, lang)}` };
-  return { now: pt ? `Ataque básico +${pct(above * SWING_STEP * 100, lang)}` : `Basic attack +${pct(above * SWING_STEP * 100, lang)}`, each: `+${SWING_STEP * 100}%` };
+  const from = id === "magic" ? 0 : 10;
+  const above = skillCounted(player.skills[id].level, player.level, from);
+  const more = skillCounted(player.skills[id].level + 1, player.level, from) - above;
+  if (id === "magic") return { now: pt ? `Magias e curas +${pct(above * step, lang)}` : `Spells and heals +${pct(above * step, lang)}`, each: `+${pct(more * step, lang)}` };
+  if (id === "shielding") return { now: pt ? `Bloqueio +${pct(Math.min(25, above * 0.7), lang)}` : `Block +${pct(Math.min(25, above * 0.7), lang)}`, each: above * 0.7 >= 25 ? (pt ? "no máximo" : "at its most") : `+${pct(0.7 * more, lang)}` };
+  return { now: pt ? `Ataque básico +${pct(above * SWING_STEP * 100, lang)}` : `Basic attack +${pct(above * SWING_STEP * 100, lang)}`, each: `+${pct(more * SWING_STEP * 100, lang)}` };
 }
 
 /** Every level a character has, in one row, to tell which one has just gone up. */

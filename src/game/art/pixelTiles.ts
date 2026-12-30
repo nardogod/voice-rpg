@@ -39,6 +39,7 @@ function groundOf(tile: TileType): Ground {
       return "water";
     case "sand":
     case "bell":
+    case "dummy":
     case "cactus":
       return "sand";
     case "snow":

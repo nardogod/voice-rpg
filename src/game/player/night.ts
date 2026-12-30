@@ -1,5 +1,5 @@
 import { GROUND_GRID, isDeep, isTurned } from "../content/data";
-import { isCityZone } from "../helpers";
+import { getZoneAt, isCityZone } from "../helpers";
 import { activeLight, daylight, isUnderground } from "./light";
 import type { PlayerState } from "../types";
 
@@ -13,7 +13,7 @@ export const isNight = (now: number): boolean => daylight(now) < 0.3;
 export const nightHunt = (player: Pick<Who, "x" | "y" | "run">, now: number): boolean => isNight(now) && !player.run && !isCityZone(player.x, player.y);
 /** No sun, no lamp and no light in hand. */
 export function inTheDark(player: Who, now: number): boolean {
-  if (player.run || isTurned(player.y) || isCityZone(player.x, player.y) || activeLight(player, now)) return false;
+  if (player.run || isTurned(player.y) || isCityZone(player.x, player.y) || getZoneAt(player.x, player.y) === "yard" || activeLight(player, now)) return false;
   return isDeep(player.y) || isUnderground(GROUND_GRID[player.y]?.[player.x] ?? "grass") || isNight(now);
 }
 export const nightPay = (player: Pick<Who, "x" | "y" | "run">, now: number): number => (nightHunt(player, now) ? NIGHT.xp : 1);

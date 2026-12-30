@@ -208,6 +208,16 @@ export function cactus(seed: number): Figure {
   return f.outline(INK);
 }
 
+/** A straw man on a post, with a ring painted on its chest. */
+export function dummy(): Figure {
+  const f = canvas();
+  const [wood, straw, cloth] = [ramp("20120a 4a2c18 7a4e2c a87446 c89a68"), ramp("4a3010 8a6426 c0963c e0be62 f8e6a0"), ramp("2a0c10 5a1c20 8a2f2a b8483c e08068")];
+  f.limb(CX, FOOT - 2, CX, FOOT - 14, 2, 2, wood).limb(CX - 13, FOOT - 24, CX + 13, FOOT - 24, 1.8, 1.8, wood);
+  f.ball(CX, FOOT - 19, 7, 9, straw); f.ball(CX, FOOT - 34, 5, 5.4, straw); f.rect(CX - 5, FOOT - 30, 10, 2, cloth[2]); f.rect(CX - 7, FOOT - 14, 14, 2, cloth[1]);
+  f.ball(CX, FOOT - 20, 3.6, 3.6, cloth); f.ball(CX, FOOT - 20, 1.6, 1.6, straw);
+  return f.outline(INK);
+}
+
 export function tomb(): Figure {
   const f = canvas();
   const s = ramp("14121c 34323f 585668 84828f b8b6bc");
