@@ -153,7 +153,11 @@ for (const branch of CLASSES) {
   check(said(plain(arm("guardian", 2, "mace")), "Abalado!"), "three blows of a club stagger");
   check(said(plain(arm("berserker", 2, "steel_sword"), 16000), "Fúria!"), "two weapons build fury");
   const hits = (r: { out: { kind: string }[] }) => r.out.filter((e) => e.kind === "number" && (e as { color?: string }).color === "#ffd9a0").length;
-  check(hits(plain(arm("berserker", 2, "steel_sword"))) > hits(plain(arm("berserker", 0, "steel_sword"))) * 1.7, "and each blow lands twice");
+  const swings = (r: { out: { kind: string }[] }) => r.out.filter((e) => e.kind === "swing").length;
+  const [two, one] = [plain(arm("berserker", 2, "steel_sword"), 24000), plain(arm("berserker", 0, "steel_sword"), 24000)];
+  check(hits(two) / swings(two) > (hits(one) / swings(one)) * 1.7, "and each blow lands twice", [hits(two), swings(two), hits(one), swings(one)]);
+  const great = swings(plain(arm("berserker", 1, "steel_sword"), 37000)), axe = swings(plain(arm("berserker", 0, "iron_axe" in ITEMS ? "iron_axe" : "dwarven_axe"), 36000));
+  check(great >= 9 && great <= 12 && axe >= 9 && axe <= 12, "a berserker strikes about once for every two blows of a beast", [great, axe]);
   const chain = (ids: string[]) => { let s = arm("berserker", 1, "steel_sword"); const out = []; let now = 1000; for (const id of ids) { const c = cast(aimAt(s, "f0", now, env).state, id, now, env); s = c.state as typeof s; out.push(...c.out); now += 2000; } return { out }; };
   check(said(chain(["berserker_01", "berserker_11", "berserker_41", "berserker_31"]), "Remate!") && !said(chain(["berserker_01", "berserker_11", "berserker_41", "berserker_41"]), "Remate!"), "four different spells end in a finisher");
   const spark = (() => { let s = arm("elemental", 1, null) as GameState; const out: Happening[] = []; for (let now = 1000; now < 16000; now += 100) { if (now % 4000 === 1000) s = cast(aimAt(s, "f0", now, env).state, "elemental_01", now, env).state; const step = pulse(s, now, env); s = step.state; out.push(...step.out); } return { s, out }; })();
