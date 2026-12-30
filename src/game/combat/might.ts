@@ -1,3 +1,4 @@
+import { WORLD_LORDS } from "../content/depths";
 import { MAX_LEVEL } from "../content/config";
 import { MONSTERS, fierceAt, zoneAt } from "../content/data";
 import type { MapMonster, ZoneId } from "../types";
@@ -44,19 +45,36 @@ export function growthOf(playerLevel: number, { uid, templateId, x, y }: Pick<Ma
  * thicker, and it pays for the trouble. Past level thirty the realms bring their own teeth, and this fades away.
  * The dungeons have grades of their own.
  */
-const HARSH = { atk: 0.6, hide: 0.3, pay: 0.3 };
+const HARSH = { atk: 0.75, hide: 0.3, pay: 0.3 };
 /** The callings are at their strongest for their level around twenty, and that is where the wild has to push most. */
-const BITE: [level: number, share: number][] = [[8, 0.8], [14, 0.85], [17, 1.4], [25, 1.35], [30, 0.9], [45, 0.4], [60, 0]];
+const BITE: [level: number, share: number][] = [[8, 0.8], [14, 0.85], [17, 1.1], [20, 1.45], [23, 1.1], [25, 1.1], [30, 0.9], [45, 0.4], [60, 0]];
 const bite = (level: number): number => {
   const i = BITE.findIndex(([at]) => at >= level);
   if (i <= 0) return i === 0 ? BITE[0][1] : 0;
   const [[from, low], [to, high]] = [BITE[i - 1], BITE[i]];
   return low + ((high - low) * (level - from)) / (to - from);
 };
+/** The great ones that hold an isle are long fights already; the bosses of the halls have to catch up with them. */
+const BOSS = { lord: { atk: 1.9, hide: 1.15 }, hall: { atk: 1.5, hide: 1.9 } };
+const HOLDERS = new Set(WORLD_LORDS.map(({ id }) => id));
+/**
+ * What somebody out of reach of this character has over it: from three levels up on, each one more weighs on both
+ * sides. No amount of potions makes up for ten.
+ */
+export const gapOf = (playerLevel: number, monster: Pick<MapMonster, "uid" | "templateId" | "grown">): number => (monster.uid.startsWith("crawl_") ? 1 : beyond(Math.max(0, levelOf(monster) - playerLevel - 2)));
+const beyond = (levels: number): number => 1 + 0.12 * levels + 0.02 * levels ** 2;
 const TAME = { atk: 1, hide: 1, pay: 1 };
 export function landOf(monster: Pick<MapMonster, "uid" | "templateId" | "x" | "y" | "grown">): { atk: number; hide: number; pay: number } {
-  if (monster.uid.startsWith("crawl_") || FIRST_ISLE.has(zoneAt(Math.round(monster.x), Math.round(monster.y)))) return TAME;
-  const share = bite(levelOf(monster)) * (MONSTERS[monster.templateId].boss ? 0.4 : 1);
+  const { boss, level } = MONSTERS[monster.templateId];
+  const home = FIRST_ISLE.has(zoneAt(Math.round(monster.x), Math.round(monster.y)));
+  // Even there, whoever sits at the end of the road is no lesson.
+  if (monster.uid.startsWith("crawl_") || (home && (!boss || level < 12))) return TAME;
+  if (boss) {
+    const { atk, hide } = BOSS[HOLDERS.has(monster.templateId) ? "lord" : "hall"];
+    const share = Math.max(0, Math.min(1, (45 - level) / 15)) * (home ? 0.5 : 1);
+    return { atk: 1 + (atk - 1) * share, hide: 1 + (hide - 1) * share, pay: 1 + HARSH.pay * share };
+  }
+  const share = bite(levelOf(monster));
   return { atk: 1 + HARSH.atk * share, hide: 1 + HARSH.hide * share, pay: 1 + HARSH.pay * share };
 }
 /** The level it fights at. */

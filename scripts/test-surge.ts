@@ -91,7 +91,7 @@ check(barEntries(scene("curse", 0, 12, []).player).includes("tool:surge") && !ba
   const struck = (veil: boolean) => { seed = 7; const s = awake(scene("curse", 0, 30, ring)); return run({ ...s, player: { ...s.player, hp: 5000, maxHp: 5000, mana: 5000, maxMana: 5000, progress: { ...s.player.progress, ...(veil ? {} : { veil: false }), autoMana: false } } }, 1000, 9000).s.player; };
   const [with_, without] = [struck(true), struck(false)];
   check(5000 - with_.hp < (5000 - without.hp) * 0.45, "mana pays for most of each blow", [5000 - with_.hp, 5000 - without.hp, with_.mana, without.mana]);
-  const s = awake(scene("curse", 0, 30, ring.map(([, x, y]) => ["skin_walker", x, y])));
+  const s = awake(scene("curse", 0, 30, ring.map(([, x, y]) => ["orc_berserker", x, y])));
   let broke = { ...s, player: { ...s.player, hp: s.player.maxHp, mana: 60, progress: { ...s.player.progress, autoMana: false } }, battle: { ...battleOf(s), veil: true } } as GameState;
   let at = 0;
   for (let t = 1000; t < 40_000 && !at; t += 100) { broke = pulse({ ...broke, player: { ...broke.player, hp: broke.player.maxHp, mana: Math.min(60, broke.player.mana) } }, t, env).state; if (battleOf(broke).veilRest) at = t; }

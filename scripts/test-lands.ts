@@ -107,7 +107,7 @@ for (const { id, level } of beasts) {
 
 // How hard they are, met at their own level with the gear of that stage and one potion, or three for a lord
 for (const { id, level, boss } of NEW_ENTRIES) {
-  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { clever: !boss, potions: boss ? 3 : 1, limit: 240 }).won).length);
+  const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { clever: !boss, potions: boss ? 3 : 1, limit: 240, past: true }).won).length);
   const all = wins.reduce((sum, won) => sum + won, 0);
   check(boss ? all >= 6 && all <= 21 : all >= 18 && wins.every((won) => won > 0), `${id}: ${boss ? "a lord is hard, and can be beaten" : "every calling can hunt it"} (${wins.join(" ")})`);
 }

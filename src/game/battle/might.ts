@@ -37,6 +37,18 @@ export function armourOf(player: PlayerState): number {
 }
 /** How much of a hit each calling feels, dressed alike: plate stops most, leather little, cloth nothing. Measured with scripts/test-battle.ts. */
 export const TOUGH: Record<BranchId, number> = { guardian: 0.72, berserker: 1.2, elemental: 1.4, curse: 1.4, classic: 1.4, naturalist: 1.3, assassin: 1, hunter: 1 };
+/**
+ * From level eleven on each trail is weighed by itself: what it gives and what it takes, beside its calling. Measured
+ * against one, two and three of its own level with scripts/mid-sim.ts. Past thirty the awakenings take over.
+ */
+const EDGE: Record<BranchId, [gives: number, takes: number][]> = {
+  guardian: [[1, 1.05], [0.98, 1.08], [1, 1.22]], berserker: [[1, 0.9], [1.05, 0.72], [1.05, 0.72]], elemental: [[1.05, 0.76], [0.95, 0.92], [1.1, 0.85]], curse: [[1, 1.15], [1.2, 0.92], [1, 1]],
+  classic: [[1.05, 1], [1.2, 0.9], [1.05, 0.8]], naturalist: [[1.05, 0.95], [1.25, 0.6], [0.97, 1]], assassin: [[1.15, 0.82], [1.12, 0.78], [1, 0.75]], hunter: [[1.22, 0.7], [0.92, 1.05], [1.1, 0.9]],
+};
+const edgeOf = (player: PlayerState, side: 0 | 1): number => {
+  const share = Math.max(0, Math.min(1, (player.level - 8) / 3, (45 - player.level) / 15));
+  return 1 + (EDGE[player.branch][player.progress?.arts?.[0] ?? 0][side] - 1) * share;
+};
 export const DRIVE: Record<BranchId, number> = { guardian: 1, berserker: 1.1, elemental: 1, curse: 1, classic: 1, naturalist: 1, assassin: 1, hunter: 1 };
 
 /** Past level 30 a character also has attributes, awakenings and the late steps of its spells: beasts keep up with them. */
@@ -93,7 +105,7 @@ export function unitOf(player: PlayerState): number {
     // A guardian with a sword hits for more than one with a club, and still for less than whoever lives by it.
     const way = wayOf(player)?.id;
     const guard = way === "arcane" ? 0.85 : way === "stagger" ? CLUB_ARM : 1;
-    unit = guard * (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * (1 + perkSum(player, "spell") / 100);
+    unit = guard * (between(HEALTH, player.level) / 14) * (0.28 + 0.72 * ratio) * DRIVE[player.branch] * edgeOf(player, 0) * (1 + perkSum(player, "spell") / 100);
     strengths.set(player, unit);
   }
   return unit;
@@ -139,5 +151,5 @@ export function blowOn(player: PlayerState, attack: number, element?: DamageElem
   const usual = 40 + player.level * 3.2;
   const size = player.maxHp ** 0.65 * usual ** 0.35;
   const held = element ? 1 - gearResist(player, element) / 100 : 1;
-  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armourOf(player) * held * TOUGH[player.branch] * (player.branch === "guardian" ? between([1, 1.35, 1.6, 1.6, 1.6], player.level, REALM_STEPS) : 1));
+  return Math.max(1, size * (player.level < 14 ? 0.052 : 0.062) * (attack / between(BLOW, player.level)) ** 1.25 * armourOf(player) * held * TOUGH[player.branch] * edgeOf(player, 1) * (player.branch === "guardian" ? between([1, 1.35, 1.6, 1.6, 1.6], player.level, REALM_STEPS) : 1));
 }

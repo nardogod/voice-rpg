@@ -1,8 +1,8 @@
 import { goalsOf } from "../src/game/player/progress.ts";
 import { at } from "../src/game/content/atlas.ts";
-import { INITIAL_SPAWNS, MONSTERS } from "../src/game/content/data.ts";
-import { createInitialState, getZoneAt } from "../src/game/helpers.ts";
-import { disband, fullHealth, grow, growthOf, levelFor, landOf, levelOf, payOf, rally } from "../src/game/combat/might.ts";
+import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../src/game/content/data.ts";
+import { createInitialState, getZoneAt, potionGives } from "../src/game/helpers.ts";
+import { gapOf, disband, fullHealth, grow, growthOf, levelFor, landOf, levelOf, payOf, rally } from "../src/game/combat/might.ts";
 import { battleOf } from "../src/game/battle/state.ts";
 import { pulse, type Env } from "../src/game/battle/engine.ts";
 import { applyRemoteMonsterHit, newsOf } from "../src/game/online/multiplayer.ts";
@@ -39,6 +39,8 @@ check(landOf({ ...deep, uid: "crawl_1a" }).atk === 1 && INITIAL_SPAWNS.filter((s
   const quest = Object.entries(QUEST_ITEMS).flatMap(([id, def]) => (def.from?.monsters ?? []).filter((m) => def.from!.chance < 0.9 && MONSTERS[m].level >= 6).map((m) => questChance(id, m)));
   check(quest.every((chance) => chance >= 0.2 && chance <= 0.4), "and a quest item takes some three kills", [Math.min(...quest), Math.max(...quest)]);
 }
+check(gapOf(17, { uid: "a", templateId: "nameless_king" }) > 2 && gapOf(28, { uid: "a", templateId: "nameless_king" }) === 1 && gapOf(17, { uid: "crawl_a", templateId: "nameless_king" }) === 1, "whoever is far above is out of reach");
+check(potionGives({ maxHp: 82, maxMana: 132 }, ITEMS.strong_health_potion, "healHp") === 31 && potionGives({ maxHp: 1000, maxMana: 10 }, ITEMS.strong_health_potion, "healHp") === 130 && potionGives({ maxHp: 18, maxMana: 36 }, ITEMS.health_potion, "healHp") === 30, "a bottle gives a share, never a whole new life");
 const outgrown = (level: number, zone: string) => goalsOf({ ...base.player, level, x: born(zone === "forest" ? "wolf" : "minotaur", zone).x, y: born(zone === "forest" ? "wolf" : "minotaur", zone).y }, [], "pt").some((goal) => goal.id === "sail");
 check(outgrown(17, "forest") && !outgrown(9, "forest") && !outgrown(17, "desert"), "whoever outgrows the first isle is told where to go");
 

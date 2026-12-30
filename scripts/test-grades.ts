@@ -128,7 +128,7 @@ for (let now = 2100; now < 3000; now += 100) ember = pulse(ember, now, env).stat
 check(ember.monsters.length === 0 && battleOf(ember).coming.some(({ kind }) => kind === "ember"), "the fallen leave an ember");
 
 // ---- the wall is somewhere
-const wins = (grade: number) => [3, 11, 19].filter((seed) => duel("elemental", [2], 30, ["blind_astronomer"], seed, { potions: 4, limit: 200, grade }).won).length;
+const wins = (grade: number) => [3, 11, 19].filter((seed) => duel("elemental", [2], 30, ["blind_astronomer"], seed, { potions: 4, limit: 200, grade, hall: true }).won).length;
 check(wins(0) === 3 && wins(40) === 0, "the first is won, and a far one is not", [wins(0), wins(40)]);
 
 if (failed > 0) { console.error(`${failed} failed`); process.exit(1); }

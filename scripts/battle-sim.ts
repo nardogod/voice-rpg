@@ -34,7 +34,7 @@ const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Obje
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
 export interface Result { won: boolean; seconds: number; left: number; felled: number }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { /** On the wild side of the sea. */ past = false, moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { /** On the wild side of the sea. */ past = false, /** In a dungeon, where the grades say how hard it is. */ hall = false, moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
   const FIELD = past ? FAR_FIELD : HOME_FIELD;
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
@@ -76,7 +76,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   const monsters: MapMonster[] = [];
   foes.forEach((templateId, i) => {
     const a = random() * 0.5 + (i / foes.length) * Math.PI * 2;
-    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; const far = { uid: `t${i}`, templateId, ...PAST, hp: maxHp, maxHp }; monsters.push({ ...(grade > 0 ? grow(far, grade * 2) : wild ? grow(far, growthOf(level, far)) : far), x, y }); break; } }
+    for (let d = 4; d < 8; d += 0.5) { const [x, y] = [Math.round(player.x + Math.sin(a) * d), Math.round(player.y + Math.cos(a) * d)]; if (open(x, y) && !monsters.some((m) => m.x === x && m.y === y)) { const { maxHp } = MONSTERS[templateId]; const far = { uid: `${hall ? "crawl_" : ""}t${i}`, templateId, ...PAST, hp: maxHp, maxHp }; monsters.push({ ...(grade > 0 ? grow(far, grade * 2) : wild ? grow(far, growthOf(level, far)) : far), x, y }); break; } }
   });
   let felled = 0;
   const env: Env = { lang: "pt", random, fell: (s, m) => { felled += 1; return { ...s, monsters: s.monsters.filter((o) => o.uid !== m.uid) }; } };
@@ -102,8 +102,8 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     const servant = lords.length > 0 && !s.activeMonsterUid?.includes("~") ? s.monsters.find((m) => m.hp > 0 && m.uid.includes("~")) : undefined;
     if (servant) s = aimAt(s, servant.uid, now, env).state;
     const target = s.monsters.find((m) => m.uid === s.activeMonsterUid);
-    if (potions > 0 && p.mana < p.maxMana * 0.3 && p.hp > p.maxHp * 0.45 && now > gulpAt) { gulpAt = now + 5000; s = { ...s, player: { ...s.player, mana: Math.min(p.maxMana, p.mana + p.maxMana * 0.3) } }; continue; }
-    if (sips > 0 && p.hp < p.maxHp * 0.4 && now > sipAt) { sips -= 1; sipAt = now + 4000; s = { ...s, player: { ...p, hp: Math.min(p.maxHp, p.hp + p.maxHp * 0.3) } }; }
+    if (potions > 0 && p.mana < p.maxMana * 0.3 && p.hp > p.maxHp * 0.45 && now > gulpAt) { gulpAt = now + 7000; s = { ...s, player: { ...s.player, mana: Math.min(p.maxMana, p.mana + p.maxMana * 0.3) } }; continue; }
+    if (sips > 0 && p.hp < p.maxHp * 0.4 && now > sipAt) { sips -= 1; sipAt = now + (level < 20 ? 6000 : 5500); s = { ...s, player: { ...p, hp: Math.min(p.maxHp, p.hp + p.maxHp * (level < 10 ? 0.3 : level < 20 ? 0.38 : 0.45)) } }; }
     // Steps out of the red ground.
     const b = battleOf(s);
     if (moves && now > walkAt && !lasts(b.curses.root, now)) {

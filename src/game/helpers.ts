@@ -386,14 +386,23 @@ export function isNearTile(px: number, py: number, target: TileType): boolean {
 /** The finer the potion, the sooner the next one goes down: four seconds after the plainest, two after a nectar. */
 export function potionWait(item: ItemDef): number {
   if (!item.healHp && !item.healMana) return 2500;
-  return item.id.startsWith("nectar_") ? 2000 : item.id.startsWith("elixir_") ? 2500 : item.id.startsWith("great_") ? 3000 : item.id.startsWith("strong_") ? 3500 : 4000;
+  return item.id.startsWith("nectar_") ? 4500 : item.id.startsWith("elixir_") ? 5000 : item.id.startsWith("great_") ? 5500 : 6000;
+}
+/**
+ * What a bottle gives to this character. It says how much is in it, but nobody holds more than a share of what they
+ * are at one gulp: a mage with eighty of health used to be made whole by any strong potion, every three seconds.
+ */
+export function potionGives(player: Pick<PlayerState, "maxHp" | "maxMana">, item: ItemDef, restores: "healHp" | "healMana"): number {
+  const grade = item.id.startsWith("nectar_") ? 4 : item.id.startsWith("elixir_") ? 3 : item.id.startsWith("great_") ? 2 : item.id.startsWith("strong_") ? 1 : 0;
+  const most = restores === "healHp" ? Math.max(30, player.maxHp * [0.3, 0.38, 0.45, 0.5, 0.55][grade]) : Math.max(20, player.maxMana * [0.25, 0.3, 0.36, 0.42, 0.5][grade]);
+  return Math.round(Math.min(item[restores] ?? 0, most));
 }
 /** The potion a quick button drinks: a strong one only when it would not go to waste. */
 export function quickPotion(player: PlayerState, restores: "healHp" | "healMana"): { item: ItemDef; qty: number } {
   // Past level 30 there are two finer ones: the finest that would not go to waste, or the least of those at hand.
   const rare = (restores === "healHp" ? ["nectar_health", "elixir_health"] : ["nectar_mana", "elixir_mana"]).map((id) => ITEMS[id]).filter((item) => inventoryQty(player.inventory, item.id) > 0);
   const lost = restores === "healHp" ? player.maxHp - player.hp : player.maxMana - player.mana;
-  const fine = rare.find((item) => (item[restores] ?? 0) * 0.6 < lost);
+  const fine = rare.find((item) => potionGives(player, item, restores) * 0.6 < lost);
   const others = ["health", "mana"].map((what) => what)[restores === "healHp" ? 0 : 1];
   const small = [`${others}_potion`, `strong_${others}_potion`, `great_${others}_potion`].reduce((sum, id) => sum + inventoryQty(player.inventory, id), 0);
   if (rare.length > 0 && (fine || small === 0)) { const item = fine ?? rare[rare.length - 1]; return { item, qty: small + rare.reduce((sum, entry) => sum + inventoryQty(player.inventory, entry.id), 0) }; }

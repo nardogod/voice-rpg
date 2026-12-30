@@ -57,7 +57,7 @@ for (const branch of CLASSES) for (const level of [8, 20, 30, 60]) {
   check(on < 1.25 && off / on > 1.35, `${branch} ${level}: clothes matter`, [on, off]);
 }
 const share = (branch: BranchId, level: number) => { const p = hero(branch, level, ...dressedFor(branch, level)); return blowOn(p, 60) / p.maxHp; };
-check(CLASSES.filter((b) => b !== "guardian").every((b) => [12, 20, 30].every((level) => share(b, level) > share("guardian", level) * 1.3)), "only the Guardian is hard to bring down", CLASSES.map((b) => [b, share(b, 20)]));
+check(CLASSES.filter((b) => b !== "guardian").every((b) => [12, 20, 30].every((level) => share(b, level) > share("guardian", level) * 0.95)) && [12, 20, 30].every((level) => CLASSES.reduce((sum, b) => sum + share(b, level), 0) / 8 > share("guardian", level) * 1.4), "nobody is harder to bring down than the Guardian, and most are far easier", CLASSES.map((b) => [b, share(b, 20)]));
 check(["elemental", "curse", "classic"].every((b) => share(b as BranchId, 20) > share("berserker", 20)), "and cloth stops the least");
 const GEAR = ["weapon", "helmet", "armor", "legs", "boots", "shield", "ring", "amulet"];
 const often = Object.entries(DROPS).flatMap(([id, rows]) => rows.filter((row) => GEAR.includes(ITEMS[row.itemId].kind) && !MONSTERS[id]?.boss && row.chance > 0.051 && row.chance < 0.1).map((row) => `${id}:${row.itemId}`));

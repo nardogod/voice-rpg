@@ -10,6 +10,13 @@ export const NEWS: NewsEntry[] = [
     title: { pt: "Menos itens no chão e um mundo que bate de volta", en: "Less on the ground, and a world that hits back" },
     groups: [
       {
+        title: { pt: "Chefes, poções e classes", en: "Bosses, potions and callings" },
+        lines: {
+          pt: ["Monstro três níveis ou mais acima de você bate mais forte e sente menos os seus golpes, e piora a cada nível. Vencer um chefe 30 no nível 17 não dá mais.", "Chefes do nível 12 em diante têm mais força e aguentam mais, dentro e fora do Vale.", "Cada poção devolve no máximo uma parte da sua vida ou mana: 30% a simples, 38% a forte, 45% a suprema (mana: 25%, 30% e 36%). Entre uma e outra passam cerca de 6 segundos.", "As 24 trilhas foram medidas do nível 11 ao 25 e acertadas: subiram as que morriam para dois monstros, como Metamorfose, Duas Armas, Espadão, Fogo e Precisão, e a Praga e a Clava ficaram menos difíceis de matar."],
+          en: ["A monster three levels or more above you hits harder and feels your blows less, and it grows worse with each level. Beating a level 30 boss at level 17 is over.", "Bosses from level 12 on are stronger and last longer, in and out of the Vale.", "Each potion gives back at most a share of your health or mana: 30% the plain one, 38% the strong, 45% the great (mana: 25%, 30% and 36%). About 6 seconds pass between one and the next.", "All 24 trails were measured from level 11 to 25 and set right: those that died to two monsters went up, such as Metamorphosis, Two Weapons, Greatsword, Fire and Precision, and Plague and Club are less hard to kill."],
+        },
+      },
+      {
         title: { pt: "Drops mais raros", en: "Rarer drops" },
         lines: {
           pt: ["Antes, todo monstro deixava alguma coisa. Agora mais da metade deixa só ouro.", "Equipamento cai metade do que caía. Materiais, produtos, poções e troféus, cerca de um terço.", "Itens de missão também ficaram mais difíceis de achar.", "Chefes, chaves e couro tirado à mão continuam iguais. Monstro raro ainda deixa o melhor que tem."],

@@ -16,7 +16,7 @@ import { shotCost } from "../battle/might";
 import { NEWS } from "../content/news";
 import { ItemsTab } from "./ItemsTab";
 import { ELEMENT_NAMES, elementTips } from "../combat/elements";
-import { getZoneAt, getZoneName, potionWait } from "../helpers";
+import { getZoneAt, getZoneName, potionGives, potionWait } from "../helpers";
 import { PixelText } from "../art/pixelSvg";
 import { FOLLOW_CONTRACT, FOLLOW_OFF, followed } from "../adventure/guide";
 import { QUESTS, STORY_TITLE, isFor, npcName, questGold, questParts, questStatus, questXp, rewardItems, type QuestDef } from "../adventure/story";
@@ -82,8 +82,8 @@ const itemStats = (item: ItemDef, player: PlayerState, lang: Lang) =>
     item.thorns ? `${lang === "pt" ? "Espinhos" : "Thorns"} ${item.thorns}` : "",
     ...giftLines(player, item, lang),
     item.light ? `${lang === "pt" ? "Luz por" : "Light for"} ${item.light.minutes} min` : "",
-    item.healHp ? `+${item.healHp} HP` : "",
-    item.healMana ? `+${item.healMana} MP` : "",
+    item.healHp ? `+${potionGives(player, item, "healHp")} HP` : "",
+    item.healMana ? `+${potionGives(player, item, "healMana")} MP` : "",
     item.kind === "consumable" && (item.healHp || item.healMana) ? `${lang === "pt" ? "Espera" : "Wait"} ${(potionWait(item) / 1000).toLocaleString(lang === "pt" ? "pt-BR" : "en")} s` : "",
   ]
     .filter(Boolean)

@@ -1,7 +1,7 @@
 import { crawl } from "./travel";
 import { dungeonOf } from "../../game/adventure/crawl";
 import { battleOf, fighting } from "../../game/battle/state";
-import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, potionWait, removeInventoryItem, slotForItem } from "../../game/helpers";
+import { applyEquip, applyUnequip, findInBag, findOwnedItemByQuery, potionGives, potionWait, removeInventoryItem, slotForItem } from "../../game/helpers";
 import { lightMessage, lightUp } from "../../game/player/light";
 import { readBook } from "../../game/player/scribe";
 import { playBlockedSfx, playHealSfx, playSkillUpSfx, playUiSfx } from "../../game/audio/sfx";
@@ -191,8 +191,8 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
     return { ...prev, logs: addLog(prev.logs, "blocked", msg), nextLogId: ctx.logId };
   }
   const nextInv = removeInventoryItem(prev.player.inventory, found.item.id);
-  const nextHp = Math.min(prev.player.maxHp, prev.player.hp + (found.item.healHp ?? 0));
-  const nextMana = Math.min(prev.player.maxMana, prev.player.mana + (found.item.healMana ?? 0));
+  const nextHp = Math.min(prev.player.maxHp, prev.player.hp + potionGives(prev.player, found.item, "healHp"));
+  const nextMana = Math.min(prev.player.maxMana, prev.player.mana + potionGives(prev.player, found.item, "healMana"));
   const nextPlayer: PlayerState = {
     ...prev.player,
     hp: nextHp,
@@ -201,11 +201,11 @@ export function useItem(ctx: ActionContext, action: ActionOf<"use_item">): GameS
   };
   const iName = curLang === "pt" ? found.item.namePt : found.item.name;
   if (found.item.healHp) {
-    pushFx(prev.player.x, prev.player.y, String(found.item.healHp), "#16a34a", "heal");
+    pushFx(prev.player.x, prev.player.y, String(potionGives(prev.player, found.item, "healHp")), "#16a34a", "heal");
     pushCombatFx("heal_sparkles", prev.player.x, prev.player.y, prev.player.x, prev.player.y);
   }
   if (found.item.healMana) {
-    pushFx(prev.player.x, prev.player.y, `+${found.item.healMana} MP`, "#0284c7");
+    pushFx(prev.player.x, prev.player.y, `+${potionGives(prev.player, found.item, "healMana")} MP`, "#0284c7");
   }
   const logs = addLog(
     prev.logs,
