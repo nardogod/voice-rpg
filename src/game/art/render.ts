@@ -1,4 +1,5 @@
 import { fleshOf } from "./figures/tones";
+import { skinSprite } from "./skinSheet";
 import { tried } from "./tryOn";
 import { inHand } from "../combat/shieldArm";
 import { SURGES, SURGE_GIVER } from "../content/surges";
@@ -299,12 +300,15 @@ function playerPose(moving: boolean, now: number): Pose {
 }
 
 const bodyOf = (player: PlayerState): Body => ({ ...fleshOf(player), shine: player.shine ?? forgeLevel(player, inHand(player)), hold: player.hold ?? holdLook(player) });
+/** Whoever sits at this screen: the only one a skin can be tried on. */
+let mine: PlayerState | null = null;
 const SWINGS: Pose[] = ["swing0", "swing1", "swing2", "swing3"];
 /** `blow` runs from 0 to 1 while a weapon comes down. */
 function playerSprite(player: PlayerState, moving: boolean, now: number, blow = -1): HTMLCanvasElement {
   const cape = player.cape ?? backOf(player);
   if (cast.on) warm(player.equipment, cape, bodyOf(player));
-  const look = (pose: Pose) => characterSprite(player.equipment, player.facing, pose, cape, bodyOf(player));
+  const skin = cast.on || player !== mine ? null : tried(player);
+  const look = (pose: Pose) => (skin && skinSprite(skin.costume, Boolean(skin.body.girl), player.facing, pose, skin.body.skin)) || characterSprite(player.equipment, player.facing, pose, cape, bodyOf(player));
   if (blow < 0 || blow >= 1) return look(playerPose(moving, now));
   return look(SWINGS[Math.floor(blow * SWINGS.length)]);
 }
@@ -1081,6 +1085,7 @@ export function renderWorld(
   partyIds: string[] = [],
 ): { flashes: SpellFlash[]; fxList: FloatingFx[]; combatFx: CombatFx[] } {
   state = withFriends(state, Date.now());
+  mine = state.player;
   useLens(false, state.player.y);
   showGrim(() => null);
   if (ctx.canvas.width !== VIEW_W * TILE_PX * SHARP) { ctx.canvas.width = VIEW_W * TILE_PX * SHARP; ctx.canvas.height = VIEW_H * TILE_PX * SHARP; }
@@ -1200,7 +1205,7 @@ export function renderWorld(
       if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
     }
     if (rowOf(playerAt.y) === y && formNow(state, wall)) { const { sprite } = heroSprite(state, state.player, playerAt.moving, now); drawStanding(ctx, sprite, playerAt.x * TILE_PX, playerAt.y * TILE_PX - snap(bob(0, playerAt.moving, now) * TILE_PX)); }
-    else if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.hunt ? { ...state.player, afk: true } : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
+    else if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.hunt ? (mine = { ...state.player, afk: true }) : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
   }
 
   for (const { at, light } of [{ at: playerAt, light: state.player.light }, ...peersAt.map(({ peer, at }) => ({ at, light: peer.light }))]) {

@@ -54,8 +54,8 @@ export const NEWS: NewsEntry[] = [
       {
         title: { pt: "Jacinto, na Vila", en: "Jacinto, in the Village" },
         lines: {
-          pt: ["Treze skins, cada uma em versão masculina e feminina, e dez montarias para ver de perto. Cada skin tem peças só dela: coroa de brasas, galhada, bico de médico da praga, papagaio no ombro, caveira com velas negras, cauda de sereia, relógio atrasado nas costas. Ainda não estão à venda."],
-          en: ["Thirteen skins, each for men and for women, and ten mounts to be seen up close. Each skin has pieces of its own: a crown of embers, antlers, the beak of a plague doctor, a parrot on the shoulder, a skull with black candles, a tail from the deep, a late watch on the back. Not for sale yet."],
+          pt: ["Treze skins, cada uma em versão masculina e feminina, e dez montarias para ver de perto. Cada skin tem peças só dela: coroa de brasas, galhada, bico de médico da praga, papagaio no ombro, caveira com velas negras, cauda de sereia, relógio atrasado nas costas. Ainda não estão à venda.", "As skins agora também existem no visual 2D, e a sereia e o tritão ficaram menores."],
+          en: ["Thirteen skins, each for men and for women, and ten mounts to be seen up close. Each skin has pieces of its own: a crown of embers, antlers, the beak of a plague doctor, a parrot on the shoulder, a skull with black candles, a tail from the deep, a late watch on the back. Not for sale yet.", "The skins now exist in the 2D look too, and the mermaid and the merman are smaller."],
         },
       },
       {

@@ -51,7 +51,7 @@ function tailOf(girl: boolean): Piece[] {
   ];
 }
 
-export interface Costume { pieces: (girl: boolean) => Piece[]; cloak?: string; /** Her cloak, where it is of another colour. */ herCloak?: string; /** Bones that are folded away: whoever has a tail has no use for legs. */ folds?: string[]; /** Eyes of this colour, for the women whose face shows. */ eyes?: string }
+export interface Costume { pieces: (girl: boolean) => Piece[]; cloak?: string; /** Her cloak, where it is of another colour. */ herCloak?: string; /** Bones that are folded away: whoever has a tail has no use for legs. */ folds?: string[]; /** How tall, beside anybody else: crowns and tails take room of their own. */ size?: number; /** Eyes of this colour, for the women whose face shows. */ eyes?: string }
 /** Large eyes with a light in them, lashes and a little colour in the cheeks, over the stern face of the model. */
 export const sweetFace = (color: string): Piece[] => [
   carve("head", `sweet${color}`, () => [...both((s): Lumps => [
@@ -141,7 +141,7 @@ export const COSTUMES: Record<string, Costume> = {
     carve("chest", "lichSouls", () => [[-0.86, 0.6, 0.1], [0.92, 0.75, -0.12]].flatMap(([x, y, z]): Lumps => [[ball(0.1, 1), "#c89aff", 0, x, y, z], [cone(0.08, 0.26, 6), "#8a4ae0", 0, x, y + 0.16, z - 0.03, -0.2]]), true),
   ] },
   // What sings at the bottom, where the light is made by hand: a mermaid, or a merman.
-  skin_abyss: { cloak: "#1a3a5a", herCloak: "#e8c4f4", folds: ["upperlegl", "upperlegr"], eyes: "#2ac8d8", pieces: (girl) => [
+  skin_abyss: { size: 0.8, cloak: "#1a3a5a", herCloak: "#e8c4f4", folds: ["upperlegl", "upperlegr"], eyes: "#2ac8d8", pieces: (girl) => [
     ...tailOf(girl),
     ...(girl ? [
       carve("chest", "abyssPearls", () => [...both((side): Lumps => [[ball(0.17, 1), "#ffc4e4", 0, side * 0.16, 0.16, 0.42, 0, side * 0.3, 0, 1, 0.95, 0.5], ...[-1, 0, 1].map((k): Lump => [box(0.022, 0.24, 0.03), "#ff9ec8", 0, side * 0.16 + k * 0.075, 0.17, 0.5, -0.15, 0, k * -0.35]), [ball(0.16, 1), "#a8ecf4", 0, side * 0.47, 0.44, 0, 0, 0, side * -0.4, 1.25, 0.5, 1.2], [ball(0.12, 1), "#ffe4f4", 0, side * 0.49, 0.5, 0, 0, 0, side * -0.4, 1.2, 0.5, 1.1]]), ...Array.from({ length: 9 }, (_, i): Lump => { const a = (i - 4) * 0.3; return [ball(0.042 + (i === 4 ? 0.03 : 0), 1), "#ffffff", 0, Math.sin(a) * 0.36, 0.42 - Math.cos(a) * 0.1, Math.cos(a) * 0.36 + 0.06]; })]),
@@ -161,7 +161,7 @@ export const COSTUMES: Record<string, Costume> = {
       carve("chest", "abyssShells", () => both((side) => [...[0, 1, 2, 3].map((i): Lump => [cone(0.12, 0.46 - Math.abs(i - 1.5) * 0.08, 5), i % 2 ? "#d8c4f0" : "#f4e8ff", 0, side * (0.46 + i * 0.07), 0.5 - i * 0.05, -0.12 + i * 0.09, 0.3 - i * 0.2, 0, side * (-0.7 - i * 0.18), 1, 1, 0.55]), [ball(0.08, 1), "#ffffff", 0, side * 0.42, 0.42, 0.24]])),
       carve("head", "abyssFins", () => both((side) => [0, 1, 2].map((i): Lump => [cone(0.13, 0.5 - i * 0.09, 4), ["#36bcc0", "#5a7ae0", "#8a5ae0"][i], 0, side * (0.66 - i * 0.02), 0.6 - i * 0.17, -0.1 - i * 0.04, -0.3, 0, side * (-1.05 - i * 0.3), 1, 1, 0.24]))),
       // Coral that grew into a crown, and a beard of weed.
-      carve("head", "abyssCoral", () => [[new THREE.SphereGeometry(0.6, 14, 8, 0, Math.PI * 2, 0, 1.45), "#1f5a6a", 0, 0, 0.5, -0.06, -0.3], [ring(0.56, 0.06), "#e8d8a8", 0, 0, 0.8, -0.02, 1.5], ...round(7, (a, i): Lump => [rod(0.03, 0.065, 0.42 + (i % 2) * 0.2, 6), i % 2 ? "#ff7a8a" : "#ff9a8a", 0, Math.sin(a) * 0.55, 1.03 + (i % 2) * 0.08, Math.cos(a) * 0.55 - 0.02, Math.cos(a) * 0.35, 0, Math.sin(a) * -0.35]), ...round(7, (a, i): Lump => [rod(0.022, 0.04, 0.26, 5), "#ffb8a8", 0, Math.sin(a + 0.12) * 0.66, 1.16 + (i % 2) * 0.12, Math.cos(a + 0.12) * 0.66 - 0.02, Math.cos(a) * 0.2, 0, Math.sin(a) * -1])]),
+      carve("head", "abyssCoral", () => [...Array.from({ length: 13 }, (_, i): Lump => { const a = i * 2.4, r = Math.sqrt(i / 13) * 0.5; return [ball(0.2, 1), i % 2 ? "#2a7484" : "#1f5f70", 0, Math.sin(a) * r, 1.02 - r * r * 0.75, Math.cos(a) * r - 0.06, 0.2, a, 0, 1.1, 0.75, 1.1]; }), [new THREE.SphereGeometry(0.6, 14, 8, 0, Math.PI * 2, 0, 1.45), "#1f5a6a", 0, 0, 0.5, -0.06, -0.3], [ring(0.56, 0.06), "#e8d8a8", 0, 0, 0.8, -0.02, 1.5], ...round(7, (a, i): Lump => [rod(0.03, 0.065, 0.42 + (i % 2) * 0.2, 6), i % 2 ? "#ff7a8a" : "#ff9a8a", 0, Math.sin(a) * 0.55, 1.03 + (i % 2) * 0.08, Math.cos(a) * 0.55 - 0.02, Math.cos(a) * 0.35, 0, Math.sin(a) * -0.35]), ...round(7, (a, i): Lump => [rod(0.022, 0.04, 0.26, 5), "#ffb8a8", 0, Math.sin(a + 0.12) * 0.66, 1.16 + (i % 2) * 0.12, Math.cos(a + 0.12) * 0.66 - 0.02, Math.cos(a) * 0.2, 0, Math.sin(a) * -1])]),
       carve("head", "abyssBeard", () => [...Array.from({ length: 5 }, (_, i): Lumps => [0, 1, 2].map((k): Lump => [ball(0.13 - k * 0.025, 1), ["#1f5a6a", "#2a7a80", "#36a898"][k], 0, (i - 2) * 0.13 + Math.sin(k + i) * 0.03, 0.12 - k * 0.19 - (i === 2 ? 0.08 : 0), 0.45 - Math.abs(i - 2) * 0.04, 0, 0, 0, 0.9, 1.35, 0.7])).flat(), ...both((side): Lumps => [[cone(0.075, 0.34, 5), "#2a7a80", 0, side * 0.17, 0.24, 0.55, 0, 0, side * 1.9]])]),
       carve("head", "abyssPearl", () => [[ball(0.1, 1), "#8af4ff", 0, 0, 0.8, 0.57]], true),
     ]),

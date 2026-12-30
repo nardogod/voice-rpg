@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { CELL, POSES, sheetName } from "../src/game/art/skinSheet";
 import { createInitialState } from "./kitted.ts";
 import { TONES, fleshOf, toneOf } from "../src/game/art/figures/tones.ts";
 import { peerToPlayerState, presenceFromPlayer } from "../src/game/online/multiplayer.ts";
@@ -32,5 +34,8 @@ const fees = new Map(RECIPES.map((row) => [row.itemId, row.gold / row.qty]));
 const found = Object.values(ITEMS).filter((item) => GEAR.has(item.kind) && item.value > 50 && !fees.has(item.id) && !["wand_of_decay", "necrotic_rod"].includes(item.id) && !/^(steel|tanned|arcane)_/.test(item.id));
 check(found.length > 20 && found.every((item) => sellPrice(item) === Math.floor(item.value * 0.6)), "what is found and cannot be made sells for more", found.filter((item) => sellPrice(item) !== Math.floor(item.value * 0.6)).map(({ id }) => id));
 check([...fees].every(([id, fee]) => sellPrice(ITEMS[id]) <= Math.max(1, fee)), "and nobody makes gold out of the workshop", [...fees].filter(([id, fee]) => sellPrice(ITEMS[id]) > fee).map(([id]) => id));
+const sheet = (file: string) => { try { const png = readFileSync(new URL(`../public/skins/${file}.png`, import.meta.url)); return [png.readUInt32BE(16), png.readUInt32BE(20)].join("x"); } catch { return "none"; } };
+const drawn = SKINS.flatMap(({ id }) => [true, false].map((girl) => sheetName(id, girl))).flatMap((name) => [name, `${name}_skin`]);
+check(drawn.every((name) => sheet(name) === `${CELL * POSES.length}x${CELL * 3}`), "every skin has its sheets for the drawn world", drawn.filter((name) => sheet(name) !== `${CELL * POSES.length}x${CELL * 3}`));
 if (failed > 0) { console.error(`\n${failed} look tests failed`); process.exit(1); }
 console.log("\nAll look tests passed");

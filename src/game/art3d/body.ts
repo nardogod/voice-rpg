@@ -371,14 +371,8 @@ export class Body3 {
       // Leaning into the current, with a wave that starts at the hips and ends in the fluke.
       this.glide += (Math.min(1, this.pace / 2.2) - this.glide) * Math.min(1, dt * 5);
       this.stroke += dt * (2.2 + this.glide * 5.2);
-      high += 0.16 + this.glide * 0.1 + Math.sin(this.age * 1.9) * 0.05;
-      inner.rotation.x = this.glide * 0.34;
-      inner.rotation.z = Math.sin(this.stroke * 0.5) * 0.035;
-      for (const { mesh, sway, at } of this.tail) {
-        const wave = Math.sin(this.stroke - sway * 0.75) * (0.035 + this.glide * 0.05) * sway;
-        mesh.position.set(at[0] + wave - this.glide * sway * 0.11, at[1] + this.glide * sway * 0.055, at[2] - this.glide * sway * 0.18);
-        mesh.rotation.y = wave * 0.9;
-      }
+      high += 0.07 + this.glide * 0.06 + Math.sin(this.age * 1.9) * 0.035;
+      this.swim();
     }
     if ((plan.gait && plan.gait !== "swim") || !this.clip("strike")) { const lunge = Math.sin(Math.min(1, this.blow) * Math.PI); inner.rotation.x = lunge * 0.42; inner.position.z = lunge * 0.25; }
     // The whole body goes behind the shield: it leans back, throws itself forward, and stops against whoever is there.
@@ -395,9 +389,21 @@ export class Body3 {
     this.wear(act.flash, act.gold, act.alpha);
   }
 
+  /** Puts the tail where the stroke has it. */
+  private swim(): void {
+    this.inner.rotation.x = this.glide * 0.34;
+    this.inner.rotation.z = Math.sin(this.stroke * 0.5) * 0.035;
+    for (const { mesh, sway, at } of this.tail) {
+      const wave = Math.sin(this.stroke - sway * 0.75) * (0.035 + this.glide * 0.05) * sway;
+      mesh.position.set(at[0] + wave - this.glide * sway * 0.11, at[1] + this.glide * sway * 0.055, at[2] - this.glide * sway * 0.18);
+      mesh.rotation.y = wave * 0.9;
+    }
+  }
+
   /** Holds still at one moment of a move, for a picture. */
-  pose(move: "idle" | "strike", at: number, face: number): void {
-    const name = this.clip(move);
+  pose(move: "idle" | "strike" | "walk", at: number, face: number): void {
+    const swims = this.plan.gait === "swim";
+    const name = this.clip(swims && move === "walk" ? "idle" : move);
     const act = name ? this.acts.get(name) : undefined;
     this.mixer?.stopAllAction();
     if (act) { act.reset().setEffectiveWeight(1).play(); act.time = act.getClip().duration * Math.min(0.98, at); }
@@ -406,6 +412,7 @@ export class Body3 {
     const lunge = !act && move === "strike" ? Math.sin(at * Math.PI) : 0;
     this.inner.position.set(0, (this.plan.lift ?? 0) + this.rise, lunge * 0.25);
     this.inner.rotation.x = lunge * 0.42;
+    if (swims) { this.glide = move === "walk" ? 0.7 : 0; this.stroke = at * Math.PI * 2; this.swim(); }
     this.group.rotation.y = face;
     this.shade.visible = false;
     this.wear(0, false, 1);

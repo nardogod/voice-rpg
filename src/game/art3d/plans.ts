@@ -175,6 +175,7 @@ export function dressPlan(gear: EquipmentState, body: Body, worn: number, ghost?
   const borrow = headwear === "hat" && model !== "mage" ? pointed(h) : headwear === "helmet" && model !== "knight" ? helm(h.primary, h.secondary) : headwear === "hood" && model !== "hooded" ? { model: "hooded", part: "Rogue_Head_Hooded", dye: { "1,1": h.primary, "1,0": hair, ...(dye["0,0"] ? { "0,0": dye["0,0"] } : {}) } } : undefined;
   const shows = [headwear === "hat" && model === "mage" ? "Hat" : headwear === "helmet" && model === "knight" ? "Helmet" : "", cloak ? "Cape" : ""].filter(Boolean).join("|");
   const plan: Plan = { key, model, tall: body.girl ? 1.48 : 1.55, shows: shows ? new RegExp(shows) : undefined, dye, pieces, bash: hold === "shield", attack: hold === "shield" ? "Block" : hold === "great" ? "2H_Melee_Attack_Chop" : swingOf(gear.weapon), ghost, borrow, headless: borrow?.part === "Rogue_Head_Hooded", broad: model === "knight" ? 1.04 : body.girl ? 0.94 : 1 };
+  if (special) plan.tall *= special.size ?? 0.93;
   if (special?.folds) plan.gait = "swim";
   if (special?.folds) plan.bones = Object.fromEntries(special.folds.map((bone) => [bone, 0.01]));
   heroes.set(key, plan);
