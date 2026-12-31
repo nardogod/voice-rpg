@@ -1,8 +1,9 @@
 import * as THREE from "three";
-import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W, hasSky, isDeep, isRoom, isTurned, sheetOf, zoneAt } from "../content/data";
+import { GROUND_GRID, TILE_GRID, VIEW_H, VIEW_W, at, hasSky, isDeep, isRoom, isTurned, sheetOf, zoneAt } from "../content/data";
 import { rockTheme } from "../art/figures/scene";
 import { hash } from "../art/pixelArt";
 import { isCrystal } from "../art/props";
+import { PEAKS } from "../content/tombs";
 import type { TileType } from "../types";
 import * as build from "./buildings";
 import { EARTH, GLOW, MODEL, PAINT, ROCK, finish, liquid, plant } from "./materials";
@@ -249,6 +250,7 @@ export function* parcelInSteps(col: number, row: number): Generator<void, Parcel
     else if (t === "smithy") { puts.push({ name: "k_smith", x, z: y - 0.9, size: 2.9, turn: -0.25 }, { name: "k_rack", x: x + 1.9, z: y + 0.1, size: 4, turn: -0.4 }); shine.push({ x: x - 0.4, y: 0.9, z: y + 0.6, size: 1.7, power: 0.8 }); smokes.push({ x: x - 0.7, y: 3.1, z: y - 1.2 }); }
     else if (t === "barn") puts.push({ name: "k_lumbermill", x, z: y - 1.1, size: 2.5, turn: 0.3 }, { name: "hay", x: x + 2.1, z: y + 0.1, size: 3.6 }, { name: "k_barrow", x: x - 2.1, z: y + 0.1, size: 3.2, turn: 0.6 });
     else if (t === "mill") puts.push({ name: "k_windmill", x, z: y - 0.5, size: 2.9, turn: 0.3 }, { name: "k_sack", x: x + 1.5, z: y + 0.3, size: 3.4 }, { name: "k_sack", x: x + 1.8, z: y + 0.05, size: 3.4, turn: 1.2 });
+    else if (t === "statue" && zone === "necropolis") { const { shape, glow } = relicOf(zone, 0)!; built.push({ shape, x, y: 0, z: y, size: 1.25 }); if (glow) glows.push({ shape: glow, x, y: 0, z: y, size: 1.25 }); }
     else if (t === "statue") built.push({ shape: grim ? old.mourner() : build.statue(), x, y: 0, z: y });
     else if (t === "lamp") { built.push({ shape: grim ? old.ironLamp() : build.lampPost(), x, y: 0, z: y }); glows.push({ shape: grim ? old.LAMP_FIRE : build.LIGHTS.lamp, x, y: 0, z: y }); if (grim) shine.push({ x, y: old.LAMP_HIGH, z: y + 0.2, size: 2.1, power: 0.8 }); }
     else if (t === "crates") {
@@ -281,6 +283,8 @@ export function* parcelInSteps(col: number, row: number): Generator<void, Parcel
     }
   }
   yield;
+  // The pyramids are too large for a tile: each stands on its block of rock, and belongs to the parcel its middle is in.
+  for (const { x, y, w, deep, tall } of PEAKS) { const spot = at("necropolis", x, y); const mid = { x: spot.x + (w - 1) / 2, y: spot.y + (deep - 1) / 2 }; if (mid.x >= left && mid.x < left + VIEW_W && mid.y >= top && mid.y < top + VIEW_H) built.push({ shape: build.pyramid(w, deep, tall), x: mid.x, y: 0, z: mid.y }); }
   const shape = plant(built, wet ? weather : grim ? sunbaked : undefined);
   if (shape) { owned.push(shape); const m = new THREE.Mesh(shape, PAINT); m.castShadow = m.receiveShadow = true; group.add(m); }
   const lit: THREE.Mesh[] = [];

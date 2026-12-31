@@ -3,6 +3,7 @@ import { REALMS } from "./realms";
 import type { IsleId, Lang, MaterialId } from "../types";
 import { at, turnSpot, type PlaceId } from "./atlas";
 import { DELVE_MAPS, DELVES } from "./delves";
+import { DEVICES, TOMBS, TOMB_FLOORS, TOMB_IDS, TOMB_MOUTHS, TOMB_WRITINGS, writingSpot, type DeviceDef, type TombDoor } from "./tombs";
 import { caveLordOf } from "./caveLords";
 
 /**
@@ -14,7 +15,7 @@ import { caveLordOf } from "./caveLords";
  * Ruins: four altars, each waiting for what a dead person loved. The graves above tell what that was.
  */
 type Text = Record<Lang, string>;
-export type MysteryId = "pyramid" | "ruins" | "sanctum" | "reef";
+export type MysteryId = "pyramid" | "ruins" | "sanctum" | "reef" | TombDoor;
 interface Spot { id: string; x: number; y: number; name: Text }
 export interface Lever extends Spot { kind: "lever"; rusty?: boolean }
 export interface Altar extends Spot { kind: "altar"; wants: MaterialId }
@@ -29,7 +30,9 @@ export interface Waystone extends Spot { kind: "stone"; isle: IsleId }
 export interface Rift extends Spot { kind: "rift" }
 /** A chest at the bottom of a cave: the plain ones fill up again by themselves, the great one when its owner falls again (adventure/coffers.ts). */
 export interface Coffer extends Spot { kind: "coffer"; cave: string; great: boolean }
-export type Thing = Lever | Altar | Writing | Hoard | Brazier | Bell | Slab | Waystone | Rift | Coffer;
+/** Something far from the Necropolis that opens one of its doors: a mirror, a sluice, a nest, the scales (tombs.ts). */
+export interface Device extends Spot { kind: "device"; what: DeviceDef["what"]; verb: Text }
+export type Thing = Device | Lever | Altar | Writing | Hoard | Brazier | Bell | Slab | Waystone | Rift | Coffer;
 
 const text = (pt: string, en: string): Text => ({ pt, en });
 const lever = (id: string, spot: [PlaceId, number, number], pt: string, en: string, rusty = false): Lever => ({ kind: "lever", id, ...at(...spot), name: text(pt, en), ...(rusty ? { rusty } : {}) });
@@ -151,7 +154,11 @@ export const WAYSTONES: Waystone[] = [
 const throne = at("citadel", 16, 5);
 export const RIFTS: Rift[] = [throne, turnSpot(throne.x, throne.y)].map((spot, i) => ({ kind: "rift", id: `rift_${i}`, ...spot, name: text("Trono Virado", "Turned Throne") }));
 
+const chestOf = (id: "queens" | "scarabs"): [number, number] => { const [x, y] = TOMB_FLOORS[id].great!; return [x + 4, y]; };
+export const TOMB_HOARDS = { queens: chestOf("queens"), scarabs: chestOf("scarabs") };
 const HOARDS: Hoard[] = [
+  { kind: "hoard", id: "hoard_queens", mystery: "queens", ...at("queens", ...TOMB_HOARDS.queens), name: text("Dote das Rainhas", "The Queens' Dowry") },
+  { kind: "hoard", id: "hoard_scarabs", mystery: "scarabs", ...at("scarabs", ...TOMB_HOARDS.scarabs), name: text("Ninho da Noite", "Nest of the Night") },
   { kind: "hoard", id: "hoard_pyramid", mystery: "pyramid", ...at("pyramid3", 16, 5), name: text("Tesouro do Touro", "The Bull's Hoard") },
   { kind: "hoard", id: "hoard_ruins", mystery: "ruins", ...at("ruins2", 16, 5), name: text("Herança dos Quatro", "Legacy of the Four") },
 ];
@@ -159,6 +166,8 @@ const HOARDS: Hoard[] = [
 /** Once for each character. The bull has to be beaten before anybody touches his gold. */
 export const REWARDS: Partial<Record<MysteryId, { gold: number; xp: number; items: Record<string, number>; guard?: string }>> = {
   pyramid: { gold: 1500, xp: 1800, items: { bull_amulet: 1, strong_health_potion: 3 }, guard: "bull_king" },
+  queens: { gold: 9000, xp: 12000, items: { three_queens: 1, great_health_potion: 5 }, guard: "first_queen" },
+  scarabs: { gold: 9000, xp: 12000, items: { night_scarab: 1, great_mana_potion: 5 }, guard: "night_pusher" },
   ruins: { gold: 1200, xp: 1500, items: { four_ring: 1, strong_mana_potion: 3 } },
 };
 
@@ -167,10 +176,24 @@ export const COFFERS: Coffer[] = DELVES.flatMap(({ id }) => ([2, 3] as const).fl
   return DELVE_MAPS[place].flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "R" ? [{ x, y }] : []))).map((spot, i): Coffer => ({ kind: "coffer", id: `coffer_${place}_${i + 1}`, cave: id, great: floor === 3, ...at(place, spot.x, spot.y), name: floor === 3 ? text(`Baú Lendário: ${caveLordOf(id).names[0]}`, `Legendary Chest: ${caveLordOf(id).names[1]}`) : text("Baú da Caverna", "Cave Chest") }));
 }));
 
+// The Necropolis is full of them: whoever built it expected to need the money. The great ones lie by the four thrones.
+COFFERS.push(...TOMB_IDS.flatMap((place) => {
+  const { chests, great } = TOMB_FLOORS[place];
+  return [...chests.map((spot, i): Coffer => ({ kind: "coffer", id: `coffer_${place}_${i + 1}`, cave: TOMBS[place].zone, great: false, ...at(place, ...spot), name: text("Baú Funerário", "Burial Chest") })),
+    ...(great ? [{ kind: "coffer", id: `coffer_${place}_9`, cave: TOMBS[place].zone, great: true, ...at(place, ...great), name: text("Baú Lendário", "Legendary Chest") } satisfies Coffer] : [])];
+}));
+const sluiceAt = (() => { const y = DELVE_MAPS.cistern3.findIndex((row) => row.includes("l")); return at("cistern3", DELVE_MAPS.cistern3[y].indexOf("l"), y); })();
+export const FAR_THINGS: Device[] = DEVICES.map(({ id, what, place, x, y, name, verb }) => ({ kind: "device", id, what, verb, name, ...(what === "sluice" ? sluiceAt : at(place, x, y)) }));
+const TOMB_WALLS: Writing[] = TOMB_WRITINGS.map(({ id, place, name, text: words }) => writing(id, [place, ...writingSpot(place)], name, words));
+
 /** Stone doors, and the mystery that opens each. */
 export const STONE_DOORS: { x: number; y: number; mystery: MysteryId }[] = [
   { ...at("pyramid2", 13, 11), mystery: "pyramid" },
   { ...at("ruins1", 12, 11), mystery: "ruins" },
+  { ...at("tomb", ...TOMB_FLOORS.tomb.doors[0]), mystery: "light" },
+  { ...at("tombdn1", ...TOMB_FLOORS.tombdn1.doors[0]), mystery: "water" },
+  { ...at("tombdn2", ...TOMB_FLOORS.tombdn2.doors[0]), mystery: "scale" },
+  ...TOMB_MOUTHS.filter(({ door }) => door).map(({ to, x, y }) => ({ ...at("necropolis", x, y + 2), mystery: to as "queens" | "scarabs" })),
 ];
 
-export const THINGS: Thing[] = [...LEVERS, ...ALTARS, ...WRITINGS, ...HOARDS, ...BRAZIERS, ...BELLS, ...SLABS, ...WAYSTONES, ...RIFTS, ...COFFERS];
+export const THINGS: Thing[] = [...LEVERS, ...ALTARS, ...WRITINGS, ...HOARDS, ...BRAZIERS, ...BELLS, ...SLABS, ...WAYSTONES, ...RIFTS, ...COFFERS, ...FAR_THINGS, ...TOMB_WALLS];

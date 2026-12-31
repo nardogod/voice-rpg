@@ -1,5 +1,7 @@
 import { REALM_IDS } from "../content/realms";
-import { BELLS, BELL_CALL, BRAZIERS, KING, KING_LISTENS, LIT_AT_FIRST, NAME_PIECES, RIFTS, SLABS, WAYSTONES, ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, REWARDS, STONE_DOORS, THINGS, type MysteryId, type Thing } from "../content/mysteries";
+import { FAR_THINGS, BELLS, BELL_CALL, BRAZIERS, KING, KING_LISTENS, LIT_AT_FIRST, NAME_PIECES, RIFTS, SLABS, WAYSTONES, ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, REWARDS, STONE_DOORS, THINGS, type MysteryId, type Thing } from "../content/mysteries";
+import { MIRRORS, SWARM, TOMB_DOOR_NAMES, type TombDoor } from "../content/tombs";
+import { NAME_ALONE } from "../content/tombs";
 import { PLACES } from "../content/places";
 import { CASES } from "../content/cases";
 import { ITEMS, MONSTERS, isTurned, turnSpot, zoneAt } from "../content/data";
@@ -13,7 +15,7 @@ import type { GameState, Lang, MaterialId, PlayerState, ZoneId } from "../types"
 /** The rules of the mysteries in content/mysteries.ts: pure steps from one player to the next. */
 export interface Touch { ok: boolean; player: PlayerState; message: string; /** Something opened. */ solved?: boolean }
 
-const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", "seen:homeport", ...REALM_IDS.map((id) => `seen:${id}_port`), ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`), ...CASES.map(({ id }) => `case:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "writing" ? [`read:${thing.id}`] : []))]);
+const KNOWN = new Set([...LEVERS.map(({ id }) => `pull:${id}`), ...ALTARS.map(({ id }) => `gave:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "hoard" ? [thing.id] : thing.kind === "device" ? [`far:${thing.id}`] : [])), "open:pyramid", "open:sanctum", "open:reef", "name:spoken", "seen:mirage", "seen:greyport", "seen:lastport", "seen:homeport", ...REALM_IDS.map((id) => `seen:${id}_port`), ...BRAZIERS.map(({ n }) => `turned:${n}`), ...SLABS.map(({ piece }) => `name:${piece}`), ...WAYSTONES.map(({ isle }) => `way:${isle}`), ...CASES.map(({ id }) => `case:${id}`), ...THINGS.flatMap((thing) => (thing.kind === "writing" ? [`read:${thing.id}`] : []))]);
 const PLACE = /^place:[a-z_]+$/;
 const RUNG = /^rung:[0-2]{1,4}$/;
 export const sanitizeSecrets = (raw: unknown): string[] => (Array.isArray(raw) ? [...new Set(raw.map(String))].filter((secret) => KNOWN.has(secret) || RUNG.test(secret) || (PLACE.test(secret) && Object.hasOwn(PLACES, secret.slice(6)))) : []);
@@ -26,7 +28,29 @@ const spots = new Map(THINGS.map((thing) => [`${thing.x},${thing.y}`, thing]));
 export const thingAt = (x: number, y: number): Thing | null => spots.get(`${x},${y}`) ?? null;
 export const thingBeside = (player: PlayerState): Thing | null => [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => thingAt(player.x + dx, player.y + dy)).find((thing) => thing !== null) ?? null;
 
-export const isSolved = (player: PlayerState, mystery: MysteryId): boolean => (mystery === "ruins" ? ALTARS.every(({ id }) => knows(player, `gave:${id}`)) : knows(player, `open:${mystery}`));
+/** How far somebody is with a door of the Necropolis: done, out of how many. */
+export function doorTally(player: PlayerState, door: TombDoor): [done: number, need: number] {
+  if (door === "light") return [MIRRORS.filter((id) => knows(player, `far:${id}`)).length, MIRRORS.length];
+  if (door === "water") return [knows(player, "far:sluice") ? 1 : 0, 1];
+  if (door === "scale") return [knows(player, "far:scale") ? 1 : 0, 1];
+  if (door === "queens") return [ALTARS.filter(({ id }) => knows(player, `gave:${id}`)).length, ALTARS.length];
+  return [Math.min(SWARM.need, SWARM.kinds.reduce((sum, id) => sum + (player.progress.kills[id] ?? 0), 0)), SWARM.need];
+}
+const isTombDoor = (mystery: MysteryId): mystery is TombDoor => mystery in TOMB_DOOR_NAMES;
+/** What a shut door of the Necropolis is waiting for. It is always something done elsewhere. */
+export function doorTale(player: PlayerState, door: TombDoor, lang: Lang): string {
+  const pt = lang === "pt";
+  const [done, need] = doorTally(player, door);
+  const tale: Record<TombDoor, [string, string]> = {
+    light: ["vire os três Espelhos do Sol: no Cânion Vermelho, no Oásis das Tendas e nas Ruínas Caladas", "turn the three Sun Mirrors: in the Red Canyon, at the Oasis and in the Hushed Ruins"],
+    water: ["abra a Comporta Antiga, no andar 3 da Cisterna dos Espelhos, embaixo do Oásis", "open the Ancient Sluice, on floor 3 of the Cistern of Mirrors, under the Oasis"],
+    scale: ["pese o coração do Faraó (3º andar da Grande Pirâmide) contra uma pluma do Lago das Garças, na balança desta sala", "weigh the heart of the Pharaoh (3rd floor of the Great Pyramid) against a feather from Heron Lake, on the scales in this hall"],
+    queens: ["acenda os quatro altares da cripta das Ruínas Caladas: Betina costurou as mortalhas delas", "light the four altars in the crypt of the Hushed Ruins: Betina sewed their shrouds"],
+    scarabs: ["derrube cem escaravelhos dourados ou negros, dentro da Grande Pirâmide", "fell a hundred gilded or black scarabs, inside the Great Pyramid"],
+  };
+  return `${TOMB_DOOR_NAMES[door][lang]}: ${tale[door][pt ? 0 : 1]}${need > 1 ? ` (${done}/${need})` : ""}.`;
+}
+export const isSolved = (player: PlayerState, mystery: MysteryId): boolean => (isTombDoor(mystery) ? doorTally(player, mystery)[0] >= doorTally(player, mystery)[1] : mystery === "ruins" ? ALTARS.every(({ id }) => knows(player, `gave:${id}`)) : knows(player, `open:${mystery}`));
 /** Pieces of the king's name read so far, in the order of the name. */
 export const nameRead = (player: PlayerState): string[] => NAME_PIECES.filter((piece) => knows(player, `name:${piece}`));
 export const worldTurns = (player: PlayerState): boolean => knows(player, "name:spoken");
@@ -42,7 +66,13 @@ export const INSIGHT = 1.5;
 export const insight = (player: PlayerState): number => { const mystery = KEPT[zoneAt(player.x, player.y)]; return mystery && isSolved(player, mystery) ? INSIGHT : 1; };
 export function stoneDoorOpen(player: PlayerState, x: number, y: number): boolean {
   const door = STONE_DOORS.find((entry) => entry.x === x && entry.y === y);
-  return door !== undefined && isSolved(player, door.mystery);
+  // Nobody is ever shut in: whoever was brought to the far side by a friend walks out.
+  return door !== undefined && (isSolved(player, door.mystery) || (isTombDoor(door.mystery) && player.x === x && player.y < y));
+}
+/** The words on a door that stays shut, where it has some. */
+export function doorWords(player: PlayerState, x: number, y: number, lang: Lang): string | null {
+  const door = STONE_DOORS.find((entry) => entry.x === x && entry.y === y);
+  return door && isTombDoor(door.mystery) ? doorTale(player, door.mystery, lang) : null;
 }
 export const hasOil = (player: PlayerState): boolean => player.progress.story[OIL_QUEST] === "done";
 const pulled = (player: PlayerState): string[] => (player.progress.secrets ?? []).filter((secret) => secret.startsWith("pull:")).map((secret) => secret.slice(5));
@@ -55,10 +85,12 @@ export function isSpent(player: PlayerState, thing: Thing): boolean {
   if (thing.kind === "slab") return knows(player, `name:${thing.piece}`);
   if (thing.kind === "stone") return knows(player, `way:${thing.isle}`);
   if (thing.kind === "rift") return worldTurns(player);
+  if (thing.kind === "device") return knows(player, `far:${thing.id}`);
   if (thing.kind === "coffer") return cofferShut(player, thing, Date.now());
   return thing.kind === "hoard" && knows(player, thing.id);
 }
 
+const SAID = { mirror: ["virar espelho", "turn the mirror"], sluice: ["abrir comporta", "open the sluice"], feather: ["pegar pluma", "take the feather"], scale: ["pesar", "weigh"] } as const;
 /** What one sees without touching anything. */
 export function describe(player: PlayerState, thing: Thing, lang: Lang): string {
   const pt = lang === "pt";
@@ -67,6 +99,7 @@ export function describe(player: PlayerState, thing: Thing, lang: Lang): string 
   if (thing.kind === "slab") return `${name}. ${isSpent(player, thing) ? thing.text[lang] : pt ? 'Há letras nela. Diga "ler".' : 'There are letters on it. Say "read".'}`;
   if (thing.kind === "brazier") return isSpent(player, thing) ? (pt ? `${name} aceso.` : `${name}, burning.`) : pt ? `${name} apagado. Diga "acender".` : `${name}, out. Say "light".`;
   if (thing.kind === "coffer") return `${name}. ${cofferWait(player, thing, Date.now(), lang) ?? (pt ? 'Diga "abrir".' : 'Say "open".')}`;
+  if (thing.kind === "device") return isSpent(player, thing) ? (pt ? `${name}. Já está feito.` : `${name}. It is done.`) : pt ? `${name}. Diga "${SAID[thing.what][0]}".` : `${name}. Say "${SAID[thing.what][1]}".`;
   if (thing.kind === "bell") return pt ? `${name}. Diga "tocar".` : `${name}. Say "ring".`;
   if (thing.kind === "stone") return isSpent(player, thing) ? (pt ? `${name}. Ela já conhece você: diga "Via" e o nome da ilha, de qualquer lugar.` : `${name}. It knows you already: say "Via" and the name of the isle, from anywhere.`) : pt ? `${name}. Diga "tocar pedra".` : `${name}. Say "touch the stone".`;
   if (thing.kind === "rift") return isSpent(player, thing) ? (pt ? `${name}. Diga "atravessar".` : `${name}. Say "cross over".`) : pt ? "O trono está virado para a parede. Alguém riscou o nome dele com muita força." : "The throne faces the wall. Somebody scratched out its name with great force.";
@@ -142,6 +175,25 @@ function stir(player: PlayerState, n: number, lang: Lang): Touch {
   return { ok: true, solved: true, player: learn(clean, "open:sanctum"), message: pt ? "Os cinco fogos se erguem juntos. Atrás do poço, uma laje mostra o que tinha escondido." : "The five fires rise together. Behind the pit, a slab shows what it was hiding." };
 }
 
+/** The far ends of the doors of the Necropolis. */
+function work(player: PlayerState, id: string, lang: Lang): Touch {
+  const pt = lang === "pt";
+  const thing = FAR_THINGS.find((entry) => entry.id === id)!;
+  if (isSpent(player, thing)) return { ok: false, player, message: describe(player, thing, lang) };
+  if (thing.what === "scale") {
+    const [heart, feather] = [(player.progress.kills[NAME_ALONE] ?? 0) > 0, knows(player, "far:feather")];
+    if (!heart || !feather) return { ok: false, player, message: [pt ? "Os dois pratos estão vazios." : "Both pans are empty.", ...(heart ? [] : [pt ? "Falta o coração: vença Ankhemar, Só o Nome, no 3º andar." : "The heart is missing: beat Ankhemar, the Name Alone, on the 3rd floor."]), ...(feather ? [] : [pt ? "Falta a pluma: há um ninho na ilhota do Lago das Garças, no Vale." : "The feather is missing: there is a nest on the islet of Heron Lake, in the Vale."])].join(" ") };
+  }
+  const next = learn(player, `far:${id}`);
+  if (thing.what === "mirror") {
+    const [done, need] = doorTally(next, "light");
+    return { ok: true, solved: done === need, player: next, message: done < need ? (pt ? `O espelho gira e solta um risco de luz sobre a areia. ${done} de ${need}.` : `The mirror turns and lets a line of light go over the sand. ${done} of ${need}.`) : pt ? "O terceiro risco encontra os outros dois. Longe, na Grande Pirâmide, a Porta da Luz abriu." : "The third line meets the other two. Far away, in the Great Pyramid, the Door of Light has opened." };
+  }
+  if (thing.what === "sluice") return { ok: true, solved: true, player: next, message: pt ? "A comporta sobe gemendo e a água corre no escuro, na direção do deserto. A Porta da Água, no subsolo da Grande Pirâmide, abriu." : "The sluice rises groaning, and the water runs into the dark, towards the desert. The Door of Water, below the Great Pyramid, has opened." };
+  if (thing.what === "feather") return { ok: true, solved: true, player: next, message: pt ? "Uma pluma branca, leve como desculpa. A garça olha para você e deixa. Ela vai para a Balança do Julgamento, na Pirâmide Invertida." : "A white feather, light as an excuse. The heron looks at you and lets you. It belongs on the Scales of Judgment, in the Inverted Pyramid." };
+  return { ok: true, solved: true, player: next, message: pt ? "O coração desce, para, e sobe: não pesa nada, porque não sobrou nada dentro. A Porta da Pluma abriu. Quem espera lá embaixo ouviu." : "The heart sinks, stops, and rises: it weighs nothing, for nothing was left inside. The Door of the Feather has opened. Whoever waits below has heard." };
+}
+
 function ring(player: PlayerState, tone: number, lang: Lang): Touch {
   const pt = lang === "pt";
   const name = BELLS[tone].name[lang];
@@ -174,6 +226,7 @@ export function touch(player: PlayerState, lang: Lang, how: { material?: Materia
   if (near.kind === "altar") return offer(player, near.id, how.material, lang);
   if (near.kind === "hoard") return openHoard(player, near.mystery, near.id, lang);
   if (near.kind === "coffer") return openCoffer(player, near, Date.now(), Math.random, lang);
+  if (near.kind === "device") return work(player, near.id, lang);
   if (near.kind === "brazier") return stir(player, near.n, lang);
   if (near.kind === "bell") return ring(player, near.tone, lang);
   if (near.kind === "slab") return readSlab(player, near.id, lang);
@@ -199,7 +252,7 @@ export const isNews = (player: PlayerState, thing: Thing): boolean => (thing.kin
 /** What the hand does with it, for a button. */
 export function deedOf(player: PlayerState, thing: Thing, lang: Lang): string {
   const pt = lang === "pt";
-  const [verb, en] = ({ writing: ["Ler", "Read"], slab: ["Ler", "Read"], lever: ["Puxar", "Pull"], altar: ["Olhar", "Look at"], hoard: ["Abrir", "Open"], coffer: ["Abrir", "Open"], brazier: ["Mexer no", "Stir the"], bell: ["Tocar", "Ring"], stone: isSpent(player, thing) ? ["Olhar", "Look at"] : ["Acordar", "Wake"], rift: worldTurns(player) ? ["Atravessar", "Cross"] : ["Olhar", "Look at"] } as const)[thing.kind];
+  const [verb, en] = ({ device: thing.kind === "device" ? [thing.verb.pt, thing.verb.en] : ["Usar", "Use"], writing: ["Ler", "Read"], slab: ["Ler", "Read"], lever: ["Puxar", "Pull"], altar: ["Olhar", "Look at"], hoard: ["Abrir", "Open"], coffer: ["Abrir", "Open"], brazier: ["Mexer no", "Stir the"], bell: ["Tocar", "Ring"], stone: isSpent(player, thing) ? ["Olhar", "Look at"] : ["Acordar", "Wake"], rift: worldTurns(player) ? ["Atravessar", "Cross"] : ["Olhar", "Look at"] } as const)[thing.kind];
   return `${pt ? verb : en}: ${thing.name[lang]}`;
 }
 

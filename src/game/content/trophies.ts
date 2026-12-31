@@ -1,4 +1,5 @@
 import { REALM_BEASTS } from "./realms";
+import { TOMB_BEASTS } from "./tombs";
 import { KIN_OF } from "./depths";
 import type { MaterialId } from "../types";
 
@@ -21,7 +22,7 @@ export function trophyOf(templateId: string): TrophyId | null {
   // An echo leaves what the creature would.
   const own = (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(templateId));
   if (own) return own;
-  const realm = REALM_BEASTS.find(({ id }) => id === templateId);
+  const realm = [...REALM_BEASTS, ...TOMB_BEASTS].find(({ id }) => id === templateId);
   if (realm) return ({ beast: "claw", dragon: "claw", reptile: "venom", vermin: "venom", giant: "horn", humanoid: "gem", undead: "bone" } as const)[realm.type];
   const kind = KIN_OF[templateId] ?? templateId.replace(/^echo_/, "");
   return (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(kind)) ?? null;

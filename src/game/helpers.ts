@@ -6,7 +6,7 @@ import {
   BRANCHES,
   ITEMS, LIGHT_SPELLS,
   MAP_H,
-  depthAt,
+  depthAt, tombAt,
   MAP_W,
   TILE_GRID,
   VOCATIONS,
@@ -18,6 +18,7 @@ import {
   inSight,
   zoneAt,
 } from "./content/data";
+import { TOMBS } from "./content/tombs";
 import { starterLearnedSpells } from "./player/spells";
 import { starterSkills } from "./player/skills";
 import { basicAttackBonus, combatStats, vocationPools } from "./combat/stats";
@@ -177,6 +178,11 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   turned_broken: ["Cidadela do Avesso", "The Turned Citadel"],
   pyramid: ["Pirâmide do Touro", "Bull Pyramid"],
   ruins: ["Ruínas Caladas", "Hushed Ruins"],
+  necropolis: ["Necrópole da Areia Branca", "Necropolis of the White Sand"],
+  tomb: ["Grande Pirâmide", "The Great Pyramid"],
+  undertomb: ["Pirâmide Invertida", "The Inverted Pyramid"],
+  queens: ["Pirâmide das Três Rainhas", "Pyramid of the Three Queens"],
+  scarabs: ["Pirâmide do Enxame", "Pyramid of the Swarm"],
   burrows: ["Tocas dos Vermes", "Worm Burrows"],
   meadows: ["Campos Verdes", "Green Meadows"],
   caves: ["Cavernas dos Anões", "Dwarf Caves"],
@@ -233,6 +239,8 @@ export function getZoneName(zone: ZoneId, lang: Lang): string {
 
 /** The name of a place, and which floor of it when it goes further down. */
 export function placeName(x: number, y: number, lang: Lang): string {
+  const tomb = tombAt(x, y);
+  if (tomb) return TOMBS[tomb].names[lang];
   const depth = depthAt(x, y);
   const name = getZoneName(getZoneAt(x, y), lang);
   return depth > 1 ? `${name}, ${lang === "pt" ? "andar" : "floor"} ${depth}` : name;

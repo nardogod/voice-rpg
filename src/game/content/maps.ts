@@ -1,6 +1,7 @@
 import type { TileType } from "../types";
 import { KEEP_MAPS, type KeepId } from "./keeps";
 import { GROWN, type GrownId } from "./grown";
+import { NECROPOLIS, TOMB_FLOORS, TOMB_IDS, type TombId } from "./tombs";
 import { REALM_MAPS, type RealmPlace } from "./realmLand";
 import { DELVES, DELVE_MAPS, deepen, type DelveId } from "./delves";
 
@@ -872,6 +873,6 @@ function stretch(map: readonly string[]): string[] {
   }
   return out.map((row) => row.join(""));
 }
-const FIRST_DRAWN = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...KEEP_MAPS, ...GROWN, ...REALM_MAPS, ...DELVE_MAPS } as Record<keyof typeof DRAWN | `${KeepId}_keep` | GrownId | RealmPlace | DelveId, string[]>;
+const FIRST_DRAWN = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...KEEP_MAPS, ...GROWN, ...REALM_MAPS, ...DELVE_MAPS, necropolis: NECROPOLIS, ...Object.fromEntries(TOMB_IDS.map((id) => [id, TOMB_FLOORS[id].rows])) } as Record<"necropolis" | TombId | keyof typeof DRAWN | `${KeepId}_keep` | GrownId | RealmPlace | DelveId, string[]>;
 /** The older caves got a way further down: before the end, where their lords sit. */
 export const MAPS = { ...FIRST_DRAWN, ...Object.fromEntries(DELVES.filter(({ first }) => !first).map(({ id }) => [id, deepen(FIRST_DRAWN[id], 0.7)])) };

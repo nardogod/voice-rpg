@@ -1,5 +1,6 @@
 import { loreOf, spell, templatesOf, type Entry } from "./creatures2";
 import { REALMS, blowAt, lifeAt, payAt, type RealmBeast } from "./realms";
+import { TOMB_BEASTS } from "./tombs";
 import type { ZoneId } from "../types";
 
 /** The beasts of the seven realms (realms.ts). Health, blow and pay follow from the level; a lord is worth several. */
@@ -14,6 +15,8 @@ const entry = (realm: string, beast: RealmBeast, boss: boolean): Entry => ({
   wits: beast.wits, weak: beast.weak, resist: beast.resist, magic: spell(...beast.magic), colors: beast.colors, type: beast.type, lore: [...beast.lore], ...(boss ? { boss: true } : {}),
 });
 export const REALM_ENTRIES: Entry[] = REALMS.flatMap(({ id, beasts, boss }) => [...beasts.map((beast) => entry(id, beast, false)), entry(id, boss, true)]);
-export const REALM_MONSTERS = templatesOf(REALM_ENTRIES);
-export const REALM_LORE = loreOf(REALM_ENTRIES);
-export const REALM_LOOK: Record<string, { of: string; size: number; colors: [string, string]; as?: string }> = Object.fromEntries(REALMS.flatMap(({ beasts, boss }) => [...beasts, boss]).map(({ id, of, size, colors, as }) => [id, { of, size, colors, ...(as ? { as } : {}) }]));
+/** The dead of the Necropolis (tombs.ts) follow the same measure. */
+const TOMB_ENTRIES: Entry[] = TOMB_BEASTS.map(({ id, names, level, zone, wits, weak, resist, magic, colors, type, lore }) => ({ id, names, level, zone, ...strengthAt(level, "common"), wits, weak, resist, magic: spell(...magic), colors, type, lore }));
+export const REALM_MONSTERS = templatesOf([...REALM_ENTRIES, ...TOMB_ENTRIES]);
+export const REALM_LORE = loreOf([...REALM_ENTRIES, ...TOMB_ENTRIES]);
+export const REALM_LOOK: Record<string, { of: string; size: number; colors: [string, string]; as?: string }> = Object.fromEntries([...REALMS.flatMap(({ beasts, boss }) => [...beasts, boss]), ...TOMB_BEASTS].map(({ id, of, size, colors, as }) => [id, { of, size, colors, ...(as ? { as } : {}) }]));

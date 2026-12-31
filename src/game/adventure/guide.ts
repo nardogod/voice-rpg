@@ -1,8 +1,9 @@
 import { GATHER_SPOTS, INITIAL_SPAWNS, MAP_H, MAP_W, MONSTERS, NPCS, inSight, isKeep, stairsAt } from "../content/data";
-import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS, THINGS } from "../content/mysteries";
+import { BEHIND, NAME_ALONE, SWARM, floorsWith, type TombDoor } from "../content/tombs";
+import { ALTARS, FAR_THINGS, KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS, THINGS } from "../content/mysteries";
 import { CRAWL_LIST } from "./crawl";
 import { ISLES } from "./home";
-import { hasOil, isSolved, knows, nameRead } from "./mysteries";
+import { hasOil, isSolved, isSpent, knows, nameRead } from "./mysteries";
 import { RITE, RITE_AT, atRite, QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, surgeErrand, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
@@ -63,7 +64,19 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
     const alive = monsters.filter((m) => m.hp > 0 && !isKeep(m.y) && wanted(m.templateId));
     return alive.length > 0 ? alive : INITIAL_SPAWNS.filter((spawn) => wanted(spawn.templateId));
   };
+  // In the Necropolis whoever is behind a shut door is not the next step: what opens the door is.
+  const opens = (door: TombDoor): Spot[] => {
+    const still = (what: string) => FAR_THINGS.filter((thing) => thing.what === what && !isSpent(player, thing));
+    if (door === "light") return still("mirror");
+    if (door === "water") return still("sluice");
+    if (door === "queens") return ALTARS.filter((altar) => !isSpent(player, altar));
+    if (door === "scarabs") return beasts((beast) => beast === SWARM.kinds[0]);
+    if (!player.progress.kills[NAME_ALONE]) return barred(NAME_ALONE) ?? beasts((beast) => beast === NAME_ALONE);
+    return still("feather").length > 0 ? still("feather") : still("scale");
+  };
+  const barred = (beast: string): Spot[] | null => { const floors = floorsWith(beast); if (floors.length === 0 || floors.some((floor) => BEHIND[floor].every((door) => isSolved(player, door)))) return null; return opens(BEHIND[floors[0]].find((door) => !isSolved(player, door))!); };
   const tracked = trackedBeast(player);
+  if (tracked && barred(tracked)) return barred(tracked)!;
   if (tracked) { const alive = monsters.filter((m) => m.hp > 0 && !isKeep(m.y) && m.templateId === tracked); return alive.length > 0 ? alive : hauntsOf(tracked); }
   const person = (npc: NpcId) => NPCS.filter((entry) => entry.id === npc);
   if (id === FOLLOW_CONTRACT) return beasts((beast) => beast === player.progress.contract!.templateId);
@@ -89,6 +102,8 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
     if (!knows(player, "read:book_bull")) return THINGS.filter((thing) => thing.kind === "writing" && thing.id === "book_bull");
     return STONE_DOORS.filter((door) => door.mystery === "pyramid");
   }
+  const shut = items.flatMap((item) => (QUEST_ITEMS[item].from?.monsters ?? []).flatMap((beast) => barred(beast) ?? []));
+  if (shut.length > 0) return shut;
   const found = items.flatMap((item) => [
     ...GATHER_SPOTS.filter((spot) => spot.itemId === item && !player.progress.gathered.includes(spot.id)),
     ...(QUEST_ITEMS[item].from ? beasts((beast) => QUEST_ITEMS[item].from!.monsters.includes(beast)) : []),

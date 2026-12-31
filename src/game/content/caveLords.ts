@@ -1,6 +1,7 @@
 import { KIN_LOOK } from "./creatures5";
 import { strengthAt } from "./creatures6";
 import { REALMS } from "./realms";
+import { TOMB_LORDS } from "./tombs";
 import type { DamageElement, MonsterWit, ZoneId } from "../types";
 
 /**
@@ -15,13 +16,14 @@ export interface CaveLord {
 }
 const lord = (id: string, cave: ZoneId, of: string, names: [string, string], title: [string, string], level: number, hp: number, atk: [number, number], xp: number, gold: [number, number], wits: string, weak: string, resist: string, magic: CaveLord["magic"], colors: [string, string], size: number, lore: [string, string]): CaveLord =>
   ({ id, cave, of: KIN_LOOK[of]?.of ?? of, ...((KIN_LOOK[of] as { as?: string } | undefined)?.as ? { as: (KIN_LOOK[of] as { as?: string }).as } : {}), names, title, level, hp, atk, xp, gold, wits: wits.split(" ") as MonsterWit[], weak: weak.split(" ") as Element[], resist: resist.split(" ") as Element[], magic, colors, size, lore });
+/** Past level thirty the land has no teeth of its own to lend them (combat/might.ts), so they bring more. */
+const deepMight = (level: number) => { const { hp, atk, xp, gold } = strengthAt(level, "boss"); const late = level > 30; return { hp: Math.round(hp * (late ? 0.26 : 0.14)) * 10, atk: atk.map((blow) => Math.round(blow * (late ? 1.4 : 1))) as [number, number], xp: Math.round(xp * 0.18) * 10, gold: gold.map((sum) => Math.round(sum * 1.3)) as [number, number] }; };
 /** Those of the realms wear the body of one of the beasts of their hall. */
 const deep = (realm: string, beast: string, names: [string, string], title: [string, string], wits: string, magic: [string, string], colors: [string, string], lore: [string, string]): CaveLord => {
   const own = REALMS.find(({ id }) => id === realm)!;
   const kin = own.beasts.find(({ id }) => id === beast)!;
   const level = own.boss.level;
-  const might = strengthAt(level, "boss");
-  return { id: `${realm}_deep`, cave: `${realm}_hall` as ZoneId, of: kin.of, ...(kin.as ? { as: kin.as } : {}), names, title, level, ...might, hp: Math.round(might.hp * (level > 30 ? 0.26 : 0.14)) * 10, atk: [Math.round(might.atk[0] * (level > 30 ? 1.4 : 1)), Math.round(might.atk[1] * (level > 30 ? 1.4 : 1))], xp: Math.round(might.xp * 0.18) * 10, gold: [Math.round(might.gold[0] * 1.3), Math.round(might.gold[1] * 1.3)], wits: wits.split(" ") as MonsterWit[], weak: kin.weak, resist: kin.resist, magic: [...magic, own.element], colors, size: Math.max(1.5, kin.size * 1.35), lore };
+  return { id: `${realm}_deep`, cave: `${realm}_hall` as ZoneId, of: kin.of, ...(kin.as ? { as: kin.as } : {}), names, title, level, ...deepMight(level), wits: wits.split(" ") as MonsterWit[], weak: kin.weak, resist: kin.resist, magic: [...magic, own.element], colors, size: Math.max(1.5, kin.size * 1.35), lore };
 };
 export const CAVE_LORDS: CaveLord[] = [
   lord("first_bee", "hive", "honey_drone", ["A Primeira Abelha", "The First Bee"], ["Doce Demais", "Too Sweet"], 12, 1150, [32, 40], 1900, [340, 520], "swift venom summon", "fire ice", "earth", ["Enxame de Um", "Swarm of One", "earth"], ["#ffd23a", "#5a2a0c"], 1.9, ["Todas as outras são cópias. Ela lembra do gosto de cada viajante que passou.", "All the others are copies. She remembers the taste of every traveller who came by."]),
@@ -41,6 +43,8 @@ export const CAVE_LORDS: CaveLord[] = [
   deep("court", "jailer", ["O Carcereiro-Mor", "The Head Jailer"], ["Pena Cumprida", "Time Served"], "guard web charge", ["Sem Visitas", "No Visitors"], ["#ff8a4a", "#1a1420"], ["Trancou-se por dentro há muito tempo. Diz que é para dar o exemplo.", "He locked himself in long ago. He says it is to set an example."]),
   deep("hush", "black_sun", ["O Segundo Silêncio", "The Second Hush"], ["Ainda Estou Aqui", "Still Here"], "mute dispel sap", ["Nada", "Nothing"], ["#1a1030", "#c8a8ff"], ["Quando o primeiro Silêncio terminar de comer tudo, este aqui vai comer o primeiro.", "When the first Hush is done eating everything, this one will eat the first."]),
   deep("school", "shelf_giant", ["O Índice", "The Index"], ["Leitura Completa", "Read It All"], "throw summon guard", ["Ver Também", "See Also"], ["#c89a5a", "#8affea"], ["Sabe onde está cada livro, menos o dele. Esse alguém pegou emprestado.", "It knows where every book is, except its own. Somebody borrowed that one."]),
+  // The four of the Necropolis own a pyramid, or half of one.
+  ...TOMB_LORDS.map(({ zone, wits, weak, resist, ...rest }): CaveLord => ({ ...rest, cave: zone, ...deepMight(rest.level), wits: wits.split(" ") as MonsterWit[], weak: weak.split(" ") as Element[], resist: resist.split(" ") as Element[] })),
 ];
 export const caveLordOf = (cave: string): CaveLord => CAVE_LORDS.find((entry) => entry.cave === cave)!;
 export const isCaveLord = (id: string): boolean => CAVE_LORDS.some((entry) => entry.id === id);

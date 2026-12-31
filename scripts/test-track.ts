@@ -1,3 +1,4 @@
+import { floorsWith } from "../src/game/content/tombs.ts";
 import { createInitialState } from "../src/game/helpers.ts";
 import { INITIAL_SPAWNS, MONSTERS } from "../src/game/content/data.ts";
 import { followed, hauntsOf, questPrey, routeTo, setFollow, trackOf, trackedBeast, wayToQuest } from "../src/game/adventure/guide.ts";
@@ -22,7 +23,7 @@ const homeless = Object.keys(MONSTER_LEVEL).filter((id) => hauntsOf(id).length =
 console.log("      without a fixed place:", homeless.join(", ") || "none");
 const lost = Object.keys(MONSTER_LEVEL).filter((id) => hauntsOf(id).length > 0 && !routeTo(player, hauntsOf(id)));
 console.log("      no way there for a newcomer:", lost.join(", ") || "none");
-check(homeless.length < 12 && lost.filter((id) => !id.startsWith("echo_")).length < 8, "nearly every creature can be tracked", [homeless, lost]);
+check(homeless.length < 12 && lost.filter((id) => !id.startsWith("echo_") && floorsWith(id).length === 0).length < 8, "nearly every creature can be tracked", [homeless, lost]);
 // ---- the way in pieces, frame by frame
 for (const beast of ["wolf", "minotaur"]) {
   let who = setFollow(player, trackOf(beast), "pt").player;

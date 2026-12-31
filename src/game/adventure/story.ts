@@ -10,7 +10,8 @@ import type { WeaponFamily, BranchId } from "../types";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { makesOf } from "../combat/weapons";
 import { ORIGINS } from "../content/lore";
-import { isSolved, leverClue, leversDown, nameRead, stoneDoorOpen } from "./mysteries";
+import { BEHIND, floorsWith } from "../content/tombs";
+import { isSolved, leverClue, leversDown, nameRead, doorWords, stoneDoorOpen } from "./mysteries";
 import { crawlBarrier, gateIsOpen } from "./crawl";
 import { MAX_LEVEL, xpPace } from "../content/config";
 import { addGoldValue } from "../player/coins";
@@ -80,6 +81,10 @@ export const QUEST_ITEMS: Record<string, QuestItemDef> = {
   mole_claw: { name: "Mole Claw", namePt: "Garra de Toupeira", visual: look("tusk", "#d8c8b8", "#6a5a50", "#ff9a8a"), from: { monsters: ["gravel_mole"], chance: 0.8 } },
   cold_wick: { name: "Cold Wick", namePt: "Pavio Frio", visual: look("torch", "#7fd8b0", "#5a4a3a", "#eaffff"), from: { monsters: ["bog_candle"], chance: 0.8 } },
   rust_dust: { name: "Rust Dust", namePt: "Pó de Ferrugem", visual: look("pouch", "#b8683a", "#5a3020", "#ffcf8a"), from: { monsters: ["rust_moth"], chance: 0.8 } },
+  linen_scrap: { name: "Scrap of Linen with Writing", namePt: "Retalho de Linho Escrito", visual: look("silk", "#e0d4b0", "#8a7a5a", "#2c4a9a"), from: { monsters: ["wrapped_servant"], chance: 0.6 } },
+  sun_shell: { name: "Shell of the Sun", namePt: "Casca do Sol", visual: look("seal", "#e8b83a", "#7a4a14", "#3affc8"), from: { monsters: ["gold_scarab"], chance: 0.6 } },
+  empty_cartouche: { name: "Empty Cartouche", namePt: "Cartucho Vazio", visual: look("seal", "#ffd24a", "#2c4a9a", "#ffffff"), from: { monsters: ["pharaoh_name"], chance: 1 } },
+  bearers_list: { name: "List of the Bearers", namePt: "Lista dos Carregadores", visual: look("scroll", "#e8dcc0", "#5a3a24", "#a86aff"), from: { monsters: ["pharaoh_man"], chance: 1 } },
   scarab_wax: { name: "Scarab Wax", namePt: "Cera de Escaravelho", visual: look("potion", "#e0a83a", "#8a5a1c", "#fff0a8"), from: { monsters: ["bronze_scarab"], chance: 0.8 } },
   harpy_plume: { name: "Harpy Plume", namePt: "Pluma de Harpia", visual: look("tusk", "#e8d0a8", "#a8643a", "#fff6e0"), from: { monsters: ["dune_harpy"], chance: 0.8 } },
   broken_note: { name: "Broken Note", namePt: "Nota Quebrada", visual: look("scroll", "#e8dcf0", "#8a4a7a", "#3a2a4a"), from: { monsters: ["choir_of_teeth"], chance: 0.8 } },
@@ -449,6 +454,36 @@ export const QUESTS: QuestDef[] = [
     reward: { gold: 2600, xp: 2400, items: { great_health_potion: 5, great_mana_potion: 5 } },
   },
   {
+    id: "white_sand", giver: "nefa", level: 20,
+    title: { pt: "O Nome de Mais Alguém", en: "Anybody Else's Name" },
+    items: { linen_scrap: 8, sun_shell: 6 },
+    hint: { pt: "Servos Enfaixados e Escaravelhos Dourados, no térreo da Grande Pirâmide", en: "Wrapped Servants and Gilded Scarabs, on the ground floor of the Great Pyramid" },
+    offer: { pt: "Quem embrulhou os servos escreveu no avesso do linho. Era o único lugar onde ele não olhava. Traga oito retalhos, e seis cascas para eu ter luz enquanto leio. Se algum servo pedir desculpa antes de bater, bata mesmo assim. Eles pedem todos.", en: "Whoever wrapped the servants wrote on the inside of the linen. It was the only place he never looked. Bring me eight scraps, and six shells to give me light to read by. If a servant says sorry before he hits you, hit him anyway. They all do." },
+    waiting: { pt: "Oito retalhos, seis cascas. Fogo e luz sagrada resolvem os servos.", en: "Eight scraps, six shells. Fire and holy light settle the servants." },
+    thanks: { pt: "\"Tarik, carregador.\" \"Imi, carregadora.\" Olhe isto. São nomes. Outros nomes. Alguém os guardou onde o rei não procurava. Suba, se a Porta da Luz deixar: três espelhos, longe daqui. Quero saber o que ele responde quando perguntam quem carregou a pedra.", en: "\"Tarik, bearer.\" \"Imi, bearer.\" Look at this. They are names. Other names. Somebody kept them where the king would not look. Go up, if the Door of Light lets you: three mirrors, far from here. I want to know what he answers when asked who carried the stone." },
+    reward: { gold: 2600, xp: 4200, items: { great_health_potion: 3, great_mana_potion: 3 } },
+  },
+  {
+    id: "only_name", giver: "nefa", level: 29, after: "white_sand",
+    title: { pt: "Só o Nome", en: "The Name Alone" },
+    items: { empty_cartouche: 1 },
+    hint: { pt: "Ankhemar, no 3º andar da Grande Pirâmide. A Porta da Luz pede três espelhos: Cânion, Oásis e Ruínas", en: "Ankhemar, on the 3rd floor of the Great Pyramid. The Door of Light asks for three mirrors: Canyon, Oasis and Ruins" },
+    offer: { pt: "Ele está lá em cima, sentado. Ou o nome dele está, usando a coroa. Traga o cartucho do trono. Se estiver escrito, eu estava errada a vida inteira. Se estiver vazio, há outro dele em algum lugar.", en: "He is up there, seated. Or his name is, wearing the crown. Bring me the cartouche from the throne. If it is written on, I have been wrong all my life. If it is empty, there is another of him somewhere." },
+    waiting: { pt: "Gelo e morte machucam o nome. O ouro dele não sente nada.", en: "Ice and death hurt the name. His gold feels nothing." },
+    thanks: { pt: "Vazio. O nome saiu para se sentar no trono e deixou o homem sem nada. Então o homem desceu. Quem perde o nome desce sempre. Há água fechada lá embaixo, e depois uma balança que quer uma pluma que nunca viu deserto. Eu não sei de garça nenhuma por aqui.", en: "Empty. The name got up to sit on the throne and left the man with nothing. So the man went down. Whoever loses their name always goes down. There is water shut in down there, and then a set of scales that wants a feather which never saw a desert. I know of no herons around here." },
+    reward: { gold: 6000, xp: 11000, items: { great_health_potion: 5, great_mana_potion: 5 } },
+  },
+  {
+    id: "only_man", giver: "nefa", level: 41, after: "only_name",
+    title: { pt: "Só o Homem", en: "The Man Alone" },
+    items: { bearers_list: 1 },
+    hint: { pt: "O fundo da Pirâmide Invertida, subsolo 3", en: "The bottom of the Inverted Pyramid, 3rd below" },
+    offer: { pt: "Ele está no fundo, e lembra de tudo. Não quero o ouro. Quero que você pergunte pelos carregadores. Se ele souber, traga a lista. Se não souber, pode bater com mais força, por mim.", en: "He is at the bottom, and he remembers everything. I do not want the gold. I want you to ask about the bearers. If he knows, bring me the list. If he does not, you may hit harder, for me." },
+    waiting: { pt: "Ele vai perguntar o nome dele. Não diga. Foi por causa dele que os outros sumiram.", en: "He will ask you for his name. Do not say it. It was for that one that the others were lost." },
+    thanks: { pt: "Mil e quarenta e um nomes, de memória, sem um erro. Ele sabia. O tempo todo ele sabia, e escreveu o próprio. Vou gravar estes na pirâmide de fora, por cima do dele. Vai levar onze anos. Já estou acostumada.", en: "One thousand and forty-one names, by heart, without a mistake. He knew. All that time he knew, and he wrote his own. I will carve these on the outside of the pyramid, over his. It will take eleven years. I am used to it." },
+    reward: { gold: 16000, xp: 42000, items: { elixir_health: 5, elixir_mana: 5 }, materials: { crest: 3 } },
+  },
+  {
     id: "lamp_oil", giver: "zara", level: 9,
     title: { pt: "Óleo de Lanterna", en: "Lamp Oil" },
     items: { scarab_wax: 3 },
@@ -599,6 +634,7 @@ const SMALL_TALK: Record<NpcId, Text> = {
   varga: { pt: "Nasci aqui. Depois não nasci em lugar nenhum. Agora nasci aqui de novo, e a casa está vazia. Ande devagar: tem lugar que ainda não acabou de voltar.", en: "I was born here. Then I was born nowhere. Now I was born here again, and the house is empty. Walk slowly: some places have not finished coming back." },
   menina: { pt: "Você é novo aqui! Quem esqueceu você? Eu sei o nome de todo mundo desta vila. O meu? ... Eu sabia. Se você achar, me conta?", en: "You are new here! Who forgot you? I know the name of everybody in this village. Mine? ... I used to know. If you find it, will you tell me?" },
   zara: { pt: "Cem lanternas, uma escada e nenhum ajudante. Quem apaga luz por economia nunca viu o que ela segura.", en: "A hundred lamps, one ladder and no helper. Whoever puts out a light to save oil never saw what it was holding back." },
+  nefa: { pt: "Cavo aqui há onze anos e já achei o nome dele duzentas mil vezes. O dele. Nunca achei o de mais ninguém. As portas não se arrombam: cada uma espera alguma coisa feita longe daqui. Encoste nela e leia.", en: "I have been digging here for eleven years and have found his name two hundred thousand times. His. Never anybody else's. The doors cannot be forced: each waits for something done far from here. Walk up to one and read it." },
   omar: { pt: "Pirâmide ao norte, ruínas ao sul. As duas têm uma porta que não se arromba: leia as estantes atrás de mim e depois me conte.", en: "A pyramid to the north, ruins to the south. Both have a door nobody can force: read the shelves behind me, and then tell me about it." },
   salim: { pt: "Tapetes! Quase sem areia! Estava rindo sozinho, não repare. Aqui a gente pega o costume.", en: "Rugs! Almost free of sand! I was laughing by myself, never mind. One picks up the habit out here." },
   ...(Object.fromEntries(Object.entries(SHOPS).map(([id, shop]) => [id, shop.says])) as Record<ShopId, Text>),
@@ -747,6 +783,8 @@ export function canStepOn(player: PlayerState, x: number, y: number): boolean {
 export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang): string | null {
   const crawl = crawlBarrier(player, x, y, lang);
   if (crawl) return crawl;
+  const words = TILE_GRID[y]?.[x] === "stone_door" ? doorWords(player, x, y, lang) : null;
+  if (words) return words;
   if (TILE_GRID[y]?.[x] === "stone_door") return lang === "pt" ? "Uma porta de pedra sem fechadura. Alguma coisa neste andar deve abri-la." : "A stone door without a lock. Something on this floor must open it.";
   if (TILE_GRID[y]?.[x] === "gate") {
     return lang === "pt"
@@ -757,7 +795,7 @@ export function blockedBy(player: PlayerState, x: number, y: number, lang: Lang)
 }
 
 /** The other side is only for whoever has been there. Bosses behind the gate or a dungeon key are no use as contracts for somebody who cannot get in. */
-export const canMeet = (player: PlayerState, templateId: string): boolean => (!templateId.startsWith("echo_") || Object.keys(player.progress.kills).some((id) => id.startsWith("echo_"))) && !["bell_ringer", "architect"].includes(templateId) && !lordById(templateId) && (templateId !== "bull_king" || isSolved(player, "pyramid")) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
+export const canMeet = (player: PlayerState, templateId: string): boolean => (!templateId.startsWith("echo_") || Object.keys(player.progress.kills).some((id) => id.startsWith("echo_"))) && !["bell_ringer", "architect"].includes(templateId) && !lordById(templateId) && (floorsWith(templateId).length === 0 || floorsWith(templateId).some((floor) => BEHIND[floor].every((door) => isSolved(player, door)))) && (templateId !== "bull_king" || isSolved(player, "pyramid")) && (!["orc_warlord", "dragon"].includes(templateId) || hasGateKey(player));
 
 // ---------------------------------------------------------------- talking
 

@@ -343,7 +343,7 @@ check(back.ok && back.player.progress.stored.wood === hour * 2 && !back.player.p
 const first = lookAround(home, "pt")!.player;
 check(isSeen(first, town.x, town.y) && !isSeen(first, 100, 90) && lookAround(first, "pt") === null, "the map opens where one stands and nowhere else");
 check(sanitizeProgress(JSON.parse(JSON.stringify(first.progress))).charted === first.progress.charted, "what was seen is saved");
-check(LOOKOUTS.length === 30 && LOST_PAGES.length === PAGES.length && BURIED.length >= 40 && [...LOOKOUTS, ...LOST_PAGES, ...BURIED].every((spot) => isWalkable(TILE_GRID[spot.y][spot.x]) && NPCS.every((npc) => npc.x !== spot.x || npc.y !== spot.y)), "lookouts, pages and chests lie where one can stand", [LOOKOUTS.length, LOST_PAGES.length, BURIED.length]);
+check(LOOKOUTS.length === 31 && LOST_PAGES.length === PAGES.length && BURIED.length >= 40 && [...LOOKOUTS, ...LOST_PAGES, ...BURIED].every((spot) => isWalkable(TILE_GRID[spot.y][spot.x]) && NPCS.every((npc) => npc.x !== spot.x || npc.y !== spot.y)), "lookouts, pages and chests lie where one can stand", [LOOKOUTS.length, LOST_PAGES.length, BURIED.length]);
 const high = lookAround({ ...first, ...LOOKOUTS[0] }, "pt")!;
 check(high.big && high.player.progress.found?.includes(LOOKOUTS[0].id) === true && lookAround(high.player, "pt") === null, "a lookout is climbed once", high.lines);
 const lastPage = LOST_PAGES[LOST_PAGES.length - 1];

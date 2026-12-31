@@ -24,6 +24,7 @@ export function ThingBar({ player, fighting, lang, onAction }: { player: PlayerS
   return (
     <div className="crawl-bar thing-bar" data-testid="thing-bar">
       <strong>{words}{thing.kind === "coffer" ? ` · ${cofferWait(player, thing, Date.now(), lang) ?? (lang === "pt" ? "destrancado" : "unlocked")}` : ""}{spent && thing.kind === "altar" ? ` · ${ALTARS.filter((altar) => isSpent(player, altar)).length}/${ALTARS.length}` : ""}{thing.kind === "lever" && !isSolved(player, "pyramid") ? ` · ${leversDown(player).length}/4. ${leverClue(player, lang)}.` : ""}</strong>
+      {thing.kind === "device" && !spent ? <button type="button" className="btn btn-primary btn-compact" data-testid="thing-use" onClick={() => onAction({ type: "touch" })}>{thing.verb[lang]}</button> : null}
       {VERB[thing.kind] && (AGAIN.has(thing.kind) ? thing.kind !== "rift" || spent : !spent) ? (
         <button type="button" className="btn btn-primary btn-compact" data-testid="thing-use" onClick={() => onAction({ type: "touch" })}>{VERB[thing.kind]![lang]}</button>
       ) : null}

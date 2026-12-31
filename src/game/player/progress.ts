@@ -8,6 +8,7 @@ import { sanitizeSpells } from "../battle/practice";
 import { savedTraits } from "./traits";
 import { sanitizeAwake } from "./awaken";
 import { sanitizeGround } from "./ground";
+import { TOMB_BEASTS } from "../content/tombs";
 import { REALM_BEASTS, REALM_IDS } from "../content/realms";
 import { ECHO_ENTRIES } from "../content/creatures4";
 import { sanitizeTales } from "../adventure/lore";
@@ -147,6 +148,8 @@ export const MATERIAL_DROPS: Record<string, [MaterialId, number]> = {
   honey_drone: ["silk", 2], wax_soldier: ["ore", 5], royal_larva: ["silk", 2], hive_queen: ["silk", 8], jade_frog: ["furhide", 3], mirror_eel: ["furhide", 3], well_drowned: ["cotton", 4], cistern_keeper: ["crest", 2],
   magma_crab: ["blackore", 3], lava_wisp: ["blackore", 3], cinder_smith: ["blackore", 4], core_worm: ["crest", 3], angler: ["scalehide", 3], abyss_ray: ["scalehide", 3], pressure_diver: ["starore", 3], the_bottom: ["crest", 4],
   storm_ram: ["voidhide", 3], bolt_raptor: ["voidhide", 3], amber_bear: ["voidhide", 4], sap_golem: ["amberwood", 5], empty_villager: ["voidfiber", 4], hungry_house: ["glasswood", 4], marrow_hound: ["voidhide", 4], rib_colossus: ["voidore", 5], eraser: ["voidfiber", 5], unfinished_dragon: ["voidhide", 5],
+  // The Necropolis pays in the last two steps of the older ladder.
+  ...Object.fromEntries(TOMB_BEASTS.map(({ id, type, level }): [string, [MaterialId, number]] => { const late = level >= 27; return [id, type === "beast" || type === "reptile" ? [late ? "voidhide" : "scalehide", 4] : type === "giant" || type === "vermin" ? [late ? "voidore" : "starore", 4] : [late ? "voidfiber" : "sunfiber", 4]]; })),
   // The realms: hides under the skin of beasts, and the last two steps of the other lines.
   ...Object.fromEntries(REALM_BEASTS.map(({ id, type, level }): [string, [MaterialId, number]] => { const late = level >= 66; return [id, level % 10 === 0 ? ["crest", 3 + Math.floor(level / 20)] : type === "beast" || type === "dragon" || type === "reptile" ? [late ? "stormhide" : "warmhide", 4] : type === "giant" ? [late ? "hushore" : "inkore", 4] : type === "vermin" || type === "undead" ? [late ? "ashfiber" : "veinfiber", 4] : [late ? "glowwood" : "paperwood", 4]]; })),
   // Echoes leave the last step of each line.
@@ -328,7 +331,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
     ...(names(source.drawn, 60).length > 0 ? { drawn: names(source.drawn, 60) } : {}),
     ...(names(source.found, 200).length > 0 ? { found: names(source.found, 200) } : {}),
-    ...filled("coffers", pick(source.coffers, (id) => /^coffer_[a-z_]+[23]_\d$/.test(id), 9e12)),
+    ...filled("coffers", pick(source.coffers, (id) => /^coffer_[a-z_]+\d?_\d$/.test(id), 9e12)),
     ...(source.marks && typeof source.marks === "object" ? { marks: { spent: count(source.marks.spent), seals: count(source.marks.seals, 9999) } } : {}),
     ...(source.pieces ? { pieces: count(source.pieces, 9) } : {}),
     ...(typeof source.riddle === "string" ? { riddle: source.riddle.slice(0, 40) } : {}),

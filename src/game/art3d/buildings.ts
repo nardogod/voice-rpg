@@ -43,6 +43,16 @@ export const adobe = (kind: number) => once(`adobe${kind % 3}`, () => [
   [box(0.46, 0.86, 0.06), "#6b4226", PLANK, 0, 0.45, 0.8], [box(1.2, 0.05, 0.7), ["#b83c3c", "#3c6cb8", "#3c9a70"][kind % 3], 0, 0, 1.12, 1.1, 0.35], [rod(0.03, 0.03, 1, 5), "#6b4226", 0, -0.55, 0.5, 1.4], [rod(0.03, 0.03, 1, 5), "#6b4226", 0, 0.55, 0.5, 1.4],
   ...[-0.4, 0, 0.4].map((x) => [rod(0.04, 0.04, 0.2, 5), "#6b4226", 0, x, 1.2, 0.86, 1.57] as Pieces[number]),
 ]);
+/** A pyramid of stepped courses over a block of rock, `w` by `d` tiles, with its mouth to the south. */
+export const pyramid = (w: number, d: number, high: number) => once(`pyramid${w},${d}`, () => {
+  const steps = Math.round(high / 0.44);
+  const out: Pieces = Array.from({ length: steps }, (_, i) => { const k = 1 - i / (steps + 0.6); return [box((w + 0.5) * k, 0.46, (d + 0.3) * k), ["#d8b47c", "#ceaa70", "#e0be88"][i % 3], BRICK, 0, 0.22 + i * 0.44, 0] as Pieces[number]; });
+  out.push([new THREE.CylinderGeometry(0, 0.62, 0.8, 4), "#ffd24a", 0, 0, steps * 0.44 + 0.34, 0, 0, 0.785]);
+  const front = d / 2 + 0.1;
+  for (const s of [-1, 1]) out.push([box(0.62, 2.3, 1.1), "#c49a62", BRICK, s * 1.05, 1.1, front - 0.35], [box(0.3, 2, 0.08), "#2c4a9a", 0, s * 1.05, 1.1, front + 0.22]);
+  out.push([box(3, 0.5, 1.2), "#dcb884", BRICK, 0, 2.45, front - 0.35], [box(1.5, 2.1, 0.5), "#16100c", 0, 0, 1.05, front - 0.7], [rod(0.24, 0.24, 0.08, 14), "#ffd24a", 0, 0, 2.48, front + 0.27, 1.571], [box(1.3, 0.1, 0.06), "#ffd24a", 0, 0, 2.46, front + 0.25]);
+  return out;
+});
 export const tent = () => once("tent", () => [[cone(0.95, 1.7, 7), "#a5673c", PLASTER, 0, 0.82, 0], [cone(0.32, 0.95, 3), "#2a1a14", 0, 0, 0.42, 0.66, -0.42], [rod(0.02, 0.03, 0.6, 4), "#5a3a24", 0, 0.08, 1.8, 0, 0, 0, -0.3], [rod(0.02, 0.03, 0.6, 4), "#5a3a24", 0, -0.08, 1.8, 0, 0, 0, 0.3], [box(0.2, 0.26, 0.02), "#b8302c", 0, 0.26, 1.95, 0]]);
 const WALLS = { town: ["#9a9184", "#8a8276", "#a59c8d", "#b0a796"], sand: ["#c49a62", "#b48a54", "#d0a870", "#dcb884"], dark: ["#5c5468", "#524a5e", "#686074", "#7a7088"], ice: ["#8aa8c0", "#7a98b4", "#9ab8cc", "#b8d4e4"] };
 export type WallKind = keyof typeof WALLS;

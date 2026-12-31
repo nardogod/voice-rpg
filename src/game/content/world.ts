@@ -2,7 +2,8 @@ import { WORLD_LORDS } from "./depths";
 import type { TileType, ZoneId } from "../types";
 import { FAR_DEEP_Y, FAR_Y, FLOORS, MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
 import { MAPS } from "./maps";
-import { DELVES, floorsOf } from "./delves";
+import { CAMP, TOMBS, TOMB_BANDS, TOMB_FLOORS, TOMB_IDS, type TombId } from "./tombs";
+import { DELVES, MOUTHS, floorsOf } from "./delves";
 import { caveLordOf } from "./caveLords";
 import { PORT_AT } from "./realmLand";
 import { REALMS, type RealmId } from "./realms";
@@ -14,7 +15,7 @@ import { REALMS, type RealmId } from "./realms";
 export * from "./atlas";
 
 export type NpcId = "maren" | "rurik" | "tilda" | "ines" | "borin" | "sela" | "aldemar" | "salim" | "nadir" | "zara" | "omar" | "brisa" | "olavo" | "iris" | "menina"
-  | "varga" | ElderId | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora" | "ildra" | "jacinto";
+  | "varga" | ElderId | "duarte" | "livia" | "caio" | "dalva" | "tomas" | "greta" | "joana" | "elias" | "otto" | "aurora" | "ildra" | "jacinto" | "nefa";
 
 export interface NpcDef {
   id: NpcId;
@@ -45,6 +46,7 @@ export const NPCS: NpcDef[] = [
   { id: "varga", name: "Varga, Who Came Back", namePt: "Varga, a que Voltou", aliases: ["varga", "vargas"], ...at("homeport", 3, 4) },
   { id: "menina", name: "The Girl", namePt: "A Menina", aliases: ["menina", "girl"], ...turnSpot(at("vale", 32, 27).x, at("vale", 32, 27).y) },
   { id: "zara", name: "Zara the Lamplighter", namePt: "Zara, a Acendedora", aliases: ["zara", "acendedora", "lamplighter"], ...at("mirage", 9, 5) },
+  { id: "nefa", name: "Nefa the Digger", namePt: "Nefa, a Escavadora", aliases: ["nefa", "escavadora", "arqueologa", "digger"], ...at("necropolis", CAMP.x, CAMP.y) },
   { id: "omar", name: "Omar the Librarian", namePt: "Omar, o Bibliotecário", aliases: ["omar", "bibliotecario", "librarian"], ...at("mirage", 15, 3) },
   ...REALMS.map(({ id, elder }): NpcDef => ({ id: elder.id as NpcId, name: elder.names[1], namePt: elder.names[0], aliases: elder.aliases, ...portSpot(id, 3, 4) })),
   // Whoever keeps a shop in the city stands in front of it: see shops.ts.
@@ -95,6 +97,7 @@ const ROAMERS: Partial<Record<ZoneId, string[]>> = {
   oasis: ["bandaged_king", "minotaur", "bronze_scarab", "dune_harpy"],
   canyon: ["bronze_scarab", "dune_harpy", "cyclops", "sand_ray"],
   pyramid: ["minotaur", "bronze_scarab", "dune_harpy", "bandaged_king"],
+  necropolis: ["gold_scarab", "sand_jackal", "wrapped_servant", "sun_falcon"],
   ruins: ["skeleton", "ghoul", "living_lantern", "choir_of_teeth"],
   ashlands: ["ember_newt", "cinder_bones", "ash_hound", "slag_giant"],
   crater: ["cinder_bones", "ash_hound", "slag_giant"],
@@ -396,6 +399,8 @@ const CAVES: [cave: (typeof DELVES)[number]["id"], kinds: string[], lord?: [uid:
   ["roots", ["amber_bear", "sap_golem", "hungry_house", "rib_colossus"]],
   ...REALMS.map(({ id, beasts, boss }): (typeof CAVES)[number] => [`${id}_hall`, beasts.filter(({ part }) => part === "hall").map((beast) => beast.id), [`boss_${id}`, boss.id]]),
 ];
+/** Caves whose first floor is as wide as the rest. */
+const WIDE = new Set<string>(MOUTHS.map(({ id }) => id));
 for (const [id, kinds, lord] of CAVES) {
   const last = kinds.length - 1;
   const many = (i: number, more: number) => (LONERS.has(kinds[i]) ? 3 : 5) + more;
@@ -403,9 +408,12 @@ for (const [id, kinds, lord] of CAVES) {
   floorsOf(id).forEach((floor, depth) => BANDS.push([floor, [
     ...kinds.map((kind, i): Band => [kind, many(i, depth > 0 ? 1 : 0)]),
     ...(depth === 0 ? (kinds.length < 4 && floor !== "icecave" ? [[mixed, 4] as Band] : []) : [[mixed, 5] as Band, [kinds[last], many(last, 1)] as Band]),
-    ...(depth === 2 ? [[kinds[last - 1], many(last - 1, 1)] as Band] : []),
+    // The deeper floors are wide: every kind has a second home further in, and the strongest a third.
+    ...(depth > 0 ? kinds.map((kind, i): Band => [kind, many(i, 1)]) : floor.endsWith("_hall") || !WIDE.has(id) ? [] : [[mixed, 5] as Band, [kinds[last], many(last, 0)] as Band]),
+    ...(depth === 2 ? [[kinds[last - 1], many(last - 1, 1)] as Band, [mixed, 6] as Band] : []),
   ], depth === 0 ? lord : depth === 2 ? [`cave_${id}`, caveLordOf(id).id] : undefined]));
 }
+for (const id of TOMB_IDS) BANDS.push([id, TOMB_BANDS[id], TOMB_FLOORS[id].great ? [`cave_${TOMBS[id].zone}`, caveLordOf(TOMBS[id].zone).id] : undefined]);
 /** Those who live among their own, and are the stronger for it. */
 const AMONG_KIN = new Set<string>(["h13", "h14", "h15"]);
 /** Whether this one belongs to a band of its own kind (combat/might.ts). */
@@ -422,8 +430,9 @@ function bands(): Spawn[] {
     const from = way ?? (isleAt(corner.x, corner.y) in CITY_OF ? CITY_OF[isleAt(corner.x, corner.y)] : corner);
     const far = (spot: { x: number; y: number }) => Math.hypot(spot.x - from.x, spot.y - from.y);
     // Who owns the cave sits beside the chest; the one of the first floor, as far from the stairs as it goes.
-    const row = lord?.[0].startsWith("cave_") ? MAPS[place].findIndex((line) => line.includes("R")) : -1;
-    const chest = row >= 0 ? { x: corner.x + MAPS[place][row].indexOf("R"), y: corner.y + row } : null;
+    const prize = place in TOMB_FLOORS ? TOMB_FLOORS[place as TombId].great : undefined;
+    const row = prize ? prize[1] : lord?.[0].startsWith("cave_") ? MAPS[place].findIndex((line) => line.includes("R")) : -1;
+    const chest = row >= 0 ? { x: corner.x + (prize ? prize[0] : MAPS[place][row].indexOf("R")), y: corner.y + row } : null;
     const home = lord && chest ? spots.filter((spot) => chess(spot, chest) >= 2).sort((a, b) => Math.hypot(a.x - chest.x, a.y - chest.y) - Math.hypot(b.x - chest.x, b.y - chest.y))[0] : lord ? [...spots].sort((a, b) => far(b) - far(a))[Math.floor(spots.length * 0.02)] : null;
     const kept = [...SETTLED, ...GREAT].filter((other) => MASTERS.has(other.uid));
     const veins = Object.values(PLANTED_AT).flat().filter(([other]) => other === place).map((spot) => at(...spot));

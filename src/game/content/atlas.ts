@@ -4,6 +4,7 @@ import type { IsleId, TileType, ZoneId } from "../types";
 import { DEPTHS, type Depth } from "./depths";
 import { KEEP_LOOKS, type KeepId } from "./keeps";
 import { MAPS, STRETCHED, charToTile } from "./maps";
+import { DEVICES, TOMBS, TOMB_FLOORS, TOMB_IDS, TOMB_MOUTHS, isTombZone, type TombId } from "./tombs";
 import { DELVES, DELVE_FLOORS, MOUTHS, floorsOf } from "./delves";
 
 /**
@@ -33,10 +34,10 @@ export const FAR_DEEP_Y = FAR_Y + SLOT_H * 3;
 /** The dungeons people enter with a key, four abreast. */
 export const KEEP_Y = FAR_DEEP_Y + 72;
 const [KEEP_SLOT_W, KEEP_SLOT_H] = [90, 60];
-/** The second and third floors under the caves, five abreast. */
+/** The second and third floors under the caves, and those of the Necropolis, four abreast. */
 export const DELVE_Y = KEEP_Y + KEEP_SLOT_H * 3;
-const [DELVE_SLOT_W, DELVE_SLOT_H] = [72, 36];
-export const MAP_H = DELVE_Y + DELVE_SLOT_H * 8;
+const [DELVE_SLOT_W, DELVE_SLOT_H] = [90, 48];
+export const MAP_H = DELVE_Y + DELVE_SLOT_H * 12;
 /** Inside a dungeon that takes a key. */
 export const isKeep = (y: number): boolean => y >= KEEP_Y && y < DELVE_Y;
 /** Which of the sheets of the grid a row belongs to: the land, the rooms, the floors below, the other side, the realms and their halls. */
@@ -70,6 +71,7 @@ export const REGIONS = [
   { id: "citadel", isle: "broken", x: 228, y: 268, name: "The Broken Citadel", namePt: "Cidadela Partida", level: "26–30", sky: false },
   { id: "mirage", isle: "mirage", x: 310, y: 78, name: "Mirage", namePt: "Miragem", level: "8+", sky: true },
   { id: "pyramid", isle: "mirage", x: 314, y: 40, name: "Bull Pyramid", namePt: "Pirâmide do Touro", level: "9–14", sky: true },
+  { id: "necropolis", isle: "mirage", x: 217, y: 40, name: "Necropolis of the White Sand", namePt: "Necrópole da Areia Branca", level: "20–42", sky: true },
   { id: "ruins", isle: "mirage", x: 300, y: 116, name: "Hushed Ruins", namePt: "Ruínas Caladas", level: "8–12", sky: true },
   { id: "dock_vale", isle: "vale", x: 14, y: 64, name: "Vale Pier", namePt: "Píer do Vale", level: "", sky: true },
   { id: "dock_mirage", isle: "mirage", x: 240, y: 84, name: "Mirage Pier", namePt: "Píer de Miragem", level: "", sky: true },
@@ -100,7 +102,7 @@ const SPOTS: (Place & { zone: ZoneId })[] = [{ id: "burrow", x: 292, y: 110, zon
 /** The way into a dungeon, in the open world. */
 export const mouthOf = ({ door }: Depth): { x: number; y: number } => { const place = REGIONS.find(({ id }) => id === door.place)!; return { x: place.x + door.x, y: place.y + door.y }; };
 
-const delveSlot = (i: number) => ({ x: (i % 5) * DELVE_SLOT_W + 5, y: DELVE_Y + Math.floor(i / 5) * DELVE_SLOT_H + 4 });
+const delveSlot = (i: number) => ({ x: (i % 4) * DELVE_SLOT_W + 5, y: DELVE_Y + Math.floor(i / 4) * DELVE_SLOT_H + 4 });
 /** Floors under the ground, far enough apart that none can be seen from another. */
 export const FLOORS: (Place & { zone: ZoneId; /** How many floors down, where it is not the first. */ depth?: number })[] = [
   { id: "pyramid1", x: 10, y: DEEP_Y + 7, zone: "pyramid" },
@@ -122,6 +124,8 @@ export const FLOORS: (Place & { zone: ZoneId; /** How many floors down, where it
   { id: "yard", x: 6 + 3 * 88, y: FAR_DEEP_Y + 5 + 34, zone: "yard" },
   ...(Object.keys(KEEP_LOOKS) as KeepId[]).map((id, i): Place & { zone: ZoneId } => ({ id: `${id}_keep`, x: (i % 4) * KEEP_SLOT_W + 11, y: KEEP_Y + Math.floor(i / 4) * KEEP_SLOT_H + 10, zone: id })),
   ...DELVE_FLOORS.map((floor, i) => ({ ...floor, ...delveSlot(i) })),
+  // The pyramids come after the caves and the eighth hall.
+  ...TOMB_IDS.map((id, i): Place & { zone: ZoneId; depth: number } => ({ id, ...delveSlot(DELVE_FLOORS.length + REALMS.length - 7 + i), zone: TOMBS[id].zone, depth: TOMBS[id].depth })),
 ];
 const REALM_LANDS: (Place & { zone: ZoneId })[] = REALMS.map(({ id }, i) => ({ id: `${id}_land`, x: (i % 3) * SLOT_W + 10, y: FAR_Y + Math.floor(i / 3) * SLOT_H + 4, zone: `${id}_one` }));
 
@@ -197,6 +201,7 @@ const BIOMES: Partial<Record<RegionId, Biome>> = {
   desert: DUNES,
   mirage: DUNES,
   pyramid: { ...DUNES, pool: undefined },
+  necropolis: { ...DUNES, pool: undefined, thick: 0.1 },
   ruins: { ground: "sand", patch: "dark_grass", block: "dead_tree", thick: 0.28 },
   greyport: { ground: "snow", block: "dead_tree", thick: 0.2 },
   lastport: { ground: "sand", patch: "mud", block: "cactus", thick: 0.2 },
@@ -257,6 +262,8 @@ const ROADS: { from: [PlaceId, number, number]; to: [PlaceId, number, number]; w
   { from: ["ribs", 14, 20], to: ["brink", 14, -1] },
   { from: ["desert", 18, 6], to: ["mirage", -1, 7] },
   { from: ["desert", 8, -1], to: ["canyon", 14, 20] },
+  { from: ["necropolis", 34, 15], to: ["canyon", -1, 11] },
+  { from: ["necropolis", 16, 32], to: ["desert", 1, -1] },
   { from: ["canyon", 30, 9], to: ["pyramid", 3, 9] },
   { from: ["desert", 10, 12], to: ["oasis", 13, -1] },
   { from: ["oasis", 26, 9], to: ["ruins", -1, 5] },
@@ -378,6 +385,19 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     ground[spot.y][spot.x] = "stairs_down";
   }
 
+  // What stands far away and opens a door of the Necropolis, with free ground around it.
+  for (const { place, x, y } of DEVICES) {
+    if (x < 0 || isTombZone(place)) continue;
+    const spot = at(place, x, y);
+    for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (["tree", "dead_tree", "cactus", "tomb"].includes(ground[spot.y + j][spot.x + i])) ground[spot.y + j][spot.x + i] = biomeOf(place as RegionId).ground;
+    ground[spot.y][spot.x] = "lever";
+  }
+  // Upstairs is up: there the way on climbs, and the way back goes down.
+  for (const id of ["tombup1", "tombup2", "tombup3"] as const) {
+    for (const [spot, tile] of [[TOMB_FLOORS[id].back, "stairs_down"], ...TOMB_FLOORS[id].on.map((way) => [way, "stairs_up"])] as [[number, number], TileType][]) { const { x, y } = at(id, ...spot); ground[y][x] = tile; }
+  }
+  { const { x, y } = at("tomb", ...TOMB_FLOORS.tomb.on[0]); ground[y][x] = "stairs_up"; }
+
   // Every pier has open water before it.
   for (const place of PLACES) {
     if (!["dock_vale", "dock_mirage", "greyport", "lastport", "homeport"].includes(place.id)) continue;
@@ -479,7 +499,7 @@ function build(): { ground: TileType[][]; objects: TileType[][]; zones: ZoneId[]
     const floor: Partial<Record<string, TileType>> = { fortress: "dirt", crypt: "crypt_floor", sanctum: "crypt_floor", citadel: "crypt_floor", vale: "cobble", yard: "cobble", sewers: "crypt_floor", barrow: "crypt_floor", icecave: "snow", havoc: "dirt", oasis: "sand", mirage: "cobble", greyport: "cobble", homeport: "cobble", hive: "sand", cistern: "crypt_floor", veins: "basalt", trench: "mud", lastport: "cobble", pyramid: "sand", quarry: "sand", furnace: "basalt", greenhouse: "dark_grass", roots: "dark_grass" };
     const realm = realmOfZone(place.zone ?? "");
     if (realm) { ground[place.y + j][place.x + i] = charToTile(realm.soil.floor); return; }
-    ground[place.y + j][place.x + i] = floor[place.id.replace(/[23]$/, "")] ?? (keep ? charToTile(keep.floor) : place.id.startsWith("ruins") ? "crypt_floor" : place.id.startsWith("pyramid") ? "sand" : "cave_floor");
+    ground[place.y + j][place.x + i] = floor[place.id.replace(/[23]$/, "")] ?? (keep ? charToTile(keep.floor) : place.id.startsWith("ruins") || place.zone === "undertomb" || place.zone === "queens" ? "crypt_floor" : place.zone && isTombZone(place.zone) ? "sand" : place.id.startsWith("pyramid") ? "sand" : "cave_floor");
   }));
   turn(ground, objects, zones, drawn);
   // The sea around each realm, and whose land each tile is.
@@ -570,6 +590,9 @@ export function floorBounds(x: number, y: number): { x: number; y: number; w: nu
 }
 
 const spotIn = (id: PlaceId, ch: string): [number, number] => { const y = MAPS[id].findIndex((row) => row.includes(ch)); return [MAPS[id][y].indexOf(ch), y]; };
+/** A floor of the Necropolis, by where one stands. */
+export const tombAt = (x: number, y: number): TombId | null => { const id = y >= DELVE_Y ? floorAt(x, y)?.id : undefined; return id && id in TOMBS ? (id as TombId) : null; };
+const tombStair = (from: TombId, way: number, to: TombId): [[PlaceId, number, number], [PlaceId, number, number]] => [[from, ...TOMB_FLOORS[from].on[way]], [to, ...TOMB_FLOORS[to].back]];
 /** Stairs, both ends. Whoever steps on one comes out below the other, on open floor. */
 const STAIRS: [[PlaceId, number, number], [PlaceId, number, number]][] = [
   [["pyramid", 5, 5], ["pyramid1", 8, 2]],
@@ -591,6 +614,9 @@ const STAIRS: [[PlaceId, number, number], [PlaceId, number, number]][] = [
   [["wreck", 14, 13], ["trench", 5, 11]],
   ...REALMS.map(({ id }): [[PlaceId, number, number], [PlaceId, number, number]] => { const { x, y } = downAt(id); return [[`${id}_land`, x, y], [`${id}_hall`, 5, 11]]; }),
   ...MOUTHS.map(({ id, place, x, y }): [[PlaceId, number, number], [PlaceId, number, number]] => [[place, x, y], [id, ...spotIn(id, "<")]]),
+  ...TOMB_MOUTHS.map(({ to, x, y }): [[PlaceId, number, number], [PlaceId, number, number]] => [["necropolis", x, y], [to, ...TOMB_FLOORS[to].back]]),
+  tombStair("tomb", 0, "tombup1"), tombStair("tombup1", 0, "tombup2"), tombStair("tombup2", 0, "tombup3"),
+  tombStair("tomb", 1, "tombdn1"), tombStair("tombdn1", 0, "tombdn2"), tombStair("tombdn2", 0, "tombdn3"),
   ...DELVES.flatMap(({ id }) => { const floors = floorsOf(id); return [0, 1].map((i): [[PlaceId, number, number], [PlaceId, number, number]] => [[floors[i], ...spotIn(floors[i], ">")], [floors[i + 1], ...spotIn(floors[i + 1], "<")]]); }),
 ];
 const links = new Map<number, { x: number; y: number }>();

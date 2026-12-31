@@ -5,6 +5,25 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-pyramids",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "A Necrópole da Areia Branca", en: "The Necropolis of the White Sand" },
+    groups: [
+      { title: { pt: "Três pirâmides (nível 20 a 42)", en: "Three pyramids (level 20 to 42)" }, lines: {
+        pt: ["O deserto de Miragem cresceu para o oeste. Do píer, suba pela esquerda do cânion.", "A Grande Pirâmide tem térreo, três andares para cima e três para baixo. Cada um é mais forte que o anterior.", "Dezessete criaturas novas: escaravelhos, servos enfaixados, guardas-chacal, esfinges, embalsamadores e outras.", "Quatro chefes novos, cada um com título, Marca de Caça e Baú Lendário. Dois deles já foram o mesmo faraó."],
+        en: ["The desert of Mirage has grown to the west. From the pier, go up along the left of the canyon.", "The Great Pyramid has a ground floor, three floors up and three down. Each is harder than the one before.", "Seventeen new creatures: scarabs, wrapped servants, jackal guards, sphinxes, embalmers and more.", "Four new bosses, each with a title, a Hunt Mark and a Legendary Chest. Two of them used to be the same pharaoh."] } },
+      { title: { pt: "Portas que abrem longe dali", en: "Doors that open from far away" }, lines: {
+        pt: ["Cinco portas não têm fechadura: cada uma espera algo feito em outro lugar do mapa. Encoste na porta para ler o que falta.", "As pistas também estão nas paredes, e Nefa, a Escavadora, tem três missões no acampamento."],
+        en: ["Five doors have no lock: each waits for something done elsewhere on the map. Walk up to a door to read what is missing.", "The clues are on the walls too, and Nefa the Digger has three quests at her camp."] } },
+      { title: { pt: "O que tem lá", en: "What is there" }, lines: {
+        pt: ["Mais de trinta baús. Os comuns enchem de novo em 4 horas.", "Uma peça própria de cada criatura, a Máscara de Ankhemar, que toda classe usa, o Coração Leve, e dois tesouros garantidos nas pirâmides menores."],
+        en: ["More than thirty chests. The common ones fill up again in 4 hours.", "A piece of its own from each creature, the Mask of Ankhemar, which every calling can wear, A Light Heart, and two sure treasures in the lesser pyramids."] } },
+      { title: { pt: "Cavernas maiores", en: "Larger caves" }, lines: {
+        pt: ["Os andares 2 e 3 de todas as cavernas ficaram bem maiores, com mais bandos para caçar por mais tempo.", "Quem salvou lá dentro volta para a cidade desta vez."],
+        en: ["Floors 2 and 3 of every cave are much larger, with more bands, for longer hunts.", "Whoever saved down there comes back to the city this once."] } },
+    ],
+  },
+  {
     id: "2026-12-31-masters",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "A Ilha dos Mestres e duas masmorras", en: "The Isle of the Masters, and two dungeons" },

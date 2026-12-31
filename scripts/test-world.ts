@@ -1,6 +1,6 @@
 import { YARD_STEP } from "../src/game/player/training";
 import { SHOPS } from "../src/game/content/shops.ts";
-import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, NPCS, MAP_H, MAP_W, REGIONS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isKeep, isTurned, turnSpot, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
+import { DEEP_Y, FLOORS, GATHER_SPOTS, INITIAL_SPAWNS, tombAt, NPCS, MAP_H, MAP_W, REGIONS, WORLD_H, TILE_GRID, VIEW_H, VIEW_W, at, cameraAt, isKeep, isTurned, turnSpot, inSight, isWild, sizeOf, stairsAt } from "../src/game/content/data.ts";
 import { ISLES } from "../src/game/adventure/home.ts";
 import { RIFTS } from "../src/game/content/mysteries.ts";
 import { GATHER_NODES } from "../src/game/player/gathering.ts";
@@ -55,11 +55,11 @@ assert(keepers.length === 11 && new Set(keepers.map((npc) => SHOPS[npc.id]!.serv
 assert(GATHER_SPOTS.every((spot) => seen.has(`${spot.x},${spot.y}`)), "everything on the ground can be reached", GATHER_SPOTS.filter((spot) => !seen.has(`${spot.x},${spot.y}`)));
 assert(GATHER_NODES.every((node) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen.has(`${node.x + dx},${node.y + dy}`))), "every vein, log and plant can be reached");
 const sealed = walkAll(["stone_door"]);
-const behind = INITIAL_SPAWNS.filter((spawn) => !isTurned(spawn.y) && !sealed.has(`${spawn.x},${spawn.y}`)).map((spawn) => spawn.uid);
+const behind = INITIAL_SPAWNS.filter((spawn) => !isTurned(spawn.y) && !tombAt(spawn.x, spawn.y) && !sealed.has(`${spawn.x},${spawn.y}`)).map((spawn) => spawn.uid);
 assert(behind.length === 6 && behind.includes("boss5") && behind.includes("h13"), "the stone doors hide the bull and the last room of the ruins, and nothing else", behind);
 const stairs: { x: number; y: number }[] = [];
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (/^stairs/.test(TILE_GRID[y][x])) stairs.push({ x, y });
-assert(stairs.length === 48 + 2 * 39 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
+assert(stairs.length === 48 + 2 * 39 + 2 * 9 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
 const camped = INITIAL_SPAWNS.filter((spawn) => stairs.some(({ x, y }) => { const end = stairsAt(x, y)!; return chebyshev(end.x, end.y, spawn.x, spawn.y) < 3; }));
 assert(camped.length === 0, "no monster waits at the foot of the stairs", camped);
 assert(INITIAL_SPAWNS.every((spawn) => !isCityZone(spawn.x, spawn.y)), "no monster is born in a city");

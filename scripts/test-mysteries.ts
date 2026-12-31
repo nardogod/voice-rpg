@@ -1,4 +1,4 @@
-import { ITEMS, stairsAt } from "../src/game/content/data.ts";
+import { tombAt, ITEMS, stairsAt } from "../src/game/content/data.ts";
 import { BELL_CALL, BELLS, BRAZIERS, RIFTS, SLABS, WAYSTONES, ALTARS, LEVERS, LEVER_ORDER, OFFERING, OIL_QUEST, STONE_DOORS, THINGS } from "../src/game/content/mysteries.ts";
 import { fires, insight, nameRead, speakName, hasOil, isSolved, sanitizeSecrets, touch } from "../src/game/adventure/mysteries.ts";
 import { ISLES, fare, homeId, homeOf, sail, settle, via } from "../src/game/adventure/home.ts";
@@ -33,7 +33,7 @@ const of = (id: string) => THINGS.find((thing) => thing.id === id)!;
 const use = (player: PlayerState, id: string, material?: MaterialId) => { const there = beside(player, of(id)); return there ? touch(there, "pt", { at: of(id), material }) : null; };
 const oiled = (player: PlayerState): PlayerState => ({ ...player, progress: { ...player.progress, story: { ...player.progress.story, [OIL_QUEST]: "done" } } });
 
-check(THINGS.filter((thing) => !["hoard", "rift"].includes(thing.kind) && thing.id !== "slab_mirage").every((thing) => beside(start, thing) !== null), "every lever, altar and writing can be walked to before anything is solved", THINGS.filter((thing) => !beside(start, thing)).map(({ id }) => id));
+check(THINGS.filter((thing) => !["hoard", "rift"].includes(thing.kind) && thing.id !== "slab_mirage" && !tombAt(thing.x, thing.y)).every((thing) => beside(start, thing) !== null), "every lever, altar and writing can be walked to before anything is solved", THINGS.filter((thing) => !beside(start, thing)).map(({ id }) => id));
 check(QUESTS.some(({ id }) => id === OIL_QUEST) && ITEMS.bull_amulet !== undefined && ITEMS.four_ring !== undefined, "the oil and the rewards exist");
 
 // The pyramid, from its clues alone.

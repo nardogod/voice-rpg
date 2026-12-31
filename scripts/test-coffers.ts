@@ -1,5 +1,6 @@
 import { CAVE_LORDS, isCaveLord } from "../src/game/content/caveLords.ts";
 import { COFFERS } from "../src/game/content/mysteries.ts";
+import { isTombZone } from "../src/game/content/tombs.ts";
 import { DELVES } from "../src/game/content/delves.ts";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, NPCS, TILE_GRID, depthAt, isWild, zoneAt } from "../src/game/content/data.ts";
 import { GREAT_BLADE, REFILL_MS, TRADES_FOR, bladesNear, cofferShut, marksOf, plainNear, sealsOf, tradeMarks } from "../src/game/adventure/coffers.ts";
@@ -15,10 +16,13 @@ import type { BranchId, PlayerState } from "../src/game/types.ts";
 /** The owners of the caves, the chests they sit beside, and what the Hunt Master gives for a mark. */
 let failed = 0;
 const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)?.slice(0, 500)})`}`); };
-const born = CAVE_LORDS.map(({ id }) => INITIAL_SPAWNS.filter((spawn) => spawn.templateId === id));
-check(CAVE_LORDS.length === DELVES.length && born.every((list, i) => list.length === 1 && depthAt(list[0].x, list[0].y) === 3 && zoneAt(list[0].x, list[0].y) === CAVE_LORDS[i].cave), "one owner for each cave, on its third floor", born.map((list) => list.length));
+/** The Necropolis has a test of its own (test-tombs.ts). */
+const owners = CAVE_LORDS.filter(({ cave }) => !isTombZone(cave));
+const dug = COFFERS.filter(({ cave }) => !isTombZone(cave));
+const born = owners.map(({ id }) => INITIAL_SPAWNS.filter((spawn) => spawn.templateId === id));
+check(owners.length === DELVES.length && born.every((list, i) => list.length === 1 && depthAt(list[0].x, list[0].y) === 3 && zoneAt(list[0].x, list[0].y) === owners[i].cave), "one owner for each cave, on its third floor", born.map((list) => list.length));
 check(INITIAL_SPAWNS.filter(({ uid }) => /^boss1[0-3]$|^boss_/.test(uid)).every(({ x, y }) => depthAt(x, y) === 1), "the ones the quests ask for stay on the first");
-check([1, 2, 3].map((floor) => COFFERS.filter(({ x, y }) => depthAt(x, y) === floor).length).join() === `0,${DELVES.length * 2},${DELVES.length}`, "no chest on the first floor, two on the second, the great one on the third", COFFERS.length);
+check([1, 2, 3].map((floor) => dug.filter(({ x, y }) => depthAt(x, y) === floor).length).join() === `0,${DELVES.length * 2},${DELVES.length}`, "no chest on the first floor, two on the second, the great one on the third", COFFERS.length);
 check(COFFERS.every((coffer) => TILE_GRID[coffer.y][coffer.x] === "hoard" && thingAt(coffer.x, coffer.y) === coffer && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => isWalkable(TILE_GRID[coffer.y + j][coffer.x + i]))), "each stands in the open");
 check(COFFERS.filter(({ great }) => great).every((coffer) => { const owner = INITIAL_SPAWNS.find((spawn) => isCaveLord(spawn.templateId) && zoneAt(spawn.x, spawn.y) === coffer.cave)!; return Math.hypot(owner.x - coffer.x, owner.y - coffer.y) < 4; }), "and the great one lies under its owner's nose");
 

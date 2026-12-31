@@ -5,7 +5,7 @@ import { QUESTS } from "../adventure/story";
 import { INITIAL_SPAWNS, ITEMS, MONSTERS, BRANCHES } from "../content/data";
 import { WAYFARER, WAYFARER_ARMS } from "../content/realmItems";
 import { getZoneAt, getZoneName } from "../helpers";
-import type { Lang } from "../types";
+import type { Lang, ZoneId } from "../types";
 import { CRAFTS, RECIPES } from "./crafting";
 import { SHOP_ITEMS } from "./progress";
 
@@ -34,7 +34,7 @@ function trace(): Map<string, ItemSource[]> {
     }
   }
   for (const crawl of CRAWL_LIST) for (const id of [...crawl.gear, ...(crawl.treasure ? [crawl.treasure] : []), ...Object.keys(crawl.chest.loot)]) add(id, { kind: "dungeon", pt: `Baú: ${crawl.names.pt}`, en: `Chest: ${crawl.names.en}` });
-  for (const [id, { items }] of Object.entries(REWARDS)) for (const item of Object.keys(items)) add(item, { kind: "quest", pt: `Mistério: ${getZoneName(id as MysteryId, "pt")}`, en: `Mystery: ${getZoneName(id as MysteryId, "en")}` });
+  for (const [id, { items }] of Object.entries(REWARDS) as [keyof typeof REWARDS & ZoneId, NonNullable<(typeof REWARDS)[MysteryId]>][]) for (const item of Object.keys(items)) add(item, { kind: "quest", pt: `Mistério: ${getZoneName(id, "pt")}`, en: `Mystery: ${getZoneName(id, "en")}` });
   const begin = Object.values(BRANCHES).map((branch) => branch.starterWeapon);
   for (const id of new Set(begin.map((item) => item.id))) add(id, { kind: "start", pt: "Arma inicial", en: "First weapon" });
   return found;

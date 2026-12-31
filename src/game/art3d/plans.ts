@@ -328,6 +328,27 @@ const PLANS: Record<string, Maker> = {
   rib_colossus: () => bones("rib_colossus", "bones", "#e0d4b0", "#8a7a58", "#5a4a34", { tall: 3.0, broad: 1.3, pieces: [arm("w_club", "#f0e4c4", "#a8946a", 1.6), horns("#c8b88c", 1.1), eyes("#5affd0", 0.5, 0.46), spikes("#f0e4c4")], attack: "2H_Melee_Attack_Chop" }),
   eraser: () => ({ key: "eraser", model: "hooded", tall: 1.95, broad: 0.95, shows: /Cape/, dye: { "0,1": "#f0ecf8", "1,1": "#ffffff", "5,2": "#d0c8dc", "5,0": "#c82a4a", "6,0": "#c82a4a", "3,0": "#c82a4a", "0,0": "#141018", "1,0": "#141018", "3,2": "#e0d8ec", "7,1": "#c82a4a" }, pieces: [eyes("#ff2a4a"), { bone: "handslot.r", shape: lump("ruler", () => [[box(0.13, 1.9, 0.035), "#f4f0ff", 0, 0, 0.7, 0], ...Array.from({ length: 9 }, (_, i) => [box(i % 2 ? 0.05 : 0.09, 0.03, 0.05), "#c82a4a", 0, 0.03, -0.1 + i * 0.2, 0] as Lumps[number])]) }], attack: "1H_Melee_Attack_Slice_Diagonal" }),
   unfinished_dragon: () => beast("unfinished_dragon", "dragon", 2.3, { Main: "#f0ecf8", Belly: "#ffb03a", Claws: "#3a3448", Eyes: "#ff6a1c" }, { broad: 1.1, ghost: "#fff0d8" }),
+  // Bodies of the Necropolis (content/tombs.ts).
+  jackal: () => ({ key: "jackal", model: "barbarian", tall: 2.05, broad: 1.08, dye: hide("#2a2632", "#d8a83c", "#c89a3c", "#2a2632"), pieces: [
+    { bone: "head", shape: lump("jackalhead", () => [[ball(0.5, 1), "#221e2a", 0, 0, 0.5, 0, 0, 0, 0, 1, 1.05, 1.05], [cone(0.24, 0.8, 7), "#2a2632", 0, 0, 0.42, 0.66, 1.75], [ball(0.08, 0), "#0c0a10", 0, 0, 0.36, 1.02], ...[-1, 1].flatMap((s) => [[cone(0.17, 0.78, 4), "#221e2a", 0, s * 0.27, 1.16, -0.05, 0, 0, s * -0.12, 1, 1, 0.6], [cone(0.09, 0.5, 4), "#c89a5a", 0, s * 0.27, 1.1, 0.03, 0, 0, s * -0.12, 1, 1, 0.4]] as Lumps), [rod(0.34, 0.44, 0.14, 12), "#e0b04a", 0, 0, 0.04, 0], [rod(0.44, 0.5, 0.08, 12), "#2c4a9a", 0, 0, -0.05, 0]]) },
+    eyes("#ffd84a", 0.6, 0.45), arm("w_axe", "#e0b04a", "#5a3a24", 1.35),
+  ], attack: "2H_Melee_Attack_Chop" }),
+  sphinx: () => ({ ...beast("sphinx", "wolf", 1.6, { Main: "#d8b070", Main_Light: "#f0d8a0", Nose: "#8a5a2c", Eyes_Black: "#3ad8ff" }, { broad: 1.45 }), pieces: [
+    { bone: "root", at: [0, 0.35, 0.95], size: 1.45, shape: lump("sphinxdress", () => [[ball(0.42, 1), "#ffcf4a", 0, 0, 1.36, 0.42, 0, 0, 0, 1.15, 1, 1], ...[-1, 1].flatMap((s) => [[box(0.2, 0.62, 0.34), "#2c4a9a", 0, s * 0.42, 1.12, 0.44, 0, 0, s * 0.14], [box(0.21, 0.09, 0.35), "#ffcf4a", 0, s * 0.42, 1.22, 0.44, 0, 0, s * 0.14], [box(0.21, 0.09, 0.35), "#ffcf4a", 0, s * 0.44, 1, 0.44, 0, 0, s * 0.14], ...[0, 1, 2, 3].map((i) => [box(0.07, 0.72 - i * 0.1, 0.22), i % 2 ? "#e0b04a" : "#3a9ac8", 0, s * (0.44 + i * 0.16), 1.28 + i * 0.08, -0.12 - i * 0.12, -0.7, 0, s * -0.9] as Lumps[number])] as Lumps)]) },
+  ] }),
+  jar: () => thing("jar", 1.35, "waddle", lump("jar", () => [[rod(0.42, 0.26, 0.9, 12), "#c87a4a", 0, 0, 0.55, 0], [rod(0.3, 0.42, 0.2, 12), "#a85f34", 0, 0, 1.08, 0], ...[0.35, 0.72].map((y) => [rod(0.45 - (0.72 - y) * 0.2, 0.44 - (0.72 - y) * 0.2, 0.08, 12), "#2c4a9a", 0, 0, y, 0] as Lumps[number]), [ball(0.3, 1), "#e0c890", 0, 0, 1.38, 0.05, -0.25], ...[-1, 1].map((s) => [cone(0.09, 0.3, 4), "#e0c890", 0, s * 0.17, 1.68, 0, -0.2, 0, s * -0.1] as Lumps[number]), ...feet("#8a4a24")]), lump("jarglow", () => [[rod(0.3, 0.3, 0.05, 12), "#6affd8", 0, 0, 1.2, 0], ...[-1, 1].map((s) => [ball(0.05, 0), "#6affd8", 0, s * 0.11, 1.42, 0.31] as Lumps[number]), [box(0.18, 0.2, 0.03), "#6affd8", 0, 0, 0.55, 0.38]])),
+  eater: () => ({ ...beast("eater", "raptor", 1.75, { LightBrown: "#6a8a44", Brown: "#c89a52", Black: "#ff3a4a" }, { broad: 1.7 }), pieces: [
+    { bone: "root", at: [0, 1.0, 1.6], size: 2, shape: lump("eatermane", () => [...Array.from({ length: 9 }, (_, i) => [cone(0.17, 0.62, 5), i % 2 ? "#a8642c" : "#c8843c", 0, Math.cos((i / 8) * Math.PI) * 0.42, 1.08 + Math.sin((i / 8) * Math.PI) * 0.4, 0.2, -0.5, 0, (i / 8) * Math.PI - 1.571] as Lumps[number]), [new THREE.TorusGeometry(0.36, 0.06, 5, 14), "#ffcf4a", 0, 0, 1.02, 0.28, 0.3]]) },
+  ] }),
+  pharaoh: () => ({ key: "pharaoh", model: "barbarian", tall: 2.0, broad: 1.08, dye: hide("#d8c49a", "#f4ecd8", "#ffcf4a", "#d8c49a"), pieces: [
+    { bone: "head", shape: lump("nemes", () => [[ball(0.57, 1), "#ffcf4a", 0, 0, 0.6, -0.14, 0, 0, 0, 1.1, 1.02, 0.95], [new THREE.TorusGeometry(0.55, 0.07, 5, 16), "#2c4a9a", 0, 0, 0.74, -0.04, 1.35], ...[-1, 1].flatMap((s) => [0, 1, 2, 3, 4].map((i) => [box(0.2, 0.17, 0.52), i % 2 ? "#2c4a9a" : "#ffcf4a", 0, s * (0.55 + i * 0.012), 0.52 - i * 0.165, -0.08, 0, 0, s * 0.08] as Lumps[number])), [cone(0.06, 0.4, 6), "#2c4a9a", 0, 0, -0.06, 0.46, 2.9], [cone(0.08, 0.34, 5), "#ffe27a", 0, 0, 1.0, 0.46, 0.35], [ball(0.07, 0), "#3ad8ff", 0, 0, 1.18, 0.52]]) },
+    { bone: "chest", shape: lump("collar", () => [[rod(0.26, 0.42, 0.14, 14), "#ffcf4a", 0, 0, 0.44, 0.02], [rod(0.4, 0.47, 0.08, 14), "#2c4a9a", 0, 0, 0.36, 0.02], [rod(0.46, 0.5, 0.05, 14), "#c83a4a", 0, 0, 0.3, 0.02]]) },
+    eyes("#3ad8ff", 0.44, 0.5, 0.18), ...staff("#ffcf4a", "#3ad8ff", true),
+  ], attack: "Spellcast_Shoot" }),
+  queen: () => ({ key: "queen", model: "mage", tall: 1.85, broad: 0.95, dye: { "0,0": "#b8a088", "0,1": "#3aa8a0", "1,1": "#ffcf4a", "2,1": "#2a6a6a", "5,0": "#ffe08a", "3,0": "#ffcf4a", "4,0": "#2a4a5a", "7,1": "#ffcf4a", "1,0": "#141018" }, pieces: [
+    { bone: "head", shape: lump("queenhair", () => [[ball(0.5, 1), "#141018", 0, 0, 0.56, -0.12, 0, 0, 0, 1.15, 1.05, 1], ...[-1, 1].map((s) => [box(0.22, 0.95, 0.4), "#1c1624", 0, s * 0.5, 0.16, -0.04, 0, 0, s * 0.06] as Lumps[number]), [new THREE.TorusGeometry(0.52, 0.06, 5, 16), "#ffcf4a", 0, 0, 0.74, -0.02, 1.45], [rod(0.3, 0.42, 0.42, 10), "#2c4a9a", 0, 0, 1.18, -0.1, -0.25], [rod(0.33, 0.33, 0.08, 10), "#ffcf4a", 0, 0, 1.36, -0.15, -0.25]]) },
+    eyes("#ff8ac4", 0.44, 0.5, 0.17), ...staff("#ffcf4a", "#ff8ac4", false),
+  ], attack: "Spellcast_Shoot" }),
   // Bodies of the seven realms, worn by whoever asks for them in content/realms.ts.
   slime: () => beast("slime", "slime", 1.1, { Body: "#8a8a9a", Eyes: "#ffffff" }, { broad: 1.15 }),
   scaffold: () => thing("scaffold", 2.1, "waddle", lump("scaffold", () => [
@@ -370,6 +391,8 @@ const recoloured = (id: string, shape: THREE.BufferGeometry, [body, light]: [str
 /** Those from the other side: the same bodies in violet light. */
 const ECHO: Record<string, string> = { echo_bronze_scarab: "bronze_scarab" };
 const plans = new Map<string, Plan | null>();
+/** Who already has something better on the head than a crown. */
+const REGAL = new Set(["pharaoh", "queen"]);
 const HEADED = new Set(["knight", "barbarian", "mage", "rogue", "hooded", "boneguard", "bonemage", "bonethief"]);
 export function monsterPlan(id: string): Plan | null {
   const known = plans.get(id);
@@ -383,7 +406,7 @@ export function monsterPlan(id: string): Plan | null {
     // The same body, larger, in the colours of the lord, and a crown where there is a head for it.
     const { dye, still } = plan;
     const boss = Boolean(lordById(id) || MONSTERS[id]?.boss);
-    plan = { ...plan, key: id, tall: plan.tall * lord.size, ...(still ? { still: recoloured(id, still, lord.colors) } : {}), dye: dye && Object.fromEntries(Object.entries(dye).map(([part, color], i) => [part, mix(color, i % 3 === 2 && !boss ? lord.colors[1] : lord.colors[0], boss ? 0.55 : 0.68)])), pieces: [...(plan.pieces ?? []), ...(plan.model && HEADED.has(plan.model) ? [boss ? crown(lord.colors[1], 1.06) : eyes(lord.colors[1], 0.5, 0.5)] : [])] };
+    plan = { ...plan, key: id, tall: plan.tall * lord.size, ...(still ? { still: recoloured(id, still, lord.colors) } : {}), dye: dye && Object.fromEntries(Object.entries(dye).map(([part, color], i) => [part, mix(color, i % 3 === 2 && !boss ? lord.colors[1] : lord.colors[0], boss ? 0.55 : 0.68)])), pieces: [...(plan.pieces ?? []), ...(plan.model && HEADED.has(plan.model) && !REGAL.has(base) ? [boss ? crown(lord.colors[1], 1.06) : eyes(lord.colors[1], 0.5, 0.5)] : [])] };
   } else if (plan && base !== id) plan = { ...plan, key: id, ghost: "#b088ff" };
   plans.set(id, plan);
   return plan;

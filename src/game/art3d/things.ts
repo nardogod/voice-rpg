@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { FAR_THINGS, type Device } from "../content/mysteries";
 import type { TileType } from "../types";
 import { BRICK, EARTH, PLANK, ROCK, join } from "./materials";
 import { props } from "./models";
@@ -35,6 +36,14 @@ const steps = (down: boolean): Thing => once(`steps${down}`, () => ({ shape: joi
 ] : [...[0, 1, 2, 3, 4].map((i) => [box(0.94, 0.2 + i * 0.2, 0.22), i % 2 ? "#958f82" : "#a8a294", BRICK, 0, 0.1 + i * 0.1, 0.4 - i * 0.2] as Lumps[number]), ...[-1, 1].map((s) => [box(0.12, 0.7, 1.05), STONE, BRICK, s * 0.52, 0.35, 0] as Lumps[number])]) }));
 
 /** The thing on this tile the way it stands now, or nothing if it has no shape here. */
+/** What opens the doors of the Necropolis from far away. */
+const GOLD = "#e8b84a";
+const FAR: Record<Device["what"], (open: boolean) => Thing> = {
+  mirror: (open) => once(`mirror${open}`, () => ({ shape: join([[box(0.9, 0.2, 0.7), STONE, BRICK, 0, 0.1, 0], [rod(0.07, 0.1, 0.9, 7), "#8a5a24", 0, 0, 0.6, 0], [rod(0.56, 0.56, 0.08, 18), GOLD, 0, 0, 1.35, 0, open ? 1.2 : 0.3, 0, 0], [new THREE.TorusGeometry(0.56, 0.06, 5, 18), "#a8742c", 0, 0, 1.35, 0, open ? -0.37 : -1.27]]), ...(open ? { glow: join([[rod(0.46, 0.46, 0.1, 18), "#fff2b0", 0, 0, 1.35, 0.02, 1.2], [rod(0.05, 0.16, 3.2, 6), "#ffe27a", 0, 0, 1.95, 1.5, 1.2]]) } : {}) })),
+  sluice: (open) => once(`sluice${open}`, () => ({ shape: join([...[-1, 1].map((s) => [box(0.22, 1.9, 0.4), STONE, BRICK, s * 0.62, 0.95, 0] as Lumps[number]), [box(1.5, 0.24, 0.46), "#8a8478", BRICK, 0, 1.95, 0], [box(1.02, 1, 0.14), "#6a4a2c", PLANK, 0, open ? 1.5 : 0.52, 0], [new THREE.TorusGeometry(0.3, 0.05, 5, 12), IRON, 0, 0, 1.95, 0.32], [box(0.56, 0.05, 0.05), IRON, 0, 0, 1.95, 0.32, 0, 0, open ? 0.8 : 0]]), ...(open ? { glow: join([[box(1, 0.8, 0.05), "#5ad8ff", 0, 0, 0.42, 0]]) } : {}) })),
+  feather: (open) => once(`nest${open}`, () => ({ shape: join([[new THREE.TorusGeometry(0.4, 0.14, 6, 12), "#7a5a34", PLANK, 0, 0.16, 0, 1.571], [rod(0.36, 0.3, 0.1, 10), "#5a4226", 0, 0, 0.08, 0], ...[0, 1].map((i) => [ball(0.13, 1), "#e8f0f4", 0, i * 0.24 - 0.12, 0.22, 0.02] as Lumps[number]), ...(open ? [] : [[box(0.14, 0.62, 0.03), "#ffffff", 0, 0.12, 0.56, -0.1, 0.2, 0.3, -0.35], [box(0.03, 0.74, 0.04), "#c8d0d8", 0, 0.12, 0.54, -0.09, 0.2, 0.3, -0.35]] as Lumps)]) })),
+  scale: (open) => once(`scale${open}`, () => ({ shape: join([[rod(0.46, 0.6, 0.24, 10), STONE, ROCK, 0, 0.12, 0], [rod(0.08, 0.12, 1.8, 8), GOLD, 0, 0, 1.05, 0], [box(1.9, 0.11, 0.14), GOLD, 0, 0, 1.92, 0], ...[-1, 1].flatMap((s) => [[rod(0.36, 0.18, 0.12, 12), "#c8963a", 0, s * 0.88, 1.12, 0], ...[-1, 1].map((k) => [rod(0.014, 0.014, 0.8, 4), "#8a8a94", 0, s * 0.88 + k * 0.17, 1.5, 0, 0, 0, k * 0.4] as Lumps[number])] as Lumps), ...(open ? [[ball(0.17, 1), "#a81c34", 0, -0.88, 1.26, 0], [box(0.12, 0.5, 0.03), "#ffffff", 0, 0.88, 1.36, 0, 0, 0, 0.5]] as Lumps : [])]) })),
+};
 export function thingOf(tile: TileType, x: number, y: number, open: boolean): Thing | null {
   switch (tile) {
     case "torch": return once("torch", () => ({ shape: join([[rod(0.07, 0.1, 1.05, 7), "#5a3a24", PLANK, 0, 0.52, 0], [rod(0.15, 0.08, 0.2, 8), IRON, 0, 0, 1.1, 0], [rod(0.2, 0.24, 0.12, 7), STONE, ROCK, 0, 0.06, 0]]), flame: { y: 1.28, size: 0.42 } }));
@@ -45,7 +54,7 @@ export function thingOf(tile: TileType, x: number, y: number, open: boolean): Th
     case "crawl_gate": case "stone_door": return arch(open ? "open" : "bars");
     case "stairs_up": return steps(false);
     case "stairs_down": return steps(true);
-    case "lever": return once(`lever${open}`, () => ({ shape: join([[box(0.6, 0.36, 0.5), STONE, BRICK, 0, 0.18, 0], [box(0.3, 0.1, 0.3), IRON, 0, 0, 0.4, 0], [rod(0.04, 0.05, 0.7, 6), "#6c6a74", 0, open ? 0.24 : -0.24, 0.66, 0, 0, 0, open ? -0.7 : 0.7], [ball(0.1), open ? "#6ae08a" : "#e0a83a", 0, open ? 0.46 : -0.46, 0.92, 0]]) }));
+    case "lever": { const far = FAR_THINGS.find((entry) => entry.x === x && entry.y === y); if (far) return FAR[far.what](open); return once(`lever${open}`, () => ({ shape: join([[box(0.6, 0.36, 0.5), STONE, BRICK, 0, 0.18, 0], [box(0.3, 0.1, 0.3), IRON, 0, 0, 0.4, 0], [rod(0.04, 0.05, 0.7, 6), "#6c6a74", 0, open ? 0.24 : -0.24, 0.66, 0, 0, 0, open ? -0.7 : 0.7], [ball(0.1), open ? "#6ae08a" : "#e0a83a", 0, open ? 0.46 : -0.46, 0.92, 0]]) })); }
     case "altar": return once(`altar${open}`, () => ({ shape: join([[box(1, 0.16, 0.8), STONE, ROCK, 0, 0.08, 0], [box(0.74, 0.6, 0.54), "#958f82", BRICK, 0, 0.44, 0], [box(1.02, 0.14, 0.78), "#b0a898", ROCK, 0, 0.8, 0], [box(0.4, 0.02, 0.8), "#7a2430", 0, 0, 0.885, 0], [box(0.4, 0.4, 0.02), "#7a2430", 0, 0, 0.68, 0.4], ...[-0.38, 0.38].flatMap((k) => [[rod(0.05, 0.06, 0.24, 7), "#e8e0c8", 0, k, 0.99, -0.1]] as Lumps)]), ...(open ? { glow: join([-0.38, 0.38].map((k) => [ball(0.07, 0), "#ffd060", 0, k, 1.17, -0.1, 0, 0, 0, 1, 1.7, 1] as Lumps[number])), flame: { y: 1.1, size: 0.55, color: "#8ac8ff" } } : {}) }));
     case "bell": return once("bell", () => ({ shape: join([...[-1, 1].map((s) => [box(0.12, 1.7, 0.14), WOOD, PLANK, s * 0.5, 0.85, 0, 0, 0, s * 0.06] as Lumps[number]), [box(1.2, 0.14, 0.18), "#5a3a24", PLANK, 0, 1.7, 0], [rod(0.13, 0.32, 0.46, 12), "#a8843c", 0, 0, 1.3, 0], [rod(0.33, 0.36, 0.08, 12), "#c8a04a", 0, 0, 1.06, 0], [ball(0.08), "#5a4a2c", 0, 0, 1, 0]]) }));
     case "slab": return once(`slab${open}`, () => ({ shape: join([[box(0.86, 0.14, 0.62), "#a09a8c", ROCK, 0, 0.09, 0, 0.16], ...[0, 1, 2].map((i) => [box(0.56 - i * 0.08, 0.02, 0.05), open ? "#d8b04a" : "#4c4848", 0, -0.02, 0.17 + (1 - i) * 0.022, -0.14 + i * 0.14, 0.16] as Lumps[number])]) }));

@@ -138,6 +138,24 @@ const TABLE: Record<string, Row[]> = {
   rib_colossus: [["star_splinter", COMMON, 2], ["fallen_rib", OWN], ["rib_plate", 0.03], ["rib_helm", 0.03]],
   eraser: [["star_splinter", COMMON, 2], ["great_mana_potion", 0.08], ["red_ruler", OWN], ["named_robe", 0.03], ["amber_coat", 0.03]],
   unfinished_dragon: [["star_splinter", 0.35, 2], ["ember_heart", 0.5, 3], ["great_health_potion", 0.08], ["draft_rod", OWN], ["rib_plate", 0.03], ["rib_helm", 0.03]],
+  // The Necropolis. The ones below level thirty carry the last work of the forge; those further down, something of their own.
+  gold_scarab: [["funeral_gold", 0.18], ["hard_shell", COMMON, 2], ["gilded_shell", OWN], ["reef_greaves", 0.03]],
+  wrapped_servant: [["funeral_gold", 0.18], ["strong_mana_potion", 0.1], ["servant_linen", OWN], ["reef_robe", 0.03], ["reef_trousers", 0.03]],
+  sand_jackal: [["raw_meat", COMMON, 2], ["funeral_gold", 0.15], ["jackal_tooth", OWN], ["reef_coat", 0.03], ["tidal_bow", 0.02]],
+  jackal_guard: [["funeral_gold", 0.24], ["strong_health_potion", 0.12], ["door_halberd", OWN], ["reef_mail", 0.03], ["tidal_axe", 0.02], ["tidal_blade", 0.02]],
+  sun_falcon: [["dune_feather", COMMON, 3], ["funeral_gold", 0.18], ["falcon_bow", OWN], ["reef_hood", 0.03], ["tidal_spear", 0.02]],
+  sun_priest: [["funeral_gold", 0.25], ["great_mana_potion", 0.06], ["sun_disc", OWN], ["starwoven_hat", 0.025], ["tidal_wand", 0.02]],
+  stone_colossus: [["funeral_gold", COMMON, 2], ["block_maul", OWN], ["meteor_legs", 0.025], ["meteor_helmet", 0.025]],
+  sphinx: [["funeral_gold", COMMON, 2], ["great_health_potion", 0.06], ["sphinx_claw", OWN], ["meteor_armor", 0.02], ["nightfall_coat", 0.02], ["starwoven_robe", 0.02]],
+  grave_robber: [["funeral_gold", COMMON, 3], ["strong_health_potion", 0.12], ["robber_boots", OWN], ["tidal_dagger", 0.02]],
+  crypt_asp: [["funeral_gold", 0.15], ["sticky_gland", COMMON, 3], ["asp_rod", OWN], ["reef_slippers", 0.03], ["tidal_rod", 0.02]],
+  black_scarab: [["funeral_gold", 0.2], ["hard_shell", COMMON, 3], ["night_greaves", OWN], ["meteor_boots", 0.025]],
+  handmaiden: [["funeral_gold", COMMON, 2], ["great_mana_potion", 0.06], ["queens_veil", OWN], ["starwoven_legs", 0.025], ["starwoven_boots", 0.025]],
+  embalmer: [["funeral_gold", COMMON, 3], ["great_health_potion", 0.08], ["embalmer_hook", OWN], ["nightfall_hood", 0.025], ["nightfall_legs", 0.025]],
+  living_jar: [["funeral_gold", COMMON, 3], ["great_mana_potion", 0.08], ["jar_lid", OWN], ["starwoven_hat", 0.025]],
+  shadow_vizier: [["funeral_gold", COMMON, 3], ["great_mana_potion", 0.1], ["vizier_robe", OWN], ["nightfall_boots", 0.025]],
+  heart_eater: [["funeral_gold", COMMON, 3], ["great_health_potion", 0.1], ["eater_spine", OWN], ["meteor_shield", 0.025]],
+  unnamed_king: [["funeral_gold", 0.4, 4], ["great_health_potion", 0.1], ["lineless_axe", OWN], ["dawn_ring", 0.02]],
   architect: [["heavy_buckle", 1, 4], ["strong_health_potion", 1, 3], ["steel_armor", 0.3], ["arcane_robe", 0.3], ["tanned_coat", 0.3], ["warlord_ring", 0.12]],
   dragon: [["raw_meat", 1, 6], ["ember_heart", 1, 3], ["strong_health_potion", 0.8, 3], ["steel_armor", 0.35], ["elven_bow", 0.25], ["dragon_tear", 0.12], ["warlord_ring", 0.12]],
   eclipse_lord: [["black_candle", 1, 5], ["great_health_potion", 0.5], ["strong_mana_potion", 1, 4], ["steel_armor", 0.4], ["eclipse_spear", 0.3], ["warlord_ring", 0.25], ["eclipse_eye", 0.15]],
@@ -172,8 +190,11 @@ for (const realm of REALMS) {
   LEFT[realm.lord.id] = [[realm.spoil.id, 1, 8], [potionFor(realm.lord.level, "health"), 1, 4], [potionFor(realm.lord.level, "mana"), 1, 4], ...fine.filter((id) => !/_(plate|leather|cloth)_/.test(id)).map((id): Row => [id, 0.1])];
 }
 /** Who owns a cave leaves what the strongest of its cave leave, more often. The rest is in the chest beside it. */
-const RICHEST: Record<string, string> = { hive: "royal_larva", quarry: "cyclops", cistern: "well_drowned", furnace: "slag_giant", icecave: "frost_hydra", veins: "cinder_smith", trench: "pressure_diver", greenhouse: "mirror_twin", roots: "rib_colossus" };
+const RICHEST: Record<string, string> = { tomb: "sphinx", undertomb: "unnamed_king", queens: "handmaiden", scarabs: "black_scarab", hive: "royal_larva", quarry: "cyclops", cistern: "well_drowned", furnace: "slag_giant", icecave: "frost_hydra", veins: "cinder_smith", trench: "pressure_diver", greenhouse: "mirror_twin", roots: "rib_colossus" };
 for (const { id, cave, level } of CAVE_LORDS) TABLE[id] = [...inherited(RICHEST[cave] ?? REALMS.find((realm) => cave === `${realm.id}_hall`)!.beasts.filter(({ part }) => part === "hall").at(-1)!.id, 4), [level < 30 ? (level < 14 ? "strong_health_potion" : "great_health_potion") : potionFor(level, "health"), 1, 2], [level < 30 ? (level < 14 ? "strong_mana_potion" : "great_mana_potion") : potionFor(level, "mana"), 1, 2]];
+/** The mask stays with the name, the heart with the man. */
+TABLE.pharaoh_name.push(["pharaoh_mask", 0.08], ["sphinx_claw", 0.06]);
+TABLE.pharaoh_man.push(["light_heart", 0.08]);
 /** Six sets of the end of the road wait with the lord of the fifth isle, besides what its kind leaves. */
 const HOARD: Partial<Record<string, Row[]>> = { missing_name: [["rib_plate", 0.1], ["amber_coat", 0.1], ["named_robe", 0.1], ["turned_sword", 0.06], ["turned_wand", 0.06], ["turned_bow", 0.06]] };
 for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = LEFT[id] ? [...LEFT[id]!, [treasure.id, 0.2]] : [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];

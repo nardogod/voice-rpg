@@ -434,6 +434,7 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   if (/^(?:escolher (?:o )?loot|desligar loot automatico|loot manual|choose loot|auto loot off)$/.test(norm)) return { type: "loot_auto", on: false };
   const thrown = norm.match(/^(?:jogar fora|joga fora|descartar|descarta|largar|soltar|throw away|drop|discard) (?:(?:a|o|as|os|uma|um|the|my) )?(.+)$/)?.[1];
   if (thrown) return { type: "drop_item", itemQuery: thrown };
+  if (/^(?:virar|vira|girar)(?: o)? espelho$|^turn(?: the)? mirror$|^abrir(?: a)? comporta$|^open(?: the)? sluice$|^(?:pegar|pega)(?: a)? pluma$|^take(?: the)? feather$|^pesar(?: o coracao)?$|^weigh(?: the heart)?$/.test(norm)) return { type: "touch" };
   if (ctx.loot) {
     const said = norm.match(/^(pegar|pega|pegue|take|loot|deixar|deixa|leave)(?: (?:(?:a|o|as|os|the) )?(.+))?$/);
     if (said) return { type: /^(?:deix|leave)/.test(said[1]) ? "loot_leave" : "loot_take", ...(said[2] && !/^(?:tudo|todos|loot|all|everything)$/.test(said[2]) ? { itemQuery: said[2] } : {}) };

@@ -39,8 +39,8 @@ export const REAGENTS: Record<ReagentId, Reagent> = {
   dead_star: r("Estrela Morta", "Dead Star", "#d8c8ff", 1, "smelter", "ice_bride", "core_worm", "dead_sun", "eclipse_lord", "dry_captain", "head_gardener", "bone_leviathan"),
   caught_thunder: r("Trovão Preso", "Caught Thunder", "#c8d0ff", 0.12, "storm_ram", "bolt_raptor"),
   named_amber: r("Âmbar com Nome", "Named Amber", "#ffb03a", 0.12, "amber_bear", "sap_golem"),
-  giant_marrow: r("Medula de Gigante", "Giant's Marrow", "#f0e0c8", 0.12, "marrow_hound", "rib_colossus"),
-  liquid_silence: r("Silêncio Líquido", "Liquid Silence", "#6a5a9a", 0.12, "empty_villager", "eraser", "star_eater", "last_confessor"),
+  giant_marrow: r("Medula de Gigante", "Giant's Marrow", "#f0e0c8", 0.12, "marrow_hound", "rib_colossus", "stone_colossus", "heart_eater"),
+  liquid_silence: r("Silêncio Líquido", "Liquid Silence", "#6a5a9a", 0.12, "empty_villager", "eraser", "star_eater", "last_confessor", "shadow_vizier", "sphinx"),
   turned_ink: r("Tinta do Avesso", "Turned Ink", "#b05af0", 0.12, "echo_wolf", "echo_orc", "echo_skeleton", "echo_minotaur", "echo_dune_harpy", "echo_cyclops", "echo_slag_giant", "echo_coral_knight", "echo_mirror_twin"),
   // One for each realm: with it a spell already written is written again, better.
   ...(Object.fromEntries(REALMS.map(({ essence, beasts, boss, lord }) => [essence.id, r(essence.names[0], essence.names[1], essence.color, 0.14, ...beasts.map(({ id }) => id), boss.id, lord.id)])) as Record<EssenceId, Reagent>),

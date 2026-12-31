@@ -461,13 +461,15 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
 /** The shape of the land: a place is only worth something on the map it was written on. */
 const MAP_MARK = `${SEASON}:${TILE_GRID[0].length}x${TILE_GRID.length}`;
 /** Before the caves went deeper the grid ended sooner. Nothing on it has moved since. */
-const OLDER_MARKS = [`${SEASON}:360x1236`];
+const OLDER_MARKS = [`${SEASON}:360x1236`, `${SEASON}:360x1524`];
+/** Except the floors under the caves, which were laid out anew and wider. */
+const STEADY = 1236;
 let inside: Set<string> | null = null;
 /** The floors of the dungeons with a key: nobody begins the day locked in one. */
 const isInside = (x: number, y: number): boolean => (inside ??= new Set(CRAWL_LIST.map((def) => getZoneAt(def.inside.x, def.inside.y)))).has(getZoneAt(x, y));
 function sanitizePlace(raw: unknown): SavedProfile["place"] | undefined {
   const { x, y, map } = (raw && typeof raw === "object" ? raw : {}) as { x?: number; y?: number; map?: string };
-  if ((map !== MAP_MARK && !OLDER_MARKS.includes(map ?? "")) || !Number.isInteger(x) || !Number.isInteger(y)) return undefined;
+  if ((map !== MAP_MARK && !(OLDER_MARKS.includes(map ?? "") && Number(y) < STEADY)) || !Number.isInteger(x) || !Number.isInteger(y)) return undefined;
   const tile = TILE_GRID[y!]?.[x!];
   if (tile === undefined || !isWalkable(tile) || isInside(x!, y!)) return undefined;
   return { x: x!, y: y!, map: MAP_MARK };

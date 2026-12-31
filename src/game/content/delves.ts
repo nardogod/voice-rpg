@@ -25,7 +25,8 @@ export const DELVES: Delve[] = [
   { id: "trench", seed: 2001, rock: { floor: "m", patch: "k", pool: "W", decor: "K" } },
   ...REALMS.map(({ id, soil }, i): Delve => ({ id: `${id}_hall`, seed: 2101 + i * 100, rock: { floor: soil.floor, patch: soil.patch, pool: soil.pool, decor: "K" } })),
 ];
-const SIZES = [{ w: 52, h: 24, rooms: 8 }, { w: 58, h: 26, rooms: 10 }, { w: 62, h: 28, rooms: 12 }];
+/** Wide enough to hunt in for an evening. */
+const SIZES = [{ w: 66, h: 32, rooms: 12 }, { w: 74, h: 36, rooms: 14 }, { w: 80, h: 40, rooms: 16 }];
 
 const SHUT = new Set([..."CWLTKX"]);
 /** Opens a way further down: at the very end of a floor, or before the end where its lord sits. */
@@ -47,27 +48,27 @@ export function deepen(rows: string[], share = 1): string[] {
   return rows.map((row, j) => (j === y ? `${row.slice(0, x)}>${row.slice(x + 1)}` : row));
 }
 
-/** Sets chests where the road is so far along: in open ground, so that one can walk around them. */
-function furnish(rows: string[], shares: number[]): string[] {
+/** Sets chests, or something else, where the road is so far along: in open ground, so that one can walk around them. */
+function furnish(rows: string[], shares: number[], what = "R"): string[] {
   const y0 = rows.findIndex((row) => row.includes("<"));
   const x0 = rows[y0].indexOf("<");
-  const clear = (x: number, y: number) => rows[y]?.[x] !== undefined && !SHUT.has(rows[y][x]) && !"<>R".includes(rows[y][x]);
+  const clear = (x: number, y: number) => rows[y]?.[x] !== undefined && !SHUT.has(rows[y][x]) && !"<>Rl".includes(rows[y][x]);
   return shares.reduce((map, share) => {
-    const open = (x: number, y: number) => clear(x, y) && map[y][x] !== "R";
+    const open = (x: number, y: number) => clear(x, y) && !"Rl".includes(map[y][x]);
     const steps = new Map([[`${x0},${y0 + 1}`, 0]]);
     const queue: [number, number][] = [[x0, y0 + 1]];
     for (let i = 0; i < queue.length; i += 1) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const [x, y] = [queue[i][0] + dx, queue[i][1] + dy]; if (steps.has(`${x},${y}`) || !open(x, y)) continue; steps.set(`${x},${y}`, steps.get(queue[i].join())! + 1); queue.push([x, y]); }
     const roomy = queue.filter(([x, y]) => [-2, -1, 0, 1, 2].every((j) => [-2, -1, 0, 1, 2].every((i) => Math.abs(i) + Math.abs(j) > 3 || open(x + i, y + j))));
     const goal = steps.get(queue[queue.length - 1].join())! * share;
     const [x, y] = roomy.reduce((best, spot) => (Math.abs(steps.get(spot.join())! - goal) < Math.abs(steps.get(best.join())! - goal) ? spot : best));
-    return map.map((row, j) => (j === y ? `${row.slice(0, x)}R${row.slice(x + 1)}` : row));
+    return map.map((row, j) => (j === y ? `${row.slice(0, x)}${what}${row.slice(x + 1)}` : row));
   }, rows);
 }
 
 export const DELVE_MAPS = Object.fromEntries(DELVES.flatMap(({ id, seed, rock, first }) => SIZES.flatMap(({ w, h, rooms }, i) => {
   if (i === 0 && !first) return [];
   const rows = cave({ seed: seed + i * 7, w, h, rooms, ...rock, stairs: [5, Math.floor(h / 2) - 1] });
-  return [[i === 0 ? id : `${id}${i + 1}`, i === 0 ? deepen(rows) : i === 1 ? furnish(deepen(rows), [0.4, 0.8]) : furnish(rows, [1])]];
+  return [[i === 0 ? id : `${id}${i + 1}`, i === 0 ? deepen(rows) : i === 1 ? furnish(deepen(rows), [0.4, 0.8]) : id === "cistern" ? furnish(furnish(rows, [1]), [0.55], "l") : furnish(rows, [1])]];
 }))) as Record<DelveId, string[]>;
 /** Every floor of a cave, from the top. */
 export const floorsOf = (id: Delve["id"]) => [id, `${id}2`, `${id}3`] as [NewCave | OldCave, DelveId, DelveId];
