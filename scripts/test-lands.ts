@@ -87,10 +87,10 @@ for (const id of [...REALMS.flatMap(({ quests }) => quests.map((quest) => quest.
 }
 // The realms, from 31 to 100
 const beasts = REALM_BEASTS;
-check(REALMS.length === 7 && beasts.length === 77 && beasts.every(({ id }) => lives.has(id)), "seventy-seven creatures live past the Brink", beasts.filter(({ id }) => !lives.has(id)).map(({ id }) => id));
+check(REALMS.length === 8 && beasts.length === 88 && beasts.every(({ id }) => lives.has(id)), "eighty-eight creatures live in the realms and on the Isle of the Masters", beasts.filter(({ id }) => !lives.has(id)).map(({ id }) => id));
 check(Array.from({ length: 70 }, (_, i) => 31 + i).every((level) => beasts.some((beast) => Math.abs(beast.level - level) <= 1)), "and there is prey for every level up to 100");
 const gear = REALMS.flatMap((realm) => [...piecesOf(realm, "low"), ...piecesOf(realm, "high")]);
-check(gear.length === 308 && gear.every((id) => ITEMS[id] && sourcesOf(id, "pt").length > 0), "every piece of the two wardrobes of each realm lies with somebody", gear.filter((id) => !sourcesOf(id, "pt").length));
+check(gear.length === 352 && gear.every((id) => ITEMS[id] && sourcesOf(id, "pt").length > 0), "every piece of the two wardrobes of each realm lies with somebody", gear.filter((id) => !sourcesOf(id, "pt").length));
 check(gear.every((id) => Object.values(MONSTERS).filter((tpl) => !tpl.boss && tpl.drops.some((drop) => drop.itemId === id)).length === 1), "and with one kind of beast only");
 check(Object.values(BRANCHES).every(({ id: branch }) => { let player = { ...hero(branch, 100, 0, true) } as PlayerState; player = { ...player, inventory: addGoldValue({ ...player }, 2_000_000).inventory, progress: { ...player.progress, owned: recipesFor(branch).map(({ id }) => id), ranks: {}, materials: { dust: 900, crest: 300 }, stored: {}, reagents: Object.fromEntries(REALMS.map(({ essence }) => [essence.id, 30])) } }; const [first] = recipesFor(branch); for (let i = 0; i < REWRITES; i += 1) { const next = writeSpell(player, first.id, true, "pt"); if (!next.ok) return false; player = next.player; } return !writeSpell(player, first.id, true, "pt").ok && rankOf(player, first.id) === REWRITES + 1; }), "a written spell can be written again seven times");
 const low = { ...hero("elemental", 60, 0, true) };

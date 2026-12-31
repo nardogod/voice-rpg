@@ -5,7 +5,7 @@ import { createInitialState } from "./kitted.ts";
 import { trainerCatalogFor } from "../src/game/player/spells.ts";
 import { vocationPools } from "../src/game/combat/stats.ts";
 import { stepLevel } from "../src/game/content/realmGear.ts";
-import { REALMS } from "../src/game/content/realms.ts";
+import { FAR_REALMS } from "../src/game/content/realms.ts";
 import type { BranchId, ItemDef, PathId, PlayerState } from "../src/game/types.ts";
 
 /** Plays whole fights with the real combat rules, so a class that drifts out of line fails here. */
@@ -51,7 +51,7 @@ export const ZENITH: Record<BranchId, string[]> = Object.fromEntries(
 ) as Record<BranchId, string[]>;
 /** The finer wardrobe of the last realm somebody of this level has finished, or the plain one of the realm they are in. */
 export function realmDress(branch: BranchId, level: number): string[] {
-  const steps = REALMS.flatMap((realm) => (["low", "high"] as const).map((step) => ({ realm, step, at: stepLevel(realm, step) }))).filter(({ at }) => at <= level);
+  const steps = FAR_REALMS.flatMap((realm) => (["low", "high"] as const).map((step) => ({ realm, step, at: stepLevel(realm, step) }))).filter(({ at }) => at <= level);
   const last = steps[steps.length - 1];
   if (!last) return ZENITH[branch];
   const make = branch === "guardian" ? "plate" : branch === "berserker" || branch === "assassin" || branch === "hunter" ? "leather" : "cloth";

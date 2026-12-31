@@ -12,7 +12,7 @@ import type { DamageElement, Lang, MaterialId, MonsterWit } from "../types";
  */
 type Text = Record<Lang, string>;
 const t = (pt: string, en: string): Text => ({ pt, en });
-export type DepthId = "den" | "foundry" | "chapel" | "hold" | "hothouse" | "clocks" | "observatory" | "belly";
+export type DepthId = "den" | "foundry" | "chapel" | "hold" | "hothouse" | "clocks" | "observatory" | "belly" | "caravan" | "supper";
 type Element = DamageElement;
 export interface Lord {
   id: string; of: string; /** The body it has where bodies are carved, when it is another one. */ as?: string; names: [pt: string, en: string]; level: number; hp: number; atk: [number, number]; xp: number; gold: [number, number];
@@ -103,6 +103,24 @@ export const DEPTHS: Depth[] = [
     chest: { gold: [6000, 7600], materials: { crest: 6, dust: 12 }, loot: { great_health_potion: 4, great_mana_potion: 4 }, levels: [26, 30] },
     treasure: { id: "first_word", names: ["Primeira Palavra", "The First Word"], power: 37, resist: { fire: 10, ice: 10, energy: 10, earth: 10, death: 16 }, gifts: [["spell", 5], ["basic", 6], ["guard", 3]], palette: ["#ffffff", "#ff6ad8", "#ffe08a"] },
     tells: t("Aqui dentro a sua voz sai baixa. Alguma coisa está engolindo o resto.", "In here your voice comes out low. Something is swallowing the rest of it."),
+  },
+  {
+    id: "caravan", names: t("Caravana Perdida", "The Lost Caravan"), level: 10, people: 1, door: { place: "oasis", x: 21, y: 6 },
+    foes: ["dune_harpy", "bronze_scarab", "minotaur"],
+    lord: { id: "last_driver", of: "bandaged_king", names: ["O Último Cameleiro", "The Last Camel Driver"], level: 11, hp: 620, atk: [30, 38], xp: 980, gold: [180, 280], wits: ["sap", "summon", "throw"], weak: ["fire"], resist: ["earth"], magic: ["Miragem de Água", "Mirage of Water", "ice"], colors: ["#e0c890", "#5affe0"], lore: ["Prometeu que o poço estava depois da próxima duna. Ainda não desistiu de ter razão.", "He promised that the well was past the next dune. He has not given up on being right."], size: 1.3 },
+    key: { names: ["Sininho de Camelo", "Camel Bell"], palette: ["#e8b84a", "#7a4a1c", "#5affe0"], from: ["dune_harpy", "bronze_scarab", "minotaur", "sand_ray"], value: 420 },
+    chest: { gold: [520, 720], materials: { silk: 5, crest: 1, dust: 2 }, loot: { strong_health_potion: 2, strong_mana_potion: 1 }, levels: [7, 11] },
+    treasure: { id: "dry_canteen", names: ["Cantil Seco", "Dry Canteen"], power: 11, resist: { fire: 10 }, gifts: [["mana", 3], ["pace", 4]], palette: ["#d8a85a", "#5a3a1c", "#5affe0"] },
+    tells: t("As marcas de roda entram aqui e não saem. A areia cobriu o resto, menos a carga.", "The wheel tracks come in here and do not go out. The sand covered the rest, except the cargo."),
+  },
+  {
+    id: "supper", names: t("O Grande Jantar", "The Long Supper"), level: 29, people: 4, door: { place: "homestead", x: 20, y: 8 },
+    foes: ["empty_villager", "hungry_house", "marrow_hound"],
+    lord: { id: "the_hostess", of: "thorn_gardener", names: ["A Dona da Casa", "The Hostess"], level: 30, hp: 8200, atk: [57, 68], xp: 12000, gold: [2400, 3300], wits: ["summon", "leech", "mute"], weak: ["holy", "fire"], resist: ["death"], magic: ["Sirva-se", "Help Yourself", "death"], colors: ["#c83a4a", "#fff0d8"], lore: ["Pôs a mesa para quatrocentos e doze. Não vai deixar ninguém levantar antes da sobremesa.", "She laid the table for four hundred and twelve. She will let nobody leave before dessert."], size: 1.4 },
+    key: { names: ["Convite de Jantar", "Supper Invitation"], palette: ["#f4ecd8", "#c83a4a", "#ffd45a"], from: ["empty_villager", "hungry_house", "marrow_hound", "sap_golem"], value: 3200 },
+    chest: { gold: [5600, 7200], materials: { crest: 5, dust: 10 }, loot: { great_health_potion: 4, great_mana_potion: 4 }, levels: [25, 30] },
+    treasure: { id: "place_card", names: ["Lugar Marcado", "Place Card"], power: 34, resist: { death: 16, fire: 8 }, gifts: [["leech", 3], ["guard", 4]], palette: ["#fff6e8", "#a82a3a", "#ffd45a"] },
+    tells: t("A sopa ainda está quente. Há um prato com o seu nome.", "The soup is still warm. There is a plate with your name on it."),
   },
 ];
 export const depthById = (id: string): Depth | undefined => DEPTHS.find((depth) => depth.id === id);

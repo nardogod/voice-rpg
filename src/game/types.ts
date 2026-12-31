@@ -62,7 +62,7 @@ export type Direction = "north" | "south" | "east" | "west";
 export type IsleId = "vale" | "mirage" | "eclipse" | "broken" | "fifth" | RealmId;
 /** The stone and leaves of a kind of land (art/figures/floor.ts, art3d/land.ts). */
 export type ThemeId = "plain" | "desert" | "ice" | "ember" | "eclipse" | "glass" | "reef" | "honey" | "amber" | "abyss" | "paper" | "flesh" | "brass" | "sky" | "spore" | "ash" | "void";
-export type RealmId = "draft" | "body" | "works" | "upper" | "spore" | "court" | "hush";
+export type RealmId = "draft" | "body" | "works" | "upper" | "spore" | "court" | "hush" | "school";
 export type ZoneId = `${RealmId}_${"port" | "one" | "two" | "three" | "hall"}` | "yard" | "village" | "greyport" | "lastport" | "turned_vale" | "turned_mirage" | "turned_eclipse" | "turned_broken" | "mirage" | "pyramid" | "ruins" | "burrows" | "meadows" | "caves" | "havoc" | "forest" | "mine" | "swamp" | "crypt" | "desert" | "warroad" | "fortress" | "lair" | "ashlands" | "glacier" | "sanctum" | "belfry" | "maze" | "reef" | "garden" | "citadel" | "farms" | "lake" | "hills" | "canyon" | "oasis" | "icelake" | "crater" | "wreck" | "sewers" | "deepmine" | "barrow" | "icecave" | "hive" | "cistern" | "veins" | "trench" | "homeport" | "thunder" | "amber" | "homestead" | "ribs" | "brink" | "quarry" | "furnace" | "greenhouse" | "roots" | DepthId;
 export type EquipSlot = "amulet" | "head" | "armor" | "legs" | "boots" | "weapon" | "shield";
 export type ItemKind =

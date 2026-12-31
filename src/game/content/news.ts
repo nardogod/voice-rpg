@@ -5,6 +5,19 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-masters",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "A Ilha dos Mestres e duas masmorras", en: "The Isle of the Masters, and two dungeons" },
+    groups: [
+      { title: { pt: "Ilha dos Mestres (nível 21 a 30)", en: "Isle of the Masters (level 21 to 30)" }, lines: {
+        pt: ["Uma escola de magia abandonada. O barco sai de qualquer píer.", "Onze criaturas novas em três terras: Jardim das Provas, Mata de Giz e Pátio dos Reprovados.", "Embaixo fica a Biblioteca Trancada, com três andares, baús e dono próprio.", "Duas missões de Bento, o Zelador, um chefe de mundo, o Oitavo Mestre, e dois conjuntos novos de equipamento, dos níveis 25 e 30.", "Bento guarda a bigorna onde as magias vão subir de nível. Ela ainda está fria: junte seus Lacres."],
+        en: ["An abandoned school of magic. The boat leaves from any pier.", "Eleven new creatures in three lands: the Proving Garden, the Chalk Wood and the Court of the Failed.", "Below lies the Locked Library, three floors deep, with chests and an owner of its own.", "Two quests from Bento, the Caretaker, a world boss, the Eighth Master, and two new sets of gear, for levels 25 and 30.", "Bento keeps the anvil where spells will rise in degree. It is still cold: gather your Seals."] } },
+      { title: { pt: "Masmorras com chave", en: "Dungeons with a key" }, lines: {
+        pt: ["Caravana Perdida, nível 10, para um. A porta fica no Oásis das Tendas.", "O Grande Jantar, nível 29, para um grupo. A porta fica na Vila dos 412."],
+        en: ["The Lost Caravan, level 10, for one. The door is at the Oasis.", "The Long Supper, level 29, for a group. The door is in the Village of the 412."] } },
+    ],
+  },
+  {
     id: "2026-12-31-owners",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Os donos das cavernas e os baús do fundo", en: "The owners of the caves, and the chests below" },
@@ -12,7 +25,7 @@ export const NEWS: NewsEntry[] = [
       { title: { pt: "Baús", en: "Chests" }, lines: {
         pt: ["Andar 1: sem baú. É onde ficam os chefes das missões.", "Andar 2: dois baús simples, com ouro, poções e poeira. Enchem de novo em 4 horas.", "Andar 3: o Baú Lendário, com muito ouro, poções, uma peça certa e 10% de chance de uma arma rara. Destranca cada vez que você vence o dono da caverna."],
         en: ["Floor 1: no chest. It is where the bosses of the quests are.", "Floor 2: two plain chests, with gold, potions and dust. They fill up again in 4 hours.", "Floor 3: the Legendary Chest, with plenty of gold, potions, one piece for sure and a 10% chance of a rare weapon. It unlocks each time you beat the owner of the cave."] } },
-      { title: { pt: "Dezesseis chefes novos", en: "Sixteen new bosses" }, lines: {
+      { title: { pt: "Dezessete chefes novos", en: "Seventeen new bosses" }, lines: {
         pt: ["Cada caverna funda tem o seu verdadeiro dono, no andar 3. Ele volta em 15 minutos.", "A primeira vitória sobre cada um dá um título novo.", "Toda vitória vale uma Marca de Caça. Troque com Greta, na Vila: 2 marcas por uma peça simples, 3 por um Lacre Ancestral, 10 por uma arma rara da sua classe.", "Guarde os Lacres: eles vão servir para levar magias ao nível II."],
         en: ["Every deep cave has its true owner, on floor 3. It comes back in 15 minutes.", "The first victory over each one gives a new title.", "Every victory is worth a Hunt Mark. Trade them with Greta, in the Vale: 2 marks for a plain piece, 3 for an Ancestral Seal, 10 for a rare weapon of your calling.", "Keep the Seals: they will take spells to degree II."] } },
     ],

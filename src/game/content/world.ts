@@ -28,7 +28,7 @@ export interface NpcDef {
 
 /** A tile of the port of a realm, as the port is drawn. */
 export const portSpot = (id: RealmId, x: number, y: number): { x: number; y: number } => at(`${id}_land`, PORT_AT.x + x, PORT_AT.y + y);
-export type ElderId = "lapis" | "amaro" | "tique" | "nuno" | "urze" | "salete" | "lia";
+export type ElderId = "lapis" | "amaro" | "tique" | "nuno" | "urze" | "salete" | "lia" | "bento";
 export const NPCS: NpcDef[] = [
   { id: "maren", name: "Elder Maren", namePt: "Anciã Maren", aliases: ["maren", "ancia", "elder"], ...at("vale", 29, 23) },
   { id: "tilda", name: "Tilda the Cook", namePt: "Tilda, a Cozinheira", aliases: ["tilda", "cozinheira", "cook"], ...at("vale", 42, 26) },

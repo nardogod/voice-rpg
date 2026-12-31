@@ -44,6 +44,8 @@ export const KEEP_LOOKS: Record<KeepId, Look> = {
   clocks: { plan: "ring", seed: 137, floor: "k", wall: "C", decor: "I", thick: 0.11, round: false },
   observatory: { plan: "snake", seed: 139, floor: "k", wall: "C", decor: "S", thick: 0.1, round: false },
   belly: { plan: "star", seed: 149, floor: "f", wall: "C", decor: "K", thick: 0.12, round: true },
+  caravan: { plan: "star", seed: 151, floor: "s", wall: "C", decor: "q", thick: 0.1, round: true, turned: true },
+  supper: { plan: "ring", seed: 157, floor: "p", wall: "C", decor: "q", thick: 0.1, round: false },
 };
 /** Where three or four stand in a hall, counted from its middle. */
 const STANDS: Record<3 | 4, [number, number][]> = { 3: [[0, -3], [-4, 2], [4, 2]], 4: [[-5, -3], [5, -3], [-4, 3], [4, 3]] };

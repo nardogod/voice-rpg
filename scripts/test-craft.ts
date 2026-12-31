@@ -34,7 +34,7 @@ for (const branch of Object.keys(BRANCHES) as BranchId[]) {
   const items = recipesFor(player).map((row) => ITEMS[row.itemId]);
   const weapons = items.filter((item) => item.kind === "weapon");
   assert(items.every((item) => equipBlock(player, item, "pt") === null || trailBlock(player, item, "pt") !== null), `${branch} only sees recipes it can use`);
-  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,20,24,28,35,45,55,65,75,85,95", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
+  assert([...new Set(weapons.map((item) => item.minLevel))].join() === "3,7,11,14,20,24,25,28,35,45,55,65,75,85,95", `${branch} has a weapon for each stage`, weapons.map((item) => item.id));
 }
 
 // Crafting

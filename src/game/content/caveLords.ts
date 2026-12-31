@@ -21,7 +21,7 @@ const deep = (realm: string, beast: string, names: [string, string], title: [str
   const kin = own.beasts.find(({ id }) => id === beast)!;
   const level = own.boss.level;
   const might = strengthAt(level, "boss");
-  return { id: `${realm}_deep`, cave: `${realm}_hall` as ZoneId, of: kin.of, ...(kin.as ? { as: kin.as } : {}), names, title, level, ...might, hp: Math.round(might.hp * 0.26) * 10, atk: [Math.round(might.atk[0] * 1.4), Math.round(might.atk[1] * 1.4)], xp: Math.round(might.xp * 0.18) * 10, gold: [Math.round(might.gold[0] * 1.3), Math.round(might.gold[1] * 1.3)], wits: wits.split(" ") as MonsterWit[], weak: kin.weak, resist: kin.resist, magic: [...magic, own.element], colors, size: Math.max(1.5, kin.size * 1.35), lore };
+  return { id: `${realm}_deep`, cave: `${realm}_hall` as ZoneId, of: kin.of, ...(kin.as ? { as: kin.as } : {}), names, title, level, ...might, hp: Math.round(might.hp * (level > 30 ? 0.26 : 0.14)) * 10, atk: [Math.round(might.atk[0] * (level > 30 ? 1.4 : 1)), Math.round(might.atk[1] * (level > 30 ? 1.4 : 1))], xp: Math.round(might.xp * 0.18) * 10, gold: [Math.round(might.gold[0] * 1.3), Math.round(might.gold[1] * 1.3)], wits: wits.split(" ") as MonsterWit[], weak: kin.weak, resist: kin.resist, magic: [...magic, own.element], colors, size: Math.max(1.5, kin.size * 1.35), lore };
 };
 export const CAVE_LORDS: CaveLord[] = [
   lord("first_bee", "hive", "honey_drone", ["A Primeira Abelha", "The First Bee"], ["Doce Demais", "Too Sweet"], 12, 1150, [32, 40], 1900, [340, 520], "swift venom summon", "fire ice", "earth", ["Enxame de Um", "Swarm of One", "earth"], ["#ffd23a", "#5a2a0c"], 1.9, ["Todas as outras são cópias. Ela lembra do gosto de cada viajante que passou.", "All the others are copies. She remembers the taste of every traveller who came by."]),
@@ -40,6 +40,7 @@ export const CAVE_LORDS: CaveLord[] = [
   deep("spore", "blooming_dead", ["O Que Dorme no Musgo", "The Sleeper in the Moss"], ["Sono Leve", "Light Sleeper"], "venom tend summon", ["Sonho Dividido", "A Shared Dream"], ["#7affb0", "#c87aff"], ["A mata inteira é o sonho dele. Fale baixo.", "The whole wood is his dream. Keep your voice down."]),
   deep("court", "jailer", ["O Carcereiro-Mor", "The Head Jailer"], ["Pena Cumprida", "Time Served"], "guard web charge", ["Sem Visitas", "No Visitors"], ["#ff8a4a", "#1a1420"], ["Trancou-se por dentro há muito tempo. Diz que é para dar o exemplo.", "He locked himself in long ago. He says it is to set an example."]),
   deep("hush", "black_sun", ["O Segundo Silêncio", "The Second Hush"], ["Ainda Estou Aqui", "Still Here"], "mute dispel sap", ["Nada", "Nothing"], ["#1a1030", "#c8a8ff"], ["Quando o primeiro Silêncio terminar de comer tudo, este aqui vai comer o primeiro.", "When the first Hush is done eating everything, this one will eat the first."]),
+  deep("school", "shelf_giant", ["O Índice", "The Index"], ["Leitura Completa", "Read It All"], "throw summon guard", ["Ver Também", "See Also"], ["#c89a5a", "#8affea"], ["Sabe onde está cada livro, menos o dele. Esse alguém pegou emprestado.", "It knows where every book is, except its own. Somebody borrowed that one."]),
 ];
 export const caveLordOf = (cave: string): CaveLord => CAVE_LORDS.find((entry) => entry.cave === cave)!;
 export const isCaveLord = (id: string): boolean => CAVE_LORDS.some((entry) => entry.id === id);

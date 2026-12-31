@@ -100,6 +100,7 @@ const SPOTS: (Place & { zone: ZoneId })[] = [{ id: "burrow", x: 292, y: 110, zon
 /** The way into a dungeon, in the open world. */
 export const mouthOf = ({ door }: Depth): { x: number; y: number } => { const place = REGIONS.find(({ id }) => id === door.place)!; return { x: place.x + door.x, y: place.y + door.y }; };
 
+const delveSlot = (i: number) => ({ x: (i % 5) * DELVE_SLOT_W + 5, y: DELVE_Y + Math.floor(i / 5) * DELVE_SLOT_H + 4 });
 /** Floors under the ground, far enough apart that none can be seen from another. */
 export const FLOORS: (Place & { zone: ZoneId; /** How many floors down, where it is not the first. */ depth?: number })[] = [
   { id: "pyramid1", x: 10, y: DEEP_Y + 7, zone: "pyramid" },
@@ -116,11 +117,11 @@ export const FLOORS: (Place & { zone: ZoneId; /** How many floors down, where it
   { id: "cistern", x: 302, y: DEEP_Y + 4, zone: "cistern" },
   { id: "veins", x: 234, y: DEEP_Y + 36, zone: "veins" },
   { id: "trench", x: 302, y: DEEP_Y + 36, zone: "trench" },
-  ...REALMS.map(({ id }, i): Place & { zone: ZoneId } => ({ id: `${id}_hall`, x: 6 + (i % 4) * 88, y: FAR_DEEP_Y + 5 + Math.floor(i / 4) * 34, zone: `${id}_hall` })),
+  ...REALMS.map(({ id }, i): Place & { zone: ZoneId } => (i < 7 ? { id: `${id}_hall`, x: 6 + (i % 4) * 88, y: FAR_DEEP_Y + 5 + Math.floor(i / 4) * 34, zone: `${id}_hall` } : { id: `${id}_hall`, ...delveSlot(DELVE_FLOORS.length + i - 7), zone: `${id}_hall` })),
   // The one free berth under the realms: the shed where people train.
   { id: "yard", x: 6 + 3 * 88, y: FAR_DEEP_Y + 5 + 34, zone: "yard" },
   ...(Object.keys(KEEP_LOOKS) as KeepId[]).map((id, i): Place & { zone: ZoneId } => ({ id: `${id}_keep`, x: (i % 4) * KEEP_SLOT_W + 11, y: KEEP_Y + Math.floor(i / 4) * KEEP_SLOT_H + 10, zone: id })),
-  ...DELVE_FLOORS.map((floor, i) => ({ ...floor, x: (i % 5) * DELVE_SLOT_W + 5, y: DELVE_Y + Math.floor(i / 5) * DELVE_SLOT_H + 4 })),
+  ...DELVE_FLOORS.map((floor, i) => ({ ...floor, ...delveSlot(i) })),
 ];
 const REALM_LANDS: (Place & { zone: ZoneId })[] = REALMS.map(({ id }, i) => ({ id: `${id}_land`, x: (i % 3) * SLOT_W + 10, y: FAR_Y + Math.floor(i / 3) * SLOT_H + 4, zone: `${id}_one` }));
 

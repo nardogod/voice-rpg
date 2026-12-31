@@ -59,7 +59,7 @@ const behind = INITIAL_SPAWNS.filter((spawn) => !isTurned(spawn.y) && !sealed.ha
 assert(behind.length === 6 && behind.includes("boss5") && behind.includes("h13"), "the stone doors hide the bull and the last room of the ruins, and nothing else", behind);
 const stairs: { x: number; y: number }[] = [];
 for (let y = 0; y < MAP_H; y += 1) for (let x = 0; x < MAP_W; x += 1) if (/^stairs/.test(TILE_GRID[y][x])) stairs.push({ x, y });
-assert(stairs.length === 48 + 2 * 36 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
+assert(stairs.length === 48 + 2 * 39 && stairs.every(({ x, y }) => { const end = stairsAt(x, y); return end !== null && isWalkable(TILE_GRID[end.y][end.x]) && stairsAt(end.x, end.y) === null; }), "every stair leads to open floor", stairs.filter(({ x, y }) => !stairsAt(x, y)));
 const camped = INITIAL_SPAWNS.filter((spawn) => stairs.some(({ x, y }) => { const end = stairsAt(x, y)!; return chebyshev(end.x, end.y, spawn.x, spawn.y) < 3; }));
 assert(camped.length === 0, "no monster waits at the foot of the stairs", camped);
 assert(INITIAL_SPAWNS.every((spawn) => !isCityZone(spawn.x, spawn.y)), "no monster is born in a city");

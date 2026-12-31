@@ -3,7 +3,7 @@ import { knowsArt, trailOf } from "../battle/state";
 import { ARTS, specialOf } from "../battle/arts";
 import { FORGED, FORGED_LEVELS } from "../battle/forged";
 import { rankOf, withSpecial } from "../battle/state";
-import { REALMS, type Realm } from "../content/realms";
+import { FAR_REALMS, REALMS, type Realm } from "../content/realms";
 import { MONSTERS } from "../content/data";
 import { goldFromStacks, spendGoldValue } from "./coins";
 import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
@@ -21,7 +21,7 @@ import type { BranchId, ItemDef, Lang, MaterialId, PlayerState } from "../types"
  */
 type Text = Record<Lang, string>;
 export type ReagentId = "living_wax" | "jade_tear" | "shadow_thread" | "oath_iron" | "storm_plume" | "old_voice" | "ever_ember" | "unmelting_ice" | "bottled_light" | "deep_scale" | "face_glass" | "dead_star" | "caught_thunder" | "named_amber" | "giant_marrow" | "liquid_silence" | "turned_ink" | "struck_letter" | EssenceId;
-export type EssenceId = "raw_idea" | "warm_drop" | "spare_minute" | "high_salt" | "waking_seed" | "true_word" | "said_name";
+export type EssenceId = "raw_idea" | "warm_drop" | "spare_minute" | "high_salt" | "waking_seed" | "true_word" | "said_name" | "chalk_word";
 export interface Reagent { name: Text; color: string; /** Who carries it, and how often. */ from: string[]; chance: number }
 const r = (pt: string, en: string, color: string, chance: number, ...from: string[]): Reagent => ({ name: { pt, en }, color, chance, from });
 export const REAGENTS: Record<ReagentId, Reagent> = {
@@ -67,11 +67,11 @@ export const RECIPES_OF_SPELLS: Recipe[] = FORGED.map(({ id, branch, pick }) => 
   return { id, branch: branch!, level: FORGED_LEVELS[pick], gold, reagents: { [one]: each, [two]: each, [HEARTS[pick]]: hearts }, materials };
 });
 /** Each realm lets every written spell be written once more: seven times in all. */
-export const REWRITES = REALMS.length;
+export const REWRITES = FAR_REALMS.length;
 export interface Rewrite { rank: number; level: number; gold: number; reagents: Partial<Record<ReagentId, number>>; materials: Partial<Record<MaterialId, number>>; realm: Realm }
 export function rewriteOf(player: PlayerState, id: string): Rewrite | null {
   const rank = rankOf(player, id);
-  const realm = REALMS[rank - 1];
+  const realm = FAR_REALMS[rank - 1];
   if (!realm) return null;
   return { rank: rank + 1, level: realm.from + 4, gold: realm.from * 700, reagents: { [realm.essence.id]: 10 }, materials: { dust: 20 + rank * 4, crest: 3 + rank }, realm };
 }

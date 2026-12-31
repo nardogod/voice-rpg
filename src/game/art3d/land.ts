@@ -313,6 +313,6 @@ export function* parcelInSteps(col: number, row: number): Generator<void, Parcel
 export const SEA = liquid("sea");
 const POND = liquid("pond");
 export const BEYOND = liquid("beyond");
-const REALM_SEAS: Record<RealmId, THREE.MeshBasicMaterial> = { draft: liquid("ink"), body: liquid("blood"), works: liquid("oil"), upper: liquid("clouds"), spore: liquid("spores"), court: liquid("cinders"), hush: liquid("nothing") };
+const REALM_SEAS: Record<RealmId, THREE.MeshBasicMaterial> = { draft: liquid("ink"), body: liquid("blood"), works: liquid("oil"), upper: liquid("clouds"), spore: liquid("spores"), court: liquid("cinders"), hush: liquid("nothing"), school: SEA };
 /** The sea of the old world, or the one each realm floats in. */
 export const seaOf = (x: number, y: number): THREE.MeshBasicMaterial => { const realm = realmOfZone(zoneAt(Math.round(x), Math.round(y))); return realm ? REALM_SEAS[realm.id] : SEA; };

@@ -24,7 +24,7 @@ check(cardNow()?.itemId === "spark_ring" && wondersNow(1200).length === 2 && won
 
 // ---- dungeons
 const flood = (x: number, y: number, also: string[]) => { const seen = new Set<string>(); const open = [[x, y]]; while (open.length) { const [a, b] = open.pop()!; const key = `${a},${b}`; const tile = TILE_GRID[b]?.[a]; if (seen.has(key) || !tile || (!isWalkable(tile) && !also.includes(tile))) continue; seen.add(key); open.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } return seen; };
-check(CRAWL_LIST.length === 10 && new Set(CRAWL_LIST.map(({ level }) => level)).size === 10, "ten dungeons, each for another level");
+check(CRAWL_LIST.length === 12 && new Set(CRAWL_LIST.map(({ level }) => level)).size === 12, "twelve dungeons, each for another level");
 for (const def of CRAWL_LIST) {
   const inside = flood(def.inside.x, def.inside.y, ["crawl_gate"]);
   check(TILE_GRID[def.door.y][def.door.x] === "crawl_door" && flood(def.outside.x, def.outside.y, ["gate"]).size > 3000, `${def.id}: the door stands in the open land`);

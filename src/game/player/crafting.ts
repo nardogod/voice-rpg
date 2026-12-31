@@ -139,7 +139,7 @@ const MADE: Recipe[] = [
   ...gear(["dawn_sword", "dawn_axe", "dawn_mace", "dawn_dagger"], 8000, { horn: 20, crest: 14 }),
   ...gear(["dawn_wand", "dawn_rod", "dawn_bow", "dawn_spear"], 8000, { bone: 20, crest: 14 }),
   // The first wardrobe of each realm can be made as well as found; the finer one only falls.
-  ...REALMS.flatMap((realm, i) => piecesOf(realm, "low").filter((id) => !id.endsWith("_ring")).map((id) => gear([id], realm.from * (/_(plate|leather|cloth)_/.test(id) ? 160 : 260), { crest: 4 + i * 2, [TROPHY_OF[i % TROPHY_OF.length]]: 14 + i * 3 })[0])),
+  ...REALMS.map((realm, n) => ({ realm, i: realm.from > 30 ? n : 0 })).flatMap(({ realm, i }) => piecesOf(realm, "low").filter((id) => !id.endsWith("_ring")).map((id) => gear([id], realm.from * (/_(plate|leather|cloth)_/.test(id) ? 160 : 260), { crest: 4 + i * 2, [TROPHY_OF[i % TROPHY_OF.length]]: 14 + i * 3 })[0])),
   brew("elixir_health", 24, 220, 130, { warmhide: 3, venom: 2 }, 3),
   brew("elixir_mana", 24, 220, 130, { veinfiber: 3, gem: 2 }, 3),
   brew("nectar_health", 36, 420, 240, { stormhide: 3, claw: 3 }, 3),
