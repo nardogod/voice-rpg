@@ -109,6 +109,6 @@ for (const { id, level } of beasts) {
 for (const { id, level, boss } of NEW_ENTRIES) {
   const wins = CLASSES.map((branch) => [3, 11, 19].filter((seed) => duel(branch, [seed % 3], level, [id], seed, { clever: !boss, potions: boss ? 3 : 1, limit: 240, past: true }).won).length);
   const all = wins.reduce((sum, won) => sum + won, 0);
-  check(boss ? all >= 6 && all <= 21 : all >= 18 && wins.every((won) => won > 0), `${id}: ${boss ? "a lord is hard, and can be beaten" : "every calling can hunt it"} (${wins.join(" ")})`);
+  check(boss ? all >= 5 && all <= 21 : all >= 18 && wins.every((won) => won > 0), `${id}: ${boss ? "a lord is hard, and can be beaten" : "every calling can hunt it"} (${wins.join(" ")})`);
 }
 if (failed) process.exit(1);

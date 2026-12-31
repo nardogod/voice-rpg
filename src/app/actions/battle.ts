@@ -5,7 +5,7 @@ import { fitHands, handTells, lendArm } from "../../game/combat/weapons";
 import { choose, chosen } from "../../game/online/chosen";
 import { partyViewsFromWorld } from "../../game/online/party";
 import { ARTS, baseOf, variantOf, STYLES, specialOf } from "../../game/battle/arts";
-import { TAUNT, taunt, toggleVeil, unleash, aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
+import { TAUNT, taunt, raiseVeil, unleash, aimAt, cast, nearestTarget, nextTarget, type Happening } from "../../game/battle/engine";
 import { battleOf, CALM, LASTING, canCast, fighting, kit, knowsArt, trailOf } from "../../game/battle/state";
 import { HEAL_SLOT, opensAt } from "../../game/battle/arts";
 import { findKiteStep } from "../../game/combat/combat";
@@ -76,7 +76,7 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
 }
 
 /** The Mana Shield, the great state of the calling, and the bottles that open by themselves. */
-export const manaShield = (ctx: ActionContext): GameState => special(ctx, toggleVeil);
+export const manaShield = (ctx: ActionContext): GameState => special(ctx, raiseVeil);
 export function greatState(ctx: ActionContext): GameState {
   // With nothing to unleash yet, the key shows the way to whoever opens it.
   const { player } = ctx.prev;

@@ -31,7 +31,7 @@ import type { LightState,
 
 /** Raised whenever the map or the monsters move, so an old open tab never shares a room with a new one. */
 export const MULTIPLAYER_PREFIX = "nardogod-voice-rpg/v5";
-const AURAS: Buff[] = ["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow", "surge", "veil"];
+const AURAS: Buff[] = ["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow", "surge", "veil", "unseen"];
 export const DEFAULT_WORLD_ID = "mundo-1";
 export const PRESENCE_HEARTBEAT_MS = 4000;
 export const STALE_PEER_MS = 15000;

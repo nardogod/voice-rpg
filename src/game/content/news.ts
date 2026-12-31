@@ -5,6 +5,20 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-shield",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "Escudo de Mana novo e Eclipse invisível", en: "A new Mana Shield, and an unseen Eclipse" },
+    groups: [
+      {
+        title: { pt: "Maldição", en: "Curse" },
+        lines: {
+          pt: ["O Escudo de Mana não come mais a sua mana. Agora é uma magia: aperte Y e os próximos 5 golpes não machucam você. Espera de 20 segundos.", "Ele não volta mais sozinho, e o botão mostra quantos golpes ainda segura. Veneno e fogo que já estão em você passam por ele.", "O Eclipse Interior levanta o escudo inteiro na hora.", "Eclipse, a magia da Praga, agora deixa você invisível por 10 segundos, e atacar não quebra a invisibilidade. Chefes só perdem você de vista por 4 segundos. A espera subiu de 10 para 30 segundos."],
+          en: ["The Mana Shield no longer eats your mana. It is a spell now: press Y, and the next 5 blows do not hurt you. A wait of 20 seconds.", "It no longer comes back by itself, and the button shows how many blows it still stops. Poison and fire already in you go through it.", "Inner Eclipse raises the whole shield at once.", "Eclipse, the Plague spell, now makes you invisible for 10 seconds, and attacking does not break it. Bosses only lose sight of you for 4 seconds. The wait went from 10 to 30 seconds."],
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-30-addons",
     date: { pt: "30 de dezembro de 2026", en: "December 30, 2026" },
     title: { pt: "Addons nas skins, e uma versão feminina de verdade", en: "Addons for the skins, and hers are really hers" },

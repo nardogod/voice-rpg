@@ -21,7 +21,7 @@ import type { Lang, PlayerState } from "../types";
 const seconds = (n: number, pt: boolean) => `${n.toLocaleString(pt ? "pt-BR" : "en")} s`;
 interface Change { label: string; now: string; then: string }
 /** Seconds of each effect, by the name a player knows it. */
-const LASTS: [keyof ArtEffects, string, string][] = [["shield", "Proteção", "Guard"], ["reflect", "Devolve dano", "Reflects"], ["rage", "Força", "Strength"], ["haste", "Pressa", "Haste"], ["undying", "Não morre", "Cannot die"], ["regen", "Regeneração", "Regeneration"], ["hide", "Escondido", "Hidden"], ["hold", "Fica no chão", "Stays"], ["root", "Prende", "Holds"], ["stun", "Atordoa", "Stuns"], ["blind", "Cega", "Blinds"], ["lasts", "Transformação", "Shape"]];
+const LASTS: [keyof ArtEffects, string, string][] = [["shield", "Proteção", "Guard"], ["reflect", "Devolve dano", "Reflects"], ["rage", "Força", "Strength"], ["haste", "Pressa", "Haste"], ["undying", "Não morre", "Cannot die"], ["regen", "Regeneração", "Regeneration"], ["hide", "Escondido", "Hidden"], ["unseen", "Invisível", "Invisible"], ["hold", "Fica no chão", "Stays"], ["root", "Prende", "Holds"], ["stun", "Atordoa", "Stuns"], ["blind", "Cega", "Blinds"], ["lasts", "Transformação", "Shape"]];
 /** Everything that differs between two ranks of a spell, in numbers for this character. */
 export function changesOf(player: PlayerState, base: Art, from: number, to: number, lang: Lang): Change[] {
   const pt = lang === "pt";

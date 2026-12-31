@@ -41,7 +41,7 @@ export interface Mind extends Partial<Record<Ail, number>> { /** Of the poison o
   /** Until then no ally fools it again. */
   wise?: number;
 }
-export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | "next" | "might" | "aegis" | "flow" | "dodge" | /** The great state of the calling (content/surges.ts). */ "surge" | /** The Mana Shield, for those who look. */ "veil";
+export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen" | "hide" | /** Unseen, and still free to strike. */ "unseen" | "next" | "might" | "aegis" | "flow" | "dodge" | /** The great state of the calling (content/surges.ts). */ "surge" | /** The Mana Shield, for those who look. */ "veil";
 /** The long ones: they outlive a fight, a door and a journey, but not a death. */
 export const LASTING: Buff[] = ["might", "aegis", "flow", "surge"];
 export type Curse = "root" | "mute" | "sap" | "slow";
@@ -92,8 +92,8 @@ export interface Battle {
   pets: Pet[];
   /** The body the character has taken. */
   form?: { id: FormId; until: number; /** Stronger by this much, for the marks it was paid with. */ more?: number; /** The spell that called it, and the share of the mana it takes each second. */ art?: string; keep?: number };
-  /** The Mana Shield is up; and until then a broken one cannot be raised. */
-  veil?: boolean;
+  /** How many blows the Mana Shield still stops; and until when it cannot be raised again. */
+  veil?: number;
   veilRest?: number;
   /** How full the gauge of the great state is, from 0 to 100. */
   sp?: number;
@@ -184,6 +184,6 @@ export function withAid(battle: Battle, aid: AidKind | null, now: number, second
   return { ...battle, buffs: { ...battle.buffs, [buff]: Math.max(battle.buffs[buff] ?? 0, now + long * 1000) } };
 }
 /** What shows around the body: the names of everything at work on it. */
-export const blessingsOf = (battle: Battle, now: number): Buff[] => (["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow", "surge", "veil"] as const).filter((buff) => (buff === "veil" ? battle.veil === true : lasts(battle.buffs[buff], now)));
+export const blessingsOf = (battle: Battle, now: number): Buff[] => (["shield", "reflect", "rage", "haste", "undying", "regen", "might", "aegis", "flow", "surge", "veil", "unseen"] as const).filter((buff) => (buff === "veil" ? Boolean(battle.veil) : lasts(battle.buffs[buff], now)));
 /** A monster that has just noticed the player. */
 export const fresh = (now: number): Mind => ({ mad: now + 9000, step: now + 250, blow: now + 900, trick: now + 3500 });

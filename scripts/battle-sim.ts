@@ -3,7 +3,7 @@ import { at } from "../src/game/content/atlas.ts";
 import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
-import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, spanOf, type Env } from "../src/game/battle/engine.ts";
+import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, raiseVeil, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
 import { spellReached } from "../src/game/battle/practice.ts";
 import { BREEDS, KINDS } from "../src/game/battle/breeds.ts";
@@ -123,6 +123,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     }
     if (b.wanted) continue;
     if (target && b.chase !== target.uid && (["guardian", "berserker", "assassin"].includes(branch) || farBetween(target, p) > 6)) s = aimAt(s, target.uid, now, env).state;
+    if (branch === "curse" && near > 0) { const veil = raiseVeil(s, now, env); if (veil.ok) s = veil.state; }
     const bar = kit(p);
     const usable = bar.filter((a) => a && (b.ready[a.id] ?? 0) <= now && p.mana >= p.maxMana * 0.14);
     if (clever) usable.sort((u, v) => v!.wait - u!.wait);

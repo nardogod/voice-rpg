@@ -36,7 +36,7 @@ export interface ArtEffects {
   exec?: number; burst?: number; next?: number;
   shield?: number; reflect?: number; rage?: number; haste?: number;
   /** The long blessings, in seconds: a fifth more damage, a fifth less taken, and health that keeps coming back. */ might?: number; aegis?: number; flow?: number;
-  undying?: number; regen?: number; hide?: number; heal?: number; pay?: number;
+  undying?: number; regen?: number; hide?: number; /** Seconds unseen: they lose the character, who can go on striking. */ unseen?: number; heal?: number; pay?: number;
   /** A blow that heals the most wounded friend, by this share of the friend's health. */ mend?: number;
   /** For chains and allies: how many. */ n?: number;
   /** For ground: seconds on it, falling on the target, following the character, healing or guarding who stands inside. */
@@ -144,7 +144,7 @@ const LIST: Art[] = [
   art("curse", 1, 0, "Praga", "chain", 7, 0.8, 6, { n: 6, brand: 2 }, "#b4e04a", "earth", "A doença pula entre seis monstros e põe 2 cargas em cada.", "The disease jumps between six monsters and puts 2 charges on each."),
   art("curse", 1, 1, "Colheita", "around", 3.2, 0.9, 7, { drain: 1 }, "#ff5a8c", "death", "Suga a vida de todos em volta.", "Drains everybody around."),
   art("curse", 1, 2, "Nexus", "rain", 2.6, 0.7, 7, { kin: 1, slow: 1, mark: 1 }, "#a79bd6", "death", "Amarra e marca o grupo. Cada fantasma seu deixa mais forte.", "Binds and marks the group. Every ghost of yours makes it stronger."),
-  art("curse", 2, 0, "Eclipse", "around", 3.6, 0.2, 10, { blind: 3, brand: 1 }, "#6a4fb0", "death", "Cega todos em volta por 3 segundos e põe 1 carga em cada.", "Blinds everybody around for 3 seconds and puts 1 charge on each."),
+  art("curse", 2, 0, "Eclipse", "around", 3.6, 0.2, 30, { unseen: 10, brand: 1 }, "#6a4fb0", "death", "Você fica invisível por {unseen} e pode atacar sem aparecer. Chefes só perdem você de vista por 4 segundos. Põe 1 carga em todos em volta.", "You are invisible for {unseen}, and can attack without being seen. Bosses only lose sight of you for 4 seconds. Puts 1 charge on everybody around."),
   art("curse", 2, 1, "Pacto", "self", 0, 0, 14, { pay: 0.15, rage: 6, tap: 0.3 }, "#ff5a6a", "death", "Paga com vida: ganha 30% da mana e amaldiçoa 50% mais forte por 6 segundos.", "Pays with health: gains 30% of the mana and curses 50% harder for 6 seconds."),
   art("curse", 2, 2, "Espectro", "ally", 0, 0.36, 14, { pet: "mute_wraith", n: 1 }, "#8fb8ff", "death", "Um fantasma luta por você até cair. Chamar de novo traz ele inteiro.", "A ghost fights for you until it falls. Called again, it comes back whole."),
   art("curse", 3, 0, "Colapso", "rain", 3.6, 1.5, 24, { burst: 1 }, "#ff7ad8", "earth", "Explode de uma vez todas as cargas do grupo. Quanto mais cargas, maior o estrago.", "Bursts all the charges of the group at once. The more charges, the greater the ruin."),

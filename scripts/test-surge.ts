@@ -1,6 +1,6 @@
 import { hero } from "./balance-sim.ts";
 import { FIELD, dressedFor } from "./battle-sim.ts";
-import { aimAt, cast, pulse, toggleVeil, unleash, keepOf, FORM_KEEP, VEIL_REST, type Env, type Happening } from "../src/game/battle/engine.ts";
+import { aimAt, cast, pulse, raiseVeil, unleash, keepOf, FORM_KEEP, VEIL_HITS, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, blessingsOf, fresh } from "../src/game/battle/state.ts";
 import { armOf, unitOf } from "../src/game/battle/might.ts";
 import { SURGES, SURGE_FORCE, SURGE_QUESTS, SURGE_SECONDS, echoFor, surgeDegree, surgeQuestId } from "../src/game/content/surges.ts";
@@ -49,7 +49,7 @@ for (const branch of ALL) {
   }
   check(seen.join() === "1,2,3", `${branch}: each quest is a degree`, seen);
 }
-check(Object.keys(sanitizeProgress({ ...scene("curse", 0, 30, [], 2).player.progress, veil: false, autoMana: false }).story).length >= 2 && sanitizeProgress({ veil: false, autoMana: false } as never).veil === false && sanitizeProgress({ autoMana: false } as never).autoMana === false, "all of it is saved");
+check(Object.keys(sanitizeProgress({ ...scene("curse", 0, 30, [], 2).player.progress, autoMana: false }).story).length >= 2 && sanitizeProgress({ autoMana: false } as never).autoMana === false, "all of it is saved");
 
 // ---- she is not to be missed
 for (const branch of ALL) {
@@ -86,20 +86,31 @@ check(barEntries(scene("curse", 0, 12, []).player).includes("tool:surge") && !ba
 
 // ---- the Mana Shield
 {
-  const up = run(awake(scene("curse", 0, 30, ring)), 1000, 1200).s;
-  check(battleOf(up).veil === true && battleOf(run(awake(scene("elemental", 0, 30, ring)), 1000, 1200).s).veil === undefined && !toggleVeil(scene("elemental", 0, 30, []), 1000, env).ok, "the Curse mage alone has the shield, and it is up from the start");
-  const struck = (veil: boolean) => { seed = 7; const s = awake(scene("curse", 0, 30, ring)); return run({ ...s, player: { ...s.player, hp: 5000, maxHp: 5000, mana: 5000, maxMana: 5000, progress: { ...s.player.progress, ...(veil ? {} : { veil: false }), autoMana: false } } }, 1000, 9000).s.player; };
-  const [with_, without] = [struck(true), struck(false)];
-  check(5000 - with_.hp < (5000 - without.hp) * 0.45, "mana pays for most of each blow", [5000 - with_.hp, 5000 - without.hp, with_.mana, without.mana]);
-  const s = awake(scene("curse", 0, 30, ring.map(([, x, y]) => ["orc_berserker", x, y])));
-  let broke = { ...s, player: { ...s.player, hp: s.player.maxHp, mana: 60, progress: { ...s.player.progress, autoMana: false } }, battle: { ...battleOf(s), veil: true } } as GameState;
-  let at = 0;
-  for (let t = 1000; t < 40_000 && !at; t += 100) { broke = pulse({ ...broke, player: { ...broke.player, hp: broke.player.maxHp, mana: Math.min(60, broke.player.mana) } }, t, env).state; if (battleOf(broke).veilRest) at = t; }
-  check(at > 0 && !battleOf(broke).veil && battleOf(broke).veilRest === at + VEIL_REST, "without mana it breaks and has to rest", at);
-  const back = run({ ...broke, player: { ...broke.player, hp: 9e5, maxHp: 9e5, mana: broke.player.maxMana } }, at + 100, VEIL_REST + 2200).s;
-  check(battleOf(back).veil === true, "and it is back by itself");
-  const down = toggleVeil(up, 3000, env).state;
-  check(down.player.progress.veil === false && !battleOf(run(down, 3100, 3000).s).veil && battleOf(toggleVeil(down, 7000, env).state).veil === true, "it is raised and lowered at will");
+  const calm = awake(scene("curse", 0, 30, ring));
+  const hardy = { ...calm, player: { ...calm.player, hp: 9e5, maxHp: 9e5, progress: { ...calm.player.progress, autoMana: false } } } as GameState;
+  const up = raiseVeil(hardy, 1000, env);
+  check(up.ok && battleOf(up.state).veil === VEIL_HITS && !battleOf(run(hardy, 1000, 1200).s).veil && !raiseVeil(scene("elemental", 0, 30, []), 1000, env).ok, "the Curse mage alone has the shield, and raises it by hand");
+  check(up.state.player.mana === hardy.player.mana, "it asks for no mana");
+  let s = up.state, kept = true, spent = 0;
+  for (let t = 1000; t < 19_000 && !spent; t += 100) { s = pulse(s, t, env).state; if (battleOf(s).veil) kept &&= s.player.hp === 9e5; else spent = t; }
+  check(kept && spent > 0, "five blows do nothing", [spent, s.player.hp]);
+  const later = run(s, spent + 100, 6000).s;
+  check(later.player.hp < 9e5, "and the next ones hurt");
+  check(!raiseVeil(later, 20_900, env).ok && battleOf(raiseVeil(later, 21_000, env).state).veil === VEIL_HITS, "it is ready 20 seconds after it was cast");
+  const sick = { ...up.state, monsters: [], battle: { ...battleOf(up.state), foes: {}, dot: { until: 5000, next: 1500, each: 50, color: "#a8e05a" } } } as GameState;
+  const after = pulse(sick, 1600, env).state;
+  check(after.player.hp < 9e5 && battleOf(after).veil === VEIL_HITS, "poison goes through it, and takes no charge", [after.player.hp, battleOf(after).veil]);
+}
+
+// ---- unseen
+{
+  const calm = awake(scene("curse", 0, 30, ring));
+  const hardy = { ...calm, monsters: calm.monsters.map((m) => ({ ...m, hp: 9e6, maxHp: 9e6 })), player: { ...calm.player, hp: 9e5, maxHp: 9e5, mana: 9e5, maxMana: 9e5 } } as GameState;
+  const gone = cast(aimAt(hardy, hardy.monsters[0].uid, 1000, env).state, "curse_20", 1000, env);
+  const full = run(gone.state, 1100, 9500);
+  const strikes = full.out.filter((e) => e.kind === "swing").length;
+  check(gone.ok && full.s.player.hp === 9e5 && strikes >= 3, "unseen for ten seconds, and still striking", [full.s.player.hp, strikes, battleOf(full.s).buffs.unseen]);
+  check(run(full.s, 10_600, 9000).s.player.hp < 9e5, "then they find the character again");
 }
 
 // ---- the plague

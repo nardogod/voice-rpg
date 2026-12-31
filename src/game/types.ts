@@ -685,8 +685,6 @@ export interface ProgressState {
   stand?: boolean;
   /** Set to false by whoever does not want bottles of mana opened by themselves. */
   autoMana?: boolean;
-  /** Set to false by a curse mage who keeps the Mana Shield down. */
-  veil?: boolean;
   /** Which map this character knows. The world was laid out anew for the second one. */
   world?: number;
   /** The two rows of buttons on a computer (player/hotbar.ts). Unset, the usual ones. */

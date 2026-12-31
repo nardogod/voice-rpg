@@ -10,7 +10,7 @@ import { ArtIcon, SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import { ItemIcon } from "../../game/art/icons";
 import { unlockAudio } from "../../game/audio/sfx";
 import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE, giftOf, giftText, type Art } from "../../game/battle/arts";
-import { BREATH, VEIL_REST } from "../../game/battle/engine";
+import { BREATH, VEIL_HITS, VEIL_REST } from "../../game/battle/engine";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../../game/content/surges";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
@@ -95,9 +95,9 @@ export function useFaces(app: App) {
       if (id === "chase") return { name: pt ? "Seguir" : "Follow", icon: <ItemIcon item={ITEMS.leather_boots} size={36} />, on: !player.progress.stand, note: player.progress.stand ? (pt ? "parado" : "standing") : pt ? "ligado" : "on", hint: [pt ? "Anda atrás do alvo, ou luta parado." : "Walks after the target, or stands and fights."], use: () => runAction({ type: "chase_mode" }) };
       if (id === "veil") {
         const rest = Math.max(0, (battleOf(game).veilRest ?? 0) - now);
-        const wants = player.progress.veil !== false;
-        return { name: pt ? "Escudo de Mana" : "Mana Shield", icon: <SpellIcon spellId="ward" size={36} />, kind: "guard", on: wants && rest === 0, note: !wants ? (pt ? "desligado" : "off") : rest > 0 ? (pt ? "quebrado" : "broken") : pt ? "ligado" : "on", share: rest / VEIL_REST, rest,
-          hint: [pt ? "Só o mago da Maldição tem. A mana paga 75% de cada golpe que você leva." : "The Curse mage alone has it. Mana pays for 75% of every blow you take.", pt ? "Sem mana ele quebra e volta depois de 14 s. Desligue para gastar tudo em ataque." : "With no mana it breaks, and is back after 14 s. Turn it off to spend everything on attack."], use: () => { unlockAudio(); runAction({ type: "veil" }); } };
+        const left = Number(battleOf(game).veil ?? 0);
+        return { name: pt ? "Escudo de Mana" : "Mana Shield", icon: <SpellIcon spellId="ward" size={36} />, kind: "guard", on: left > 0, note: left > 0 ? String(left) : "", count: left > 0, share: rest / VEIL_REST, rest,
+          hint: [pt ? `Só o mago da Maldição tem. Os próximos ${VEIL_HITS} golpes não machucam você, por mais fortes que sejam.` : `The Curse mage alone has it. The next ${VEIL_HITS} blows do not hurt you, however strong.`, pt ? "Não gasta mana. Veneno e fogo que já estão em você passam por ele." : "It costs no mana. Poison and fire already in you go through it.", `${pt ? "Espera" : "Wait"}: ${VEIL_REST / 1000} s`], use: () => { unlockAudio(); runAction({ type: "veil" }); } };
       }
       if (id === "surge") {
         const { name, does, icon } = SURGES[player.branch];

@@ -1196,10 +1196,15 @@ export function renderWorld(
     for (const body of lyingOf(state.player, wall)) if (body.y === y && onScreen(body)) { const sprite = monsterSprite(body.templateId, 0, false); ctx.save(); ctx.translate(body.x * TILE_PX + 16, body.y * TILE_PX + 24); ctx.rotate(Math.PI / 2); ctx.globalAlpha = 0.92; drawSprite(ctx, sprite, -wideOf(sprite) / 2 - 2, -tallOf(sprite) / 2); ctx.restore(); }
     for (const pet of battleOf(state).pets) if (pet.y === y) { ctx.globalAlpha = 0.9; const lean = pet.bit ? lunge(pet, pet.bit, (wall - pet.bit.at) * 0.7) : STILL; drawStanding(ctx, petSprite(state, pet, true, now), pet.x * TILE_PX + lean.x * 1.4, pet.y * TILE_PX + lean.y * 1.4); ctx.globalAlpha = 1; drawPetBar(ctx, pet.x * TILE_PX, pet.y * TILE_PX - 12, pet); }
     for (const { peer, at } of peersAt) {
-      if (rowOf(at.y) === y) drawPlayer(ctx, peerToPlayerState(peer), at, now);
+      if (rowOf(at.y) === y) { ctx.save(); if (peer.auras?.includes("unseen")) ctx.globalAlpha = 0.45; drawPlayer(ctx, peerToPlayerState(peer), at, now); ctx.restore(); }
     }
     if (rowOf(playerAt.y) === y && formNow(state, wall)) { const { sprite } = heroSprite(state, state.player, playerAt.moving, now); drawStanding(ctx, sprite, playerAt.x * TILE_PX, playerAt.y * TILE_PX - snap(bob(0, playerAt.moving, now) * TILE_PX)); }
-    else if (rowOf(playerAt.y) === y) drawPlayer(ctx, state.hunt ? { ...state.player, afk: true } : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
+    else if (rowOf(playerAt.y) === y) {
+      ctx.save();
+      if (blessingsOf(battleOf(state), wall).includes("unseen")) ctx.globalAlpha = 0.45;
+      drawPlayer(ctx, state.hunt ? { ...state.player, afk: true } : state.player, playerAt, now, playerShift, pain, strike ? (wall - strike.bornAt) / SWING_MS : -1);
+      ctx.restore();
+    }
   }
 
   for (const { at, light } of [{ at: playerAt, light: state.player.light }, ...peersAt.map(({ peer, at }) => ({ at, light: peer.light }))]) {
@@ -1439,13 +1444,13 @@ export function renderDeep(
   const shake = (hurt: number) => (hurt > 0 ? Math.sin(now / 14) * 0.12 * hurt : 0);
   const digging = state.player.dig ? GATHER_NODES.find((node) => node.id === state.player.dig!.node) : undefined;
   const me = state.hunt ? { ...state.player, afk: true } : digging ? { ...state.player, equipment: { ...state.player.equipment, weapon: TOOLS[digging.trade], shield: null } } : state.player.progress.train ? inDrill(state.player) : state.player;
-  const hidden = (battleOf(state).buffs.hide ?? 0) > wall;
+  const hidden = Math.max(battleOf(state).buffs.hide ?? 0, battleOf(state).buffs.unseen ?? 0) > wall;
   const form = formNow(state, wall);
   const wearing = (player: PlayerState): Look["who"] => ({ gear: player.equipment, body: bodyOf(player), cape: player.cape ?? backOf(player) });
   /** From one spot to another, as an angle from the south. */
   const angle = (from: Shift, to: Shift) => Math.atan2(to.x - from.x, to.y - from.y);
   looks.push({ key: "me", who: form ? { beast: form.look } : wearing(me), face: aimed ? angle(playerAt, aimed) : WAYS_TO[state.player.facing], strike: swing, cast: conjures, down: Boolean(state.player.dead), x: playerAt.x + (toward.x * 0.6) / TILE_PX + shake(pain), y: playerAt.y + (toward.y * 0.6) / TILE_PX, flash: pain * 0.5, alpha: me.afk ? 0.65 : hidden ? 0.4 : 1 });
-  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, who: peer.form ? { beast: FORMS[peer.form].look } : wearing(peerToPlayerState(peer)), face: theirs.get(peer.id)?.at ? angle(at, theirs.get(peer.id)!.at!) : WAYS_TO[peer.facing], strike: theirs.get(peer.id)?.part ?? -1, cast: theirs.get(peer.id)?.cast, down: peer.hp <= 0, x: at.x, y: at.y, alpha: peer.afk ? 0.65 : 1 });
+  for (const { peer, at } of peersAt) looks.push({ key: `p${peer.id}`, who: peer.form ? { beast: FORMS[peer.form].look } : wearing(peerToPlayerState(peer)), face: theirs.get(peer.id)?.at ? angle(at, theirs.get(peer.id)!.at!) : WAYS_TO[peer.facing], strike: theirs.get(peer.id)?.part ?? -1, cast: theirs.get(peer.id)?.cast, down: peer.hp <= 0, x: at.x, y: at.y, alpha: peer.afk ? 0.65 : peer.auras?.includes("unseen") ? 0.4 : 1 });
   for (const { pet, at } of petsAt) {
     // A bite: it turns to the prey, throws itself at it and comes back.
     const age = pet.bit ? wall - pet.bit.at : Infinity;
