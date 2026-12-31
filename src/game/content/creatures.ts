@@ -3,11 +3,12 @@ import { FAR_LORE, FAR_MONSTERS } from "./creatures3";
 import { ECHO_LORE, ECHO_MONSTERS } from "./creatures4";
 import { NEW_LANDS_LORE, NEW_LANDS_MONSTERS } from "./creatures5";
 import { REALM_LORE, REALM_MONSTERS } from "./creatures6";
+import { CAVE_LORDS } from "./caveLords";
 import { DEPTHS, LORDS, WORLD_LORDS } from "./depths";
 import type { Lang, MonsterDraft, ZoneId } from "../types";
 
 const LORD_KIND: Record<string, CreatureClass> = { wolf: "beast", slag_giant: "giant", thorn_gardener: "humanoid", hourglass: "vermin", last_confessor: "humanoid", star_eater: "beast", cyclops: "giant", bronze_scarab: "vermin", frost_hydra: "reptile", tide_serpent: "reptile" };
-const lordHome = (id: string): ZoneId => (DEPTHS.find((depth) => depth.lord.id === id)?.id ?? WORLD_LORDS.find((lord) => lord.id === id)!.place.replace("_land", "_three")) as ZoneId;
+const lordHome = (id: string): ZoneId => (CAVE_LORDS.find((lord) => lord.id === id)?.cave ?? DEPTHS.find((depth) => depth.lord.id === id)?.id ?? WORLD_LORDS.find((lord) => lord.id === id)!.place.replace("_land", "_three")) as ZoneId;
 /** The lords of the dungeons and of the open world (depths.ts). */
 const LORD_MONSTERS: Record<string, MonsterDraft> = Object.fromEntries(LORDS.map((lord) => [lord.id, {
   id: lord.id, name: lord.names[1], namePt: lord.names[0], boss: true, level: lord.level, zone: lordHome(lord.id), wits: lord.wits, weak: lord.weak, resist: lord.resist,

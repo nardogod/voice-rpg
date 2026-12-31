@@ -1,3 +1,4 @@
+import { TRADES_FOR, marksOf, sealsOf, type Trade } from "../adventure/coffers";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS } from "../content/surges";
 import { startAt } from "./WorkshopTab";
 import { Likeness } from "../art/Likeness";
@@ -73,6 +74,20 @@ export function TalkWindow({
         ) : null}
         {SHOPS[npcId] && !["potions", "heal", "depot", "looks"].includes(SHOPS[npcId]!.service) ? (
           <button type="button" className="btn" data-testid="talk-shop" onClick={onShop}>{pt ? "Abrir" : "Open"}: {SHOPS[npcId]!.label[lang]}</button>
+        ) : null}
+        {npcId === "greta" ? (
+          <section className="talk-quest" data-testid="marks">
+            <div className="talk-title">{pt ? `Marcas de Caça: ${marksOf(player)}` : `Hunt Marks: ${marksOf(player)}`}{sealsOf(player) > 0 ? ` · ${TRADES_FOR.seal.name[lang]}: ${sealsOf(player)}` : ""}</div>
+            <p className="talk-text">{pt ? "Cada caverna funda tem um dono, no andar 3. Vencer um deles vale uma marca." : "Every deep cave has an owner, on floor 3. Beating one of them is worth a mark."}</p>
+            <div className="talk-wares">
+              {(Object.keys(TRADES_FOR) as Trade[]).map((what) => (
+                <button key={what} type="button" className="btn btn-primary" data-testid={`marks-${what}`} disabled={marksOf(player) < TRADES_FOR[what].marks} title={TRADES_FOR[what].tells[lang]} onClick={() => onAction({ type: "marks", what })}>
+                  {TRADES_FOR[what].name[lang]} · {TRADES_FOR[what].marks} {pt ? "marcas" : "marks"}
+                </button>
+              ))}
+              <small className="muted">{TRADES_FOR.seal.name[lang]}: {TRADES_FOR.seal.tells[lang]}</small>
+            </div>
+          </section>
         ) : null}
         {entries.map(({ quest, status, text }) => (
           <section key={quest.id} className="talk-quest">

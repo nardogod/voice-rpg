@@ -2,6 +2,7 @@ import { KIN_LOOK } from "./creatures5";
 import { REALM_LOOK, strengthAt } from "./creatures6";
 import { LORD_AT } from "./realmLand";
 import { REALMS } from "./realms";
+import { CAVE_LORDS } from "./caveLords";
 import type { DamageElement, Lang, MaterialId, MonsterWit } from "../types";
 
 /**
@@ -127,7 +128,7 @@ export const WORLD_LORDS: WorldLord[] = [
 ];
 /** Every treasure there is, and the level it asks for. */
 export const TREASURES = [...DEPTHS.map(({ treasure, level }) => ({ ...treasure, level })), ...WORLD_LORDS.map(({ treasure, level }) => ({ ...treasure, level }))];
-export const LORDS: Lord[] = [...DEPTHS.map(({ lord }) => lord), ...WORLD_LORDS];
+export const LORDS: Lord[] = [...DEPTHS.map(({ lord }) => lord), ...WORLD_LORDS, ...CAVE_LORDS];
 /** Whose shape each of them has. */
 export const KIN_OF: Record<string, string> = { ...Object.fromEntries(LORDS.map(({ id, of }) => [id, of])), ...Object.fromEntries(Object.entries({ ...KIN_LOOK, ...REALM_LOOK }).map(([id, { of }]) => [id, of])) };
 /** The size and the colours it puts on that shape. */

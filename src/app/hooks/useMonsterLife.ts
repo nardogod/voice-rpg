@@ -1,6 +1,7 @@
 import { callingLevel, trailName, trainCalling } from "../../game/player/calling";
 import { nightPay } from "../../game/player/night";
 import { WORLD_LORDS } from "../../game/content/depths";
+import { isCaveLord } from "../../game/content/caveLords";
 import { celebrate, champions, surpriseOf, worthOf } from "../../game/battle/wonders";
 import { spendRest } from "../../game/player/daily";
 import { reagentDrops } from "../../game/player/scribe";
@@ -236,6 +237,9 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       } else if (!tpl.boss && !monster.rare && canBeRare(tpl.id) && champions(tpl.id)) {
         bury(origSpawn.uid, 25_000, true);
         lootLines.push(curLang === "pt" ? `Você matou ${mName} demais. Um campeão dourado vem cobrar, aqui mesmo, em instantes.` : `You have killed too many of ${mName}. A golden champion is coming to collect, right here, in a moment.`);
+      } else if (isCaveLord(tpl.id)) {
+        bury(origSpawn.uid, 900_000);
+        lootLines.push(curLang === "pt" ? `+1 Marca de Caça! O Baú Lendário ao lado de ${mName} destrancou. Troque as marcas com Greta, na Vila.` : `+1 Hunt Mark! The Legendary Chest beside ${mName} is unlocked. Trade your marks with Greta, in the Vale.`);
       } else bury(origSpawn.uid, tpl.boss ? 300_000 : RESPAWN_MS + Math.random() * 45_000);
     }
 

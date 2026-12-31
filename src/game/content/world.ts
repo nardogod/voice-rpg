@@ -3,6 +3,7 @@ import type { TileType, ZoneId } from "../types";
 import { FAR_DEEP_Y, FAR_Y, FLOORS, MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
 import { MAPS } from "./maps";
 import { DELVES, floorsOf } from "./delves";
+import { caveLordOf } from "./caveLords";
 import { PORT_AT } from "./realmLand";
 import { REALMS, type RealmId } from "./realms";
 
@@ -403,7 +404,7 @@ for (const [id, kinds, lord] of CAVES) {
     ...kinds.map((kind, i): Band => [kind, many(i, depth > 0 ? 1 : 0)]),
     ...(depth === 0 ? (kinds.length < 4 && floor !== "icecave" ? [[mixed, 4] as Band] : []) : [[mixed, 5] as Band, [kinds[last], many(last, 1)] as Band]),
     ...(depth === 2 ? [[kinds[last - 1], many(last - 1, 1)] as Band] : []),
-  ], depth === 0 ? lord : undefined]));
+  ], depth === 0 ? lord : depth === 2 ? [`cave_${id}`, caveLordOf(id).id] : undefined]));
 }
 /** Those who live among their own, and are the stronger for it. */
 const AMONG_KIN = new Set<string>(["h13", "h14", "h15"]);
@@ -420,7 +421,10 @@ function bands(): Spawn[] {
     const way = STAIR_FEET.find((foot) => foot.x >= corner.x && foot.x < corner.x + w && foot.y >= corner.y && foot.y < corner.y + h);
     const from = way ?? (isleAt(corner.x, corner.y) in CITY_OF ? CITY_OF[isleAt(corner.x, corner.y)] : corner);
     const far = (spot: { x: number; y: number }) => Math.hypot(spot.x - from.x, spot.y - from.y);
-    const home = lord ? [...spots].sort((a, b) => far(b) - far(a))[Math.floor(spots.length * 0.02)] : null;
+    // Who owns the cave sits beside the chest; the one of the first floor, as far from the stairs as it goes.
+    const row = lord?.[0].startsWith("cave_") ? MAPS[place].findIndex((line) => line.includes("R")) : -1;
+    const chest = row >= 0 ? { x: corner.x + MAPS[place][row].indexOf("R"), y: corner.y + row } : null;
+    const home = lord && chest ? spots.filter((spot) => chess(spot, chest) >= 2).sort((a, b) => Math.hypot(a.x - chest.x, a.y - chest.y) - Math.hypot(b.x - chest.x, b.y - chest.y))[0] : lord ? [...spots].sort((a, b) => far(b) - far(a))[Math.floor(spots.length * 0.02)] : null;
     const kept = [...SETTLED, ...GREAT].filter((other) => MASTERS.has(other.uid));
     const veins = Object.values(PLANTED_AT).flat().filter(([other]) => other === place).map((spot) => at(...spot));
     const free = spots.filter((spot) => veins.every((vein) => chess(vein, spot) >= 3) && feet.every((foot) => chess(foot, spot) >= (tight ? 4 : 6)) && (!home || chess(home, spot) >= 5) && kept.every((other) => chess(other, spot) >= 6) && NPCS.every((npc) => chess(npc, spot) >= 5)).sort((a, b) => far(a) - far(b));

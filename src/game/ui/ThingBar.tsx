@@ -3,10 +3,11 @@ import { ALTARS, OFFERING } from "../content/mysteries";
 import type { Thing } from "../content/mysteries";
 import { isSolved, isSpent, leverClue, leversDown, thingBeside } from "../adventure/mysteries";
 import { MATERIALS } from "../player/progress";
+import { cofferWait } from "../adventure/coffers";
 import type { GameAction, Lang, MaterialId, PlayerState } from "../types";
 
 const VERB: Partial<Record<Thing["kind"], Record<Lang, string>>> = {
-  lever: { pt: "Puxar", en: "Pull" }, hoard: { pt: "Abrir", en: "Open" }, brazier: { pt: "Mexer no fogo", en: "Stir the fire" }, bell: { pt: "Tocar", en: "Ring" }, slab: { pt: "Ler", en: "Read" }, stone: { pt: "Tocar", en: "Touch" }, rift: { pt: "Atravessar", en: "Cross over" },
+  lever: { pt: "Puxar", en: "Pull" }, hoard: { pt: "Abrir", en: "Open" }, coffer: { pt: "Abrir", en: "Open" }, brazier: { pt: "Mexer no fogo", en: "Stir the fire" }, bell: { pt: "Tocar", en: "Ring" }, slab: { pt: "Ler", en: "Read" }, stone: { pt: "Tocar", en: "Touch" }, rift: { pt: "Atravessar", en: "Cross over" },
 };
 /** These can be used as often as one likes. */
 const AGAIN = new Set<Thing["kind"]>(["brazier", "bell", "slab", "rift"]);
@@ -22,7 +23,7 @@ export function ThingBar({ player, fighting, lang, onAction }: { player: PlayerS
   const words = spent || thing.kind !== "altar" ? thing.name[lang] : `${thing.name[lang]}. ${lang === "pt" ? `Aceita ${OFFERING} de um material.` : `It takes ${OFFERING} of one material.`}${gifts.length === 0 ? (lang === "pt" ? " Você não carrega nada que sirva." : " You carry nothing to give.") : ""}`;
   return (
     <div className="crawl-bar thing-bar" data-testid="thing-bar">
-      <strong>{words}{spent && thing.kind === "altar" ? ` · ${ALTARS.filter((altar) => isSpent(player, altar)).length}/${ALTARS.length}` : ""}{thing.kind === "lever" && !isSolved(player, "pyramid") ? ` · ${leversDown(player).length}/4. ${leverClue(player, lang)}.` : ""}</strong>
+      <strong>{words}{thing.kind === "coffer" ? ` · ${cofferWait(player, thing, Date.now(), lang) ?? (lang === "pt" ? "destrancado" : "unlocked")}` : ""}{spent && thing.kind === "altar" ? ` · ${ALTARS.filter((altar) => isSpent(player, altar)).length}/${ALTARS.length}` : ""}{thing.kind === "lever" && !isSolved(player, "pyramid") ? ` · ${leversDown(player).length}/4. ${leverClue(player, lang)}.` : ""}</strong>
       {VERB[thing.kind] && (AGAIN.has(thing.kind) ? thing.kind !== "rift" || spent : !spent) ? (
         <button type="button" className="btn btn-primary btn-compact" data-testid="thing-use" onClick={() => onAction({ type: "touch" })}>{VERB[thing.kind]![lang]}</button>
       ) : null}

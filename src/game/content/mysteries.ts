@@ -2,6 +2,8 @@ import { portSpot } from "./world";
 import { REALMS } from "./realms";
 import type { IsleId, Lang, MaterialId } from "../types";
 import { at, turnSpot, type PlaceId } from "./atlas";
+import { DELVE_MAPS, DELVES } from "./delves";
+import { caveLordOf } from "./caveLords";
 
 /**
  * Mysteries: places that open to whoever reads and thinks. Every piece of an answer is written
@@ -25,7 +27,9 @@ export interface Bell extends Spot { kind: "bell"; tone: number }
 export interface Slab extends Spot { kind: "slab"; piece: string; needs?: { mystery?: MysteryId; quest?: string }; shut: Text; text: Text }
 export interface Waystone extends Spot { kind: "stone"; isle: IsleId }
 export interface Rift extends Spot { kind: "rift" }
-export type Thing = Lever | Altar | Writing | Hoard | Brazier | Bell | Slab | Waystone | Rift;
+/** A chest at the bottom of a cave: the plain ones fill up again by themselves, the great one when its owner falls again (adventure/coffers.ts). */
+export interface Coffer extends Spot { kind: "coffer"; cave: string; great: boolean }
+export type Thing = Lever | Altar | Writing | Hoard | Brazier | Bell | Slab | Waystone | Rift | Coffer;
 
 const text = (pt: string, en: string): Text => ({ pt, en });
 const lever = (id: string, spot: [PlaceId, number, number], pt: string, en: string, rusty = false): Lever => ({ kind: "lever", id, ...at(...spot), name: text(pt, en), ...(rusty ? { rusty } : {}) });
@@ -158,10 +162,15 @@ export const REWARDS: Partial<Record<MysteryId, { gold: number; xp: number; item
   ruins: { gold: 1200, xp: 1500, items: { four_ring: 1, strong_mana_potion: 3 } },
 };
 
+export const COFFERS: Coffer[] = DELVES.flatMap(({ id }) => ([2, 3] as const).flatMap((floor) => {
+  const place = `${id}${floor}` as const;
+  return DELVE_MAPS[place].flatMap((row, y) => [...row].flatMap((ch, x) => (ch === "R" ? [{ x, y }] : []))).map((spot, i): Coffer => ({ kind: "coffer", id: `coffer_${place}_${i + 1}`, cave: id, great: floor === 3, ...at(place, spot.x, spot.y), name: floor === 3 ? text(`Baú Lendário: ${caveLordOf(id).names[0]}`, `Legendary Chest: ${caveLordOf(id).names[1]}`) : text("Baú da Caverna", "Cave Chest") }));
+}));
+
 /** Stone doors, and the mystery that opens each. */
 export const STONE_DOORS: { x: number; y: number; mystery: MysteryId }[] = [
   { ...at("pyramid2", 13, 11), mystery: "pyramid" },
   { ...at("ruins1", 12, 11), mystery: "ruins" },
 ];
 
-export const THINGS: Thing[] = [...LEVERS, ...ALTARS, ...WRITINGS, ...HOARDS, ...BRAZIERS, ...BELLS, ...SLABS, ...WAYSTONES, ...RIFTS];
+export const THINGS: Thing[] = [...LEVERS, ...ALTARS, ...WRITINGS, ...HOARDS, ...BRAZIERS, ...BELLS, ...SLABS, ...WAYSTONES, ...RIFTS, ...COFFERS];

@@ -5,6 +5,19 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-owners",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "Os donos das cavernas e os baús do fundo", en: "The owners of the caves, and the chests below" },
+    groups: [
+      { title: { pt: "Baús", en: "Chests" }, lines: {
+        pt: ["Andar 1: sem baú. É onde ficam os chefes das missões.", "Andar 2: dois baús simples, com ouro, poções e poeira. Enchem de novo em 4 horas.", "Andar 3: o Baú Lendário, com muito ouro, poções, uma peça certa e 10% de chance de uma arma rara. Destranca cada vez que você vence o dono da caverna."],
+        en: ["Floor 1: no chest. It is where the bosses of the quests are.", "Floor 2: two plain chests, with gold, potions and dust. They fill up again in 4 hours.", "Floor 3: the Legendary Chest, with plenty of gold, potions, one piece for sure and a 10% chance of a rare weapon. It unlocks each time you beat the owner of the cave."] } },
+      { title: { pt: "Dezesseis chefes novos", en: "Sixteen new bosses" }, lines: {
+        pt: ["Cada caverna funda tem o seu verdadeiro dono, no andar 3. Ele volta em 15 minutos.", "A primeira vitória sobre cada um dá um título novo.", "Toda vitória vale uma Marca de Caça. Troque com Greta, na Vila: 2 marcas por uma peça simples, 3 por um Lacre Ancestral, 10 por uma arma rara da sua classe.", "Guarde os Lacres: eles vão servir para levar magias ao nível II."],
+        en: ["Every deep cave has its true owner, on floor 3. It comes back in 15 minutes.", "The first victory over each one gives a new title.", "Every victory is worth a Hunt Mark. Trade them with Greta, in the Vale: 2 marks for a plain piece, 3 for an Ancestral Seal, 10 for a rare weapon of your calling.", "Keep the Seals: they will take spells to degree II."] } },
+    ],
+  },
+  {
     id: "2026-12-31-second-life",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Rito da Segunda Vida e o elemental de pé", en: "Rite of the Second Life, and an elemental who stands" },

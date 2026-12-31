@@ -1,3 +1,4 @@
+import { CAVE_LORDS } from "../src/game/content/caveLords.ts";
 import { REALM_BEASTS } from "../src/game/content/realms.ts";
 import { lordById } from "../src/game/content/depths.ts";
 import { findTrainerSpell } from "../src/game/player/spells.ts";
@@ -123,7 +124,9 @@ const families = Object.values(TROPHIES).flat() as string[];
 check(Object.keys(MONSTERS).every((id) => trophyOf(id) !== null) && Object.keys(MONSTERS).filter((id) => !id.startsWith("echo_") && !lordById(id) && !REALM_BEASTS.some((beast) => beast.id === id)).every((id) => families.filter((entry) => entry === id).length === 1) && families.every((id) => MONSTERS[id]), "every monster belongs to one family", Object.keys(MONSTERS).filter((id) => !families.includes(id)));
 check(trophyFrom("orc", false, () => 0)[0]?.[0] === "horn" && trophyFrom("orc", false, () => 0.9).length === 0 && trophyFrom("dragon", true)[0][1] === 2, "one in four leaves it, a boss always does");
 check((Object.keys(TROPHIES) as MaterialId[]).every((id) => RECIPES.some((row) => row.materials[id])), "the workshop has a use for each trophy");
-const own = Object.values(MONSTERS).filter((tpl) => !tpl.drops.some((drop) => ITEMS[drop.itemId].kind !== "consumable" && Object.values(MONSTERS).filter((other) => other.drops.some((entry) => entry.itemId === drop.itemId)).length === 1));
+// Who owns a cave leaves what its strongest leave: that is no news.
+const folk = Object.values(MONSTERS).filter(({ id }) => !CAVE_LORDS.some((lord) => lord.id === id));
+const own = folk.filter((tpl) => !tpl.drops.some((drop) => ITEMS[drop.itemId].kind !== "consumable" && folk.filter((other) => other.drops.some((entry) => entry.itemId === drop.itemId)).length === 1));
 check(own.every((tpl) => tpl.id.startsWith("echo_") && tpl.drops.some((drop) => drop.itemId.startsWith("turned_"))), "every monster drops a piece that no other does, and echoes share the arms of the other side", own.map((tpl) => tpl.id));
 
 // Paths

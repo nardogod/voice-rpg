@@ -1,3 +1,5 @@
+import { tradeMarks } from "../../game/adventure/coffers";
+import { NPCS } from "../../game/content/data";
 import { fighting } from "../../game/battle/state";
 import { playBlockedSfx, playSkillUpSfx, playUiSfx } from "../../game/audio/sfx";
 import { endTraining, fromYard, startTraining, toYard } from "../../game/player/training";
@@ -19,6 +21,12 @@ export function yard(ctx: ActionContext, action: ActionOf<"yard_go" | "yard_leav
   if (action.type === "yard_go") return tell(ctx, toYard(prev.player, busy(prev), curLang));
   const learnt = prev.player.progress.train ? endTraining(prev.player, curLang) : null;
   return tell(ctx, fromYard(learnt?.player ?? prev.player, curLang), learnt?.messages);
+}
+
+/** Marks of the hunt for what Greta keeps under the counter. */
+export function handMarks(ctx: ActionContext, action: ActionOf<"marks">): GameState {
+  if (!NPCS.some((npc) => npc.id === "greta" && Math.max(Math.abs(npc.x - ctx.prev.player.x), Math.abs(npc.y - ctx.prev.player.y)) <= 3)) return tell(ctx, { ok: false, player: ctx.prev.player, message: ctx.curLang === "pt" ? "Só Greta, na Vila, troca as marcas." : "Only Greta, in the Vale, takes marks." });
+  return tell(ctx, tradeMarks(ctx.prev.player, action.what, Math.random, ctx.curLang));
 }
 
 export function train(ctx: ActionContext, action: ActionOf<"train" | "train_end">): GameState {

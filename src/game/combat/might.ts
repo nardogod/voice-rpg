@@ -1,4 +1,5 @@
 import { WORLD_LORDS } from "../content/depths";
+import { isCaveLord } from "../content/caveLords";
 import { MAX_LEVEL } from "../content/config";
 import { FIRST_ISLE, MONSTERS, depthAt, fierceAt, hasKin, zoneAt } from "../content/data";
 import type { MapMonster } from "../types";
@@ -54,7 +55,7 @@ const bite = (level: number): number => {
   return low + ((high - low) * (level - from)) / (to - from);
 };
 /** The great ones that hold an isle are long fights already; the bosses of the halls have to catch up with them. */
-const BOSS = { lord: { atk: 1.9, hide: 1.15 }, hall: { atk: 1.5, hide: 1.9 } };
+const BOSS = { lord: { atk: 1.9, hide: 1.15 }, hall: { atk: 1.5, hide: 1.9 }, /** Who owns a cave is the hardest thing in it. */ deep: { atk: 2.3, hide: 2 } };
 const HOLDERS = new Set(WORLD_LORDS.map(({ id }) => id));
 /**
  * What somebody out of reach of this character has over it: from three levels up on, each one more weighs on both
@@ -87,7 +88,7 @@ function soilOf(monster: Pick<MapMonster, "uid" | "templateId" | "x" | "y" | "gr
   // Even there, whoever sits at the end of the road is no lesson.
   if (monster.uid.startsWith("crawl_") || (home && (!boss || level < 12))) return TAME;
   if (boss) {
-    const { atk, hide } = BOSS[HOLDERS.has(monster.templateId) ? "lord" : "hall"];
+    const { atk, hide } = BOSS[HOLDERS.has(monster.templateId) ? "lord" : isCaveLord(monster.templateId) ? "deep" : "hall"];
     const share = Math.max(0, Math.min(1, (45 - level) / 15)) * (home ? 0.5 : 1);
     return { atk: 1 + (atk - 1) * share, hide: 1 + (hide - 1) * share, pay: 1 + HARSH.pay * share };
   }

@@ -1,6 +1,7 @@
 import { ITEMS } from "./items";
 import { shortOf, stavesOf } from "./twins";
 import { DEPTHS, WORLD_LORDS } from "./depths";
+import { CAVE_LORDS } from "./caveLords";
 import { charmOf, piecesOf, potionFor } from "./realmGear";
 import { REALMS } from "./realms";
 import type { DropDef } from "../types";
@@ -170,6 +171,9 @@ for (const realm of REALMS) {
   // What a lord leaves: the best blades of the realm.
   LEFT[realm.lord.id] = [[realm.spoil.id, 1, 8], [potionFor(realm.lord.level, "health"), 1, 4], [potionFor(realm.lord.level, "mana"), 1, 4], ...fine.filter((id) => !/_(plate|leather|cloth)_/.test(id)).map((id): Row => [id, 0.1])];
 }
+/** Who owns a cave leaves what the strongest of its cave leave, more often. The rest is in the chest beside it. */
+const RICHEST: Record<string, string> = { hive: "royal_larva", quarry: "cyclops", cistern: "well_drowned", furnace: "slag_giant", icecave: "frost_hydra", veins: "cinder_smith", trench: "pressure_diver", greenhouse: "mirror_twin", roots: "rib_colossus" };
+for (const { id, cave, level } of CAVE_LORDS) TABLE[id] = [...inherited(RICHEST[cave] ?? REALMS.find((realm) => cave === `${realm.id}_hall`)!.beasts.filter(({ part }) => part === "hall").at(-1)!.id, 4), [level < 30 ? (level < 14 ? "strong_health_potion" : "great_health_potion") : potionFor(level, "health"), 1, 2], [level < 30 ? (level < 14 ? "strong_mana_potion" : "great_mana_potion") : potionFor(level, "mana"), 1, 2]];
 /** Six sets of the end of the road wait with the lord of the fifth isle, besides what its kind leaves. */
 const HOARD: Partial<Record<string, Row[]>> = { missing_name: [["rib_plate", 0.1], ["amber_coat", 0.1], ["named_robe", 0.1], ["turned_sword", 0.06], ["turned_wand", 0.06], ["turned_bow", 0.06]] };
 for (const { id, of, level, treasure } of WORLD_LORDS) TABLE[id] = LEFT[id] ? [...LEFT[id]!, [treasure.id, 0.2]] : [...inherited(of, 6), [level < 12 ? "strong_health_potion" : "great_health_potion", 1, 3], [treasure.id, 0.2], ...(HOARD[id] ?? []), ...DEPTHS.filter((depth) => Math.abs(depth.level - level) <= 5).map((depth): Row => [`${depth.id}_key`, 0.5])];

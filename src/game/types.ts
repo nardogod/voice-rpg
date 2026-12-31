@@ -643,6 +643,10 @@ export interface ProgressState {
   drawn?: string[];
   /** Lookouts climbed, pages read and lands known from end to end. */
   found?: string[];
+  /** Chests of the caves (adventure/coffers.ts): when a plain one was opened, and over which victory the great ones were. */
+  coffers?: Record<string, number>;
+  /** Marks of the hunt already handed to the Hunt Master, and the seals she gave for them. */
+  marks?: { spent: number; seals: number };
   /** Pieces of torn map, the buried chest the riddle speaks of, the last one dug up and how many in all. */
   pieces?: number;
   riddle?: string;
@@ -1000,6 +1004,7 @@ export type GameAction =
   | { type: "sail"; to: IsleId }
   /** The training yard: there, back, and the straw man. */
   | { type: "yard_go" }
+  | { type: "marks"; what: "seal" | "piece" | "blade" }
   | { type: "yard_leave" }
   | { type: "train"; skill: SkillId }
   | { type: "train_end" }

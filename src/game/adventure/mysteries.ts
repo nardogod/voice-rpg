@@ -7,6 +7,7 @@ import { canCarry, overweightMessage, tryAddItem } from "../player/capacity";
 import { addGoldValue } from "../player/coins";
 import { MATERIALS } from "../player/progress";
 import { gainXp } from "./story";
+import { cofferShut, cofferWait, openCoffer } from "./coffers";
 import type { GameState, Lang, MaterialId, PlayerState, ZoneId } from "../types";
 
 /** The rules of the mysteries in content/mysteries.ts: pure steps from one player to the next. */
@@ -54,6 +55,7 @@ export function isSpent(player: PlayerState, thing: Thing): boolean {
   if (thing.kind === "slab") return knows(player, `name:${thing.piece}`);
   if (thing.kind === "stone") return knows(player, `way:${thing.isle}`);
   if (thing.kind === "rift") return worldTurns(player);
+  if (thing.kind === "coffer") return cofferShut(player, thing, Date.now());
   return thing.kind === "hoard" && knows(player, thing.id);
 }
 
@@ -64,6 +66,7 @@ export function describe(player: PlayerState, thing: Thing, lang: Lang): string 
   if (thing.kind === "writing") return `${name}. ${thing.text[lang]}`;
   if (thing.kind === "slab") return `${name}. ${isSpent(player, thing) ? thing.text[lang] : pt ? 'Há letras nela. Diga "ler".' : 'There are letters on it. Say "read".'}`;
   if (thing.kind === "brazier") return isSpent(player, thing) ? (pt ? `${name} aceso.` : `${name}, burning.`) : pt ? `${name} apagado. Diga "acender".` : `${name}, out. Say "light".`;
+  if (thing.kind === "coffer") return `${name}. ${cofferWait(player, thing, Date.now(), lang) ?? (pt ? 'Diga "abrir".' : 'Say "open".')}`;
   if (thing.kind === "bell") return pt ? `${name}. Diga "tocar".` : `${name}. Say "ring".`;
   if (thing.kind === "stone") return isSpent(player, thing) ? (pt ? `${name}. Ela já conhece você: diga "Via" e o nome da ilha, de qualquer lugar.` : `${name}. It knows you already: say "Via" and the name of the isle, from anywhere.`) : pt ? `${name}. Diga "tocar pedra".` : `${name}. Say "touch the stone".`;
   if (thing.kind === "rift") return isSpent(player, thing) ? (pt ? `${name}. Diga "atravessar".` : `${name}. Say "cross over".`) : pt ? "O trono está virado para a parede. Alguém riscou o nome dele com muita força." : "The throne faces the wall. Somebody scratched out its name with great force.";
@@ -170,6 +173,7 @@ export function touch(player: PlayerState, lang: Lang, how: { material?: Materia
   if (near.kind === "lever") return pull(player, near.id, lang);
   if (near.kind === "altar") return offer(player, near.id, how.material, lang);
   if (near.kind === "hoard") return openHoard(player, near.mystery, near.id, lang);
+  if (near.kind === "coffer") return openCoffer(player, near, Date.now(), Math.random, lang);
   if (near.kind === "brazier") return stir(player, near.n, lang);
   if (near.kind === "bell") return ring(player, near.tone, lang);
   if (near.kind === "slab") return readSlab(player, near.id, lang);
@@ -195,7 +199,7 @@ export const isNews = (player: PlayerState, thing: Thing): boolean => (thing.kin
 /** What the hand does with it, for a button. */
 export function deedOf(player: PlayerState, thing: Thing, lang: Lang): string {
   const pt = lang === "pt";
-  const [verb, en] = ({ writing: ["Ler", "Read"], slab: ["Ler", "Read"], lever: ["Puxar", "Pull"], altar: ["Olhar", "Look at"], hoard: ["Abrir", "Open"], brazier: ["Mexer no", "Stir the"], bell: ["Tocar", "Ring"], stone: isSpent(player, thing) ? ["Olhar", "Look at"] : ["Acordar", "Wake"], rift: worldTurns(player) ? ["Atravessar", "Cross"] : ["Olhar", "Look at"] } as const)[thing.kind];
+  const [verb, en] = ({ writing: ["Ler", "Read"], slab: ["Ler", "Read"], lever: ["Puxar", "Pull"], altar: ["Olhar", "Look at"], hoard: ["Abrir", "Open"], coffer: ["Abrir", "Open"], brazier: ["Mexer no", "Stir the"], bell: ["Tocar", "Ring"], stone: isSpent(player, thing) ? ["Olhar", "Look at"] : ["Acordar", "Wake"], rift: worldTurns(player) ? ["Atravessar", "Cross"] : ["Olhar", "Look at"] } as const)[thing.kind];
   return `${pt ? verb : en}: ${thing.name[lang]}`;
 }
 

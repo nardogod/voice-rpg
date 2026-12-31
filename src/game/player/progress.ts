@@ -328,6 +328,8 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.chartXp ? { chartXp: count(source.chartXp, 10_000_000) } : {}),
     ...(names(source.drawn, 60).length > 0 ? { drawn: names(source.drawn, 60) } : {}),
     ...(names(source.found, 200).length > 0 ? { found: names(source.found, 200) } : {}),
+    ...filled("coffers", pick(source.coffers, (id) => /^coffer_[a-z_]+[23]_\d$/.test(id), 9e12)),
+    ...(source.marks && typeof source.marks === "object" ? { marks: { spent: count(source.marks.spent), seals: count(source.marks.seals, 9999) } } : {}),
     ...(source.pieces ? { pieces: count(source.pieces, 9) } : {}),
     ...(typeof source.riddle === "string" ? { riddle: source.riddle.slice(0, 40) } : {}),
     ...(typeof source.lastChest === "string" ? { lastChest: source.lastChest.slice(0, 40) } : {}),
