@@ -763,6 +763,8 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     const a = aimed ? angleOf(player, aimed) : near ? angleOf(near, player) : { north: 0, south: Math.PI, east: -Math.PI / 2, west: Math.PI / 2 }[player.facing];
     let spot: Spot | null = null;
     for (let d = aimed ? Math.min(art.reach, Math.max(1.5, far(player, aimed))) : art.reach; d > 1 && !spot; d -= 0.5) for (const turn of [0, 0.5, -0.5, 1, -1]) { const t = { x: Math.round(player.x + Math.sin(a + turn) * d), y: Math.round(player.y + Math.cos(a + turn) * d) }; if (!spot && r.free(t.x, t.y) && canStepOn(player, t.x, t.y) && sees(player.x, player.y, t.x, t.y)) spot = t; }
+    // A leap of lightning leaves its thunder with whoever was near.
+    if (art.power > 0) for (const m of r.around(at, 2.8)) r.strike(m.uid, art);
     if (spot) r.leap(spot);
     r.b.curses.root = 0;
     r.b.chase = undefined;
@@ -1188,14 +1190,14 @@ function arrive(r: Round, c: Coming): void {
 const crosses = (m: MapMonster, art: Art): boolean => MONSTERS[m.templateId].boss === true || (MONSTERS[m.templateId].resist ?? []).includes(art.element);
 /** Where this one cannot step because of the walls that stand. */
 function barred(r: Round, m: MapMonster): Spot[] {
-  return r.b.zones.flatMap((zone) => { const { fx, element } = ARTS[zone.art]; return fx.wall && !crosses(m, { ...ARTS[zone.art], element }) ? wallOf(zone, fx.wall) : []; });
+  return r.b.zones.flatMap((zone) => { const art = ARTS[zone.art]; return art.fx.wall && !crosses(m, art) ? wallOf(zone, zone.wide ?? art.fx.wall) : []; });
 }
 /** A wall before the monster it is meant for, or right on an empty spot. Whoever stands there already is thrown to the far side. */
 function raise(r: Round, art: Art, to: Spot): void {
   const angle = angleOf(r.p, to);
   const ahead = Math.max(1, Math.min(3, Math.floor(far(r.p, to) / 2)));
   const middle = !r.s.monsters.some((m) => m.hp > 0 && far(m, to) < 1.5) ? to : { x: r.p.x + Math.sin(angle) * ahead, y: r.p.y + Math.cos(angle) * ahead };
-  const zone: Zone = { id: r.b.nextId++, art: art.id, x: Math.round(middle.x), y: Math.round(middle.y), until: r.now + (art.fx.hold ?? 6) * 1000, next: r.now + 150, angle };
+  const zone: Zone = { id: r.b.nextId++, art: art.id, x: Math.round(middle.x), y: Math.round(middle.y), until: r.now + (art.fx.hold ?? 6) * 1000, next: r.now + 150, angle, wide: art.fx.wall! };
   r.b.zones = [...r.b.zones.filter((other) => other.art !== art.id), zone];
   const meant = r.around(to, 1.6)[0];
   if (meant) r.rouse(meant);
@@ -1224,7 +1226,7 @@ function runZone(r: Round, zone: Zone): void {
   }
   if (zone.next <= now) {
     zone.next = now + 500;
-    const line = art.fx.wall ? wallOf(zone, art.fx.wall) : null;
+    const line = art.fx.wall ? wallOf(zone, zone.wide ?? art.fx.wall) : null;
     for (const m of line ? r.around(zone, art.fx.wall! + art.reach + 0.6).filter((o) => line.some((t) => far(t, o) <= art.reach + 0.45)) : r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
     if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.012 * art.fx.bless * (r.alone ? 0.5 : 1), true); r.tell({ kind: "aid", art, share: 0.012 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: [...(art.fx.guard ? [["ward", 1.2] as ["ward", number]] : []), ...(art.fx.glory ? [["bless", 1.2] as ["bless", number]] : [])] });
       if (art.fx.glory) r.b.buffs.rage = Math.max(r.b.buffs.rage ?? 0, now + 1200);

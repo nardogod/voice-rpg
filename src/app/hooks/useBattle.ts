@@ -1,7 +1,7 @@
 import { chosen } from "../../game/online/chosen";
 import { shareAid } from "../../game/combat/coop";
 import { lookAround } from "../../game/adventure/explore";
-import { echoDrop } from "../../game/adventure/story";
+import { RITE_AT, echoDrop, riteStep } from "../../game/adventure/story";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { TAUNT, pulse, type Env, type Happening } from "../../game/battle/engine";
@@ -59,7 +59,10 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
     const log = (kind: LogEntry["kind"], text: string) => { next = { ...next, logs: [{ id: next.nextLogId, kind, text }, ...next.logs].slice(0, 30), nextLogId: next.nextLogId + 1 }; };
     for (const event of out) {
       if (event.kind === "log") log(event.tone, event.text);
-      else if (event.kind === "start") {
+      else if (event.kind === "cast" && event.art.id === "vita") {
+        const step = riteStep(next.player, langRef.current);
+        if (step) { next = { ...next, player: step.player }; lines.push(step.line); log("narrator", step.line); out.push({ kind: "burst", x: RITE_AT.x, y: RITE_AT.y, element: "holy", color: "#6fe08a", size: 3 }); }
+      } else if (event.kind === "start") {
         // It grows to face the friends beside the player.
         const monster = next.monsters.find((entry) => entry.uid === event.uid);
         if (!monster) continue;

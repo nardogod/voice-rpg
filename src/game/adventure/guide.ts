@@ -3,7 +3,7 @@ import { KING, OIL_QUEST, RIFTS, SLABS, STONE_DOORS, THINGS } from "../content/m
 import { CRAWL_LIST } from "./crawl";
 import { ISLES } from "./home";
 import { hasOil, isSolved, knows, nameRead } from "./mysteries";
-import { QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, surgeErrand, wantedItems, type QuestDef } from "./story";
+import { RITE, RITE_AT, atRite, QUESTS, QUEST_ITEMS, STUDY_KILLS, canMeet, canStepOn, questById, questStatus, receiverOf, surgeErrand, wantedItems, type QuestDef } from "./story";
 import type { NpcId } from "../content/world";
 import type { Lang, MapMonster, PlayerState, QuestState } from "../types";
 
@@ -76,6 +76,7 @@ function targets(player: PlayerState, monsters: MapMonster[]): Spot[] {
     const unread = SLABS.filter((slab) => !nameRead(player).includes(slab.piece));
     return unread.length > 0 ? unread : monsters.some((m) => m.templateId === KING && m.hp > 0) ? beasts((beast) => beast === KING) : [RIFTS[0]];
   }
+  if (atRite(player) && id === RITE) return [RITE_AT];
   const items = missing(player, quest);
   // Behind a door that is still shut: first the door.
   if (items.includes("bull_oath") && !isSolved(player, "pyramid")) {

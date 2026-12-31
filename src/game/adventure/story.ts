@@ -19,7 +19,7 @@ import { ARTS } from "../battle/arts";
 import { withSpecial } from "../battle/state";
 import { FATES, type FateOption } from "../content/fates";
 import { SHOPS } from "../content/shops";
-import { GATHER_SPOTS, ITEMS, MONSTERS, NPCS, TILE_GRID, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
+import { GATHER_SPOTS, ITEMS, MONSTERS, NPCS, TILE_GRID, at, npcAt, type GatherSpot, type NpcDef, type NpcId } from "../content/data";
 import { statsForLevel } from "../player/death";
 import { addInventoryItem, isWalkable, normalizeText } from "../helpers";
 import { formatLevelUpSummary, levelUpDelta } from "../combat/stats";
@@ -47,6 +47,11 @@ const look = (shape: ItemVisual["shape"], primary: string, secondary: string, ac
 const SHAPES: ItemVisual["shape"][] = ["gem", "scroll", "tusk", "eye", "potion", "seal"];
 export const QUEST_ITEMS: Record<string, QuestItemDef> = {
   ...SURGE_ITEMS,
+  // The rite of the second life: three offerings, and three times the word at the stone in Heron Lake.
+  rite_wax: { name: "Wax of a Bog Candle", namePt: "Cera de Vela do Brejo", visual: look("potion", "#f0e6c0", "#8a7a4a", "#ffd45a"), from: { monsters: ["bog_candle"], chance: 0.8 } },
+  rite_light: { name: "Spark of a Living Lantern", namePt: "Centelha de Lanterna Viva", visual: look("gem", "#ffd45a", "#8a5a1c", "#fff6c8"), from: { monsters: ["living_lantern"], chance: 0.8 } },
+  rite_linen: { name: "Clean Linen of a Vizier", namePt: "Linho Limpo de Vizir", visual: look("scroll", "#f4eee0", "#b8a888", "#6fe08a"), from: { monsters: ["bandaged_king"], chance: 0.8 } },
+  rite_flame: { name: "Vita Said at the Stone", namePt: "Vita Dita na Pedra", visual: look("heart", "#6fe08a", "#2a6a4a", "#f0ffe8"), echo: true },
   // Of the seven realms (content/realms.ts): the more it takes, the oftener it falls.
   ...Object.fromEntries(REALMS.flatMap(({ quests, palette }) => quests.flatMap(({ items }) => items.map(({ id, names, from, need }, i): [string, QuestItemDef] => [id, { name: names[1], namePt: names[0], visual: look(SHAPES[(id.length + i) % SHAPES.length], ...palette[i % 2]), from: { monsters: from, chance: need === 1 ? 1 : 0.6 } }])))),
   rat_tail: { name: "Rat Tail", namePt: "Rabo de Rato", visual: look("tail", "#d99a92", "#8c7566", "#f0c0b8"), from: { monsters: ["rat"], chance: 0.8 } },
@@ -147,7 +152,7 @@ export interface QuestDef {
   waiting: Text;
   thanks: Text;
   /** `gear` gives the piece of the Wayfarer set that suits the class of whoever did the work. */
-  reward: { gold: number; xp: number; items?: Record<string, number>; gear?: GiftKind[]; materials?: Partial<Record<MaterialId, number>>; /** A spell nobody sells. */ art?: string };
+  reward: { gold: number; xp: number; /** The heal of everybody rises to its second degree. */ vita?: boolean; items?: Record<string, number>; gear?: GiftKind[]; materials?: Partial<Record<MaterialId, number>>; /** A spell nobody sells. */ art?: string };
 }
 
 /** What is said when everything has been brought and there is nothing to decide. */
@@ -600,6 +605,33 @@ const SMALL_TALK: Record<NpcId, Text> = {
 };
 
 QUESTS.push(...SURGE_QUESTS);
+/** The rite that makes Vita stronger. It takes no material: it takes going, and saying the word where it is heard. */
+export const RITE = "second_life";
+const OFFERINGS = { rite_wax: 3, rite_light: 3, rite_linen: 3 };
+export const RITE_AT = at("lake", 12, 9);
+QUESTS.push({
+  id: RITE, giver: "aurora", level: 12,
+  title: { pt: "Rito da Segunda Vida", en: "Rite of the Second Life" },
+  items: { ...OFFERINGS, rite_flame: 3 },
+  hint: { pt: "Velas do Brejo (Pântano), Lanternas Vivas (Cripta) e Vizires Enfaixados (Ilha de Miragem). Depois, lance Vita 3 vezes ao lado da pedra na ilhota do Lago das Garças", en: "Bog Candles (Swamp), Living Lanterns (Crypt) and Bandaged Viziers (Isle of Mirage). Then cast Vita 3 times beside the stone on the islet of Heron Lake" },
+  offer: { pt: "Vita é só a primeira metade de uma palavra. A outra metade ninguém ensina: ela responde, se for chamada do jeito certo. Há uma pedra na ilhota do Lago das Garças onde alguém ainda deixa flores. Leve cera, luz e linho, três de cada, e diga Vita ali, três vezes. A cada vez uma das oferendas queima. Não tenha medo do que a água disser.", en: "Vita is only the first half of a word. Nobody teaches the other half: it answers, if it is called the right way. There is a stone on the islet of Heron Lake where somebody still leaves flowers. Take wax, light and linen, three of each, and say Vita there, three times. Each time one of the offerings burns. Do not be afraid of what the water says." },
+  waiting: { pt: "Primeiro as três oferendas, depois a pedra do lago. Fique ao lado dela e lance Vita. Três vezes, sem pressa: a palavra precisa voltar antes de sair de novo.", en: "First the three offerings, then the stone in the lake. Stand beside it and cast Vita. Three times, without haste: the word has to come back before it leaves again." },
+  thanks: { pt: "Ela respondeu. Vejo nas suas mãos. Eu ouvi essa palavra uma vez, da pessoa que está debaixo daquela pedra. Use bem. (Vita agora é Vita II: cura 25% mais.)", en: "It answered. I can see it in your hands. I heard that word once, from the person under that stone. Use it well. (Vita is now Vita II: it heals 25% more.)" },
+  reward: { gold: 900, xp: 700, vita: true, items: { strong_health_potion: 3 } },
+});
+const BURNS: Text[] = [
+  { pt: "A cera derrete na pedra sem fogo nenhum. A água do lago para.", en: "The wax melts on the stone with no fire at all. The water of the lake goes still." },
+  { pt: "A centelha entra na pedra. Alguém, do outro lado, respira.", en: "The spark goes into the stone. Somebody, on the other side, breathes." },
+  { pt: "O linho queima verde. E a palavra volta, inteira, na sua voz. Fale com Aurora.", en: "The linen burns green. And the word comes back, whole, in your own voice. Talk to Aurora." },
+];
+/** Whether only the word is missing. */
+export const atRite = (player: PlayerState): boolean => player.progress.story[RITE] === "active" && Object.entries(OFFERINGS).every(([id, need]) => (player.progress.questItems[id] ?? 0) >= need) && (player.progress.questItems.rite_flame ?? 0) < 3;
+/** Vita was cast: beside the stone, with the offerings in the bag, it counts. */
+export function riteStep(player: PlayerState, lang: Lang): { player: PlayerState; line: string } | null {
+  if (!atRite(player) || Math.max(Math.abs(player.x - RITE_AT.x), Math.abs(player.y - RITE_AT.y)) > 1) return null;
+  const got = collect(player, "rite_flame", lang);
+  return { player: got.player, line: `${BURNS[got.player.progress.questItems.rite_flame - 1][lang]} (${got.player.progress.questItems.rite_flame}/3)` };
+}
 /** Whether this errand is for this character at all. */
 export const isFor = (player: Pick<PlayerState, "branch">, quest: QuestDef): boolean => !quest.branch || quest.branch === player.branch;
 
@@ -831,7 +863,7 @@ export const questGold = (quest: QuestDef): number => Math.round((quest.reward.g
 export function rewardText(quest: QuestDef, lang: Lang, player: PlayerState): string {
   const pt = lang === "pt";
   const items = Object.entries(rewardItems(player, quest)).map(([id, qty]) => `${qty}x ${pt ? ITEMS[id].namePt : ITEMS[id].name}`);
-  return [`${questGold(quest)}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : []), ...(quest.surge ? [`${SURGES[quest.branch!].name[lang]} ${quest.surge}/3 (+${Math.round(SURGE_FORCE[quest.surge] * 100)}% ${pt ? "de dano por" : "damage for"} ${SURGE_SECONDS[quest.surge]} s)`] : [])].join(" · ");
+  return [`${questGold(quest)}g`, `${questXp(quest)} XP`, ...items, ...(quest.reward.vita ? ["Vita II"] : []), ...(quest.reward.art ? [`${pt ? "Magia" : "Spell"} ${ARTS[quest.reward.art].name}`] : []), ...(quest.surge ? [`${SURGES[quest.branch!].name[lang]} ${quest.surge}/3 (+${Math.round(SURGE_FORCE[quest.surge] * 100)}% ${pt ? "de dano por" : "damage for"} ${SURGE_SECONDS[quest.surge]} s)`] : [])].join(" · ");
 }
 
 export function applyQuestAction(player: PlayerState, action: QuestAction, lang: Lang): { ok: boolean; player: PlayerState; message: string } {

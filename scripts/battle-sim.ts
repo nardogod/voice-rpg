@@ -119,7 +119,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
     // Behind a wall of fire one walks to where their way round is the longest: right through it, when they have come about.
     const wall = b.zones.find((zone) => zone.angle !== undefined);
     if (kite && wall && now > walkAt && near > 0 && b.breath > now && !lasts(b.curses.root, now)) {
-      const stands = new Set(wallOf(wall, ARTS[wall.art].fx.wall ?? 2).map((t) => `${t.x},${t.y}`));
+      const stands = new Set(wallOf(wall, wall.wide ?? ARTS[wall.art].fx.wall ?? 3).map((t) => `${t.x},${t.y}`));
       const way = (from: { x: number; y: number }) => {
         const seen = new Set([`${from.x},${from.y}`]); let edge = [from];
         for (let n = 0; n < 12; n += 1) { if (edge.some((t) => alive.some((m) => Math.max(Math.abs(m.x - t.x), Math.abs(m.y - t.y)) === 0))) return n; edge = edge.flatMap((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: t.x + i, y: t.y + j }))).filter((t) => { const key = `${t.x},${t.y}`; if (seen.has(key) || stands.has(key) || !open(t.x, t.y)) return false; seen.add(key); return true; }); }
@@ -150,7 +150,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
       if (clever && e.form) return !b.form || b.form.until <= now ? e.form !== "wolf" || !p.equippedWeapon?.beast || (b.way?.n ?? 0) >= 4 : false;
       if (clever && e.rouse) return (b.way?.n ?? 0) <= 2 && !(b.form && b.form.until > now) && near > 0;
       if (e.heal && e.heal >= 0.2 && a.power === 0) return p.hp < p.maxHp * ((a.slot === 3 || a.slot === 7) ? 0.4 : 0.72);
-      if (a.shape === "back") return near > 0 && p.hp < p.maxHp * 0.6;
+      if (a.shape === "back") return near > 0 && p.hp < p.maxHp * (e.stun ? 0.9 : 0.6);
       if (e.undying) return p.hp < p.maxHp * 0.3;
       if (e.might || e.aegis) return !lasts(b.buffs[e.might ? "might" : "aegis"], now + 2000) && near > 0;
       if (e.flow) return !lasts(b.buffs.flow, now) && p.hp < p.maxHp * 0.85;

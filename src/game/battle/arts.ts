@@ -42,7 +42,7 @@ export interface ArtEffects {
   /** For ground: seconds on it, falling on the target, following the character, healing or guarding who stands inside. */
   hold?: number; aim?: number; follow?: number; bless?: number; guard?: number; /** Whoever of the party stands inside hits harder. */ glory?: number;
   /** Seconds before it lands. */ late?: number;
-  /** For ground: a wall across the way, this many tiles to each side of its middle. */ wall?: number;
+  /** For ground: a wall across the way, this many tiles wide. */ wall?: number;
   /** For ground: tiles a second it walks by itself, after the nearest monster. */ roam?: number;
   /** Seconds an ally stays. Unset, it stays until it falls. */
   last?: number;
@@ -130,12 +130,12 @@ const LIST: Art[] = [
   art("elemental", 0, 0, "Flama", "one", 7, 1.3, 2.5, { dot: 1 }, "#ff7a30", "fire", "Bola de fogo que deixa queimando.", "A ball of fire that keeps burning."),
   art("elemental", 0, 1, "Fulgor", "chain", 7, 0.85, 3, { n: 4 }, "#ffe85c", "energy", "O raio salta entre quatro monstros e carrega todos.", "The bolt leaps between four monsters and charges them all."),
   art("elemental", 0, 2, "Cristal", "one", 7, 1.1, 2.5, { slow: 1 }, "#8fe3ff", "ice", "Congela os passos do alvo.", "Freezes the steps of the target."),
-  art("elemental", 1, 0, "Labareda", "zone", 1, 0.45, 9, { hold: 6, aim: 1, wall: 3, dot: 1 }, "#ff8a3c", "fire", "Um muro de fogo entre você e o alvo por {hold}. Ninguém passa: eles dão a volta, e queimam se chegarem perto. Chefes e quem resiste ao fogo atravessam.", "A wall of fire between you and the target for {hold}. Nobody walks through: they go around, and burn if they come near. Bosses and whoever resists fire cross it."),
+  art("elemental", 1, 0, "Labareda", "zone", 1, 0.45, 9, { hold: 6, aim: 1, wall: 3, dot: 1, weak: 1 }, "#ff8a3c", "fire", "Um muro de fogo de {wall} quadrados entre você e o alvo. Ninguém passa: eles dão a volta. Quem chega perto queima e bate mais fraco. Chefes e quem resiste ao fogo atravessam. Cresce com o nível da magia.", "A wall of fire {wall} tiles wide between you and the target. Nobody walks through: they go around. Whoever comes near burns and hits softer. Bosses and whoever resists fire cross it. It grows with the level of the spell."),
   art("elemental", 1, 1, "Relâmpago", "line", 8, 1.5, 6, {}, "#ffe85c", "energy", "Atravessa todos em linha.", "Goes through everybody in line."),
   art("elemental", 1, 2, "Nevasca", "rain", 2.6, 1.2, 7, { slow: 1 }, "#bfeaff", "ice", "Neve sobre o grupo, todos lentos.", "Snow on the group, all slowed."),
   art("elemental", 2, 0, "Cinzas", "zone", 1.9, 0.38, 9, { hold: 5 }, "#ff5a1c", "fire", "Deixa fogo no chão. Atraia eles para dentro.", "Leaves fire on the ground. Lure them into it."),
-  art("elemental", 2, 1, "Faísca", "back", 5, 0, 8, {}, "#c39bff", "energy", "Some e aparece longe do perigo.", "Vanishes and shows up away from danger."),
-  art("elemental", 2, 2, "Geada", "around", 3, 0.4, 10, { root: 2.2 }, "#a5ecff", "ice", "Prende os pés de quem está colado.", "Holds the feet of whoever is close."),
+  art("elemental", 2, 1, "Faísca", "back", 5, 0.9, 7, { stun: 2 }, "#c39bff", "energy", "Some e aparece longe do perigo. Quem estava perto fica atordoado por {stun}.", "Vanishes and shows up away from danger. Whoever was near is stunned for {stun}."),
+  art("elemental", 2, 2, "Geada", "zone", 2.6, 0.12, 10, { hold: 4, root: 1 }, "#a5ecff", "ice", "O chão congela em volta de você por {hold}: prende os pés de quem está em cima e de quem entrar.", "The ground freezes around you for {hold}: it holds the feet of whoever stands on it and whoever walks in."),
   art("elemental", 3, 0, "Meteoro", "rain", 3.2, 3.2, 28, { late: 1.1, dot: 1 }, "#ff5722", "fire", "Demora a cair. Acerta o grupo inteiro.", "Takes a while to fall. Hits the whole group."),
   art("elemental", 3, 1, "Tempestade", "zone", 3.2, 0.52, 30, { hold: 5, aim: 1, roam: 1.7 }, "#c39bff", "energy", "Uma nuvem de raios persegue os monstros por 5 segundos.", "A cloud of lightning hunts the monsters for 5 seconds."),
   art("elemental", 3, 2, "Avalanche", "cone", 7, 2.6, 28, { stun: 1.6 }, "#eaffff", "ice", "Onda enorme de neve que derruba.", "A huge wave of snow that knocks down."),
@@ -301,9 +301,14 @@ const LIST: Art[] = [
 export const HEAL_SLOT = 8;
 /** The heal everybody has. It keeps its own time, so healing never costs an attack. */
 export const VITA: Art = { id: "vita", branch: null, slot: HEAL_SLOT, pick: 0, name: "Vita", shape: "self", reach: 0, power: 0, wait: 6, fx: { heal: 0.24 }, color: "#6fe08a", element: "holy", text: { pt: "Cura. Forte em magos e curandeiros. Nas outras classes, só ajuda até o nível 8: depois, leve poções.", en: "Heals. Strong for mages and healers. For the other callings it only helps until level 8: after that, carry potions." } };
-/** Only healers have it at hand all the time. The others wait ten seconds: spent too soon, it is missing when it matters. */
+/** Only healers have it at hand all the time. Mages wait eight seconds, the others ten: spent too soon, it is missing when it matters. */
+const MAGE_VITA: Art = { ...VITA, wait: 8, fx: { heal: 0.3 } };
 const RARE_VITA: Art = { ...VITA, wait: 10, fx: { heal: 0.3 } };
-export const vitaOf = (branch: BranchId): Art => (branch === "classic" || branch === "naturalist" ? VITA : RARE_VITA);
+/** After the rite at Heron Lake (adventure/story.ts) it gives back a quarter more. */
+export const SECOND_LIFE = 1.25;
+const second = (art: Art): Art => ({ ...art, name: "Vita II", fx: { heal: art.fx.heal! * SECOND_LIFE }, text: { pt: "Cura, um quarto mais forte depois do rito no Lago das Garças. Quem não vive de magia recupera ao menos 8% da vida.", en: "Heals, a quarter stronger after the rite at Heron Lake. Whoever does not live by magic gets back at least 8% of their health." } });
+const [VITA_TWO, MAGE_TWO, RARE_TWO] = [VITA, MAGE_VITA, RARE_VITA].map(second);
+export const vitaOf = (branch: BranchId, two = false): Art => (branch === "classic" || branch === "naturalist" ? (two ? VITA_TWO : VITA) : branch === "elemental" || branch === "curse" ? (two ? MAGE_TWO : MAGE_VITA) : two ? RARE_TWO : RARE_VITA);
 
 // ---------------------------------------------------------------- spells of no trail
 export { FORGED_SLOT };
@@ -358,12 +363,12 @@ export function lengthText(seconds: number, lang: Lang): string {
   return `${Math.floor(whole / 60)} min${whole % 60 ? ` ${whole % 60} s` : ""}`;
 }
 /** What a spell does, with the times it has now. */
-export const textOf = (art: Art, lang: Lang): string => art.text[lang].replace(/\{(\w+)\}/g, (_, k: string) => lengthText((art.fx as Record<string, number>)[k] ?? 0, lang));
+export const textOf = (art: Art, lang: Lang): string => art.text[lang].replace(/\{(\w+)\}/g, (_, k: string) => (k === "wall" ? String(art.fx.wall) : lengthText((art.fx as Record<string, number>)[k] ?? 0, lang)));
 const ranked = new Map<string, Art>();
 /** The same spell grown by its use, whole ranks or parts of one: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
 export function grown(art: Art, rank: number): Art {
   if (rank <= 1) return art;
-  const key = `${art.id}:${rank}:${art.wait}`;
+  const key = `${art.id}:${rank}:${art.wait}:${art.fx.heal ?? 0}`;
   let out = ranked.get(key);
   if (!out) {
     // The steps past the fifth are worth half as much each, and no longer shorten the wait.
@@ -375,6 +380,8 @@ export function grown(art: Art, rank: number): Art {
     for (const k of LONG) if (fx[k]) fx[k] = Math.round(fx[k]! * (1 + 0.5 * up));
     if (art.branch === "classic") for (const k of ["shield", "rage", "haste", "regen"] as const) if (fx[k]) fx[k] = Math.round(art.fx[k]! * (1 + 0.2 * up) * 10) / 10;
     const wide = ["cone", "around", "rain", "zone"].includes(art.shape) ? (rank >= 5 ? 0.8 : rank >= 3 ? 0.4 : 0) : 0;
+    // A wall begins as three tiles, and gains one with each rank.
+    if (fx.wall) fx.wall += Math.min(6, Math.floor(rank - 1 + 0.001));
     if (fx.n) fx.n += art.shape === "ally" ? (rank >= 5 ? 1 : 0) : rank >= 5 ? 2 : rank >= 3 ? 1 : 0;
     out = { ...art, power: art.power * (1 + 0.12 * up), wait: Math.round(art.wait * (1 - 0.04 * soon) * 10) / 10, reach: art.reach + wide, fx };
     ranked.set(key, out);

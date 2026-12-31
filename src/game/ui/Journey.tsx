@@ -236,7 +236,7 @@ export function JourneyModal({
                 </span>
               </>
             ) : null}
-            {status === "done" ? null : <PrizeRow prize={{ gold: questGold(quest), xp: questXp(quest), items: rewardItems(player, quest), materials: quest.reward.materials, art: quest.reward.art }} lang={lang} />}
+            {status === "done" ? null : <PrizeRow prize={{ gold: questGold(quest), xp: questXp(quest), items: rewardItems(player, quest), materials: quest.reward.materials, art: quest.reward.vita ? "vita" : quest.reward.art }} lang={lang} />}
           </div>
           {running ? followButton(quest.id) : null}
         </div>

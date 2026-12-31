@@ -18,7 +18,7 @@ export const LONGEST_REST = 6 * 3_600_000;
 export const isLord = (uid: string): boolean => uid.startsWith("lord_");
 export type Gone = [uid: string, left: number, rare: 0 | 1];
 export type Foe = [uid: string, templateId: string, x: number, y: number, hp: number, maxHp: number, rare: 0 | 1, pack: number, grown?: number];
-export interface ScenePacket { type: "scene"; packetId: string; id: string; /** The dungeon it happens in. */ run?: string; foes: Foe[]; pets: [id: string, look: string, x: number, y: number, west: 0 | 1, life?: number][]; zones: [id: number, art: string, x: number, y: number, left: number, angle?: number][]; updatedAt: number }
+export interface ScenePacket { type: "scene"; packetId: string; id: string; /** The dungeon it happens in. */ run?: string; foes: Foe[]; pets: [id: string, look: string, x: number, y: number, west: 0 | 1, life?: number][]; zones: [id: number, art: string, x: number, y: number, left: number, angle?: number, wide?: number][]; updatedAt: number }
 export interface ShowPacket { type: "show"; packetId: string; id: string; run?: string; events: Happening[]; updatedAt: number }
 export type SharedPacket = GonePacket | ScenePacket | ShowPacket;
 
@@ -69,7 +69,7 @@ export function readShared(row: Row, packetId: string, id: string, updatedAt: nu
     type: "scene", packetId, id, updatedAt, ...(run ? { run } : {}),
     foes: list(row.foes, 24, ([uid, tpl, x, y, hp, maxHp, rare, pack, grown]) => { const [u, t, a, b, h, m] = [text(uid, 60), text(tpl, 40), X(x), Y(y), num(hp, 0, 999_999), num(maxHp, 1, 999_999)]; return u && t && Object.hasOwn(MONSTERS, t) && a !== null && b !== null && h !== null && m !== null ? [u, t, Math.round(a), Math.round(b), h, m, rare === 1 ? 1 : 0, Math.floor(num(pack, 1, 4) ?? 1), Math.floor(num(grown, 0, 8) ?? 0)] as Foe : null; }),
     pets: list(row.pets, 8, ([pet, look, x, y, west, life]) => { const [p, l, a, b] = [text(pet, 30), text(look, 40), X(x), Y(y)]; return p && l && (l === "me" || Object.hasOwn(MONSTERS, plainLook(l))) && a !== null && b !== null ? [p, l, a, b, west === 1 ? 1 : 0, num(life, 0, 1) ?? 1] as ScenePacket["pets"][number] : null; }),
-    zones: list(row.zones, 8, ([zone, name, x, y, left, turn]) => { const [z, n, a, b, l] = [num(zone, 0, 1e9), text(name, 40), X(x), Y(y), num(left, 0, 60_000)]; return z !== null && n && Object.hasOwn(ARTS, n) && a !== null && b !== null && l !== null ? [z, n, a, b, l, num(turn, -7, 7) ?? 0] as ScenePacket["zones"][number] : null; }),
+    zones: list(row.zones, 8, ([zone, name, x, y, left, turn, wide]) => { const [z, n, a, b, l] = [num(zone, 0, 1e9), text(name, 40), X(x), Y(y), num(left, 0, 60_000)]; return z !== null && n && Object.hasOwn(ARTS, n) && a !== null && b !== null && l !== null ? [z, n, a, b, l, num(turn, -7, 7) ?? 0, Math.floor(num(wide, 0, 9) ?? 0)] as ScenePacket["zones"][number] : null; }),
   };
   if (row.type === "show") return { type: "show", packetId, id, updatedAt, ...(run ? { run } : {}), events: Array.isArray(row.events) ? row.events.slice(0, MOST_EVENTS).flatMap((event) => { const got = readEvent(event, id); return got ? [got] : []; }) : [] };
   return null;
@@ -143,7 +143,7 @@ export function setScene(packet: ScenePacket, now: number): void {
   scenes.set(packet.id, {
     until: now + CLAIM_MS,
     pets: packet.pets.map(([id, look, x, y, west, life = 1]) => ({ id: `${packet.id}/${id}`, art: "", look: look === "me" ? "mirror_twin" : look, x, y, step: 0, blow: 0, west: west === 1, hp: Math.round(life * 100), maxHp: 100 })),
-    zones: packet.zones.map(([id, name, x, y, left, angle]) => ({ id: base + (id % 10_000), art: name, x, y, angle, until: now + left, next: Infinity, far: true })),
+    zones: packet.zones.map(([id, name, x, y, left, angle, wide]) => ({ id: base + (id % 10_000), art: name, x, y, angle, ...(wide ? { wide } : {}), until: now + left, next: Infinity, far: true })),
     guests: packet.foes.filter(([uid]) => uid.includes("~")).map(([uid, templateId, x, y, hp, maxHp]) => ({ uid, templateId, x, y, hp, maxHp })),
   });
 }

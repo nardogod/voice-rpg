@@ -90,7 +90,7 @@ export function TalkWindow({
                 </span>
               ))}
             </div>
-            <PrizeRow prize={{ gold: questGold(quest), xp: questXp(quest), items: rewardItems(player, quest), materials: quest.reward.materials, art: quest.reward.art }} lang={lang} />
+            <PrizeRow prize={{ gold: questGold(quest), xp: questXp(quest), items: rewardItems(player, quest), materials: quest.reward.materials, art: quest.reward.vita ? "vita" : quest.reward.art }} lang={lang} />
             {status === "ready" && fateOptions(player, quest.id).length > 0 ? (
               <div className="fate-options">
                 {fateOptions(player, quest.id).map((option, i) => (

@@ -1048,7 +1048,7 @@ function drawZones(ctx: CanvasRenderingContext2D, zones: Zone[], now: number): v
   for (const zone of zones) {
     const { reach, color, fx } = ARTS[zone.art];
     if (fx.wall) {
-      for (const [i, spot] of wallOf(zone, fx.wall).sort((a, b) => a.y - b.y).entries()) {
+      for (const [i, spot] of wallOf(zone, zone.wide ?? fx.wall).sort((a, b) => a.y - b.y).entries()) {
         const [x, y] = [spot.x * TILE_PX + 16, spot.y * TILE_PX + 28];
         glow(ctx, x, y - 12, 34, color, 0.4);
         for (const [k, tone] of [[1, "#d8340c"], [0.72, "#ff8a1c"], [0.42, "#ffe27a"]] as const) {

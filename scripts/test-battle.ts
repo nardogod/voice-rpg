@@ -8,7 +8,7 @@ import { GRIPS } from "../src/game/battle/ways.ts";
 import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { QUESTS } from "../src/game/adventure/story.ts";
-import { wallOf, battleOf, fighting, formOf, kit, lasts, specials, withSpecial } from "../src/game/battle/state.ts";
+import { artFor, wallOf, battleOf, fighting, formOf, kit, lasts, specials, withSpecial } from "../src/game/battle/state.ts";
 import { blockChance, handOf } from "../src/game/battle/might.ts";
 import { lineOf, natureOf, temperLine } from "../src/game/battle/temper.ts";
 import { AREAS_OF_MAP, BURIED, LOOKOUTS, LOST_PAGES, PIECES, addPiece, buyMap, chartSkill, chestNear, digUp, drawMap, inkFor, isDrawn, isSeen, lookAround, mapPrice, riddleOf, riddleText, shareSeen } from "../src/game/adventure/explore.ts";
@@ -192,7 +192,8 @@ for (const branch of CLASSES) {
   check(zone.ok && lies.x === FIELD.x + 3 && lies.y === FIELD.y + 1, "ground is set where the mouse is", lies);
   const wide = cast({ ...s, monsters: [] }, "elemental_10", 1000, env, { x: FIELD.x, y: FIELD.y - 3 });
   check(wide.ok && wide.state.player.facing === "north", "a wall rises there with nobody near it");
-  check(wallOf(battleOf(wide.state).zones[0], 3).map((t) => `${t.x - FIELD.x},${t.y - FIELD.y}`).join(" ") === "3,-3 2,-3 1,-3 0,-3 -1,-3 -2,-3 -3,-3", "seven tiles across the way", wallOf(battleOf(wide.state).zones[0], 3));
+  check(battleOf(wide.state).zones[0].wide === artFor(s.player, "elemental_10").fx.wall && wallOf(battleOf(wide.state).zones[0], 3).map((t) => `${t.x - FIELD.x},${t.y - FIELD.y}`).join(" ") === "1,-3 0,-3 -1,-3", "three tiles across the way", wallOf(battleOf(wide.state).zones[0], 3));
+  check([1, 2, 5, 10].map((rank) => grown(ARTS.elemental_10, rank).fx.wall).join() === "3,4,7,9", "and longer with each rank", [1, 2, 5, 10].map((rank) => grown(ARTS.elemental_10, rank).fx.wall));
   check(!cast({ ...s, monsters: [] }, "elemental_10", 1000, env).ok, "and without a mouse it wants a monster");
   const far = cast(s, "elemental_30", 1000, env, { x: FIELD.x + 30, y: FIELD.y });
   check(far.ok || Boolean(far.why), "out of the picture the mouse says nothing");
@@ -209,7 +210,7 @@ for (const branch of CLASSES) {
     for (; now < 1000 + seconds * 1000; now += 100) { s = pulse(s, now, env).state; const m = s.monsters[0]; if (!m) break; const step = `${m.x - FIELD.x},${m.y - FIELD.y}`; if (trail[trail.length - 1] !== step) trail.push(step); if (first === Infinity && s.player.hp < 99999) first = now - 1000; }
     return { trail, first, hp: (s.monsters[0]?.hp ?? 0) / (s.monsters[0]?.maxHp ?? 1) };
   };
-  const stands = new Set(["2,-3", "2,3", "2,-2", "2,-1", "2,0", "2,1", "2,2"]);
+  const stands = new Set(["2,-1", "2,0", "2,1"]);
   const [free, held] = [walk("orc", false), walk("orc", true)];
   check(free.trail.includes("2,0") && !held.trail.some((t) => stands.has(t)) && held.first > free.first + 700, "nobody walks through a wall of fire: it goes around, and comes later", [free, held]);
   check(held.hp < 1, "and burns on its way", held);
@@ -217,6 +218,9 @@ for (const branch of CLASSES) {
   check(walk(newt.id, true).trail.some((t) => stands.has(t)), "whoever resists fire walks straight through", [newt.id, walk(newt.id, true)]);
   check(walk("bull_king", true).trail.some((t) => stands.has(t)), "and so does a boss", walk("bull_king", true));
   const close = cast(scene("elemental", [["orc", 1, 0]], 20), "elemental_10", 1000, env).state;
+  const [gone, stuck] = [cast(scene("elemental", [["orc", 1, 0]], 20, { progress: { ...hero("elemental", 20, 2, true).progress, arts: [1] } }), "elemental_21", 1000, env).state, run(cast(scene("elemental", [["orc", 1, 0]], 20, { progress: { ...hero("elemental", 20, 2, true).progress, arts: [2] } }), "elemental_22", 1000, env).state, 1100, 600).s];
+  check(Math.hypot(gone.player.x - gone.monsters[0].x, gone.player.y - gone.monsters[0].y) > 3 && battleOf(gone).foes.f0.stun! > 2000, "the leap of lightning leaves whoever was near stunned", battleOf(gone).foes.f0);
+  check(battleOf(stuck).foes.f0.root! > 1700 && battleOf(stuck).zones.length === 1, "and the frozen ground holds their feet", battleOf(stuck).foes.f0);
   check(close.monsters[0].x === FIELD.x + 2, "whoever stands where it rises is thrown to the far side", close.monsters[0]);
 }
 // Magic level, and following

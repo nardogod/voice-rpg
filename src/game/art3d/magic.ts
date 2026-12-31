@@ -366,7 +366,7 @@ export class Magic {
       const strike = (seconds: number, make: (px: number, pz: number) => void) => { if (this.every(key, seconds, now)) { const a = Math.random() * 6.3; const r = Math.sqrt(Math.random()) * reach; make(x + Math.sin(a) * r, z + Math.cos(a) * r); } };
       switch (zone.art) {
         case "elemental_10": {
-          const tiles = wallOf(zone, art.fx.wall ?? 2);
+          const tiles = wallOf(zone, zone.wide ?? art.fx.wall ?? 3);
           for (const [i, t] of tiles.entries()) {
             const foot: [number, number, number] = [t.x, 0.05, t.y];
             if (first) { this.shapes.mark("scorch", t.x, t.y, 0.95, "", left, {}); this.shapes.blaze(t.x, t.y, left, i); }

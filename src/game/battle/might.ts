@@ -131,7 +131,7 @@ export const GUARD_LEARNS = 3;
  * know only the first word of it: a handful of health that matters until level eight or so, and then potions do the work.
  */
 export const vitaShare = (player: PlayerState, art: { fx: { heal?: number } }): number =>
-  (CASTERS.has(player.branch) ? art.fx.heal ?? 0 : ((art.fx.heal ?? 0) / 0.3) * Math.min(0.24, Math.min(14, 9 + player.level * 0.6) / player.maxHp));
+  (CASTERS.has(player.branch) ? art.fx.heal ?? 0 : Math.max(player.progress?.story?.second_life === "done" ? 0.08 : 0, ((art.fx.heal ?? 0) / 0.3) * Math.min(0.24, Math.min(14, 9 + player.level * 0.6) / player.maxHp)));
 
 /** The middle of the damage written on a weapon that suits each level. */
 const USUAL: Record<"magic" | "blade" | "club", number[]> = {

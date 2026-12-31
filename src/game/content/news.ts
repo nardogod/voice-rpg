@@ -5,6 +5,19 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-second-life",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "Rito da Segunda Vida e o elemental de pé", en: "Rite of the Second Life, and an elemental who stands" },
+    groups: [
+      { title: { pt: "Vita II, por um ritual", en: "Vita II, through a rite" }, lines: {
+        pt: ["No nível 12, fale com a Sacerdotisa Aurora, no templo da Vila. Vale para todas as classes.", "Junte três oferendas de cada: cera das Velas do Brejo, centelhas das Lanternas Vivas e linho dos Vizires Enfaixados.", "Depois vá à pedra na ilhota do Lago das Garças e lance Vita três vezes ao lado dela.", "Vita II cura 25% mais. Quem não é mago nem curandeiro recupera ao menos 8% da vida."],
+        en: ["At level 12, talk to Priestess Aurora, in the temple of the Vale. It is for every calling.", "Gather three of each offering: wax of Bog Candles, sparks of Living Lanterns and linen of Bandaged Viziers.", "Then go to the stone on the islet of Heron Lake and cast Vita three times beside it.", "Vita II heals 25% more. Whoever is neither mage nor healer gets back at least 8% of their health."] } },
+      { title: { pt: "Magos", en: "Mages" }, lines: {
+        pt: ["A Vita dos magos volta em 8 segundos, antes 10.", "Fogo: o muro da Labareda começa com 3 quadrados e cresce com o nível da magia, até 9. Quem chega perto dele também bate mais fraco.", "Raio: Faísca atordoa por 2 segundos quem estava perto quando você salta.", "Gelo: Geada congela o chão por 4 segundos e prende quem está em cima e quem entrar."],
+        en: ["The Vita of mages is back in 8 seconds, 10 before.", "Fire: the wall of Labareda begins 3 tiles wide and grows with the level of the spell, up to 9. Whoever comes near it also hits softer.", "Lightning: Faísca stuns whoever was near for 2 seconds when you leap.", "Ice: Geada freezes the ground for 4 seconds and holds whoever stands on it or walks in."] } },
+    ],
+  },
+  {
     id: "2026-12-31-depths",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Bandos, cavernas fundas, muro de fogo e drops raros", en: "Bands, deep caves, a wall of fire and rare drops" },
@@ -16,8 +29,8 @@ export const NEWS: NewsEntry[] = [
         pt: ["Quatro cavernas novas: Pedreira Enterrada (Cânion Vermelho), Fornalha Velha (Terras de Escória), Jardim de Baixo (Jardim de Vidro) e Raízes de Âmbar (Bosque de Âmbar).", "As doze cavernas que já existiam, da Colmeia Dourada aos salões dos sete reinos, ganharam mais dois andares.", "Andar 2: +35% de XP e ouro e +50% de chance de itens. Andar 3: +80% e o dobro. Os monstros também ficam mais fortes: no andar 3, leve um amigo.", "Os chefes continuam no primeiro andar."],
         en: ["Four new caves: the Buried Quarry (Red Canyon), the Old Furnace (Slag Lands), the Garden Below (Glass Garden) and the Amber Roots (Amber Wood).", "The twelve caves that were already there, from the Golden Hive to the halls of the seven realms, got two more floors.", "Floor 2: +35% XP and gold and +50% item chance. Floor 3: +80% and double. The monsters grow stronger too: take a friend to floor 3.", "The bosses are still on the first floor."] } },
       { title: { pt: "Elemental do Fogo: a Labareda virou um muro", en: "Elemental of Fire: Labareda is now a wall" }, lines: {
-        pt: ["A Labareda ergue um muro de fogo de 7 quadrados por 6 segundos, entre você e o alvo. Os monstros não passam: dão a volta, e queimam se chegarem perto. Quem estiver em cima dele é jogado para o outro lado.", "Você atravessa o seu muro. Ataque de um lado e, quando derem a volta, passe para o outro.", "Chefes e monstros resistentes a fogo atravessam. Contra eles, use outra trilha."],
-        en: ["Labareda raises a wall of fire 7 tiles wide for 6 seconds, between you and the target. Monsters cannot walk through: they go around, and burn if they come near. Whoever stands on it is thrown to the far side.", "You walk through your own wall. Attack from one side and, when they come around, cross to the other.", "Bosses and monsters that resist fire walk through it. Against them, use another trail."] } },
+        pt: ["A Labareda ergue um muro de fogo por 6 segundos, entre você e o alvo. Os monstros não passam: dão a volta, e queimam se chegarem perto. Quem estiver em cima dele é jogado para o outro lado.", "Você atravessa o seu muro. Ataque de um lado e, quando derem a volta, passe para o outro.", "Chefes e monstros resistentes a fogo atravessam. Contra eles, use outra trilha."],
+        en: ["Labareda raises a wall of fire for 6 seconds, between you and the target. Monsters cannot walk through: they go around, and burn if they come near. Whoever stands on it is thrown to the far side.", "You walk through your own wall. Attack from one side and, when they come around, cross to the other.", "Bosses and monsters that resist fire walk through it. Against them, use another trail."] } },
       { title: { pt: "Drops", en: "Drops" }, lines: {
         pt: ["O monstro dourado não garante mais a melhor peça. Ele tem o dobro de chance e paga o triplo de ouro e XP.", "Nas masmorras de chave, os monstros têm o dobro de chance de deixar itens.", "A arma de um chefe agora cai cerca de 2% das vezes.", "O baú dourado garante uma peça simples e tem 5% de chance de uma arma rara e 10% do tesouro da masmorra. Cada grau de dificuldade aumenta as duas chances.", "A Oficina continua sendo o caminho certo para se equipar."],
         en: ["The golden monster no longer guarantees its best piece. It has twice the chance and pays three times the gold and XP.", "In the dungeons that take a key, monsters have twice the chance of leaving items.", "A boss's weapon now drops about 2% of the time.", "The golden chest guarantees one plain piece, with a 5% chance of a rare weapon and 10% of the dungeon's treasure. Each grade of difficulty raises both chances.", "The Workshop is still the sure way to get equipped."] } },

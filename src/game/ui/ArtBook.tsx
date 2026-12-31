@@ -13,7 +13,7 @@ import { GIFTS_OF } from "../battle/gifts";
 import { TAUGHT, foeHide, healForce, spellForce, unitOf, vitaShare } from "../battle/might";
 import { SPELL_WEIGHT } from "../battle/engine";
 import { shapeName } from "../battle/look";
-import { knowsArt, rankOf, trailOf } from "../battle/state";
+import { hasSecondLife, knowsArt, rankOf, trailOf } from "../battle/state";
 import { LEVELS_A_RANK, MAX_SPELL, rankAt, spellStanding, usesLeft } from "../battle/practice";
 import { ArtIcon } from "../art/spellIcons";
 import { gearMagicLevel } from "../player/skills";
@@ -43,6 +43,7 @@ export function changesOf(player: PlayerState, base: Art, from: number, to: numb
   if (now.fx.dot) { const each = (art: Art) => Math.max(1, Math.round(unitOf(player) * spellForce(player) * 0.2 * art.fx.dot! * foeHide(player.level))); add(pt ? "Dano por segundo" : "Damage a second", String(each(now)), String(each(then))); }
   add(pt ? "Espera" : "Wait", seconds(now.wait, pt), seconds(then.wait, pt));
   if (then.reach !== now.reach) add(pt ? "Alcance" : "Reach", fine(now.reach), fine(then.reach));
+  if (now.fx.wall) add(pt ? "Largura do muro" : "Width of the wall", String(now.fx.wall), String(then.fx.wall));
   if (now.fx.n) add(base.shape === "ally" ? (pt ? "Aliados" : "Allies") : pt ? "Alvos" : "Targets", String(now.fx.n), String(then.fx.n));
   for (const [key, ptName, enName] of LASTS) if (typeof now.fx[key] === "number") add(pt ? ptName : enName, `${fine(now.fx[key] as number)} s`, `${fine(then.fx[key] as number)} s`);
   if (now.fx.bond) add(pt ? "Cura das feras" : "Heals beasts", `${Math.round(now.fx.bond * 100)}%`, `${Math.round(then.fx.bond! * 100)}%`);
@@ -105,7 +106,7 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
         <span className="muted">{pt ? `Nível de magia ${magic}: magias +${Math.round((spellForce(player) - 1) * 100)}%, curas +${Math.round((healForce(player) - 1) * 100)}%. Cada nível de magia vale ${(TAUGHT[player.branch].magic * 100).toFixed(1).replace(".", ",")}%${TAUGHT[player.branch].arm > 0 ? `, e cada nível com a arma ${(TAUGHT[player.branch].arm * 100).toFixed(1).replace(".", ",")}%` : ""}.` : `Magic level ${magic}: spells +${Math.round((spellForce(player) - 1) * 100)}%, heals +${Math.round((healForce(player) - 1) * 100)}%. Each magic level is worth ${(TAUGHT[player.branch].magic * 100).toFixed(1)}%${TAUGHT[player.branch].arm > 0 ? `, and each level with the weapon ${(TAUGHT[player.branch].arm * 100).toFixed(1)}%` : ""}.`}</span>
       </div>
       <div className="art-choices">
-        {[...trailArts(player.branch, trail), vitaOf(player.branch)].map((base, i) => {
+        {[...trailArts(player.branch, trail), vitaOf(player.branch, hasSecondLife(player))].map((base, i) => {
           const rank = rankOf(player, base.id);
           const art = grown(base, rank);
           const shut = (base.slot >= 8 ? player.level : callingLevel(player)) < opensAt(base);

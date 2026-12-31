@@ -14,7 +14,7 @@ import { createInitialState } from "./kitted.ts";
 import { getZoneAt } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
 import { contractOffers, goalsOf, nextGoal, recordKill, sanitizeProgress } from "../src/game/player/progress.ts";
-import {
+import { RITE, RITE_AT, riteStep,
   fateOptions, fatesMade, isGone, smallTalk, GATE_QUEST, QUESTS, QUEST_ITEMS, applyQuestAction, blockedBy, canStepOn, hasGateKey, npcMark, pickUpAt, questById, questDrops, questStatus, receiverOf, storyGoals, talkEntries, visibleSpots,
   echoDrop,
 } from "../src/game/adventure/story.ts";
@@ -99,6 +99,8 @@ for (const quest of QUESTS) {
   assert(hasGateKey(hero) === (hero.progress.story[GATE_QUEST] === "done"), "the key comes only from its quest");
   hero = { ...hero, inventory: hero.inventory.filter((entry) => entry.item.kind === "coin") };
   if (quest.secret) hero = rememberSecret(hero, quest.secret);
+  // The rite asks for the word itself, said at the stone.
+  if (quest.id === RITE) for (let i = 0; i < 3; i += 1) hero = { ...riteStep({ ...hero, x: RITE_AT.x + 1, y: RITE_AT.y }, "pt")!.player, x: hero.x, y: hero.y };
   const ways = fateOptions(hero, quest.id);
   if (ways.length > 0) {
     assert(!applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt").ok, `${quest.id} waits for a decision`);

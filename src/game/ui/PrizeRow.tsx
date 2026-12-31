@@ -14,7 +14,7 @@ export function PrizeRow({ prize, lang, title }: { prize: { gold: number; xp?: n
       {prize.xp ? <span className="is-xp">{prize.xp.toLocaleString(pt ? "pt-BR" : "en")} XP</span> : null}
       {Object.entries(prize.items ?? {}).map(([id, qty]) => <span key={id} title={pt ? ITEMS[id].namePt : ITEMS[id].name}><ItemIcon item={ITEMS[id]} size={22} /> {qty > 1 ? `${qty}x ` : ""}{pt ? ITEMS[id].namePt : ITEMS[id].name}</span>)}
       {Object.entries(prize.materials ?? {}).map(([id, qty]) => <span key={id}><MaterialIcon id={id as MaterialId} size={18} /> {qty}x {pt ? MATERIALS[id as MaterialId].namePt : MATERIALS[id as MaterialId].name}</span>)}
-      {prize.art ? <span className="is-art">{pt ? "Magia" : "Spell"} {ARTS[prize.art].name}</span> : null}
+      {prize.art ? <span className="is-art">{pt ? "Magia" : "Spell"} {prize.art === "vita" ? "Vita II" : ARTS[prize.art].name}</span> : null}
     </div>
   );
 }
