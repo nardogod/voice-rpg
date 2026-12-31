@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CRAWLS, CRAWL_LIST, TREASURE_CHANCE, doorMs, gearAt, keysOf, type CrawlDef, type CrawlId, type OpenDoor } from "../adventure/crawl";
+import { CRAWLS, BLADE_CHANCE, CRAWL_LIST, TREASURE_CHANCE, bladesAt, doorMs, keysOf, type CrawlDef, type CrawlId, type OpenDoor } from "../adventure/crawl";
 import { GLORY, GRADE_LEVELS, RULES, bestGrade, gloryOf, gloryTier, gradeFor, markGrade, openGrade, parMs, richer, rulesOf } from "../adventure/grades";
 import { atlasMap, MAP_CELL } from "../art/atlasMap";
 import { ItemIcon, MaterialIcon, MonsterPicture } from "../art/icons";
@@ -90,7 +90,7 @@ export function CrawlMenu({ game, lang, openDoor, party, onEnter, onClose, onMap
   const more = richer(grade);
   const pick = (to: number) => { markGrade(def.id, Math.max(0, Math.min(most, to))); setNote(""); again((n) => n + 1); };
   const sources = useMemo(() => Object.values(MONSTERS).filter((tpl) => tpl.drops.some((drop) => drop.itemId === def.keyId)).sort((a, b) => Number(a.boss ?? false) - Number(b.boss ?? false) || a.level - b.level), [def.keyId]);
-  const pieces = useMemo(() => { const all = gearAt(def, grade); const mine = all.filter((id) => gearFits(player, ITEMS[id])); return (mine.length > 0 ? mine : all).slice(0, 14); }, [def, grade, player.branch, player.vocation]);
+  const pieces = useMemo(() => { const all = bladesAt(def, grade); const mine = all.filter((id) => gearFits(player, ITEMS[id])); return (mine.length > 0 ? mine : all).slice(0, 14); }, [def, grade, player.branch, player.vocation]);
   const guards = [...new Set(def.spawns.slice(0, -1).map(({ templateId }) => templateId))];
   const glory = gloryOf(player);
   const nextGlory = GLORY[gloryTier(glory)];
@@ -195,7 +195,7 @@ export function CrawlMenu({ game, lang, openDoor, party, onEnter, onClose, onMap
                   {(Object.entries(def.chest.materials) as [MaterialId, number][]).map(([id, qty]) => <span key={id} title={pt ? MATERIALS[id].namePt : MATERIALS[id].name}><MaterialIcon id={id} size={26} /><b>{Math.floor(qty * more.materials)}</b></span>)}
                   {Object.entries(def.chest.loot).map(([id, qty]) => <span key={id} title={pt ? ITEMS[id].namePt : ITEMS[id].name}><ItemIcon item={ITEMS[id]} size={26} /><b>{qty}</b></span>)}
                 </div>
-                <h4>{pt ? `${def.pieces + more.pieces} peças no baú dourado, entre estas:` : `${def.pieces + more.pieces} pieces in the golden chest, from these:`}</h4>
+                <h4>{pt ? `Baú dourado: ${1 + more.pieces} ${more.pieces ? "peças simples certas" : "peça simples certa"}, e ${Math.round((BLADE_CHANCE + more.blade) * 100)}% de chance de uma arma rara:` : `Golden chest: ${1 + more.pieces} plain ${more.pieces ? "pieces" : "piece"} for sure, and a ${Math.round((BLADE_CHANCE + more.blade) * 100)}% chance of a rare weapon:`}</h4>
                 <div className="crawl-gear">
                   {pieces.map((id) => <span key={id} title={pt ? ITEMS[id].namePt : ITEMS[id].name}><ItemIcon item={ITEMS[id]} size={34} /><small>{pt ? ITEMS[id].namePt : ITEMS[id].name}</small></span>)}
                 </div>

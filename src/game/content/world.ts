@@ -1,9 +1,10 @@
 import { WORLD_LORDS } from "./depths";
 import type { TileType, ZoneId } from "../types";
-import { FAR_DEEP_Y, FAR_Y, MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
+import { FAR_DEEP_Y, FAR_Y, FLOORS, MAP_H, MAP_W, TILE_GRID, TURNED_Y, WORLD_H, at, dice, isWild, isleAt, turnSpot, sizeOf, stairsAt, zoneAt, type PlaceId } from "./atlas";
 import { MAPS } from "./maps";
+import { DELVES, floorsOf } from "./delves";
 import { PORT_AT } from "./realmLand";
-import { REALMS, REALM_IDS, type RealmId } from "./realms";
+import { REALMS, type RealmId } from "./realms";
 
 /**
  * Who lives in the world and what lies on its ground. The land itself is in atlas.ts and the places
@@ -70,7 +71,7 @@ export const spawn = (uid: string, templateId: string, place: PlaceId, x: number
 
 /** Where the grown lands may hold somebody, and the foot of each stair. */
 const FREE_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "dirt", "crypt_floor", "cave_floor"]);
-const STAIR_FEET = (["hive", "cistern", "veins", "trench", ...REALM_IDS.map((id): PlaceId => `${id}_hall`)] as PlaceId[]).map((id) => { const corner = at(id, 0, 0); const row = MAPS[id].findIndex((line) => line.includes("<")); return { x: corner.x + MAPS[id][row].indexOf("<"), y: corner.y + row }; });
+const STAIR_FEET = [...FLOORS.map(({ id }) => id).filter((id) => MAPS[id].some((line) => line.includes("<")))].map((id) => { const corner = at(id, 0, 0); const row = MAPS[id].findIndex((line) => line.includes("<")); return { x: corner.x + MAPS[id][row].indexOf("<"), y: corner.y + row }; });
 /** Where whoever takes a stair comes out. */
 const LANDINGS = TILE_GRID.flatMap((row, y) => row.flatMap((tile, x) => { const end = tile.startsWith("stairs") ? stairsAt(x, y) : null; return end ? [end] : []; }));
 const WILD_GROUND = new Set<TileType | undefined>(["grass", "dark_grass", "mud", "sand", "snow", "basalt", "crops"]);
@@ -112,10 +113,14 @@ const ROAMERS: Partial<Record<ZoneId, string[]>> = {
   turned_eclipse: ["echo_ash_hound", "echo_rime_weaver", "echo_slag_giant"],
   turned_broken: ["echo_coral_knight", "echo_glass_stag", "echo_mirror_twin"],
 };
+/** The isle where one learns: there a beast still lives by itself or with a friend or two. */
+export const FIRST_ISLE = new Set<ZoneId>(["village", "meadows", "farms", "lake", "forest", "hills", "caves", "mine", "deepmine", "sewers", "swamp", "crypt", "barrow", "havoc", "warroad", "fortress", "lair"]);
 /** Tiles from the middle of one territory to the next, and between two of the same one. */
 const APART = 15;
-/** Each realm is the whole hunt for ten levels: more live there. */
-const REALM_APART = 11;
+/** Past the first isle territories are wide and full. Each realm is the whole hunt for ten levels: more live there. */
+const BAND_APART = 18, REALM_APART = 15, BAND_REACH = 7;
+/** One in so many bands is of two kinds. */
+const MIXED = 0.2;
 const KIN = 4;
 /** These keep to themselves; the rest live by twos and threes, beasts of a pack by fours. */
 const LONERS = new Set(["bear", "troll", "cyclops", "slag_giant", "frost_hydra", "bridge_ogre", "tide_serpent", "thorn_gardener", "bandaged_king", "echo_bear", "echo_troll", "echo_cyclops", "echo_slag_giant", "storm_ram", "amber_bear", "sap_golem", "hungry_house", "rib_colossus", "unfinished_dragon"]);
@@ -143,7 +148,7 @@ function wildlife(settled: Spawn[]): Spawn[] {
     const spots = (land.get(zone) ?? []).sort((a, b) => dice(a.x, a.y, 41) - dice(b.x, b.y, 41));
     const chosen: { x: number; y: number }[] = [];
     for (const spot of spots) {
-      if (middles.some((other) => chess(other, spot) < (spot.y >= FAR_Y ? REALM_APART : APART)) || settled.some((other) => chess(other, spot) < 7)) continue;
+      if (middles.some((other) => chess(other, spot) < (spot.y >= FAR_Y ? REALM_APART : FIRST_ISLE.has(zone) ? APART : BAND_APART)) || settled.some((other) => chess(other, spot) < (FIRST_ISLE.has(zone) ? 7 : 10))) continue;
       // Nobody waits right behind the gate of a city.
       if (NPCS.some((npc) => chess(npc, spot) < 6)) continue;
       chosen.push(spot);
@@ -154,9 +159,18 @@ function wildlife(settled: Spawn[]): Spawn[] {
     let n = 0;
     chosen.forEach((middle, i) => {
       const kind = city ? kinds[Math.min(kinds.length - 1, Math.floor((i / chosen.length) * kinds.length))] : kinds[i % kinds.length];
+      if (!FIRST_ISLE.has(zone)) {
+        const own = kinds.indexOf(kind);
+        const guest = kinds.length > 1 && dice(middle.x, middle.y, 44) < MIXED ? kinds[own > 0 ? own - 1 : 1] : null;
+        const crowd = LONERS.has(kind) ? 3 + Math.floor(dice(middle.x, middle.y, 43) * 2) : (PACKS.has(kind) ? 6 : 5) + Math.floor(dice(middle.x, middle.y, 43) * 3);
+        const band = [middle];
+        for (const spot of spots) { if (band.length >= crowd) break; if (chess(spot, middle) <= BAND_REACH && [...band, ...placed].every((other) => chess(other, spot) >= KIN) && settled.every((other) => chess(other, spot) >= 5)) band.push(spot); }
+        band.forEach((spot, k) => { const uid = `wild_${zone}_${(n += 1)}`; placed.push({ uid, templateId: guest && k % 2 ? guest : kind, ...spot }); if (!guest && band.length >= 3) AMONG_KIN.add(uid); });
+        return;
+      }
       const many = LONERS.has(kind) ? 1 : (PACKS.has(kind) ? 3 : 2) + (dice(middle.x, middle.y, 43) > 0.5 ? 1 : 0);
       const pack = [middle];
-      for (const spot of spots) { if (pack.length >= many) break; if (chess(spot, middle) <= 6 && pack.every((other) => chess(other, spot) >= KIN) && (spot.y < FAR_Y || placed.every((other) => chess(other, spot) >= KIN))) pack.push(spot); }
+      for (const spot of spots) { if (pack.length >= many) break; if (chess(spot, middle) <= 6 && pack.every((other) => chess(other, spot) >= KIN)) pack.push(spot); }
       for (const spot of pack) placed.push({ uid: `wild_${zone}_${(n += 1)}`, templateId: kind, ...spot });
     });
   }
@@ -238,12 +252,6 @@ const SETTLED: Spawn[] = [
   spawn("c7", "ghoul", "crypt", 13, 5),
   spawn("boss2", "necromancer", "crypt", 9, 8),
 
-  spawn("e1", "minotaur", "desert", 7, 6),
-  spawn("e2", "minotaur", "desert", 12, 4),
-  spawn("e3", "minotaur", "desert", 3, 9),
-  spawn("e4", "minotaur", "desert", 15, 6),
-  spawn("e5", "cyclops", "desert", 10, 1),
-  spawn("e6", "cyclops", "desert", 14, 9),
 
   spawn("x1", "mire_toad", "swamp", 4, 10),
   spawn("x2", "mire_toad", "swamp", 14, 10),
@@ -253,30 +261,11 @@ const SETTLED: Spawn[] = [
   spawn("x6", "vault_bat", "mine", 4, 5),
   spawn("x7", "vault_bat", "mine", 15, 8),
   spawn("x8", "quarry_golem", "mine", 14, 3),
-  spawn("x9", "bandaged_king", "desert", 4, 1),
-  spawn("x10", "bronze_scarab", "desert", 7, 9),
-  spawn("x11", "dune_harpy", "desert", 15, 2),
   spawn("x12", "living_lantern", "crypt", 5, 5),
   spawn("x13", "velvet_vampire", "crypt", 14, 9),
 
-  spawn("y1", "ember_newt", "ashlands", 7, 2),
-  spawn("y2", "ember_newt", "ashlands", 14, 6),
-  spawn("y3", "cinder_bones", "ashlands", 3, 2),
-  spawn("y4", "cinder_bones", "ashlands", 11, 9),
-  spawn("y5", "ash_hound", "ashlands", 6, 9),
-  spawn("y6", "ash_hound", "ashlands", 7, 10),
-  spawn("y7", "slag_giant", "ashlands", 15, 10),
 
-  spawn("z1", "rime_weaver", "glacier", 9, 3),
-  spawn("z2", "rime_weaver", "glacier", 6, 8),
-  spawn("z3", "mute_wraith", "glacier", 13, 5),
-  spawn("z4", "mute_wraith", "glacier", 3, 9),
-  spawn("z5", "frost_hydra", "glacier", 2, 3),
 
-  spawn("t1", "hollow_priest", "sanctum", 3, 4),
-  spawn("t2", "elder_lantern", "sanctum", 4, 2),
-  spawn("t3", "elder_lantern", "sanctum", 13, 9),
-  spawn("t4", "hollow_priest", "sanctum", 13, 4),
   spawn("boss3", "eclipse_lord", "sanctum", 9, 9),
 
   spawn("p1", "thistle_imp", "forest", 6, 1),
@@ -292,61 +281,15 @@ const SETTLED: Spawn[] = [
   spawn("p11", "war_drummer", "warroad", 3, 8),
   spawn("p12", "powder_keg", "fortress", 11, 9),
   spawn("p13", "bridge_ogre", "fortress", 5, 6),
-  spawn("p14", "sand_ray", "desert", 4, 7),
-  spawn("p15", "sand_ray", "desert", 6, 4),
   spawn("p16", "choir_of_teeth", "crypt", 3, 9),
   spawn("p17", "choir_of_teeth", "crypt", 10, 5),
 
-  spawn("q1", "coral_knight", "reef", 5, 3),
-  spawn("q2", "coral_knight", "reef", 11, 9),
-  spawn("q3", "drowned_bell", "reef", 11, 5),
-  spawn("q4", "tide_serpent", "reef", 4, 9),
-  spawn("q5", "pearl_widow", "reef", 13, 1),
-  spawn("q6", "tide_serpent", "reef", 3, 6),
-  spawn("r1", "glass_stag", "garden", 6, 3),
-  spawn("r2", "mirror_twin", "garden", 9, 5),
-  spawn("r3", "thorn_gardener", "garden", 4, 9),
-  spawn("r4", "sun_moth", "garden", 12, 3),
-  spawn("r5", "hourglass", "garden", 11, 8),
-  spawn("r6", "glass_stag", "garden", 6, 8),
-  spawn("u1", "void_hound", "citadel", 4, 3),
-  spawn("u2", "void_hound", "citadel", 5, 4),
-  spawn("u3", "broken_sentinel", "citadel", 6, 6),
-  spawn("u4", "star_eater", "citadel", 10, 1),
-  spawn("u5", "last_confessor", "citadel", 10, 9),
-  spawn("u6", "broken_sentinel", "citadel", 3, 9),
   spawn("boss4", "nameless_king", "citadel", 14, 6),
 
-  spawn("k1", "bronze_scarab", "pyramid1", 10, 8),
-  spawn("k2", "minotaur", "pyramid1", 16, 8),
-  spawn("k3", "minotaur", "pyramid1", 21, 3),
-  spawn("k4", "bandaged_king", "pyramid1", 3, 12),
-  spawn("k5", "bronze_scarab", "pyramid1", 13, 12),
-  spawn("k6", "minotaur", "pyramid1", 5, 3),
-  spawn("k7", "sand_ray", "pyramid1", 19, 11),
-  spawn("k8", "minotaur", "pyramid2", 13, 7),
-  spawn("k9", "minotaur", "pyramid2", 4, 6),
-  spawn("k10", "minotaur", "pyramid2", 20, 6),
-  spawn("k11", "bandaged_king", "pyramid2", 4, 11),
-  spawn("k12", "bandaged_king", "pyramid2", 21, 11),
-  spawn("k13", "bronze_scarab", "pyramid2", 9, 10),
-  spawn("k14", "sand_ray", "pyramid2", 16, 10),
   spawn("k15", "minotaur", "pyramid3", 5, 2),
   spawn("k16", "minotaur", "pyramid3", 5, 9),
   spawn("boss5", "bull_king", "pyramid3", 12, 5),
 
-  spawn("h1", "skeleton", "ruins", 6, 3),
-  spawn("h2", "ghoul", "ruins", 12, 4),
-  spawn("h3", "skeleton", "ruins", 5, 9),
-  spawn("h4", "ghoul", "ruins", 13, 6),
-  spawn("h5", "ghoul", "ruins1", 13, 7),
-  spawn("h6", "skeleton", "ruins1", 7, 8),
-  spawn("h7", "living_lantern", "ruins1", 4, 7),
-  spawn("h8", "choir_of_teeth", "ruins1", 18, 7),
-  spawn("h9", "ghoul", "ruins1", 22, 7),
-  spawn("h10", "living_lantern", "ruins1", 20, 3),
-  spawn("h11", "skeleton", "ruins1", 5, 12),
-  spawn("h12", "choir_of_teeth", "ruins1", 20, 12),
   spawn("h13", "velvet_vampire", "ruins2", 8, 3),
   spawn("h14", "velvet_vampire", "ruins2", 8, 8),
   spawn("h15", "velvet_vampire", "ruins2", 13, 5),
@@ -356,15 +299,6 @@ const SETTLED: Spawn[] = [
   beyond("boss8", "echo_bull_king", "mirage", 11, 7),
   beyond("boss9", "echo_eclipse_lord", "sanctum", 9, 9),
 
-  spawn("v1", "rotworm", "burrows", 4, 6),
-  spawn("v2", "gravel_mole", "burrows", 9, 3),
-  spawn("v3", "sand_ray", "burrows", 14, 2),
-  spawn("v4", "gravel_mole", "burrows", 12, 7),
-  spawn("v5", "bronze_scarab", "burrows", 16, 6),
-  spawn("v6", "sand_ray", "burrows", 20, 4),
-  spawn("v7", "bronze_scarab", "burrows", 26, 2),
-  spawn("v8", "sand_ray", "burrows", 26, 7),
-  spawn("v9", "gravel_mole", "burrows", 30, 5),
 
   spawn("i1", "rotworm", "caves", 23, 11),
   spawn("i2", "dwarf", "caves", 17, 5),
@@ -409,46 +343,117 @@ const SETTLED: Spawn[] = [
   spawn("j9", "velvet_vampire", "barrow", 28, 3),
   spawn("j10", "ghoul", "barrow", 21, 4),
 
-  spawn("l1", "rime_weaver", "icecave", 9, 3),
-  spawn("l2", "rime_weaver", "icecave", 12, 9),
-  spawn("l3", "mute_wraith", "icecave", 4, 12),
-  spawn("l4", "mute_wraith", "icecave", 14, 14),
-  spawn("l5", "frost_hydra", "icecave", 24, 11),
-  spawn("l6", "elder_lantern", "icecave", 24, 3),
-  spawn("l7", "mute_wraith", "icecave", 21, 16),
 ];
-/** Who lives where the land is grown: a few of each, apart from one another and far from the stairs. The last one of a hall is its lord. */
-const GROWN_LIFE: [place: PlaceId, many: number, kinds: string[], lord?: [uid: string, id: string]][] = [
-  ["hive", 22, ["honey_drone", "wax_soldier", "royal_larva"], ["boss10", "hive_queen"]],
-  ["cistern", 22, ["jade_frog", "mirror_eel", "well_drowned"], ["boss11", "cistern_keeper"]],
-  ["veins", 20, ["magma_crab", "lava_wisp", "cinder_smith"], ["boss12", "core_worm"]],
-  ["trench", 20, ["angler", "abyss_ray", "pressure_diver"], ["boss13", "the_bottom"]],
-  ...REALMS.map(({ id, beasts, boss }): (typeof GROWN_LIFE)[number] => [`${id}_hall`, 22, beasts.filter(({ part }) => part === "hall").map((beast) => beast.id), [`boss_${id}`, boss.id]]),
-  ["thunder", 7, ["storm_ram", "bolt_raptor"]], ["amber", 6, ["amber_bear", "sap_golem"]], ["homestead", 8, ["empty_villager", "hungry_house"]], ["ribs", 7, ["marrow_hound", "rib_colossus"]], ["brink", 6, ["eraser", "unfinished_dragon"]],
+/** Where the veins, logs and plants of the drawn places are (player/gathering.ts): nobody sleeps on them. */
+export const PLANTED_AT: Record<string, [place: PlaceId, x: number, y: number][]> = {
+  ore: [["caves", 17, 12], ["mine", 12, 9], ["mine", 2, 7], ["desert", 3, 5], ["lair", 9, 8]],
+  wood: [["forest", 1, 2], ["forest", 1, 4], ["forest", 9, 1], ["warroad", 1, 9], ["warroad", 15, 4]],
+  fiber: [["farms", 10, 8], ["farms", 22, 8], ["swamp", 6, 1], ["swamp", 1, 7], ["forest", 11, 5]],
+  silverore: [["mine", 5, 1], ["mine", 16, 3], ["mine", 10, 4], ["crypt", 15, 7]],
+  oak: [["warroad", 6, 1], ["warroad", 11, 1], ["warroad", 5, 10], ["swamp", 16, 8]],
+  cotton: [["swamp", 16, 3], ["desert", 13, 1], ["desert", 1, 9], ["desert", 16, 9]],
+  blackore: [["ashlands", 15, 2], ["ashlands", 3, 6], ["sanctum", 4, 9]],
+  ironwood: [["ashlands", 1, 10], ["glacier", 13, 9], ["glacier", 5, 2]],
+  moonfiber: [["glacier", 10, 10], ["glacier", 15, 3], ["glacier", 2, 6]],
+  starore: [["reef", 16, 1], ["reef", 7, 10], ["lair", 16, 6]],
+  amberwood: [["reef", 4, 1], ["reef", 1, 7], ["garden", 1, 9]],
+  sunfiber: [["garden", 14, 3], ["garden", 5, 1], ["reef", 14, 8]],
+  voidore: [["citadel", 2, 1], ["citadel", 12, 10], ["citadel", 16, 6]],
+  glasswood: [["garden", 16, 9], ["garden", 9, 10], ["citadel", 7, 1]],
+  voidfiber: [["citadel", 1, 7], ["citadel", 12, 2], ["garden", 1, 2]],
+};
+/**
+ * Past the first isle a place is shared out in bands: one kind keeps to one part of it, the weaker ones nearer to the
+ * way in, and here and there two kinds that put up with each other. Two names are a mixed band.
+ */
+type Band = [kinds: string, many: number];
+const BANDS: [place: PlaceId, bands: Band[], lord?: [uid: string, id: string]][] = [
+  ["desert", [["minotaur", 5], ["sand_ray", 4], ["cyclops", 3], ["bandaged_king bronze_scarab", 4]]],
+  ["pyramid1", [["bronze_scarab", 4], ["minotaur", 5], ["bandaged_king", 3], ["sand_ray", 3]]],
+  ["pyramid2", [["bandaged_king", 4], ["bronze_scarab sand_ray", 4], ["minotaur", 6]]],
+  ["ruins", [["skeleton", 4], ["ghoul", 5]]],
+  ["ruins1", [["skeleton", 3], ["living_lantern", 4], ["ghoul", 5], ["choir_of_teeth", 4]]],
+  ["burrows", [["gravel_mole", 4], ["bronze_scarab", 4], ["sand_ray", 4]]],
+  ["ashlands", [["ember_newt", 5], ["cinder_bones", 5], ["ash_hound", 5], ["slag_giant", 3]]],
+  ["glacier", [["rime_weaver", 5], ["mute_wraith", 5], ["frost_hydra", 3]]],
+  ["sanctum", [["elder_lantern", 4], ["hollow_priest", 4]]],
+  ["reef", [["coral_knight", 4], ["drowned_bell", 4], ["pearl_widow", 4], ["tide_serpent", 3]]],
+  ["garden", [["glass_stag", 4], ["mirror_twin", 4], ["thorn_gardener", 3], ["hourglass", 4]]],
+  ["citadel", [["void_hound", 4], ["broken_sentinel", 3], ["star_eater", 3], ["last_confessor", 3]]],
+  ["thunder", [["storm_ram", 3], ["bolt_raptor", 5]]], ["amber", [["amber_bear", 3], ["sap_golem", 4]]], ["homestead", [["empty_villager", 5], ["hungry_house", 4]]], ["ribs", [["marrow_hound", 5], ["rib_colossus", 3]]], ["brink", [["eraser", 4], ["unfinished_dragon", 3]]],
 ];
-function peopled(): Spawn[] {
-  return GROWN_LIFE.flatMap(([place, many, kinds, lord]) => {
+/** What lives in the caves, the weakest first, and who sits at the end of their first floor. */
+const CAVES: [cave: (typeof DELVES)[number]["id"], kinds: string[], lord?: [uid: string, id: string]][] = [
+  ["hive", ["honey_drone", "wax_soldier", "royal_larva"], ["boss10", "hive_queen"]],
+  ["cistern", ["jade_frog", "mirror_eel", "well_drowned"], ["boss11", "cistern_keeper"]],
+  ["quarry", ["bronze_scarab", "sand_ray", "quarry_golem", "cyclops"]],
+  ["veins", ["magma_crab", "lava_wisp", "cinder_smith"], ["boss12", "core_worm"]],
+  ["furnace", ["ember_newt", "ash_hound", "cinder_bones", "slag_giant"]],
+  ["icecave", ["rime_weaver", "mute_wraith", "elder_lantern", "frost_hydra"]],
+  ["trench", ["angler", "abyss_ray", "pressure_diver"], ["boss13", "the_bottom"]],
+  ["greenhouse", ["glass_stag", "sun_moth", "thorn_gardener", "mirror_twin"]],
+  ["roots", ["amber_bear", "sap_golem", "hungry_house", "rib_colossus"]],
+  ...REALMS.map(({ id, beasts, boss }): (typeof CAVES)[number] => [`${id}_hall`, beasts.filter(({ part }) => part === "hall").map((beast) => beast.id), [`boss_${id}`, boss.id]]),
+];
+for (const [id, kinds, lord] of CAVES) {
+  const last = kinds.length - 1;
+  const many = (i: number, more: number) => (LONERS.has(kinds[i]) ? 3 : 5) + more;
+  const mixed = `${kinds[last - 1]} ${kinds[last]}`;
+  floorsOf(id).forEach((floor, depth) => BANDS.push([floor, [
+    ...kinds.map((kind, i): Band => [kind, many(i, depth > 0 ? 1 : 0)]),
+    ...(depth === 0 ? (kinds.length < 4 && floor !== "icecave" ? [[mixed, 4] as Band] : []) : [[mixed, 5] as Band, [kinds[last], many(last, 1)] as Band]),
+    ...(depth === 2 ? [[kinds[last - 1], many(last - 1, 1)] as Band] : []),
+  ], depth === 0 ? lord : undefined]));
+}
+/** Those who live among their own, and are the stronger for it. */
+const AMONG_KIN = new Set<string>(["h13", "h14", "h15"]);
+/** Whether this one belongs to a band of its own kind (combat/might.ts). */
+export const hasKin = (uid: string): boolean => AMONG_KIN.has(uid);
+function bands(): Spawn[] {
+  return BANDS.flatMap(([place, groups, lord]) => {
     const [corner, { w, h }] = [at(place, 0, 0), sizeOf(place)];
     const spots: { x: number; y: number }[] = [];
-    for (let y = corner.y + 1; y < corner.y + h - 1; y += 1) for (let x = corner.x + 1; x < corner.x + w - 1; x += 1) if ([-1, 0, 1].every((j) => [-1, 0, 1].every((i) => FREE_GROUND.has(TILE_GRID[y + j]?.[x + i])))) spots.push({ x, y });
+    const tight = place === "burrows" || place.startsWith("pyramid") || place.startsWith("ruins") || place === "icecave";
+    const ring = tight ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] : [-1, 0, 1].flatMap((j) => [-1, 0, 1].map((i) => [i, j]));
+    for (let y = corner.y + 1; y < corner.y + h - 1; y += 1) for (let x = corner.x + 1; x < corner.x + w - 1; x += 1) if (ring.every(([i, j]) => FREE_GROUND.has(TILE_GRID[y + j]?.[x + i]))) spots.push({ x, y });
+    const feet = LANDINGS.filter((foot) => foot.x >= corner.x && foot.x < corner.x + w && foot.y >= corner.y && foot.y < corner.y + h);
     const way = STAIR_FEET.find((foot) => foot.x >= corner.x && foot.x < corner.x + w && foot.y >= corner.y && foot.y < corner.y + h);
-    const far = (spot: { x: number; y: number }) => (way ? Math.hypot(spot.x - way.x, spot.y - way.y) : 99);
+    const from = way ?? (isleAt(corner.x, corner.y) in CITY_OF ? CITY_OF[isleAt(corner.x, corner.y)] : corner);
+    const far = (spot: { x: number; y: number }) => Math.hypot(spot.x - from.x, spot.y - from.y);
     const home = lord ? [...spots].sort((a, b) => far(b) - far(a))[Math.floor(spots.length * 0.02)] : null;
+    const kept = [...SETTLED, ...GREAT].filter((other) => MASTERS.has(other.uid));
+    const veins = Object.values(PLANTED_AT).flat().filter(([other]) => other === place).map((spot) => at(...spot));
+    const free = spots.filter((spot) => veins.every((vein) => chess(vein, spot) >= 3) && feet.every((foot) => chess(foot, spot) >= (tight ? 4 : 6)) && (!home || chess(home, spot) >= 5) && kept.every((other) => chess(other, spot) >= 6) && NPCS.every((npc) => chess(npc, spot) >= 5)).sort((a, b) => far(a) - far(b));
+    const middles: { x: number; y: number }[] = [];
+    groups.forEach((_, i) => {
+      const belt = free.slice(Math.floor((i / groups.length) * free.length), Math.floor(((i + 1) / groups.length) * free.length));
+      const room = (spot: { x: number; y: number }) => Math.min(99, ...middles.map((other) => Math.hypot(other.x - spot.x, other.y - spot.y))) + dice(spot.x, spot.y, 47) * 3;
+      middles.push(belt.reduce((best, spot) => (room(spot) > room(best) ? spot : best)));
+    });
     const taken: { x: number; y: number }[] = home ? [home] : [];
-    const great = WORLD_LORDS.find((entry) => entry.place === place);
-    for (const spot of spots.sort((a, b) => dice(a.x, a.y, 47) - dice(b.x, b.y, 47))) {
-      if (taken.length >= many + (home ? 1 : 0)) break;
-      if (far(spot) < 7 || taken.some((other) => chess(other, spot) < (lord ? 4 : 5)) || (great && chess(spot, { x: corner.x + great.at[0], y: corner.y + great.at[1] }) < 7)) continue;
-      taken.push(spot);
-    }
-    // The weaker ones nearer to the way in.
-    const crowd = taken.slice(home ? 1 : 0).sort((a, b) => far(a) - far(b));
-    return [...crowd.map((spot, i): Spawn => ({ uid: `${place}_${i + 1}`, templateId: way ? kinds[Math.max(0, Math.min(kinds.length - 1, Math.floor((i / crowd.length) * kinds.length + dice(spot.x, spot.y, 48) - 0.5)))] : kinds[i % kinds.length], ...spot })), ...(home ? [{ uid: lord![0], templateId: lord![1], ...home }] : [])];
+    let n = 0;
+    const crowd = groups.flatMap(([names, many], i): Spawn[] => {
+      const kinds = names.split(" ");
+      const middle = middles[i];
+      const own = (spot: { x: number; y: number }) => Math.hypot(spot.x - middle.x, spot.y - middle.y);
+      const pack: Spawn[] = [];
+      for (const spot of free.filter((entry) => own(entry) <= 11 && middles.every((other) => other === middle || Math.hypot(entry.x - other.x, entry.y - other.y) > own(entry))).sort((a, b) => own(a) + dice(a.x, a.y, 48) * 3 - own(b) - dice(b.x, b.y, 48) * 3)) {
+        if (pack.length >= many) break;
+        if (taken.some((other) => chess(other, spot) < (tight ? 3 : KIN))) continue;
+        taken.push(spot);
+        pack.push({ uid: `${place}_${(n += 1)}`, templateId: kinds[pack.length % kinds.length], ...spot });
+      }
+      if (kinds.length === 1 && pack.length >= 3) for (const { uid } of pack) AMONG_KIN.add(uid);
+      return pack;
+    });
+    return [...crowd, ...(home ? [{ uid: lord![0], templateId: lord![1], ...home }] : [])];
   });
 }
 /** The great ones of the open world: nobody else lives where they stand. */
 const GREAT: Spawn[] = WORLD_LORDS.map(({ uid, id, place, at: [x, y] }) => { const corner = at(place as PlaceId, 0, 0); return { uid, templateId: id, x: corner.x + x, y: corner.y + y }; });
-export const INITIAL_SPAWNS: Spawn[] = (() => { const settled = [...SETTLED, ...GREAT, ...peopled()]; return [...settled, ...wildlife(settled).filter((beast) => !LANDINGS.some((foot) => chess(foot, beast) < 3) && !GREAT.some((lord) => chess(lord, beast) < 5))]; })();
+/** Nobody crowds the great ones. */
+const MASTERS = new Set([...GREAT.map(({ uid }) => uid), ...SETTLED.filter(({ uid }) => uid.startsWith("boss")).map(({ uid }) => uid)]);
+export const INITIAL_SPAWNS: Spawn[] = (() => { const settled = [...SETTLED, ...GREAT, ...bands()]; return [...settled, ...wildlife(settled).filter((beast) => !LANDINGS.some((foot) => chess(foot, beast) < 3) && !GREAT.some((lord) => chess(lord, beast) < 5))]; })();
 
 /** Things to pick up from the ground. They only show while a quest asks for them. */
 export interface GatherSpot { id: string; itemId: string; x: number; y: number }

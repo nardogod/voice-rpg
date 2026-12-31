@@ -13,7 +13,9 @@ import { playAttackSfx, playBattleStartSfx, playBlockedSfx, playShieldSfx, playD
 import { playArtSfx } from "../../game/audio/artSfx";
 import { applyDeathPenalty, formatDeathReport } from "../../game/player/death";
 import { isCrawlMonster } from "../../game/adventure/crawl";
-import { levelFor, rally } from "../../game/combat/might";
+import { KIN_FORCE, kinOf, levelFor, rally } from "../../game/combat/might";
+import { MONSTERS } from "../../game/content/data";
+import { getZoneAt } from "../../game/helpers";
 import { finishAfter } from "../../game/online/multiplayer";
 import { partyViewsFromWorld } from "../../game/online/party";
 import type { GameState, LogEntry, MapMonster } from "../../game/types";
@@ -49,6 +51,8 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
     },
   }), [handleVictory, presentLevelUp]);
 
+  /** The last band somebody was told about. */
+  const warned = useRef("");
   /** Writes into the state what the fight has to say, and pays the price of a defeat. */
   const settleBattle = useCallback((state: GameState, out: Happening[], lines: string[]): GameState => {
     let next = state;
@@ -59,6 +63,11 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
         // It grows to face the friends beside the player.
         const monster = next.monsters.find((entry) => entry.uid === event.uid);
         if (!monster) continue;
+        if (kinOf(monster) && warned.current !== `${monster.templateId}${getZoneAt(monster.x, monster.y)}`) {
+          warned.current = `${monster.templateId}${getZoneAt(monster.x, monster.y)}`;
+          const { name, namePt } = MONSTERS[monster.templateId];
+          log("combat", langRef.current === "pt" ? `Aqui mora um bando de ${namePt}: juntos, batem ${KIN_FORCE * 100}% mais forte.` : `A band of ${name} lives here: together they hit ${KIN_FORCE * 100}% harder.`);
+        }
         const friends = partyRef.current.memberIds.filter((id) => id !== playerIdRef.current).flatMap((id) => (peersRef.current[id] ? [peersRef.current[id]] : []));
         const people = 1 + friends.filter((peer) => Math.abs(peer.x - monster.x) <= 9 && Math.abs(peer.y - monster.y) <= 7).length;
         const grown: MapMonster = isCrawlMonster(monster.uid) || monster.uid.includes("~") ? monster : rally(monster, people);

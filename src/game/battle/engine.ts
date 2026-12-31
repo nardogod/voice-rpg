@@ -22,7 +22,7 @@ import { FORMS, ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, gif
 import { keenOf, GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf, beastUnit } from "./might";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../content/surges";
 import { BITE_WORTH, castWorth, practise, rootOf } from "./practice";
-import { artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
+import { wallOf, artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { CRIT, holdOf, missingArm, OFF_HAND, wayOf, type Grip, type WayId } from "./ways";
 import { stunChance } from "../combat/vocations";
 import { lineOf, natureOf } from "./temper";
@@ -110,6 +110,8 @@ const SIPS = 0.08;
 const COLORS: Record<DamageElement, string> = { physical: "#ffe9c8", fire: "#ff9a4a", ice: "#8fe3ff", energy: "#d0b0ff", earth: "#a8e05a", holy: "#ffe08a", death: "#e07ac0" };
 
 type Spot = { x: number; y: number };
+/** With how many of its kind one that calls for help is content. */
+const CALLS = 3;
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleOf = (from: Spot, to: Spot) => Math.atan2(to.x - from.x, to.y - from.y);
 const turnOf = (from: Spot, to: Spot): Direction => (Math.abs(to.x - from.x) > Math.abs(to.y - from.y) ? (to.x > from.x ? "east" : "west") : to.y > from.y ? "south" : "north");
@@ -196,7 +198,9 @@ class Round {
     mind = this.b.foes[monster.uid] = { mad: now + FORGET, step: now + 250, blow: now + 700 + this.env.random() * 500, trick: now + 2200 + this.env.random() * 3000 };
     const line = lineOf(monster.templateId, 0, this.env.lang);
     if (line && !quiet) this.tell({ kind: "say", uid: monster.uid, x: monster.x, y: monster.y, text: line });
-    if (nature.has("pack")) for (const kin of this.around(monster, 6)) if (kin.templateId === monster.templateId && !this.b.foes[kin.uid]) this.rouse(kin, true);
+    // A call for help brings two, not the whole band: the rest come when they see somebody.
+    const called = () => Object.keys(this.b.foes).filter((uid) => this.get(uid)?.templateId === monster.templateId).length;
+    if (nature.has("pack")) for (const kin of this.around(monster, 6)) if (kin.templateId === monster.templateId && !this.b.foes[kin.uid] && called() < CALLS) this.rouse(kin, true);
     if (!this.get(this.s.activeMonsterUid)) { this.s.activeMonsterUid = monster.uid; this.tell({ kind: "start", uid: monster.uid }); }
     return mind;
   }
@@ -765,7 +769,8 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
     r.b.byHand = now + 2500;
   } else if (art.shape === "zone") {
     const center = drop ?? (fx.aim ? foe! : friend && fx.bless && far(friend, player) <= TEAM_REACH ? { x: friend.x, y: friend.y } : player);
-    r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000 * (way === "ground" ? 2 : 1), next: now + 150, ...(fx.roam ? { moved: now } : {}) });
+    if (fx.wall) raise(r, art, center);
+    else r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000 * (way === "ground" ? 2 : 1), next: now + 150, ...(fx.roam ? { moved: now } : {}) });
   } else if (art.shape === "ally") {
     // Called again, the same ones come back whole. Of the lone wolves there may be two.
     const same = r.b.pets.filter((pet) => pet.art === art.id && !pet.young);
@@ -1179,6 +1184,29 @@ function arrive(r: Round, c: Coming): void {
   }
 }
 
+/** Fire does not stop the great ones, nor whoever is at home in it: they walk through and take what it does. */
+const crosses = (m: MapMonster, art: Art): boolean => MONSTERS[m.templateId].boss === true || (MONSTERS[m.templateId].resist ?? []).includes(art.element);
+/** Where this one cannot step because of the walls that stand. */
+function barred(r: Round, m: MapMonster): Spot[] {
+  return r.b.zones.flatMap((zone) => { const { fx, element } = ARTS[zone.art]; return fx.wall && !crosses(m, { ...ARTS[zone.art], element }) ? wallOf(zone, fx.wall) : []; });
+}
+/** A wall before the monster it is meant for, or right on an empty spot. Whoever stands there already is thrown to the far side. */
+function raise(r: Round, art: Art, to: Spot): void {
+  const angle = angleOf(r.p, to);
+  const ahead = Math.max(1, Math.min(3, Math.floor(far(r.p, to) / 2)));
+  const middle = !r.s.monsters.some((m) => m.hp > 0 && far(m, to) < 1.5) ? to : { x: r.p.x + Math.sin(angle) * ahead, y: r.p.y + Math.cos(angle) * ahead };
+  const zone: Zone = { id: r.b.nextId++, art: art.id, x: Math.round(middle.x), y: Math.round(middle.y), until: r.now + (art.fx.hold ?? 6) * 1000, next: r.now + 150, angle };
+  r.b.zones = [...r.b.zones.filter((other) => other.art !== art.id), zone];
+  const meant = r.around(to, 1.6)[0];
+  if (meant) r.rouse(meant);
+  for (const spot of wallOf(zone, art.fx.wall!)) for (const m of r.s.monsters.filter((o) => o.hp > 0 && o.x === spot.x && o.y === spot.y && !crosses(o, art))) {
+    for (const [i, j] of [[Math.sin(angle), Math.cos(angle)], [Math.sign(Math.sin(angle)), 0], [0, Math.sign(Math.cos(angle))]]) {
+      const t = { x: m.x + Math.round(i), y: m.y + Math.round(j) };
+      if ((t.x !== m.x || t.y !== m.y) && far(t, r.p) > far(m, r.p) && r.free(t.x, t.y, m.uid) && !wallOf(zone, art.fx.wall!).some((o) => o.x === t.x && o.y === t.y)) { r.rouse(m); r.set(m.uid, t); break; }
+    }
+  }
+}
+
 function runZone(r: Round, zone: Zone): void {
   const art = artFor(r.p, zone.art);
   const { now } = r;
@@ -1196,7 +1224,8 @@ function runZone(r: Round, zone: Zone): void {
   }
   if (zone.next <= now) {
     zone.next = now + 500;
-    for (const m of r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
+    const line = art.fx.wall ? wallOf(zone, art.fx.wall) : null;
+    for (const m of line ? r.around(zone, art.fx.wall! + art.reach + 0.6).filter((o) => line.some((t) => far(t, o) <= art.reach + 0.45)) : r.around(zone, art.reach + 0.25)) r.strike(m.uid, art);
     if (art.fx.bless && far(zone, r.p) <= art.reach) { r.heal(0.012 * art.fx.bless * (r.alone ? 0.5 : 1), true); r.tell({ kind: "aid", art, share: 0.012 * art.fx.bless * healForce(r.p), reach: art.reach, gifts: [...(art.fx.guard ? [["ward", 1.2] as ["ward", number]] : []), ...(art.fx.glory ? [["bless", 1.2] as ["bless", number]] : [])] });
       if (art.fx.glory) r.b.buffs.rage = Math.max(r.b.buffs.rage ?? 0, now + 1200);
     }
@@ -1498,8 +1527,10 @@ function live(r: Round, uid: string): void {
   if (!lost && boss && !uid.includes("~") && perform(r, uid, m, mind)) return;
   if (env.others?.(uid) || r.ails(uid, "stun")) return;
   const pace = nature.pace * ((mind.taunt ?? 0) > now ? 0.75 : 1) * hurry(levelOf(m)) * (r.ails(uid, "slow") ? 1.8 : 1) * (nature.has("rage") && m.hp < m.maxHp * 0.4 ? 0.8 : 1) * (hasRule(r.p, "haste") ? 0.75 : 1);
+  const fire = b.zones.length > 0 ? barred(r, m) : [];
+  const burning = (t: Spot) => fire.some((o) => o.x === t.x && o.y === t.y);
   const step = (to: { x: number; y: number }): boolean => {
-    if (r.ails(uid, "root") || mind.step > now || (to.x === m.x && to.y === m.y) || !r.free(to.x, to.y, uid) || isCityZone(to.x, to.y)) return false;
+    if (burning(to) || r.ails(uid, "root") || mind.step > now || (to.x === m.x && to.y === m.y) || !r.free(to.x, to.y, uid) || isCityZone(to.x, to.y)) return false;
     mind.step = now + pace;
     r.set(uid, { x: to.x, y: to.y });
     return true;
@@ -1507,8 +1538,8 @@ function live(r: Round, uid: string): void {
   /** Walking backwards is slow work, so whoever keeps away can still be caught. */
   function retreat(): void { if (mind.step > now) return; drift((t) => far(t, goal)); if (mind.step > now) mind.step = now + pace * 2.1; }
   /** The free tile beside it that suits best. */
-  const drift = (score: (t: Spot) => number) => { if (mind.step > now) return; const best = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).filter((t) => r.free(t.x, t.y, uid) && !isCityZone(t.x, t.y)).sort((s, t) => score(t) - score(s))[0]; if (best) step(best); };
-  const approach = () => { if (mind.step > now) return; const next = stepMonsterToward(m, goal, r.s.monsters); if (!step(next)) { mind.step = now + 200; drift((t) => -far(t, goal)); } };
+  const drift = (score: (t: Spot) => number) => { if (mind.step > now) return; const best = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy })).filter((t) => r.free(t.x, t.y, uid) && !burning(t) && !isCityZone(t.x, t.y)).sort((s, t) => score(t) - score(s))[0]; if (best) step(best); };
+  const approach = () => { if (mind.step > now) return; const next = stepMonsterToward(m, goal, fire.length > 0 ? [...r.s.monsters, ...fire.map((t, i) => ({ ...m, uid: `wall${i}`, ...t }))] : r.s.monsters); if (!step(next)) { mind.step = now + 200; drift((t) => -far(t, goal)); } };
 
   const called = (mind.taunt ?? 0) > now;
   if (lost) { if (mind.step <= now) { drift(() => env.random()); mind.step = now + pace * 2.5; } return; }

@@ -1,7 +1,7 @@
 import { WORLD_LORDS } from "../content/depths";
 import { MAX_LEVEL } from "../content/config";
-import { MONSTERS, fierceAt, zoneAt } from "../content/data";
-import type { MapMonster, ZoneId } from "../types";
+import { FIRST_ISLE, MONSTERS, depthAt, fierceAt, hasKin, zoneAt } from "../content/data";
+import type { MapMonster } from "../types";
 
 /**
  * What makes one monster stronger than others of its kind: being a rare one, and being fought by a
@@ -33,7 +33,6 @@ const rise = (curve: number[], from: number, by: number): number => (curve[Math.
  * and stops one short of it. It has a limit, so that an old land does get easier in the end.
  */
 const GROWS = { common: 12, boss: 7, behind: 1 };
-const FIRST_ISLE = new Set<ZoneId>(["village", "meadows", "farms", "lake", "forest", "hills", "caves", "mine", "deepmine", "sewers", "swamp", "crypt", "barrow", "havoc", "warroad", "fortress", "lair"]);
 export function growthOf(playerLevel: number, { uid, templateId, x, y }: Pick<MapMonster, "uid" | "templateId" | "x" | "y">): number {
   if (uid.startsWith("crawl_") || uid.startsWith("lord_") || uid.includes("~")) return 0;
   const { level, boss } = MONSTERS[templateId];
@@ -64,7 +63,25 @@ const HOLDERS = new Set(WORLD_LORDS.map(({ id }) => id));
 export const gapOf = (playerLevel: number, monster: Pick<MapMonster, "uid" | "templateId" | "grown">): number => (monster.uid.startsWith("crawl_") ? 1 : beyond(Math.max(0, levelOf(monster) - playerLevel - 2)));
 const beyond = (levels: number): number => 1 + 0.12 * levels + 0.02 * levels ** 2;
 const TAME = { atk: 1, hide: 1, pay: 1 };
-export function landOf(monster: Pick<MapMonster, "uid" | "templateId" | "x" | "y" | "grown">): { atk: number; hide: number; pay: number } {
+/** Among their own they hit harder. It pays nothing: the reward is that everybody one looks for is in one place. */
+export const KIN_FORCE = 0.15;
+/** What each floor under the ground adds: to the blows, the hides, the pay and the luck. */
+export const DEPTH = [
+  { atk: 1, hide: 1, pay: 1, luck: 1 },
+  { atk: 1, hide: 1, pay: 1, luck: 1 },
+  { atk: 1.12, hide: 1.25, pay: 1.35, luck: 1.5 },
+  { atk: 1.25, hide: 1.5, pay: 1.8, luck: 2 },
+];
+type Placed = Pick<MapMonster, "uid" | "templateId" | "x" | "y">;
+export const kinOf = (monster: Placed): boolean => hasKin(monster.uid) && !MONSTERS[monster.templateId].boss;
+/** How far down it lives. The lords are what they are wherever they sit, and the first isle has no such teeth. */
+export const floorOf = (monster: Placed): number => { const [x, y] = [Math.round(monster.x), Math.round(monster.y)]; return MONSTERS[monster.templateId].boss || FIRST_ISLE.has(zoneAt(x, y)) ? 0 : Math.min(3, depthAt(x, y)); };
+export function landOf(monster: Placed & Pick<MapMonster, "grown">): { atk: number; hide: number; pay: number } {
+  const { atk, hide, pay } = soilOf(monster);
+  const deep = DEPTH[floorOf(monster)];
+  return { atk: atk * deep.atk * (kinOf(monster) ? 1 + KIN_FORCE : 1), hide: hide * deep.hide, pay: pay * deep.pay };
+}
+function soilOf(monster: Pick<MapMonster, "uid" | "templateId" | "x" | "y" | "grown">): { atk: number; hide: number; pay: number } {
   const { boss, level } = MONSTERS[monster.templateId];
   const home = FIRST_ISLE.has(zoneAt(Math.round(monster.x), Math.round(monster.y)));
   // Even there, whoever sits at the end of the road is no lesson.
@@ -88,7 +105,9 @@ export const strengthOf = ({ templateId, grown = 0 }: Pick<MapMonster, "template
 
 export const fullHealth = (monster: Might): number => Math.round(MONSTERS[monster.templateId].maxHp * (monster.grown ? rise(LIFE, MONSTERS[monster.templateId].level, monster.grown) ** (0.85 + 0.15 * far(monster)) * late(monster) ** 0.6 : 1) * row(monster).hp * (monster.rare ? RARE.hp : 1));
 export const mightOf = (monster: Might): number => strengthOf(monster) * row(monster).atk * (monster.rare ? RARE.atk : 1);
-export const luckOf = (monster: Might): number => row(monster).luck * (monster.rare ? RARE.luck : 1);
+export const luckOf = (monster: Might & Placed): number => DEPTH[floorOf(monster)].luck * row(monster).luck * (monster.rare ? RARE.luck : 1) * crawlLuck(monster);
+/** Behind the door of a dungeon the guards carry more: that is what the key is for. */
+export const crawlLuck = ({ uid, templateId }: Pick<MapMonster, "uid" | "templateId">): number => (uid.startsWith("crawl_") && !MONSTERS[templateId].boss ? 2 : 1);
 /** Experience and gold of a rare one. A group already has its own bonus. */
 export const payOf = (monster: Might): number => (monster.rare ? RARE.pay : 1) * (1 + (monster.grown ?? 0) * 0.12);
 export const canBeRare = (templateId: string): boolean => !MONSTERS[templateId].boss && MONSTERS[templateId].level >= 2;

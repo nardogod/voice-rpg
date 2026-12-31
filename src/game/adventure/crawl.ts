@@ -1,7 +1,7 @@
 import { MAX_LEVEL } from "../content/config";
 import { celebrate } from "../battle/wonders";
 import { fighting } from "../battle/state";
-import { fullHealth, payOf } from "../combat/might";
+import { RARE, crawlLuck, fullHealth, payOf } from "../combat/might";
 import { GRADE_LEVELS, bestGrade, openGrade, parMs, richer, rulesOf, SWIFT, type RuleId } from "./grades";
 import { tryAddGold, tryAddItem } from "../player/capacity";
 import { DEPTHS, type DepthId } from "../content/depths";
@@ -48,9 +48,8 @@ export interface CrawlDef {
   /** Percent that opens the boss chamber. */
   opensAt: number;
   chest: { gold: readonly [number, number]; materials: Partial<Record<MaterialId, number>>; loot: Record<string, number> };
-  /** At a hundred percent the chest also holds this many of these pieces. */
+  /** What is worth finding here. At a hundred percent the chest may hold one of its blades. */
   gear: string[];
-  pieces: number;
   hint: Record<Lang, string>;
   /** Something only this dungeon hides, now and then, in a golden chest. */
   treasure?: string;
@@ -90,7 +89,6 @@ export const CRAWLS = {
     opensAt: 80,
     chest: { gold: [420, 570], materials: { silk: 6, ore: 6 }, loot: { strong_health_potion: 4, strong_mana_potion: 2 } },
     gear: ["orc_helmet", "orc_boots", "orc_legs", "stalker_hood", "stalker_boots", "stalker_legs", "silk_hat", "silk_boots", "silk_legs"],
-    pieces: 2,
     hint: { pt: "Precisa da Chave do Sineiro, que cai dos mortos desta cripta. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Ringer's Key, which the dead of this crypt drop. Used from the bag, it brings you straight here." },
   },
   maze: {
@@ -106,7 +104,6 @@ export const CRAWLS = {
     opensAt: 80,
     chest: { gold: [2400, 3300], materials: { tusk: 15, ore: 15, crest: 2, dust: 5 }, loot: { strong_health_potion: 8, strong_mana_potion: 8 } },
     gear: ["orc_armor", "orc_legs", "stalker_coat", "stalker_legs", "silk_robe", "silk_legs", "lord_mace", "lord_sword", "lord_wand", "lord_rod", "lord_bow", "lord_dagger"],
-    pieces: 3,
     hint: { pt: "Precisa da Chave do Labirinto, que cai dos monstros deste deserto. Usada na bolsa, ela traz você direto para cá.", en: "It takes the Maze Key, which the monsters of this desert drop. Used from the bag, it brings you straight here." },
   },
 } as unknown as Record<CrawlId, CrawlDef>;
@@ -125,7 +122,6 @@ for (const depth of DEPTHS) {
     chest: { ...depth.chest, gold: [Math.round(depth.chest.gold[0] * 1.5), Math.round(depth.chest.gold[1] * 1.5)], materials: Object.fromEntries(Object.entries(depth.chest.materials).map(([id, qty]) => [id, Math.ceil(qty * 1.5)])), loot: Object.fromEntries(Object.entries(depth.chest.loot).map(([id, qty]) => [id, qty * 2])) },
     // Asked for later: the items may not be there yet while this file is read.
     get gear() { return (gear ??= Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= low && (item.minLevel ?? 0) <= high).map(({ id }) => id)); },
-    pieces: depth.people > 1 ? 3 : 2,
     hint: {
       pt: `Precisa de: ${depth.key.names[0]}. Cai dos monstros de ${near.namePt} e arredores. Usada na bolsa, traz você direto para cá.`,
       en: `It takes the ${depth.key.names[1]}, which the monsters of ${near.name} and nearby drop. Used from the bag, it brings you straight here.`,
@@ -135,7 +131,9 @@ for (const depth of DEPTHS) {
 }
 export const CRAWL_LIST = Object.values(CRAWLS).sort((a, b) => a.level - b.level);
 /** How often a golden chest hides the treasure of its dungeon. */
-export const TREASURE_CHANCE = 0.3;
+export const TREASURE_CHANCE = 0.1;
+/** And how often it holds a blade or a staff worth of its level. Each grade adds to both. */
+export const BLADE_CHANCE = 0.05;
 export const CRAWL = CRAWLS.belfry;
 export const defOf = (player: PlayerState): CrawlDef => CRAWLS[player.run?.crawl ?? "belfry"];
 /** The dungeon whose door is beside the player. */
@@ -302,7 +300,7 @@ export function quitCrawl(state: GameState, lang: Lang): Result {
 export function groupDrops(monster: MapMonster): { gold: number; items: ItemDef[] } {
   const tpl = MONSTERS[monster.templateId];
   const random = seededFor(monster.uid);
-  return { gold: Math.round((tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1))) * payOf(monster)), items: rollDrops(monster.templateId, 1, random).flatMap(({ itemId, qty }) => Array.from({ length: qty }, () => ITEMS[itemId])) };
+  return { gold: Math.round((tpl.minGold + Math.floor(random() * (tpl.maxGold - tpl.minGold + 1))) * payOf(monster)), items: rollDrops(monster.templateId, crawlLuck(monster) * (monster.rare ? RARE.luck : 1), random).flatMap(({ itemId, qty }) => Array.from({ length: qty }, () => ITEMS[itemId])) };
 }
 
 export function seededFor(text: string): () => number {
@@ -345,6 +343,15 @@ export function gearAt(def: CrawlDef, grade = 0): string[] {
   const found = Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= top - 4 && (item.minLevel ?? 0) <= top).map(({ id }) => id);
   return found.length > 0 ? found : def.gear;
 }
+/** The plain gear a golden chest always holds: what one wore some levels ago, worth keeping for a friend or the anvil. */
+export function plainAt(def: CrawlDef, grade = 0): string[] {
+  const top = Math.max(4, Math.min(MAX_LEVEL, def.level + grade * GRADE_LEVELS) - 5);
+  const found = (low: number) => Object.values(ITEMS).filter((item) => FITS_CHEST.has(item.kind) && item.kind !== "weapon" && !item.id.startsWith("wayfarer") && (item.minLevel ?? 0) >= low && (item.minLevel ?? 0) <= top).map(({ id }) => id);
+  const near = found(top - 5);
+  return near.length > 0 ? near : found(0);
+}
+/** The blades among what the dungeon gives. */
+export const bladesAt = (def: CrawlDef, grade = 0): string[] => { const all = gearAt(def, grade); const blades = all.filter((id) => ITEMS[id].kind === "weapon"); return blades.length > 0 ? blades : all; };
 /** What the chest holds besides what was found: gold, materials and, when golden, gear. */
 export function prizeOf(player: PlayerState, random: () => number): { golden: boolean; gold: number; materials: Partial<Record<MaterialId, number>>; loot: Record<string, number> } {
   const run = player.run!;
@@ -358,13 +365,14 @@ export function prizeOf(player: PlayerState, random: () => number): { golden: bo
   const loot = { ...run.loot };
   for (const [id, qty] of Object.entries(def.chest.loot)) loot[id] = (loot[id] ?? 0) + qty;
   if (golden) {
-    const all = gearAt(def, run.grade);
-    const fit = run.group ? all : all.filter((id) => gearFits(player, ITEMS[id]));
-    const pool = fit.length > 0 ? fit : def.gear;
-    for (let i = 0; i < def.pieces + more.pieces + (run.grade && inTime(player) ? 1 : 0); i += 1) {
+    const pick = (all: string[]) => {
+      const fit = run.group ? all : all.filter((id) => gearFits(player, ITEMS[id]));
+      const pool = fit.length > 0 ? fit : all;
       const id = pool[Math.floor(random() * pool.length)];
       loot[id] = (loot[id] ?? 0) + 1;
-    }
+    };
+    for (let i = 0; i < 1 + more.pieces + (run.grade && inTime(player) ? 1 : 0); i += 1) pick(plainAt(def, run.grade));
+    if (random() < BLADE_CHANCE + more.blade) pick(bladesAt(def, run.grade));
   }
   if (golden && def.treasure && random() < TREASURE_CHANCE + more.treasure) loot[def.treasure] = (loot[def.treasure] ?? 0) + 1;
   return { golden, gold, materials, loot };
@@ -381,7 +389,7 @@ export function carryOut(state: GameState, share: { golden: boolean; gold: numbe
     const item = ITEMS[id];
     const got = tryAddItem(player, item, qty, lang);
     player = got.player;
-    const worth = id === defOf(state.player).treasure ? "great" : gearAt(defOf(state.player), state.player.run?.grade).includes(id) ? "fine" : null;
+    const worth = id === defOf(state.player).treasure ? "great" : bladesAt(defOf(state.player), state.player.run?.grade).includes(id) ? "fine" : null;
     if (worth) celebrate(id, out.player, worth === "great");
     const name = pt ? item.namePt : item.name;
     if (got.taken > 0) taken.push(got.taken > 1 ? `${name} x${got.taken}` : name);

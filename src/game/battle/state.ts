@@ -45,7 +45,13 @@ export type Buff = "shield" | "reflect" | "rage" | "haste" | "undying" | "regen"
 /** The long ones: they outlive a fight, a door and a journey, but not a death. */
 export const LASTING: Buff[] = ["might", "aegis", "flow", "surge"];
 export type Curse = "root" | "mute" | "sap" | "slow";
-export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number; /** Laid by a friend: only to be looked at. */ far?: boolean }
+export interface Zone { id: number; art: string; x: number; y: number; until: number; next: number; /** When a walking one last moved. */ moved?: number; /** For a wall: which way it faces. */ angle?: number; /** Laid by a friend: only to be looked at. */ far?: boolean }
+/** The tiles a wall stands on. Corner to corner is enough: monsters do not walk aslant. */
+export function wallOf(zone: Pick<Zone, "x" | "y" | "angle">, half: number): { x: number; y: number }[] {
+  const [dx, dy] = [Math.cos(zone.angle ?? 0), -Math.sin(zone.angle ?? 0)];
+  const k = Math.max(Math.abs(dx), Math.abs(dy));
+  return Array.from({ length: half * 2 + 1 }, (_, i) => ({ x: Math.round(zone.x) + Math.round(((i - half) * dx) / k), y: Math.round(zone.y) + Math.round(((i - half) * dy) / k) }));
+}
 export interface Pet { id: string; art: string; look: string; x: number; y: number; step: number; blow: number; west?: boolean; /** It stays until this is gone. */ hp: number; maxHp: number; /** Still growing: it bites softer. */ young?: boolean; /** Its last bite: when and where. */ bit?: { at: number; x: number; y: number }; /** Until then its next bite is a leap, and twice as strong. */ leap?: number; /** Bites so far, for the third one of an alpha. */ bites?: number; /** A reflection goes back to its mirror at this time, and stayed this long in all. Beasts and ghosts have none. */ until?: number; span?: number }
 /** Something already on its way: a spell that falls, a jump of a chain, or the trick of a monster. */
 export type Coming =

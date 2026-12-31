@@ -6,6 +6,7 @@ import {
   BRANCHES,
   ITEMS, LIGHT_SPELLS,
   MAP_H,
+  depthAt,
   MAP_W,
   TILE_GRID,
   VOCATIONS,
@@ -219,11 +220,22 @@ const ZONE_NAMES: Record<ZoneId, [pt: string, en: string]> = {
   homestead: ["Vila dos 412", "Village of the 412"],
   ribs: ["Costelas da Ilha", "The Isle's Ribs"],
   brink: ["Beira do Mundo", "The Brink"],
+  quarry: ["Pedreira Enterrada", "The Buried Quarry"],
+  furnace: ["Fornalha Velha", "The Old Furnace"],
+  greenhouse: ["Jardim de Baixo", "The Garden Below"],
+  roots: ["Raízes de Âmbar", "The Amber Roots"],
   ...(Object.fromEntries(DEPTHS.map(({ id, names }) => [id, [names.pt, names.en]])) as Record<DepthId, [string, string]>),
 };
 
 export function getZoneName(zone: ZoneId, lang: Lang): string {
   return ZONE_NAMES[zone][lang === "pt" ? 0 : 1];
+}
+
+/** The name of a place, and which floor of it when it goes further down. */
+export function placeName(x: number, y: number, lang: Lang): string {
+  const depth = depthAt(x, y);
+  const name = getZoneName(getZoneAt(x, y), lang);
+  return depth > 1 ? `${name}, ${lang === "pt" ? "andar" : "floor"} ${depth}` : name;
 }
 
 export function randInt(min: number, max: number): number {

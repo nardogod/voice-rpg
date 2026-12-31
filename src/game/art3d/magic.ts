@@ -2,7 +2,7 @@ import { gloryTier } from "../adventure/grades";
 import { boon, worn, type Folk } from "./auras";
 import * as THREE from "three";
 import { ARTS, isGrand, type Art } from "../battle/arts";
-import { battleOf, type Battle } from "../battle/state";
+import { battleOf, wallOf, type Battle } from "../battle/state";
 import type { Happening } from "../battle/engine";
 import type { DamageElement, GameState } from "../types";
 import { HEAL_SLOT } from "../battle/arts";
@@ -222,7 +222,7 @@ export class Magic {
       case "berserker_30": this.spray({ look: "flame", n: 90, at, wide: 1.1, up: 3, swirl: 3, life: 0.9, size: 0.8, color: "#ffd24a", color2: "#d01c08" }); pillar("#ff5a2c", 2.4, 5); this.shapes.mark("crack", x, z, 2.2, "#ff4a1c", 1.8); this.quake(0.35); break;
       case "berserker_31": slash("#ff2a4a", 2.6, 2.6, { tilt: 1.1, life: 0.42, power: 2.8 }); if (to) { this.shapes.beam(to.x, to.y, 0.9, 5, "#ff2a3c", 0.45, 1.4); this.shapes.after(0.12, () => { this.blood(to.x, to.y, 46); this.shapes.mark("crack", to.x, to.y, 1.6, "#ff2a3c", 1.6); this.quake(0.35); }); } break;
       // Elemental
-      case "elemental_10": this.shapes.front(x, z, angle, reach * 1.2, 1.6, "#ff7a1c", 0.75, 2.4); this.shapes.front(x, z, angle, reach, 1.4, "#ffe27a", 0.6, 1.5, 0.3); along(10, (px, pz, t) => { const w = t * reach * 0.42; this.spray({ look: "flame", n: 12, at: [px, 0.2, pz], wide: w, up: 2, push: [fx * 2, 0, fz * 2], drag: 2, life: 0.55, size: 0.85, color: "#ffd24a", color2: "#e01c04" }); this.spray({ look: "ember", n: 6, at: [px, 0.4, pz], wide: w, up: 2.6, fall: 3, life: 0.9, size: 0.09, color: "#fff0a0", color2: "#ff5a1c" }); if (t > 0.3) this.shapes.mark("scorch", px, pz, w * 0.9, "", 2.4, {}); }, 0.32); this.light(x + fx * 2.5, z + fz * 2.5, 6, "#ff8a3c", 700, 1.3); this.quake(0.1); break;
+      case "elemental_10": this.spray({ look: "flame", n: 40, at: [x, 0.5, z], wide: 0.4, out: 2.4, up: 1.6, life: 0.5, size: 0.7, color: "#ffd24a", color2: "#e01c04" }); this.light(x, z, 4, "#ff8a2c", 350, 1); break;
       case "elemental_11": { const [p, q] = [new THREE.Vector3(x + fx * 0.4, HAND, z + fz * 0.4), new THREE.Vector3(x + fx * reach, 0.6, z + fz * reach)]; for (let i = 0; i < 5; i += 1) this.shapes.bolt(p, q, i > 2 ? "#b8a0ff" : "#ffe85c", 0.42, i ? 0.16 : 0.62, 0.25 + i * 0.3, i ? 1.4 : 2.2); along(8, (px, pz) => { this.hit(px, pz, "energy", 1, "#ffe85c"); }, 0.05); this.light(x + fx * 4, z + fz * 4, 8, "#ffe85c", 350, 1.6); this.quake(0.16); break; }
       case "elemental_21": this.shapes.bolt(new THREE.Vector3(x, 5, z), new THREE.Vector3(x, 0, z), color, 0.35, 0.4, 0.8, 2); this.hit(x, z, "energy", 2, color); break;
       case "elemental_22": this.blast(x, z, "ice", reach, "#8fe3ff"); this.shapes.mark("frost", x, z, reach * 1.1, "#a5ecff", 2.6, { from: 0.05, power: 1.2 }); this.shapes.spikes(x, z, reach, 34, "#a5ecff", 2.1, { high: 0.8, delay: (far) => far * 0.05 }); this.spray({ look: "snow", n: 40, at, wide: reach, up: 1.6, life: 1.2, size: 0.26, spin: 3, color: "#ffffff" }); break;
@@ -365,6 +365,18 @@ export class Magic {
       this.light(x, z, reach + 1.6, color, 90, 0.55);
       const strike = (seconds: number, make: (px: number, pz: number) => void) => { if (this.every(key, seconds, now)) { const a = Math.random() * 6.3; const r = Math.sqrt(Math.random()) * reach; make(x + Math.sin(a) * r, z + Math.cos(a) * r); } };
       switch (zone.art) {
+        case "elemental_10": {
+          const tiles = wallOf(zone, art.fx.wall ?? 2);
+          for (const [i, t] of tiles.entries()) {
+            const foot: [number, number, number] = [t.x, 0.05, t.y];
+            if (first) { this.shapes.mark("scorch", t.x, t.y, 0.95, "", left, {}); this.shapes.blaze(t.x, t.y, left, i); }
+            this.light(t.x, t.y, i % 2 ? 0 : 2.2, "#ff8a2c", 70, 0.4);
+            some(30, { look: "flame", at: foot, wide: 0.42, up: 3, life: 0.62, size: 0.95, color: "#ffd24a", color2: "#e01c04" });
+            some(6, { look: "ember", at: foot, wide: 0.4, up: 3, jitter: 0.8, life: 1.1, size: 0.09, color: "#fff0a0", color2: "#ff5a1c" });
+            some(2, { look: "smoke", at: [t.x, 1.4, t.y], wide: 0.4, up: 1.1, life: 1.2, size: 0.8, to: 1.8, color: "#2a1a18", solid: true });
+          }
+          break;
+        }
         case "elemental_20": if (first) { this.shapes.mark("scorch", x, z, reach * 1.15, "", left, {}); this.shapes.mark("crack", x, z, reach, "#ff5a1c", left, { power: 1.4 }); } some(110, { look: "flame", at, wide: reach, up: 1.9, life: 0.7, size: 0.8, color: "#ffd24a", color2: "#e01c04" }); some(26, { look: "ember", at, wide: reach, up: 2.4, jitter: 0.8, life: 1.2, size: 0.09, color: "#fff0a0", color2: "#ff5a1c" }); some(9, { look: "smoke", at: [x, 0.6, z], wide: reach, up: 1.1, life: 1.4, size: 1, to: 1.8, color: "#2a1c1a", solid: true }); break;
         case "elemental_31": {
           if (first) this.shapes.mark("runes", x, z, reach * 1.05, "#a88cff", left, { spin: 0.6, follow: walker });

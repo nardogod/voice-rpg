@@ -58,7 +58,7 @@ export const gloryTier = (glory: number): number => GLORY.filter(({ at }) => glo
 export const WINGS_FROM = 3;
 
 /** How much more the chest holds. */
-export const richer = (grade = 0) => ({ gold: 1 + grade * 0.15, materials: 1 + grade * 0.1, pieces: Math.min(3, Math.floor(grade / 4)), treasure: Math.min(0.6, grade * 0.05) });
+export const richer = (grade = 0) => ({ gold: 1 + grade * 0.15, materials: 1 + grade * 0.1, pieces: Math.min(3, Math.floor(grade / 4)), treasure: Math.min(0.2, grade * 0.01), blade: Math.min(0.15, grade * 0.01) });
 /** Won in half of the time, a grade was too easy: it counts for two. */
 export const SWIFT = 2;
 /** Won within this time after the door shuts, the chest holds one piece more. */

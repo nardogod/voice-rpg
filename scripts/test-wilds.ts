@@ -1,8 +1,8 @@
 import { goalsOf } from "../src/game/player/progress.ts";
 import { at } from "../src/game/content/atlas.ts";
-import { INITIAL_SPAWNS, ITEMS, MONSTERS } from "../src/game/content/data.ts";
+import { FIRST_ISLE, INITIAL_SPAWNS, ITEMS, MONSTERS } from "../src/game/content/data.ts";
 import { createInitialState, getZoneAt, potionGives } from "../src/game/helpers.ts";
-import { gapOf, disband, fullHealth, grow, growthOf, levelFor, landOf, levelOf, payOf, rally } from "../src/game/combat/might.ts";
+import { DEPTH, KIN_FORCE, floorOf, kinOf, luckOf, gapOf, disband, fullHealth, grow, growthOf, levelFor, landOf, levelOf, payOf, rally } from "../src/game/combat/might.ts";
 import { battleOf } from "../src/game/battle/state.ts";
 import { pulse, type Env } from "../src/game/battle/engine.ts";
 import { applyRemoteMonsterHit, newsOf } from "../src/game/online/multiplayer.ts";
@@ -31,13 +31,26 @@ check(rally(strong, 2).grown === 8 && rally(strong, 2).maxHp > strong.maxHp, "a 
 const [bear, deep] = [born("bear", "forest"), { ...born("minotaur", "desert"), grown: 12 }];
 check(landOf(bear).atk === 1 && landOf(bear).hide === 1 && landOf(bear).pay === 1, "the first isle forgives", landOf(bear));
 check(landOf(minotaur).atk > 1.4 && landOf(deep).atk > landOf(minotaur).atk && landOf(deep).hide > 1.3 && landOf(deep).pay > 1.3, "past it blows weigh more, hides are thicker and it pays", [landOf(minotaur), landOf(deep)]);
-check(landOf({ ...deep, uid: "crawl_1a" }).atk === 1 && INITIAL_SPAWNS.filter((s) => MONSTERS[s.templateId].level >= 60).every((s) => landOf(s).atk === 1), "dungeons and the last realms keep their own measure");
+check(landOf({ ...deep, uid: "crawl_1a" }).atk === 1 && INITIAL_SPAWNS.filter((s) => MONSTERS[s.templateId].level >= 60 && !kinOf(s) && floorOf(s) < 2).every((s) => landOf(s).atk === 1), "dungeons and the last realms keep their own measure");
 {
   const plain = Object.values(MONSTERS).filter((tpl) => !tpl.boss && INITIAL_SPAWNS.some((s) => s.templateId === tpl.id));
   const some = plain.reduce((sum, tpl) => sum + 1 - tpl.drops.reduce((none, drop) => none * (1 - drop.chance), 1), 0) / plain.length;
   check(some > 0.12 && some < 0.35, "most of those that fall leave nothing in the bag", some);
   const quest = Object.entries(QUEST_ITEMS).flatMap(([id, def]) => (def.from?.monsters ?? []).filter((m) => def.from!.chance < 0.9 && MONSTERS[m].level >= 6).map((m) => questChance(id, m)));
   check(quest.every((chance) => chance >= 0.2 && chance <= 0.4), "and a quest item takes some three kills", [Math.min(...quest), Math.max(...quest)]);
+}
+{
+  // ---- bands and floors
+  const home = INITIAL_SPAWNS.filter((s) => FIRST_ISLE.has(getZoneAt(s.x, s.y)));
+  const past = INITIAL_SPAWNS.filter((s) => !FIRST_ISLE.has(getZoneAt(s.x, s.y)) && !MONSTERS[s.templateId].boss);
+  check(home.length > 200 && home.every((s) => !kinOf(s)), "the first isle has no bands");
+  check(past.filter(kinOf).length > past.length * 0.6 && past.filter(kinOf).length < past.length * 0.9, "past it most live among their own, and some do not", past.filter(kinOf).length / past.length);
+  const [one, alone] = [past.find((s) => kinOf(s) && floorOf(s) === 0 && MONSTERS[s.templateId].level >= 60)!, past.find((s) => !kinOf(s) && floorOf(s) === 0 && MONSTERS[s.templateId].level >= 60)!];
+  check(Math.abs(landOf(one).atk - landOf(alone).atk * (1 + KIN_FORCE)) < 1e-9 && landOf(one).pay === landOf(alone).pay && luckOf(one) === luckOf(alone) && fullHealth(one) === MONSTERS[one.templateId].maxHp, "a band hits harder and pays nothing for it");
+  check(past.filter(kinOf).every((s) => past.some((other) => other !== s && other.templateId === s.templateId && Math.max(Math.abs(other.x - s.x), Math.abs(other.y - s.y)) <= 12)), "and its kin is really there");
+  const caves = ["quarry", "furnace", "greenhouse", "roots", "hive", "cistern", "icecave", "veins", "trench", "pyramid", "draft_hall", "hush_hall"];
+  check(caves.every((zone) => [1, 2, 3].every((floor) => past.some((s) => getZoneAt(s.x, s.y) === zone && floorOf(s) === floor))), "the caves go three floors down");
+  check([1, 2].every((d) => (["atk", "hide", "pay", "luck"] as const).every((k) => DEPTH[d + 1][k] > DEPTH[d][k])), "and the deeper, the harder and the richer");
 }
 check(gapOf(17, { uid: "a", templateId: "nameless_king" }) > 2 && gapOf(28, { uid: "a", templateId: "nameless_king" }) === 1 && gapOf(17, { uid: "crawl_a", templateId: "nameless_king" }) === 1, "whoever is far above is out of reach");
 check(potionGives({ maxHp: 82, maxMana: 132 }, ITEMS.strong_health_potion, "healHp") === 31 && potionGives({ maxHp: 1000, maxMana: 10 }, ITEMS.strong_health_potion, "healHp") === 130 && potionGives({ maxHp: 18, maxMana: 36 }, ITEMS.health_potion, "healHp") === 30, "a bottle gives a share, never a whole new life");

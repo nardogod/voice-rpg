@@ -188,6 +188,9 @@ const GREAT = new Set([...REALMS.flatMap(({ boss, lord }) => [boss.id, lord.id])
 /** Those met before level six. The table is read before the monsters exist, so they are named here. */
 const EARLY = new Set(["rat", "snake", "thistle_imp", "goblin", "wolf", "mire_toad", "ditch_crab", "troll", "walking_cap", "bear", "rotworm", "dwarf", "vault_bat", "gravel_mole", "bog_candle", "skeleton", "reed_stalker"]);
 for (const [id, rows] of Object.entries(TABLE)) if (!GREAT.has(id) && !rows.some(([, chance]) => chance === 1)) for (const row of rows) if (!/_key$/.test(row[0])) row[1] *= GEAR.has(ITEMS[row[0]]?.kind) ? (EARLY.has(id) ? THIN.first : THIN.gear) : THIN.rest;
+/** The blade of a lord is the story of the week, not the pay of the visit: about one in fifty. What else they hold stays. */
+const LORDLY = 0.4;
+for (const [id, rows] of Object.entries(TABLE)) if (GREAT.has(id) || rows.some(([, chance]) => chance === 1)) for (const row of rows) if (ITEMS[row[0]]?.kind === "weapon") row[1] *= LORDLY;
 /** A bow or a rod shares its chance with its twins: the short bow, and the four staves. */
 for (const rows of Object.values(TABLE)) for (const row of [...rows]) {
   const [id, chance] = row;
@@ -211,8 +214,8 @@ export const GRADES: Record<DropGrade, { pt: string; en: string; color: string }
 };
 
 /** Pieces that fall from a creature this time. `luck` never touches what is certain anyway. */
-export function rollDrops(templateId: string, luck: number, random: () => number, sure?: DropDef): { itemId: string; qty: number; chance: number }[] {
+export function rollDrops(templateId: string, luck: number, random: () => number): { itemId: string; qty: number; chance: number }[] {
   return DROPS[templateId].flatMap((drop) =>
-    drop === sure || random() < drop.chance * luck ? [{ itemId: drop.itemId, qty: 1 + Math.floor(random() * (drop.most ?? 1)), chance: drop.chance }] : [],
+    random() < drop.chance * luck ? [{ itemId: drop.itemId, qty: 1 + Math.floor(random() * (drop.most ?? 1)), chance: drop.chance }] : [],
   );
 }

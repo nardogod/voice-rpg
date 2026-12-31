@@ -42,6 +42,7 @@ export interface ArtEffects {
   /** For ground: seconds on it, falling on the target, following the character, healing or guarding who stands inside. */
   hold?: number; aim?: number; follow?: number; bless?: number; guard?: number; /** Whoever of the party stands inside hits harder. */ glory?: number;
   /** Seconds before it lands. */ late?: number;
+  /** For ground: a wall across the way, this many tiles to each side of its middle. */ wall?: number;
   /** For ground: tiles a second it walks by itself, after the nearest monster. */ roam?: number;
   /** Seconds an ally stays. Unset, it stays until it falls. */
   last?: number;
@@ -129,7 +130,7 @@ const LIST: Art[] = [
   art("elemental", 0, 0, "Flama", "one", 7, 1.3, 2.5, { dot: 1 }, "#ff7a30", "fire", "Bola de fogo que deixa queimando.", "A ball of fire that keeps burning."),
   art("elemental", 0, 1, "Fulgor", "chain", 7, 0.85, 3, { n: 4 }, "#ffe85c", "energy", "O raio salta entre quatro monstros e carrega todos.", "The bolt leaps between four monsters and charges them all."),
   art("elemental", 0, 2, "Cristal", "one", 7, 1.1, 2.5, { slow: 1 }, "#8fe3ff", "ice", "Congela os passos do alvo.", "Freezes the steps of the target."),
-  art("elemental", 1, 0, "Labareda", "cone", 4.6, 1.6, 6, { dot: 1 }, "#ff8a3c", "fire", "Onda de fogo para a frente.", "A wave of fire straight ahead."),
+  art("elemental", 1, 0, "Labareda", "zone", 1, 0.45, 9, { hold: 6, aim: 1, wall: 3, dot: 1 }, "#ff8a3c", "fire", "Um muro de fogo entre você e o alvo por {hold}. Ninguém passa: eles dão a volta, e queimam se chegarem perto. Chefes e quem resiste ao fogo atravessam.", "A wall of fire between you and the target for {hold}. Nobody walks through: they go around, and burn if they come near. Bosses and whoever resists fire cross it."),
   art("elemental", 1, 1, "Relâmpago", "line", 8, 1.5, 6, {}, "#ffe85c", "energy", "Atravessa todos em linha.", "Goes through everybody in line."),
   art("elemental", 1, 2, "Nevasca", "rain", 2.6, 1.2, 7, { slow: 1 }, "#bfeaff", "ice", "Neve sobre o grupo, todos lentos.", "Snow on the group, all slowed."),
   art("elemental", 2, 0, "Cinzas", "zone", 1.9, 0.38, 9, { hold: 5 }, "#ff5a1c", "fire", "Deixa fogo no chão. Atraia eles para dentro.", "Leaves fire on the ground. Lure them into it."),

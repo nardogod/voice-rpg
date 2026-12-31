@@ -5,6 +5,25 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-depths",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "Bandos, cavernas fundas, muro de fogo e drops raros", en: "Bands, deep caves, a wall of fire and rare drops" },
+    groups: [
+      { title: { pt: "Bandos", en: "Bands" }, lines: {
+        pt: ["Da segunda ilha em diante os monstros moram em bandos da mesma espécie. Ficou bem mais fácil fechar uma missão de caça.", "Bando de uma espécie só bate 15% mais forte, sem pagar mais por isso. Duas setas vermelhas ao lado do nível avisam, e o nome do monstro também.", "Aqui e ali há bandos misturados, de duas espécies. Esses não ganham o bônus."],
+        en: ["From the second isle on, monsters live in bands of their own kind. Hunting quests are much easier to finish.", "A band of a single kind hits 15% harder, and pays nothing extra for it. Two red arrows beside the level tell you, and so does the monster's name.", "Here and there a band mixes two kinds. Those get no bonus."] } },
+      { title: { pt: "Cavernas de três andares", en: "Caves three floors deep" }, lines: {
+        pt: ["Quatro cavernas novas: Pedreira Enterrada (Cânion Vermelho), Fornalha Velha (Terras de Escória), Jardim de Baixo (Jardim de Vidro) e Raízes de Âmbar (Bosque de Âmbar).", "As doze cavernas que já existiam, da Colmeia Dourada aos salões dos sete reinos, ganharam mais dois andares.", "Andar 2: +35% de XP e ouro e +50% de chance de itens. Andar 3: +80% e o dobro. Os monstros também ficam mais fortes: no andar 3, leve um amigo.", "Os chefes continuam no primeiro andar."],
+        en: ["Four new caves: the Buried Quarry (Red Canyon), the Old Furnace (Slag Lands), the Garden Below (Glass Garden) and the Amber Roots (Amber Wood).", "The twelve caves that were already there, from the Golden Hive to the halls of the seven realms, got two more floors.", "Floor 2: +35% XP and gold and +50% item chance. Floor 3: +80% and double. The monsters grow stronger too: take a friend to floor 3.", "The bosses are still on the first floor."] } },
+      { title: { pt: "Elemental do Fogo: a Labareda virou um muro", en: "Elemental of Fire: Labareda is now a wall" }, lines: {
+        pt: ["A Labareda ergue um muro de fogo de 7 quadrados por 6 segundos, entre você e o alvo. Os monstros não passam: dão a volta, e queimam se chegarem perto. Quem estiver em cima dele é jogado para o outro lado.", "Você atravessa o seu muro. Ataque de um lado e, quando derem a volta, passe para o outro.", "Chefes e monstros resistentes a fogo atravessam. Contra eles, use outra trilha."],
+        en: ["Labareda raises a wall of fire 7 tiles wide for 6 seconds, between you and the target. Monsters cannot walk through: they go around, and burn if they come near. Whoever stands on it is thrown to the far side.", "You walk through your own wall. Attack from one side and, when they come around, cross to the other.", "Bosses and monsters that resist fire walk through it. Against them, use another trail."] } },
+      { title: { pt: "Drops", en: "Drops" }, lines: {
+        pt: ["O monstro dourado não garante mais a melhor peça. Ele tem o dobro de chance e paga o triplo de ouro e XP.", "Nas masmorras de chave, os monstros têm o dobro de chance de deixar itens.", "A arma de um chefe agora cai cerca de 2% das vezes.", "O baú dourado garante uma peça simples e tem 5% de chance de uma arma rara e 10% do tesouro da masmorra. Cada grau de dificuldade aumenta as duas chances.", "A Oficina continua sendo o caminho certo para se equipar."],
+        en: ["The golden monster no longer guarantees its best piece. It has twice the chance and pays three times the gold and XP.", "In the dungeons that take a key, monsters have twice the chance of leaving items.", "A boss's weapon now drops about 2% of the time.", "The golden chest guarantees one plain piece, with a 5% chance of a rare weapon and 10% of the dungeon's treasure. Each grade of difficulty raises both chances.", "The Workshop is still the sure way to get equipped."] } },
+    ],
+  },
+  {
     id: "2026-12-31-attributes",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Oito atributos sem limite, e a Maldição nova", en: "Eight attributes with no limit, and a new Curse" },

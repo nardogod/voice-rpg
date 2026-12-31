@@ -5,8 +5,8 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { SHOPS } from "../content/shops";
 import { signUrl } from "../art/signs";
 import { useMapZoom } from "./mapZoom";
-import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isFar, isTurned, isleAt, sizeOf, zoneAt } from "../content/data";
-import { getZoneName, isCityZone } from "../helpers";
+import { INITIAL_SPAWNS, MAP_W, NPCS, REGIONS, TILE_GRID, WORLD_H, floorBounds, isDeep, isFar, isTurned, isleAt, sizeOf } from "../content/data";
+import { getZoneName, placeName, isCityZone } from "../helpers";
 import { MAP_CELL, atlasMap } from "../art/atlasMap";
 import { PixelText } from "../art/pixelSvg";
 import { guideWay } from "../adventure/guide";
@@ -95,7 +95,7 @@ export function WorldMap({ game, lang, onWalk, onVia, onAction, onClose }: { gam
     <div className="map-overlay is-center">
       <div className="map-modal world-modal">
         <div className="map-head">
-          <PixelText text={isFar(player.y) ? getIsle(isleAt(player.x, player.y)).names[lang] : below ? getZoneName(zoneAt(player.x, player.y), lang) : pt ? "Mapa do Mundo" : "World Map"} />
+          <PixelText text={isFar(player.y) ? getIsle(isleAt(player.x, player.y)).names[lang] : below ? placeName(player.x, player.y, lang) : pt ? "Mapa do Mundo" : "World Map"} />
           <span className="map-ways">
             {ISLES.filter(({ id }) => knowsWay(player, id)).map(({ id, names }) => (
               <button key={id} type="button" className="btn btn-compact" data-testid={`via-${id}`} title={pt ? "Metade da mana e 2 poeiras" : "Half your mana and 2 dust"} onClick={() => onVia(id)}>Via {names[lang]}</button>

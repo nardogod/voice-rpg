@@ -138,6 +138,20 @@ export class Shapes {
   beam(x: number, z: number, wide: number, high: number, color: string, life = 0.8, power = 1): void {
     this.glow(beamOf, UPRIGHT, color, life, power, (m) => { m.position.set(x, 0, z); m.scale.set(wide, high * 1.52, 1); });
   }
+  /** A tongue of fire that stands: three blades, one inside the other, that never hold still. */
+  blaze(x: number, z: number, life: number, seed: number): void {
+    const g = new THREE.Group();
+    const parts = ([[0.5, 1.9, "#e8400c", 0.82], [0.36, 1.45, "#ff8a1c", 0.9], [0.2, 0.95, "#ffe27a", 1]] as const).map(([wide, high, color, opacity], k) => {
+      const mesh = new THREE.Mesh(new THREE.ConeGeometry(wide, high, 6, 3).translate(0, high / 2, 0), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: k === 2 }));
+      g.add(mesh);
+      return mesh;
+    });
+    g.position.set(x, 0, z);
+    this.put(g, life, (_t, _dt, age) => {
+      const swell = Math.min(1, age / 0.25) * Math.min(1, Math.max(0, life - age) / 0.4);
+      parts.forEach((mesh, k) => { const t = age * (9 + k * 3) + seed * 1.7 + k; mesh.scale.set(swell * (1 + Math.sin(t * 1.3) * 0.12), Math.max(0.01, swell * (0.85 + Math.sin(t) * 0.22)), swell * (1 + Math.cos(t) * 0.12)); mesh.rotation.set(Math.sin(t * 0.6) * 0.12, t * 0.25, Math.cos(t * 0.7) * 0.12); });
+    }, () => { for (const mesh of parts) { mesh.geometry.dispose(); mesh.material.dispose(); } });
+  }
   warn(shape: "around" | "line" | "cone", x: number, z: number, angle: number, reach: number, ms: number, color = "#ff3a24"): void {
     this.glow(warnOf, FLAT, color, ms / 1000, 1, (m, u) => { u.form.value = shape === "around" ? 0 : shape === "cone" ? 1 : 2; u.span.value = shape === "cone" ? 1.5 : 0.7 / reach; m.position.set(x, 0.045, z); m.rotation.y = angle + Math.PI; m.scale.set(reach, 1, reach); }, undefined, 6);
   }

@@ -8,7 +8,7 @@ import { GRIPS } from "../src/game/battle/ways.ts";
 import { TURN, aimAt, cast, pulse, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { PAINTED } from "../src/game/art/artIcons.ts";
 import { QUESTS } from "../src/game/adventure/story.ts";
-import { battleOf, fighting, formOf, kit, lasts, specials, withSpecial } from "../src/game/battle/state.ts";
+import { wallOf, battleOf, fighting, formOf, kit, lasts, specials, withSpecial } from "../src/game/battle/state.ts";
 import { blockChance, handOf } from "../src/game/battle/might.ts";
 import { lineOf, natureOf, temperLine } from "../src/game/battle/temper.ts";
 import { AREAS_OF_MAP, BURIED, LOOKOUTS, LOST_PAGES, PIECES, addPiece, buyMap, chartSkill, chestNear, digUp, drawMap, inkFor, isDrawn, isSeen, lookAround, mapPrice, riddleOf, riddleText, shareSeen } from "../src/game/adventure/explore.ts";
@@ -191,10 +191,33 @@ for (const branch of CLASSES) {
   const lies = battleOf(zone.state).zones[0];
   check(zone.ok && lies.x === FIELD.x + 3 && lies.y === FIELD.y + 1, "ground is set where the mouse is", lies);
   const wide = cast({ ...s, monsters: [] }, "elemental_10", 1000, env, { x: FIELD.x, y: FIELD.y - 3 });
-  check(wide.ok && wide.state.player.facing === "north", "a cone goes there with nobody in it");
+  check(wide.ok && wide.state.player.facing === "north", "a wall rises there with nobody near it");
+  check(wallOf(battleOf(wide.state).zones[0], 3).map((t) => `${t.x - FIELD.x},${t.y - FIELD.y}`).join(" ") === "3,-3 2,-3 1,-3 0,-3 -1,-3 -2,-3 -3,-3", "seven tiles across the way", wallOf(battleOf(wide.state).zones[0], 3));
   check(!cast({ ...s, monsters: [] }, "elemental_10", 1000, env).ok, "and without a mouse it wants a monster");
   const far = cast(s, "elemental_30", 1000, env, { x: FIELD.x + 30, y: FIELD.y });
   check(far.ok || Boolean(far.why), "out of the picture the mouse says nothing");
+}
+// The wall of fire
+{
+  const walk = (foe: string, wall: boolean, seconds = 6): { trail: string[]; first: number; hp: number } => {
+    let s = scene("elemental", [[foe, 5, 0]], 20);
+    s = { ...s, player: { ...s.player, hp: 99999, maxHp: 99999 } };
+    let now = 1000;
+    s = cast(s, wall ? "elemental_10" : "elemental_00", now, env).state;
+    s = { ...s, battle: { ...battleOf(s), chase: undefined } };
+    const trail: string[] = []; let first = Infinity;
+    for (; now < 1000 + seconds * 1000; now += 100) { s = pulse(s, now, env).state; const m = s.monsters[0]; if (!m) break; const step = `${m.x - FIELD.x},${m.y - FIELD.y}`; if (trail[trail.length - 1] !== step) trail.push(step); if (first === Infinity && s.player.hp < 99999) first = now - 1000; }
+    return { trail, first, hp: (s.monsters[0]?.hp ?? 0) / (s.monsters[0]?.maxHp ?? 1) };
+  };
+  const stands = new Set(["2,-3", "2,3", "2,-2", "2,-1", "2,0", "2,1", "2,2"]);
+  const [free, held] = [walk("orc", false), walk("orc", true)];
+  check(free.trail.includes("2,0") && !held.trail.some((t) => stands.has(t)) && held.first > free.first + 700, "nobody walks through a wall of fire: it goes around, and comes later", [free, held]);
+  check(held.hp < 1, "and burns on its way", held);
+  const newt = Object.values(MONSTERS).find((tpl) => !tpl.boss && tpl.resist?.includes("fire") && !tpl.wits?.some((wit) => ["blink", "caster", "charge", "skittish", "ambush"].includes(wit)))!;
+  check(walk(newt.id, true).trail.some((t) => stands.has(t)), "whoever resists fire walks straight through", [newt.id, walk(newt.id, true)]);
+  check(walk("bull_king", true).trail.some((t) => stands.has(t)), "and so does a boss", walk("bull_king", true));
+  const close = cast(scene("elemental", [["orc", 1, 0]], 20), "elemental_10", 1000, env).state;
+  check(close.monsters[0].x === FIELD.x + 2, "whoever stands where it rises is thrown to the far side", close.monsters[0]);
 }
 // Magic level, and following
 {

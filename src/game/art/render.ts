@@ -5,7 +5,7 @@ import { breedOf, coatOf, plainLook } from "../battle/breeds";
 import { holdLook } from "../battle/ways";
 import { drawGlory } from "./glory";
 import { gloryOf } from "../adventure/grades";
-import { levelFor } from "../combat/might";
+import { kinOf, levelFor } from "../combat/might";
 import { titleById, titleOf, type Title } from "../player/titles";
 import { forgeLevel } from "../player/progress";
 import { SHINE, drawWonders } from "./wonders";
@@ -21,7 +21,7 @@ import { guideWay, questPrey, type Way } from "../adventure/guide";
 import { huntIsOver } from "../adventure/dungeons";
 import { drawChips, throwChips } from "./chips";
 import { drawShadows, type Standing } from "./shadows";
-import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, hasSky, type NpcDef } from "../content/data";
+import { MAP_H, MAP_W, NPCS, VIEW_H, VIEW_W, TILE_GRID, TILE_PX, cameraAt, depthAt, hasSky, type NpcDef } from "../content/data";
 import { buildItemIcon } from "./itemIcons";
 import { isCityZone } from "../helpers";
 import { npcSprite, npcWho } from "./npcArt";
@@ -41,7 +41,7 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { blessingsOf, battleOf, fighting, formOf, wayMarks, type Zone, type Pet } from "../battle/state";
+import { blessingsOf, battleOf, fighting, formOf, wayMarks, wallOf, type Zone, type Pet } from "../battle/state";
 import { ARTS, FORMS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
 import type { Block, Look, Plant } from "../art3d/figure";
@@ -57,7 +57,7 @@ import { groundCanvas } from "./pixelTiles";
 import { gravestoneSprite, nodeSprite, objectSprite, showGateOpen, showOpenDoors, showSpent } from "./props";
 import { CRAWL_LIST, gateIsOpen, isCleared } from "../adventure/crawl";
 import { drawAmbience } from "./ambience";
-import { getZoneAt, getZoneName } from "../helpers";
+import { getZoneAt, placeName } from "../helpers";
 import { activeLight } from "../player/light";
 import { LAMP, drawLighting, drawVignette, lightMap, isDark, sceneLamps, showBurning, showGrim, visibility } from "./lighting";
 import { climateAt } from "./grim";
@@ -450,6 +450,15 @@ function drawSigns(ctx: CanvasRenderingContext2D, state: GameState, now: number,
   }
 }
 /** The paw over a prey that the beasts were sent at. */
+/** Two red darts beside the level: this one stands among its own, and hits harder for it. */
+function drawKin(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  for (const [wide, color] of [[4.4, "#1a0808"], [2, "#ff6a4a"]] as const) {
+    ctx.strokeStyle = color; ctx.lineWidth = wide; ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    for (const j of [0, 4.5]) { ctx.moveTo(x - 3.6, y + j); ctx.lineTo(x, y + j - 3.4); ctx.lineTo(x + 3.6, y + j); }
+    ctx.stroke();
+  }
+}
 function drawPaw(ctx: CanvasRenderingContext2D, x: number, y: number, now: number) {
   const k = 1 + Math.sin(now / 140) * 0.1;
   ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
@@ -1037,7 +1046,22 @@ function drawWarnings(ctx: CanvasRenderingContext2D, now: number): void {
 /** Spells that stay on the ground. */
 function drawZones(ctx: CanvasRenderingContext2D, zones: Zone[], now: number): void {
   for (const zone of zones) {
-    const { reach, color } = ARTS[zone.art];
+    const { reach, color, fx } = ARTS[zone.art];
+    if (fx.wall) {
+      for (const [i, spot] of wallOf(zone, fx.wall).sort((a, b) => a.y - b.y).entries()) {
+        const [x, y] = [spot.x * TILE_PX + 16, spot.y * TILE_PX + 28];
+        glow(ctx, x, y - 12, 34, color, 0.4);
+        for (const [k, tone] of [[1, "#d8340c"], [0.72, "#ff8a1c"], [0.42, "#ffe27a"]] as const) {
+          ctx.fillStyle = tone;
+          ctx.beginPath();
+          ctx.moveTo(x - 17 * k, y);
+          for (let n = 0; n <= 4; n += 1) { const high = (n % 2 ? 40 : 18) * k * (0.85 + 0.25 * Math.sin(now / 90 + n * 1.9 + i * 2.3)); ctx.lineTo(x + (n - 2) * 7 * k, y - high); }
+          ctx.lineTo(x + 17 * k, y);
+          ctx.fill();
+        }
+      }
+      continue;
+    }
     const [x, y, r] = [zone.x * TILE_PX + 16, zone.y * TILE_PX + 16, (reach + 0.3) * TILE_PX];
     glow(ctx, x, y, r * 1.2, color, 0.35 + Math.sin(now / 180) * 0.08);
     ctx.strokeStyle = color;
@@ -1267,6 +1291,7 @@ export function renderWorld(
       }
     }
     drawPixelText(ctx, String(level), px + 16, top - (known ? 38 : 16), threatColor(level, state.player.level));
+    if (kinOf(m)) drawKin(ctx, px + 20 + String(level).length * 6, top - (known ? 34 : 12));
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, top - (known ? 44 : 28), now, false, markOf(m));
     if (active && (state.effects.foeCharge > 0 || state.effects.foeGuard > 0)) drawIntent(ctx, px, py, state.effects.foeCharge > 0, now);
   }
@@ -1327,7 +1352,7 @@ export function renderWorld(
     ctx.fillRect(0, 0, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
   }
   const zone = getZoneAt(state.player.x, state.player.y);
-  if (!state.activeMonsterUid) drawBanner(ctx, zone, getZoneName(zone, lang), now);
+  if (!state.activeMonsterUid) drawBanner(ctx, `${zone}${depthAt(state.player.x, state.player.y)}`, placeName(state.player.x, state.player.y, lang), now);
 
   if (state.player.dead) drawDefeat(ctx, lang, VIEW_W * TILE_PX, VIEW_H * TILE_PX);
 
@@ -1529,6 +1554,7 @@ export function renderDeep(
     if (m.hp < m.maxHp || active) drawFoeBar(ctx, px, high - 8, m.hp, m.maxHp, active);
     if (hunted(state, m, wall)) drawPaw(ctx, px + 50, high - 8, now);
     drawPixelText(ctx, String(levelFor(state.player.level, m)), px + 16, high - (m.hp < m.maxHp || active ? 34 : 12), threatColor(levelFor(state.player.level, m), state.player.level));
+    if (kinOf(m)) drawKin(ctx, px + 20 + String(levelFor(state.player.level, m)).length * 6, high - (m.hp < m.maxHp || active ? 30 : 8));
     if (prey.has(m.templateId)) drawQuestMark(ctx, px + 16, high - (m.hp < m.maxHp || active ? 42 : 28), now, false, markOf(m));
   }
   for (const { pet, at: spot } of petsAt) { const at = flat(spot); const [px, py] = [snap(at.x * TILE_PX), snap(at.y * TILE_PX)]; drawPetBar(ctx, px, Math.min(py, py + 26 - world.highOf(pet.id) * petSize(state.player, pet.look) * TILE_PX) - 8, pet, breedOf(state.player, pet.look)?.color); }
@@ -1567,7 +1593,7 @@ export function renderDeep(
   ctx.textBaseline = "alphabetic";
   if (pain > 0) { ctx.fillStyle = `rgba(200, 30, 40, ${0.16 * pain})`; ctx.fillRect(0, 0, width, height); }
   const zone = getZoneAt(state.player.x, state.player.y);
-  if (!state.activeMonsterUid) drawBanner(ctx, zone, getZoneName(zone, lang), now);
+  if (!state.activeMonsterUid) drawBanner(ctx, `${zone}${depthAt(state.player.x, state.player.y)}`, placeName(state.player.x, state.player.y, lang), now);
   if (state.player.dead) drawDefeat(ctx, lang, width, height);
   return { fxList: nextFx, combatFx: nextCombatFx };
 }

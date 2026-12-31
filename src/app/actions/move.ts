@@ -4,8 +4,9 @@ import { battleOf, fighting, lasts } from "../../game/battle/state";
 import { aim } from "./battle";
 import { openGroupChest } from "../../game/adventure/groupChest";
 import { leaveInTime, openChest } from "../../game/adventure/crawl";
-import { npcAt, REGIONS, TILE_GRID, stairsAt } from "../../game/content/data";
-import { getZoneAt, getZoneName } from "../../game/helpers";
+import { depthAt, npcAt, REGIONS, TILE_GRID, stairsAt } from "../../game/content/data";
+import { getZoneAt, getZoneName, placeName } from "../../game/helpers";
+import { DEPTH } from "../../game/combat/might";
 import { playHealSfx, playSkillUpSfx, playStepSfx, playVictorySfx } from "../../game/audio/sfx";
 import { takeAt } from "../../game/player/ground";
 import { describe, thingAt } from "../../game/adventure/mysteries";
@@ -123,8 +124,10 @@ export function move(ctx: ActionContext, action: ActionOf<"move">): GameState {
   const stairs = moved > 0 && !engaged ? stairsAt(cx, cy) : null;
   if (stairs) {
     const down = TILE_GRID[cy][cx] === "stairs_down";
-    const place = getZoneName(getZoneAt(stairs.x, stairs.y), curLang);
-    const text = [...found, curLang === "pt" ? `Você ${down ? "desceu" : "subiu"} as escadas. ${place}.` : `You went ${down ? "down" : "up"} the stairs. ${place}.`].join(" ");
+    const depth = depthAt(stairs.x, stairs.y);
+    const deeper = down && depth > 1 ? (curLang === "pt" ? ` Aqui os monstros são mais fortes, e dão +${Math.round((DEPTH[depth].pay - 1) * 100)}% de XP e ouro e +${Math.round((DEPTH[depth].luck - 1) * 100)}% de chance de itens.` : ` The monsters are stronger here, and give +${Math.round((DEPTH[depth].pay - 1) * 100)}% XP and gold and +${Math.round((DEPTH[depth].luck - 1) * 100)}% item chance.`) : "";
+    const place = placeName(stairs.x, stairs.y, curLang);
+    const text = [...found, curLang === "pt" ? `Você ${down ? "desceu" : "subiu"} as escadas. ${place}.${deeper}` : `You went ${down ? "down" : "up"} the stairs. ${place}.${deeper}`].join(" ");
     ctx.spoken = text;
     return { ...prev, player: { ...nextPlayer, x: stairs.x, y: stairs.y, facing: "south" }, logs: addLog(prev.logs, "narrator", text), nextLogId: ctx.logId };
   }

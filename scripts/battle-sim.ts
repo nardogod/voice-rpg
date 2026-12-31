@@ -4,7 +4,8 @@ import { ITEMS, MONSTERS, TILE_GRID } from "../src/game/content/data.ts";
 import { MAP_H, MAP_W, stairsAt } from "../src/game/content/world.ts";
 import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, raiseVeil, spanOf, type Env } from "../src/game/battle/engine.ts";
-import { battleOf, kit, lasts } from "../src/game/battle/state.ts";
+import { battleOf, kit, lasts, wallOf } from "../src/game/battle/state.ts";
+import { ARTS } from "../src/game/battle/arts.ts";
 import { spellReached } from "../src/game/battle/practice.ts";
 import { BREEDS, KINDS } from "../src/game/battle/breeds.ts";
 import { BEAST_IDS, shortOf, stavesOf } from "../src/game/content/twins.ts";
@@ -114,6 +115,19 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
         const way = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy })).filter((t) => open(t.x, t.y) && !s.monsters.some((m) => m.x === t.x && m.y === t.y)).sort((u, v) => Number(inside(u.x, u.y)) - Number(inside(v.x, v.y)) || (shelter ? farBetween(u, shelter) - farBetween(v, shelter) : random() - 0.5))[0];
         if (way) { s = { ...s, player: { ...s.player, x: way.x, y: way.y, facing: way.dir } }; walkAt = now + 210; continue; }
       }
+    }
+    // Behind a wall of fire one walks to where their way round is the longest: right through it, when they have come about.
+    const wall = b.zones.find((zone) => zone.angle !== undefined);
+    if (kite && wall && now > walkAt && near > 0 && b.breath > now && !lasts(b.curses.root, now)) {
+      const stands = new Set(wallOf(wall, ARTS[wall.art].fx.wall ?? 2).map((t) => `${t.x},${t.y}`));
+      const way = (from: { x: number; y: number }) => {
+        const seen = new Set([`${from.x},${from.y}`]); let edge = [from];
+        for (let n = 0; n < 12; n += 1) { if (edge.some((t) => alive.some((m) => Math.max(Math.abs(m.x - t.x), Math.abs(m.y - t.y)) === 0))) return n; edge = edge.flatMap((t) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => ({ x: t.x + i, y: t.y + j }))).filter((t) => { const key = `${t.x},${t.y}`; if (seen.has(key) || stands.has(key) || !open(t.x, t.y)) return false; seen.add(key); return true; }); }
+        return 12;
+      };
+      const options = ([["east", 1, 0], ["west", -1, 0], ["south", 0, 1], ["north", 0, -1]] as [Direction, number, number][]).map(([dir, dx, dy]) => ({ dir, x: p.x + dx, y: p.y + dy, on: { x: p.x + dx * 2, y: p.y + dy * 2 } })).filter((t) => open(t.x, t.y) && !alive.some((m) => m.x === t.x && m.y === t.y));
+      const best = options.map((t) => ({ ...t, long: stands.has(`${t.x},${t.y}`) ? (open(t.on.x, t.on.y) ? way(t.on) : 0) : way(t) })).sort((u, v) => v.long - u.long)[0];
+      if (best && best.long > way(p)) { s = { ...s, player: { ...s.player, x: best.x, y: best.y, facing: best.dir } }; walkAt = now + 260; continue; }
     }
     // Those who fight from afar keep their distance.
     if (kite && now > walkAt && near > 0 && b.breath > now && !lasts(b.curses.root, now)) {

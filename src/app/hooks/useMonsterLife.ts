@@ -76,8 +76,6 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     const xpGain = partyXpWithBonus(tpl.xp * payOf(monster) * landOf(monster).pay * nightPay(player, Date.now()), partyRef.current.memberIds.length >= 2 ? Math.max(partyCount, 2) : partyCount);
     const before = player.progress.materials;
     const luck = luckOf(monster) * studiedLuck(player, tpl.id) * insight(player);
-    // A rare one always leaves the best it has.
-    const best = monster.rare ? [...tpl.drops].sort((a, b) => a.chance - b.chance)[0] : undefined;
     // The hide is not loot: the body stays, and whoever puts the knife to it first has it.
     if (!player.run) player = leaveCarcass(player, monster);
     let mine: Pool;
@@ -86,7 +84,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
     else {
       const stuff = MATERIAL_DROPS[tpl.id];
       const materials = [...(player.run || !stuff || underSkin(tpl.id) || (!tpl.boss && !monster.rare && Math.random() >= MATERIAL_CHANCE) ? [] : [stuff]), ...dustFrom(tpl.level, tpl.boss), ...trophyFrom(tpl.id, tpl.boss || monster.rare)] as [MaterialId, number][];
-      mine = { gold: shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster) * landOf(monster).pay, items: shared ? [] : rollDrops(tpl.id, luck, Math.random, best), materials };
+      mine = { gold: shared ? shared.gold : randInt(tpl.minGold, tpl.maxGold) * payOf(monster) * landOf(monster).pay, items: shared ? [] : rollDrops(tpl.id, luck, Math.random), materials };
       // Everybody of the party who stood by or struck it has a part. Nothing is there twice.
       const sharers = player.run ? [] : partyMembers.filter((peer) => peer.hp > 0 && !peer.afk && (chebyshev(peer.x, peer.y, monster.x, monster.y) <= SPOILS_RADIUS || contributorsRef.current[monster.uid]?.has(peer.id)));
       if (sharers.length > 0) {

@@ -1,4 +1,4 @@
-import { levelFor } from "../../game/combat/might";
+import { KIN_FORCE, kinOf, levelFor } from "../../game/combat/might";
 import { deedText, handDeed } from "../deeds";
 import { isGone } from "../../game/adventure/story";
 import { getZoneAt, getZoneName } from "../../game/helpers";
@@ -44,6 +44,7 @@ export function SituationBar({ app }: { app: App }) {
                 {lang === "pt" ? "Mira" : "After"}: {aim === "me" ? (lang === "pt" ? "VOCÊ" : "YOU") : (peers[aim]?.name ?? "?")} ·{" "}
               </strong>
             ) : null}
+            {kinOf(activeMonster) ? <strong className="foe-heavy" data-testid="kin">{lang === "pt" ? "Em bando" : "In a band"}: +{KIN_FORCE * 100}% {lang === "pt" ? "de força" : "strength"} · </strong> : null}
             {temperLine(activeMonster.templateId, lang)} · {elementTips(activeMonster.templateId, lang)}
           </span>
           {others > 0 ? <strong className="foe-heavy" data-testid="roused">+{others} {lang === "pt" ? "na luta" : "in the fight"}</strong> : null}

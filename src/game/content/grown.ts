@@ -6,7 +6,7 @@ type Grid = string[][];
 export const roll = (seed: number, x: number, y: number, n = 0): number => { let v = Math.imul(x + 11, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(seed * 31 + n, 1274126177); v = Math.imul(v ^ (v >>> 13), 1274126177); return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
 const rows = (grid: Grid): string[] => grid.map((row) => row.join(""));
 
-interface Cave { seed: number; w: number; h: number; floor: string; /** Second ground, in patches. */ patch?: string; pool: string; decor: string; stairs: [number, number]; rooms: number }
+export interface Cave { seed: number; w: number; h: number; floor: string; /** Second ground, in patches. */ patch?: string; pool: string; decor: string; stairs: [number, number]; rooms: number }
 /** Round halls joined by winding ways, always in one piece. */
 export function cave({ seed, w, h, floor, patch, pool, decor, stairs, rooms }: Cave): string[] {
   const grid: Grid = Array.from({ length: h }, () => Array.from({ length: w }, () => "C"));

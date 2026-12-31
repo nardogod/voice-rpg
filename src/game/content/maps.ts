@@ -2,6 +2,7 @@ import type { TileType } from "../types";
 import { KEEP_MAPS, type KeepId } from "./keeps";
 import { GROWN, type GrownId } from "./grown";
 import { REALM_MAPS, type RealmPlace } from "./realmLand";
+import { DELVES, DELVE_MAPS, deepen, type DelveId } from "./delves";
 
 /**
  * The hand-drawn places, one character for each tile. Where they lie and what grows between them is
@@ -871,4 +872,6 @@ function stretch(map: readonly string[]): string[] {
   }
   return out.map((row) => row.join(""));
 }
-export const MAPS = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...KEEP_MAPS, ...GROWN, ...REALM_MAPS } as Record<keyof typeof DRAWN | `${KeepId}_keep` | GrownId | RealmPlace, string[]>;
+const FIRST_DRAWN = { ...Object.fromEntries(Object.entries(DRAWN).map(([id, map]) => [id, STRETCHED.has(id) ? stretch(map) : map])), ...KEEP_MAPS, ...GROWN, ...REALM_MAPS, ...DELVE_MAPS } as Record<keyof typeof DRAWN | `${KeepId}_keep` | GrownId | RealmPlace | DelveId, string[]>;
+/** The older caves got a way further down: before the end, where their lords sit. */
+export const MAPS = { ...FIRST_DRAWN, ...Object.fromEntries(DELVES.filter(({ first }) => !first).map(({ id }) => [id, deepen(FIRST_DRAWN[id], 0.7)])) };

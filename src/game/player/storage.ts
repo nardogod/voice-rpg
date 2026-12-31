@@ -460,15 +460,17 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
 
 /** The shape of the land: a place is only worth something on the map it was written on. */
 const MAP_MARK = `${SEASON}:${TILE_GRID[0].length}x${TILE_GRID.length}`;
+/** Before the caves went deeper the grid ended sooner. Nothing on it has moved since. */
+const OLDER_MARKS = [`${SEASON}:360x1236`];
 let inside: Set<string> | null = null;
 /** The floors of the dungeons with a key: nobody begins the day locked in one. */
 const isInside = (x: number, y: number): boolean => (inside ??= new Set(CRAWL_LIST.map((def) => getZoneAt(def.inside.x, def.inside.y)))).has(getZoneAt(x, y));
 function sanitizePlace(raw: unknown): SavedProfile["place"] | undefined {
   const { x, y, map } = (raw && typeof raw === "object" ? raw : {}) as { x?: number; y?: number; map?: string };
-  if (map !== MAP_MARK || !Number.isInteger(x) || !Number.isInteger(y)) return undefined;
+  if ((map !== MAP_MARK && !OLDER_MARKS.includes(map ?? "")) || !Number.isInteger(x) || !Number.isInteger(y)) return undefined;
   const tile = TILE_GRID[y!]?.[x!];
   if (tile === undefined || !isWalkable(tile) || isInside(x!, y!)) return undefined;
-  return { x: x!, y: y!, map };
+  return { x: x!, y: y!, map: MAP_MARK };
 }
 /** Where the character is to be found next time: here, or at the door of the dungeon it is in. Whoever is dead wakes up at home. */
 function placeOf(player: GameState["player"]): SavedProfile["place"] | undefined {

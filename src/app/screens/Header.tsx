@@ -2,7 +2,7 @@ import { inHand } from "../../game/combat/shieldArm";
 import { setAimMode, useAimMode } from "../pointer";
 import { deepAble, setPicture, usePicture } from "../look";
 import { goldFromStacks } from "../../game/player/coins";
-import { getZoneName } from "../../game/helpers";
+import { placeName } from "../../game/helpers";
 import { isNight } from "../../game/player/night";
 import { skyName } from "../../game/player/light";
 import { inviteUrlForWorld } from "../../game/online/multiplayer";
@@ -18,7 +18,7 @@ export function Header({ app }: { app: App }) {
     game, lang, setShowMap, setChatOpen, showMenu, setShowMenu, mmoStatus, setAccountDraft, setProfileDraft,
     setShowAccount, setShowHunt, setLang, setTtsEnabled, ttsEnabled, setSfxEnabledState, sfxEnabled, musicEnabled,
     setOnlineEnabled, setWorldDraft, worldId, setShowWorldPicker, setShowOnlineList, peers, setInviteToast, voc, branch,
-    currentZone, switchMusic, openJourney, openSkills,
+    switchMusic, openJourney, openSkills,
     runAction,
   } = app;
   const wide = useWide();
@@ -34,7 +34,7 @@ export function Header({ app }: { app: App }) {
             {game.player.level}
           </div>
           <div className="muted">
-            {getZoneName(currentZone, lang)} · {skyName(Date.now(), lang)}{isNight(Date.now()) ? (lang === "pt" ? " (+35% XP)" : " (+35% XP)") : ""} ·{" "}
+            {placeName(game.player.x, game.player.y, lang)} · {skyName(Date.now(), lang)}{isNight(Date.now()) ? (lang === "pt" ? " (+35% XP)" : " (+35% XP)") : ""} ·{" "}
             {inHand(game.player)
               ? lang === "pt"
                 ? inHand(game.player)!.namePt
