@@ -119,10 +119,6 @@
 .arc-page.is-on { color: #20160a; background: var(--gold); }
 .arc-sip { bottom: calc(var(--u) * 4); width: calc(var(--u) * 46); height: calc(var(--u) * 46); border-radius: 12px; }
 .arc-sip > small { position: absolute; right: 4px; bottom: 2px; font-size: calc(var(--u) * 11); font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-/* Helmet, legs and boots, over the bottles. */
-.arc-sip.arc-piece { bottom: calc(var(--u) * 56); }
-.arc-sip.arc-piece > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--u) * 16); text-shadow: 0 0 3px #000, 0 1px 2px #000; }
-.arc-sip.arc-piece.is-wanted { border-color: #7be08a; }
 .arc-sip.is-dry { filter: saturate(0.2) brightness(0.6); }
 .hand-about { position: absolute; right: calc(var(--u) * 250); bottom: calc(var(--u) * 60); width: min(270px, 38vw); display: grid; gap: 4px; padding: 10px 12px; font-size: 12.500px; line-height: 1.35; background: #141a24; border: 1px solid var(--gold); border-radius: 10px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6); }
 .hand-about strong { font-size: 15px; color: var(--gold-soft); }
@@ -130,7 +126,7 @@
 .hand-about small { color: var(--text-secondary); }
 
 /* ---- what lies here, and what happened */
-.hand-low { position: absolute; z-index: 6; bottom: calc(var(--b) + var(--u) * 110); left: calc(var(--l) + var(--u) * 172); right: calc(var(--r) + var(--u) * 256); max-width: 420px; margin: 0 auto; display: grid; gap: 5px; pointer-events: none; }
+.hand-low { position: absolute; z-index: 6; bottom: calc(var(--b) + var(--u) * 58); left: calc(var(--l) + var(--u) * 172); right: calc(var(--r) + var(--u) * 256); max-width: 420px; margin: 0 auto; display: grid; gap: 5px; pointer-events: none; }
 .hand-low > *:not(.hand-log) { pointer-events: auto; }
 .hand-shell .hand-low .crawl-bar, .hand-shell .hand-low .loot-bar { padding: 6px 9px; font-size: 12px; background: var(--glass); border: 1px solid var(--edge); border-radius: 9px; max-height: 40vh; overflow-y: auto; }
 .hand-low kbd { display: none; }

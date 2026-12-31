@@ -1,4 +1,3 @@
-import { isWear } from "../../game/battle/pieces";
 import { surgeErrand } from "../../game/adventure/story";
 import { SURGES, surgeDegree } from "../../game/content/surges";
 import { callingLevel, forceOf, trailName } from "../../game/player/calling";
@@ -69,7 +68,6 @@ export function castArt(ctx: ActionContext, id: string, point?: { x: number; y: 
   if (!beastly && art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && callingLevel(prev.player) < opensAt(art)) return no(ctx, `${art.name} abre com maestria ${opensAt(art)} em ${trailName(prev.player, "pt")}. A sua é ${callingLevel(prev.player)}.`, `${art.name} opens at mastery ${opensAt(art)} in ${trailName(prev.player, "en")}. Yours is ${callingLevel(prev.player)}.`);
   if (!beastly && prev.player.level < opensAt(art)) return no(ctx, `${art.name} abre no nível ${opensAt(art)}.`, `${art.name} opens at level ${opensAt(art)}.`);
   if (!beastly && art.slot < HEAL_SLOT && art.pick === trailOf(prev.player) && !knowsArt(prev.player, art)) return no(ctx, `Você ainda não tem ${art.name}. Crie ou compre em Magias (K), na cidade.`, `You do not have ${art.name} yet. Make it or buy it in Spells (K), in a city.`);
-  if (isWear(id) && !canCast(prev.player, id)) return no(ctx, `${art.name} é o poder de outra peça, ou não foi escolhido. Veja em Maestrias.`, `${art.name} belongs to another piece, or was not chosen. See Masteries.`);
   if (art.slot > HEAL_SLOT && !canCast(prev.player, id)) return no(ctx, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} não está em uso. Escolha em Magias (K).` : `Você ainda não tem ${art.name}.`, prev.player.progress.owned?.includes(baseOf(id)) ? `${art.name} is not in use. Choose it in Spells (K).` : `You do not have ${art.name} yet.`);
   const lines: string[] = [];
   const { state, out, why } = cast(prev, id, Date.now(), ctx.app.battleEnv(lines), point, friendFor(ctx, point), spoken);

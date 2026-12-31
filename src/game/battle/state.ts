@@ -1,6 +1,4 @@
 import { ascended, stemOf } from "./ascend";
-import { WEAR_SLOT, WEAR_SLOTS, comboOf, isWear } from "./pieces";
-import { powerRank, powersOn } from "../player/pieces";
 import { callingLevel } from "../player/calling";
 import { beastBar, parentOf } from "./beastArts";
 import { practised, rankAt, spellStanding } from "./practice";
@@ -146,14 +144,14 @@ export const lasts = (moment: number | undefined, now: number): boolean => momen
 /** The trail the character follows: 0, 1 or 2. */
 export const trailOf = (player: PlayerState): number => player.progress?.arts?.[0] ?? 0;
 /** How far a spell has grown, from 1 to 10: by use for those of the trail and Vita, by rewriting for the others. */
-export const rankOf = (player: PlayerState, id: string): number => (isWear(id) ? powerRank(player, WEAR_SLOTS[ARTS[id].slot - WEAR_SLOT]) : player.progress?.spells && practised(id) ? rankAt(spellStanding(player, id).level) : Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[parentOf(id) ?? id] ?? 1)));
+export const rankOf = (player: PlayerState, id: string): number => (player.progress?.spells && practised(id) ? rankAt(spellStanding(player, id).level) : Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[parentOf(id) ?? id] ?? 1)));
 /** A spell as this character casts it, with what its use has made of it. */
 /** Whether the rite of the second life was done. */
 export const hasSecondLife = (player: Pick<PlayerState, "progress" | "branch">): boolean => player.branch === "elemental" && player.progress?.story?.second_life === "done";
 /** Whether this character took it to the second degree (player/anvil.ts). */
 const twice = (player: PlayerState, id: string): boolean => player.progress?.two?.includes(stemOf(id)) ?? false;
 export const artFor = (player: PlayerState, id: string): Art => { const art = grownFor(player, id); return twice(player, id) ? ascended(art) : art; };
-const grownFor = (player: PlayerState, id: string): Art => grown(isWear(id) ? comboOf(ARTS[id], player.branch, trailOf(player)) : id === "vita" ? vitaOf(player.branch, hasSecondLife(player)) : ARTS[id], rankOf(player, id));
+const grownFor = (player: PlayerState, id: string): Art => grown(id === "vita" ? vitaOf(player.branch, hasSecondLife(player)) : ARTS[id], rankOf(player, id));
 /** The first three places of each trail come with the calling; the others are written or bought (player/scribe.ts). */
 const GIVEN = [0, 4, 1];
 export const knowsArt = (player: PlayerState, art: Art): boolean => art.slot >= HEAL_SLOT || GIVEN.includes(art.slot) || !player.progress?.known || player.progress.known.includes(art.id);
@@ -174,9 +172,7 @@ export function withSpecial(player: PlayerState, id: string): PlayerState {
   const { owned = [], worn = [] } = player.progress;
   return { ...player, progress: { ...player.progress, owned: owned.includes(id) ? owned : [...owned, id], worn: [...worn.filter((entry) => ARTS[entry]?.slot !== ARTS[id].slot), id] } };
 }
-/** The powers of helmet, legs and boots, each on a key of its own. */
-export const wearArts = (player: PlayerState): (Art | null)[] => powersOn(player).map((art) => art && artFor(player, art.id));
-export const canCast = (player: PlayerState, id: string): boolean => [...kit(player), ...specials(player), ...wearArts(player)].some((art) => art?.id === id);
+export const canCast = (player: PlayerState, id: string): boolean => [...kit(player), ...specials(player)].some((art) => art?.id === id);
 /** The body the character is in now, if it is not its own. */
 export const formOf = (battle: Battle, now: number): Form | null => (battle.form && battle.form.until > now ? FORMS[battle.form.id] : null);
 /** Behind the shield: more blows are stopped, one's own are softer, and the shield is learned three times as fast. */

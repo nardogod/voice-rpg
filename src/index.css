@@ -2598,7 +2598,7 @@ input {
 .is-carved { filter: brightness(1.55) saturate(1.08); object-fit: contain; image-rendering: auto; }
 
 /* ---- the bar of the computer: two rows of ten small squares. What each one does is told when the hand rests on it. */
-.action-bar { --slot: 42px; position: relative; display: grid; grid-template-columns: auto auto auto; justify-content: center; gap: 5px; }
+.action-bar { --slot: 42px; position: relative; display: grid; grid-template-columns: auto auto; justify-content: center; gap: 5px; }
 .bar-rows { display: grid; grid-template-columns: repeat(10, var(--slot)); gap: 4px; }
 .bar-slot { --edge: var(--bronze); position: relative; width: var(--slot); height: var(--slot); padding: 0; color: var(--text); font: inherit; border: 1px solid var(--edge); cursor: pointer; }
 .bar-slot.is-strike { --edge: #b8564c; }
@@ -3032,26 +3032,3 @@ input {
 .tone.is-active { border-color: #ffd84a; box-shadow: 0 0 0 2px #1b1424; }
 .tone:focus-visible { outline: 2px solid #ffd84a; outline-offset: 2px; }
 @media (pointer: coarse) { .tone { width: 40px; height: 40px; } }
-
-/* ---- helmet, legs and boots: what each piece does */
-.bar-wear { display: grid; grid-template-columns: repeat(3, var(--slot)); grid-template-rows: var(--slot) var(--slot); gap: 4px; }
-.bar-wear .btn { grid-column: 1 / -1; min-height: 0; padding: 0 8px; font-size: 12px; }
-.bar-wear .btn b { min-width: 16px; margin-left: 5px; padding: 0 4px; color: #16191e; font-size: 11px; line-height: 16px; background: var(--gold); }
-.bar-slot.is-piece .piece-worn { position: absolute; z-index: 1; right: 0; bottom: 0; display: grid; place-items: center; width: 18px; height: 18px; background: rgba(8, 10, 14, 0.78); pointer-events: none; }
-.bar-slot.is-piece.is-empty { cursor: pointer; }
-.piece-board { display: grid; gap: 6px; margin-bottom: 12px; }
-.piece-board .skill-section, .piece-board p { margin: 0; }
-.piece-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--gold); }
-.piece-head em, .piece-power em { font-size: 11px; font-style: normal; color: var(--text-secondary); }
-.piece-power { display: grid; grid-template-columns: 40px 1fr; align-items: start; gap: 9px; padding: 7px; color: var(--text); font: inherit; text-align: left; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--border); cursor: pointer; }
-.piece-power > span { display: grid; gap: 1px; min-width: 0; }
-.piece-power strong { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-.piece-power small { font-size: 11.5px; color: var(--gold); }
-.piece-power span span { font-size: 12.5px; line-height: 1.35; }
-.piece-power.is-on { border-color: var(--gold); background: rgba(212, 170, 80, 0.12); }
-.piece-power.is-on em { color: #8fdc9c; }
-.piece-power.is-locked { opacity: 0.55; cursor: default; }
-.piece-gifts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.piece-gifts .btn { min-width: 0; min-height: 44px; padding: 4px; font-size: 12px; line-height: 1.2; white-space: normal; }
-.piece-gifts b, .piece-gifts span { display: block; }
-.piece-gifts b { font-size: 11px; opacity: 0.8; }

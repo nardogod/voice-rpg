@@ -1,4 +1,3 @@
-import { WEAR_ARTS } from "../src/game/battle/pieces.ts";
 import { TIER_NEEDS } from "../src/game/content/tiers.ts";
 import { rightHands } from "./right-hands.ts";
 import { BEAST_ARTS, HUMAN } from "../src/game/battle/beastArts.ts";
@@ -32,7 +31,7 @@ const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed +=
 const CLASSES = Object.keys(BRANCHES) as BranchId[];
 
 // The book
-check(Object.keys(ARTS).length === 200 + 28 + 24 + BEAST_ARTS.length + WEAR_ARTS.length && SPECIALS.length === 7 + 24 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
+check(Object.keys(ARTS).length === 200 + 28 + 24 + BEAST_ARTS.length && SPECIALS.length === 7 + 24 && CLASSES.every((id) => artsOf(id).length === 24 && [0, 1, 2].every((trail) => trailArts(id, trail).every(Boolean))), "eight callings, three trails, eight spells in each");
 check(CLASSES.every((id) => STYLES[id].pt.length === 3 && artsOf(id).every((art) => PAINTED.includes(art.id))) && [...SPECIALS.map(({ art }) => art.id), "vita"].every((id) => PAINTED.includes(id)), "every spell has a painted picture of its own", CLASSES.flatMap((id) => artsOf(id)).filter((art) => !PAINTED.includes(art.id)).map((art) => art.id));
 const at1 = hero("elemental", 1, 0, false);
 check(kit(at1).map((art) => art?.name ?? "").join() === "Flama,,,,,,,,Vita" && kit({ ...at1, level: 16 }).every(Boolean) && kit({ ...at1, level: 2 }).filter(Boolean).length === 3, "the places open with the levels, the bar in order", kit(at1).map((art) => art?.name));

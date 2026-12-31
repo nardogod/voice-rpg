@@ -1,5 +1,4 @@
 import { BEAST_ARTS } from "./beastArts";
-import { WEAR_ARTS, WEAR_SLOT } from "./pieces";
 import { FORGED, FORGED_LEVELS, FORGED_SLOT, VARIANTS } from "./forged";
 import type { BranchId, DamageElement, Lang } from "../types";
 
@@ -339,7 +338,7 @@ export const baseOf = (id: string): string => wordOf.get(id) ?? id;
 export const variantOf = (id: string, branch: BranchId): string => (wordOf.has(`${id}_${branch}`) ? `${id}_${branch}` : id);
 export const specialOf = (id: string): Special | undefined => byId.get(baseOf(id));
 
-export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, ...BEAST_ARTS, VITA, ...VARIANTS, ...SPECIALS.map(({ art }) => art), ...WEAR_ARTS].map((entry) => [entry.id, entry]));
+export const ARTS: Record<string, Art> = Object.fromEntries([...LIST, ...BEAST_ARTS, VITA, ...VARIANTS, ...SPECIALS.map(({ art }) => art)].map((entry) => [entry.id, entry]));
 export const artsOf = (branch: BranchId): Art[] => LIST.filter((entry) => entry.branch === branch);
 
 /** The order of the bar, by the level at which each place opens. */
@@ -348,9 +347,9 @@ export const PLACES = [0, 4, 1, 5, 2, 6, 3, 7] as const;
 export const OPENS = [1, 3, 6, 10, 2, 5, 8, 16] as const;
 export const opensAt = (entry: Art): number => (entry.slot >= HEAL_SLOT ? (specialOf(entry.id)?.level ?? 1) : OPENS[entry.slot]);
 /** Share of the full mana that a spell of each place takes. */
-export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.09, 0.16, 0.2, 0.18, 0.04, 0.04, 0.04] as const;
+export const PRICE = [0.03, 0.07, 0.06, 0.14, 0.045, 0.08, 0.07, 0.2, 0.09, 0.16, 0.2, 0.18] as const;
 /** The two spells of each trail that shake the screen. */
-export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7 || (entry.slot >= SOLD_SLOT && entry.slot < WEAR_SLOT);
+export const isGrand = (entry: Art): boolean => entry.slot === 3 || entry.slot === 7 || entry.slot >= SOLD_SLOT;
 
 // ---------------------------------------------------------------- the trail and how its spells grow
 
@@ -371,7 +370,7 @@ const ranked = new Map<string, Art>();
 /** The same spell grown by its use, whole ranks or parts of one: 12% more strength and 4% less wait a step, longer effects, and something extra at the third and the fifth. */
 export function grown(art: Art, rank: number): Art {
   if (rank <= 1) return art;
-  const key = `${art.id}:${rank}:${art.wait}:${art.slot >= WEAR_SLOT ? JSON.stringify(art.fx) + art.text.en : art.fx.heal ?? 0}`;
+  const key = `${art.id}:${rank}:${art.wait}:${art.fx.heal ?? 0}`;
   let out = ranked.get(key);
   if (!out) {
     // The steps past the fifth are worth half as much each, and no longer shorten the wait.

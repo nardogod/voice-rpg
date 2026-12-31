@@ -1,6 +1,5 @@
-import { WEAR_SLOTS, type WearSlot } from "../battle/pieces";
-import { SLOT_NAMES, makeOf, openPiece, pieceOf } from "../player/pieces";
-import { PieceBoard } from "./PieceBoard";
+import { SLOT_NAMES, WEAR_SLOTS, makeOf, openPiece, pieceOf, type WearSlot } from "../player/pieces";
+import { PIECE_LOOK, PieceBoard } from "./PieceBoard";
 import { useState } from "react";
 import { nextStep, roadOf } from "../player/growth";
 import { GrowthRoad } from "./GrowthRoad";
@@ -35,12 +34,11 @@ const spotsFor = (player: PlayerState): Spot[] => [
 const TRADE_LOOK: Record<TradeId, MaterialId> = { mining: "ore", woodcutting: "wood", harvesting: "fiber", skinning: "hide", hunting: "claw" };
 const CRAFT_LOOK: Record<CraftId, MaterialId> = { smithing: "ironbar", woodwork: "plank", tailoring: "linen", tanning: "leather", enchanting: "gem", alchemy: "venom" };
 const isPiece = (id: NodeId): id is WearSlot => (WEAR_SLOTS as string[]).includes(id);
-const PIECE_LOOK: Record<WearSlot, string> = { head: "leather_helmet", legs: "leather_legs", boots: "leather_boots" };
 const isCraft = (id: NodeId): id is CraftId => (CRAFT_IDS as string[]).includes(id);
 const isMastery = (id: NodeId): id is MasteryId => MASTERIES.some((entry) => entry.id === id);
 
 /** Everything a character can grow in, on one board: what is worn shines, what waits for a choice blinks. */
-export function MasteryBoard({ player, lang, focus, onPick, onWear }: { onWear: (slot: WearSlot, what: "power" | "gift", pick: number) => void; player: PlayerState; lang: Lang; focus?: string | null; onPick: (id: MasteryId, tier: number, pick: 0 | 1) => void }) {
+export function MasteryBoard({ player, lang, focus, onPick, onWear }: { onWear: (slot: WearSlot, tier: number, pick: 0 | 1) => void; player: PlayerState; lang: Lang; focus?: string | null; onPick: (id: MasteryId, tier: number, pick: 0 | 1) => void }) {
   const pt = lang === "pt";
   const worn = wornMasteries(player);
   const SPOTS = spotsFor(player);

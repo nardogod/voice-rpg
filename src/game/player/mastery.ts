@@ -3,11 +3,10 @@ import { treasureWorth } from "../adventure/grades";
 import { traitSum } from "./traits";
 import { familiesOf, greenPerk, standing, trailIn, trailName } from "./calling";
 import { wingPerk } from "./wings";
-import { makeOf, pieceSum, powerPick, trainPieces } from "./pieces";
-import { WEAR_KEYS, WEAR_SLOTS, powerId, type WearSlot } from "../battle/pieces";
+import { pieceSum, trainPieces } from "./pieces";
 import { awakeSum } from "./awaken";
 import { MASTERS, TALENTS, type Pair } from "./talents";
-import { ARTS, STYLES } from "../battle/arts";
+import { STYLES } from "../battle/arts";
 import { BRANCHES } from "../content/branches";
 import { RING_OF, SIGNATURES } from "../content/signatures";
 import type { BranchId, ItemDef, Lang, MasteryId, Perk, PerkKind, PlayerState, WeaponFamily } from "../types";
@@ -179,17 +178,10 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
 /** What a piece of gear gives this character besides its numbers. */
 export const giftsOf = (player: PlayerState, item: ItemDef): Perk[] => item.attuned ? SIGNATURES[player.branch][trailIndex(player)].echo : grownGifts(item.gifts, treasureWorth(player, item.id));
 const grownGifts = (gifts: Perk[] = [], by: number): Perk[] => (by === 1 ? gifts : gifts.map((gift) => ({ ...gift, value: Math.round(gift.value * by * 10) / 10 })));
-const PLACE: Partial<Record<ItemDef["kind"], WearSlot>> = { helmet: "head", legs: "legs", boots: "boots" };
-/** The power a helmet, legs or boots would bring to their key. */
-function powerLine(player: PlayerState, item: ItemDef, lang: Lang): string[] {
-  const slot = PLACE[item.kind];
-  const make = slot && player.progress && makeOf(player, slot, item);
-  return slot && make ? [`${lang === "pt" ? "Poder" : "Power"} (${WEAR_KEYS[WEAR_SLOTS.indexOf(slot)]}): ${ARTS[powerId(make, slot, powerPick(player, slot, make))].name}`] : [];
-}
 /** The same in words, and for a ring of a trail whom it was made for. */
 export function giftLines(player: PlayerState, item: ItemDef, lang: Lang): string[] {
   const made = RING_OF[item.id];
-  return [...powerLine(player, item, lang), ...giftsOf(player, item).map((gift) => perkText(gift, lang)), ...(made ? [`${lang === "pt" ? "Feito para" : "Made for"} ${(lang === "pt" ? BRANCHES[made.branch].namePt : BRANCHES[made.branch].name)} · ${STYLES[made.branch][lang][made.trail]}`] : item.attuned ? [`${lang === "pt" ? "Segue a sua trilha" : "Follows your trail"}: ${STYLES[player.branch][lang][trailIndex(player)]}`] : [])];
+  return [...giftsOf(player, item).map((gift) => perkText(gift, lang)), ...(made ? [`${lang === "pt" ? "Feito para" : "Made for"} ${(lang === "pt" ? BRANCHES[made.branch].namePt : BRANCHES[made.branch].name)} · ${STYLES[made.branch][lang][made.trail]}`] : item.attuned ? [`${lang === "pt" ? "Segue a sua trilha" : "Follows your trail"}: ${STYLES[player.branch][lang][trailIndex(player)]}`] : [])];
 }
 const wornGifts = (player: PlayerState): Perk[] => [...Object.values(player.equipment ?? {}), player.equippedRing].flatMap((item) => (item ? giftsOf(player, item as ItemDef) : []));
 /** For the reckoning of hunts without the player: what a fight made of many small gifts comes to, as one share of damage. */

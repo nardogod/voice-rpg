@@ -595,8 +595,8 @@ export interface CombatEffects {
 }
 
 /** Long-term goals of one character. See progress.ts. */
-/** One place on the body: its experience, the power picked for each make, and the gift. */
-export interface WearNote { xp: number; picks?: Partial<Record<"plate" | "leather" | "cloth", number>>; gift?: number }
+/** One place on the body: its experience, and the gift picked at each milestone, by trail ("0:2"). */
+export interface WearNote { xp: number; picks?: Record<string, number> }
 export interface ProgressState {
   kills: Record<string, number>;
   /** The crafting bag: carried, and lost on death. */
@@ -1036,7 +1036,7 @@ export type GameAction =
   | { type: "follow"; quest: string | null; quiet?: boolean }
   | { type: "title"; id: string }
   | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
-  | { type: "choose_wear"; slot: "head" | "legs" | "boots"; what: "power" | "gift"; pick: number }
+  | { type: "choose_wear"; slot: "head" | "legs" | "boots"; tier: number; pick: number }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }
   /** A monster of the group fell to somebody else. */

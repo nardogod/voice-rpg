@@ -58,7 +58,7 @@ export function weaponRestrictionMessage(branch: BranchId, lang: Lang): string {
 
 /** Clothes come in three makes, and each class wears its own. The Elementalist wears two. */
 export type Make = NonNullable<ItemDef["make"]>;
-export const WEARS: Record<BranchId, Make[]> = {
+const WEARS: Record<BranchId, Make[]> = {
   guardian: ["plate"], berserker: ["leather"], hunter: ["leather"], assassin: ["leather"],
   elemental: ["cloth", "leather"], curse: ["cloth"], classic: ["cloth"], naturalist: ["cloth"],
 };

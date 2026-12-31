@@ -103,7 +103,7 @@ export function pickPerk(ctx: ActionContext, action: ActionOf<"choose_perk">): G
 /** What helmet, legs or boots do. */
 export function pickWear(ctx: ActionContext, action: ActionOf<"choose_wear">): GameState {
   const { prev, curLang } = ctx;
-  const result = chooseWear(prev.player, action.slot, action.what, action.pick, fighting(prev), curLang);
+  const result = chooseWear(prev.player, action.slot, action.tier, action.pick, fighting(prev), curLang);
   ctx.spoken = result.message;
   ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
   return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };

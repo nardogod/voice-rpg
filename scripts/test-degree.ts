@@ -14,7 +14,7 @@ import type { BranchId, PlayerState } from "../src/game/types.ts";
 /** Spells of the second degree: another colour, two elements, and an anvil that asks for seals. */
 let failed = 0;
 const check = (ok: boolean, name: string, got?: unknown) => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${JSON.stringify(got)?.slice(0, 500)})`}`); };
-const all = Object.values(ARTS).filter((art) => art.slot !== HEAL_SLOT && art.id !== "beast_human" && !art.id.startsWith("wear_"));
+const all = Object.values(ARTS).filter((art) => art.slot !== HEAL_SLOT && art.id !== "beast_human");
 check(all.every((art) => { const two = ascended(art); return two.second !== undefined && two.second !== art.element && two.color !== art.color && two.name === `${art.name} II`; }), "every spell has a second colour and a second element", all.filter((art) => ascended(art).color === art.color).map(({ id }) => id));
 check(all.filter((art) => art.power > 0).every((art) => Math.abs(ascended(art).power / art.power - DEGREE.power) < 1e-9), "and hits a third harder");
 const still = all.filter((art) => art.power === 0 && !art.id.startsWith("beast_"));

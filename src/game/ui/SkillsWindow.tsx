@@ -1,5 +1,4 @@
-import { openWear } from "../player/pieces";
-import type { WearSlot } from "../battle/pieces";
+import { openWear, type WearSlot } from "../player/pieces";
 import { armInHand } from "../combat/shieldArm";
 import { TraitsTab } from "./TraitsTab";
 import { awakeLeft } from "../player/awaken";
@@ -88,7 +87,7 @@ export function SkillsWindow({
   onSpecial: (id: string, how: "buy" | "wear" | "write") => void;
   onTraits: (traits: Traits) => void;
   onAwaken: (level: number, pick: number) => void;
-  onWear: (slot: WearSlot, what: "power" | "gift", pick: number) => void;
+  onWear: (slot: WearSlot, tier: number, pick: 0 | 1) => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {
   const pt = lang === "pt";

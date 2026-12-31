@@ -1,4 +1,3 @@
-import { WEAR_ICONS } from "../battle/pieces";
 import { mixOf } from "../battle/ascend";
 import { paintArt } from "./artIcons";
 import { ARTS } from "../battle/arts";
@@ -43,6 +42,6 @@ function turnOf(id: string): string {
   return from.s < 0.25 ? `sepia(1) saturate(4) hue-rotate(${Math.round(to.h - 40)}deg)` : `hue-rotate(${Math.round(to.h - from.h)}deg) saturate(1.35)`;
 }
 export function ArtIcon({ id, size = 40, two = false }: { id: string; size?: number; two?: boolean }) {
-  const src = paintArt(WEAR_ICONS[id] ?? BEAST_ICONS[id] ?? id);
+  const src = paintArt(BEAST_ICONS[id] ?? id);
   return src ? <img className={`art-icon${two ? " is-two" : ""}`} style={two ? { filter: turnOf(id) } : undefined} src={src} width={size} height={size} alt="" draggable={false} data-testid={`art-icon-${id}`} /> : <SpellIcon spellId={artIcon(ARTS[id])} size={size} />;
 }

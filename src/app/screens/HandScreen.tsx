@@ -1,4 +1,3 @@
-import { WEAR_SLOTS } from "../../game/battle/pieces";
 import { inHand } from "../../game/combat/shieldArm";
 import { forceOf, standing, trailName } from "../../game/player/calling";
 import { nearestTarget } from "../../game/battle/engine";
@@ -155,7 +154,7 @@ function Arc({ app }: { app: App }) {
   const use = (entry: string, late: boolean) => {
     if (late) setHeld(null);
     if (held === null || late) return faceOf(entry)?.use(false);
-    if (held !== entry && !held.startsWith("wear:")) { const [from, to] = [slots.indexOf(held), slots.indexOf(entry)]; if (to >= 0) runAction({ type: "set_bar", bar: moveTo(player, from >= 0 ? from : held, to) }); }
+    if (held !== entry) { const [from, to] = [slots.indexOf(held), slots.indexOf(entry)]; if (to >= 0) runAction({ type: "set_bar", bar: moveTo(player, from >= 0 ? from : held, to) }); }
     setHeld(null);
   };
   const npc = npcNear(player.x, player.y);
@@ -204,20 +203,12 @@ function Arc({ app }: { app: App }) {
           {face.icon}{(face.share ?? 0) > 0 ? <i style={{ height: `${Math.min(1, face.share!) * 100}%` }} /> : null}<small>{face.note}</small>
         </Thumb>
       ) : null)}
-      {WEAR_SLOTS.map((id, i) => {
-        const face = faceOf(`wear:${i}`);
-        return face ? (
-          <Thumb key={id} className={`arc-sip arc-piece${face.dim ? " is-dry" : ""}${face.wanted ? " is-wanted" : ""}`} testid={`hand-wear-${id}`} label={face.name} onTap={(late) => { if (late || held === null) face.use(false); setHeld(null); }} onHold={() => setHeld(`wear:${i}`)} style={{ right: u(312 + (2 - i) * 54) }}>
-            {face.icon}{(face.share ?? 0) > 0 ? <i style={{ height: `${Math.min(1, face.share!) * 100}%` }} /> : null}{(face.rest ?? 0) > 950 ? <b>{Math.ceil(face.rest! / 1000)}</b> : null}
-          </Thumb>
-        ) : null;
-      })}
       {about ? (
         <div className="hand-about" role="status">
           <strong>{about.name}</strong>
           {about.about ? <em>{about.about}</em> : null}
           {about.hint.map((line) => <span key={line}>{line}</span>)}
-          <small>{held?.startsWith("wear:") ? (pt ? "Troque o poder em Habilidades, Maestrias." : "Change the power in Skills, Masteries.") : pt ? "Toque em outro botão para trocar os dois de lugar." : "Tap another button to swap the two."}</small>
+          <small>{pt ? "Toque em outro botão para trocar os dois de lugar." : "Tap another button to swap the two."}</small>
           <button type="button" className="btn btn-compact" onClick={() => setHeld(null)}>{pt ? "Fechar" : "Close"}</button>
         </div>
       ) : null}

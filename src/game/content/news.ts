@@ -5,16 +5,13 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-31-pieces",
+    id: "2026-12-31-wear",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
-    title: { pt: "Capacete, calça e botas com poder", en: "Helmet, legs and boots with powers" },
+    title: { pt: "Maestria de capacete, calça e botas", en: "Mastery of helmet, legs and boots" },
     groups: [
-      { title: { pt: "Um poder em cada peça", en: "A power in each piece" }, lines: {
-        pt: ["Cada peça tem um poder para usar na luta: Z é o capacete, X é a calça e N são as botas. No celular, ficam em cima das poções.", "O tipo decide quais poderes você escolhe: placa, couro e tecido têm três para cada peça.", "A sua trilha soma um efeito. A Rasteira prende; no Assassino de Veneno, ela também envenena."],
-        en: ["Each piece has a power for the fight: Z is the helmet, X the legs and N the boots. On a phone they sit over the potions.", "The make decides what you choose from: plate, leather and cloth have three for each piece.", "Your trail adds something. Rasteira pins them down; for the Assassin of Poison it also poisons."] } },
-      { title: { pt: "Cada peça tem nível", en: "Each piece has a level" }, lines: {
-        pt: ["Peça vestida aprende a cada vitória. Os outros poderes abrem nos níveis 8 e 16.", "No nível 5 você escolhe um bônus: um do tipo da peça ou dois da sua trilha.", "Trocar por uma peça melhor não perde o nível. Escolha tudo na roda de Maestrias, em Armaduras."],
-        en: ["A piece you wear learns with every victory. The other powers open at levels 8 and 16.", "At level 5 you pick a gift: one from the make, or two from your trail.", "A better piece keeps the level. Choose it all on the wheel of Masteries, under Armour."] } },
+      { title: { pt: "Três peças novas na roda", en: "Three new pieces on the wheel" }, lines: {
+        pt: ["Capacete, calça e botas agora sobem de nível, em Maestrias, Armaduras.", "Nos níveis 5, 15, 25 e 50 você escolhe um bônus: o do tipo da peça (placa, couro ou tecido) ou o da sua trilha.", "Nos níveis 40, 60 e 80, os dois bônus passam a valer juntos.", "Os poderes das teclas Z, X e N saíram. O nível que as peças ganharam ficou."],
+        en: ["Helmet, legs and boots now gain levels, in Masteries, under Armour.", "At levels 5, 15, 25 and 50 you pick a gift: the one of the make (plate, leather or cloth) or the one of your trail.", "At levels 40, 60 and 80 both gifts work together.", "The powers on Z, X and N are gone. The levels the pieces earned stay."] } },
     ],
   },
   {

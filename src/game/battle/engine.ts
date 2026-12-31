@@ -1,4 +1,3 @@
-import { WEAR_ARTS, WEAR_SLOT } from "./pieces";
 import { daylight } from "../player/light";
 import { DARK, NIGHT, inTheDark, nightHunt } from "../player/night";
 import { realmOfZone } from "../content/realms";
@@ -704,13 +703,11 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   // Out of nowhere, or from behind: the ambush is ready at once.
   if (way === "shade" && (fx.hide || fx.behind || fx.next)) r.b.way = undefined;
   r.b.ready[artId] = now + art.wait * 1000 * (full && way === "rhythm" ? 0.5 : 1) * (1 - Math.min(20, perkSum(player, "quick")) / 100) / focusOf(player);
-  // Another helmet does not bring another power at once: the place on the body rests, not the thing.
-  if (art.slot >= WEAR_SLOT) for (const { id, slot } of WEAR_ARTS) if (slot === art.slot) r.b.ready[id] = r.b.ready[artId];
   // An echo: the spell comes back at once, and its mana with it. The great ones of forty seconds and more only save the mana.
   const echo = perkSum(player, "echo");
   const echoes = echo > 0 && env.random() * 100 < echo;
   if (echoes) {
-    if (art.wait < 40 && art.slot < WEAR_SLOT) r.b.ready[artId] = now;
+    if (art.wait < 40) r.b.ready[artId] = now;
     r.number(player, env.lang === "pt" ? "Eco!" : "Echo!", "#ffe08a");
   }
   if (strikes) r.b.breath = now + BREATH * (r.peak && player.branch === "elemental" ? 0.5 : 1);
