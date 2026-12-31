@@ -1,3 +1,4 @@
+import { manaBase } from "../../game/player/traits";
 import { surgeErrand } from "../../game/adventure/story";
 import { inHand } from "../../game/combat/shieldArm";
 import { missingArm } from "../../game/battle/ways";
@@ -61,7 +62,7 @@ export function useFaces(app: App) {
       if (!art && player.shape) return { name: "", icon: null, hint: [pt ? "Esta fera não tem magia aqui." : "This beast has no spell here."], shut: true, use: () => undefined };
       if (!art && due && callingLevel(player) >= OPENS[PLACES[Number(id)]]) return { name: pt ? "Criar" : "Make", icon: null, hint: [due.name, pt ? "A maestria você já tem. Faça o livro desta magia com Tomás, na Oficina, e use-o." : "You have the mastery already. Have the book of this spell made by Tomás, at the Workshop, and use it."], shut: true, use: () => app.openSkills("spells") };
       if (!art) return { name: `${pt ? "Maestria" : "Mastery"} ${OPENS[PLACES[Number(id)]]}`, icon: null, hint: [pt ? "Uma magia da sua trilha abre aqui." : "A spell of your trail opens here."], shut: true, use: () => undefined };
-      const cost = Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
+      const cost = Math.max(1, Math.round(manaBase(player) * PRICE[art.slot]));
       const wait = Math.max(0, (ready[art.id] ?? 0) - now);
       const arm = missingArm(player, art);
       const gift = giftOf(art, player.branch, rankOf(player, art.id));

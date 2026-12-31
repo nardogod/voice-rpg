@@ -1,7 +1,10 @@
 import { aimAt, cast, pulse, reachOfWeapon, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, wayMarks } from "../src/game/battle/state.ts";
 import { GRIPS, WAYS } from "../src/game/battle/ways.ts";
-import { BUILDS, TRAIT_MOST, buildTraits, sanitizeTraits, traitMost, setTraits, traitsLeft, traitsOf } from "../src/game/player/traits.ts";
+import { BUILDS, TRAITS, buildTraits, manaBase, sanitizeTraits, setTraits, traitPoints, traitsLeft, traitsOf } from "../src/game/player/traits.ts";
+import { applyXpLoss } from "../src/game/player/death.ts";
+import { blowOn } from "../src/game/battle/might.ts";
+import { sanitizeProgress } from "../src/game/player/progress.ts";
 import { perkSum } from "../src/game/player/mastery.ts";
 import { ITEMS } from "../src/game/content/data.ts";
 import { hero } from "./balance-sim.ts";
@@ -59,10 +62,19 @@ check(line.s.monsters.every((m) => m.hp < m.maxHp), "a spear goes through to who
 
 // Points of the character
 const who = hero("hunter", 18, 0, true);
-const built = setTraits(who, buildTraits(BUILDS[0], 17), false, "pt");
-check(built.ok && traitsLeft(built.player) === 0 && perkSum(built.player, "speed") > 10 && perkSum(built.player, "crit") > 5, "a ready style spends every point");
-check(!setTraits(who, { might: 15, speed: 15 }, false, "pt").ok && !setTraits(who, { might: 2 }, true, "pt").ok, "no more points than levels, and not in a fight");
-check(sanitizeTraits({ might: 99, spoon: 3, aim: -2 })?.might === traitMost(100) && sanitizeTraits({ spoon: 1 }) === undefined, "damaged points are cleaned");
-check(Object.keys(traitsOf({ ...built.player, level: 3 })).length === 0, "points of a higher level are not kept");
-check(reachOfWeapon(setTraits(who, { aim: 15 }, false, "pt").player) > reachOfWeapon(who) + 1, "a good aim reaches further");
+const built = setTraits(who, buildTraits(BUILDS[0], traitPoints(who)), false, "pt");
+check(traitPoints(who) === 17 * 3 && built.ok && traitsLeft(built.player) === 0 && perkSum(built.player, "speed") > 10 && perkSum(built.player, "crit") > 5, "three points for each level, and a ready style spends them all");
+check(!setTraits(who, { might: 50, speed: 5 }, false, "pt").ok && !setTraits(who, { might: 2 }, true, "pt").ok, "no more points than were earned, and not in a fight");
+check(TRAITS.length === 8 && TRAITS.every(({ id }) => setTraits(who, { [id]: 51 }, false, "pt").ok), "all of them may go into any one");
+check(sanitizeTraits({ might: 9999, spoon: 3, aim: -2 })?.might === 297 && sanitizeTraits({ spoon: 1 }) === undefined, "damaged points are cleaned");
+const bulky = setTraits(who, { life: 20, mana: 31 }, false, "pt").player;
+check(Math.abs(bulky.maxHp / who.maxHp - 1.16) < 0.02 && Math.abs(bulky.maxMana / who.maxMana - 1.31) < 0.02 && Math.abs(manaBase(bulky) - who.maxMana) < 1 && Math.abs(blowOn(bulky, 100) / blowOn(who, 100) - 1) < 0.01, "more health and mana, for the same blows and prices");
+const tough = setTraits(who, { grit: 51 }, false, "pt").player;
+check(blowOn(tough, 100) < blowOn(who, 100) * 0.76 && blowOn(tough, 100) > 0, "defence softens each blow");
+let poor = bulky;
+for (let i = 0; i < 6; i += 1) poor = applyXpLoss(poor, 0.4).player;
+check(poor.level < 12 && JSON.stringify(traitsOf(poor)) === JSON.stringify(traitsOf(bulky)) && traitPoints(poor) === 51 && setTraits(poor, { mana: 51 }, false, "pt").ok, "whoever falls and loses levels keeps every point, and may still move them", poor.level);
+const kept = sanitizeProgress(JSON.parse(JSON.stringify({ ...who.progress, traits: { might: 10, aim: 7 } })));
+check(kept.traits?.might === 30 && kept.traits.aim === 21 && kept.peak === 18 && JSON.stringify(sanitizeProgress(JSON.parse(JSON.stringify(kept))).traits) === JSON.stringify(kept.traits), "each point of the old days is worth three, once", kept.traits);
+check(reachOfWeapon(setTraits(who, { aim: 51 }, false, "pt").player) > reachOfWeapon(who) + 1, "a good aim reaches further");
 if (failed > 0) process.exit(1);

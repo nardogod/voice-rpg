@@ -1,3 +1,4 @@
+import { manaBase } from "../player/traits";
 import { useEffect, useState } from "react";
 import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
@@ -34,7 +35,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
         if (!art && slot > HEAL_SLOT) return null;
         if (!art && game.player.shape) return <span key={slot} className="art-slot is-shut"><kbd>{key}</kbd></span>;
         if (!art) return <span key={slot} className="art-slot is-shut"><kbd>{key}</kbd><small>{pt ? "Nível" : "Level"} {OPENS[PLACES[slot]]}</small></span>;
-        const cost = Math.max(1, Math.round(game.player.maxMana * PRICE[art.slot]));
+        const cost = Math.max(1, Math.round(manaBase(game.player) * PRICE[art.slot]));
         const rest = Math.max(0, (ready[art.id] ?? 0) - now);
         const pause = art.slot !== HEAL_SLOT && art.shape !== "self" ? Math.max(0, breath - now) : 0;
         const share = Math.max(rest / (art.wait * 1000), pause > rest ? pause / BREATH : 0);

@@ -5,6 +5,7 @@ import { dropRun, outsideOf } from "../adventure/crawl";
 import { spawnGravestone } from "./gravestone";
 import { applyUnequip, removeInventoryItem, slotForItem, wornItems } from "../helpers";
 import { vocationPools } from "../combat/stats";
+import { lifeMore, manaMore } from "./traits";
 import type { DeathDrop, DeathReport, GameState, Lang, MaterialId, PlayerState } from "../types";
 
 
@@ -22,8 +23,10 @@ export function totalXp(player: PlayerState): number {
   return xpToReachLevel(player.level) + player.xp;
 }
 
+/** Health and mana at a level, with what was put into them. */
 export function statsForLevel(player: PlayerState, level: number): { maxHp: number; maxMana: number; nextXp: number } {
-  return vocationPools(player, level);
+  const pools = vocationPools(player, level);
+  return { ...pools, maxHp: Math.round(pools.maxHp * lifeMore(player)), maxMana: Math.round(pools.maxMana * manaMore(player)) };
 }
 
 export function applyXpLoss(player: PlayerState, ratio = XP_LOSS_RATIO): { player: PlayerState; xpLost: number } {
@@ -35,6 +38,8 @@ export function applyXpLoss(player: PlayerState, ratio = XP_LOSS_RATIO): { playe
     remaining -= xpForLevel(level);
     level += 1;
   }
+  // What was put into the attributes stays as it was, whatever level is left.
+  player = { ...player, progress: { ...player.progress, peak: Math.max(player.level, player.progress?.peak ?? 0) } };
   const stats = statsForLevel(player, level);
   return {
     xpLost,

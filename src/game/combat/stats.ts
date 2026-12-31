@@ -1,3 +1,4 @@
+import { toughness } from "../player/traits";
 import { armInHand } from "./shieldArm";
 import { perkSum } from "../player/mastery";
 import { maxCap } from "../player/capacity";
@@ -175,6 +176,7 @@ export function incomingDamage(player: PlayerState, rawAtk: number): number {
   } else if (player.branch === "assassin") {
     dmg += 1;
   }
+  dmg = Math.max(1, Math.round(dmg / toughness(player)));
   const guard = perkSum(player, "guard");
   if (guard > 0) dmg = Math.max(1, Math.round(dmg * (1 - guard / 100)));
   if (player.shieldTurns > 0) {

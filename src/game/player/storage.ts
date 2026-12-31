@@ -413,7 +413,7 @@ function sanitizeProfile(raw: Partial<SavedProfile> | undefined): SavedProfile |
   const branch = migrateBranchId(vocation, raw.branch);
   const level = Math.max(1, Math.floor(Number(raw.level) || 1));
   const fresh = createInitialState(vocation, true, "pt", branch).player;
-  const stats = statsForLevel(fresh, level);
+  const stats = statsForLevel({ ...fresh, level, progress: sanitizeProgress(raw.progress) }, level);
   let inventory = Array.isArray(raw.inventory) ? raw.inventory : [];
   // Snipers became Assassins: they keep what they paid for and get a dagger to go with it.
   const wasSniper = (raw.branch as string) === "sniper";
@@ -646,7 +646,7 @@ function applyProfileToState(state: GameState, profile: SavedProfile, account: A
   const fallbackGold = profile.gold;
   const inventory = ensureBackpackCoins(savedInventory, fallbackGold);
   const restored = deserializeEquipment(profile.equipment, fresh.player.equipment);
-  const stats = statsForLevel({ ...fresh.player, vocation: profile.vocation }, profile.level);
+  const stats = statsForLevel({ ...fresh.player, vocation: profile.vocation, level: profile.level, progress: sanitizeProgress(profile.progress) }, profile.level);
   const depot = convertCoinStacks(deserializeInv(profile.depot));
   const restoredPlayer = unequipBerserkerShield({
     ...fresh.player,

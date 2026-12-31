@@ -38,7 +38,7 @@ check(Boolean(armOf(plain)) && unitOf(fresh) > unitOf(plain) * 1.15 && blowOn(pl
 // ---- the weight behind the shield
 const wall = { ...fresh, equipment: { ...fresh.equipment, weapon: null, shield: shieldFor(20) }, equippedWeapon: null, progress: { ...fresh.progress, arts: [0] } } as PlayerState;
 const thin = { ...wall, equipment: { ...wall.equipment, head: null, legs: null } } as PlayerState;
-const gritty = { ...wall, progress: { ...wall.progress, traits: { grit: 15 } } } as PlayerState;
+const gritty = { ...wall, progress: { ...wall.progress, traits: { grit: 45 } } } as PlayerState;
 const sword = { ...gritty, equipment: { ...gritty.equipment, weapon: fresh.equipment.weapon }, progress: { ...gritty.progress, arts: [2] } } as PlayerState;
 check(bulwark(wall) > bulwark(thin) && bulwark(wall) > 2 && bulwark(wall) < 8, "with the shield, defence is worth a little damage", [bulwark(thin), bulwark(wall)]);
 check(Math.abs(bulwark(gritty) - bulwark(wall) - 4.5) < 0.01 && bulwark(sword) === 0 && bulwark(hero("berserker", 20, ...dressedFor("berserker", 20))) === 0, "so is Grit, and only there", [bulwark(gritty), bulwark(sword)]);

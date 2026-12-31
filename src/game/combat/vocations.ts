@@ -24,7 +24,8 @@ import { fadeOverheal, healOver } from "./overheal";
 import { forgeLevel } from "../player/progress";
 import { perkSum, strikeSum } from "../player/mastery";
 import { magicSkillBonus } from "../player/skills";
-import { combatStats, vocationPools } from "./stats";
+import { statsForLevel } from "../player/death";
+import { combatStats } from "./stats";
 import { ensureGuardianClub, stashWorn, unequipIllegalWeapon } from "./weapons";
 
 export const POISON_DAMAGE = 3;
@@ -669,7 +670,7 @@ export function combatEffectBadges(state: GameState, lang: Lang): string[] {
 
 export function applyClassLoadout(player: PlayerState, vocation: VocationId, branch: BranchId): PlayerState {
   const branchDef = BRANCHES[branch];
-  const pools = vocationPools({ ...player, vocation, branch, level: player.level });
+  const pools = statsForLevel({ ...player, vocation, branch }, player.level);
   let next: PlayerState = {
     ...player,
     vocation,

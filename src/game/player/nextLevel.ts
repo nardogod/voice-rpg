@@ -4,7 +4,8 @@ import { BLOCK_MOST, BLOCK_STEP, TAUGHT, blockChance, blowOn, foeHide, handOf, h
 import { artFor, knowsArt, trailOf } from "../battle/state";
 import { holdOf } from "../battle/ways";
 import { armInHand } from "../combat/shieldArm";
-import { combatStats, vocationPools } from "../combat/stats";
+import { combatStats } from "../combat/stats";
+import { statsForLevel } from "./death";
 import { xpForLevel } from "../content/config";
 import { trainCalling } from "./calling";
 import type { Lang, PlayerState, SkillId } from "../types";
@@ -15,7 +16,7 @@ export interface Step { id: string; label: string; now: string; then: string }
 
 const raised = (player: PlayerState, what: SkillId | "level"): PlayerState => {
   if (what !== "level") return { ...player, skills: { ...player.skills, [what]: { level: player.skills[what].level + 1, tries: 0 } } };
-  const [now, then] = [vocationPools(player), vocationPools(player, player.level + 1)];
+  const [now, then] = [statsForLevel(player, player.level), statsForLevel(player, player.level + 1)];
   // The experience that is missing teaches the trail in use as well.
   return { ...trainCalling(player, Math.max(0, xpForLevel(player.level) - player.xp)), level: player.level + 1, maxHp: player.maxHp + then.maxHp - now.maxHp, maxMana: player.maxMana + then.maxMana - now.maxMana };
 };

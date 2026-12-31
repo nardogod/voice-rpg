@@ -1,3 +1,4 @@
+import { manaBase } from "../player/traits";
 import { useState } from "react";
 import { SpellIcon } from "../art/spellIcons";
 import { FORMS } from "../battle/arts";
@@ -16,7 +17,7 @@ const rows = (list: Row[], now: number): Buff[] => list.flatMap(([id, until, ico
 /** Everything working on the character right now, with the seconds left. */
 export function buffsOf(game: GameState, now = Date.now()): Buff[] {
   const { buffs: b, curses: c, dot, form, veil, blade } = battleOf(game);
-  const cost = (keep: number) => Math.max(1, Math.round(game.player.maxMana * keepOf(game.player, keep)));
+  const cost = (keep: number) => Math.max(1, Math.round(manaBase(game.player) * keepOf(game.player, keep)));
   const light = game.player.light;
   return [
     ...rows([

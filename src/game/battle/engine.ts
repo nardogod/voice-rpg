@@ -16,6 +16,7 @@ import { isCityZone, isWalkable, potionGives, potionWait, quickPotion, removeInv
 import { perkSum } from "../player/mastery";
 import { withBestiaryBonus } from "../player/progress";
 import { stepMs } from "../player/pace";
+import { critMore, focusOf, manaBase, traitReach } from "../player/traits";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { FORMS, ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type FormId, type GiftKind } from "./arts";
 import { keenOf, GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf, beastUnit } from "./might";
@@ -112,7 +113,7 @@ type Spot = { x: number; y: number };
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 const angleOf = (from: Spot, to: Spot) => Math.atan2(to.x - from.x, to.y - from.y);
 const turnOf = (from: Spot, to: Spot): Direction => (Math.abs(to.x - from.x) > Math.abs(to.y - from.y) ? (to.x > from.x ? "east" : "west") : to.y > from.y ? "south" : "north");
-export const reachOfWeapon = (player: PlayerState): number => { const reach = armOf(player)?.range ?? 1; return reach > 1 ? Math.min(7, reach + 1.5) + (wayOf(player)?.id === "focus" ? 1 : 0) + perkSum(player, "reach") : 1.5; };
+export const reachOfWeapon = (player: PlayerState): number => { const reach = armOf(player)?.range ?? 1; return reach > 1 ? Math.min(7, reach + 1.5) + (wayOf(player)?.id === "focus" ? 1 : 0) + perkSum(player, "reach") + traitReach(player) : 1.5; };
 /** How far a spell goes from the character; what falls from the sky goes far whatever its size. */
 export const spanOf = (art: Art): number => (art.shape === "rain" || art.fx.aim ? 7.5 : art.reach);
 export const needsFoe = (art: Art): boolean => ["one", "cone", "line", "rain", "chain", "rush"].includes(art.shape) || Boolean(art.fx.aim);
@@ -334,7 +335,7 @@ class Round {
   // ---- mana that works by itself: the shield of the curse mages, the beasts and the forms
   drink(share: number): void { const { p } = this; const much = Math.floor(p.maxMana * share + this.env.random()); if (much > 0 && p.mana < p.maxMana) this.hero({ mana: Math.min(p.maxMana, p.mana + much) }); }
   /** Pays a share of the whole mana, or says that it is not there. */
-  pay(share: number): boolean { const much = Math.floor(this.p.maxMana * share + this.env.random()); if (much > this.p.mana) return false; if (much > 0) this.hero({ mana: this.p.mana - much }); return true; }
+  pay(share: number): boolean { const much = Math.floor(manaBase(this.p) * share + this.env.random()); if (much > this.p.mana) return false; if (much > 0) this.hero({ mana: this.p.mana - much }); return true; }
   /** Back in one's own body: the spell that changed it is ready again some time from now. */
   shed(): void {
     const { form } = this.b;
@@ -429,7 +430,7 @@ class Round {
     if (own && raw > 0) this.ambush();
     // A spell may find the weak spot as well, though less often than the hand.
     const crit = own && raw > 0 && this.env.random() * 100 < (gift("crit") + keenOf(p) + (this.peak && p.branch === "assassin" ? 25 : 0)) * 0.6;
-    raw *= (1 + extra / 100) * (fx.kin ? 1 + KIN * b.pets.length : 1) * (own ? this.wayGives(monster, true) : 1) * (crit ? CRIT : 1);
+    raw *= (1 + extra / 100) * (fx.kin ? 1 + KIN * b.pets.length : 1) * (own ? this.wayGives(monster, true) : 1) * (crit ? CRIT + critMore(p) : 1);
     if (!own && this.peak && p.branch === "naturalist") raw *= 1.25;
     if (!own) raw *= PET_WORK * (this.way === "pack" ? (0.86 + 0.07 * b.pets.length) * (this.hot ? 1.4 : 1) : this.way === "souls" ? 0.9 * (1 + this.marks() * 0.06) : 1);
     const held = 1 + gift("hold") / 100;
@@ -659,7 +660,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   const chained = way === "combo" && art.power > 0 && !gift;
   const fresh = chained && r.marks() > 0 && r.b.way?.last !== artId;
   const ends = fresh && r.marks() >= 3;
-  const cost = full && way === "rhythm" ? 0 : Math.max(1, Math.round(player.maxMana * PRICE[art.slot]));
+  const cost = full && way === "rhythm" ? 0 : Math.max(1, Math.round(manaBase(player) * PRICE[art.slot]));
   if (player.mana < cost) return refuse(prev, `Falta mana para ${art.name}: ${cost} MP.`, `Not enough mana for ${art.name}: ${cost} MP.`, env.lang);
   const { fx } = art;
   let foe = r.get(prev.activeMonsterUid);
@@ -694,7 +695,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   else if (chained) { if (!fresh && r.b.way) r.b.way.n = 0; r.mark(1, 7000, 3); r.b.way = { ...r.b.way!, last: artId }; }
   // Out of nowhere, or from behind: the ambush is ready at once.
   if (way === "shade" && (fx.hide || fx.behind || fx.next)) r.b.way = undefined;
-  r.b.ready[artId] = now + art.wait * 1000 * (full && way === "rhythm" ? 0.5 : 1) * (1 - Math.min(20, perkSum(player, "quick")) / 100);
+  r.b.ready[artId] = now + art.wait * 1000 * (full && way === "rhythm" ? 0.5 : 1) * (1 - Math.min(20, perkSum(player, "quick")) / 100) / focusOf(player);
   // An echo: the spell comes back at once, and its mana with it. The great ones of forty seconds and more only save the mana.
   const echo = perkSum(player, "echo");
   const echoes = echo > 0 && env.random() * 100 < echo;
@@ -1082,7 +1083,7 @@ function plainBlow(r: Round, uid: string, m: MapMonster, dry: boolean): void {
   // Every third bite of a beast is one of its own.
   b.bites = form?.third ? ((b.bites ?? 0) + 1) % 3 : 0;
   const third = form?.third && b.bites === 0 ? form.third : null;
-  const raw = (third === "pounce" ? 2 : 1) * handOf(p, r.env.random(), Boolean(form)) * (dry ? SPARK : 1) * (TURN / 1800) * grip.blow * (near ? grip.shy ?? 1 : 1) * (crit ? CRIT : 1) * r.wayGives(m, false)
+  const raw = (third === "pounce" ? 2 : 1) * handOf(p, r.env.random(), Boolean(form)) * (dry ? SPARK : 1) * (TURN / 1800) * grip.blow * (near ? grip.shy ?? 1 : 1) * (crit ? CRIT + critMore(p) : 1) * r.wayGives(m, false)
     * r.force * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? (r.alone ? 1.1 : 1.2) : 1) * swingForce(p) * (form ? form.gives * form.bite : 1) * (guarding(p) ? GUARD_GIVES : 1)
     * (1 + (perkSum(p, "basic") + (form ? perkSum(p, "form") : 0) + (p.hp < p.maxHp * 0.4 ? perkSum(p, "fury") : 0) + (m.hp < m.maxHp * 0.35 ? perkSum(p, "hunt") : 0)) / 100);
   const element = armOf(p)?.element ?? "physical";

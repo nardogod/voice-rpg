@@ -1,3 +1,4 @@
+import { manaBase } from "../player/traits";
 import { goldFromStacks } from "../player/coins";
 import { hasBook, trailRecipe } from "../player/scribe";
 import { callingLevel, forceOf, standing } from "../player/calling";
@@ -121,7 +122,7 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
               <ArtIcon id={art.id} size={44} />
               <span>
                 <strong><kbd>{i + 1}</kbd> {art.name}{base.slot === 3 || base.slot === 7 ? <b className="art-grand">{pt ? "suprema" : "ultimate"}</b> : null}</strong>
-                <em>{shut ? `${pt ? "Abre com maestria" : "Opens at mastery"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(player.maxMana * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
+                <em>{shut ? `${pt ? "Abre com maestria" : "Opens at mastery"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(manaBase(player) * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
                 <span>{textOf(art, lang)}</span>
                 {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
                 {book && !made ? <button type="button" className="btn btn-primary btn-compact" data-testid={`read-${base.id}`} disabled={fighting} onClick={() => onRead(book.name)}>{pt ? "Ler o livro e aprender" : "Read the book and learn"}</button> : null}

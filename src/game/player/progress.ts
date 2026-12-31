@@ -5,7 +5,7 @@ import { advanceDaily, dailyPay, dailyText, sanitizeDaily } from "./daily";
 import { DEPTHS, LORDS } from "../content/depths";
 import { ARTS, MAX_RANK, specialOf } from "../battle/arts";
 import { sanitizeSpells } from "../battle/practice";
-import { sanitizeTraits } from "./traits";
+import { savedTraits } from "./traits";
 import { sanitizeAwake } from "./awaken";
 import { sanitizeGround } from "./ground";
 import { REALM_BEASTS, REALM_IDS } from "../content/realms";
@@ -302,7 +302,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...sanitizeStory(source),
     ...(sanitizePortal(source.portal) ? { portal: sanitizePortal(source.portal)! } : {}),
     ...(sanitizeAwake(source.awake) ? { awake: sanitizeAwake(source.awake) } : {}),
-    ...(sanitizeTraits(source.traits) ? { traits: sanitizeTraits(source.traits) } : {}),
+    ...savedTraits(source),
     ...(sanitizeGround(source.ground).length > 0 ? { ground: sanitizeGround(source.ground) } : {}),
     ...(["mirage", "greyport", "lastport", "homeport", ...REALM_IDS.map((id) => `${id}_port`)].includes(source.home ?? "") ? { home: source.home } : {}),
     ...(source.viaAt ? { viaAt: count(source.viaAt, Date.now()) } : {}),

@@ -696,6 +696,8 @@ export interface ProgressState {
   perks?: Record<string, number>;
   /** Points of the character itself (player/traits.ts). */
   traits?: Traits;
+  /** The highest level ever reached: the points of the attributes are earned by it, and a fall takes none away. */
+  peak?: number;
   /** What was chosen at each awakening, by its level (player/awaken.ts). */
   awake?: Partial<Record<string, number>>;
   /** When the spell home was last cast. */

@@ -1,6 +1,6 @@
 import { armInHand } from "../combat/shieldArm";
 import { shieldTrail } from "../combat/shieldArm";
-import { traitsOf } from "../player/traits";
+import { lifeMore, toughness, traitsOf } from "../player/traits";
 import { combatStats, gearResist, gearStats, spellPowerBonus } from "../combat/stats";
 import { distanceSkillBonus, magicSkillBonus, meleeSkillBonus, skillCounted } from "../player/skills";
 import { forgeLevel } from "../player/progress";
@@ -42,7 +42,7 @@ const WARDROBE: Record<BranchId, number[]> = { guardian: PLATE, berserker: LEATH
 const BARE = [1.15, 1.3, 1.6, 1.75, 1.85, 1.9, 2, 2.1, 2.2, 2.2, 2.2, 2.2, 2.2];
 /** What is left of a blow for the gear: 1 for somebody dressed for the level, more for whoever is behind, less for finer pieces. */
 const coat = (branch: BranchId, def: number, level: number): number => between(BARE, level) ** Math.max(-0.5, 1 - def / between(WARDROBE[branch], level));
-const hardened = (player: PlayerState): number => 1 - Math.min(40, perkSum(player, "guard") * 1.6) / 100;
+const hardened = (player: PlayerState): number => (1 - Math.min(40, perkSum(player, "guard") * 1.6) / 100) / toughness(player);
 export const armourOf = (player: PlayerState): number => coat(player.branch, gearStats(player).def, player.level) * hardened(player);
 /** What a level makes of the blow of a monster, for somebody of this calling and trail with this much defence. */
 const weights = new Map<string, number>();
@@ -155,7 +155,7 @@ function workAt(player: PlayerState, weapon: ItemDef | null | undefined, strengt
 }
 const strengthOf = (player: PlayerState, weapon: ItemDef | null | undefined): number => spellPowerBonus(player, weapon ?? null) + ((weapon?.minDmg ?? 1) + (weapon?.maxDmg ?? 3)) / 2;
 /** Of each point of Grit, for who strikes with the shield, in percent. */
-export const GRIT_STRIKES = 0.3;
+export const GRIT_STRIKES = 0.1;
 /** Weight behind the shield: a little more damage for all the defence there is, and for Grit. In percent, and never much: this trail is there to hold. */
 export const bulwark = (player: PlayerState): number => (shieldTrail(player) && player.equipment?.shield ? Math.sqrt(combatStats(player).def) * 0.42 + (traitsOf(player).grit ?? 0) * GRIT_STRIKES : 0);
 /** What does not hang on the level: the way of the trail, the calling and its masteries. */
@@ -220,5 +220,5 @@ export const usualBlow = (level: number): number => between(BLOW, level);
 export function blowOn(player: PlayerState, attack: number, element?: DamageElement): number {
   const held = element ? 1 - gearResist(player, element) / 100 : 1;
   // The other side of the same promise: in the same gear, nobody bears less for having gone up a level.
-  return Math.max(1, player.maxHp ** 0.65 * weighed(player, attack) * hardened(player) * held * TOUGH[player.branch]);
+  return Math.max(1, (player.maxHp / lifeMore(player)) ** 0.65 * weighed(player, attack) * hardened(player) * held * TOUGH[player.branch]);
 }

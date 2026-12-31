@@ -5,10 +5,17 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-31-shield-grows",
+    id: "2026-12-31-attributes",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
-    title: { pt: "Escudo de Mana novo e Eclipse invisível", en: "A new Mana Shield, and an unseen Eclipse" },
+    title: { pt: "Oito atributos sem limite, e a Maldição nova", en: "Eight attributes with no limit, and a new Curse" },
     groups: [
+      {
+        title: { pt: "Atributos", en: "Attributes" },
+        lines: {
+          pt: ["Agora são oito: Força, Agilidade, Precisão, Magia, Concentração, Mana, Vitalidade e Defesa.", "Cada nível dá 3 pontos, e não mais 1. Nenhum atributo tem limite: se quiser tudo em Mana, pode.", "Quem já tinha pontos ficou com o triplo em cada lugar. Confira em Habilidades (K), Atributos.", "Morrer não mexe mais nos atributos. Antes, quem perdia um nível podia ficar sem o efeito de todos eles.", "Estilos prontos novos: Varinha ligeira e Poço de mana."],
+          en: ["There are eight now: Strength, Agility, Precision, Magic, Focus, Mana, Vitality and Defence.", "Each level gives 3 points, and no longer 1. No attribute has a limit: everything in Mana, if you like.", "Whoever had points has three times as many in each place. Look in Skills (K), Attributes.", "Dying no longer touches the attributes. Before, losing a level could take away the effect of them all.", "New ready styles: Quick wand and Well of mana."],
+        },
+      },
       {
         title: { pt: "Maldição", en: "Curse" },
         lines: {

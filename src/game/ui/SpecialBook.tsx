@@ -1,3 +1,4 @@
+import { manaBase } from "../player/traits";
 import type { ReactNode } from "react";
 import { ARTS, FORGED_SLOT, LEGEND_SLOT, PRICE, SOLD_SLOT, SPECIALS, textOf, variantOf, type Special } from "../battle/arts";
 import { shapeName } from "../battle/look";
@@ -32,7 +33,7 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial, onRe
         <ArtIcon id={art.id} size={44} />
         <span>
           <strong>{art.name}</strong>
-          <em>{pt ? "Nível" : "Level"} {level} · {shapeName(art, lang)} · {Math.round(player.maxMana * PRICE[art.slot])} MP · {art.wait} s</em>
+          <em>{pt ? "Nível" : "Level"} {level} · {shapeName(art, lang)} · {Math.round(manaBase(player) * PRICE[art.slot])} MP · {art.wait} s</em>
           <span>{textOf(art, lang)}</span>
           {mine ? (
             <span className="art-rank">

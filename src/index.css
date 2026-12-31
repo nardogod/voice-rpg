@@ -2775,6 +2775,7 @@ input {
 .trait strong b { color: var(--gold); }
 .trait small { color: var(--text-secondary); }
 .trait > .btn { flex: none; min-width: 38px; min-height: 38px; font-size: 18px; }
+.trait > .trait-ten { font-size: 13px; padding: 0 6px; }
 
 /* ---- a rare find, what is almost done, the pace of the hunt, titles and the great ones */
 .wonder-card { --tint: #7ab8ff; position: fixed; z-index: 36; top: 128px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: min(420px, 92vw); padding: 10px 16px; font: inherit; color: var(--text); text-align: left; background: #14181f; border: 1px solid var(--tint); border-radius: 10px; box-shadow: 0 0 26px color-mix(in srgb, var(--tint) 45%, transparent); cursor: pointer; animation: wonder-in 380ms cubic-bezier(0.2, 1.5, 0.4, 1); }
