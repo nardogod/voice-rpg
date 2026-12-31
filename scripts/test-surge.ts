@@ -1,6 +1,6 @@
 import { hero } from "./balance-sim.ts";
 import { FIELD, dressedFor } from "./battle-sim.ts";
-import { aimAt, cast, pulse, raiseVeil, unleash, keepOf, FORM_KEEP, VEIL_HITS, type Env, type Happening } from "../src/game/battle/engine.ts";
+import { aimAt, cast, pulse, raiseVeil, unleash, keepOf, FORM_KEEP, veilHits, type Env, type Happening } from "../src/game/battle/engine.ts";
 import { battleOf, blessingsOf, fresh } from "../src/game/battle/state.ts";
 import { armOf, unitOf } from "../src/game/battle/might.ts";
 import { SURGES, SURGE_FORCE, SURGE_QUESTS, SURGE_SECONDS, echoFor, surgeDegree, surgeQuestId } from "../src/game/content/surges.ts";
@@ -89,17 +89,18 @@ check(barEntries(scene("curse", 0, 12, []).player).includes("tool:surge") && !ba
   const calm = awake(scene("curse", 0, 30, ring));
   const hardy = { ...calm, player: { ...calm.player, hp: 9e5, maxHp: 9e5, progress: { ...calm.player.progress, autoMana: false } } } as GameState;
   const up = raiseVeil(hardy, 1000, env);
-  check(up.ok && battleOf(up.state).veil === VEIL_HITS && !battleOf(run(hardy, 1000, 1200).s).veil && !raiseVeil(scene("elemental", 0, 30, []), 1000, env).ok, "the Curse mage alone has the shield, and raises it by hand");
+  check(up.ok && battleOf(up.state).veil === veilHits(30) && !battleOf(run(hardy, 1000, 1200).s).veil && !raiseVeil(scene("elemental", 0, 30, []), 1000, env).ok, "the Curse mage alone has the shield, and raises it by hand");
   check(up.state.player.mana === hardy.player.mana, "it asks for no mana");
   let s = up.state, kept = true, spent = 0;
   for (let t = 1000; t < 19_000 && !spent; t += 100) { s = pulse(s, t, env).state; if (battleOf(s).veil) kept &&= s.player.hp === 9e5; else spent = t; }
-  check(kept && spent > 0, "five blows do nothing", [spent, s.player.hp]);
+  check([1, 4, 5, 9, 10, 30, 100].map(veilHits).join() === "5,5,6,6,7,11,25", "one blow more for every five levels");
+  check(kept && spent > 0, "what it holds does nothing", [spent, s.player.hp]);
   const later = run(s, spent + 100, 6000).s;
   check(later.player.hp < 9e5, "and the next ones hurt");
-  check(!raiseVeil(later, 20_900, env).ok && battleOf(raiseVeil(later, 21_000, env).state).veil === VEIL_HITS, "it is ready 20 seconds after it was cast");
+  check(!raiseVeil(later, 20_900, env).ok && battleOf(raiseVeil(later, 21_000, env).state).veil === veilHits(30), "it is ready 20 seconds after it was cast");
   const sick = { ...up.state, monsters: [], battle: { ...battleOf(up.state), foes: {}, dot: { until: 5000, next: 1500, each: 50, color: "#a8e05a" } } } as GameState;
   const after = pulse(sick, 1600, env).state;
-  check(after.player.hp < 9e5 && battleOf(after).veil === VEIL_HITS, "poison goes through it, and takes no charge", [after.player.hp, battleOf(after).veil]);
+  check(after.player.hp < 9e5 && battleOf(after).veil === veilHits(30), "poison goes through it, and takes no charge", [after.player.hp, battleOf(after).veil]);
 }
 
 // ---- unseen

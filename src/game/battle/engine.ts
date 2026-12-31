@@ -85,8 +85,9 @@ const PUP = "naturalist_42";
 const YOUNG = 0.6;
 /** Of plague on one monster, what each one does in a second, and how much more for every other monster that has it. */
 const CHARGES = 4, CHARGE = 0.19, CONTAGION = 0.42;
-/** The Mana Shield: how many blows it stops, whole, and the wait from one cast to the next. It asks for no mana. */
-export const VEIL_HITS = 5, VEIL_REST = 20_000;
+/** The Mana Shield: how many blows it stops, whole, at first; one more for every five levels; and the wait from one cast to the next. It asks for no mana. */
+export const VEIL_HITS = 5, VEIL_EACH = 5, VEIL_REST = 20_000;
+export const veilHits = (level: number): number => VEIL_HITS + Math.floor(level / VEIL_EACH);
 /** Of the ten seconds unseen, the ones in which a boss already sees again. */
 const BOSS_LOST = 6000;
 /** A share of the mana for each second in another body, and for each bite of an ally. */
@@ -1001,11 +1002,11 @@ export function raiseVeil(prev: GameState, now: number, env: Env): Cast {
   const wait = Math.ceil(((battleOf(prev).veilRest ?? 0) - now) / 1000);
   if (wait > 0) return refuse(prev, `Escudo de Mana: espere ${wait} s.`, `Mana Shield: wait ${wait} s.`, env.lang);
   const r = new Round(prev, now, env);
-  r.b.veil = VEIL_HITS;
+  r.b.veil = veilHits(player.level);
   r.b.veilRest = now + VEIL_REST;
   r.tell({ kind: "burst", x: player.x, y: player.y, element: "energy", color: "#7ab8ff", size: 2 });
   r.tell({ kind: "sound", what: "cast" });
-  r.tell({ kind: "log", tone: "combat", text: pt ? `Escudo de Mana: os próximos ${VEIL_HITS} golpes não machucam você.` : `Mana Shield: the next ${VEIL_HITS} blows do not hurt you.` });
+  r.tell({ kind: "log", tone: "combat", text: pt ? `Escudo de Mana: os próximos ${veilHits(player.level)} golpes não machucam você.` : `Mana Shield: the next ${veilHits(player.level)} blows do not hurt you.` });
   return { ...done(r), ok: true };
 }
 /** Exeta Res: how far it is heard, for how long it holds them, its rest and its price. */
@@ -1057,7 +1058,7 @@ export function unleash(prev: GameState, now: number, env: Env): Cast {
   r.b.buffs.surge = now + SURGE_SECONDS[degree] * 1000;
   r.b.curses = {};
   r.b.dot = undefined;
-  if (player.branch === "curse") r.b.veil = VEIL_HITS;
+  if (player.branch === "curse") r.b.veil = veilHits(player.level);
   r.number(player, `${name[env.lang]}!`, color);
   r.tell({ kind: "ground", shape: "around", x: player.x, y: player.y, reach: 3.2, angle: 0, color, ms: 420 });
   r.tell({ kind: "burst", x: player.x, y: player.y, element: "holy", color, size: 3 });
