@@ -93,7 +93,7 @@ check(barEntries(scene("curse", 0, 12, []).player).includes("tool:surge") && !ba
   check(up.state.player.mana === hardy.player.mana, "it asks for no mana");
   let s = up.state, kept = true, spent = 0;
   for (let t = 1000; t < 19_000 && !spent; t += 100) { s = pulse(s, t, env).state; if (battleOf(s).veil) kept &&= s.player.hp === 9e5; else spent = t; }
-  check([1, 4, 5, 9, 10, 30, 100].map(veilHits).join() === "5,5,6,6,7,11,25", "one blow more for every five levels");
+  check([1, 32, 33, 66, 98, 99, 100].map(veilHits).join() === "5,5,6,7,7,8,8", "from five blows to eight at the last levels");
   check(kept && spent > 0, "what it holds does nothing", [spent, s.player.hp]);
   const later = run(s, spent + 100, 6000).s;
   check(later.player.hp < 9e5, "and the next ones hurt");

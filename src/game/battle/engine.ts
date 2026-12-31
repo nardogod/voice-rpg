@@ -86,9 +86,9 @@ const PUP = "naturalist_42";
 const YOUNG = 0.6;
 /** Of plague on one monster, what each one does in a second, and how much more for every other monster that has it. */
 const CHARGES = 4, CHARGE = 0.19, CONTAGION = 0.42;
-/** The Mana Shield: how many blows it stops, whole, at first; one more for every five levels; and the wait from one cast to the next. It asks for no mana. */
-export const VEIL_HITS = 5, VEIL_EACH = 5, VEIL_REST = 20_000;
-export const veilHits = (level: number): number => VEIL_HITS + Math.floor(level / VEIL_EACH);
+/** The Mana Shield: how many blows it stops, whole, at first and at level 100, one more at a time (levels 33, 66 and 99); and the wait from one cast to the next. It asks for no mana. */
+export const VEIL_HITS = 5, VEIL_MOST = 8, VEIL_EACH = 33, VEIL_REST = 20_000;
+export const veilHits = (level: number): number => Math.min(VEIL_MOST, VEIL_HITS + Math.floor(level / VEIL_EACH));
 /** Of the ten seconds unseen, the ones in which a boss already sees again. */
 const BOSS_LOST = 6000;
 /** A share of the mana for each second in another body, and for each bite of an ally. */

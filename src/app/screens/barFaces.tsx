@@ -11,7 +11,7 @@ import { ArtIcon, SkillIcon, SpellIcon } from "../../game/art/spellIcons";
 import { ItemIcon } from "../../game/art/icons";
 import { unlockAudio } from "../../game/audio/sfx";
 import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE, giftOf, giftText, type Art } from "../../game/battle/arts";
-import { BREATH, VEIL_EACH, veilHits, VEIL_REST } from "../../game/battle/engine";
+import { BREATH, VEIL_EACH, VEIL_MOST, veilHits, VEIL_REST } from "../../game/battle/engine";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../../game/content/surges";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
@@ -98,7 +98,7 @@ export function useFaces(app: App) {
         const rest = Math.max(0, (battleOf(game).veilRest ?? 0) - now);
         const left = Number(battleOf(game).veil ?? 0);
         return { name: pt ? "Escudo de Mana" : "Mana Shield", icon: <SpellIcon spellId="ward" size={36} />, kind: "guard", on: left > 0, note: left > 0 ? String(left) : "", count: left > 0, share: rest / VEIL_REST, rest,
-          hint: [pt ? `Só o mago da Maldição tem. Os próximos ${veilHits(player.level)} golpes não machucam você, por mais fortes que sejam.` : `The Curse mage alone has it. The next ${veilHits(player.level)} blows do not hurt you, however strong.`, pt ? `Cresce 1 golpe a cada ${VEIL_EACH} níveis.` : `Grows by 1 blow every ${VEIL_EACH} levels.`, pt ? "Não gasta mana. Veneno e fogo que já estão em você passam por ele." : "It costs no mana. Poison and fire already in you go through it.", `${pt ? "Espera" : "Wait"}: ${VEIL_REST / 1000} s`], use: () => { unlockAudio(); runAction({ type: "veil" }); } };
+          hint: [pt ? `Só o mago da Maldição tem. Os próximos ${veilHits(player.level)} golpes não machucam você, por mais fortes que sejam.` : `The Curse mage alone has it. The next ${veilHits(player.level)} blows do not hurt you, however strong.`, pt ? `Cresce 1 golpe a cada ${VEIL_EACH} níveis, até ${VEIL_MOST}.` : `Grows by 1 blow every ${VEIL_EACH} levels, up to ${VEIL_MOST}.`, pt ? "Não gasta mana. Veneno e fogo que já estão em você passam por ele." : "It costs no mana. Poison and fire already in you go through it.", `${pt ? "Espera" : "Wait"}: ${VEIL_REST / 1000} s`], use: () => { unlockAudio(); runAction({ type: "veil" }); } };
       }
       if (id === "surge") {
         const { name, does, icon } = SURGES[player.branch];
