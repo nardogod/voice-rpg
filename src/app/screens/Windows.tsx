@@ -107,6 +107,7 @@ export function Windows({ app }: { app: App }) {
           notice={skillsNotice}
           onTab={openSkills}
           onClose={closeSkills}
+          onWear={(slot, what, pick) => setSkillsNotice(runAction({ type: "choose_wear", slot, what, pick }))}
           onPerk={(mastery, tier, pick) => setSkillsNotice(runAction({ type: "choose_perk", mastery, tier, pick }))}
           onAwaken={(level, pick) => setSkillsNotice(runAction({ type: "awaken", level, pick }))}
           onTraits={(traits) => setSkillsNotice(runAction({ type: "traits", traits }))}

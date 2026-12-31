@@ -1,3 +1,5 @@
+import { openWear } from "../player/pieces";
+import type { WearSlot } from "../battle/pieces";
 import { armInHand } from "../combat/shieldArm";
 import { TraitsTab } from "./TraitsTab";
 import { awakeLeft } from "../player/awaken";
@@ -67,7 +69,7 @@ export function SkillsWindow({
   onLearn,
   fighting,
   onArts, onSpecial, onEvolve, onRead,
-  onPerk, onTraits, onAwaken,
+  onPerk, onWear, onTraits, onAwaken,
   focus,
 }: {
   focus?: string | null;
@@ -86,6 +88,7 @@ export function SkillsWindow({
   onSpecial: (id: string, how: "buy" | "wear" | "write") => void;
   onTraits: (traits: Traits) => void;
   onAwaken: (level: number, pick: number) => void;
+  onWear: (slot: WearSlot, what: "power" | "gift", pick: number) => void;
   onPerk: (id: MasteryId, tier: number, pick: 0 | 1) => void;
 }) {
   const pt = lang === "pt";
@@ -234,14 +237,14 @@ export function SkillsWindow({
           </button>
           <button type="button" className={tab === "mastery" ? "btn btn-primary" : "btn"} data-testid="tab-mastery" onClick={() => onTab("mastery")}>
             {pt ? "Maestrias" : "Masteries"}
-            {openPerks(player) > 0 ? <b className="tab-count">{openPerks(player)}</b> : null}
+            {openPerks(player) + openWear(player) > 0 ? <b className="tab-count">{openPerks(player) + openWear(player)}</b> : null}
           </button>
           <button type="button" className={tab === "spells" ? "btn btn-primary" : "btn"} onClick={() => onTab("spells")}>
             {pt ? "Magias" : "Spells"}
           </button>
         </div>
         {notice ? <div className="journey-notice">{notice}</div> : null}
-        <div className="journey-list">{tab === "skills" ? skills() : tab === "traits" ? <TraitsTab player={player} lang={lang} fighting={fighting} onSet={onTraits} onAwaken={onAwaken} /> : tab === "mastery" ? <MasteryBoard key={focus ?? ""} focus={focus} player={player} lang={lang} onPick={onPerk} /> : spells()}</div>
+        <div className="journey-list">{tab === "skills" ? skills() : tab === "traits" ? <TraitsTab player={player} lang={lang} fighting={fighting} onSet={onTraits} onAwaken={onAwaken} /> : tab === "mastery" ? <MasteryBoard onWear={onWear} key={focus ?? ""} focus={focus} player={player} lang={lang} onPick={onPerk} /> : spells()}</div>
       </div>
     </div>
   );

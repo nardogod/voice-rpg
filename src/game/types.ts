@@ -595,6 +595,8 @@ export interface CombatEffects {
 }
 
 /** Long-term goals of one character. See progress.ts. */
+/** One place on the body: its experience, the power picked for each make, and the gift. */
+export interface WearNote { xp: number; picks?: Partial<Record<"plate" | "leather" | "cloth", number>>; gift?: number }
 export interface ProgressState {
   kills: Record<string, number>;
   /** The crafting bag: carried, and lost on death. */
@@ -649,6 +651,8 @@ export interface ProgressState {
   marks?: { spent: number; seals: number };
   /** Spells of the second degree (battle/ascend.ts). */
   two?: string[];
+  /** What helmet, legs and boots have learned, and what was chosen for each (player/pieces.ts). */
+  wear?: Partial<Record<"head" | "legs" | "boots", WearNote>>;
   /** Pieces of torn map, the buried chest the riddle speaks of, the last one dug up and how many in all. */
   pieces?: number;
   riddle?: string;
@@ -1032,6 +1036,7 @@ export type GameAction =
   | { type: "follow"; quest: string | null; quiet?: boolean }
   | { type: "title"; id: string }
   | { type: "choose_perk"; mastery: MasteryId; tier: number; pick: 0 | 1 }
+  | { type: "choose_wear"; slot: "head" | "legs" | "boots"; what: "power" | "gift"; pick: number }
   | { type: "bundle"; material: MaterialId; open?: boolean }
   | { type: "crawl_seal" }
   /** A monster of the group fell to somebody else. */

@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { scene, setPicture } from "../look";
 import { mouseSpot } from "../pointer";
 import { renderDeep, renderWorld } from "../../game/art/render";
-import { specials } from "../../game/battle/state";
+import { wearArts } from "../../game/battle/state";
 import { barHand, barOf, keyName, spokenKit } from "../../game/player/hotbar";
 import { choose, chosen, nextFriend } from "../../game/online/chosen";
 import { npcNear } from "../../game/adventure/story";
@@ -45,8 +45,9 @@ export function useControls(app: State & Actions & Walking & Windows) {
         const pressed = keyName(e) ?? "";
         const slot = keys.includes(pressed) ? keys.indexOf(pressed) : keys.indexOf(pressed.replace("shift+", ""));
         if (slot >= 0 && barHand.press) { e.preventDefault(); return barHand.press(slot, true); }
-        const rare = ["z", "x", "n"].indexOf(e.key.toLowerCase());
-        const art = rare >= 0 ? specials(player)[rare] : spokenKit(player)[Number(e.key) - 1];
+        // Helmet, legs and boots.
+        const piece = ["z", "x", "n"].indexOf(e.key.toLowerCase());
+        const art = piece >= 0 ? wearArts(player)[piece] : spokenKit(player)[Number(e.key) - 1];
         if (art) return void runAction({ type: "art", id: art.id, at: mouseSpot() });
         const next = () => { e.preventDefault(); runAction({ type: "aim", next: true }); };
         const hotkeys: Record<string, () => void> = {

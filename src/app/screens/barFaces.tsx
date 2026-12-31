@@ -15,7 +15,7 @@ import { BREATH, VEIL_EACH, VEIL_MOST, veilHits, VEIL_REST } from "../../game/ba
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../../game/content/surges";
 import { shapeName } from "../../game/battle/look";
 import { blockChance } from "../../game/battle/might";
-import { battleOf, lasts, guarding, rankOf } from "../../game/battle/state";
+import { battleOf, lasts, guarding, rankOf, wearArts } from "../../game/battle/state";
 import { TAUNT } from "../../game/battle/engine";
 import { RECALL_ID, recallMana, recallMinutes, recallPrice } from "../../game/combat/escape";
 import { ITEMS, LIGHT_SPELLS } from "../../game/content/data";
@@ -56,8 +56,9 @@ export function useFaces(app: App) {
   }, [running]);
   const faceOf = (entry: string): Face | null => {
     const [kind, id] = entry.split(":");
-    if (kind === "art" || kind === "rare") {
-      const art = artOf(player, entry);
+    if (kind === "art" || kind === "rare" || kind === "wear") {
+      const art = kind === "wear" ? wearArts(player)[Number(id)] ?? null : artOf(player, entry);
+      if (!art && kind === "wear") return null;
       const due = kind === "art" ? trailArts(player.branch, trailOf(player))[Number(id)] : undefined;
       if (!art && player.shape) return { name: "", icon: null, hint: [pt ? "Esta fera não tem magia aqui." : "This beast has no spell here."], shut: true, use: () => undefined };
       if (!art && due && callingLevel(player) >= OPENS[PLACES[Number(id)]]) return { name: pt ? "Criar" : "Make", icon: null, hint: [due.name, pt ? "A maestria você já tem. Faça o livro desta magia com Tomás, na Oficina, e use-o." : "You have the mastery already. Have the book of this spell made by Tomás, at the Workshop, and use it."], shut: true, use: () => app.openSkills("spells") };

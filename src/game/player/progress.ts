@@ -23,6 +23,7 @@ import { ITEMS, MONSTERS } from "../content/data";
 import { hasMaterials, spendMaterials } from "./materials";
 import { sanitizeBar } from "./barPlan";
 import { sanitizeMastery, trainMastery } from "./mastery";
+import { sanitizeWear } from "./pieces";
 import { sanitizeCallings } from "./calling";
 import { makeWings } from "./wings";
 import { wingsFor } from "./scribe";
@@ -350,6 +351,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     dungeons: pick(source.dungeons, (id) => DUNGEON_IDS.includes(id)),
     shards: pick(source.shards, (id) => id in MATERIALS, 1000),
     ...sanitizeMastery(source),
+    ...(sanitizeWear(source.wear) ? { wear: sanitizeWear(source.wear) } : {}),
     ...(sanitizeCallings(source.callings) ? { callings: sanitizeCallings(source.callings) } : {}),
     ...(source.wings ? { wings: count(source.wings, 4) } : {}),
     ...sanitizeDaily(source.daily),

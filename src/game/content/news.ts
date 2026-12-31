@@ -5,6 +5,19 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-pieces",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "Capacete, calça e botas com poder", en: "Helmet, legs and boots with powers" },
+    groups: [
+      { title: { pt: "Um poder em cada peça", en: "A power in each piece" }, lines: {
+        pt: ["Cada peça tem um poder para usar na luta: Z é o capacete, X é a calça e N são as botas. No celular, ficam em cima das poções.", "O tipo decide quais poderes você escolhe: placa, couro e tecido têm três para cada peça.", "A sua trilha soma um efeito. A Rasteira prende; no Assassino de Veneno, ela também envenena."],
+        en: ["Each piece has a power for the fight: Z is the helmet, X the legs and N the boots. On a phone they sit over the potions.", "The make decides what you choose from: plate, leather and cloth have three for each piece.", "Your trail adds something. Rasteira pins them down; for the Assassin of Poison it also poisons."] } },
+      { title: { pt: "Cada peça tem nível", en: "Each piece has a level" }, lines: {
+        pt: ["Peça vestida aprende a cada vitória. Os outros poderes abrem nos níveis 8 e 16.", "No nível 5 você escolhe um bônus: um do tipo da peça ou dois da sua trilha.", "Trocar por uma peça melhor não perde o nível. Escolha tudo na roda de Maestrias, em Armaduras."],
+        en: ["A piece you wear learns with every victory. The other powers open at levels 8 and 16.", "At level 5 you pick a gift: one from the make, or two from your trail.", "A better piece keeps the level. Choose it all on the wheel of Masteries, under Armour."] } },
+    ],
+  },
+  {
     id: "2026-12-31-degree",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Magias de nível II", en: "Spells of degree II" },

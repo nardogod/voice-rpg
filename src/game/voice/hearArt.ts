@@ -1,3 +1,4 @@
+import { WEAR_ARTS } from "../battle/pieces";
 import { ARTS, SPECIALS, artsOf, VITA, variantOf, type Art } from "../battle/arts";
 import { BEAST_ARTS } from "../battle/beastArts";
 import { soundKey } from "./powerWords";
@@ -25,7 +26,7 @@ export function hearArt(text: string, branch: BranchId, loose = false): Art | nu
   const said = text.trim().replace(/\s+(?:ii|dois|two|2)$/i, "").replace(/^(?:lan[cç]ar|conjurar|usar|cast|use)\s+/i, "");
   const words = said.split(/\s+/).filter(Boolean);
   if (words.length === 0 || words.length > 3) return null;
-  const list = [...artsOf(branch), VITA, ...(branch === "naturalist" ? BEAST_ARTS : []), ...SPECIALS.flatMap(({ art }) => (art.branch && art.branch !== branch ? [] : [ARTS[variantOf(art.id, branch)]]))];
+  const list = [...artsOf(branch), VITA, ...(branch === "naturalist" ? BEAST_ARTS : []), ...WEAR_ARTS, ...SPECIALS.flatMap(({ art }) => (art.branch && art.branch !== branch ? [] : [ARTS[variantOf(art.id, branch)]]))];
   const heard = [said, ...(words.every((word) => soundKey(word) === soundKey(words[0])) ? [words[0]] : [])].map(soundKey);
   const exact = list.find((art) => [art.name, ...(HEARD[art.name] ?? [])].some((name) => heard.includes(soundKey(name))));
   if (exact || !loose || words.length > 1) return exact ?? null;

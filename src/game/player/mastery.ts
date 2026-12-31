@@ -3,9 +3,11 @@ import { treasureWorth } from "../adventure/grades";
 import { traitSum } from "./traits";
 import { familiesOf, greenPerk, standing, trailIn, trailName } from "./calling";
 import { wingPerk } from "./wings";
+import { makeOf, pieceSum, powerPick, trainPieces } from "./pieces";
+import { WEAR_KEYS, WEAR_SLOTS, powerId, type WearSlot } from "../battle/pieces";
 import { awakeSum } from "./awaken";
 import { MASTERS, TALENTS, type Pair } from "./talents";
-import { STYLES } from "../battle/arts";
+import { ARTS, STYLES } from "../battle/arts";
 import { BRANCHES } from "../content/branches";
 import { RING_OF, SIGNATURES } from "../content/signatures";
 import type { BranchId, ItemDef, Lang, MasteryId, Perk, PerkKind, PlayerState, WeaponFamily } from "../types";
@@ -108,7 +110,7 @@ const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   ward: (n) => ({ pt: `Abaixo de 30% da vida, cura ${n}% na hora, uma vez por minuto`, en: `Below 30% health, heals ${n}% at once, once a minute` }),
   thorns: (n) => ({ pt: `Espinhos +${n}`, en: `Thorns +${n}` }),
 };
-export const perkText = (entry: Perk, lang: Lang): string => TEXT[entry.kind](entry.value)[lang];
+export const perkText = (entry: Perk, lang: Lang): string => (lang === "pt" ? TEXT[entry.kind](entry.value).pt.replace(/(\d)\.(\d)/g, "$1,$2") : TEXT[entry.kind](entry.value).en);
 
 export const masteryXpFor = (level: number): number => Math.round(level <= FULL_EDGE ? 60 * 1.24 ** (level - 1) : 60 * 1.24 ** (FULL_EDGE - 1) * 1.03 ** (level - FULL_EDGE));
 
@@ -119,10 +121,14 @@ export function masteryOf(player: PlayerState, id: MasteryId): { level: number; 
   // A weapon is learned with the trail that holds it (calling.ts), and means nothing to the others.
   if (player.progress?.callings && isArm(id)) return familiesOf(player.branch, trailIn(player)).includes(id) ? standing(player) : { level: 1, xp: 0, next: 1 };
   const xp = player.progress?.mastery?.[id] ?? 0;
+  const { level, into } = levelForXp(xp);
+  return level === MAX_MASTERY ? { level, xp: 0, next: 0 } : { level, xp: into, next: masteryXpFor(level) };
+}
+/** The level that so much experience makes, and how far into it. */
+export function levelForXp(xp: number): { level: number; into: number } {
   let [low, high] = [0, MAX_MASTERY - 1];
   while (low < high) { const middle = (low + high + 1) >> 1; if (xp >= REACHED[middle]) low = middle; else high = middle - 1; }
-  const level = low + 1;
-  return level === MAX_MASTERY ? { level, xp: 0, next: 0 } : { level, xp: xp - REACHED[low], next: masteryXpFor(level) };
+  return { level: low + 1, into: xp - REACHED[low] };
 }
 
 export type Make = "plate" | "leather" | "cloth";
@@ -166,17 +172,24 @@ export function perkSum(player: PlayerState, kind: PerkKind): number {
       if (pick !== null && pair[pick].kind === kind) sum += pair[pick].value * (tier === BOTH.length && level >= MAX_MASTERY ? LEGEND : 1);
     });
   }
-  sum += traitSum(player, kind) + awakeSum(player, kind) + greenPerk(player, kind) + wingPerk(player, kind);
+  sum += traitSum(player, kind) + awakeSum(player, kind) + greenPerk(player, kind) + wingPerk(player, kind) + pieceSum(player, kind);
   for (const gift of wornGifts(player)) if (gift.kind === kind) sum += gift.value;
   return Math.round(sum * 100) / 100;
 }
 /** What a piece of gear gives this character besides its numbers. */
 export const giftsOf = (player: PlayerState, item: ItemDef): Perk[] => item.attuned ? SIGNATURES[player.branch][trailIndex(player)].echo : grownGifts(item.gifts, treasureWorth(player, item.id));
 const grownGifts = (gifts: Perk[] = [], by: number): Perk[] => (by === 1 ? gifts : gifts.map((gift) => ({ ...gift, value: Math.round(gift.value * by * 10) / 10 })));
+const PLACE: Partial<Record<ItemDef["kind"], WearSlot>> = { helmet: "head", legs: "legs", boots: "boots" };
+/** The power a helmet, legs or boots would bring to their key. */
+function powerLine(player: PlayerState, item: ItemDef, lang: Lang): string[] {
+  const slot = PLACE[item.kind];
+  const make = slot && player.progress && makeOf(player, slot, item);
+  return slot && make ? [`${lang === "pt" ? "Poder" : "Power"} (${WEAR_KEYS[WEAR_SLOTS.indexOf(slot)]}): ${ARTS[powerId(make, slot, powerPick(player, slot, make))].name}`] : [];
+}
 /** The same in words, and for a ring of a trail whom it was made for. */
 export function giftLines(player: PlayerState, item: ItemDef, lang: Lang): string[] {
   const made = RING_OF[item.id];
-  return [...giftsOf(player, item).map((gift) => perkText(gift, lang)), ...(made ? [`${lang === "pt" ? "Feito para" : "Made for"} ${(lang === "pt" ? BRANCHES[made.branch].namePt : BRANCHES[made.branch].name)} · ${STYLES[made.branch][lang][made.trail]}`] : item.attuned ? [`${lang === "pt" ? "Segue a sua trilha" : "Follows your trail"}: ${STYLES[player.branch][lang][trailIndex(player)]}`] : [])];
+  return [...powerLine(player, item, lang), ...giftsOf(player, item).map((gift) => perkText(gift, lang)), ...(made ? [`${lang === "pt" ? "Feito para" : "Made for"} ${(lang === "pt" ? BRANCHES[made.branch].namePt : BRANCHES[made.branch].name)} · ${STYLES[made.branch][lang][made.trail]}`] : item.attuned ? [`${lang === "pt" ? "Segue a sua trilha" : "Follows your trail"}: ${STYLES[player.branch][lang][trailIndex(player)]}`] : [])];
 }
 const wornGifts = (player: PlayerState): Perk[] => [...Object.values(player.equipment ?? {}), player.equippedRing].flatMap((item) => (item ? giftsOf(player, item as ItemDef) : []));
 /** For the reckoning of hunts without the player: what a fight made of many small gifts comes to, as one share of damage. */
@@ -231,7 +244,8 @@ export function trainMastery(player: PlayerState, xp: number, lang: Lang): { pla
     const both = BOTH.some((needs) => needs > before && needs <= level);
     lines.push(lang === "pt" ? `Maestria de ${def.pt}: nível ${level}!${opened ? " Escolha um bônus no quadro de maestrias." : both ? " Mais um par de bônus vale inteiro." : level >= MAX_MASTERY && before < MAX_MASTERY ? " Você é uma lenda." : ""}` : `${def.en} mastery: level ${level}!${opened ? " Pick a gift on the mastery board." : both ? " One more pair of gifts works in full." : level >= MAX_MASTERY && before < MAX_MASTERY ? " You are a legend." : ""}`);
   }
-  return { player: next, lines };
+  const worn = trainPieces(next, xp, lang);
+  return { player: worn.player, lines: [...lines, ...worn.lines] };
 }
 
 export function sanitizeMastery(source: { mastery?: unknown; perks?: unknown }): { mastery?: Partial<Record<MasteryId, number>>; perks?: Record<string, number> } {

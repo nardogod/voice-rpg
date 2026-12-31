@@ -8,7 +8,7 @@ import { countMaterials } from "../../game/player/materials";
 import { isCityZone } from "../../game/helpers";
 import { playBlockedSfx } from "../../game/audio/sfx";
 import type { GameAction, GameState, MapMonster } from "../../game/types";
-import { recoverGrave, refuse, respawn, switchVocation, pickPerk, putTraits, pickAwakening } from "./character";
+import { recoverGrave, refuse, respawn, switchVocation, pickPerk, pickWear, putTraits, pickAwakening } from "./character";
 import { aim, provoke, greatState, manaShield, autoMana, atPeace, buySpecial, writeSpecial, wearSpecial, castArt, chaseMode, guardMode, castOther, kite, letGo, setArts } from "./battle";
 import type { ActionContext } from "./context";
 import { bundle, gather, storeAway } from "./gather";
@@ -174,6 +174,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return putTraits(ctx, action);
     case "choose_perk":
       return pickPerk(ctx, action);
+    case "choose_wear":
+      return pickWear(ctx, action);
     case "title":
       return wearTitle(ctx, action);
     case "follow":

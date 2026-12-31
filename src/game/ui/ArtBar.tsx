@@ -4,14 +4,14 @@ import { textOf, HEAL_SLOT, OPENS, PLACES, PRICE } from "../battle/arts";
 import { BREATH } from "../battle/engine";
 import { shapeName } from "../battle/look";
 import { blockChance } from "../battle/might";
-import { battleOf, guarding, specials } from "../battle/state";
+import { battleOf, guarding, specials, wearArts } from "../battle/state";
 import { ITEMS } from "../content/data";
 import { spokenKit } from "../player/hotbar";
 import { ItemIcon } from "../art/icons";
 import { ArtIcon, SpellIcon } from "../art/spellIcons";
 import type { GameState, Lang } from "../types";
 
-const KEYS: Record<number, string> = { 9: "Z", 10: "X", 11: "N" };
+const KEYS: Record<number, string> = { 9: "F8", 10: "F9", 11: "F10", 12: "Z", 13: "X", 14: "N" };
 /** The nine keys of the free combat, with the wait of each one winding down over its picture. */
 export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: { game: GameState; lang: Lang; onCast: (id: string) => void; onAim: (id: string | null) => void; onBook: () => void; onChase: () => void; onGuard: () => void }) {
   const pt = lang === "pt";
@@ -29,7 +29,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
   }, [running]);
   return (
     <div className="art-bar" data-testid="art-bar">
-      {[...spokenKit(game.player), ...specials(game.player)].map((art, slot) => {
+      {[...spokenKit(game.player), ...specials(game.player), ...wearArts(game.player)].map((art, slot) => {
         const key = KEYS[slot] ?? String(slot + 1);
         // The two rare places only show once there is something to put there.
         if (!art && slot > HEAL_SLOT) return null;

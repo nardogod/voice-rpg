@@ -96,7 +96,7 @@ const GROWS = ["heal", "regen", "rage", "haste", "reflect", "dot", "drain", "men
 /** The spells of another body follow the one that called it, and what was bought follows the word. */
 export const stemOf = (id: string): string => baseOf(parentOf(id) ?? id);
 /** Whether a spell has a second degree at all. */
-export const ascends = (id: string): boolean => { const art = ARTS[stemOf(id)]; return art !== undefined && art.slot !== HEAL_SLOT && !art.id.startsWith("beast_"); };
+export const ascends = (id: string): boolean => { const art = ARTS[stemOf(id)]; return art !== undefined && art.slot !== HEAL_SLOT && !art.id.startsWith("beast_") && !art.id.startsWith("wear_"); };
 /** Whether it strikes by itself or through somebody it calls. */
 export const strikes = (art: Art): boolean => art.power > 0;
 

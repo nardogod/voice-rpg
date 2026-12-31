@@ -5,6 +5,9 @@ import { barHand, barOf, bindKey, flipRows, keyLabel, keyName, moveTo, takeOff }
 import type { BarPlan } from "../../game/types";
 import type { App } from "../useGame";
 import { useFaces } from "./barFaces";
+import { ItemIcon } from "../../game/art/icons";
+import { WEAR_KEYS, WEAR_SLOTS } from "../../game/battle/pieces";
+import { SLOT_NAMES, openPiece as waits, openWear } from "../../game/player/pieces";
 
 /** The two rows of buttons of the computer. The player says what goes where, and which key it has. */
 export function ActionBar({ app }: { app: App }) {
@@ -17,6 +20,7 @@ export function ActionBar({ app }: { app: App }) {
   const [binding, setBinding] = useState(false);
   const [note, setNote] = useState("");
   const [over, setOver] = useState<number | null>(null);
+  const [piece, setPiece] = useState<number | null>(null);
   const { faceOf } = useFaces(app);
 
   /** The page of one spell, in the window of all of them. */
@@ -64,6 +68,9 @@ export function ActionBar({ app }: { app: App }) {
 
   const picked = typeof held === "number" ? held : null;
   const shown = !editing && over !== null && slots[over] ? faceOf(slots[over]!) : null;
+  /** The wheel of masteries, at one piece. */
+  const openPiece = (id: string) => { app.setSkillsFocus(id); app.openSkills("mastery"); };
+  const pieceShown = !editing && piece !== null ? faceOf(`wear:${piece}`) : null;
   const draggable = (from: number | string) => ({
     draggable: editing,
     onDragStart: (event: React.DragEvent) => { event.dataTransfer.setData("text/plain", String(from)); event.dataTransfer.effectAllowed = "move"; setHeld(from); setBinding(false); },
@@ -119,7 +126,30 @@ export function ActionBar({ app }: { app: App }) {
           {shown.art ? <small>{pt ? "Botão direito: ver no menu de magias" : "Right click: see it in the window of spells"}</small> : null}
         </div>
       ) : null}
+      {pieceShown && piece !== null ? (
+        <div className="bar-tip" role="tooltip" style={{ left: "88%" }}>
+          <div className="tip-head"><span className="art-face">{pieceShown.icon}</span><span><strong>{pieceShown.name} <kbd>{WEAR_KEYS[piece]}</kbd></strong><em>{SLOT_NAMES[WEAR_SLOTS[piece]][lang]} · {pieceShown.about}</em></span></div>
+          {pieceShown.hint.map((line) => <span key={line}>{line}</span>)}
+        </div>
+      ) : null}
       <div className="bar-rows">{slots.map(slotButton)}</div>
+      <div className="bar-wear" data-testid="bar-wear">
+        {WEAR_SLOTS.map((id, i) => {
+          const face = faceOf(`wear:${i}`);
+          const share = Math.min(1, face?.share ?? 0);
+          const worn = player.equipment[id];
+          return (
+            <button key={id} type="button" data-testid={`wear-${id}`} className={`bar-slot is-piece${face ? "" : " is-empty"}${face?.dim ? " is-dry" : ""}${face?.wanted ? " is-wanted" : ""}${face?.kind ? ` is-${face.kind}` : ""}`}
+              aria-label={`${WEAR_KEYS[i]}: ${face?.name ?? SLOT_NAMES[id][lang]}`} onClick={() => (face ? face.use(false) : openPiece(id))} onContextMenu={(event) => { event.preventDefault(); openPiece(id); }}
+              onPointerEnter={() => { setPiece(i); if (face?.art) app.setAimed(face.art); }} onPointerLeave={() => { setPiece(null); app.setAimed(null); }}>
+              <kbd>{keys.includes(WEAR_KEYS[i].toLowerCase()) ? "" : WEAR_KEYS[i]}</kbd>
+              {face?.icon ? <span className="art-face">{face.icon}{share > 0 ? <i style={{ height: `${share * 100}%` }} /> : null}{(face.rest ?? 0) > 950 ? <b>{Math.ceil(face.rest! / 1000)}</b> : null}</span> : null}
+              {worn ? <span className="piece-worn"><ItemIcon item={worn} size={18} /></span> : null}
+            </button>
+          );
+        })}
+        <button type="button" className="btn btn-compact" data-testid="bar-pieces" onClick={() => openPiece(WEAR_SLOTS.find((id) => waits(player, id)) ?? "head")}>{pt ? "Peças" : "Pieces"}{openWear(player) > 0 ? <b>{openWear(player)}</b> : null}</button>
+      </div>
       <div className="bar-end">
         <button type="button" className="btn btn-compact" data-testid="art-book" title={pt ? "Trilha de magias (K)" : "Trail of spells (K)"} onClick={() => app.openSkills("spells")}>
           <SpellIcon spellId="inner_well" size={22} /><span>{pt ? "Magias" : "Spells"}</span>

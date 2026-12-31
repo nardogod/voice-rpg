@@ -1,3 +1,4 @@
+import { chooseWear } from "../../game/player/pieces";
 import { setTraits } from "../../game/player/traits";
 import { fighting } from "../../game/battle/state";
 import { homeOf } from "../../game/adventure/home";
@@ -99,6 +100,14 @@ export function pickPerk(ctx: ActionContext, action: ActionOf<"choose_perk">): G
   return { ...prev, player: result.player, logs: addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
 }
 
+/** What helmet, legs or boots do. */
+export function pickWear(ctx: ActionContext, action: ActionOf<"choose_wear">): GameState {
+  const { prev, curLang } = ctx;
+  const result = chooseWear(prev.player, action.slot, action.what, action.pick, fighting(prev), curLang);
+  ctx.spoken = result.message;
+  ctx.queueSfx(result.ok ? playUiSfx : playBlockedSfx);
+  return { ...prev, player: result.player, logs: ctx.addLog(prev.logs, result.ok ? "system" : "blocked", result.message), nextLogId: ctx.logId };
+}
 /** What the character becomes at an awakening. */
 export function pickAwakening(ctx: ActionContext, action: ActionOf<"awaken">): GameState {
   const { prev, curLang } = ctx;
