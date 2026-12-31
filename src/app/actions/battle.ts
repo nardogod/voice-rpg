@@ -110,7 +110,7 @@ export function autoMana(ctx: ActionContext): GameState {
   const { prev } = ctx;
   const { autoMana: _old, ...rest } = prev.player.progress;
   const on = prev.player.progress.autoMana === false;
-  ctx.spoken = ctx.curLang === "pt" ? (on ? "Poção de mana automática ligada: na luta, com menos de 30% de mana, você bebe sozinho." : "Poção de mana automática desligada.") : on ? "Automatic mana potions on: in a fight, below 30% of mana, you drink by yourself." : "Automatic mana potions off.";
+  ctx.spoken = ctx.curLang === "pt" ? (on ? "Poção de mana automática ligada: na luta, com menos da metade da mana, você bebe sozinho." : "Poção de mana automática desligada.") : on ? "Automatic mana potions on: in a fight, below half of your mana, you drink by yourself." : "Automatic mana potions off.";
   ctx.queueSfx(playUiSfx);
   return { ...prev, player: { ...prev.player, progress: on ? rest : { ...rest, autoMana: false } }, logs: ctx.addLog(prev.logs, "system", ctx.spoken), nextLogId: ctx.logId };
 }

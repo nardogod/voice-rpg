@@ -12,7 +12,7 @@ export const SURGES: Record<BranchId, SurgeDef> = {
   guardian: { name: t("Muralha Viva", "Living Wall"), color: "#ffd45a", icon: "mirror_wall", does: t("sofre 25% menos, e todo golpe que você leva volta em quem bateu", "takes 25% less, and every blow you take goes back to whoever struck it") },
   berserker: { name: t("Frenesi Rubro", "Red Frenzy"), color: "#ff4a3a", icon: "battle_cry", does: t("bate 35% mais rápido e cada golpe devolve vida", "strikes 35% faster, and every blow gives health back") },
   elemental: { name: t("Boca do Temporal", "Mouth of the Storm"), color: "#6ac8ff", icon: "quick_hands", does: t("a pausa entre duas magias cai pela metade", "the pause between two spells is cut in half") },
-  curse: { name: t("Eclipse Interior", "Inner Eclipse"), color: "#b45aff", icon: "hex", does: t("o Escudo de Mana levanta inteiro na hora, e cada magia põe uma carga a mais em todos que acerta", "the Mana Shield rises whole at once, and each spell puts one more charge on everybody it hits") },
+  curse: { name: t("Noite Interior", "Inner Night"), color: "#b45aff", icon: "hex", does: t("o Escudo de Mana levanta inteiro na hora, e cada magia põe uma carga a mais em todos que acerta", "the Mana Shield rises whole at once, and each spell puts one more charge on everybody it hits") },
   classic: { name: t("Sexta Vigília", "Sixth Vigil"), color: "#fff0a0", icon: "renew", does: t("suas curas valem 50% mais, e a vida volta a cada segundo em você e no grupo", "your heals are worth 50% more, and health comes back each second to you and the party") },
   naturalist: { name: t("Coração Selvagem", "Wild Heart"), color: "#7ae05a", icon: "grove_beast", does: t("formas e feras não gastam mana, e as feras mordem 25% mais forte", "forms and beasts cost no mana, and the beasts bite 25% harder") },
   assassin: { name: t("Mil Sombras", "Thousand Shadows"), color: "#8affb0", icon: "vanish", does: t("esquiva de 30% dos golpes e acerta 25% mais críticos", "dodges 30% of blows and lands 25% more criticals") },
@@ -137,7 +137,7 @@ export const SURGE_QUESTS = BRANCHES.flatMap((branch) => LEGS[branch].legs.map((
   const by = (text: Text): Text => t(`(Ildra fecha os olhos. A voz que sai é de ${who.pt}.) ${text.pt}`, `(Ildra closes her eyes. The voice that comes out is of ${who.en}.) ${text.en}`);
   const { name, does } = SURGES[branch];
   const [s, n] = [SURGE_SECONDS[i + 1], Math.round(SURGE_FORCE[i + 1] * 100)];
-  const echo = ECHOES[i] > 0 ? t(` Vença também ${ECHOES[i]} monstros com ${name.pt} ligado.`, ` Also defeat ${ECHOES[i]} monsters while ${name.en} is on.`) : t("", "");
+  const echo = ECHOES[i] > 0 ? t(` Vença também ${ECHOES[i]} monstros, de qualquer tipo, com o modo super ligado: ${name.pt}, tecla U, quando a barra chegar a 100%.`, ` Also defeat ${ECHOES[i]} monsters, of any kind, with the super mode on: ${name.en}, the U key, once the gauge is at 100%.`) : t("", "");
   return {
     id: surgeQuestId(branch, i + 1), giver: SURGE_GIVER, level: SURGE_LEVELS[i], branch, surge: i + 1, ...(i > 0 ? { after: surgeQuestId(branch, i) } : {}), title: leg.title,
     items: { [itemId(branch, i)]: NEED[i], ...(ECHOES[i] ? { [echoId(branch, i)]: ECHOES[i] } : {}) },

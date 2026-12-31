@@ -1,10 +1,11 @@
 import { chosen } from "../../game/online/chosen";
 import { shareAid } from "../../game/combat/coop";
 import { lookAround } from "../../game/adventure/explore";
+import { echoDrop } from "../../game/adventure/story";
 import { useCallback, useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
 import { TAUNT, pulse, type Env, type Happening } from "../../game/battle/engine";
-import { battleOf } from "../../game/battle/state";
+import { battleOf, lasts } from "../../game/battle/state";
 import { artFxKind, artPower } from "../../game/battle/look";
 import { show3d } from "../../game/battle/stage";
 import { markElement } from "../../game/art/elementFx";
@@ -185,7 +186,10 @@ export function useBattle(app: State & Feedback & SharedWorld & MonsterLife) {
           const monster = prev.monsters.find((entry) => entry.uid === uid && entry.hp <= 0);
           if (!monster) return prev;
           lines.length = 0;
-          const won = battleEnv(lines).fell(prev, monster);
+          // A victory shared with a friend counts for the errand of the great state as well.
+          const echo = lasts(battleOf(prev).buffs.surge, now) ? echoDrop(prev.player, langRef.current) : null;
+          if (echo) lines.push(`+1 ${echo.line}`);
+          const won = battleEnv(lines).fell(echo ? { ...prev, player: echo.player } : prev, monster);
           gameRef.current = { ...won, activeMonsterUid: won.activeMonsterUid === uid ? null : won.activeMonsterUid };
           return gameRef.current;
         }));

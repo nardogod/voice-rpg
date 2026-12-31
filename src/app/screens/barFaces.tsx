@@ -84,7 +84,7 @@ export function useFaces(app: App) {
       if (potion) {
         const { item, qty } = quickPotion(player, potion);
         const left = Math.max(0, sip - now);
-        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / (battleOf(game).sipWait ?? 4000), hint: [pt ? item.namePt : item.name, ...(potion === "healMana" ? [player.progress.autoMana === false ? (pt ? "Uso automático desligado (Menu)" : "Automatic use is off (Menu)") : pt ? "Na luta, abaixo de 30% de mana, você bebe sozinho." : "In a fight, below 30% of mana, you drink by yourself."] : []), `${pt ? "Você tem" : "You have"} ${qty} · ${pt ? "espera" : "wait"} ${(potionWait(item) / 1000).toLocaleString(pt ? "pt-BR" : "en")} s`], use: () => drink(potion) };
+        return { name: potion === "healHp" ? (pt ? "Vida" : "Health") : "Mana", icon: <ItemIcon item={item} size={36} />, note: String(qty), count: true, dim: qty === 0, share: left / (battleOf(game).sipWait ?? 4000), hint: [pt ? item.namePt : item.name, ...(potion === "healMana" ? [player.progress.autoMana === false ? (pt ? "Uso automático desligado (Menu)" : "Automatic use is off (Menu)") : pt ? "Na luta, abaixo da metade da mana, você bebe sozinho." : "In a fight, below half of your mana, you drink by yourself."] : []), `${pt ? "Você tem" : "You have"} ${qty} · ${pt ? "espera" : "wait"} ${(potionWait(item) / 1000).toLocaleString(pt ? "pt-BR" : "en")} s`], use: () => drink(potion) };
       }
       if (id === "torch") {
         const light = activeLight(player, now);

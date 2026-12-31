@@ -91,7 +91,7 @@ for (const quest of QUESTS) {
   assert(storyGoals(hero, "pt").length > 0 && !applyQuestAction(beside(hero, receiverOf(quest)), { type: "quest_deliver", questId: quest.id }, "pt").ok, `${quest.id} cannot be delivered empty-handed`);
   for (let round = 0; round < 40; round += 1) {
     for (const id of Object.keys(quest.items)) for (const monster of QUEST_ITEMS[id].from?.monsters ?? []) hero = questDrops(hero, monster, "pt", () => 0).player;
-    hero = echoDrop(hero, 99, "pt")?.player ?? hero;
+    hero = echoDrop(hero, "pt")?.player ?? hero;
     const spot = visibleSpots(hero)[0];
     if (spot) hero = pickUpAt(hero, spot.x, spot.y, "pt")!.player;
   }

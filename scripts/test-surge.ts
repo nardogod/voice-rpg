@@ -103,6 +103,22 @@ check(barEntries(scene("curse", 0, 12, []).player).includes("tool:surge") && !ba
   check(after.player.hp < 9e5 && battleOf(after).veil === veilHits(30), "poison goes through it, and takes no charge", [after.player.hp, battleOf(after).veil]);
 }
 
+// ---- what the errand of level 25 counts, and what it does not
+{
+  const quest = SURGE_QUESTS.find((entry) => entry.branch === "curse" && entry.surge === 2)!;
+  const base = scene("curse", 0, 31, [["orc", 3, 0], ["orc", 3, 1]], 1, { hp: 99999, maxHp: 99999, mana: 9999, maxMana: 9999 });
+  const asked = { ...base, monsters: base.monsters.map((m) => ({ ...m, hp: 90, maxHp: 90 })), player: { ...base.player, progress: { ...base.player.progress, story: { ...base.player.progress.story, [quest.id]: "active" as const } } } } as GameState;
+  const echo = echoFor("curse", asked.player.progress.story)!;
+  const keen = awake(asked);
+  const wild = run(unleash({ ...keen, battle: { ...battleOf(keen), sp: 100 } }, 1000, env).state, 1000, 14_000).s;
+  check(wild.monsters.length === 0 && wild.player.progress.questItems[echo] === 2, "any monster counts, however weak", wild.player.progress.questItems);
+  const spell = run(cast(aimAt(asked, "f0", 1000, env).state, "curse_20", 1000, env).state, 1100, 9000);
+  check(!spell.s.player.progress.questItems[echo] && spell.out.some((e) => e.kind === "log" && (e as { text: string }).text.includes("não contou")), "the spell Eclipse is not the super mode, and the game says so");
+  const low = awake(scene("curse", 0, 31, ring));
+  const drunk = run({ ...low, player: { ...low.player, maxHp: 9000, hp: 9000, maxMana: 186, mana: 74, inventory: [{ item: ITEMS.mana_potion, qty: 3 }] } }, 1000, 1500).s;
+  check(inventoryQty(drunk.player.inventory, "mana_potion") === 2, "below half of the mana a bottle opens by itself", drunk.player.mana);
+}
+
 // ---- unseen
 {
   const calm = awake(scene("curse", 0, 30, ring));

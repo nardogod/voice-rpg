@@ -96,7 +96,7 @@ export const PET_KEEP = 0.007;
 /** The stronger the character, the more these ask for. */
 export const keepOf = (player: PlayerState, share: number): number => share * (0.75 + Math.min(100, player.level) / 110);
 /** Below this share of mana a bottle is opened by itself, while there is health enough not to need the other one. */
-export const SIP_AT = 0.3;
+export const SIP_AT = 0.5;
 /** What each ally on the ground adds to the spells that call on them. */
 const KIN = 0.07;
 const MOST_PETS = 4;
@@ -238,7 +238,9 @@ class Round {
     if (mind.reap && mind.reap.until > this.now) { this.b.ready[mind.reap.art] = this.now; this.number(this.p, this.env.lang === "pt" ? "De novo!" : "Again!", "#ffe08a"); }
     this.wayKill(monster, mind);
     this.fill(MONSTERS[monster.templateId].boss ? 25 : 4);
-    if (this.on("surge")) { const echo = echoDrop(this.p, levelOf(monster), this.env.lang); if (echo) { this.s.player = echo.player; this.tell({ kind: "log", tone: "loot", text: `+1 ${echo.line}` }); } }
+    if (this.on("surge")) { const echo = echoDrop(this.p, this.env.lang); if (echo) { this.s.player = echo.player; this.number(this.p, `+1 ${SURGES[this.p.branch].name[this.env.lang]}`, SURGES[this.p.branch].color); this.tell({ kind: "log", tone: "loot", text: `+1 ${echo.line}` }); } }
+    // Eclipse is a spell, and the great state another thing: whoever takes one for the other is told.
+    else if (this.on("unseen") && echoDrop(this.p, this.env.lang)) this.tell({ kind: "log", tone: "system", text: this.env.lang === "pt" ? `Esta vitória não contou para a missão: ela pede o modo super, ${SURGES.curse.name.pt} (tecla U), e não a magia Eclipse.` : `This victory did not count for the quest: it asks for the super mode, ${SURGES.curse.name.en} (U key), not the spell Eclipse.` });
     this.buried(uid, mind);
     this.fallen(monster);
     if (uid.includes("~")) this.s = { ...this.s, monsters: this.s.monsters.filter((m) => m.uid !== uid) };

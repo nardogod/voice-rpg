@@ -680,10 +680,10 @@ export function questDrops(player: PlayerState, templateId: string, lang: Lang, 
   return { player, lines };
 }
 
-/** A victory in the great state, over somebody worth the trouble. */
-export function echoDrop(player: PlayerState, level: number, lang: Lang): { player: PlayerState; line: string } | null {
+/** A victory in the great state, over anybody. */
+export function echoDrop(player: PlayerState, lang: Lang): { player: PlayerState; line: string } | null {
   const id = echoFor(player.branch, player.progress.story);
-  return id && level >= player.level - 6 && wantedItems(player).has(id) ? collect(player, id, lang) : null;
+  return id && wantedItems(player).has(id) ? collect(player, id, lang) : null;
 }
 
 /** Spots this character can see and pick up right now. */
