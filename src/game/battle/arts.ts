@@ -306,9 +306,9 @@ const MAGE_VITA: Art = { ...VITA, wait: 8, fx: { heal: 0.3 } };
 const RARE_VITA: Art = { ...VITA, wait: 10, fx: { heal: 0.3 } };
 /** After the rite at Heron Lake (adventure/story.ts) it gives back a quarter more. */
 export const SECOND_LIFE = 1.25;
-const second = (art: Art): Art => ({ ...art, name: "Vita II", fx: { heal: art.fx.heal! * SECOND_LIFE }, text: { pt: "Cura, um quarto mais forte depois do rito no Lago das Garças. Quem não vive de magia recupera ao menos 8% da vida.", en: "Heals, a quarter stronger after the rite at Heron Lake. Whoever does not live by magic gets back at least 8% of their health." } });
-const [VITA_TWO, MAGE_TWO, RARE_TWO] = [VITA, MAGE_VITA, RARE_VITA].map(second);
-export const vitaOf = (branch: BranchId, two = false): Art => (branch === "classic" || branch === "naturalist" ? (two ? VITA_TWO : VITA) : branch === "elemental" || branch === "curse" ? (two ? MAGE_TWO : MAGE_VITA) : two ? RARE_TWO : RARE_VITA);
+const second = (art: Art): Art => ({ ...art, name: "Vita II", fx: { heal: art.fx.heal! * SECOND_LIFE }, text: { pt: "Cura, um quarto mais forte depois do rito no Lago das Garças.", en: "Heals, a quarter stronger after the rite at Heron Lake." } });
+const MAGE_TWO = second(MAGE_VITA);
+export const vitaOf = (branch: BranchId, two = false): Art => (branch === "classic" || branch === "naturalist" ? VITA : branch === "elemental" ? (two ? MAGE_TWO : MAGE_VITA) : branch === "curse" ? MAGE_VITA : RARE_VITA);
 
 // ---------------------------------------------------------------- spells of no trail
 export { FORGED_SLOT };

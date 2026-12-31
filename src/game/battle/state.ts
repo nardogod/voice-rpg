@@ -144,7 +144,7 @@ export const trailOf = (player: PlayerState): number => player.progress?.arts?.[
 export const rankOf = (player: PlayerState, id: string): number => (player.progress?.spells && practised(id) ? rankAt(spellStanding(player, id).level) : Math.max(1, Math.min(MAX_RANK, player.progress?.ranks?.[parentOf(id) ?? id] ?? 1)));
 /** A spell as this character casts it, with what its use has made of it. */
 /** Whether the rite of the second life was done. */
-export const hasSecondLife = (player: Pick<PlayerState, "progress">): boolean => player.progress?.story?.second_life === "done";
+export const hasSecondLife = (player: Pick<PlayerState, "progress" | "branch">): boolean => player.branch === "elemental" && player.progress?.story?.second_life === "done";
 export const artFor = (player: PlayerState, id: string): Art => grown(id === "vita" ? vitaOf(player.branch, hasSecondLife(player)) : ARTS[id], rankOf(player, id));
 /** The first three places of each trail come with the calling; the others are written or bought (player/scribe.ts). */
 const GIVEN = [0, 4, 1];

@@ -605,12 +605,12 @@ const SMALL_TALK: Record<NpcId, Text> = {
 };
 
 QUESTS.push(...SURGE_QUESTS);
-/** The rite that makes Vita stronger. It takes no material: it takes going, and saying the word where it is heard. */
+/** The rite that makes Vita stronger. Only the Elemental hears it: the Curse lives on what it steals, and the healers know the word better already. It takes no material: it takes going, and saying the word where it is heard. */
 export const RITE = "second_life";
 const OFFERINGS = { rite_wax: 3, rite_light: 3, rite_linen: 3 };
 export const RITE_AT = at("lake", 12, 9);
 QUESTS.push({
-  id: RITE, giver: "aurora", level: 12,
+  id: RITE, giver: "aurora", level: 12, branch: "elemental",
   title: { pt: "Rito da Segunda Vida", en: "Rite of the Second Life" },
   items: { ...OFFERINGS, rite_flame: 3 },
   hint: { pt: "Velas do Brejo (Pântano), Lanternas Vivas (Cripta) e Vizires Enfaixados (Ilha de Miragem). Depois, lance Vita 3 vezes ao lado da pedra na ilhota do Lago das Garças", en: "Bog Candles (Swamp), Living Lanterns (Crypt) and Bandaged Viziers (Isle of Mirage). Then cast Vita 3 times beside the stone on the islet of Heron Lake" },
