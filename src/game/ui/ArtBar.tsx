@@ -44,7 +44,7 @@ export function ArtBar({ game, lang, onCast, onAim, onBook, onChase, onGuard }: 
             title={`${art.name}: ${textOf(art, lang)} (${shapeName(art, lang)}, ${cost} MP, ${art.wait} s)`} onClick={() => onCast(art.id)} onPointerEnter={() => onAim(art.id)} onPointerLeave={() => onAim(null)}>
             <kbd>{key}</kbd>
             <span className="art-face">
-              <ArtIcon id={art.id} size={40} />
+              <ArtIcon id={art.id} size={40} two={Boolean(art.second)} />
               {share > 0 ? <i style={{ height: `${Math.min(1, share) * 100}%` }} /> : null}
               {rest > 950 ? <b>{Math.ceil(rest / 1000)}</b> : null}
             </span>

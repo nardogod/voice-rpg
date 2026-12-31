@@ -647,6 +647,8 @@ export interface ProgressState {
   coffers?: Record<string, number>;
   /** Marks of the hunt already handed to the Hunt Master, and the seals she gave for them. */
   marks?: { spent: number; seals: number };
+  /** Spells of the second degree (battle/ascend.ts). */
+  two?: string[];
   /** Pieces of torn map, the buried chest the riddle speaks of, the last one dug up and how many in all. */
   pieces?: number;
   riddle?: string;
@@ -1005,6 +1007,7 @@ export type GameAction =
   /** The training yard: there, back, and the straw man. */
   | { type: "yard_go" }
   | { type: "marks"; what: "seal" | "piece" | "blade" }
+  | { type: "ascend"; art: string }
   | { type: "yard_leave" }
   | { type: "train"; skill: SkillId }
   | { type: "train_end" }

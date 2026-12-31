@@ -6,7 +6,8 @@ import { rankOf, withSpecial } from "../battle/state";
 import { FAR_REALMS, REALMS, type Realm } from "../content/realms";
 import { MONSTERS } from "../content/data";
 import { goldFromStacks, spendGoldValue } from "./coins";
-import { hasMaterials, ownedMaterial, spendMaterials } from "./materials";
+import { ownedMaterial, spendMaterials } from "./materials";
+import { LINES, LINE_IDS } from "../content/tiers";
 import { ITEMS } from "../content/data";
 import { bookId } from "../content/books";
 import { tryAddItem } from "./capacity";
@@ -196,8 +197,31 @@ export function buyArt(player: PlayerState, id: string, inTown: boolean, lang: L
   return bind(player, paid, id, lang, pt ? `Você comprou ${name}.` : `You bought ${name}.`);
 }
 
-export const canWrite = (player: PlayerState, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents"> & { id?: string }): boolean => reaches(player, recipe) && goldFromStacks(player.inventory) >= recipe.gold && hasMaterials(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
-export const materialShort = (player: PlayerState, recipe: Recipe): [MaterialId, number][] => (Object.entries(recipe.materials) as [MaterialId, number][]).filter(([id, need]) => ownedMaterial(player, id) < need);
+/**
+ * What counts for a book. A better hide, cloth or ore of the same line does the work of the plain one: a good knife no
+ * longer brings plain hides home, and nobody should be worse off for learning. And the sticky gland that lies among the
+ * loot is a gland too, while it is in the bag.
+ */
+const STAND_INS: Partial<Record<MaterialId, string[]>> = { venom: ["sticky_gland"] };
+const ladderFrom = (id: MaterialId): MaterialId[] => { for (const line of LINE_IDS) { const at = LINES[line].raw.findIndex((entry) => entry.id === id); if (at >= 0) return LINES[line].raw.slice(at).map((entry) => entry.id); } return [id]; };
+const inBag = (player: PlayerState, itemId: string): number => player.inventory.reduce((sum, stack) => sum + (stack.item.id === itemId ? stack.qty : 0), 0);
+/** What else is taken in place of a material, for whoever reads the list. */
+export const alsoTakes = (id: MaterialId): Record<Lang, string> | null => (STAND_INS[id] ? { pt: "Glândula Pegajosa na mochila também vale", en: "Sticky Gland in the bag counts too" } : ladderFrom(id).length > 1 ? { pt: "as melhores também valem", en: "better ones count too" } : null);
+export const stuffFor = (player: PlayerState, id: MaterialId): number => ladderFrom(id).reduce((sum, step) => sum + ownedMaterial(player, step), 0) + (STAND_INS[id] ?? []).reduce((sum, item) => sum + inBag(player, item), 0);
+export const hasStuff = (player: PlayerState, cost: Recipe["materials"]): boolean => (Object.entries(cost) as [MaterialId, number][]).every(([id, need]) => stuffFor(player, id) >= need);
+/** Pays with the plainest first. */
+export function spendStuff(player: PlayerState, cost: Recipe["materials"]): PlayerState | null {
+  if (!hasStuff(player, cost)) return null;
+  let next = player;
+  for (const [id, need] of Object.entries(cost) as [MaterialId, number][]) {
+    let left = need;
+    for (const step of ladderFrom(id)) { const take = Math.min(left, ownedMaterial(next, step)); if (take > 0) next = spendMaterials(next, { [step]: take })!; left -= take; }
+    for (const item of STAND_INS[id] ?? []) { const take = Math.min(left, inBag(next, item)); if (take > 0) next = { ...next, inventory: removeInventoryItem(next.inventory, item, take) }; left -= take; }
+  }
+  return next;
+}
+export const canWrite = (player: PlayerState, recipe: Pick<Recipe, "level" | "gold" | "materials" | "reagents"> & { id?: string }): boolean => reaches(player, recipe) && goldFromStacks(player.inventory) >= recipe.gold && hasStuff(player, recipe.materials) && (Object.entries(recipe.reagents) as [string, number][]).every(([id, need]) => (reagentsOf(player)[id] ?? 0) >= need);
+export const materialShort = (player: PlayerState, recipe: Recipe): [MaterialId, number][] => (Object.entries(recipe.materials) as [MaterialId, number][]).filter(([id, need]) => stuffFor(player, id) < need);
 
 export function writeSpell(player: PlayerState, id: string, inTown: boolean, lang: Lang): { ok: boolean; player: PlayerState; message: string } {
   const pt = lang === "pt";
@@ -215,7 +239,7 @@ export function writeSpell(player: PlayerState, id: string, inTown: boolean, lan
   if (!canWrite(player, recipe)) return no(`Ainda faltam ingredientes para ${name}.`, `Ingredients are still missing for ${name}.`);
   const reagents = { ...player.progress.reagents };
   for (const [reagent, need] of Object.entries(recipe.reagents)) { reagents[reagent] = (reagents[reagent] ?? 0) - need!; if (reagents[reagent]! <= 0) delete reagents[reagent]; }
-  const paid = spendGoldValue(spendMaterials(player, recipe.materials)!, recipe.gold);
+  const paid = spendGoldValue(spendStuff(player, recipe.materials)!, recipe.gold);
   if (!paid) return no(`${name} custa ${recipe.gold} de ouro.`, `${name} costs ${recipe.gold} gold.`);
   return bind(player, { ...paid, progress: { ...paid.progress, reagents } }, id, lang, trail ? (pt ? `Você escreveu ${name}.` : `You wrote ${name}.`) : pt ? `Você escreveu ${name}. Ninguém ensinou: ela é sua.` : `You wrote ${name}. Nobody taught you: it is yours.`);
 }
@@ -232,7 +256,7 @@ function rewrite(player: PlayerState, id: string, inTown: boolean, lang: Lang): 
   if (!canWrite(player, next)) return no(`Ainda faltam ingredientes para reescrever ${name}.`, `Ingredients are still missing to write ${name} again.`);
   const reagents = { ...player.progress.reagents };
   for (const [reagent, need] of Object.entries(next.reagents)) { reagents[reagent] = (reagents[reagent] ?? 0) - need!; if (reagents[reagent]! <= 0) delete reagents[reagent]; }
-  const paid = spendGoldValue(spendMaterials(player, next.materials)!, next.gold);
+  const paid = spendGoldValue(spendStuff(player, next.materials)!, next.gold);
   if (!paid) return no(`Reescrever custa ${next.gold} de ouro.`, `Writing it again costs ${next.gold} gold.`);
   return { ok: true, player: { ...paid, progress: { ...paid.progress, reagents, ranks: { ...paid.progress.ranks, [id]: next.rank } } }, message: pt ? `${name} foi reescrita: grau ${next.rank}.` : `${name} was written again: rank ${next.rank}.` };
 }

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { paintWing } from "../art/glory";
-import { LIGHT, tone } from "./sparks";
+import { LIGHT, lensNow, through, tone } from "./sparks";
 
 /** Flat things on the ground, arcs in the air, bolts and beams: whatever of a spell is not a speck. */
 type Mark = "circle" | "runes" | "scorch" | "crack" | "frost" | "pool" | "vines" | "sun" | "web" | "trap" | "flowers" | "eye";
@@ -87,7 +87,9 @@ export class Shapes {
 
   private put(mesh: THREE.Object3D, life: number, step: Piece["step"], end?: () => void): void {
     this.group.add(mesh);
-    this.pieces.push({ mesh, age: 0, life, step, end });
+    // What it sheds on its way keeps the colours it left with.
+    const glass = lensNow();
+    this.pieces.push({ mesh, age: 0, life, step: glass ? (t, dt, age) => through(glass, () => step(t, dt, age)) : step, end: glass && end ? () => through(glass, end) : end });
     step(0, 0, 0);
   }
 
@@ -142,7 +144,7 @@ export class Shapes {
   blaze(x: number, z: number, life: number, seed: number): void {
     const g = new THREE.Group();
     const parts = ([[0.5, 1.9, "#e8400c", 0.82], [0.36, 1.45, "#ff8a1c", 0.9], [0.2, 0.95, "#ffe27a", 1]] as const).map(([wide, high, color, opacity], k) => {
-      const mesh = new THREE.Mesh(new THREE.ConeGeometry(wide, high, 6, 3).translate(0, high / 2, 0), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: k === 2 }));
+      const mesh = new THREE.Mesh(new THREE.ConeGeometry(wide, high, 6, 3).translate(0, high / 2, 0), new THREE.MeshBasicMaterial({ color: tone(color), transparent: true, opacity, depthWrite: k === 2 }));
       g.add(mesh);
       return mesh;
     });
@@ -234,7 +236,7 @@ export class Shapes {
   private late: { at: number; run: () => void }[] = [];
   private clock = 0;
   /** Does something a moment later, on the same clock as everything else here. */
-  after(seconds: number, run: () => void): void { this.late.push({ at: this.clock + seconds, run }); }
+  after(seconds: number, run: () => void): void { const glass = lensNow(); this.late.push({ at: this.clock + seconds, run: glass ? () => through(glass, run) : run }); }
 
   step(dt: number): void {
     this.clock += dt;

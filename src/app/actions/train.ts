@@ -1,3 +1,7 @@
+import { ARTS } from "../../game/battle/arts";
+import { degreeText } from "../../game/battle/ascend";
+import { ELEMENT_NAMES } from "../../game/combat/elements";
+import { ascend } from "../../game/player/anvil";
 import { tradeMarks } from "../../game/adventure/coffers";
 import { NPCS } from "../../game/content/data";
 import { fighting } from "../../game/battle/state";
@@ -27,6 +31,14 @@ export function yard(ctx: ActionContext, action: ActionOf<"yard_go" | "yard_leav
 export function handMarks(ctx: ActionContext, action: ActionOf<"marks">): GameState {
   if (!NPCS.some((npc) => npc.id === "greta" && Math.max(Math.abs(npc.x - ctx.prev.player.x), Math.abs(npc.y - ctx.prev.player.y)) <= 3)) return tell(ctx, { ok: false, player: ctx.prev.player, message: ctx.curLang === "pt" ? "Só Greta, na Vila, troca as marcas." : "Only Greta, in the Vale, takes marks." });
   return tell(ctx, tradeMarks(ctx.prev.player, action.what, Math.random, ctx.curLang));
+}
+
+/** A spell on the cold anvil of the Masters. */
+export function onAnvil(ctx: ActionContext, action: ActionOf<"ascend">): GameState {
+  const { prev, curLang } = ctx;
+  const near = NPCS.some((npc) => npc.id === "bento" && Math.max(Math.abs(npc.x - prev.player.x), Math.abs(npc.y - prev.player.y)) <= 3);
+  const done = ascend(prev.player, action.art, near, busy(prev), curLang);
+  return tell(ctx, done, done.ok ? [degreeText(ARTS[action.art], curLang, (element) => ELEMENT_NAMES[element][curLang])] : []);
 }
 
 export function train(ctx: ActionContext, action: ActionOf<"train" | "train_end">): GameState {

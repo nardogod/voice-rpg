@@ -111,7 +111,7 @@ export function useSharedWorld(app: State & Feedback) {
         type: "scene", packetId: nextPacketId(), id, ...run, updatedAt: now,
         foes: foes.map((m) => [m.uid, m.templateId, m.x, m.y, m.hp, m.maxHp, m.rare ? 1 : 0, m.pack ?? 1, m.grown ?? 0]),
         pets: b.pets.map((pet) => [pet.id, coatOf(state.player, pet.look), pet.x, pet.y, pet.west ? 1 : 0, Math.round((pet.hp / pet.maxHp) * 100) / 100]),
-        zones: b.zones.map((zone) => [zone.id, zone.art, zone.x, zone.y, Math.max(0, zone.until - now), Math.round((zone.angle ?? 0) * 100) / 100, zone.wide ?? 0]),
+        zones: b.zones.map((zone) => [zone.id, zone.art, zone.x, zone.y, Math.max(0, zone.until - now), Math.round((zone.angle ?? 0) * 100) / 100, zone.wide ?? 0, zone.two ? 1 : 0]),
       });
     }, SCENE_MS / 2);
     return () => window.clearInterval(timer);

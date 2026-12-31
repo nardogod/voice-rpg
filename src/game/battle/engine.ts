@@ -9,6 +9,7 @@ import { grow, gapOf, growthOf, landOf, levelFor, levelOf, strengthOf } from "..
 import { MONSTERS, fierceAt, TILE_GRID } from "../content/data";
 import { inSight, stairsAt } from "../content/world";
 import { chebyshev, stepMonsterToward } from "../combat/combat";
+import { DEGREE, elementFor } from "./ascend";
 import { elementFactor } from "../combat/elements";
 import { sees } from "../combat/area";
 import { canStepOn, echoDrop } from "../adventure/story";
@@ -22,7 +23,7 @@ import { FORMS, ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, gif
 import { keenOf, GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf, beastUnit } from "./might";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../content/surges";
 import { BITE_WORTH, castWorth, practise, rootOf } from "./practice";
-import { wallOf, artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
+import { wallOf, artOfZone, artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
 import { CRIT, holdOf, missingArm, OFF_HAND, wayOf, type Grip, type WayId } from "./ways";
 import { stunChance } from "../combat/vocations";
 import { lineOf, natureOf } from "./temper";
@@ -447,7 +448,8 @@ class Round {
     }
     if (fx.burst && mind.dot) { raw += ((mind.dot.until - this.now) / 1000) * mind.dot.each * 1.4 * this.contagion; mind.dot = undefined; mind.doses = 0; }
     if (fx.reap) mind.reap = { art: art.id, until: this.now + 3000 };
-    const done = raw > 0 ? this.harm(uid, raw, art.element, false, false, !own, crit) : 0;
+    const felt = elementFor(art, monster.templateId, this.env.random);
+    const done = raw > 0 ? this.harm(uid, raw, felt, false, false, !own, crit) : 0;
     const sips = 0.22 * (fx.drain ?? 0) + perkSum(this.p, "leech") / 100;
     // What is drunk is measured by who drinks: a rich vein does not fill a small cup any sooner.
     if (sips > 0 && done > 0) this.gulp(Math.min(done * sips, this.p.maxHp * 0.04 * Math.max(0.5, fx.drain ?? 0) * (art.shape === "zone" ? 0.3 : 1)));
@@ -462,7 +464,7 @@ class Round {
     if (fx.dot) {
       // A deeper wound is not closed by a lighter one.
       const [old, each] = [(mind.dot?.until ?? 0) > now ? mind.dot : undefined, unitOf(this.p) * spellForce(this.p) * 0.2 * fx.dot * ill * (this.way === "doses" ? 1 + (mind.doses ?? 0) * 0.1 : 1)];
-      mind.dot = { until: now + 4200, next: old?.next ?? now + 1000, ...(old && old.each > each ? { each: old.each, color: old.color, element: old.element } : { each, color: art.color, element: art.element }) };
+      mind.dot = { until: now + 4200, next: old?.next ?? now + 1000, ...(old && old.each > each ? { each: old.each, color: old.color, element: old.element } : { each, color: art.color, element: felt }) };
     }
     for (const ail of ["slow", "weak", "mark"] as const) if (fx[ail]) mind[ail] = now + 4000 * held;
     for (const ail of ["stun", "root", "blind"] as const) if (fx[ail]) mind[ail] = Math.max(mind[ail] ?? 0, now + fx[ail]! * (boss ? 400 : 1000) * held * (ail === "stun" ? 1 + perkSum(this.p, "stun") / 100 : 1));
@@ -654,7 +656,8 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   const strikes = art.slot !== HEAL_SLOT && art.shape !== "self";
   if (wait > 0) return { ok: false, state: { ...prev, battle: { ...b, wanted: artId, wantedAt: point, wantedFor: friend, spoken } }, out: [] };
   if (lasts(b.curses.mute, now) && art.slot !== HEAL_SLOT) return refuse(prev, "Você está em silêncio por um instante.", "You are silenced for a moment.", env.lang);
-  const gift = friend ? giftOf(ARTS[artId], player.branch, rankOf(player, artId)) : null;
+  const given = friend ? giftOf(ARTS[artId], player.branch, rankOf(player, artId)) : null;
+  const gift = given && art.second ? (Object.fromEntries(Object.entries(given).map(([what, much]) => [what, much * DEGREE.more])) as typeof given) : given;
   if (gift && friend && far(friend, player) > TEAM_REACH + 0.5) return refuse(prev, `${friend.name} está longe demais.`, `${friend.name} is too far away.`, env.lang);
   const r = new Round(prev, now, env);
   // Full marks: this spell spends them.
@@ -772,7 +775,7 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   } else if (art.shape === "zone") {
     const center = drop ?? (fx.aim ? foe! : friend && fx.bless && far(friend, player) <= TEAM_REACH ? { x: friend.x, y: friend.y } : player);
     if (fx.wall) raise(r, art, center);
-    else r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000 * (way === "ground" ? 2 : 1), next: now + 150, ...(fx.roam ? { moved: now } : {}) });
+    else r.b.zones.push({ id: r.b.nextId++, art: art.id, x: center.x, y: center.y, until: now + (fx.hold ?? 4) * 1000 * (way === "ground" ? 2 : 1), next: now + 150, ...(fx.roam ? { moved: now } : {}), ...(art.second ? { two: true } : {}) });
   } else if (art.shape === "ally") {
     // Called again, the same ones come back whole. Of the lone wolves there may be two.
     const same = r.b.pets.filter((pet) => pet.art === art.id && !pet.young);
@@ -1187,17 +1190,17 @@ function arrive(r: Round, c: Coming): void {
 }
 
 /** Fire does not stop the great ones, nor whoever is at home in it: they walk through and take what it does. */
-const crosses = (m: MapMonster, art: Art): boolean => MONSTERS[m.templateId].boss === true || (MONSTERS[m.templateId].resist ?? []).includes(art.element);
+const crosses = (m: MapMonster, art: Art): boolean => MONSTERS[m.templateId].boss === true || ([art.element, art.second].every((element) => !element || (MONSTERS[m.templateId].resist ?? []).includes(element)));
 /** Where this one cannot step because of the walls that stand. */
 function barred(r: Round, m: MapMonster): Spot[] {
-  return r.b.zones.flatMap((zone) => { const art = ARTS[zone.art]; return art.fx.wall && !crosses(m, art) ? wallOf(zone, zone.wide ?? art.fx.wall) : []; });
+  return r.b.zones.flatMap((zone) => { const art = artOfZone(zone); return art.fx.wall && !crosses(m, art) ? wallOf(zone, zone.wide ?? art.fx.wall) : []; });
 }
 /** A wall before the monster it is meant for, or right on an empty spot. Whoever stands there already is thrown to the far side. */
 function raise(r: Round, art: Art, to: Spot): void {
   const angle = angleOf(r.p, to);
   const ahead = Math.max(1, Math.min(3, Math.floor(far(r.p, to) / 2)));
   const middle = !r.s.monsters.some((m) => m.hp > 0 && far(m, to) < 1.5) ? to : { x: r.p.x + Math.sin(angle) * ahead, y: r.p.y + Math.cos(angle) * ahead };
-  const zone: Zone = { id: r.b.nextId++, art: art.id, x: Math.round(middle.x), y: Math.round(middle.y), until: r.now + (art.fx.hold ?? 6) * 1000, next: r.now + 150, angle, wide: art.fx.wall! };
+  const zone: Zone = { id: r.b.nextId++, art: art.id, x: Math.round(middle.x), y: Math.round(middle.y), until: r.now + (art.fx.hold ?? 6) * 1000, next: r.now + 150, angle, wide: art.fx.wall!, ...(art.second ? { two: true } : {}) };
   r.b.zones = [...r.b.zones.filter((other) => other.art !== art.id), zone];
   const meant = r.around(to, 1.6)[0];
   if (meant) r.rouse(meant);

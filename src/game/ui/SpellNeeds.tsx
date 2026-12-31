@@ -1,8 +1,7 @@
 import { MaterialIcon } from "../art/icons";
 import { goldFromStacks } from "../player/coins";
-import { ownedMaterial } from "../player/materials";
 import { MATERIALS } from "../player/progress";
-import { REAGENTS, canWrite, carriersText, reaches, reagentsOf, trailRecipe, type ReagentId, type Recipe } from "../player/scribe";
+import { REAGENTS, alsoTakes, canWrite, carriersText, reaches, reagentsOf, stuffFor, trailRecipe, type ReagentId, type Recipe } from "../player/scribe";
 import type { Lang, MaterialId, PlayerState } from "../types";
 
 export type Wanted = Pick<Recipe, "level" | "gold" | "materials" | "reagents">;
@@ -35,7 +34,7 @@ export function SpellNeeds({ id, recipe, level, verb, player, lang, fighting, in
     <span className="art-steps">
       <ReagentList reagents={recipe.reagents} player={player} lang={lang} />
       <small>
-        {(Object.entries(recipe.materials) as [MaterialId, number][]).map(([id, need]) => <span key={id} className={ownedMaterial(player, id) >= need ? "is-complete" : ""}><MaterialIcon id={id} size={18} /> {MATERIALS[id][pt ? "namePt" : "name"]} {Math.min(need, ownedMaterial(player, id))}/{need}{ownedMaterial(player, id) >= need ? "" : ` (${MATERIALS[id][pt ? "fromPt" : "from"]})`}<br /></span>)}
+        {(Object.entries(recipe.materials) as [MaterialId, number][]).map(([id, need]) => <span key={id} className={stuffFor(player, id) >= need ? "is-complete" : ""}><MaterialIcon id={id} size={18} /> {MATERIALS[id][pt ? "namePt" : "name"]} {Math.min(need, stuffFor(player, id))}/{need}{stuffFor(player, id) >= need ? "" : ` (${MATERIALS[id][pt ? "fromPt" : "from"]}${alsoTakes(id) ? `; ${alsoTakes(id)![lang]}` : ""})`}<br /></span>)}
         <span className={gold >= recipe.gold ? "is-complete" : ""}>{money(recipe.gold)}g</span>
       </small>
       <button type="button" className={`btn btn-compact${ready && inVillage ? " btn-primary" : ""}`} data-testid={`write-${id}`} disabled={!ready || !inVillage || fighting} onClick={onWrite}>

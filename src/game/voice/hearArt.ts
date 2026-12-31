@@ -22,7 +22,7 @@ function apart(a: string, b: string): number {
 }
 /** The spell of this calling that was said, whether it is on the bar or not. Loose: close enough will do, once nothing else fits. */
 export function hearArt(text: string, branch: BranchId, loose = false): Art | null {
-  const said = text.trim().replace(/^(?:lan[cç]ar|conjurar|usar|cast|use)\s+/i, "");
+  const said = text.trim().replace(/\s+(?:ii|dois|two|2)$/i, "").replace(/^(?:lan[cç]ar|conjurar|usar|cast|use)\s+/i, "");
   const words = said.split(/\s+/).filter(Boolean);
   if (words.length === 0 || words.length > 3) return null;
   const list = [...artsOf(branch), VITA, ...(branch === "naturalist" ? BEAST_ARTS : []), ...SPECIALS.flatMap(({ art }) => (art.branch && art.branch !== branch ? [] : [ARTS[variantOf(art.id, branch)]]))];

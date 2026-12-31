@@ -401,6 +401,9 @@ export function parseCommand(rawInput: string, ctx: ParseContext): ParsedCommand
   }
 
   if (ctx.branch && !(ctx.inVillage && ctx.nearFountain && /^(?:curar|heal)$/.test(norm))) {
+    const beaten = cleaned.match(/^(?:aprimorar|aprimora|melhorar magia|ascender|upgrade|ascend)\s+(?:a |the )?(.+)$/i)?.[1];
+    const better = beaten ? hearArt(beaten, ctx.branch) : null;
+    if (better) return { type: "ascend", art: better.id };
     const heard = hearArt(cleaned, ctx.branch);
     if (heard) return { type: "art", id: heard.id };
   }

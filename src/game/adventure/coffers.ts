@@ -73,7 +73,7 @@ export const marksOf = (player: Pick<PlayerState, "progress">): number => Math.m
 export const sealsOf = (player: Pick<PlayerState, "progress">): number => player.progress.marks?.seals ?? 0;
 export type Trade = "seal" | "piece" | "blade";
 export const TRADES_FOR: Record<Trade, { marks: number; name: Record<Lang, string>; tells: Record<Lang, string> }> = {
-  seal: { marks: 3, name: { pt: "Lacre Ancestral", en: "Ancestral Seal" }, tells: { pt: "Guarde bem: vai servir para levar magias ao nível II.", en: "Keep it safe: it will take spells to degree II." } },
+  seal: { marks: 3, name: { pt: "Lacre Ancestral", en: "Ancestral Seal" }, tells: { pt: "Leve a Bento, na Ilha dos Mestres: na bigorna fria ele leva uma magia ao nível II.", en: "Take it to Bento, on the Isle of the Masters: on the cold anvil it takes a spell to degree II." } },
   piece: { marks: 2, name: { pt: "Peça simples do seu nível", en: "Plain piece near your level" }, tells: { pt: "Uma peça de armadura que a sua classe usa.", en: "A piece of armour your calling wears." } },
   blade: { marks: 10, name: { pt: "Arma rara do seu nível", en: "Rare weapon of your level" }, tells: { pt: "Certa, sem sorte: uma arma que a sua classe usa.", en: "For sure, no luck involved: a weapon your calling uses." } },
 };

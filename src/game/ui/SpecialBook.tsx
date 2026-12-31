@@ -1,3 +1,5 @@
+import { ascended } from "../battle/ascend";
+import { isTwo } from "../player/anvil";
 import { manaBase } from "../player/traits";
 import type { ReactNode } from "react";
 import { ARTS, FORGED_SLOT, LEGEND_SLOT, PRICE, SOLD_SLOT, SPECIALS, textOf, variantOf, type Special } from "../battle/arts";
@@ -26,11 +28,12 @@ export function SpecialBook({ player, lang, fighting, inVillage, onSpecial, onRe
   const needs = (id: string, recipe: Wanted, level: number, verb: string) => <SpellNeeds id={id} recipe={recipe} level={level} verb={verb} player={player} lang={lang} fighting={fighting} inVillage={inVillage} onWrite={() => onSpecial(id, "write")} />;
 
   const card = ({ art: word, level }: Special, more: ReactNode) => {
-    const art = grown(ARTS[variantOf(word.id, player.branch)], rankOf(player, word.id));
+    const plain = grown(ARTS[variantOf(word.id, player.branch)], rankOf(player, word.id));
+    const art = isTwo(player, plain.id) ? ascended(plain) : plain;
     const mine = owned.includes(word.id);
     return (
       <div key={word.id} className={`art-choice${mine ? " is-on" : player.level < level ? " is-shut" : ""}`} data-testid={`special-${word.id}`}>
-        <ArtIcon id={art.id} size={44} />
+        <ArtIcon id={art.id} size={44} two={Boolean(art.second)} />
         <span>
           <strong>{art.name}</strong>
           <em>{pt ? "Nível" : "Level"} {level} · {shapeName(art, lang)} · {Math.round(manaBase(player) * PRICE[art.slot])} MP · {art.wait} s</em>

@@ -28,7 +28,7 @@ export function trophyOf(templateId: string): TrophyId | null {
   return (Object.keys(TROPHIES) as TrophyId[]).find((id) => (TROPHIES[id] as readonly string[]).includes(kind)) ?? null;
 }
 
-/** One in four kills leaves the trophy of the family; a boss always leaves two. */
+/** One in ten kills leaves the trophy of the family; a boss always leaves two. */
 export function trophyFrom(templateId: string, boss = false, random: () => number = Math.random): [MaterialId, number][] {
   const id = trophyOf(templateId);
   if (!id) return [];

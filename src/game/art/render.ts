@@ -41,8 +41,8 @@ import { aurasOf, drawAura } from "./elementFx";
 import { cornerAt, lens, rowsSeen, useLens } from "./lens";
 import { stepMs } from "../player/pace";
 import { natureOf } from "../battle/temper";
-import { blessingsOf, battleOf, fighting, formOf, wayMarks, wallOf, type Zone, type Pet } from "../battle/state";
-import { ARTS, FORMS } from "../battle/arts";
+import { blessingsOf, battleOf, fighting, formOf, wayMarks, artOfZone, wallOf, type Zone, type Pet } from "../battle/state";
+import { FORMS } from "../battle/arts";
 import type { World3 } from "../art3d/world";
 import type { Block, Look, Plant } from "../art3d/figure";
 import { LOOKOUTS, LOST_PAGES, hasFound, riddleOf } from "../adventure/explore";
@@ -1046,12 +1046,12 @@ function drawWarnings(ctx: CanvasRenderingContext2D, now: number): void {
 /** Spells that stay on the ground. */
 function drawZones(ctx: CanvasRenderingContext2D, zones: Zone[], now: number): void {
   for (const zone of zones) {
-    const { reach, color, fx } = ARTS[zone.art];
+    const { reach, color, fx } = artOfZone(zone);
     if (fx.wall) {
       for (const [i, spot] of wallOf(zone, zone.wide ?? fx.wall).sort((a, b) => a.y - b.y).entries()) {
         const [x, y] = [spot.x * TILE_PX + 16, spot.y * TILE_PX + 28];
         glow(ctx, x, y - 12, 34, color, 0.4);
-        for (const [k, tone] of [[1, "#d8340c"], [0.72, "#ff8a1c"], [0.42, "#ffe27a"]] as const) {
+        for (const [k, tone] of (zone.two ? [[1, "#1c4ad8"], [0.72, "#3a9aff"], [0.42, "#d0f0ff"]] : [[1, "#d8340c"], [0.72, "#ff8a1c"], [0.42, "#ffe27a"]]) as [number, string][]) {
           ctx.fillStyle = tone;
           ctx.beginPath();
           ctx.moveTo(x - 17 * k, y);

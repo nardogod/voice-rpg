@@ -1,5 +1,5 @@
 import { sanitizeBar } from "../../game/player/barPlan";
-import { handMarks, train, yard } from "./train";
+import { handMarks, onAnvil, train, yard } from "./train";
 import { chart, digChest, noticed, strike, toil } from "./wander";
 import { settle } from "../../game/adventure/home";
 import { callKing, closeTale, travel, useThing, flay, sawPlace } from "./world";
@@ -198,6 +198,8 @@ function answer(ctx: ActionContext, action: GameAction): GameState {
       return throughPortal(ctx);
     case "touch":
       return useThing(ctx, action);
+    case "ascend":
+      return onAnvil(ctx, action);
     case "marks":
       return handMarks(ctx, action);
     case "yard_go":

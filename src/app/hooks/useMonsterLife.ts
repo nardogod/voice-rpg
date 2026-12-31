@@ -101,7 +101,7 @@ export function useMonsterLife(app: State & Feedback & SharedWorld) {
       const surprise = surpriseOf(player, tpl.id, Math.random);
       if (surprise) mine = { ...mine, items: [...mine.items, surprise] };
     }
-    const goldGain = mine.gold;
+    const goldGain = Math.round(mine.gold);
     const journey = recordKill(player, tpl.id, curLang, false, monster.rare ? RARE.kills : 1);
     player = journey.player;
     const rest = spendRest(player, xpGain);

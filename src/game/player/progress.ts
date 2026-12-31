@@ -1,3 +1,4 @@
+import { ascends, stemOf } from "../battle/ascend";
 import { isleAt } from "../content/atlas";
 import { sanitizeGrades, treasureWorth } from "../adventure/grades";
 import { MAX_LEVEL } from "../content/config";
@@ -332,6 +333,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(names(source.drawn, 60).length > 0 ? { drawn: names(source.drawn, 60) } : {}),
     ...(names(source.found, 200).length > 0 ? { found: names(source.found, 200) } : {}),
     ...filled("coffers", pick(source.coffers, (id) => /^coffer_[a-z_]+\d?_\d$/.test(id), 9e12)),
+    ...(Array.isArray(source.two) && source.two.length > 0 ? { two: [...new Set(source.two.map(String))].filter((id) => ascends(id) && stemOf(id) === id) } : {}),
     ...(source.marks && typeof source.marks === "object" ? { marks: { spent: count(source.marks.spent), seals: count(source.marks.seals, 9999) } } : {}),
     ...(source.pieces ? { pieces: count(source.pieces, 9) } : {}),
     ...(typeof source.riddle === "string" ? { riddle: source.riddle.slice(0, 40) } : {}),

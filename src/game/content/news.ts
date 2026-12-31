@@ -5,6 +5,22 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2026-12-31-degree",
+    date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
+    title: { pt: "Magias de nível II", en: "Spells of degree II" },
+    groups: [
+      { title: { pt: "Livros de magia: ingredientes", en: "Books of spells: ingredients" }, lines: {
+        pt: ["Peles, plantas e minérios melhores agora contam no lugar dos simples. Antes, quem subia Esfola parava de juntar Pele Crua, e o livro não andava.", "A Glândula Pegajosa na mochila vale como Glândula de Veneno."],
+        en: ["Better hides, plants and ores now count in place of the plain ones. Before, whoever trained Skinning stopped finding plain Hides, and the book stood still.", "A Sticky Gland in the bag does for a Venom Gland."] } },
+      { title: { pt: "Cor nova, dois elementos", en: "A new colour, two elements" }, lines: {
+        pt: ["Toda magia de toda classe pode subir ao nível II. Só Vita continua como antes: o rito dela é do Elemental.", "A magia muda de cor e bate 30% mais forte. O fogo fica azul, porque agora também tem raio.", "O dano é misto: em cada monstro vale o elemento que ele aguenta menos.", "Magias que não atacam aprendem um efeito novo. O livro de magias mostra o que cada uma ganha."],
+        en: ["Every spell of every calling can rise to degree II. Only Vita stays as it was: her rite belongs to the Elemental.", "The spell changes colour and hits 30% harder. Fire turns blue, for there is lightning in it now.", "The damage is mixed: on each monster it counts as the element it bears worse.", "Spells that do not strike learn something new. The book of spells shows what each one gains."] } },
+      { title: { pt: "Como fazer", en: "How to do it" }, lines: {
+        pt: ["Vença os donos das cavernas e das pirâmides: cada um dá uma Marca de Caça.", "Greta, na Vila, troca 3 marcas por um Lacre Ancestral.", "Leve o Lacre a Bento, na Ilha dos Mestres. A bigorna pede 1 Lacre por magia comum, 2 pela suprema e 3 pela maior de cada trilha, mais ouro, poeira e brasões.", "É preciso nível 20 e ter usado bastante a magia: ela mesma no nível 20 ou 25."],
+        en: ["Beat the owners of the caves and of the pyramids: each gives a Hunt Mark.", "Greta, in the Vale, trades 3 marks for an Ancestral Seal.", "Take the Seal to Bento, on the Isle of the Masters. The anvil asks 1 Seal for a common spell, 2 for the ultimate and 3 for the greatest of each trail, besides gold, dust and crests.", "You need level 20, and to have used the spell a good deal: the spell itself at level 20 or 25."] } },
+    ],
+  },
+  {
     id: "2026-12-31-pyramids",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "A Necrópole da Areia Branca", en: "The Necropolis of the White Sand" },

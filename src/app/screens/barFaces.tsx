@@ -68,7 +68,7 @@ export function useFaces(app: App) {
       const gift = giftOf(art, player.branch, rankOf(player, art.id));
       const pause = art.slot !== HEAL_SLOT && art.shape !== "self" ? Math.max(0, breath - now) : 0;
       return {
-        name: art.name, icon: <ArtIcon id={art.id} size={40} />, note: `${cost} MP`, art: art.id, rare: kind === "rare", dim: player.mana < cost || arm !== null, wanted: wanted === art.id,
+        name: art.name, icon: <ArtIcon id={art.id} size={40} two={Boolean(art.second)} />, note: `${cost} MP`, art: art.id, rare: kind === "rare", dim: player.mana < cost || arm !== null, wanted: wanted === art.id,
         share: Math.max(wait / (art.wait * 1000), pause > wait ? pause / BREATH : 0), rest: wait,
         kind: sortOf(art), about: `${KINDS[sortOf(art)][lang]} · ${shapeName(art, lang)}`,
         hint: [...(arm ? [`${pt ? "Sem a arma certa: pede" : "Wrong weapon: asks for"} ${arm[lang]}.`] : []), textOf(art, lang), ...(gift ? [giftText(gift, lang)] : []), `${cost} MP · ${pt ? "espera" : "wait"} ${art.wait} s${kind === "art" ? ` · ${pt ? "grau" : "rank"} ${rankOf(player, art.id)}` : ""}`],

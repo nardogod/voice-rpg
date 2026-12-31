@@ -70,6 +70,8 @@ export interface ArtEffects {
   dodge?: number;
 }
 export interface Art {
+  /** Of the second degree (ascend.ts): the other half of what it is made of. */
+  second?: DamageElement;
   id: string;
   branch: BranchId | null;
   /** Which of the eight kinds of spell of a trail: main, area, defence, ultimate, second attack, second area, help, grand ultimate. */
@@ -232,7 +234,7 @@ const LIST: Art[] = [
   art("elemental", 5, 2, "Glacial", "zone", 2.8, 0.35, 10, { hold: 5, aim: 1, slow: 1 }, "#8fd8ff", "ice", "Chão de gelo que fere e atrasa.", "A floor of ice that wounds and slows."),
   art("elemental", 6, 0, "Fornalha", "self", 0, 0, 15, { rage: 6, reflect: 4 }, "#ffb03a", "fire", "Você pega fogo: bate mais e queima quem encosta.", "You catch fire: hit harder and burn whoever touches you."),
   art("elemental", 6, 1, "Sobrecarga", "self", 0, 0, 15, { haste: 5, next: 1 }, "#ffe85c", "energy", "Acelera, e a próxima magia dobra.", "Speeds up, and the next spell doubles."),
-  art("elemental", 6, 2, "Espelho", "self", 0, 0, 15, { shield: 4, reflect: 4 }, "#dff6ff", "ice", "Placas de gelo: metade do dano volta.", "Plates of ice: half the damage goes back."),
+  art("elemental", 6, 2, "Espelho", "self", 0, 0, 15, { shield: 4, reflect: 4 }, "#dff6ff", "ice", "Placas de gelo: você sofre metade do dano, e quem bate se fere.", "Plates of ice: you take half the damage, and whoever strikes is hurt."),
   art("elemental", 7, 0, "Vulcão", "zone", 4, 0.8, 48, { hold: 6, aim: 1, dot: 1 }, "#ff4a12", "fire", "Um vulcão nasce ali e cospe pedra e lava.", "A volcano is born there and spits rock and lava."),
   art("elemental", 7, 1, "Trovão", "rain", 4, 4.2, 48, { late: 0.9, stun: 2 }, "#fff0a0", "energy", "Um raio só, do tamanho do céu.", "One bolt, as large as the sky."),
   art("elemental", 7, 2, "Absoluto", "around", 4.6, 3.4, 48, { root: 3 }, "#ffffff", "ice", "Tudo em volta congela.", "Everything around freezes."),

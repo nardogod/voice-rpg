@@ -70,7 +70,42 @@ export interface Spray {
 interface Speck { x: number; y: number; z: number; vx: number; vy: number; vz: number; cx: number; cz: number; swirl: number; fall: number; drag: number; age: number; life: number; size: number; to: number; spin: number; turn: number; aim: boolean; look: number; a: THREE.Color; b: THREE.Color }
 
 const colors = new Map<string, THREE.Color>();
-export function tone(hex: string): THREE.Color { let c = colors.get(hex); if (!c) colors.set(hex, (c = new THREE.Color(hex))); return c; }
+/**
+ * A spell of the second degree is the same picture seen through a glass (battle/ascend.ts): every colour in it is
+ * carried over to the hue of the new one, and what was grey or white takes a breath of it. Light and dark stay.
+ */
+export interface Lens { from: number; to: number; pale: boolean }
+let lens: Lens | null = null;
+const hsl = { h: 0, s: 0, l: 0 };
+const lenses = new Map<string, Lens>();
+export function lensFor(from: string, to: string): Lens {
+  const key = from + to;
+  let made = lenses.get(key);
+  if (!made) { const a = new THREE.Color(from).getHSL({ h: 0, s: 0, l: 0 }); lenses.set(key, (made = { from: a.h, to: new THREE.Color(to).getHSL({ h: 0, s: 0, l: 0 }).h, pale: a.s < 0.35 })); }
+  return made;
+}
+export const lensNow = (): Lens | null => lens;
+/** Runs with these colours over everything it paints, and gives the old ones back. */
+export function through(glass: Lens | null, run: () => void): void { const old = lens; lens = glass; try { run(); } finally { lens = old; } }
+/** One colour as it is seen now. */
+export function seen(hex: string): string {
+  if (!lens || !hex.startsWith("#")) return hex;
+  const key = `${hex}${lens.from.toFixed(3)}${lens.to.toFixed(3)}`;
+  let out = turned.get(key);
+  if (!out) {
+    const color = new THREE.Color(hex);
+    color.getHSL(hsl);
+    const grey = hsl.s < 0.2 || lens.pale;
+    // Neighbours stay neighbours, only closer together, so that the whole picture turns and not each speck.
+    const apart = grey ? 0 : (((hsl.h - lens.from + 1.5) % 1) - 0.5) * 0.35;
+    const white = hsl.l > 0.96;
+    color.setHSL((lens.to + apart + 1) % 1, white ? hsl.s : Math.max(hsl.s, 0.75), white ? hsl.l : Math.min(hsl.l, 0.86));
+    turned.set(key, (out = `#${color.getHexString()}`));
+  }
+  return out;
+}
+const turned = new Map<string, string>();
+export function tone(plain: string): THREE.Color { const hex = seen(plain); let c = colors.get(hex); if (!c) colors.set(hex, (c = new THREE.Color(hex))); return c; }
 
 /** All the specks in the air, in two drawings: one of light and one of paint. */
 export class Sparks {

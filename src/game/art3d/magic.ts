@@ -2,13 +2,14 @@ import { gloryTier } from "../adventure/grades";
 import { boon, worn, type Folk } from "./auras";
 import * as THREE from "three";
 import { ARTS, isGrand, type Art } from "../battle/arts";
-import { battleOf, wallOf, type Battle } from "../battle/state";
+import { artOfZone, battleOf, wallOf, type Battle } from "../battle/state";
 import type { Happening } from "../battle/engine";
 import type { DamageElement, GameState } from "../types";
 import { HEAL_SLOT } from "../battle/arts";
 import { castNew, fallNew, landNew, stayNew, strikeNew } from "./trails";
 import { Shapes } from "./shapes";
-import { Sparks, type Spray } from "./sparks";
+import { Sparks, lensFor, seen, through, tone, type Spray } from "./sparks";
+import { byColor } from "../battle/ascend";
 
 /** First halves of trails that were made anew: their pictures are with the new ones. */
 const CHANGED = new Set(["naturalist_01", "naturalist_11", "naturalist_21", "naturalist_31", "naturalist_12"]);
@@ -45,7 +46,7 @@ export class Magic {
   constructor() { this.group.add(this.sparks.group, this.shapes.group); }
 
   spray(s: Spray): void { this.sparks.add(s); }
-  light(x: number, y: number, radius: number, color: string, ms = 350, power = 1): void { this.lights.push({ x, y, radius, color, from: this.now, until: this.now + ms, power }); }
+  light(x: number, y: number, radius: number, color: string, ms = 350, power = 1): void { this.lights.push({ x, y, radius, color: seen(color), from: this.now, until: this.now + ms, power }); }
   quake(much: number): void { this.shake = Math.min(0.5, Math.max(this.shake, much)); }
   /** True every so many seconds, for whatever keeps going. */
   every(key: string, seconds: number, now: number): boolean { if ((this.beats.get(key) ?? 0) > now) return false; this.beats.set(key, now + seconds * 1000); return true; }
@@ -139,7 +140,7 @@ export class Magic {
       this.shapes.fly(a, b, go, 0.35, (at, _t, dt) => { each(at); flames(at, dt); embers(at, dt); smoke(at, dt); }, undefined, g);
     } else if (element === "ice") {
       const [cold, bits] = [trail("smoke", { size: 1, life: 0.5, to: 1.7, color: "#8ad8ff" }, 34), trail("snow", { size: 0.28, jitter: 0.8, life: 0.55, spin: 3, color: "#ffffff" }, 34)];
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.3).scale(0.75, 0.75, 2.1), new THREE.MeshLambertMaterial({ color: "#bff0ff", emissive: "#4ab8ff", emissiveIntensity: 0.9, flatShading: true }));
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.3).scale(0.75, 0.75, 2.1), new THREE.MeshLambertMaterial({ color: tone("#bff0ff"), emissive: tone("#4ab8ff"), emissiveIntensity: 0.9, flatShading: true }));
       this.shapes.fly(a, b, go, 0.1, (at, _t, dt) => { cold(at, dt); bits(at, dt); this.spray({ look: "glow", n: 1, at: [at.x, at.y, at.z], life: 0.07, size: 1.2, color: "#7ad4ff" }); }, () => (crystal.material as THREE.Material).dispose(), crystal);
     } else if (element === "holy") {
       const [stars, line] = [trail("star", { size: 0.5, life: 0.45, jitter: 0.5, spin: 2 }, 44), trail("glow", { size: 0.7, life: 0.3, to: 0.1 }, 90)];
@@ -159,10 +160,10 @@ export class Magic {
 
   arrow(a: THREE.Vector3, b: THREE.Vector3, seconds: number, color: string, size: number, art?: Art): void {
     const g = new THREE.Group();
-    const wood = new THREE.MeshLambertMaterial({ color: "#e8cfa0", emissive: color, emissiveIntensity: art ? 0.5 : 0.1 });
+    const wood = new THREE.MeshLambertMaterial({ color: "#e8cfa0", emissive: tone(color), emissiveIntensity: art ? 0.5 : 0.1 });
     const stick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.62), wood);
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4).rotateX(Math.PI / 2).translate(0, 0, 0.38), wood);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.02, 0.16).translate(0, 0, -0.27), new THREE.MeshLambertMaterial({ color: art ? color : "#c8452f" }));
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.02, 0.16).translate(0, 0, -0.27), new THREE.MeshLambertMaterial({ color: art ? tone(color) : "#c8452f" }));
     g.add(stick, tip, tail);
     g.scale.setScalar(size);
     const fire = art?.element === "fire";
@@ -353,6 +354,8 @@ export class Magic {
     for (const zone of battle.zones) {
       const art = ARTS[zone.art];
       if (!art) continue;
+      const two = zone.two ? artOfZone(zone) : null;
+      through(two ? lensFor(art.color, two.color) : null, () => {
       // What walks by itself slides between the places the engine gives it.
       let walker = this.walkers.get(zone.id);
       if (art.fx.roam) { if (!walker) this.walkers.set(zone.id, (walker = { x: zone.x, z: zone.y })); const k = Math.min(1, dt * 9); walker.x += (zone.x - walker.x) * k; walker.z += (zone.y - walker.z) * k; }
@@ -395,6 +398,7 @@ export class Magic {
         case "hunter_32": if (first) this.shapes.mark("trap", x, z, reach * 1.05, "#bcd0e8", left, { spin: 0.4 }); strike(0.055, (px, pz) => { this.arrow(new THREE.Vector3(px + 1.8, 7, pz - 1.2), new THREE.Vector3(px, 0.1, pz), 0.24, color, 1.25, art); this.shapes.after(0.24, () => this.dust(px, pz, 2, 0.2)); }); break;
         default: if (art.slot > 3 || CHANGED.has(art.id)) stayNew(this, art, x, z, first, left, some, strike, walker); else some(30, { look: "glow", at, wide: reach, up: 1, life: 0.8, size: 0.4, color });
       }
+      });
     }
     const { buffs } = battle;
     const on = (at: number | undefined) => at !== undefined && at > now;
@@ -409,7 +413,7 @@ export class Magic {
       const spot = this.spotOf(uid);
       if (!spot) continue;
       const foot: [number, number, number] = [spot.x, 0.1, spot.y];
-      if (mind.dot && mind.dot.until > now) some(14, { look: mind.dot.color === "#ff7a30" || /^#ff[5-9]/.test(mind.dot.color) ? "flame" : "bubble", at: foot, wide: 0.35, tall: 0.7, up: 1.2, life: 0.5, size: 0.3, color: "#ffffff", color2: mind.dot.color });
+      if (mind.dot && mind.dot.until > now) some(14, { look: mind.dot.element === "fire" || mind.dot.color === "#ff7a30" || /^#ff[5-9]/.test(mind.dot.color) ? "flame" : "bubble", at: foot, wide: 0.35, tall: 0.7, up: 1.2, life: 0.5, size: 0.3, color: "#ffffff", color2: mind.dot.color });
       if (on(mind.stun)) for (let i = 0; i < 2; i += 1) { const a = now / 160 + i * Math.PI; if (rate(30)) this.spray({ look: "star", n: 1, at: [spot.x + Math.sin(a) * 0.42, 1.75, spot.y + Math.cos(a) * 0.42], life: 0.25, size: 0.26, color: "#ffe85c" }); }
       if (on(mind.root)) some(12, { look: "leaf", at: foot, wide: 0.45, rim: true, up: 0.3, life: 0.6, size: 0.26, color: "#6aa84a", solid: true });
       if (on(mind.slow)) some(9, { look: "snow", at: foot, wide: 0.4, tall: 0.6, up: 0.3, life: 0.6, size: 0.18, color: "#d8f4ff" });
@@ -440,6 +444,15 @@ export class Magic {
   /** Takes what the engine told and turns it into pictures. `fresh` holds only what is new. */
   show(fresh: readonly Happening[]): void {
     for (const e of fresh) {
+      const two = e.kind === "cast" ? (e.art.second ? e.art : null) : e.kind === "ground" || e.kind === "bolt" || e.kind === "burst" ? byColor(e.art, e.color) : null;
+      if (!two) { this.paint(e); continue; }
+      // The second degree is the first seen through a glass, with a spark of its other half where it lands.
+      const { color } = ARTS[two.id];
+      through(lensFor(color, two.color), () => this.paint(e.kind === "cast" ? { ...e, art: { ...e.art, color } } : ({ ...e, color } as Happening)));
+      if (e.kind === "burst" && (two.shape !== "zone" || Math.random() < 0.3)) this.hit(e.x, e.y, e.element === two.second ? two.element : two.second!, e.size >= 3 ? 2 : 1);
+    }
+  }
+  private paint(e: Happening): void {
       if (e.kind === "cast") {
         // The spell of a friend rises from the friend.
         const mine = this.hero;
@@ -460,7 +473,6 @@ export class Magic {
         if (e.size >= 3 && e.art) this.landing(ARTS[e.art], e.x, e.y);
         else { this.hit(e.x, e.y, e.element, e.size, e.color); if (e.art && (ARTS[e.art].slot > 3 || CHANGED.has(e.art))) strikeNew(this, ARTS[e.art], e.x, e.y); if (e.art === "elemental_00" || e.art === "hunter_11") this.shapes.mark("scorch", e.x, e.y, 0.8, "", 1.8, {}); if (e.art === "elemental_02") this.shapes.spikes(e.x, e.y, 0.55, 7, "#a5ecff", 1.2, { high: 0.8 }); if (e.art === "naturalist_00" || e.art === "naturalist_01") this.shapes.spikes(e.x, e.y, 0.55, 8, "#4a8a34", 1.2, { dark: true, high: 0.8 }); if (e.art === "hunter_30") { this.shapes.ring(e.x, e.y, 2.4, "#ffb08a", 0.5, 1.6); this.spray({ look: "star", n: 30, at: [e.x, 0.8, e.y], out: 6, drag: 3, life: 0.6, size: 0.6, spin: 3, color: "#ffffff", color2: "#ff7a54" }); this.quake(0.3); } }
       }
-    }
   }
 
   /** The guardian calls: a roar that rolls over the ground, and a golden line from each who heard. */

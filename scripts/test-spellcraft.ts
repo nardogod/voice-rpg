@@ -9,6 +9,11 @@ import { ITEMS } from "../src/game/content/data.ts";
 import { equipBlock } from "../src/game/combat/weapons.ts";
 import type { BranchId, PlayerState } from "../src/game/types.ts";
 import { hero } from "./balance-sim.ts";
+import { skin, hasHide } from "../src/game/player/gathering.ts";
+import { MONSTERS } from "../src/game/content/data.ts";
+import { LINES } from "../src/game/content/tiers.ts";
+import { trophyOf } from "../src/game/content/trophies.ts";
+import { stuffFor } from "../src/game/player/scribe.ts";
 
 /** The spells of the trails are made or bought, and nobody loses what was already theirs. */
 let failed = 0;
@@ -33,6 +38,25 @@ check(!writeSpell(made.player, "hunter_30", true, "pt").ok && !buyArt(made.playe
 check(buyArt(rich, "hunter_50", true, "pt").ok && !buyArt(rich, "guardian_50", true, "pt").ok && !buyArt({ ...rich, level: 4 }, "hunter_50", true, "pt").ok, "or bought, by the right calling at the right level");
 check([...lacking(poor).keys()].length > 0 && Object.keys(recipe.reagents).every((id) => lacking(poor).has(id as never)), "the ingredients fall while they are wanted");
 check(sanitizeProgress(JSON.parse(JSON.stringify(made.player.progress))).known?.join() === "hunter_30", "it is saved");
+// What a trained hand brings home counts as much as what a green one does.
+for (const branch of CLASSES) {
+  const list = toMake(born(branch, 30));
+  const all = list.every((entry) => (Object.keys(entry.materials) as (keyof typeof MATERIALS)[]).every((id) => {
+    const line = Object.values(LINES).find(({ raw }) => raw.some((step) => step.id === id));
+    return !line || line.raw.every((step) => {
+      const p = { ...addGoldValue(born(branch, 30), 50_000), progress: { ...rich.progress, known: [], reagents: rich.progress.reagents, materials: { ...rich.progress.materials, ...Object.fromEntries(line.raw.map((one) => [one.id, one.id === step.id ? 12 : 0])) } } };
+      const done = writeSpell(p, entry.id, true, "pt");
+      return done.ok && stuffFor(done.player, id) === 12 - entry.materials[id]!;
+    });
+  }));
+  check(all, `${branch}: the better hides, plants and ores of the same line count for the books, and are spent`);
+}
+const butcher = { ...born("assassin", 15), progress: { ...born("assassin", 15).progress, trades: { skinning: 300 } } };
+check(Object.keys(MONSTERS).filter(hasHide).every((id) => stuffFor({ ...butcher, progress: { ...butcher.progress, materials: Object.fromEntries([skin(butcher, id, "pt").got!]) } }, "hide") > 0), "every beast skinned counts for Acid");
+const glands = { ...butcher, inventory: [{ item: ITEMS.sticky_gland, qty: 3 }, ...addGoldValue(butcher, 5000).inventory], progress: { ...butcher.progress, materials: { furhide: 8 }, stored: {} } } as PlayerState;
+const acid = writeSpell(glands, "assassin_50", true, "pt");
+check(acid.ok && stuffFor(acid.player, "venom") === 1 && stuffFor(acid.player, "hide") === 0, "and the sticky glands do for venom", acid.message);
+check(Object.values(MONSTERS).some(({ id }) => trophyOf(id) === "venom"), "venom has its carriers");
 const other = { ...made.player, branch: "assassin" as BranchId, vocation: "archer" as const };
 check(kit(other).filter(Boolean).length === 4 && kit({ ...other, branch: "hunter" }).some((art) => art?.id === "hunter_30"), "another calling starts over, and the old one keeps its own");
 const veteran = { ...hero("elemental", 20, 0, true) };

@@ -1,3 +1,6 @@
+import { ascended, ascends, mixOf } from "../battle/ascend";
+import { isTwo } from "../player/anvil";
+import { twoText } from "./ColdAnvil";
 import { manaBase } from "../player/traits";
 import { goldFromStacks } from "../player/coins";
 import { hasBook, trailRecipe } from "../player/scribe";
@@ -108,7 +111,8 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
       <div className="art-choices">
         {[...trailArts(player.branch, trail), vitaOf(player.branch, hasSecondLife(player))].map((base, i) => {
           const rank = rankOf(player, base.id);
-          const art = grown(base, rank);
+          const two = isTwo(player, base.id);
+          const art = two ? ascended(grown(base, rank)) : grown(base, rank);
           const shut = (base.slot >= 8 ? player.level : callingLevel(player)) < opensAt(base);
           const book = hasBook(player, base.id) ? ITEMS[bookId(base.id)] : null;
           const made = knowsArt(player, base);
@@ -120,11 +124,12 @@ export function ArtBook({ player, lang, fighting, inVillage, onSpecial, onPick, 
           const slot = PLACES[i] ?? base.slot;
           return (
             <div key={art.id} className={`art-choice${shut ? " is-shut" : ""}${rank > 1 ? " is-on" : ""}`} data-testid={`spell-${art.id}`}>
-              <ArtIcon id={art.id} size={44} />
+              <ArtIcon id={art.id} size={44} two={two} />
               <span>
                 <strong><kbd>{i + 1}</kbd> {art.name}{base.slot === 3 || base.slot === 7 ? <b className="art-grand">{pt ? "suprema" : "ultimate"}</b> : null}</strong>
                 <em>{shut ? `${pt ? "Abre com maestria" : "Opens at mastery"} ${opensAt(base)}` : `${shapeName(art, lang)} · ${Math.max(1, Math.round(manaBase(player) * PRICE[slot]))} MP · ${seconds(art.wait, pt)}`}</em>
                 <span>{textOf(art, lang)}</span>
+                {made && !shut && ascends(base.id) ? <span className="art-two" data-testid={`two-${base.id}`} style={{ borderLeftColor: mixOf(base)[1] }}><b style={{ color: mixOf(base)[1] }}>{pt ? "Nível II" : "Degree II"}{two ? "" : pt ? " (com Bento, na Ilha dos Mestres)" : " (with Bento, on the Isle of the Masters)"}</b> {twoText(base.id, lang)}</span> : null}
                 {giftOf(base, player.branch, rank) ? <span className="art-gift">{giftText(giftOf(base, player.branch, rank)!, lang)}</span> : null}
                 {book && !made ? <button type="button" className="btn btn-primary btn-compact" data-testid={`read-${base.id}`} disabled={fighting} onClick={() => onRead(book.name)}>{pt ? "Ler o livro e aprender" : "Read the book and learn"}</button> : null}
                 {recipe && !book ? <SpellNeeds id={base.id} recipe={recipe} level={recipe.level} verb={pt ? "Escrever o livro" : "Write the book"} player={player} lang={lang} fighting={fighting} inVillage={inVillage} onWrite={() => onSpecial(base.id, "write")} /> : null}

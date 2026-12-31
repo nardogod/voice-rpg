@@ -1,3 +1,4 @@
+import { ColdAnvil } from "./ColdAnvil";
 import { TRADES_FOR, marksOf, sealsOf, type Trade } from "../adventure/coffers";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS } from "../content/surges";
 import { startAt } from "./WorkshopTab";
@@ -75,6 +76,7 @@ export function TalkWindow({
         {SHOPS[npcId] && !["potions", "heal", "depot", "looks"].includes(SHOPS[npcId]!.service) ? (
           <button type="button" className="btn" data-testid="talk-shop" onClick={onShop}>{pt ? "Abrir" : "Open"}: {SHOPS[npcId]!.label[lang]}</button>
         ) : null}
+        {npcId === "bento" ? <ColdAnvil player={player} lang={lang} onAction={onAction} /> : null}
         {npcId === "greta" ? (
           <section className="talk-quest" data-testid="marks">
             <div className="talk-title">{pt ? `Marcas de Caça: ${marksOf(player)}` : `Hunt Marks: ${marksOf(player)}`}{sealsOf(player) > 0 ? ` · ${TRADES_FOR.seal.name[lang]}: ${sealsOf(player)}` : ""}</div>
