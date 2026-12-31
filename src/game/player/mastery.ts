@@ -108,6 +108,20 @@ const TEXT: Record<PerkKind, (value: number) => Record<Lang, string>> = {
   echo: (n) => ({ pt: `${n}% de chance de a magia sair sem espera e sem mana`, en: `${n}% chance that a spell costs no wait and no mana` }),
   ward: (n) => ({ pt: `Abaixo de 30% da vida, cura ${n}% na hora, uma vez por minuto`, en: `Below 30% health, heals ${n}% at once, once a minute` }),
   thorns: (n) => ({ pt: `Espinhos +${n}`, en: `Thorns +${n}` }),
+  feast: (n) => ({ pt: `Cada inimigo derrotado cura ${n}% da vida`, en: `Each foe that falls heals ${n}% of health` }),
+  gore: (n) => ({ pt: `Cada crítico cura ${n}% da vida`, en: `Each critical heals ${n}% of health` }),
+  verse: (n) => ({ pt: `Cada magia lançada na luta cura ${n}% da vida`, en: `Each spell cast in a fight heals ${n}% of health` }),
+  seep: (n) => ({ pt: `${n}% do dano de veneno, sangue e fogo vira vida`, en: `${n}% of poison, blood and fire damage returns as health` }),
+  scar: (n) => ({ pt: `${n}% do dano que você sofre volta como vida em 4 segundos`, en: `${n}% of the damage you take comes back as health in 4 seconds` }),
+  soak: (n) => ({ pt: `${n}% do dano que você sofre sai da mana`, en: `${n}% of the damage you take is paid in mana` }),
+  stand: (n) => ({ pt: `Com menos de 40% da vida, recebe ${n}% menos dano`, en: `Below 40% health, takes ${n}% less damage` }),
+  evade: (n) => ({ pt: `${n}% de chance de esquivar de um golpe`, en: `${n}% chance to dodge a blow` }),
+  spur: (n) => ({ pt: `Ao derrotar um inimigo, anda ${n}% mais rápido por 5 segundos`, en: `When a foe falls, walks ${n}% faster for 5 seconds` }),
+  flee: (n) => ({ pt: `Com menos de 40% da vida, anda ${n}% mais rápido`, en: `Below 40% health, walks ${n}% faster` }),
+  loose: (n) => ({ pt: `O que prende ou cala você dura ${n}% menos`, en: `What holds or silences you lasts ${n}% less` }),
+  flow: (n) => ({ pt: `Cada inimigo derrotado tira ${n} s da espera das magias`, en: `Each foe that falls takes ${n} s off the waits of spells` }),
+  open: (n) => ({ pt: `Contra quem tem mais de 80% da vida, dano +${n}%`, en: `Against foes above 80% health, damage +${n}%` }),
+  mob: (n) => ({ pt: `Lutando contra 3 ou mais, dano +${n}%`, en: `Fighting 3 or more, damage +${n}%` }),
 };
 export const perkText = (entry: Perk, lang: Lang): string => (lang === "pt" ? TEXT[entry.kind](entry.value).pt.replace(/(\d)\.(\d)/g, "$1,$2") : TEXT[entry.kind](entry.value).en);
 
@@ -185,7 +199,7 @@ export function giftLines(player: PlayerState, item: ItemDef, lang: Lang): strin
 }
 const wornGifts = (player: PlayerState): Perk[] => [...Object.values(player.equipment ?? {}), player.equippedRing].flatMap((item) => (item ? giftsOf(player, item as ItemDef) : []));
 /** For the reckoning of hunts without the player: what a fight made of many small gifts comes to, as one share of damage. */
-export const strikeSum = (player: PlayerState): number => perkSum(player, "spell") + 0.35 * (["dot", "area", "single", "pet", "form", "hunt", "fury", "quick", "speed", "crit", "echo"] as const).reduce((sum, kind) => sum + perkSum(player, kind), 0);
+export const strikeSum = (player: PlayerState): number => perkSum(player, "spell") + 0.35 * (["dot", "area", "single", "pet", "form", "hunt", "fury", "quick", "speed", "crit", "echo", "open", "mob"] as const).reduce((sum, kind) => sum + perkSum(player, kind), 0);
 
 /** Gifts that are open and still to be picked, worn or not. */
 export function openPerks(player: PlayerState): number {

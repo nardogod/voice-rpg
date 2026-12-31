@@ -92,7 +92,13 @@ export type PerkKind =
   /** What holds a monster; shorter waits; badly hurt oneself; a foe badly hurt; the legs; the shield; the bite of a beast. */
   | "hold" | "quick" | "fury" | "hunt" | "pace" | "block" | "form"
   /** Time between blows, criticals, and how far the arm goes. */
-  | "speed" | "crit" | "reach";
+  | "speed" | "crit" | "reach"
+  /** What the helmet teaches: health for a kill, for a critical, for each spell, from poison; blows that give back, or are paid in mana; firmer when badly hurt. */
+  | "feast" | "gore" | "verse" | "seep" | "scar" | "soak" | "stand"
+  /** The boots: to dodge, to run after a kill or when badly hurt, to slip what holds, and waits cut by each kill. */
+  | "evade" | "spur" | "flee" | "loose" | "flow"
+  /** The legs: against whoever is still whole, and against many. */
+  | "open" | "mob";
 /** Something a mastery or a piece of gear gives, in percent or points. */
 export interface Perk { kind: PerkKind; value: number; name?: Record<Lang, string> }
 

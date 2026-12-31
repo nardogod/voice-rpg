@@ -5,13 +5,16 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
-    id: "2026-12-31-wear",
+    id: "2026-12-31-wear-aims",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Maestria de capacete, calça e botas", en: "Mastery of helmet, legs and boots" },
     groups: [
-      { title: { pt: "Três peças novas na roda", en: "Three new pieces on the wheel" }, lines: {
-        pt: ["Capacete, calça e botas agora sobem de nível, em Maestrias, Armaduras.", "Nos níveis 5, 15, 25 e 50 você escolhe um bônus: o do tipo da peça (placa, couro ou tecido) ou o da sua trilha.", "Nos níveis 40, 60 e 80, os dois bônus passam a valer juntos.", "Os poderes das teclas Z, X e N saíram. O nível que as peças ganharam ficou."],
-        en: ["Helmet, legs and boots now gain levels, in Masteries, under Armour.", "At levels 5, 15, 25 and 50 you pick a gift: the one of the make (plate, leather or cloth) or the one of your trail.", "At levels 40, 60 and 80 both gifts work together.", "The powers on Z, X and N are gone. The levels the pieces earned stay."] } },
+      { title: { pt: "Cada peça com a sua função", en: "Each piece for its purpose" }, lines: {
+        pt: ["Capacete: sobreviver. Dano que volta como vida, golpes pagos com mana, cura a cada vitória.", "Calça: a força da sua classe e da sua trilha.", "Botas: ritmo. Correr depois de derrotar um inimigo, esquivar, se soltar mais cedo, magias que voltam antes.", "Os bônus são próprios de cada classe. Você escolhe um nos níveis 5, 15, 25 e 50, em Maestrias, Armaduras.", "Cada nível também conta: placa resiste, couro dá crítico e tecido fortalece as magias."],
+        en: ["Helmet: survival. Damage that comes back as health, blows paid in mana, health for each victory.", "Legs: the strength of your calling and of your trail.", "Boots: pace. Run after a foe falls, dodge, break free sooner, spells ready earlier.", "The gifts belong to each calling. You pick one at levels 5, 15, 25 and 50, in Masteries, under Armour.", "Each level counts too: plate holds, leather gives criticals and cloth strengthens the spells."] } },
+      { title: { pt: "O que mudou", en: "What changed" }, lines: {
+        pt: ["Os poderes das teclas Z, X e N saíram. O nível das peças ficou, e as escolhas são feitas de novo."],
+        en: ["The powers on Z, X and N are gone. The levels of the pieces stay, and the choices are made again."] } },
     ],
   },
   {

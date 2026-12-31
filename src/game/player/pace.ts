@@ -24,5 +24,5 @@ export function stepMs(state: Pick<GameState, "player" | "battle">, now = Date.n
   const { player } = state;
   const { buffs, curses } = battleOf(state);
   const share = (lasts(buffs.haste, now) ? 1.7 : 1) * (lasts(curses.slow, now) ? 0.6 : 1) * (formOf(battleOf(state), now)?.pace ?? 1);
-  return stepOn(TILE_GRID[player.y]?.[player.x], speedOf(player.level, share * (1 + perkSum(player, "pace") / 100)));
+  return stepOn(TILE_GRID[player.y]?.[player.x], speedOf(player.level, share * (1 + (perkSum(player, "pace") + ((battleOf(state).spur ?? 0) > now ? perkSum(player, "spur") : 0) + (player.hp < player.maxHp * 0.4 ? perkSum(player, "flee") : 0)) / 100)));
 }

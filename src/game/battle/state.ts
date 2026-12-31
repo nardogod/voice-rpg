@@ -96,6 +96,9 @@ export interface Battle {
   dot?: Wound;
   /** When the armour can save its bearer again. */
   ward?: number;
+  /** Health on its way back from the blows taken, and how long the legs still run after a kill. */
+  scar?: number;
+  spur?: number;
   zones: Zone[];
   coming: Coming[];
   pets: Pet[];

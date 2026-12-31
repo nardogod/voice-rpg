@@ -243,6 +243,7 @@ class Round {
     this.tell({ kind: "burst", x: monster.x, y: monster.y, element, color: "#d8c8b0", size: 1 });
     if (mind.reap && mind.reap.until > this.now) { this.b.ready[mind.reap.art] = this.now; this.number(this.p, this.env.lang === "pt" ? "De novo!" : "Again!", "#ffe08a"); }
     this.wayKill(monster, mind);
+    this.spoils();
     this.fill(MONSTERS[monster.templateId].boss ? 25 : 4);
     if (this.on("surge")) { const echo = echoDrop(this.p, this.env.lang); if (echo) { this.s.player = echo.player; this.number(this.p, `+1 ${SURGES[this.p.branch].name[this.env.lang]}`, SURGES[this.p.branch].color); this.tell({ kind: "log", tone: "loot", text: `+1 ${echo.line}` }); } }
     // Eclipse is a spell, and the great state another thing: whoever takes one for the other is told.
@@ -254,6 +255,24 @@ class Round {
     this.copied = false;
     if (this.s.activeMonsterUid === uid || !this.get(this.s.activeMonsterUid)) this.s.activeMonsterUid = null;
     return much;
+  }
+  /** What helmet and boots make of a victory (player/pieceGifts.ts). */
+  private spoils(): void {
+    const [feast, spur, flow] = (["feast", "spur", "flow"] as const).map((kind) => perkSum(this.p, kind));
+    if (feast > 0) this.restore((this.p.maxHp * feast) / 100);
+    if (spur > 0) this.b.spur = this.now + 5000;
+    if (flow > 0) for (const [id, at] of Object.entries(this.b.ready)) if (ARTS[id] && at > this.now) this.b.ready[id] = Math.max(this.now, at - flow * 1000);
+  }
+  /** Health of the gear: what is not whole comes now and then. */
+  restore(much: number): void {
+    const got = Math.min(this.p.maxHp - this.p.hp, Math.floor(much + this.env.random()));
+    if (got <= 0 || this.p.dead || this.p.hp <= 0) return;
+    this.hero({ hp: this.p.hp + got });
+    this.number(this.p, got, "#6fe08a", "heal");
+  }
+  /** Of a blow on somebody whole, or on one of many, in percent. */
+  bold(monster: MapMonster): number {
+    return (monster.hp > monster.maxHp * 0.8 ? perkSum(this.p, "open") : 0) + (Object.keys(this.b.foes).length >= 3 ? perkSum(this.p, "mob") : 0);
   }
   /** What the rules of the grade make of a death. */
   private fallen(monster: MapMonster): void {
@@ -430,7 +449,7 @@ class Round {
     // The gifts of the masteries and of the gear, each for its own kind of spell.
     const { p, b } = this;
     const gift = (kind: PerkKind) => perkSum(p, kind);
-    const extra = (art.shape === "ally" ? gift("pet") : MANY.has(art.shape) || fx.splash ? gift("area") : ALONE.has(art.shape) ? gift("single") : 0) + (this.form ? gift("form") : 0) + (p.hp < p.maxHp * 0.4 ? gift("fury") : 0) + (monster.hp < monster.maxHp * 0.35 ? gift("hunt") : 0);
+    const extra = (art.shape === "ally" ? gift("pet") : MANY.has(art.shape) || fx.splash ? gift("area") : ALONE.has(art.shape) ? gift("single") : 0) + (this.form ? gift("form") : 0) + (p.hp < p.maxHp * 0.4 ? gift("fury") : 0) + (monster.hp < monster.maxHp * 0.35 ? gift("hunt") : 0) + (art.shape === "ally" ? 0 : this.bold(monster));
     const own = art.shape !== "ally";
     if (own && raw > 0) this.ambush();
     // A spell may find the weak spot as well, though less often than the hand.
@@ -450,6 +469,7 @@ class Round {
     if (fx.reap) mind.reap = { art: art.id, until: this.now + 3000 };
     const felt = elementFor(art, monster.templateId, this.env.random);
     const done = raw > 0 ? this.harm(uid, raw, felt, false, false, !own, crit) : 0;
+    if (crit && done > 0) this.gulp((this.p.maxHp * perkSum(this.p, "gore")) / 100);
     const sips = 0.22 * (fx.drain ?? 0) + perkSum(this.p, "leech") / 100;
     // What is drunk is measured by who drinks: a rich vein does not fill a small cup any sooner.
     if (sips > 0 && done > 0) this.gulp(Math.min(done * sips, this.p.maxHp * 0.04 * Math.max(0.5, fx.drain ?? 0) * (art.shape === "zone" ? 0.3 : 1)));
@@ -505,7 +525,7 @@ class Round {
     const guard = guarding(p);
     this.fill(0.5);
     // Whoever duels is not there when the steel arrives.
-    const slips = (this.way === "rhythm" ? this.marks() * 0.04 : 0) + (this.on("dodge") ? 0.35 : 0) + (this.peak && p.branch === "assassin" ? 0.3 : 0);
+    const slips = (this.way === "rhythm" ? this.marks() * 0.04 : 0) + (this.on("dodge") ? 0.35 : 0) + perkSum(p, "evade") / 100 + (this.peak && p.branch === "assassin" ? 0.3 : 0);
     if (monster && !trick && slips > 0 && this.env.random() < slips) { this.number(p, this.env.lang === "pt" ? "esquiva" : "dodge", "#ff8ad8", "miss"); b.riposte = now + 3500; return; }
     // A shield stops steel, not spells and not the great blows that are marked on the ground.
     if (monster && !trick && this.env.random() < blockChance(p, guard)) { this.number(p, 0, "#dfe8f4", "miss"); this.tell({ kind: "sound", what: "block" }); this.learnShield(guard);
@@ -531,8 +551,15 @@ class Round {
     much *= this.form?.takes ?? 1;
     if (b.zones.some((z) => ARTS[z.art].fx.guard && far(z, p) <= artFor(p, z.art).reach)) much *= 0.5;
     if (this.on("reflect") && uid) { this.harm(uid, much * 1.4 + unitOf(p) * 0.3, "earth"); much *= 0.65; }
+    if (p.hp < p.maxHp * 0.4) much *= 1 - Math.min(40, perkSum(p, "stand")) / 100;
+    // Part of it is paid in mana, while there is any.
+    const soaked = Math.min(this.p.mana, Math.round((much * Math.min(40, perkSum(p, "soak"))) / 100));
+    if (soaked > 0) { this.hero({ mana: this.p.mana - soaked }); much -= soaked; }
     this.lose(Math.max(1, Math.round(much)), uid);
     if (this.p.dead) return;
+    const scar = perkSum(p, "scar");
+    if (scar > 0) b.scar = (b.scar ?? 0) + (much * scar) / 100;
+    const loose = 1 - Math.min(60, perkSum(p, "loose")) / 100;
     const thorns = perkSum(p, "thorns");
     if (thorns > 0 && uid && !trick) this.harm(uid, thorns, "physical");
     if (monster) this.learnShield(guard);
@@ -540,8 +567,8 @@ class Round {
     const poison = (each: number, color: string): Wound => ({ until: now + 4200, next: now + 1000, each, color });
     if (trick?.does === "burn") b.dot = poison(p.maxHp * 0.022, "#ff9a4a");
     if (trick?.does === "poison" || (!trick && monster && natureOf(monster.templateId).has("venom") && this.env.random() < 0.35)) b.dot = poison(p.maxHp * 0.018, "#a8e05a");
-    if (trick?.does === "root") b.curses.root = now + 1500;
-    if (trick?.does === "mute") b.curses.mute = now + 2200;
+    if (trick?.does === "root") b.curses.root = now + 1500 * loose;
+    if (trick?.does === "mute") b.curses.mute = now + 2200 * loose;
     if (trick?.does === "sap") b.curses.sap = now + 4000;
     if (trick?.does === "drain") this.hero({ mana: Math.max(0, this.p.mana - Math.round(p.maxMana * 0.18)) });
     if (trick?.does === "dispel") for (const buff of ["shield", "reflect", "rage", "haste"] as const) b.buffs[buff] = 0;
@@ -712,11 +739,13 @@ export function cast(prev: GameState, artId: string, now: number, env: Env, poin
   }
   if (strikes) r.b.breath = now + BREATH * (r.peak && player.branch === "elemental" ? 0.5 : 1);
   if (art.slot !== HEAL_SLOT) r.fill(2);
+  const verse = Object.keys(b.foes).length > 0 ? (player.maxHp * perkSum(player, "verse")) / 100 : 0;
   const lit = art.slot === HEAL_SLOT ? 0 : spoken || b.spoken === true ? SPOKEN_DOTS : 1;
   r.b.spoken = undefined;
   r.b.buffs.hide = 0;
   const trained = trainMagic({ ...player, mana: player.mana - (echoes ? 0 : cost) }, cost, env.lang);
   r.s.player = trained.player;
+  if (verse > 0) r.restore(verse);
   for (const text of trained.messages) r.tell({ kind: "log", tone: "system", text });
   if (trained.advanced) r.tell({ kind: "sound", what: "skill" });
   // Only what is done in a fight, or for a friend, teaches anything.
@@ -957,6 +986,7 @@ export function pulse(before: GameState, now: number, env: Env): { state: GameSt
     if (r.way === "plague") r.drink(Math.min(0.03, Object.values(b.foes).reduce((sum, mind) => sum + (mind.dot ? mind.doses ?? 0 : 0), 0) * 0.0025));
     if (r.peak && r.p.branch === "classic") { r.heal(0.015, true); r.tell({ kind: "aid", art: ARTS.vita, share: 0.015 * healForce(r.p), reach: TEAM_REACH }); }
     if (Object.keys(b.foes).length > 0) sipMana(r);
+    if (b.scar) { const back = Math.max(Math.min(1, b.scar), b.scar / 4); b.scar = b.scar - back < 0.5 ? undefined : b.scar - back; r.restore(back); }
     const calmly = perkSum(r.p, "regen");
     b.mend = ((b.mend ?? 0) + 1) % MEND_EVERY;
     if (calmly > 0 && b.mend === 0 && r.p.hp < r.p.maxHp) r.hero({ hp: Math.min(r.p.maxHp, r.p.hp + Math.max(1, Math.round((r.p.maxHp * calmly) / 100))) });
@@ -1095,7 +1125,7 @@ function plainBlow(r: Round, uid: string, m: MapMonster, dry: boolean): void {
   const third = form?.third && b.bites === 0 ? form.third : null;
   const raw = (third === "pounce" ? 2 : 1) * handOf(p, r.env.random(), Boolean(form)) * (dry ? SPARK : 1) * (TURN / 1800) * grip.blow * (near ? grip.shy ?? 1 : 1) * (crit ? CRIT + critMore(p) : 1) * r.wayGives(m, false)
     * r.force * (r.on("rage") ? 1.5 : 1) * (r.on("might") ? (r.alone ? 1.1 : 1.2) : 1) * swingForce(p) * (form ? form.gives * form.bite : 1) * (guarding(p) ? GUARD_GIVES : 1)
-    * (1 + (perkSum(p, "basic") + (form ? perkSum(p, "form") : 0) + (p.hp < p.maxHp * 0.4 ? perkSum(p, "fury") : 0) + (m.hp < m.maxHp * 0.35 ? perkSum(p, "hunt") : 0)) / 100);
+    * (1 + (perkSum(p, "basic") + (form ? perkSum(p, "form") : 0) + (p.hp < p.maxHp * 0.4 ? perkSum(p, "fury") : 0) + (m.hp < m.maxHp * 0.35 ? perkSum(p, "hunt") : 0) + r.bold(m)) / 100);
   const element = armOf(p)?.element ?? "physical";
   const beside = (reach: number, from: Spot = p) => r.around(from, reach).filter((other) => other.uid !== uid && b.foes[other.uid]);
   if (form?.sweep) for (const other of beside(2.2)) r.harm(other.uid, raw * 0.7, "physical", true);
@@ -1132,6 +1162,7 @@ function plainBlow(r: Round, uid: string, m: MapMonster, dry: boolean): void {
   if (mind && way === "doses") r.dose(uid);
   if (mind && third === "rend") mind.dot = { until: r.now + 3200, element: "physical", next: mind.dot?.next ?? r.now + 1000, each: Math.max(mind.dot?.each ?? 0, unitOf(p) * 0.25), color: "#ff4a5e" };
   if (mind && caught) mind.dot = { until: r.now + 3200, element: "physical", next: mind.dot?.next ?? r.now + 1000, each: Math.max(mind.dot?.each ?? 0, unitOf(p) * 0.16 * (1 + perkSum(p, "dot") / 100)), color: "#ff4a5e" };
+  if (crit && done > 0) r.gulp((p.maxHp * perkSum(p, "gore")) / 100);
   const leech = perkSum(p, "leech");
   if (leech > 0) r.gulp(Math.min((done * leech) / 100, p.maxHp * 0.045));
   r.tell({ kind: "sound", what: "hit" });
@@ -1512,7 +1543,7 @@ function live(r: Round, uid: string): void {
   const m = r.get(uid);
   if (!mind) return;
   if (!m || m.hp <= 0) { delete b.foes[uid]; return; }
-  if (mind.dot) { if (mind.dot.next <= now) { const { each, element = "earth" } = mind.dot; mind.dot.next += 1000; const before = b.foes[uid]?.mad; r.harm(uid, each * r.contagion, element, true, true); if (!r.get(uid)) return; mind.mad = before ?? mind.mad; } if (mind.dot && mind.dot.until <= now) mind.dot = undefined; }
+  if (mind.dot) { if (mind.dot.next <= now) { const { each, element = "earth" } = mind.dot; mind.dot.next += 1000; const before = b.foes[uid]?.mad; const bled = r.harm(uid, each * r.contagion, element, true, true); if (bled > 0) r.gulp((bled * perkSum(r.p, "seep")) / 100); if (!r.get(uid)) return; mind.mad = before ?? mind.mad; } if (mind.dot && mind.dot.until <= now) mind.dot = undefined; }
   const tpl = MONSTERS[m.templateId];
   const nature = natureOf(m.templateId);
   const boss = tpl.boss === true;
