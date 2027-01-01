@@ -21,7 +21,7 @@ export function HuntPanel({ player, lang }: { player: PlayerState; lang: Lang })
           {wait ? <span>{pt ? "Nível" : "Level"} {player.level + 1} {pt ? "em" : "in"} <b>{wait}</b></span> : null}
         </>
       ) : null}
-      {rested > 0 ? <span className="is-rested">{pt ? "Descansado: +50% por mais" : "Rested: +50% for"} <b>{short(rested)}</b> XP</span> : null}
+      {rested > 0 ? <span className="is-rested">{pt ? "Descansado: XP em dobro por mais" : "Rested: double XP for"} <b>{short(rested)}</b> XP</span> : null}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 import { fromOldMap as old } from "./old-map.ts";
 import { BRANCHES, ITEMS, MONSTERS } from "../src/game/content/data.ts";
-import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, TOP_LEVEL, tripPrize, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
+import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, TOP_LEVEL, WINS_PER_MARK, tripPrize, claimHunt, dungeonOdds, dungeonUnlocked, huntRuns, startHunt } from "../src/game/adventure/dungeons.ts";
+import { xpForLevel } from "../src/game/content/config.ts";
+import { marksOf } from "../src/game/adventure/coffers.ts";
+import { catchUp, seeFriends } from "../src/game/player/catchUp.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";
 import { createInitialState } from "./kitted.ts";
 import { addInventoryItem } from "../src/game/helpers.ts";
@@ -93,6 +96,26 @@ for (const dungeon of DUNGEONS) {
   const pay = Array.from({ length: TOP_LEVEL - dungeon.level + 1 }, (_, i) => tripPrize(dungeon, dungeon.level + i, "normal"));
   assert(pay.every((row, i) => i === 0 || (row.gold > pay[i - 1].gold && row.xp > pay[i - 1].xp && row.common >= pay[i - 1].common && row.shards >= pay[i - 1].shards)), `${dungeon.id}: every level up pays more`);
 }
+// What a night is worth, and to whom.
+for (const level of [8, 14, 20, 29, 45, 70]) {
+  const dungeon = [...DUNGEONS].reverse().find((entry) => entry.level <= level)!;
+  const from = home("elemental", level, 400);
+  from.player = { ...from.player, nextXp: xpForLevel(level) };
+  const go = (player: typeof from.player) => { const left = startHunt({ ...from, player }, dungeon.id, "defensive", "pt", 1000, { level }); return claimHunt({ ...left.state, hunt: { ...left.state.hunt!, odds: { ...left.state.hunt!.odds, success: 98, successDry: 98, runMs: 24 * 60_000 } } }, "pt", 1000 + 8 * HOUR); };
+  assert(dungeonUnlocked(from.player, dungeon.id) || level < dungeon.level + 5, `level ${level}: nobody goes back to the den first`);
+  from.player.progress.dungeons = Object.fromEntries(DUNGEONS.map(({ id }) => [id, 1]));
+  const alone = go(from.player);
+  const levels = alone.report!.xp / xpForLevel(level);
+  assert(levels >= 1.2 && levels <= 3, `level ${level}: a night is worth some two levels (${levels.toFixed(1)})`);
+  const masteries = (p: typeof from.player) => Object.values(p.progress.mastery ?? {}).reduce((sum, xp) => sum + (xp ?? 0), 0);
+  assert(masteries(alone.state.player) > masteries(from.player) && (alone.state.player.progress.wear?.head?.xp ?? 0) > 0 && alone.report!.rested! > 0, "and the masteries grow, and the rest with them");
+  assert((alone.state.player.progress.afkWins ?? 0) + (alone.report!.marks ?? 0) * WINS_PER_MARK === (level >= 20 ? alone.report!.wins : 0), "the wins of the high dungeons are counted towards a mark", alone.report);
+  const friend = seeFriends(from.player, [level + 5], 1000);
+  const late = go(friend);
+  assert(late.report!.helped === 60 && late.report!.xp > alone.report!.xp * 1.5 && catchUp({ ...friend, level: level + 4 }, 1000) === 1 && catchUp(seeFriends(from.player, [100], 1000), 1000) === Math.min(2, 1 + (99 - level) * 0.15), "whoever is behind a friend learns more, until they are close");
+}
+assert(marksOf({ progress: { ...far.player.progress, kills: {}, marks: { spent: 1, seals: 0, found: 4 } } }) === 3, "the marks brought can be traded");
+assert(seeFriends(seeFriends(far.player, [30], 1000), [20], 2000).progress.ahead!.level === 30 && seeFriends(far.player, [], 1000) === far.player, "the best of the friends is remembered");
 const [low, peak] = [10, 40].map((level) => dungeonOdds(at("guardian", 14), "den", "balanced", 40, { level }).success);
 assert(low > peak + 40, "raising the level lowers the chance", [low, peak]);
 const greedy = startHunt(far, "den", "defensive", "pt", 1000, { level: 40 }).state;

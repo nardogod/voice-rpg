@@ -45,5 +45,5 @@ export function ascend(player: PlayerState, id: string, near: boolean, fighting:
   const paid = spent && spendGoldValue(spent, ask.gold);
   if (!paid) return no("Falta material.", "Materials are missing.");
   const { marks, two } = paid.progress;
-  return { ok: true, player: { ...paid, progress: { ...paid.progress, marks: { spent: marks?.spent ?? 0, seals: (marks?.seals ?? 0) - ask.seals }, two: [...(two ?? []), stemOf(art.id)] } }, message: pt ? `O martelo cai uma vez só, e a bigorna fria acende. ${art.name} agora é ${art.name} II.` : `The hammer falls only once, and the cold anvil lights up. ${art.name} is now ${art.name} II.` };
+  return { ok: true, player: { ...paid, progress: { ...paid.progress, marks: { ...marks, spent: marks?.spent ?? 0, seals: (marks?.seals ?? 0) - ask.seals }, two: [...(two ?? []), stemOf(art.id)] } }, message: pt ? `O martelo cai uma vez só, e a bigorna fria acende. ${art.name} agora é ${art.name} II.` : `The hammer falls only once, and the cold anvil lights up. ${art.name} is now ${art.name} II.` };
 }

@@ -1,3 +1,4 @@
+import { seeFriends } from "../../game/player/catchUp";
 import { openDay, wakeUp } from "../../game/player/daily";
 import { fighting } from "../../game/battle/state";
 import { useCallback, useEffect, useRef } from "react";
@@ -166,11 +167,11 @@ export function useGameLoop(app: State) {
     if (!game.started) return;
     const look = () => setGame((prev) => {
       if (!prev.started) return prev;
-      // Hunting while away is no rest, and neither is training.
+      // The rest of a hunt is paid when the character is called back (dungeons.ts), and training is no rest.
       const woke = prev.hunt || prev.player.progress.train ? { player: { ...prev.player, progress: { ...prev.player.progress, seenAt: Date.now() } }, gained: 0 } : wakeUp(prev.player);
-      const player = openDay(woke.player);
+      const player = openDay(seeFriends(woke.player, Object.values(peersRef.current).map(({ level }) => level)));
       const pt = langRef.current === "pt";
-      const said = woke.gained > 0 ? (pt ? `Você descansou: as próximas criaturas dão metade a mais de experiência, até ${player.progress.rested} XP.` : `You are rested: the next creatures give half as much experience again, up to ${player.progress.rested} XP.`) : "";
+      const said = woke.gained > 0 ? (pt ? `Você descansou: as próximas criaturas dão o dobro de experiência, até ${player.progress.rested} XP a mais.` : `You are rested: the next creatures give double experience, up to ${player.progress.rested} XP.`) : "";
       const next: GameState = { ...prev, player, ...(said ? { logs: [{ id: prev.nextLogId, kind: "narrator" as const, text: said }, ...prev.logs].slice(0, 40), nextLogId: prev.nextLogId + 1 } : {}) };
       gameRef.current = next;
       return next;

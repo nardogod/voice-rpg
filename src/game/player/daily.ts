@@ -107,18 +107,22 @@ const HOUR = 3_600_000;
 /** Away for less than this is not a rest. */
 const NAP = HOUR / 2;
 /** Of a level, for each hour away, and the most that gathers. */
-export const REST_RATE = 0.03;
-export const REST_MOST = 0.6;
-/** What a kill gives on top while the rest lasts. */
-export const REST_BONUS = 0.5;
+export const REST_RATE = 0.05;
+export const REST_MOST = 1;
+/** What a kill gives on top while the rest lasts: as much again. Whoever has an hour to play finds it worth two. */
+export const REST_BONUS = 1;
+/** Rest gathered in so many hours, on top of what there is. */
+export function restFor(player: PlayerState, hours: number): { player: PlayerState; gained: number } {
+  const { rested = 0 } = player.progress;
+  const total = Math.max(rested, Math.min(Math.round(player.nextXp * REST_MOST), rested + Math.round(player.nextXp * REST_RATE * Math.max(0, hours))));
+  return { player: { ...player, progress: { ...player.progress, rested: total } }, gained: total - rested };
+}
 export function wakeUp(player: PlayerState, now = Date.now()): { player: PlayerState; gained: number } {
-  const { seenAt, rested = 0 } = player.progress;
+  const { seenAt } = player.progress;
   const seen: PlayerState = { ...player, progress: { ...player.progress, seenAt: now } };
   const away = seenAt ? now - seenAt : 0;
   if (away < NAP) return { player: seen, gained: 0 };
-  const full = Math.round(player.nextXp * REST_MOST);
-  const total = Math.max(rested, Math.min(full, rested + Math.round(player.nextXp * REST_RATE * (away / HOUR))));
-  return { player: { ...seen, progress: { ...seen.progress, rested: total } }, gained: total - rested };
+  return restFor(seen, away / HOUR);
 }
 /** The part of the rest that goes with this much experience. */
 export function spendRest(player: PlayerState, xp: number): { player: PlayerState; bonus: number } {

@@ -5,6 +5,19 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-01-afk",
+    date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
+    title: { pt: "A Caça AFK agora vale a pena", en: "The AFK hunt is worth it now" },
+    groups: [
+      { title: { pt: "Para quem tem trabalho e família", en: "For those with a job and a family" }, lines: {
+        pt: ["Uma noite de Caça AFK rende de 2 a 3 níveis. Antes, no nível 29, rendia um quarto de nível.", "As maestrias da arma, da armadura e das peças também sobem.", "Se um amigo está na sua frente, você recebe até o dobro de XP na Caça AFK, até chegar perto dele.", "Do nível 20 em diante, a cada 30 vitórias AFK você ganha uma Marca de Caça. Na Elite, cada vitória conta em dobro."],
+        en: ["A night of AFK hunting is worth 2 to 3 levels. Before, at level 29, it was worth a quarter of one.", "The masteries of weapon, armour and pieces rise too.", "If a friend is ahead of you, you get up to double XP on the AFK hunt, until you are close.", "From level 20 on, every 30 AFK victories bring a Hunt Mark. In the Elite each one counts twice."] } },
+      { title: { pt: "Sua hora de jogo rende mais", en: "Your hour of play goes further" }, lines: {
+        pt: ["Descansado agora dá XP em dobro, em vez de metade a mais, e junta mais rápido enquanto você está fora.", "A Caça AFK também conta como descanso.", "Quem já passou do nível de uma masmorra AFK não precisa vencer as anteriores para abrir."],
+        en: ["Being rested now gives double XP instead of half as much again, and gathers faster while you are away.", "The AFK hunt counts as rest too.", "Whoever has outgrown an AFK dungeon no longer has to clear those before it."] } },
+    ],
+  },
+  {
     id: "2027-01-01-beasts",
     date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
     title: { pt: "Monstros e chefes mais fortes", en: "Stronger monsters and bosses" },

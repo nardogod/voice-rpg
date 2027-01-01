@@ -69,7 +69,7 @@ export function openCoffer(player: PlayerState, coffer: Coffer, now: number, ran
 // ---------------------------------------------------------------- marks
 
 /** Marks are the victories themselves, so nobody can lose them: only what was handed over is written down. */
-export const marksOf = (player: Pick<PlayerState, "progress">): number => Math.max(0, CAVE_LORDS.reduce((sum, { id }) => sum + (player.progress.kills[id] ?? 0), 0) - (player.progress.marks?.spent ?? 0));
+export const marksOf = (player: Pick<PlayerState, "progress">): number => Math.max(0, CAVE_LORDS.reduce((sum, { id }) => sum + (player.progress.kills[id] ?? 0), 0) + (player.progress.marks?.found ?? 0) - (player.progress.marks?.spent ?? 0));
 export const sealsOf = (player: Pick<PlayerState, "progress">): number => player.progress.marks?.seals ?? 0;
 export type Trade = "seal" | "piece" | "blade";
 export const TRADES_FOR: Record<Trade, { marks: number; name: Record<Lang, string>; tells: Record<Lang, string> }> = {
@@ -81,8 +81,8 @@ export function tradeMarks(player: PlayerState, what: Trade, random: () => numbe
   const pt = lang === "pt";
   const { marks, name } = TRADES_FOR[what];
   const have = marksOf(player);
-  if (have < marks) return { ok: false, player, message: pt ? `Faltam marcas: ${name.pt} custa ${marks}, e você tem ${have}. Vença os donos das cavernas, no andar 3.` : `Not enough marks: ${name.en} costs ${marks}, and you have ${have}. Beat the owners of the caves, on floor 3.` };
-  const paid = (next: PlayerState, seals = 0): PlayerState => ({ ...next, progress: { ...next.progress, marks: { spent: (next.progress.marks?.spent ?? 0) + marks, seals: sealsOf(next) + seals } } });
+  if (have < marks) return { ok: false, player, message: pt ? `Faltam marcas: ${name.pt} custa ${marks}, e você tem ${have}. Vença os donos das cavernas, no andar 3, ou mande o personagem para a Caça AFK.` : `Not enough marks: ${name.en} costs ${marks}, and you have ${have}. Beat the owners of the caves, on floor 3, or send the character on an AFK hunt.` };
+  const paid = (next: PlayerState, seals = 0): PlayerState => ({ ...next, progress: { ...next.progress, marks: { ...next.progress.marks, spent: (next.progress.marks?.spent ?? 0) + marks, seals: sealsOf(next) + seals } } });
   if (what === "seal") return { ok: true, player: paid(player, 1), message: pt ? `Você recebeu 1 ${name.pt}. Agora tem ${sealsOf(player) + 1}.` : `You received 1 ${name.en}. You now have ${sealsOf(player) + 1}.` };
   const list = what === "piece" ? plainNear(player, player.level + 3) : bladesNear(player, player.level);
   const item = ITEMS[list[Math.floor(random() * list.length)]];

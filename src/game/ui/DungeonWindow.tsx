@@ -1,9 +1,10 @@
 import { fleshOf } from "../art/figures/tones";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
-  DUNGEONS, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, SHARDS_PER_RARE, TOP_LEVEL, claimHunt, dungeonById, dungeonOdds, dungeonUnlocked, fitLevel,
+  DUNGEONS, MARK_LEVEL, WINS_PER_MARK, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, SHARDS_PER_RARE, TOP_LEVEL, claimHunt, dungeonById, dungeonOdds, dungeonUnlocked, fitLevel,
   foesOf, formatHuntClock, healthPotionsOf, huntElapsedMs, huntIsOver, huntRemainingMs, huntRuns, manaPotionsOf, routesOpen, tripForecast, tripLevel, tripPrize,
 } from "../adventure/dungeons";
+import { REST_MOST, REST_RATE } from "../player/daily";
 import type { DungeonDef, Trip } from "../adventure/dungeons";
 import { openBooth } from "../art/booth";
 import { cast } from "../art/cast/studio";
@@ -88,7 +89,7 @@ function Planner({ dungeon, game, lang, onStart, onRoute }: { dungeon: DungeonDe
     () => Object.fromEntries(STYLE_IDS.map((id) => [id, dungeonOdds(player, dungeon.id, id, undefined, { level: settled, route })])) as Record<HuntStyle, ReturnType<typeof dungeonOdds>>,
     // Only what changes a fight: walking around or gaining experience does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dungeon.id, settled, route, player.level, player.branch, player.equipment, player.equippedRing, player.learnedSpells, player.skills, player.progress.forge, player.progress.quality],
+    [dungeon.id, settled, route, player.level, player.branch, player.equipment, player.equippedRing, player.learnedSpells, player.skills, player.progress.mastery, player.progress.wear, player.progress.forge, player.progress.quality],
   );
   const chosen = odds[style];
   /** What each way of fighting gives with the potions in the bag, and not with those one should have. */
@@ -144,12 +145,16 @@ function Planner({ dungeon, game, lang, onStart, onRoute }: { dungeon: DungeonDe
         <dl>
           <div><dt>{pt ? "Vitórias" : "Wins"}</dt><dd>{number(plan.wins, pt)} {pt ? "de" : "of"} {plan.runs}</dd></div>
           <div><dt>{pt ? "Ouro" : "Gold"}</dt><dd>{number(plan.gold, pt)}</dd></div>
-          <div><dt>XP</dt><dd>{number(plan.xp, pt)}</dd></div>
+          <div><dt>XP</dt><dd>{number(plan.xp, pt)} <small>({(plan.xp / player.nextXp) < 0.95 ? `${number((plan.xp / player.nextXp) * 100, pt)}% ${pt ? "de um nível" : "of a level"}` : `${pt ? "cerca de" : "about"} ${number(plan.xp / player.nextXp, pt, 1)} ${pt ? "níveis" : "levels"}`})</small></dd></div>
+          <div><dt>{pt ? "Descanso" : "Rest"}</dt><dd>{pt ? "XP em dobro por" : "double XP for"} {number(Math.min(REST_MOST, hours * REST_RATE) * player.nextXp, pt)} XP</dd></div>
+          {settled >= MARK_LEVEL ? <div className="is-rare"><dt>{pt ? "Marca de Caça" : "Hunt Mark"}</dt><dd>+{number(plan.marks, pt)} <small>({player.progress.afkWins ?? 0}/{WINS_PER_MARK})</small></dd></div> : null}
           <div><dt><MaterialIcon id={dungeon.material} size={20} /> {matName(dungeon.material, pt)}</dt><dd>{number(plan.common, pt)}</dd></div>
           <div className="is-rare"><dt><MaterialIcon id={dungeon.rare} size={20} /> {matName(dungeon.rare, pt)}</dt><dd>{number(plan.rare, pt)}%</dd></div>
           <div><dt>{pt ? "Fragmentos" : "Shards"}</dt><dd>+{number(plan.shards, pt)} <small>({player.progress.shards[dungeon.rare] ?? 0}/{SHARDS_PER_RARE})</small></dd></div>
           <div className={short ? "is-short" : ""}><dt>{pt ? "Poções gastas" : "Potions used"}</dt><dd><ItemIcon item={ITEMS.health_potion} size={18} />{number(plan.health, pt)}<small>/{health}</small> <ItemIcon item={ITEMS.mana_potion} size={18} />{number(plan.mana, pt)}<small>/{mana}</small></dd></div>
         </dl>
+        {plan.help > 1 ? <p className="hunt-help" data-testid="hunt-help">{pt ? `Seu amigo está no nível ${player.progress.ahead!.level}. Você recebe +${number((plan.help - 1) * 100, pt)}% de XP para alcançar.` : `Your friend is at level ${player.progress.ahead!.level}. You get +${number((plan.help - 1) * 100, pt)}% XP to catch up.`}</p> : null}
+        <small>{pt ? `Sobem também as maestrias da arma, da armadura e das peças.${settled < MARK_LEVEL ? ` A partir do nível ${MARK_LEVEL}, as vitórias juntam Marcas de Caça.` : ""}` : `The masteries of weapon, armour and pieces rise too.${settled < MARK_LEVEL ? ` From level ${MARK_LEVEL} on, victories add up to Hunt Marks.` : ""}`}</small>
         {short ? <p className="hunt-warn">{pt ? `Faltam poções: ${lacks}. Com elas a chance sobe de ${plan.chance}% para ${chosen.success}%.${hours > 1 ? " Um tempo menor também gasta menos." : ""}` : `Potions missing: ${lacks}. With them the chance goes from ${plan.chance}% to ${chosen.success}%.${hours > 1 ? " A shorter time also uses fewer." : ""}`}</p> : null}
         <button type="button" className="btn btn-primary" data-testid="dungeon-start" disabled={!inCity} onClick={() => onStart(dungeon.id, style, { level, route, hours })}>
           {inCity ? (pt ? `Enviar por ${hours} h` : `Send for ${hours} h`) : pt ? "Volte a uma cidade para enviar" : "Go back to a city to send"}
@@ -201,6 +206,10 @@ function Report({ game, lang, onAgain, onPlan }: { game: GameState; lang: Lang; 
     report.dryRuns > 0 ? (pt ? `${report.dryRuns} masmorras sem poções suficientes` : `${report.dryRuns} dungeons without enough potions`) : "",
     report.goldLeft > 0 ? (pt ? `${report.goldLeft} de ouro ficaram para trás: mochila cheia` : `${report.goldLeft} gold left behind: bag full`) : "",
     report.rareJoined > 0 ? (pt ? `${report.rareJoined} ${matName(dungeonById(report.dungeon).rare, pt)} feito de fragmentos` : `${report.rareJoined} ${matName(dungeonById(report.dungeon).rare, pt)} made from shards`) : "",
+    (report.marks ?? 0) > 0 ? (pt ? `Trouxe ${report.marks} Marca${report.marks! > 1 ? "s" : ""} de Caça para Greta` : `Brought ${report.marks} Hunt Mark${report.marks! > 1 ? "s" : ""} for Greta`) : "",
+    (report.helped ?? 0) > 0 ? (pt ? `+${report.helped}% de XP para alcançar seu amigo` : `+${report.helped}% XP to catch up with your friend`) : "",
+    (report.rested ?? 0) > 0 ? (pt ? `Descansado: os próximos ${number(report.rested!, pt)} XP de caça vêm em dobro` : `Rested: the next ${number(report.rested!, pt)} XP of hunting come double`) : "",
+    ...(report.lessons ?? []),
     ...report.skills.map(({ id, from, to }) => `${SKILL_LABELS[id][lang]} ${from} → ${to}`),
   ].filter(Boolean);
   return (

@@ -6,7 +6,10 @@ import { ITEMS, MONSTERS, hardship } from "../content/data";
 import { seededRandom } from "../player/death";
 import { isCityZone, inventoryQty, removeInventoryItem } from "../helpers";
 import { MATERIALS, MONSTER_LEVEL } from "../player/progress";
-import { MAX_LEVEL } from "../content/config";
+import { MAX_LEVEL, xpForLevel } from "../content/config";
+import { catchUp } from "../player/catchUp";
+import { restFor } from "../player/daily";
+import { trainMastery } from "../player/mastery";
 import { practise } from "../battle/practice";
 import { kit } from "../battle/state";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
@@ -16,8 +19,10 @@ import type { AfkHunt, DungeonId, DungeonOdds, GameState, HuntReport, HuntRoute,
 /**
  * The AFK dungeons. The character goes alone while the player is away and repeats the dungeon until
  * called back. The odds come from playing the dungeon many times with the real combat rules, so
- * level, gear, spells and potions all count. Playing yourself is far faster for levels, gold and
- * common materials; the rare piece of each dungeon only drops here.
+ * level, gear, spells and potions all count. Playing yourself is far faster, by some thirty times an
+ * hour; but people have jobs and families, and nobody should come back after a week to find friends out
+ * of reach. So a night is worth about two levels of the early hundred, with masteries to match, and more for whoever
+ * is behind (player/catchUp.ts). The rare piece of each dungeon only drops here.
  */
 export interface DungeonDef {
   id: DungeonId;
@@ -76,12 +81,14 @@ export const foesOf = (dungeon: DungeonDef, route: HuntRoute = "normal"): string
 export const routesOpen = (player: PlayerState, id: DungeonId): boolean => (player.progress.dungeons[id] ?? 0) > 0;
 
 /** What one dungeon pays when cleared. */
-export function tripPrize(dungeon: DungeonDef, level: number, route: HuntRoute) {
-  const more = (what: 3 | 4) => worth(level, what) / worth(dungeon.level, what);
+export function tripPrize(dungeon: DungeonDef, level: number, route: HuntRoute, own = level) {
+  const more = worth(level, 4) / worth(dungeon.level, 4);
+  const above = Math.max(0, Math.min(ABOVE_MOST, level - own));
   const extra = Math.min(3, Math.floor((level - dungeon.level) / 6));
   return {
-    gold: dungeon.foes.reduce((sum, foe) => sum + (MONSTERS[foe].minGold + MONSTERS[foe].maxGold) / 2, 0) * GOLD_SHARE * more(4),
-    xp: dungeon.foes.reduce((sum, foe) => sum + MONSTERS[foe].xp, 0) * XP_SHARE * more(3),
+    gold: dungeon.foes.reduce((sum, foe) => sum + (MONSTERS[foe].minGold + MONSTERS[foe].maxGold) / 2, 0) * GOLD_SHARE * more,
+    /** A share of the level one is at: a harder dungeon pays a little more, an easier one as its own level does. */
+    xp: xpForLevel(Math.min(level, own)) * LEVEL_SHARE * (1 + above * ABOVE_PAYS),
     /** Plus one half of the time. */
     common: (1 + extra) * HUNT_ROUTES[route].common,
     rare: RARE_CHANCE * HUNT_ROUTES[route].rare,
@@ -102,7 +109,11 @@ export const DEFEAT_SHARE = 0.2;
 /** What a run without the player teaches each spell of the bar. */
 const RUN_TEACHES = 24;
 const GOLD_SHARE = 0.35;
-const XP_SHARE = 0.05;
+/** Of a level, for each dungeon cleared; and what each level above one's own adds to it. */
+export const LEVEL_SHARE = 0.12;
+const ABOVE_PAYS = 0.05, ABOVE_MOST = 5;
+/** From this level on, so many dungeons cleared bring a Hunt Mark. Elite ones count twice. */
+export const MARK_LEVEL = 20, WINS_PER_MARK = 30;
 const TRIALS = 80;
 
 const HEALTH = ["health_potion", "strong_health_potion"];
@@ -113,7 +124,8 @@ export const manaPotionsOf = (player: PlayerState) => owned(player, MANA);
 
 export function dungeonUnlocked(player: PlayerState, id: DungeonId): boolean {
   const index = DUNGEONS.findIndex((entry) => entry.id === id);
-  return index === 0 || (player.progress.dungeons[DUNGEONS[index - 1].id] ?? 0) > 0;
+  // Whoever has outgrown one does not have to go through those before it.
+  return index === 0 || player.level >= DUNGEONS[index].level + 5 || (player.progress.dungeons[DUNGEONS[index - 1].id] ?? 0) > 0;
 }
 
 function playOnce(player: PlayerState, dungeon: DungeonDef, style: HuntStyle, potions: number, random: () => number, level: number, route: HuntRoute) {
@@ -185,8 +197,9 @@ export function fitLevel(player: PlayerState, id: DungeonId): number {
 
 /** What a whole journey should bring, on average. The potions in the bag count: past them the odds drop. */
 export function tripForecast(player: PlayerState, dungeon: DungeonDef, level: number, route: HuntRoute, hours: number, odds: DungeonOdds) {
-  const prize = tripPrize(dungeon, level, route);
+  const prize = tripPrize(dungeon, level, route, player.level);
   const comfort = tripPrize(dungeon, tripLevel(dungeon, Math.min(level, player.level)), route);
+  const help = catchUp(player);
   const runs = Math.floor((hours * HOUR) / odds.runMs);
   const lasts = Math.floor(Math.min(odds.health > 0 ? healthPotionsOf(player) / odds.health : Infinity, odds.mana > 0 ? manaPotionsOf(player) / odds.mana : Infinity));
   const supplied = Math.min(runs, lasts);
@@ -195,7 +208,9 @@ export function tripForecast(player: PlayerState, dungeon: DungeonDef, level: nu
   return {
     runs, supplied, wins,
     gold: wins * prize.gold + lost * comfort.gold * DEFEAT_SHARE,
-    xp: wins * prize.xp + lost * comfort.xp * DEFEAT_SHARE,
+    xp: (wins * prize.xp + lost * comfort.xp * DEFEAT_SHARE) * help,
+    help,
+    marks: level >= MARK_LEVEL ? Math.round(wins) * HUNT_ROUTES[route].rare : 0,
     common: wins * (prize.common + 0.5),
     shards: wins * prize.shards,
     /** Chance of at least one rare piece found whole, in percent. */
@@ -279,7 +294,8 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
   const { odds } = hunt;
   const route = hunt.route ?? "normal";
   const level = tripLevel(dungeon, hunt.level);
-  const prize = tripPrize(dungeon, level, route);
+  const prize = tripPrize(dungeon, level, route, state.player.level);
+  const help = catchUp(state.player, now);
   // Losing far above one's level pays by one's own level, or losing there would be the best trade.
   const comfort = tripPrize(dungeon, tripLevel(dungeon, Math.min(level, state.player.level)), route);
   const runs = huntRuns(hunt, now);
@@ -332,8 +348,14 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
       dungeons: { ...progress.dungeons, [dungeon.id]: (progress.dungeons[dungeon.id] ?? 0) + wins },
     },
   };
+  xp = Math.round(xp * help);
+  const counted = (progress.afkWins ?? 0) + (level >= MARK_LEVEL ? wins * HUNT_ROUTES[route].rare : 0);
+  const marks = Math.floor(counted / WINS_PER_MARK);
+  player = { ...player, progress: { ...player.progress, afkWins: counted % WINS_PER_MARK, ...(marks > 0 ? { marks: { spent: 0, seals: 0, ...progress.marks, found: (progress.marks?.found ?? 0) + marks } } : {}) } };
   const paid = tryAddGold(player, Math.round(gold), lang);
-  const grown = gainXp(paid.player, Math.round(xp), lang).player;
+  const learned = xp > 0 ? trainMastery(paid.player, xp, lang) : { player: paid.player, lines: [] };
+  const rest = restFor(gainXp(learned.player, xp, lang).player, runs > 0 ? (now - hunt.startedAt) / HOUR : 0);
+  const grown = rest.player;
   const report: HuntReport = {
     dungeon: dungeon.id,
     style: hunt.style,
@@ -349,13 +371,17 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
     manaPotions: mana,
     gold: paid.taken,
     goldLeft: paid.left,
-    xp: Math.round(xp),
+    xp,
     levels: grown.level - state.player.level,
     common,
     rareDropped: luck,
     rareJoined: joined,
     shards: shardsNow % SHARDS_PER_RARE,
     skills: skillsUp,
+    lessons: learned.lines,
+    helped: Math.round((help - 1) * 100),
+    marks,
+    rested: rest.gained,
   };
   return { ok: true, state: { ...state, player: grown, hunt: null, huntReport: report }, report, message: spokenReport(report, lang) };
 }

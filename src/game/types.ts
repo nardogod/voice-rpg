@@ -654,7 +654,11 @@ export interface ProgressState {
   /** Chests of the caves (adventure/coffers.ts): when a plain one was opened, and over which victory the great ones were. */
   coffers?: Record<string, number>;
   /** Marks of the hunt already handed to the Hunt Master, and the seals she gave for them. */
-  marks?: { spent: number; seals: number };
+  marks?: { spent: number; seals: number; /** Brought from AFK dungeons. */ found?: number };
+  /** Dungeons won alone, of those that lead to the next mark. */
+  afkWins?: number;
+  /** The highest level seen in another player, and when. */
+  ahead?: { level: number; at: number };
   /** Spells of the second degree (battle/ascend.ts). */
   two?: string[];
   /** What helmet, legs and boots have learned, and what was chosen for each (player/pieces.ts). */
@@ -937,6 +941,11 @@ export interface HuntReport {
   rareJoined: number;
   shards: number;
   skills: { id: SkillId; from: number; to: number }[];
+  /** Masteries that rose, in words; how much more came for being behind a friend, in percent; marks brought; rest gathered. */
+  lessons?: string[];
+  helped?: number;
+  marks?: number;
+  rested?: number;
 }
 
 export interface GameState {

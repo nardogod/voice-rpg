@@ -76,9 +76,9 @@ check(JSON.stringify(sanitizeProgress(JSON.parse(JSON.stringify(away.progress)))
 
 // ---- rest
 const slept = wakeUp({ ...at(9), progress: { ...at(9).progress, seenAt: monday } }, monday + 10 * 3_600_000);
-check(slept.gained === 300 && wakeUp(slept.player, monday + 100 * 3_600_000).player.progress.rested === 600 && wakeUp(at(9), monday).gained === 0, "rest gathers by the hour, up to a limit", slept.gained);
+check(slept.gained === Math.round(at(9).nextXp * 0.5) && wakeUp(slept.player, monday + 100 * 3_600_000).player.progress.rested === at(9).nextXp && wakeUp(at(9), monday).gained === 0, "rest gathers by the hour, up to a limit", slept.gained);
 const spent = spendRest(slept.player, 100);
-check(spent.bonus === 50 && spent.player.progress.rested === 250, "and goes with the kills");
+check(spent.bonus === 100 && spent.player.progress.rested === slept.gained - 100, "and goes with the kills");
 
 // ---- the pace, and what is almost done
 forgetHunt();
