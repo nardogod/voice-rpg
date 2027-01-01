@@ -4,6 +4,8 @@ import {
   DUNGEONS, MARK_LEVEL, WINS_PER_MARK, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, SHARDS_PER_RARE, TOP_LEVEL, claimHunt, dungeonById, dungeonOdds, dungeonUnlocked, fitLevel,
   foesOf, formatHuntClock, healthPotionsOf, huntElapsedMs, huntIsOver, huntRemainingMs, huntRuns, manaPotionsOf, routesOpen, tripForecast, tripLevel, tripPrize,
 } from "../adventure/dungeons";
+import { wantedReagents, wantedStuff } from "../adventure/errands";
+import { REAGENTS } from "../player/scribe";
 import { REST_MOST, REST_RATE } from "../player/daily";
 import type { DungeonDef, Trip } from "../adventure/dungeons";
 import { openBooth } from "../art/booth";
@@ -81,6 +83,7 @@ function Planner({ dungeon, game, lang, onStart, onRoute }: { dungeon: DungeonDe
   const [fit] = useState(() => fitLevel(player, dungeon.id));
   const [level, setLevel] = useState(fit);
   const more = routesOpen(player, dungeon.id);
+  const wants = [...wantedStuff(player).map(([id, n]) => `${n} ${matName(id, pt)}`), ...wantedReagents(player, level).map(([id, n]) => `${n} ${REAGENTS[id].name[lang]}`)];
   const route = more ? wanted : "normal";
   useEffect(() => onRoute(route), [route, onRoute]);
   // The odds are played out, so they follow the slider a moment later instead of holding it back.
@@ -111,13 +114,14 @@ function Planner({ dungeon, game, lang, onStart, onRoute }: { dungeon: DungeonDe
           </span>
         </label>
         <div className="hunt-pick">
-          <span>{pt ? "Quem enfrentar" : "Who to face"}</span>
-          <div className="dungeon-picks" role="group" aria-label={pt ? "Variação" : "Variation"}>
+          <span>{pt ? "O que buscar" : "What to go for"}</span>
+          <div className="dungeon-picks is-errands" role="group" aria-label={pt ? "O que buscar" : "What to go for"}>
             {ROUTE_IDS.map((id) => (
               <button key={id} type="button" className={`btn${route === id ? " is-active" : ""}`} data-testid={`route-${id}`} aria-pressed={route === id} disabled={id !== "normal" && !more} onClick={() => { setRoute(id); last.route = id; }}>{HUNT_ROUTES[id][lang]}</button>
             ))}
           </div>
-          <small>{pt ? HUNT_ROUTES[route].hintPt : HUNT_ROUTES[route].hintEn}.{more ? "" : pt ? " Vença uma vez para abrir Horda e Elite." : " Clear it once to open Horde and Elite."}</small>
+          <small>{pt ? HUNT_ROUTES[route].hintPt : HUNT_ROUTES[route].hintEn}.{more ? "" : pt ? " Vença uma vez para abrir as outras buscas." : " Clear it once to open the other errands."}</small>
+          {route === "horde" ? <small data-testid="hunt-wants">{wants.length > 0 ? `${pt ? "Falta para as suas magias" : "Your spells still need"}: ${wants.join(", ")}.` : pt ? "Você já tem tudo que as suas magias pedem neste nível. Aqui vem só material comum em dobro." : "You have all that your spells ask for at this level. This brings only twice the common material."}</small> : null}
         </div>
         <div className="hunt-pick">
           <span>{pt ? "Como lutar" : "How to fight"}</span>
@@ -206,6 +210,7 @@ function Report({ game, lang, onAgain, onPlan }: { game: GameState; lang: Lang; 
     report.dryRuns > 0 ? (pt ? `${report.dryRuns} masmorras sem poções suficientes` : `${report.dryRuns} dungeons without enough potions`) : "",
     report.goldLeft > 0 ? (pt ? `${report.goldLeft} de ouro ficaram para trás: mochila cheia` : `${report.goldLeft} gold left behind: bag full`) : "",
     report.rareJoined > 0 ? (pt ? `${report.rareJoined} ${matName(dungeonById(report.dungeon).rare, pt)} feito de fragmentos` : `${report.rareJoined} ${matName(dungeonById(report.dungeon).rare, pt)} made from shards`) : "",
+    (report.finds ?? []).length > 0 ? `${pt ? "Achou também" : "Also found"}: ${report.finds!.join(", ")}` : "",
     (report.marks ?? 0) > 0 ? (pt ? `Trouxe ${report.marks} Marca${report.marks! > 1 ? "s" : ""} de Caça para Greta` : `Brought ${report.marks} Hunt Mark${report.marks! > 1 ? "s" : ""} for Greta`) : "",
     (report.helped ?? 0) > 0 ? (pt ? `+${report.helped}% de XP para alcançar seu amigo` : `+${report.helped}% XP to catch up with your friend`) : "",
     (report.rested ?? 0) > 0 ? (pt ? `Descansado: os próximos ${number(report.rested!, pt)} XP de caça vêm em dobro` : `Rested: the next ${number(report.rested!, pt)} XP of hunting come double`) : "",
@@ -220,6 +225,7 @@ function Report({ game, lang, onAgain, onPlan }: { game: GameState; lang: Lang; 
       </div>
       <Trail marks={report.trail ?? ""} pt={pt} />
       {report.runs > 0 ? <Haul report={report} pt={pt} /> : null}
+      {report.diary ? <blockquote className="hunt-diary">“{report.diary}”</blockquote> : null}
       {facts.length > 0 ? <ul className="hunt-facts">{facts.map((fact) => <li key={fact}>{fact}</li>)}</ul> : null}
       <div className="hunt-next">
         <button type="button" className="btn btn-primary" data-testid="hunt-again" disabled={!inCity} onClick={() => onAgain(report)}>{pt ? `Enviar de novo por ${report.asked ?? last.hours} h` : `Send again for ${report.asked ?? last.hours} h`}</button>

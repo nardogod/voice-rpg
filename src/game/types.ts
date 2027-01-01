@@ -891,7 +891,7 @@ export type DungeonId = "den" | "mine" | "tomb" | "warcamp" | "nest" | "abyss";
 export interface BarPlan { slots: (string | null)[]; keys: string[]; off: string[] }
 export type HuntStyle = "aggressive" | "balanced" | "defensive";
 /** Who waits inside an AFK dungeon: the usual ones, many small ones or a few strong ones. */
-export type HuntRoute = "normal" | "horde" | "elite";
+export type HuntRoute = "normal" | "horde" | "elite" | "treasure";
 
 /** Worked out when the character leaves; it holds for the whole journey. */
 export interface DungeonOdds {
@@ -943,6 +943,9 @@ export interface HuntReport {
   skills: { id: SkillId; from: number; to: number }[];
   /** Masteries that rose, in words; how much more came for being behind a friend, in percent; marks brought; rest gathered. */
   lessons?: string[];
+  /** What the errand brought besides, and a line of the diary. */
+  finds?: string[];
+  diary?: string;
   helped?: number;
   marks?: number;
   rested?: number;

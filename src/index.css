@@ -3034,3 +3034,5 @@ input {
 @media (pointer: coarse) { .tone { width: 40px; height: 40px; } }
 
 .hunt-help { margin: 0; padding: 6px 8px; color: #bdf0c8; font-size: 13px; border-left: 3px solid #5fbf78; background: rgba(95, 191, 120, 0.12); }
+.dungeon-picks.is-errands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hunt-diary { margin: 4px 0; padding: 6px 10px; font-style: italic; font-size: 13.5px; line-height: 1.45; color: #d8c9a4; border-left: 3px solid var(--gold); }
