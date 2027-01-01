@@ -9,8 +9,8 @@ import { GoalCard } from "../../game/ui/Journey";
 import { LootBar, PortalBar } from "../../game/ui/LootBar";
 import { portalMinutes, portalOpen, portalToDungeon } from "../../game/adventure/portal";
 import { MiniMap } from "../../game/ui/MiniMap";
-import { useHand, useUpright, useWide } from "../hooks/useWide";
-import { HandScreen, TurnCard } from "./HandScreen";
+import { useHand, useWide } from "../hooks/useWide";
+import { HandScreen } from "./HandScreen";
 import { useCloud } from "../hooks/useCloud";
 import type { App } from "../useGame";
 import { Header } from "./Header";
@@ -44,7 +44,7 @@ export function GameScreen({ app }: { app: App }) {
   const { openDoor, peers, hudMinimized, voiceMinimized, game, lang, runAction, askToQuitCrawl, setShowMap, openJourney } = app;
   const wide = useWide();
   const cloud = useCloud();
-  const [hand, upright] = [useHand(), useUpright()];
+  const hand = useHand();
 
   return (
     <div className={`app-shell game-shell${!wide && hudMinimized && voiceMinimized ? " app-shell-compact" : ""}${hand ? " hand-shell" : ""}`}>
@@ -107,7 +107,6 @@ export function GameScreen({ app }: { app: App }) {
         </div>
       </div>
       </>}
-      {upright ? <TurnCard app={app} /> : null}
       <Windows app={app} />
       <WonderCard player={game.player} lang={lang} />
       <GrowthToast player={game.player} who={game.profileId} lang={lang} onOpen={(id) => { app.setSkillsFocus(id); app.openSkills(id ? "mastery" : "skills"); }} />

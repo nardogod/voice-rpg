@@ -60,7 +60,7 @@
   .dir-row { position: absolute; inset: 0; display: block; }
   .world-stage { position: absolute; inset: 0; border-radius: 0; }
   .world-stage.is-deep .world-canvas { display: block; width: 100%; height: 100%; aspect-ratio: auto; border: 0; }
-  .deep-canvas, .deep-light { inset: 0; width: 100%; height: 100%; }
+  .deep-canvas { inset: 0; width: 100%; height: 100%; }
   /* The classic picture has one shape: it stands in the middle. */
   .world-stage:not(.is-deep) { inset: 0; margin: auto; width: min(100vw, 150dvh); height: min(100dvh, 66.67vw); }
   .buff-strip { inset: 50px 244px auto 12px; }

@@ -106,7 +106,7 @@ function swallowClick() {
   window.setTimeout(() => window.removeEventListener("click", eat, true), 350);
 }
 /** A button that answers while another finger holds the stick, which a plain click does not on every phone. */
-function Thumb({ className, style, label, testid, onTap, onHold, children, disabled }: { className: string; style?: CSSProperties; label: string; testid: string; /** `late` is a short tap that a slow phone had already taken for a long one. */ onTap: (late: boolean) => void; onHold?: () => void; children: ReactNode; disabled?: boolean }) {
+function Thumb({ className, style, label, testid, onTap, onHold, atOnce, children, disabled }: { className: string; style?: CSSProperties; label: string; testid: string; /** `late` is a short tap that a slow phone had already taken for a long one. */ onTap: (late: boolean) => void; /** Answers when the finger lands, not when it leaves: for what cannot wait in a fight. */ atOnce?: boolean; onHold?: () => void; children: ReactNode; disabled?: boolean }) {
   const press = useRef<{ timer: number; long: boolean; at: number } | null>(null);
   const [down, setDown] = useState(false);
   const letGo = (tap: boolean, at = 0) => {
@@ -123,9 +123,11 @@ function Thumb({ className, style, label, testid, onTap, onHold, children, disab
     <button type="button" className={`${className}${down ? " is-down" : ""}`} style={style} aria-label={label} data-testid={testid} disabled={disabled}
       onPointerDown={(event) => {
         const now = { timer: 0, long: false, at: event.timeStamp };
+        setDown(true);
+        try { navigator.vibrate?.(8); } catch { /* not every phone */ }
+        if (atOnce) { unlockAudio(); onTap(false); return; }
         if (onHold) now.timer = window.setTimeout(() => { now.long = true; onHold(); }, 420);
         press.current = now;
-        setDown(true);
       }}
       onPointerUp={(event) => letGo(true, event.timeStamp)} onPointerCancel={() => letGo(false)} onPointerLeave={() => letGo(false)}
       onClick={(event) => { if (event.detail === 0) onTap(false); }} onContextMenu={(event) => event.preventDefault()}>
@@ -134,8 +136,10 @@ function Thumb({ className, style, label, testid, onTap, onHold, children, disab
   );
 }
 
-/** Around the big button: four spells within easy reach of the thumb and five farther out. */
-const SEATS = [0, 1, 2, 3].map((i) => ({ angle: (i / 3) * 90, far: 104 })).concat([0, 1, 2, 3, 4].map((i) => ({ angle: (i / 4) * 90, far: 166 })));
+/** Around the big button: four spells within easy reach of the thumb and five farther out. Only what can be used takes a seat. */
+const SEATS = [0, 1, 2, 3].map((i) => ({ angle: 2 + i * 29, far: 112 })).concat([0, 1, 2, 3, 4].map((i) => ({ angle: 2 + i * 21.5, far: 178 })));
+/** With only one row of them they can be larger and sit apart. */
+const FEW = 4;
 
 /** The right thumb: strike, spells and potions. */
 function Arc({ app }: { app: App }) {
@@ -149,8 +153,12 @@ function Arc({ app }: { app: App }) {
   const all = [...slots.slice(ROW), ...slots.slice(0, ROW), ...out].filter((entry): entry is string => entry !== null);
   const arts = all.filter((entry) => entry.startsWith("art:"));
   const rest = all.filter((entry) => !entry.startsWith("art:") && !["tool:hp", "tool:mp", "tool:aim"].includes(entry));
-  const shown = (page === 0 ? arts : rest).slice(0, SEATS.length);
+  // A spell that is still shut is told of in the Skills: here it would only be in the way of the thumb.
+  const shown = (page === 0 ? arts : rest).filter((entry) => { const face = faceOf(entry); return face !== null && !face.shut; }).slice(0, SEATS.length);
   const about = held ? faceOf(held) : null;
+  // In a fight a spell leaves when the finger lands. Holding it to read what it does is for quiet moments: on a slow phone a tap could pass for a hold.
+  const rush = (inFight || Boolean(activeMonster)) && held === null;
+  useEffect(() => { if (inFight) setHeld(null); }, [inFight]);
   const use = (entry: string, late: boolean) => {
     if (late) setHeld(null);
     if (held === null || late) return faceOf(entry)?.use(false);
@@ -162,7 +170,8 @@ function Arc({ app }: { app: App }) {
   const deed = handDeed(game);
   const node = !player.run && nodeNear(player);
   // A monster right there goes before the tree behind it.
-  const beside = game.monsters.some((m) => m.uid === nearestTarget(game) && Math.hypot(m.x - player.x, m.y - player.y) < 3.6);
+  const closest = nearestTarget(game);
+  const beside = closest !== null && game.monsters.some((m) => m.uid === closest && Math.hypot(m.x - player.x, m.y - player.y) < 3.6);
   const blade = inHand(player) ? <ItemIcon item={inHand(player)!} size={42} /> : <SkillIcon skillId="sword" size={42} />;
   const main: { icon: ReactNode; text: string; go: () => void } = player.dead ? { icon: <HandIcon id="swap" />, text: pt ? "Reviver" : "Respawn", go: () => runAction({ type: "respawn" }) }
     : player.dig ? { icon: <HandIcon id="hand" />, text: pt ? "Golpe" : "Strike", go: () => runAction({ type: "strike" }) }
@@ -173,10 +182,11 @@ function Arc({ app }: { app: App }) {
     : node ? { icon: <HandIcon id="hand" />, text: pt ? "Coletar" : "Gather", go: () => runAction({ type: "gather" }) }
     : { icon: blade, text: pt ? "Atacar" : "Attack", go: () => runAction({ type: "aim", near: true }) };
   const [hp, mp] = [faceOf("tool:hp"), faceOf("tool:mp")];
+  const low = !player.dead && player.hp < player.maxHp * 0.4;
   // The great state shows itself when it is ready, whatever page is open.
   const surge = player.level >= 10 ? faceOf("tool:surge") : null;
   return (
-    <div className="hand-arc" data-testid="hand-arc">
+    <div className={`hand-arc${shown.length <= FEW ? " is-few" : ""}`} data-testid="hand-arc">
       {shown.map((entry, i) => {
         const face = faceOf(entry);
         if (!face) return null;
@@ -184,9 +194,9 @@ function Arc({ app }: { app: App }) {
         const turn = (angle * Math.PI) / 180;
         const share = Math.min(1, face.share ?? 0);
         return (
-          <Thumb key={entry} testid={`hand-${entry.replace(":", "-")}`} label={face.name} onTap={(late) => use(entry, late)} onHold={face.shut ? undefined : () => setHeld(entry)}
+          <Thumb key={entry} testid={`hand-${entry.replace(":", "-")}`} label={face.name} atOnce={rush} onTap={(late) => use(entry, late)} onHold={face.shut ? undefined : () => setHeld(entry)}
             className={`arc-slot${face.kind ? ` is-${face.kind}` : ""}${face.dim ? " is-dry" : ""}${face.on ? " is-on" : ""}${face.wanted ? " is-wanted" : ""}${face.shut ? " is-shut" : ""}${held === entry ? " is-held" : ""}`}
-            style={{ right: u(56 + Math.cos(turn) * far - 26), bottom: u(56 + Math.sin(turn) * far - 26) }}>
+            style={{ right: u(56 + Math.cos(turn) * far - 28), bottom: u(56 + Math.sin(turn) * far - 28) }}>
             {face.icon}
             {share > 0 ? <i style={{ height: `${share * 100}%` }} /> : null}
             {(face.rest ?? 0) > 950 ? <b>{Math.ceil(face.rest! / 1000)}</b> : null}
@@ -194,12 +204,12 @@ function Arc({ app }: { app: App }) {
           </Thumb>
         );
       })}
-      <Thumb className={`arc-main${activeMonster ? " is-fight" : ""}`} testid="hand-main" label={main.text} onTap={main.go}>{main.icon}<small>{main.text}</small></Thumb>
-      {activeMonster && !player.dead ? <Thumb className="arc-page arc-next" testid="hand-next" label={pt ? "Trocar de alvo" : "Next target"} onTap={() => runAction({ type: "aim", next: true })}><HandIcon id="target" /><small>{pt ? "Trocar" : "Next"}</small></Thumb> : null}
+      <Thumb className={`arc-main${activeMonster ? " is-fight" : ""}`} testid="hand-main" label={main.text} atOnce={main.icon === blade} onTap={main.go}>{main.icon}<small>{main.text}</small></Thumb>
+      {activeMonster && !player.dead ? <Thumb atOnce className="arc-page arc-next" testid="hand-next" label={pt ? "Trocar de alvo" : "Next target"} onTap={() => runAction({ type: "aim", next: true })}><HandIcon id="target" /><small>{pt ? "Trocar" : "Next"}</small></Thumb> : null}
       <Thumb className={`arc-page${page ? " is-on" : ""}`} testid="hand-page" label={pt ? "Outros botões" : "Other buttons"} onTap={() => { setPage(1 - page); setHeld(null); }}><HandIcon id="swap" /></Thumb>
-      {surge?.wanted || surge?.on ? <Thumb className={`arc-sip arc-surge${surge.on ? " is-on" : ""}`} testid="hand-surge" label={surge.name} onTap={() => surge.use(false)} style={{ right: u(420) }}>{surge.icon}<small>{surge.on || surge.note === (pt ? "missão" : "quest") ? surge.note : "Super"}</small></Thumb> : null}
+      {surge?.wanted || surge?.on ? <Thumb className={`arc-sip arc-surge${surge.on ? " is-on" : ""}`} testid="hand-surge" label={surge.name} onTap={() => surge.use(false)}>{surge.icon}<small>{surge.on || surge.note === (pt ? "missão" : "quest") ? surge.note : "Super"}</small></Thumb> : null}
       {[hp, mp].map((face, i) => face ? (
-        <Thumb key={i} className={`arc-sip${face.dim ? " is-dry" : ""}`} testid={i ? "hand-mp" : "hand-hp"} label={face.name} onTap={() => face.use(false)} style={{ right: u(i ? 312 : 366) }}>
+        <Thumb key={i} atOnce className={`arc-sip ${i ? "is-mana" : "is-life"}${face.dim ? " is-dry" : ""}${i === 0 && low && !face.dim ? " is-wanted" : ""}`} testid={i ? "hand-mp" : "hand-hp"} label={face.name} onTap={() => face.use(false)}>
           {face.icon}{(face.share ?? 0) > 0 ? <i style={{ height: `${Math.min(1, face.share!) * 100}%` }} /> : null}<small>{face.note}</small>
         </Thumb>
       ) : null)}
@@ -230,6 +240,19 @@ function Plate({ app }: { app: App }) {
       <span className={`plate-mastery${forceOf(player).hurt > 0 ? " is-green" : ""}`} data-testid="hand-mastery"><i style={{ width: `${mastery.next ? (mastery.xp / mastery.next) * 100 : 100}%` }} /><em>{trailName(player, lang)} {mastery.level}{forceOf(player).hurt > 0 ? ` · ${forceOf(player).damage}%` : ""}</em></span>
     </button>
   );
+}
+
+/** The last thing that happened, for as long as it takes to read it. */
+function Told({ line }: { line: { id: number; text: string; kind: string } | undefined }) {
+  const [seen, setSeen] = useState<number | null>(null);
+  const id = line?.id;
+  useEffect(() => {
+    if (id === undefined) return;
+    const timer = window.setTimeout(() => setSeen(id), 4200);
+    return () => window.clearTimeout(timer);
+  }, [id]);
+  if (!line || seen === line.id) return null;
+  return <p key={line.id} className={line.kind === "loot" ? "log-loot" : line.kind === "blocked" ? "log-blocked" : ""}>{line.text.replace("aperte Espaço", "toque no botão grande").replace("press Space", "tap the big button")}</p>;
 }
 
 /** Every window of the game, behind one button. */
@@ -273,7 +296,7 @@ function Menu({ app, onClose, onVoice }: { app: App; onClose: () => void; onVoic
   );
 }
 
-/** The game on a phone lying on its side: the world fills the screen, one thumb walks and the other fights. */
+/** The game on a phone, whichever way it is held: the world fills the screen, one thumb walks and the other fights. */
 export function HandScreen({ app }: { app: App }) {
   const { game, lang, runAction, peers, openDoor, openJourney, setShowMap, listening, handsFree, needsMicTap, chatOpen, setChatOpen } = app;
   const pt = lang === "pt";
@@ -284,7 +307,6 @@ export function HandScreen({ app }: { app: App }) {
   useEffect(() => { if (!menu && showMenu) setShowMenu(false); }, [menu]);
   const mic = listening || handsFree;
   const fight = Boolean(app.activeMonster) || player.dead;
-  const lines = game.logs.slice(0, 2);
   return (
     <>
       <div className="game-stage"><WorldView app={app} /></div>
@@ -324,7 +346,7 @@ export function HandScreen({ app }: { app: App }) {
         <HuntCard game={game} lang={lang} nowMs={app.nowMs} onOpen={() => app.setShowHunt(true)} />
         <div className="hand-log" aria-live="polite">
           {mic && (app.interimHeard || app.voiceStatus) ? <p className="is-voice">{app.interimHeard || app.voiceStatus}</p> : null}
-          {lines.map((entry) => <p key={entry.id} className={entry.kind === "loot" ? "log-loot" : entry.kind === "blocked" ? "log-blocked" : ""}>{entry.text.replace("aperte Espaço", "toque no botão grande").replace("press Space", "tap the big button")}</p>)}
+          <Told line={game.logs[0]} />
         </div>
       </div>
       {app.levelUpBanner ? <div className="level-up-banner">{app.levelUpBanner}</div> : null}
@@ -348,24 +370,5 @@ export function HandScreen({ app }: { app: App }) {
         </div>
       ) : null}
     </>
-  );
-}
-
-const KEPT = "voice-rpg-upright";
-/** Held upright: the game asks to be turned, and plays the old way for who prefers it. */
-export function TurnCard({ app }: { app: App }) {
-  const pt = app.lang === "pt";
-  const [fine, setFine] = useState(() => { try { return sessionStorage.getItem(KEPT) === "1"; } catch { return false; } });
-  if (fine) return null;
-  return (
-    <div className="map-overlay is-center turn-card" data-testid="turn-card">
-      <div className="map-modal">
-        <span className="turn-phone" aria-hidden="true" />
-        <strong>{pt ? "Vire o celular de lado" : "Turn your phone on its side"}</strong>
-        <span className="muted">{pt ? "Se a tela não virar, desligue a trava de rotação do celular." : "If the screen does not turn, switch off the rotation lock of the phone."}</span>
-        {canFill() ? <button type="button" className="btn btn-primary" onClick={() => void fillScreen()}>{pt ? "Virar e usar a tela toda" : "Turn and fill the screen"}</button> : null}
-        <button type="button" className="btn" data-testid="turn-stay" onClick={() => { try { sessionStorage.setItem(KEPT, "1"); } catch { /* private window */ } setFine(true); }}>{pt ? "Jogar em pé" : "Play upright"}</button>
-      </div>
-    </div>
   );
 }

@@ -8,7 +8,7 @@ import { barHand, barOf, keyName, spokenKit } from "../../game/player/hotbar";
 import { choose, chosen, nextFriend } from "../../game/online/chosen";
 import { npcNear } from "../../game/adventure/story";
 import { WALK_KEYS } from "../shared";
-import { isWide, windowInTheWay } from "./useWide";
+import { covered, isTouch, isWide, windowInTheWay } from "./useWide";
 import type { State } from "./useGameState";
 import type { Actions } from "./useActions";
 import type { Walking } from "./useWalking";
@@ -97,17 +97,21 @@ export function useControls(app: State & Actions & Walking & Windows) {
 
   useEffect(() => {
     if (!game.started) return;
-    let rafId = 0;
+    let [rafId, drawnAt] = [0, 0];
 
     const render = (now: number) => {
       const canvas = canvasRef.current;
       if (canvas) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          const { world, light } = scene;
+          const { world } = scene;
           if (world) {
+            // A phone draws at a steady pace, and hardly at all behind a window that covers the game.
+            const gap = Math.max(world.gap, isTouch() && covered() ? 240 : 0);
+            if (gap > 0 && now - drawnAt < gap - 5) { rafId = requestAnimationFrame(render); return; }
+            drawnAt = now;
             try {
-              const next = renderDeep(world, light, ctx, gameRef.current, langRef.current, now, fxRef.current, combatFxRef.current, Object.values(peersRef.current), localSpeechRef.current, partyRef.current.memberIds);
+              const next = renderDeep(world, ctx, gameRef.current, langRef.current, now, fxRef.current, combatFxRef.current, Object.values(peersRef.current), localSpeechRef.current, partyRef.current.memberIds);
               fxRef.current = next.fxList;
               combatFxRef.current = next.combatFx;
             } catch (error) {

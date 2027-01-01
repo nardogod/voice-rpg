@@ -1,8 +1,8 @@
-/* The phone on its side, held in two hands. The world fills the screen; the left thumb walks, the right one fights.
+/* The phone, held in two hands, on its side or upright. The world fills the screen; the left thumb walks, the right one fights.
    Everything stands under .hand-shell, so the computer and the upright phone never read it.
    --u is one pixel on a phone 390 high, and grows with the screen. */
 .hand-shell {
-  --u: clamp(0.84px, 0.2564vh, 1.7px);
+  --u: clamp(0.84px, 0.2564vmin, 1.7px);
   --gap: 8px;
   --glass: rgba(10, 14, 21, 0.66);
   --edge: rgba(148, 178, 218, 0.42);
@@ -36,7 +36,7 @@
 .hand-shell .dir-label { display: none; }
 .hand-shell .world-stage { position: absolute; inset: 0; border: 0; border-radius: 0; }
 .hand-shell .world-stage.is-deep .world-canvas { display: block; width: 100%; height: 100%; aspect-ratio: auto; border: 0; }
-.hand-shell .deep-canvas, .hand-shell .deep-light { inset: 0; width: 100%; height: 100%; }
+.hand-shell .deep-canvas { inset: 0; width: 100%; height: 100%; }
 .hand-shell .world-stage:not(.is-deep) { margin: auto; width: min(100vw, 150vh); height: min(100vh, 66.67vw); }
 .hand-shell .buff-strip { inset: calc(var(--t) + 58px) auto auto calc(var(--l) + 214px); flex-direction: column; justify-content: flex-start; }
 .hand-shell .party-frames { top: calc(var(--t) + 110px); left: var(--l); transform: scale(0.88); transform-origin: 0 0; z-index: 9; }
@@ -44,7 +44,7 @@
 .hand-shell .act-sign { top: calc(var(--t) + 56px); }
 
 /* ---- left thumb */
-.hand-stick { position: absolute; z-index: 5; left: 0; bottom: 0; width: 40%; height: 64%; touch-action: none; }
+.hand-stick { position: absolute; z-index: 5; left: 0; bottom: 0; width: 42%; height: 72%; touch-action: none; }
 .stick-base { position: absolute; left: calc(var(--l) + var(--u) * 84); bottom: calc(var(--b) + var(--u) * 14); width: calc(var(--u) * 124); height: calc(var(--u) * 124); transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(10, 14, 21, 0.2) 40%, rgba(10, 14, 21, 0.5)); border: 2px solid rgba(190, 212, 240, 0.3); pointer-events: none; opacity: 0.75; }
 .stick-base.is-held { position: fixed; transform: translate(-50%, -50%); opacity: 1; border-color: rgba(240, 220, 176, 0.65); }
 .stick-base i { position: absolute; inset: 29%; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #a9bdd8, #48597a 70%); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55); }
@@ -96,7 +96,8 @@
 /* ---- right thumb */
 .hand-arc { position: absolute; z-index: 7; right: var(--r); bottom: var(--b); width: 0; height: 0; }
 .arc-slot, .arc-main, .arc-page, .arc-sip { position: absolute; display: grid; place-items: center; padding: 0; overflow: hidden; color: #fff; font: inherit; border-radius: 50%; touch-action: none !important; background: radial-gradient(circle at 50% 30%, #2e3b4f, #121822); border: 2px solid rgba(160, 186, 222, 0.55); box-shadow: 0 2px 7px rgba(0, 0, 0, 0.55); }
-.arc-slot { width: calc(var(--u) * 52); height: calc(var(--u) * 52); }
+.arc-slot { width: calc(var(--u) * 56); height: calc(var(--u) * 56); }
+.hand-arc.is-few .arc-slot { width: calc(var(--u) * 60); height: calc(var(--u) * 60); margin: 0 calc(var(--u) * -2) calc(var(--u) * -2) 0; }
 .arc-slot > svg, .arc-slot > canvas, .arc-slot > img, .arc-slot > span { width: 76%; height: 76%; border-radius: 50%; }
 .arc-slot.is-strike { border-color: #e0785c; }
 .arc-slot.is-heal { border-color: #63cf8a; }
@@ -111,13 +112,16 @@
 .arc-slot.is-shut { opacity: 0.45; border-style: dashed; }
 .arc-slot.is-shut > small { position: static; }
 .arc-slot.is-down, .arc-main.is-down, .arc-sip.is-down, .arc-page.is-down { transform: scale(0.9); filter: brightness(1.35); }
-.arc-main { right: calc(var(--u) * 12); bottom: calc(var(--u) * 12); width: calc(var(--u) * 88); height: calc(var(--u) * 88); border: 3px solid #d9b25c; background: radial-gradient(circle at 50% 30%, #55422a, #1b1510); }
+.arc-main { right: calc(var(--u) * 8); bottom: calc(var(--u) * 8); width: calc(var(--u) * 96); height: calc(var(--u) * 96); border: 3px solid #d9b25c; background: radial-gradient(circle at 50% 30%, #55422a, #1b1510); }
 .arc-main.is-fight { border-color: #ff7a5c; background: radial-gradient(circle at 50% 30%, #6a2c22, #1f0f0d); }
 .arc-main > .hand-icon { width: 46%; height: 46%; margin: 0; }
 .arc-main > small { position: absolute; bottom: calc(var(--u) * 10); font-size: calc(var(--u) * 11); font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
-.arc-page { right: calc(var(--u) * 256); bottom: calc(var(--u) * 6); width: calc(var(--u) * 42); height: calc(var(--u) * 42); }
+.arc-page { right: calc(var(--u) * 380); bottom: calc(var(--u) * 6); width: calc(var(--u) * 42); height: calc(var(--u) * 42); }
 .arc-page.is-on { color: #20160a; background: var(--gold); }
-.arc-sip { bottom: calc(var(--u) * 4); width: calc(var(--u) * 46); height: calc(var(--u) * 46); border-radius: 12px; }
+.arc-sip { right: calc(var(--u) * 270); bottom: calc(var(--u) * 4); width: calc(var(--u) * 50); height: calc(var(--u) * 50); border-radius: 14px; }
+.arc-sip.is-life { border-color: #d86a5c; }
+.arc-sip.is-mana { right: calc(var(--u) * 325); border-color: #5c9ad8; }
+.arc-sip.is-wanted { box-shadow: 0 0 0 3px #ff6a52, 0 0 16px #ff6a5299; }
 .arc-sip > small { position: absolute; right: 4px; bottom: 2px; font-size: calc(var(--u) * 11); font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 .arc-sip.is-dry { filter: saturate(0.2) brightness(0.6); }
 .hand-about { position: absolute; right: calc(var(--u) * 250); bottom: calc(var(--u) * 60); width: min(270px, 38vw); display: grid; gap: 4px; padding: 10px 12px; font-size: 12.500px; line-height: 1.35; background: #141a24; border: 1px solid var(--gold); border-radius: 10px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6); }
@@ -126,13 +130,12 @@
 .hand-about small { color: var(--text-secondary); }
 
 /* ---- what lies here, and what happened */
-.hand-low { position: absolute; z-index: 6; bottom: calc(var(--b) + var(--u) * 58); left: calc(var(--l) + var(--u) * 172); right: calc(var(--r) + var(--u) * 256); max-width: 420px; margin: 0 auto; display: grid; gap: 5px; pointer-events: none; }
+.hand-low { position: absolute; z-index: 6; bottom: calc(var(--b) + var(--u) * 112); left: calc(var(--l) + var(--u) * 172); right: calc(var(--r) + var(--u) * 268); max-width: 420px; margin: 0 auto; display: grid; gap: 5px; pointer-events: none; }
 .hand-low > *:not(.hand-log) { pointer-events: auto; }
 .hand-shell .hand-low .crawl-bar, .hand-shell .hand-low .loot-bar { padding: 6px 9px; font-size: 12px; background: var(--glass); border: 1px solid var(--edge); border-radius: 9px; max-height: 40vh; overflow-y: auto; }
 .hand-low kbd { display: none; }
 .hand-log { display: grid; gap: 1px; order: 9; }
 .hand-log p { margin: 0; font-size: 11.500px; line-height: 1.3; text-align: center; color: #e4ebf6; text-shadow: 0 1px 2px #000, 0 0 3px #000; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-.hand-log p + p { opacity: 0.6; }
 .hand-log .log-loot { color: #ffd98a; }
 .hand-log .log-blocked { color: #ffb0a4; }
 .hand-log .is-voice { font-size: 14px; color: #c9ffd9; opacity: 1; }
@@ -180,14 +183,8 @@
 .hand-menu .header-bar { display: none; }
 .hand-menu .game-menu { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0; background: none; border: 0; box-shadow: none; }
 
-/* ---- held upright, and the first screen on its side */
-.turn-card { z-index: 80; }
-.turn-card .map-modal { max-width: 340px; padding: 26px 20px 20px; align-items: center; text-align: center; border-radius: 14px; }
-.turn-card strong { font-size: 20px; color: var(--gold-soft); }
-.turn-card .btn { width: 100%; min-height: 46px; }
-.turn-phone { width: 42px; height: 74px; margin: 8px 0 14px; border: 3px solid var(--gold); border-radius: 9px; animation: turn-phone 2.6s ease-in-out infinite; }
-@keyframes turn-phone { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
-@media (prefers-reduced-motion: reduce) { .turn-phone { animation: none; transform: rotate(-90deg); } .hand-pack { animation: none; } }
+/* ---- the first screen on its side */
+@media (prefers-reduced-motion: reduce) { .hand-pack { animation: none; } }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
   .title-scene { aspect-ratio: auto; height: 46vh; }
   .title-name { font-size: 15vh; }
@@ -197,6 +194,7 @@
 .hand-shell .journey-tabs { display: flex; gap: 6px; flex: none; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 2px; }
 .hand-shell .journey-tabs .btn { flex: 1 0 auto; min-height: 36px; padding: 6px 13px; font-size: 13px; }
 .hand-shell .map-modal { gap: 8px; }
+@media (orientation: landscape) {
 .hand-shell .world-modal { overflow: hidden; }
 .hand-shell .world-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 30%); grid-template-rows: minmax(0, 1fr); gap: 10px; }
 .hand-shell .world-frame { height: 100%; min-height: 0; }
@@ -223,19 +221,61 @@
 .hand-shell .crawl-hero p, .hand-shell .crawl-facts { font-size: 12.500px; }
 .hand-shell .crawl-go { display: flex; flex-direction: column; gap: 7px; overflow-y: auto; padding: 10px; font-size: 12.500px; }
 .hand-shell .crawl-enter { position: sticky; bottom: -10px; flex: none; min-height: 44px; margin-top: auto; font-size: 16px; box-shadow: 0 0 0 6px #131921; }
+}
 .hand-pack .tibia-close { display: none; }
 
 /* ---- small corrections, seen on real sizes */
 .hand-shell .canvas-wrap, .hand-shell .world-canvas { touch-action: none; }
-.hand-shell .beat { top: auto; bottom: calc(var(--b) + var(--u) * 58); }
+.hand-shell .beat { top: auto; bottom: calc(var(--b) + var(--u) * 112); left: 44%; }
 .hand-low:has(.loot-bar) .hand-log, .hand-shell:has(.beat) .hand-log { display: none; }
 .hand-shell .world-legend { display: none; }
 .hand-menu .game-menu > .btn:nth-child(-n + 4) { display: none; }
 .hand-chat { width: min(420px, calc(100vw - 470px)); min-width: 260px; }
-@media (min-height: 600px) { .hand-left { transform: scale(1.4); transform-origin: 0 0; } .hand-shell .party-frames { top: 170px; transform: scale(1.2); } .hand-shell .buff-strip { left: 310px; } }
+@media (min-height: 600px) and (orientation: landscape) { .hand-left { transform: scale(1.4); transform-origin: 0 0; } .hand-shell .party-frames { top: 170px; transform: scale(1.2); } .hand-shell .buff-strip { left: 310px; } }
 
 /* The big button strikes what stands closest; this one goes to the next. */
-.arc-next { bottom: calc(var(--u) * 56); border-color: #ff9a7c; }
+.arc-next { right: calc(var(--u) * 274); bottom: calc(var(--u) * 60); border-color: #ff9a7c; }
 .arc-next > .hand-icon { width: 52%; height: 52%; margin: 0 0 8px; }
 .arc-next > small { position: absolute; bottom: 3px; font-size: calc(var(--u) * 9.5); font-weight: 700; text-shadow: 0 1px 2px #000; }
-.arc-surge { border-color: #ffd45a !important; box-shadow: 0 0 14px #ffd45a99; }
+.arc-surge { right: calc(var(--u) * 325); bottom: calc(var(--u) * 58); border-color: #ffd45a !important; box-shadow: 0 0 14px #ffd45a99; }
+
+/* ---- the tutorial and the goal: one line each, so that the world stays in sight */
+.first-steps.is-line { display: block; padding: 0; background: var(--glass); border-color: #6fb8ff; }
+.first-steps.is-line button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 34px; padding: 4px 9px; color: #eef4ff; font: 600 12px/1.15 var(--font); text-align: left; background: none; border: 0; }
+.first-steps.is-line b { color: #8fd0ff; }
+.first-steps.is-line span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.first-steps.is-line i { font-style: normal; color: #8fd0ff; }
+
+/* ---- held upright: the same hands, with what is read on top and the thumbs below */
+@media (orientation: portrait) {
+  .hand-left { width: min(206px, 52vw); }
+  .hand-right { flex-direction: column-reverse; align-items: flex-end; }
+  .hand-shell .mini-map { width: calc(var(--u) * 118); }
+  .hand-tools { grid-template-columns: repeat(4, calc(var(--u) * 38)); }
+  .hand-tools button { width: calc(var(--u) * 38); height: calc(var(--u) * 38); }
+  .hand-mid { top: calc(var(--t) + 152px); width: min(340px, 92vw); }
+  .hand-shell .buff-strip { inset: calc(var(--t) + 206px) auto auto var(--l); }
+  .hand-stick { width: 46%; height: 46%; }
+  .stick-base { left: calc(var(--l) + var(--u) * 62); bottom: calc(var(--b) + var(--u) * 26); width: calc(var(--u) * 116); height: calc(var(--u) * 116); }
+  .arc-sip { right: calc(var(--u) * 4); bottom: calc(var(--u) * 276); }
+  .arc-sip.is-mana { right: calc(var(--u) * 60); }
+  .arc-surge { right: calc(var(--u) * 116); bottom: calc(var(--u) * 276); }
+  .arc-next { right: calc(var(--u) * 172); bottom: calc(var(--u) * 280); }
+  .arc-page:not(.arc-next) { right: calc(var(--u) * 222); bottom: calc(var(--u) * 280); }
+  .hand-low { left: var(--l); right: var(--r); bottom: calc(var(--b) + var(--u) * 336); }
+  .hand-about { right: 0; bottom: calc(var(--u) * 336); width: min(320px, 90vw); }
+  .hand-pack { inset: auto 0 0 0; width: 100%; height: 68vh; padding: 10px var(--r) var(--b) var(--l); border-left: 0; border-top: 1px solid var(--edge); border-radius: 14px 14px 0 0; }
+  .hand-shut { top: calc(var(--u) * -48); left: auto; right: var(--r); }
+  .hand-shell .hand-menu .map-modal { width: 100%; }
+  .hand-chat { top: auto; bottom: calc(var(--b) + var(--u) * 336); width: 94vw; }
+  .hand-shell .party-frames { top: calc(var(--t) + 268px); }
+}
+
+.hand-shell .goal-text strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hand-shell .goal-card { flex-wrap: nowrap; }
+.hand-shell .goal-main { min-width: 0; flex: 1; }
+.hand-shell .goal-text { min-width: 0; }
+.hand-shell .goal-text small, .hand-shell .goal-turn span, .hand-shell [data-testid="goal-back"] { display: none; }
+.hand-shell .goal-main { min-height: 34px; }
+@media (max-height: 370px) { .hand-pack .stats-panel, .hand-pack .stat-pills { display: none; } }
+@media (orientation: portrait) { .hand-shell .beat { left: 50%; bottom: calc(var(--b) + var(--u) * 336); } .hand-shell .act-sign { top: calc(var(--t) + 206px); } }

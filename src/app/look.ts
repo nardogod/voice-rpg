@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { World3 } from "../game/art3d/world";
+import { QUALITY_KEY, qualityNow, type Quality } from "../game/art/quality";
 import { cast } from "../game/art/cast/studio";
 
 /** Which picture of the world is on: the 2.5D one or the classic. Both start with the first; what cannot draw it, or draws it too slowly, gets the second. */
@@ -25,5 +26,14 @@ export function setPicture(next: Picture, keep = true): void {
 export const usePicture = (): Picture => useSyncExternalStore((ear) => { ears.add(ear); return () => ears.delete(ear); }, picture, () => "classic");
 export const deepAble = (): boolean => { picture(); return able === true; };
 
-/** The scene, once it is loaded, and the canvas of light that lies over it. */
-export const scene: { world: World3 | null; light: HTMLCanvasElement | null } = { world: null, light: null };
+/** The scene, once it is loaded. */
+export const scene: { world: World3 | null } = { world: null };
+
+/** How fine the picture is, chosen by the player; "auto" lets the game go down until it runs smoothly. */
+const qualityEars = new Set<() => void>();
+export const useQuality = (): Quality => useSyncExternalStore((ear) => { qualityEars.add(ear); return () => qualityEars.delete(ear); }, qualityNow, () => "auto");
+export function setQuality(next: Quality): void {
+  try { localStorage.setItem(QUALITY_KEY, next); } catch { /* private window */ }
+  scene.world?.setQuality(next);
+  for (const ear of qualityEars) ear();
+}

@@ -43,26 +43,30 @@ export function WorldView({ app }: { app: App }) {
   const hand = useHand();
   const taps = useTaps(app);
   const deepRef = useRef<HTMLCanvasElement>(null);
-  const lightRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = deepRef.current;
     if (picture !== "deep" || !canvas) return;
     let gone = false;
-    const lost = (event: Event) => { event.preventDefault(); setPicture("classic", false); };
+    // A phone takes the picture away from a page that was left for a while, and gives it back a moment later.
+    let wait = 0;
+    const lost = (event: Event) => { event.preventDefault(); wait = window.setTimeout(() => setPicture("classic", false), 8000); };
+    const back = () => window.clearTimeout(wait);
     canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", back);
     void Promise.all([import("../../game/art3d/world"), import("../../game/art3d/buildings"), import("../../game/art3d/models")]).then(async ([{ World3 }, builders, { loadModels }]) => {
       await loadModels();
       if (gone) return;
       build3.current = builders;
-      scene.world = new World3(canvas, isTouch() ? () => setPicture("classic", false) : undefined, isTouch());
-      scene.light = lightRef.current;
+      scene.world = new World3(canvas, isTouch());
     }).catch(() => setPicture("classic", false));
     return () => {
       gone = true;
+      back();
       canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", back);
       scene.world?.drop();
-      scene.world = scene.light = null;
+      scene.world = null;
     };
   }, [picture]);
 
@@ -107,7 +111,6 @@ export function WorldView({ app }: { app: App }) {
           {picture === "deep" ? (
             <>
               <canvas ref={deepRef} className="deep-canvas" />
-              <canvas ref={lightRef} className="deep-light" />
             </>
           ) : null}
           <canvas ref={canvasRef} className="world-canvas" />

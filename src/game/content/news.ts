@@ -5,6 +5,22 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-01-phone",
+    date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
+    title: { pt: "O jogo refeito para o celular", en: "The game remade for the phone" },
+    groups: [
+      { title: { pt: "Muito menos travadas", en: "Far fewer stutters" }, lines: {
+        pt: ["Um cálculo repetido milhares de vezes por segundo prendia o celular. Ele foi corrigido.", "O jogo percebe quando o aparelho não acompanha e deixa os gráficos mais leves sozinho, sem trocar o visual.", "Em Menu, Ajustes, Gráficos você escolhe: automático, leve ou bonito."],
+        en: ["A sum done thousands of times a second was holding the phone back. It is fixed.", "The game notices when the device cannot keep up and makes the graphics lighter by itself, without changing the look.", "In Menu, Settings, Graphics you choose: automatic, light or fine."] } },
+      { title: { pt: "Em pé ou deitado", en: "Upright or on its side" }, lines: {
+        pt: ["O jogo agora ocupa a tela toda também com o celular em pé, com os mesmos controles.", "A câmera ficou mais perto. Afaste ou aproxime com dois dedos."],
+        en: ["The game now fills the screen with the phone held upright too, with the same controls.", "The camera is closer. Pinch to change it."] } },
+      { title: { pt: "Controles", en: "Controls" }, lines: {
+        pt: ["Atacar, trocar de alvo e poções respondem assim que o dedo encosta.", "Só aparecem as magias que você já pode usar, com botões maiores.", "As poções ficam ao lado das magias, e a de vida brilha quando você está mal.", "Objetivo e primeiros passos viraram uma linha só."],
+        en: ["Attack, next target and potions answer as soon as the finger lands.", "Only the spells you can use are shown, with larger buttons.", "Potions sit beside the spells, and the health one glows when you are in trouble.", "The goal and the first steps are now a single line."] } },
+    ],
+  },
+  {
     id: "2027-01-01-afk",
     date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
     title: { pt: "A Caça AFK agora vale a pena", en: "The AFK hunt is worth it now" },

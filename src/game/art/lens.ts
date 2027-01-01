@@ -13,9 +13,9 @@ export const TILT = 0.755;
 /** Standing things look short from above; they are made taller by this much. */
 export const LEAN = 1 / Math.sqrt(1 - TILT * TILT);
 /** Tiles across, from closest to farthest; the wheel of the mouse chooses. */
-const NEAR = 14, FAR = 24, FAR_KEY = "voice-rpg-zoom";
+const NEAR = 12, FAR = 24, FAR_KEY = "voice-rpg-zoom";
 /** A phone starts closer: on a small screen far away is too small to touch. */
-function usualFar(): number { return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 17 : FAR; }
+function usualFar(): number { return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 15 : FAR; }
 let far = (() => { try { const kept = Number(localStorage.getItem(FAR_KEY)); return kept >= NEAR && kept <= FAR ? kept : usualFar(); } catch { return usualFar(); } })();
 export function zoom(by: number): void {
   far = Math.max(NEAR, Math.min(FAR, far + by));
@@ -30,7 +30,8 @@ export function useLens(deep: boolean, y: number): void {
   else {
     // As high as always and as wide as the page lets it be. A room shows whole, with the dark around it.
     const high = (usual * VIEW_H) / VIEW_W;
-    lens.w = close ? Math.max(VIEW_W, high * lens.shape) : Math.min(high * lens.shape, usual * WIDEST);
+    // Held upright the picture is narrow: it keeps enough tiles at the sides and shows more of them up and down.
+    lens.w = close ? Math.max(lens.shape < 1 ? 12 : VIEW_W, high * lens.shape) : Math.max(usual * 0.7, Math.min(high * lens.shape, usual * WIDEST));
     lens.h = lens.w / lens.shape;
   }
   lens.k = deep ? TILT : 1;
@@ -43,7 +44,7 @@ export function cornerAt(x: number, y: number): { x: number; y: number } {
   if (!lens.deep) return cameraAt(x, y);
   const row = Math.round(y);
   const high = rowsSeen();
-  if (isRoom(row)) { const room = cameraAt(x, y); return { x: room.x - (lens.w - VIEW_W) / 2, y: room.y - (high - VIEW_H) / 2 }; }
+  if (isRoom(row)) { const room = cameraAt(x, y); return { x: lens.w < VIEW_W ? Math.max(room.x, Math.min(room.x + VIEW_W - lens.w, x + 0.5 - lens.w / 2)) : room.x - (lens.w - VIEW_W) / 2, y: room.y - (high - VIEW_H) / 2 }; }
   const [top, bottom] = sheetSpan(row);
   const clamp = (value: number, from: number, to: number) => Math.max(from, Math.min(to, value));
   return { x: clamp(x + 0.5 - lens.w / 2, 0, MAP_W - lens.w), y: clamp(y + 0.5 - high / 2, top, bottom - high) };

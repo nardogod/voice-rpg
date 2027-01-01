@@ -73,7 +73,7 @@ import type {
 } from "../types";
 
 /** The canvas has this many pixels for each one of the painter's: room for the shaped sprites. */
-export const SHARP = 2.25;
+export const SHARP = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? 1.75 : 2.25;
 const CALM = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Screen on show, as its top-left tile. */
@@ -1401,7 +1401,6 @@ const WAYS_TO: Record<PlayerState["facing"], number> = { south: 0, east: Math.PI
  */
 export function renderDeep(
   world: World3,
-  light: HTMLCanvasElement | null,
   ctx: CanvasRenderingContext2D,
   state: GameState,
   lang: Lang,
@@ -1438,13 +1437,14 @@ export function renderDeep(
   showSpent(spentAt);
   showBurning(spentAt);
 
-  const monstersAt = state.monsters.filter(onScreen).map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now, () => natureOf(m.templateId).pace) }));
+  const near = state.monsters.filter(onScreen);
+  const monstersAt = near.map((m) => ({ m, at: glide(`m:${m.uid}`, m.x, m.y, now, () => natureOf(m.templateId).pace) }));
   const petsAt = battleOf(state).pets.map((pet) => ({ pet, at: glide(`pet:${pet.id}`, pet.x, pet.y, now, () => 230) }));
   const peersAt = remotes.filter(onScreen).map((peer) => ({ peer, at: glide(`p:${peer.id}`, peer.x, peer.y, now) }));
   const people = NPCS.filter((npc) => onScreen(npc) && !isGone(state.player, npc.id));
   const chairs = NPCS.filter((npc) => onScreen(npc) && isGone(state.player, npc.id));
   const nodes = GATHER_NODES.filter(onScreen);
-  trackFallen(state.monsters.filter(onScreen), now);
+  trackFallen(near, now);
 
   // Blows shove both sides: whoever strikes leans in, whoever is hit shakes and flashes.
   const news = stage(now);
@@ -1508,7 +1508,7 @@ export function renderDeep(
   world.magic.spotOf = (uid) => monstersAt.find((entry) => entry.m.uid === uid)?.at ?? null;
   world.draw(state, looks, blocks, playerAt, target, now, fresh.map((entry) => entry.event));
 
-  // The light of day and of every lamp, laid over the scene by the page itself.
+  // The light of day and of every lamp, laid over the scene.
   const [left, top] = [Math.floor(view.x), Math.floor(view.y)];
   const lamps = sceneLamps(left, top, Math.ceil(view.x + lens.w), Math.ceil(view.y + rows), now, [], wall);
   const carry = (at: Shift, held: PlayerState["light"]) => {
@@ -1519,12 +1519,8 @@ export function renderDeep(
   carry(playerAt, state.player.light);
   for (const { peer, at } of peersAt) carry(at, peer.light);
   for (const flare of world.magic.lights) lamps.push({ x: flare.x + 0.5, y: flare.y + 0.5, radius: flare.radius, color: flare.color, power: flare.power * Math.min(1, Math.max(0, (flare.until - wall) / (flare.until - flare.from))) });
-  const lights = light && lightMap(view.x, view.y, lens.w, rows, lamps, now, wall, hasSky(state.player.x, state.player.y));
-  if (light && lights) {
-    if (light.width !== lights.width || light.height !== lights.height) { light.width = lights.width; light.height = lights.height; }
-    const paint = light.getContext("2d");
-    if (paint) { paint.globalCompositeOperation = "copy"; paint.drawImage(lights, 0, 0); }
-  }
+  const lights = lightMap(view.x, view.y, lens.w, rows, lamps, now, wall, hasSky(state.player.x, state.player.y));
+  if (lights) world.shade(lights);
 
   ctx.save();
   ctx.translate(-view.x * TILE_PX, -view.y * lens.k * TILE_PX);

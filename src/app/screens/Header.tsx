@@ -1,6 +1,6 @@
 import { inHand } from "../../game/combat/shieldArm";
 import { setAimMode, useAimMode } from "../pointer";
-import { deepAble, setPicture, usePicture } from "../look";
+import { deepAble, setPicture, setQuality, usePicture, useQuality } from "../look";
 import { goldFromStacks } from "../../game/player/coins";
 import { placeName } from "../../game/helpers";
 import { isNight } from "../../game/player/night";
@@ -23,6 +23,7 @@ export function Header({ app }: { app: App }) {
   } = app;
   const wide = useWide();
   const picture = usePicture();
+  const quality = useQuality();
   const aim = useAimMode();
 
   return (
@@ -167,6 +168,11 @@ export function Header({ app }: { app: App }) {
           {deepAble() ? (
             <button type="button" className="btn btn-compact" data-testid="picture-toggle" onClick={() => setPicture(picture === "deep" ? "classic" : "deep")}>
               {lang === "pt" ? "Visual" : "Look"}: {picture === "deep" ? "3D" : lang === "pt" ? "Clássico" : "Classic"}
+            </button>
+          ) : null}
+          {picture === "deep" ? (
+            <button type="button" className="btn btn-compact" data-testid="quality-toggle" onClick={() => setQuality(quality === "auto" ? "light" : quality === "light" ? "high" : "auto")}>
+              {lang === "pt" ? "Gráficos" : "Graphics"}: {quality === "auto" ? (lang === "pt" ? "automático" : "automatic") : quality === "light" ? (lang === "pt" ? "leve" : "light") : lang === "pt" ? "bonito" : "fine"}
             </button>
           ) : null}
           <button type="button" className="btn btn-compact" data-testid="aim-toggle" onClick={() => setAimMode(aim === "mouse" ? "target" : "mouse")}>

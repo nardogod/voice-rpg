@@ -2466,9 +2466,8 @@ input {
 /* ---- the 2.5D picture: the scene, its light and the sharp things over it */
 .world-canvas { aspect-ratio: 3 / 2; }
 .world-stage.is-deep .world-canvas { position: relative; z-index: 2; }
-.deep-canvas, .deep-light { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); pointer-events: none; }
+.deep-canvas { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); pointer-events: none; }
 .deep-canvas { background: #070809; }
-.deep-light { mix-blend-mode: multiply; z-index: 1; }
 .world-stage.is-deep .tile-layer, .world-stage.is-deep .buff-strip { z-index: 3; }
 
 /* ---- the bar of spells */

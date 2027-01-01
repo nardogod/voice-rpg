@@ -4,6 +4,7 @@ import { daylight } from "../player/light";
 import { isOpenNow } from "../art/props";
 import { lens, rowsSeen, TILT } from "../art/lens";
 import { view } from "../art/render";
+import { qualityNow, type Quality } from "../art/quality";
 import type { Buff } from "../battle/state";
 import { TURN, type Happening } from "../battle/engine";
 import type { GameState } from "../types";
@@ -20,6 +21,16 @@ import { PAINT, clock, heroAt, rimOf } from "./materials";
 /** From the best picture down to the one an old machine can still draw. */
 const MOST_POINTS = 2_600_000;
 const GRADES = [{ sharp: 1.5, shadow: 2048, rich: 1 }, { sharp: 1, shadow: 1024, rich: 0.6 }, { sharp: 0.75, shadow: 0, rich: 0.35 }];
+/** A phone has small, slow and hot hands: fewer points, and steady 30 pictures a second rather than 45 that stumble. `gap` is the least time between two. */
+const PHONE_POINTS = 1_100_000, GRADE_KEY = "voice-rpg-grade";
+const PHONE_GRADES = [{ sharp: 1.5, shadow: 1024, rich: 0.6, gap: 0 }, { sharp: 1.05, shadow: 512, rich: 0.5, gap: 0 }, { sharp: 1.05, shadow: 512, rich: 0.4, gap: 32 }, { sharp: 0.8, shadow: 0, rich: 0.3, gap: 32 }, { sharp: 0.58, shadow: 0, rich: 0.15, gap: 32 }];
+/** The light of day and of the lamps, multiplied over the finished picture. */
+const VEIL = new THREE.ShaderMaterial({
+  uniforms: { map: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
+  blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor, blendEquation: THREE.AddEquation,
+  vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+  fragmentShader: "uniform sampler2D map; varying vec2 at; void main() { gl_FragColor = vec4(texture2D(map, at).rgb, 1.0); }",
+});
 
 /** The 2.5D picture: a real scene seen by a camera that never turns, with the drawings of the game standing in it. */
 export class World3 {
@@ -29,7 +40,12 @@ export class World3 {
   private readonly camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 1, 160);
   private readonly sky = new THREE.HemisphereLight(0xf4f8ff, 0x7c6c58, 2);
   private readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.4);
-  private readonly flares = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 9, 1.4));
+  private readonly flares: THREE.PointLight[];
+  private readonly veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), VEIL);
+  private readonly over = new THREE.Scene();
+  private veilMap: THREE.CanvasTexture | null = null;
+  private readonly phone: boolean;
+  private readonly lamps = [0, 1].map(() => new THREE.PointLight(0xffffff, 0, 9, 1.4));
   private readonly sea = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), SEA);
   private readonly ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.54, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff5252", transparent: true, opacity: 0.95, depthWrite: false }));
   private readonly own = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a8dcff", transparent: true, opacity: 0.85, depthWrite: false }));
@@ -55,16 +71,20 @@ export class World3 {
   private since = 0;
   private width = 0;
   private height = 0;
-  /** `localStorage["voice-rpg-quality"] = "high"` keeps the best picture whatever it costs. */
-  private readonly fixed = (() => { try { return localStorage.getItem("voice-rpg-quality") === "high"; } catch { return false; } })();
+  /** Anything but "auto" stays where the player put it. */
+  private quality = qualityNow();
+  private get grades() { return this.phone ? PHONE_GRADES : GRADES; }
+  /** The least time between two pictures, in ms. */
+  get gap(): number { return this.phone ? PHONE_GRADES[this.grade].gap : 0; }
 
-  private readonly tooSlow: (() => void) | undefined;
-  /** `tooSlow` hears when not even the plainest picture keeps up. A phone starts one grade down. */
-  constructor(canvas: HTMLCanvasElement, tooSlow?: () => void, phone = false) {
-    this.tooSlow = tooSlow;
+  constructor(canvas: HTMLCanvasElement, phone = false) {
+    this.phone = phone;
+    this.flares = phone ? this.lamps.slice(0, 1) : this.lamps;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, powerPreference: "high-performance" });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Asking each program whether it is well made stops the phone for a moment every time something new comes into view.
+    this.renderer.debug.checkShaderErrors = import.meta.env?.DEV ?? false;
+    this.renderer.shadowMap.type = phone ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setClearColor(0x07050c);
@@ -73,7 +93,11 @@ export class World3 {
     this.sun.shadow.bias = -0.0008;
     this.sun.shadow.normalBias = 0.05;
     Object.assign(this.sun.shadow.camera, { left: -20, right: 20, top: 18, bottom: -18, near: 1, far: 70 });
-    if (phone && !this.fixed) this.lower();
+    this.over.add(this.veil);
+    this.veil.frustumCulled = false;
+    // A phone starts one step above where it came to rest the last time, and need not stumble all the way down again.
+    const rest = phone ? Number((() => { try { return localStorage.getItem(GRADE_KEY); } catch { return 0; } })()) || 0 : 0;
+    this.toGrade(this.quality === "light" ? (phone ? 3 : 1) : this.quality === "high" ? 0 : Math.max(0, Math.min(PHONE_GRADES.length, rest) - 1));
     this.sea.position.y = -0.28;
     this.ring.position.y = 0.07;
     this.ring.renderOrder = 7;
@@ -81,12 +105,14 @@ export class World3 {
   }
 
   private fit(): void {
+    // Asking the page for the size makes it lay itself out again: now and then is enough.
+    if (this.width > 0 && this.frame % 15 !== 0) return;
     const canvas = this.renderer.domElement;
     const [width, height] = [canvas.clientWidth || 960, canvas.clientHeight || 640];
     lens.shape = width / height;
-    const sharp = Math.min(window.devicePixelRatio || 1, 2) * GRADES[this.grade].sharp / 1.5 * (window.devicePixelRatio < 1.3 ? 1.25 : 1);
+    const sharp = Math.min(window.devicePixelRatio || 1, 2) * this.grades[this.grade].sharp / 1.5 * (window.devicePixelRatio < 1.3 ? 1.25 : 1);
     // A picture over the whole page has many more points to paint: past this many the eye does not see the difference.
-    const wide = Math.round(Math.min(width * sharp, Math.sqrt(MOST_POINTS * lens.shape)));
+    const wide = Math.round(Math.min(width * sharp, Math.sqrt((this.phone ? PHONE_POINTS : MOST_POINTS) * lens.shape)));
     const high = Math.round(wide / lens.shape);
     if (wide === this.width && high === this.height) return;
     this.width = wide;
@@ -98,16 +124,22 @@ export class World3 {
     if (took <= 0 || took > 400) return;
     this.slow = this.slow * 0.96 + took * 0.04;
     this.since += took;
-    if (this.fixed || this.since < 4000 || this.slow < 34) return;
-    if (this.grade >= GRADES.length - 1) { if (this.slow > 75 && this.since > 12_000) this.tooSlow?.(); return; }
-    this.lower();
     void now;
+    if (this.quality !== "auto" || this.since < (this.phone ? 2500 : 4000) || this.grade >= this.grades.length - 1) return;
+    // A phone that cannot keep 45 a second goes down at once; one that is held at 30 goes down when it misses them.
+    if (this.slow <= (this.phone ? (this.gap > 0 ? 40 : 22) : 34)) return;
+    this.toGrade(this.grade + 1);
+    if (this.phone) try { localStorage.setItem(GRADE_KEY, String(this.grade)); } catch { /* private window */ }
   }
-  private lower(): void {
-    this.grade += 1;
+  setQuality(quality: Quality): void {
+    this.quality = quality;
+    this.toGrade(quality === "light" ? (this.phone ? 3 : 1) : 0);
+  }
+  private toGrade(grade: number): void {
+    this.grade = grade;
     this.since = 0;
     this.slow = 16;
-    const { shadow, rich } = GRADES[this.grade];
+    const { shadow, rich } = this.grades[grade];
     this.magic.sparks.rich = rich;
     this.sun.castShadow = shadow > 0;
     if (shadow > 0) { this.sun.shadow.mapSize.set(shadow, shadow); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
@@ -174,14 +206,14 @@ export class World3 {
       }
       piece.used = now;
       piece.group.visible = true;
-      for (const tuft of piece.lawn) tuft.visible = this.grade < 2;
+      for (const tuft of piece.lawn) tuft.visible = this.grade < (this.phone ? 3 : 2);
       seen.push(piece);
     }
     if (made === 0) this.ahead(now, west, east, north, south, middle);
     for (const [key, piece] of this.parcels) {
       if (piece.used === now) continue;
       piece.group.visible = false;
-      if (this.parcels.size > 34 && now - piece.used > 4000) { this.scene.remove(piece.group); piece.drop(); this.parcels.delete(key); }
+      if (this.parcels.size > (this.phone ? 20 : 34) && now - piece.used > 4000) { this.scene.remove(piece.group); piece.drop(); this.parcels.delete(key); }
     }
     return seen;
   }
@@ -316,13 +348,30 @@ export class World3 {
     this.camera.position.set(cx + qx, 60 * TILT, cz + 60 * Math.sqrt(1 - TILT * TILT) + qy);
     this.camera.lookAt(cx + qx, 0, cz + qy);
     this.camera.updateProjectionMatrix();
+    // The shadows of a phone are drawn again every third picture: they keep their place on the ground meanwhile.
+    if (this.phone) { this.sun.shadow.autoUpdate = false; this.sun.shadow.needsUpdate = this.frame % 3 === 1 || this.frame < 10; }
+    this.renderer.autoClear = true;
     this.renderer.render(this.scene, this.camera);
+  }
+  /** Lays the map of light over the picture. Done here and not by the page: blending two full screens is the dearest thing one can ask of a phone. */
+  shade(light: HTMLCanvasElement): void {
+    if (!this.veilMap || this.veilMap.image !== light) {
+      this.veilMap?.dispose();
+      this.veilMap = new THREE.CanvasTexture(light);
+      this.veilMap.generateMipmaps = false;
+      this.veilMap.minFilter = this.veilMap.magFilter = THREE.LinearFilter;
+      VEIL.uniforms.map.value = this.veilMap;
+    }
+    this.veilMap.needsUpdate = true;
+    this.renderer.autoClear = false;
+    this.renderer.render(this.over, this.camera);
   }
 
   drop(): void {
     for (const piece of this.parcels.values()) piece.drop();
     for (const figure of this.figures.values()) figure.drop();
     for (const body of [...this.bodies.values(), ...this.fallen]) body.drop();
+    this.veilMap?.dispose();
     this.renderer.dispose();
   }
 }
