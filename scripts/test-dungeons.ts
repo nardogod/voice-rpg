@@ -4,12 +4,12 @@ import { DUNGEONS, HUNT_STYLES, RARE_CHANCE, SHARDS_PER_RARE, TOP_LEVEL, WINS_PE
 import { errand, wantedReagents, wantedStuff } from "../src/game/adventure/errands.ts";
 import { xpForLevel } from "../src/game/content/config.ts";
 import { marksOf } from "../src/game/adventure/coffers.ts";
-import { catchUp, seeFriends } from "../src/game/player/catchUp.ts";
+import { bestFriend, catchUp, seeFriends } from "../src/game/player/catchUp.ts";
 import { RECIPES } from "../src/game/player/crafting.ts";
 import { createInitialState } from "./kitted.ts";
 import { addInventoryItem } from "../src/game/helpers.ts";
 import { parseCommand } from "../src/game/voice/parser.ts";
-import { MATERIALS } from "../src/game/player/progress.ts";
+import { MATERIALS, sanitizeProgress } from "../src/game/player/progress.ts";
 import { combatStats } from "../src/game/combat/stats.ts";
 import type { BranchId, GameState, HuntStyle } from "../src/game/types.ts";
 import { type Gear, hero } from "./balance-sim.ts";
@@ -111,9 +111,9 @@ for (const level of [8, 14, 20, 29, 45, 70]) {
   const masteries = (p: typeof from.player) => Object.values(p.progress.mastery ?? {}).reduce((sum, xp) => sum + (xp ?? 0), 0);
   assert(masteries(alone.state.player) > masteries(from.player) && (alone.state.player.progress.wear?.head?.xp ?? 0) > 0 && alone.report!.rested! > 0, "and the masteries grow, and the rest with them");
   assert((alone.state.player.progress.afkWins ?? 0) + (alone.report!.marks ?? 0) * WINS_PER_MARK === (level >= 20 ? alone.report!.wins : 0), "the wins of the high dungeons are counted towards a mark", alone.report);
-  const friend = seeFriends(from.player, [level + 5], 1000);
+  const friend = seeFriends(from.player, [{ name: "Ana", level: level + 5, party: true }], 1000);
   const late = go(friend);
-  assert(late.report!.helped === 60 && late.report!.xp > alone.report!.xp * 1.5 && catchUp({ ...friend, level: level + 4 }, 1000) === 1 && catchUp(seeFriends(from.player, [100], 1000), 1000) === Math.min(2, 1 + (99 - level) * 0.15), "whoever is behind a friend learns more, until they are close");
+  assert(late.report!.helped === 60 && late.report!.xp > alone.report!.xp * 1.5 && catchUp({ ...friend, level: level + 4 }, 1000) === 1 && catchUp(seeFriends(from.player, [{ name: "Ana", level: 100, party: true }], 1000), 1000) === Math.min(2, 1 + (99 - level) * 0.15), "whoever is behind a friend learns more, until they are close");
 }
 // What one goes out for.
 const needy = home("assassin", 15, 400);
@@ -126,7 +126,10 @@ assert(wantedStuff(stuff.state.player).every(([, n]) => n > 0) && wantedReagents
 assert(training.report!.xp > stuff.report!.xp * 1.4 && treasure.report!.gold + treasure.report!.goldLeft > (training.report!.gold + training.report!.goldLeft) * 1.8 && DUNGEONS.every(() => treasure.report!.diary!.length > 10 && !treasure.report!.diary!.includes("{")), "training teaches more, treasure pays more, and there is a story", [training.report!.xp, stuff.report!.xp]);
 assert(errand(needy.player, "treasure", 15, 200, () => 0.05).pieces.length === 200 && errand(needy.player, "normal", 15, 200, () => 0.05).pieces.length === 0, "pieces of armour only for who goes for treasure");
 assert(marksOf({ progress: { ...far.player.progress, kills: {}, marks: { spent: 1, seals: 0, found: 4 } } }) === 3, "the marks brought can be traded");
-assert(seeFriends(seeFriends(far.player, [30], 1000), [20], 2000).progress.ahead!.level === 30 && seeFriends(far.player, [], 1000) === far.player, "the best of the friends is remembered");
+const ana = seeFriends(far.player, [{ name: "Ana", level: 30, party: true }, { name: "Stranger", level: 90, party: false }], 1000);
+assert(bestFriend(ana, 1000)!.level === 30 && seeFriends(far.player, [{ name: "Stranger", level: 90, party: false }], 1000) === far.player, "only who has been in the party counts as a friend");
+assert(bestFriend(seeFriends(ana, [{ name: "Ana", level: 33, party: false }], 2000), 2000)!.level === 33 && bestFriend(ana, 1000 + 40 * 24 * HOUR) === null, "a friend is followed wherever they are seen, and forgotten after a month");
+assert(JSON.stringify(sanitizeProgress(JSON.parse(JSON.stringify(ana.progress))).friends) === JSON.stringify(ana.progress.friends) && sanitizeProgress({ friends: [null, { name: 3 }] }).friends === undefined, "friends are saved");
 const [low, peak] = [10, 40].map((level) => dungeonOdds(at("guardian", 14), "den", "balanced", 40, { level }).success);
 assert(low > peak + 40, "raising the level lowers the chance", [low, peak]);
 const greedy = startHunt(far, "den", "defensive", "pt", 1000, { level: 40 }).state;

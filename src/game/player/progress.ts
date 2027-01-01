@@ -1,3 +1,4 @@
+import { sanitizeFriends } from "./catchUp";
 import { ascends, stemOf } from "../battle/ascend";
 import { isleAt } from "../content/atlas";
 import { sanitizeGrades, treasureWorth } from "../adventure/grades";
@@ -356,7 +357,7 @@ export function sanitizeProgress(raw: unknown): ProgressState {
     ...(source.wings ? { wings: count(source.wings, 4) } : {}),
     ...sanitizeDaily(source.daily),
     ...(source.afkWins ? { afkWins: count(source.afkWins, 999) } : {}),
-    ...(source.ahead && typeof source.ahead === "object" && count(source.ahead.level, 100) > 0 ? { ahead: { level: count(source.ahead.level, 100), at: count(source.ahead.at, 9e15) } } : {}),
+    ...sanitizeFriends(source.friends),
     ...(source.rested ? { rested: count(source.rested, 1_000_000) } : {}),
     ...(source.seenAt ? { seenAt: count(source.seenAt, Date.now()) } : {}),
     ...(typeof source.title === "string" && source.title.length < 30 ? { title: source.title } : {}),

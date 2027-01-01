@@ -1,3 +1,4 @@
+import { bestFriend } from "../player/catchUp";
 import { fleshOf } from "../art/figures/tones";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -157,7 +158,7 @@ function Planner({ dungeon, game, lang, onStart, onRoute }: { dungeon: DungeonDe
           <div><dt>{pt ? "Fragmentos" : "Shards"}</dt><dd>+{number(plan.shards, pt)} <small>({player.progress.shards[dungeon.rare] ?? 0}/{SHARDS_PER_RARE})</small></dd></div>
           <div className={short ? "is-short" : ""}><dt>{pt ? "Poções gastas" : "Potions used"}</dt><dd><ItemIcon item={ITEMS.health_potion} size={18} />{number(plan.health, pt)}<small>/{health}</small> <ItemIcon item={ITEMS.mana_potion} size={18} />{number(plan.mana, pt)}<small>/{mana}</small></dd></div>
         </dl>
-        {plan.help > 1 ? <p className="hunt-help" data-testid="hunt-help">{pt ? `Seu amigo está no nível ${player.progress.ahead!.level}. Você recebe +${number((plan.help - 1) * 100, pt)}% de XP para alcançar.` : `Your friend is at level ${player.progress.ahead!.level}. You get +${number((plan.help - 1) * 100, pt)}% XP to catch up.`}</p> : null}
+        {plan.help > 1 ? <p className="hunt-help" data-testid="hunt-help">{pt ? `${bestFriend(player)!.name} está no nível ${bestFriend(player)!.level}. Você recebe +${number((plan.help - 1) * 100, pt)}% de XP para alcançar.` : `${bestFriend(player)!.name} is at level ${bestFriend(player)!.level}. You get +${number((plan.help - 1) * 100, pt)}% XP to catch up.`}</p> : null}
         <small>{pt ? `Sobem também as maestrias da arma, da armadura e das peças.${settled < MARK_LEVEL ? ` A partir do nível ${MARK_LEVEL}, as vitórias juntam Marcas de Caça.` : ""}` : `The masteries of weapon, armour and pieces rise too.${settled < MARK_LEVEL ? ` From level ${MARK_LEVEL} on, victories add up to Hunt Marks.` : ""}`}</small>
         {short ? <p className="hunt-warn">{pt ? `Faltam poções: ${lacks}. Com elas a chance sobe de ${plan.chance}% para ${chosen.success}%.${hours > 1 ? " Um tempo menor também gasta menos." : ""}` : `Potions missing: ${lacks}. With them the chance goes from ${plan.chance}% to ${chosen.success}%.${hours > 1 ? " A shorter time also uses fewer." : ""}`}</p> : null}
         <button type="button" className="btn btn-primary" data-testid="dungeon-start" disabled={!inCity} onClick={() => onStart(dungeon.id, style, { level, route, hours })}>

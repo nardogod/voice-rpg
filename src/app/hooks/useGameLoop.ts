@@ -24,7 +24,7 @@ export function useGameLoop(app: State) {
     silenceTimerRef, userStoppedMicRef, restartTimerRef, counterTimerRef, monsterActionTimerRef, autoWalkTimerRef, autoAttackTimerRef,
     ttsFallbackRef, recognitionRef, gameRef, game, langRef, lang, setMicNote, showMapRef, showMap,
     bagOpenRef, bagOpen, hudMinimizedRef, hudMinimized, voiceMinimizedRef, voiceMinimized, lastSavedRef,
-    heldMonstersRef, setGame, peersRef, worldIdRef, worldId, onlineEnabledRef, onlineEnabled, peers, setNowMs,
+    heldMonstersRef, setGame, peersRef, partyRef, worldIdRef, worldId, onlineEnabledRef, onlineEnabled, peers, setNowMs,
     runActionRef, sfxEnabled, musicEnabled, listening,
   } = app;
 
@@ -169,7 +169,7 @@ export function useGameLoop(app: State) {
       if (!prev.started) return prev;
       // The rest of a hunt is paid when the character is called back (dungeons.ts), and training is no rest.
       const woke = prev.hunt || prev.player.progress.train ? { player: { ...prev.player, progress: { ...prev.player.progress, seenAt: Date.now() } }, gained: 0 } : wakeUp(prev.player);
-      const player = openDay(seeFriends(woke.player, Object.values(peersRef.current).map(({ level }) => level)));
+      const player = openDay(seeFriends(woke.player, Object.values(peersRef.current).map(({ id, name, level }) => ({ name, level, party: partyRef.current.memberIds.includes(id) }))));
       const pt = langRef.current === "pt";
       const said = woke.gained > 0 ? (pt ? `Você descansou: as próximas criaturas dão o dobro de experiência, até ${player.progress.rested} XP a mais.` : `You are rested: the next creatures give double experience, up to ${player.progress.rested} XP.`) : "";
       const next: GameState = { ...prev, player, ...(said ? { logs: [{ id: prev.nextLogId, kind: "narrator" as const, text: said }, ...prev.logs].slice(0, 40), nextLogId: prev.nextLogId + 1 } : {}) };
