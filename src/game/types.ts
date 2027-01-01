@@ -949,6 +949,14 @@ export interface HuntReport {
   helped?: number;
   marks?: number;
   rested?: number;
+  /** To tell what went well and what did not (adventure/review.ts): the odds with and without potions, the wins to be expected of them, which dungeons went without, the potions the whole time asked for, the level of the character and the share of it gained. */
+  chance?: number;
+  chanceDry?: number;
+  expected?: number;
+  dryTrail?: string;
+  needs?: { health: number; mana: number };
+  own?: number;
+  xpShare?: number;
 }
 
 export interface GameState {

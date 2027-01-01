@@ -5,6 +5,7 @@ import {
   DUNGEONS, MARK_LEVEL, WINS_PER_MARK, HUNT_HOURS, HUNT_ROUTES, HUNT_STYLES, MAX_HOURS, SHARDS_PER_RARE, TOP_LEVEL, claimHunt, dungeonById, dungeonOdds, dungeonUnlocked, fitLevel,
   foesOf, formatHuntClock, healthPotionsOf, huntElapsedMs, huntIsOver, huntRemainingMs, huntRuns, manaPotionsOf, routesOpen, tripForecast, tripLevel, tripPrize,
 } from "../adventure/dungeons";
+import { reviewOf } from "../adventure/review";
 import { wantedReagents, wantedStuff } from "../adventure/errands";
 import { REAGENTS } from "../player/scribe";
 import { REST_MOST, REST_RATE } from "../player/daily";
@@ -52,11 +53,30 @@ function Arena({ player, dungeon, route, share }: { player: PlayerState; dungeon
 }
 
 /** One mark for each dungeon done: won, lost, or won with a rare piece. */
-function Trail({ marks, pt }: { marks: string; pt: boolean }) {
+function Trail({ marks, dry = "", pt }: { marks: string; dry?: string; pt: boolean }) {
   if (!marks) return null;
   const count = (mark: string) => [...marks].filter((entry) => entry === mark).length;
   const words = pt ? `${count("w") + count("r")} vitórias, ${count("l")} derrotas` : `${count("w") + count("r")} won, ${count("l")} lost`;
-  return <div className="hunt-trail" role="img" aria-label={words} title={words}>{[...marks].map((mark, i) => <i key={i} className={`is-${mark}`} />)}</div>;
+  return <div className="hunt-trail" role="img" aria-label={words} title={words}>{[...marks].map((mark, i) => <i key={i} className={`is-${mark}${dry[i] === "1" ? " is-dry" : ""}`}><small>{i + 1}</small>{mark === "l" ? "✕" : mark === "r" ? "★" : "✓"}</i>)}</div>;
+}
+
+/** What went well, what did not and why, and what to change. */
+function Verdict({ report, lang, running = false }: { report: HuntReport; lang: Lang; running?: boolean }) {
+  const pt = lang === "pt";
+  const { mood, title, good, bad, tip } = reviewOf(report, lang);
+  if (mood === "none") return null;
+  const marks = report.trail ?? "";
+  const key = [marks.includes("r") ? (pt ? "★ com peça rara" : "★ with a rare piece") : "", marks.includes("l") ? (pt ? "✕ derrota" : "✕ defeat") : "", report.dryTrail?.includes("1") ? (pt ? "borda laranja: sem poções" : "orange edge: no potions") : ""].filter(Boolean).join(" · ");
+  return (
+    <section className={`hunt-verdict is-${mood}`} data-testid="hunt-verdict">
+      <strong>{running ? (pt ? "Até agora: " : "So far: ") : ""}{running ? title.charAt(0).toLowerCase() + title.slice(1) : title}</strong>
+      <Trail marks={marks} dry={report.dryTrail} pt={pt} />
+      {key ? <small>{key}</small> : null}
+      {good.length > 0 ? <div className="is-good"><b>{pt ? "Deu bom" : "What went well"}</b><ul>{good.map((line) => <li key={line}>{line}</li>)}</ul></div> : null}
+      {bad.length > 0 ? <div className="is-bad"><b>{pt ? "Deu ruim" : "What did not"}</b><ul>{bad.map((line) => <li key={line}>{line}</li>)}</ul></div> : null}
+      {tip ? <p><b>{pt ? "Na próxima: " : "Next time: "}</b>{tip}</p> : null}
+    </section>
+  );
 }
 
 /** What came out of it, in tiles: the same for the fight as it goes and for the report. */
@@ -193,8 +213,9 @@ function Away({ game, lang, nowMs, onClaim }: { game: GameState; lang: Lang; now
         <span>{over ? (pt ? "Terminou. Pode chamar de volta." : "Done. You can call it back.") : pt ? `Volta às ${until}, em ${formatHuntClock(huntRemainingMs(hunt, nowMs))}` : `Back at ${until}, in ${formatHuntClock(huntRemainingMs(hunt, nowMs))}`}</span>
         {over || runs >= all ? null : <span>{pt ? `Masmorra ${runs + 1} de ${all}, termina em ${formatHuntClock(next)}` : `Dungeon ${runs + 1} of ${all}, ends in ${formatHuntClock(next)}`}</span>}
       </div>
-      <Trail marks={sofar.trail ?? ""} pt={pt} />
+      <Verdict report={sofar} lang={lang} running={!over} />
       <Haul report={sofar} pt={pt} />
+      <Facts report={sofar} lang={lang} />
       <button type="button" className="btn btn-primary" data-testid="dungeon-claim" onClick={onClaim}>
         {over ? (pt ? "Receber tudo" : "Take it all") : runs === 0 ? (pt ? "Chamar de volta (ainda sem prêmio)" : "Call back (nothing yet)") : pt ? "Chamar de volta com o que já tem" : "Call back with what it has"}
       </button>
@@ -202,15 +223,11 @@ function Away({ game, lang, nowMs, onClaim }: { game: GameState; lang: Lang; now
   );
 }
 
-function Report({ game, lang, onAgain, onPlan }: { game: GameState; lang: Lang; onAgain: (report: HuntReport) => void; onPlan: () => void }) {
+/** The rest of what it brought and spent. What the verdict has said is not said again. */
+function Facts({ report, lang }: { report: HuntReport; lang: Lang }) {
   const pt = lang === "pt";
-  const report = game.huntReport!;
-  const inCity = isCityZone(game.player.x, game.player.y);
   const facts = [
     report.healthPotions + report.manaPotions > 0 ? (pt ? `Gastou ${report.healthPotions} poções de vida e ${report.manaPotions} de mana` : `Used ${report.healthPotions} health and ${report.manaPotions} mana potions`) : "",
-    report.dryRuns > 0 ? (pt ? `${report.dryRuns} masmorras sem poções suficientes` : `${report.dryRuns} dungeons without enough potions`) : "",
-    report.goldLeft > 0 ? (pt ? `${report.goldLeft} de ouro ficaram para trás: mochila cheia` : `${report.goldLeft} gold left behind: bag full`) : "",
-    report.rareJoined > 0 ? (pt ? `${report.rareJoined} ${matName(dungeonById(report.dungeon).rare, pt)} feito de fragmentos` : `${report.rareJoined} ${matName(dungeonById(report.dungeon).rare, pt)} made from shards`) : "",
     (report.finds ?? []).length > 0 ? `${pt ? "Achou também" : "Also found"}: ${report.finds!.join(", ")}` : "",
     (report.marks ?? 0) > 0 ? (pt ? `Trouxe ${report.marks} Marca${report.marks! > 1 ? "s" : ""} de Caça para Greta` : `Brought ${report.marks} Hunt Mark${report.marks! > 1 ? "s" : ""} for Greta`) : "",
     (report.helped ?? 0) > 0 ? (pt ? `+${report.helped}% de XP para alcançar seu amigo` : `+${report.helped}% XP to catch up with your friend`) : "",
@@ -218,16 +235,23 @@ function Report({ game, lang, onAgain, onPlan }: { game: GameState; lang: Lang; 
     ...(report.lessons ?? []),
     ...report.skills.map(({ id, from, to }) => `${SKILL_LABELS[id][lang]} ${from} → ${to}`),
   ].filter(Boolean);
+  return facts.length > 0 ? <ul className="hunt-facts">{facts.map((fact) => <li key={fact}>{fact}</li>)}</ul> : null;
+}
+
+function Report({ game, lang, onAgain, onPlan }: { game: GameState; lang: Lang; onAgain: (report: HuntReport) => void; onPlan: () => void }) {
+  const pt = lang === "pt";
+  const report = game.huntReport!;
+  const inCity = isCityZone(game.player.x, game.player.y);
   return (
     <div className="hunt-away" data-testid="hunt-report">
       <div className="dungeon-title">
         <strong>{pt ? "De volta de" : "Back from"} {dungeonById(report.dungeon)[pt ? "namePt" : "name"]}</strong>
         <span>{report.runs === 0 ? (pt ? "Voltou antes de terminar a primeira, sem gastar nada." : "Came back before the first was done, and used nothing.") : `${HUNT_ROUTES[report.route ?? "normal"][lang]} · ${HUNT_STYLES[report.style][lang]} · ${number(report.hours, pt, 1)} h`}</span>
       </div>
-      <Trail marks={report.trail ?? ""} pt={pt} />
+      <Verdict report={report} lang={lang} />
       {report.runs > 0 ? <Haul report={report} pt={pt} /> : null}
       {report.diary ? <blockquote className="hunt-diary">“{report.diary}”</blockquote> : null}
-      {facts.length > 0 ? <ul className="hunt-facts">{facts.map((fact) => <li key={fact}>{fact}</li>)}</ul> : null}
+      <Facts report={report} lang={lang} />
       <div className="hunt-next">
         <button type="button" className="btn btn-primary" data-testid="hunt-again" disabled={!inCity} onClick={() => onAgain(report)}>{pt ? `Enviar de novo por ${report.asked ?? last.hours} h` : `Send again for ${report.asked ?? last.hours} h`}</button>
         <button type="button" className="btn" data-testid="hunt-replan" onClick={onPlan}>{pt ? "Mudar o plano" : "Change the plan"}</button>
@@ -287,7 +311,7 @@ export function DungeonWindow({ game, lang, nowMs, onStart, onClaim, onClose, on
             <button type="button" className="btn btn-compact" data-testid="dungeon-close" onClick={onClose}>{pt ? "Fechar" : "Close"}</button>
           </span>
         </div>
-        <div className="hunt-columns">
+        <div className={`hunt-columns${hunt || (huntReport && !planning) ? " is-told" : ""}`}>
           <div className="hunt-list">
             {DUNGEONS.map((entry) => {
               const free = dungeonUnlocked(player, entry.id);

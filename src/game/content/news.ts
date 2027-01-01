@@ -5,6 +5,16 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-01-return",
+    date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
+    title: { pt: "O relatório da Caça AFK", en: "The AFK hunt report" },
+    groups: [
+      { title: { pt: "Ao voltar ao jogo", en: "When you come back" }, lines: {
+        pt: ["Se o personagem está em Caça AFK, o relatório abre sozinho quando você volta.", "Ele mostra cada masmorra, o que deu bom, o que deu ruim e por quê, e o que mudar na próxima.", "No celular, o topo das janelas não fica mais atrás do relógio."],
+        en: ["If your character is out on an AFK hunt, the report opens by itself when you come back.", "It shows each dungeon, what went well, what did not and why, and what to change next time.", "On phones the top of a window no longer hides behind the clock."] } },
+    ],
+  },
+  {
     id: "2027-01-01-phone",
     date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
     title: { pt: "O jogo refeito para o celular", en: "The game remade for the phone" },

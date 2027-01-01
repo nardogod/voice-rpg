@@ -15,6 +15,7 @@ import { TaleWindow } from "../../game/ui/TaleWindow";
 import { WorldMap } from "../../game/ui/WorldMap";
 import { GroupChest } from "../../game/ui/GroupChest";
 import { useSideWindow } from "../hooks/useSideWindow";
+import { useHuntReturn } from "../hooks/useHuntReturn";
 import type { App } from "../useGame";
 import { AccountWindow } from "./AccountWindow";
 
@@ -27,6 +28,7 @@ export function Windows({ app }: { app: App }) {
     openSkills, closeSkills, runAction, speak,
   } = app;
   useSideWindow(app);
+  useHuntReturn(app);
 
   const tale = game.started && !game.activeMonsterUid ? taleDue(game.player) : null;
 

@@ -2693,9 +2693,23 @@ input {
 .hunt-away { display: grid; gap: 10px; }
 .hunt-clock { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .hunt-trail { display: flex; flex-wrap: wrap; gap: 4px; }
-.hunt-trail i { width: 13px; height: 13px; background: #4f9a5c; }
-.hunt-trail .is-l { background: #2b4162; }
-.hunt-trail .is-r { background: var(--gold); box-shadow: 0 0 8px rgba(255, 200, 80, 0.8); }
+.hunt-trail i { display: grid; justify-items: center; align-content: center; width: 30px; height: 34px; font-style: normal; font-weight: 700; font-size: 14px; line-height: 1; color: #dff5e2; background: #2f6b3d; border: 2px solid transparent; border-radius: 6px; }
+.hunt-trail i small { font-size: 10px; font-weight: 400; opacity: 0.8; }
+.hunt-trail .is-l { color: #ffd9d2; background: #7a3030; }
+.hunt-trail .is-r { color: #2a1c05; background: var(--gold); }
+.hunt-trail .is-dry { border-color: #ff9f43; }
+.hunt-verdict { --mood: #6fce85; display: grid; gap: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.4; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--mood); border-radius: 10px; }
+.hunt-verdict.is-hard { --mood: #ff9f43; }
+.hunt-verdict.is-bad { --mood: #ff6a5a; }
+.hunt-verdict > strong { font-size: 18px; color: var(--mood); }
+.hunt-verdict > small { font-size: 12px; color: var(--text-secondary); }
+.hunt-verdict ul { display: grid; gap: 2px; margin: 2px 0 0; padding-left: 18px; }
+.hunt-verdict p { margin: 0; }
+.hunt-verdict .is-good b { color: #7be08a; }
+.hunt-verdict .is-bad b { color: #ff9a8c; }
+/* On a small screen the dungeons would push what one came to read out of sight. */
+@media (max-width: 999px) { .hunt-columns.is-told { grid-template-columns: minmax(0, 1fr); } .hunt-columns.is-told .hunt-list { display: none; } .hunt-away > .btn-primary, .hunt-columns.is-told .hunt-next { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 6px #161b24; } .hunt-columns.is-told .hunt-next { background: #161b24; } }
+@media (max-height: 560px) { .hunt-columns.is-told .hunt-view { display: none; } }
 .hunt-haul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .hunt-haul > span { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 66px; padding: 7px 4px; background: rgba(0, 0, 0, 0.3); border: 2px solid var(--border); }
 .hunt-haul b { font-size: 18px; font-variant-numeric: tabular-nums; }

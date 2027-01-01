@@ -303,7 +303,7 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
   const runs = huntRuns(hunt, now);
   const supplies = { health: healthPotionsOf(state.player), mana: manaPotionsOf(state.player) };
   let [wins, dryRuns, usedHealth, usedMana, gold, xp, common, luck] = [0, 0, 0, 0, 0, 0, 0, 0];
-  let trail = "";
+  let [trail, dryTrail, expected] = ["", "", 0];
   let { player } = state;
   for (let i = 0; i < runs; i += 1) {
     const supplied = supplies.health - usedHealth >= odds.health && supplies.mana - usedMana >= odds.mana;
@@ -311,6 +311,8 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
       usedHealth += odds.health;
       usedMana += odds.mana;
     } else dryRuns += 1;
+    dryTrail += supplied ? "0" : "1";
+    expected += (supplied ? odds.success : odds.successDry) / 100;
     const won = rng() * 100 < (supplied ? odds.success : odds.successDry);
     gold += won ? prize.gold : comfort.gold * DEFEAT_SHARE;
     xp += won ? prize.xp : comfort.xp * DEFEAT_SHARE;
@@ -390,6 +392,13 @@ export function claimHunt(state: GameState, lang: Lang, now = Date.now(), random
     helped: Math.round((help - 1) * 100),
     marks,
     rested: rest.gained,
+    chance: odds.success,
+    chanceDry: odds.successDry,
+    expected,
+    dryTrail,
+    needs: { health: Math.ceil(Math.floor((hunt.endsAt - hunt.startedAt) / odds.runMs) * odds.health), mana: Math.ceil(Math.floor((hunt.endsAt - hunt.startedAt) / odds.runMs) * odds.mana) },
+    own: state.player.level,
+    xpShare: xp / Math.max(1, state.player.nextXp),
   };
   return { ok: true, state: { ...state, player: grown, hunt: null, huntReport: report }, report, message: spokenReport(report, lang) };
 }
