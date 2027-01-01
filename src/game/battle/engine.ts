@@ -20,7 +20,7 @@ import { stepMs } from "../player/pace";
 import { critMore, focusOf, manaBase, traitReach } from "../player/traits";
 import { trainMagic, trainShielding, trainWeaponSkill } from "../player/skills";
 import { FORMS, ARTS, HEAL_SLOT, trailArts, PRICE, isGrand, type Art, GIFTS, giftOf, type FormId, type GiftKind } from "./arts";
-import { keenOf, GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf, beastUnit } from "./might";
+import { keenOf, GUARD_GIVES, GUARD_LEARNS, GUARD_TAKES, blockChance, blowOn, bossArm, bossHide, bossThick, foeArm, foeHide, handOf, healForce, shotCost, SPARK, spellForce, swingForce, unitOf, vitaShare, armOf, beastUnit } from "./might";
 import { SURGES, SURGE_FORCE, SURGE_SECONDS, surgeDegree } from "../content/surges";
 import { BITE_WORTH, castWorth, practise, rootOf } from "./practice";
 import { wallOf, artOfZone, artFor, battleOf, canCast, rankOf, trailOf, type Friend, formOf, guarding, lasts, type Ail, type Battle, type Coming, type Mind, type Pet, type Trick, type Wound, type Zone } from "./state";
@@ -232,7 +232,7 @@ class Round {
     const act = mind.act;
     const crust = act?.kind === "shell" ? 0.2 : act?.kind === "brood" && this.brood(uid) > 0 ? 0.25 : act?.kind === "open" ? 1.4 : 1;
     if (act?.kind === "shell" && !venom) act.left -= 1;
-    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1) * (inTheDark(this.p, this.now) ? DARK.gives : 1) / (nightHunt(this.p, this.now) ? NIGHT.hide : 1) / landOf(monster).hide / gapOf(this.p.level, monster))));
+    const much = Math.max(1, Math.round(crust * withBestiaryBonus(this.p, monster.templateId, raw * (MONSTERS[monster.templateId].boss ? bossHide(hideAt(monster)) * bossThick(monster.templateId) : foeHide(hideAt(monster))) * elementFactor(element, monster.templateId) * guard * (this.ails(uid, "mark") ? 1.25 : 1) * (inTheDark(this.p, this.now) ? DARK.gives : 1) / (nightHunt(this.p, this.now) ? NIGHT.hide : 1) / landOf(monster).hide / gapOf(this.p.level, monster))));
     const hp = Math.max(0, monster.hp - much);
     this.number(monster, crit ? `${much}!` : much, plain ? "#ffd9a0" : COLORS[element], crit ? "crit" : ally ? "pet" : venom ? "venom" : guard < 1 ? "miss" : "hit");
     this.set(uid, { hp });
@@ -563,7 +563,7 @@ class Round {
     const thorns = perkSum(p, "thorns");
     if (thorns > 0 && uid && !trick) this.harm(uid, thorns, "physical");
     if (monster) this.learnShield(guard);
-    if (monster && natureOf(monster.templateId).has("leech") && this.get(uid!)) this.set(uid!, { hp: Math.min(monster.maxHp, this.get(uid!)!.hp + Math.round(monster.maxHp * 0.03)) });
+    if (monster && natureOf(monster.templateId).has("leech") && this.get(uid!)) this.set(uid!, { hp: Math.min(monster.maxHp, this.get(uid!)!.hp + Math.round(monster.maxHp * (tpl?.boss ? 0.005 : 0.025))) });
     const poison = (each: number, color: string): Wound => ({ until: now + 4200, next: now + 1000, each, color });
     if (trick?.does === "burn") b.dot = poison(p.maxHp * 0.022, "#ff9a4a");
     if (trick?.does === "poison" || (!trick && monster && natureOf(monster.templateId).has("venom") && this.env.random() < 0.35)) b.dot = poison(p.maxHp * 0.018, "#a8e05a");

@@ -5,6 +5,19 @@ export interface NewsEntry { id: string; date: Record<Lang, string>; title: Reco
 
 export const NEWS: NewsEntry[] = [
   {
+    id: "2027-01-01-beasts",
+    date: { pt: "1 de janeiro de 2027", en: "January 1, 2027" },
+    title: { pt: "Monstros e chefes mais fortes", en: "Stronger monsters and bosses" },
+    groups: [
+      { title: { pt: "Os monstros alcançaram você", en: "The monsters caught up with you" }, lines: {
+        pt: ["Do nível 11 em diante, os monstros aguentam mais e batem mais forte, e a diferença cresce com o nível.", "Até o nível 10 nada mudou.", "As magias de nível II continuam sendo uma grande vantagem."],
+        en: ["From level 11 on, monsters stand more and hit harder, and the more so the higher they are.", "Up to level 10 nothing has changed.", "Spells of level II are still a great advantage."] } },
+      { title: { pt: "Chefes", en: "Bosses" }, lines: {
+        pt: ["Os chefes que caíam em poucos segundos agora são uma luta de verdade, perto de um minuto e meio para quem vai sozinho.", "A Fome e A Dona da Casa recuperavam vida demais e algumas classes não conseguiam vencer. Corrigido."],
+        en: ["Bosses that fell in seconds are now a real fight, about a minute and a half for whoever goes alone.", "The Hunger and The Hostess healed too much, and some callings could not win. Fixed."] } },
+    ],
+  },
+  {
     id: "2026-12-31-wear-aims",
     date: { pt: "31 de dezembro de 2026", en: "December 31, 2026" },
     title: { pt: "Maestria de capacete, calça e botas", en: "Mastery of helmet, legs and boots" },

@@ -6,10 +6,12 @@ import { isCityZone, isWalkable } from "../src/game/helpers.ts";
 import { aimAt, cast, covers, farBetween, sheltered, needsFoe, pulse, raiseVeil, spanOf, type Env } from "../src/game/battle/engine.ts";
 import { battleOf, kit, lasts, wallOf } from "../src/game/battle/state.ts";
 import { ARTS } from "../src/game/battle/arts.ts";
+import { ascends } from "../src/game/battle/ascend.ts";
+import { masteryXpFor } from "../src/game/player/mastery.ts";
 import { spellReached } from "../src/game/battle/practice.ts";
 import { BREEDS, KINDS } from "../src/game/battle/breeds.ts";
 import { BEAST_IDS, shortOf, stavesOf } from "../src/game/content/twins.ts";
-import type { BranchId, Direction, GameState, ItemDef, MapMonster } from "../src/game/types.ts";
+import type { BranchId, Direction, GameState, ItemDef, MapMonster, PlayerState } from "../src/game/types.ts";
 import { ANCIENT, FAR, ZENITH, realmDress, hero, shieldFor, type Gear } from "./balance-sim.ts";
 
 /** Plays the free combat with the real engine and a player who thinks a little: the yardstick for every calling and style. */
@@ -34,8 +36,20 @@ export const dressedFor = (branch: BranchId, level: number): [number, Gear] => (
 const nearTwin = (is: (item: ItemDef) => boolean, level: number): string => Object.values(ITEMS).filter((item) => is(item) && (item.minLevel ?? 1) <= level).sort((a, b) => (b.maxDmg ?? 0) - (a.maxDmg ?? 0))[0]?.id ?? "wild_staff";
 /** A spot past the first isle, where the land grows with the traveller. */
 const PAST = at("desert", 8, 6);
+/** Masteries and pieces as high as the level, with half of the gifts of each kind; and the second degree, if asked for. */
+export const xpTo = (level: number): number => { let sum = 1; for (let l = 1; l < level; l += 1) sum += masteryXpFor(l); return sum; };
+export function grownAt(branch: BranchId, trail: number, level: number, two = false): Partial<PlayerState["progress"]> {
+  const [all, piece] = [xpTo(level), xpTo(Math.max(1, level - 3))];
+  const tiers = [0, 1, 2, 3];
+  return {
+    mastery: Object.fromEntries(["club", "sword", "axe", "dagger", "bow", "wand", "rod", "plate", "leather", "cloth", "shield"].map((id) => [id, all])),
+    perks: Object.fromEntries(tiers.flatMap((tier) => [[`${trail}w:${tier}`, 0], [`${trail}b:${tier}`, 0], [`shield:${tier}`, 0]])) as Record<string, 0 | 1>,
+    wear: Object.fromEntries((["head", "legs", "boots"] as const).map((slot) => [slot, { xp: piece, picks: Object.fromEntries(tiers.map((tier) => [`${trail}-${tier}`, tier % 2])) }])),
+    ...(two ? { two: Object.values(ARTS).filter((art) => art.branch === branch && art.pick === trail && ascends(art.id)).map(({ id }) => id) } : {}),
+  } as Partial<PlayerState["progress"]>;
+}
 export interface Result { won: boolean; seconds: number; left: number; felled: number; /** How often each spell was cast. */ casts: Record<string, number> }
-export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { /** On the wild side of the sea. */ past = false, /** In a dungeon, where the grades say how hard it is. */ hall = false, moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
+export function duel(branch: BranchId, picks: number[], level: number, foes: string[], seed: number, { /** On the wild side of the sea. */ past = false, /** In a dungeon, where the grades say how hard it is. */ hall = false, moves = true, /** Only the arm works: no spell, no step, no potion. */ idle = false, /** Nothing on but the weapon. */ bare = false, potions = 0, limit = 120, night = false, kite = false, beast = undefined as number | undefined, /** Presses the rare keys first, as people do, and not always the first of the bar. */ clever = false, dress = dressedFor(branch, level) as [number, Gear], grown = undefined as Partial<GameState["player"]["progress"]> | undefined, /** Without the masteries that somebody of the level has: before level ten nobody has much of them. */ green = level < 10, wild = false, magicLevel = 0, grade = 0 } = {}): Result {
   const FIELD = past ? FAR_FIELD : HOME_FIELD;
   let state = (seed * 2654435761) >>> 0;
   const random = () => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state / 0x100000000; };
@@ -68,7 +82,7 @@ export function duel(branch: BranchId, picks: number[], level: number, foes: str
   // Points and skills as somebody of that level has them.
   // Every spell in steady use is as high as whoever casts it.
   const spells = Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((slot) => [`${branch}_${slot}${picks[0]}`, spellReached(level)]).concat([["vita", spellReached(level)]]));
-  player.progress = { ...player.progress, arts: picks, spells, ...(branch === "naturalist" ? { breeds: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, BREEDS[kind].filter((breed) => breed.level <= level).length - 1)])) } : {}), ...grown };
+  player.progress = { ...player.progress, arts: picks, spells, ...(branch === "naturalist" ? { breeds: Object.fromEntries(KINDS.map((kind) => [kind, Math.max(0, BREEDS[kind].filter((breed) => breed.level <= level).length - 1)])) } : {}), ...(green ? {} : grownAt(branch, picks[0], level)), ...grown };
   const [magic, arm] = [Math.round(level * (["elemental", "curse", "classic", "naturalist"].includes(branch) ? 0.8 : 0.3)), 10 + Math.round(level * 0.7)];
   player.skills = { ...player.skills, magic: { level: magic, tries: 0 }, sword: { level: arm, tries: 0 }, axe: { level: arm, tries: 0 }, club: { level: arm, tries: 0 }, distance: { level: arm, tries: 0 }, shielding: { level: arm, tries: 0 } };
   if (magicLevel) player.skills.magic = { level: magicLevel, tries: 0 };

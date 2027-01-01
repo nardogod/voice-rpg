@@ -82,12 +82,24 @@ const BOSS_HIDES = [0.17, 0.158, 0.148, 0.138, 0.142];
 const BOSS_ARMS = [1.3, 1.3, 1.38, 1.4, 1.36];
 const ARMS = [2.3, 1.95, 2, 1.85, 1.8, 1.9, 1.95, 1.9, 1.85, 1.95, 2.6, 2.6, 2.9];
 const PLATED = [1, 1.35, 1.6, 1.6, 1.6];
+/**
+ * Masteries, pieces and spells of the second degree came after the beasts had been weighed, and left them behind. These
+ * say how much tougher they became, and how much harder they hit, for whoever has masteries as high as the own level;
+ * the second degree stays an advantage. Measured with scripts/grown-sim.ts.
+ */
+const GROWN_AT = [10, 14, 17, 20, 26, 30, 45, 60, 80, 100];
+const TOUGHER = [1, 1.12, 1.15, 1.22, 1.3, 1.38, 1.6, 1.65, 1.45, 1.75];
+const HARDER = [1, 1.04, 1.07, 1.14, 1.23, 1.3, 1.32, 1.32, 1.05, 1.35];
+const BOSS_HARDER = [1, 1.1, 1.15, 1.25, 1.35, 1.4, 1.6, 1.75, 1.85, 2];
+/** The great ones were uneven: some fell in a third of the time of others of their level. Each now takes a minute and a half, more or less, alone. */
+const THICKER: Record<string, number> = { necromancer: 1.3, bull_king: 1.55, dragon: 1.5, ice_bride: 1.35, dead_sun: 1.1, eclipse_lord: 2.15, spilt_sun: 1.45, head_gardener: 1.6, bone_leviathan: 1.1, mother_root: 1.1, the_bottom: 1.25, clockmaker: 1.25, blind_astronomer: 2.15, eighth_master: 1.4, locked_librarian: 2.25, missing_name: 1.75, nameless_king: 3.85, pharaoh_name: 1.4, school_deep: 1.25, draft_deep: 1.25, first_sentence: 1.7, smudged_king: 2.5, body_deep: 1.45, stubborn_heart: 2.4, the_itch: 2.25, chief_engineer: 4, second_hand: 2.6, works_deep: 1.45, hurricane_eye: 4, raining_whale: 2.55, upper_deep: 1.5, mother_spore: 3, spore_deep: 1.75, the_wood_itself: 2.55, court_deep: 1.75, deaf_judge: 4, the_appeal: 3.25, hush_deep: 2.25, the_forgetter: 4, the_swallower: 4 };
+export const bossThick = (templateId: string): number => 1 / (THICKER[templateId] ?? 1);
 /** Monsters are tough, and more so the further one goes: this much of a blow gets through, and theirs weigh this much more. */
-export const foeHide = (level: number): number => between(HIDES, level);
+export const foeHide = (level: number): number => between(HIDES, level) / between(TOUGHER, level, GROWN_AT);
 /** A boss is a long fight, and the last ones longer still. */
 export const bossHide = (level: number): number => (level < 13 ? 0.25 : level < 18 ? 0.185 : level < 25 ? 0.2 : level <= 30 ? 0.17 : between(BOSS_HIDES, level, REALM_STEPS));
-export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : level <= 30 ? 1.3 : between(BOSS_ARMS, level, REALM_STEPS));
-export const foeArm = (level: number): number => (level === 3 ? 1.95 : between(ARMS, level));
+export const bossArm = (level: number): number => (level < 13 ? 1.85 : level < 18 ? 1.6 : level <= 30 ? 1.3 : between(BOSS_ARMS, level, REALM_STEPS)) * between(BOSS_HARDER, level, GROWN_AT);
+export const foeArm = (level: number): number => (level === 3 ? 1.95 : between(ARMS, level) * between(HARDER, level, GROWN_AT));
 const CASTERS = new Set<BranchId>(["elemental", "curse", "classic", "naturalist"]);
 /**
  * What a level of a skill is worth, in the hands of each calling: `swing` on every blow of the weapon, `arm` of that same
